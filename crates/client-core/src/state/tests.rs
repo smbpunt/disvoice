@@ -54,6 +54,7 @@ fn welcome() -> Welcome {
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
+            playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: disvoice_protocol::VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
@@ -186,6 +187,7 @@ fn history_and_edits_update_loaded_messages() {
 fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
     ChannelInfo {
         kind: ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::from_kbps(kbps).unwrap(),
             webcam: disvoice_protocol::SharePolicy::Everyone,

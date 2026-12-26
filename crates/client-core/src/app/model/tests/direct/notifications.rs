@@ -4,7 +4,7 @@
 //! its conversations along.
 
 use disvoice_protocol::{
-    Attachment, DirectEvent, FileId, FileKind, FileName, FileSize, MessageContent, ServerMessage,
+    Attachment, DirectEvent, FileId, FileKind, FileName, FileSize, ServerMessage, TextContent,
 };
 
 use super::groups::{GROUP, our_group};
@@ -113,7 +113,7 @@ fn a_file_without_text_is_named() {
         size: FileSize::new(2048).unwrap(),
         kind: FileKind::File,
     };
-    message.content = MessageContent::new(None, vec![attachment]).unwrap();
+    message.content = TextContent::new(None, vec![attachment]).unwrap().into();
     let commands = harness.message(SERVER, ServerMessage::MessageCreated { message });
     assert_eq!(shown(&commands)[0].body, "plan.pdf");
 }

@@ -140,12 +140,12 @@ fn the_quote_follows_an_edit_of_the_cited_message() {
     for reply in [20, 21] {
         assert!(matches!(
             quote(&chat, reply),
-            Some(Reply::Available { content, .. }) if content.body_text() == "nouveau texte"
+            Some(Reply::Available { content, .. }) if content.as_text().unwrap().body_text() == "nouveau texte"
         ));
     }
     assert!(matches!(
         quote(&chat, 22),
-        Some(Reply::Available { content, .. }) if content.body_text() == "message 3"
+        Some(Reply::Available { content, .. }) if content.as_text().unwrap().body_text() == "message 3"
     ));
     assert_eq!(
         chat.unread_replies(),

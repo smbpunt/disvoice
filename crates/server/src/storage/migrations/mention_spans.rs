@@ -11,7 +11,7 @@
 //! nickname breaks the rules is not a candidate, and a message whose spans
 //! the protocol would refuse gets none.
 
-use disvoice_protocol::{MentionSpan, MentionSpans, MessageBody, MessageContent, Nickname, UserId};
+use disvoice_protocol::{MentionSpan, MentionSpans, MessageBody, Nickname, TextContent, UserId};
 use rusqlite::Transaction;
 
 use crate::chat::{Mentionable, SpanPlace, resolve};
@@ -73,7 +73,7 @@ fn accepted(body: &str, spans: &[SpanPlace], directory: &[(UserId, Nickname)]) -
         return false;
     };
     MentionSpans::new(named)
-        .and_then(|spans| MessageContent::text(body).with_mention_spans(spans))
+        .and_then(|spans| TextContent::text(body).with_mention_spans(spans))
         .is_ok()
 }
 

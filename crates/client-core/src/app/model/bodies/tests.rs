@@ -1,6 +1,6 @@
 //! Parsed documents kept per message, and revealed spoilers.
 
-use disvoice_protocol::{MentionSet, MessageBody, MessageContent, Nickname, PinState};
+use disvoice_protocol::{MentionSet, MessageBody, MessageContent, Nickname, PinState, TextContent};
 
 use super::*;
 use crate::state::shown::fixtures::{span, spans, user};
@@ -41,12 +41,12 @@ fn edited(
     body: &str,
     list: Vec<disvoice_protocol::MentionSpan>,
 ) -> ChatMessage {
-    let content = MessageContent::text(MessageBody::new(body).unwrap())
+    let content = TextContent::text(MessageBody::new(body).unwrap())
         .with_mention_spans(spans(list))
         .unwrap();
     let at = message.edited_at.map_or(1, |at| at.0 + 1);
     ChatMessage {
-        content,
+        content: content.into(),
         edited_at: Some(Timestamp(at)),
         ..message.clone()
     }
@@ -78,11 +78,11 @@ fn a_document_is_kept_while_its_text_is_unchanged() {
 #[test]
 fn a_rename_does_not_parse_again() {
     let with = |name: &str| {
-        let content = MessageContent::text(MessageBody::new("**a @bob**").unwrap())
+        let content = TextContent::text(MessageBody::new("**a @bob**").unwrap())
             .with_mention_spans(spans(vec![span(4, 4, 3, name)]))
             .unwrap();
         ChatMessage {
-            content,
+            content: content.into(),
             ..written(1, "x")
         }
     };

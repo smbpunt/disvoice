@@ -119,11 +119,13 @@ fn share_and_webcam_requests() {
 #[test]
 fn a_voice_channel_carries_its_webcam_right() {
     let kind = ChannelKind::Voice {
+        playback: crate::PlaybackPolicy::default(),
         bitrate: Bitrate::DEFAULT,
         share: SharePolicy::Everyone,
         webcam: SharePolicy::Admins,
     };
-    let json = json!({"type": "voice", "bitrate": 64, "share": "everyone", "webcam": "admins"});
+    let json = json!({"type": "voice", "bitrate": 64, "share": "everyone", "webcam": "admins",
+                      "playback": "everyone"});
     assert_eq!(serde_json::to_value(kind).unwrap(), json);
     assert_eq!(serde_json::from_value::<ChannelKind>(json).unwrap(), kind);
     let absent = json!({"type": "voice", "bitrate": 64, "share": "everyone"});

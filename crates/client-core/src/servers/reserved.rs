@@ -72,6 +72,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::LinkPreview(_)
         | ClientMessage::Priority(_)
         | ClientMessage::Video(_)
-        | ClientMessage::Theme(_) => false,
+        | ClientMessage::Theme(_)
+        | ClientMessage::Playback(_) => false,
     }
 }

@@ -170,3 +170,55 @@ Branche `proto/v1.14`, dossier `proto-t202/`, jamais fusionnée. Mac M3 Pro char
 - **T204** : le rapport `playing`, `pause` et `resume` portent la position (un geste est reconnu 0,5 à 1,2 s après) ; l'horloge `paused` garde la vitesse.
 - **T208** : `loadHTMLString` avec l'adresse de base suffit ; volume réglé avant de lancer ; le client demande la position toutes les 250 ms ; clavier rendu à la vue gpui à chaque clic hors de la vidéo.
 - **T210** : ne jamais changer la taille pendant que gpui tient la fenêtre ; « Chargement… » à la première ouverture.
+
+## V1.14 — mesures de T203 (`yt-dlp`, 26/12/2026)
+
+Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur Alpine arm64 sur ce Mac, `yt-dlp` nightly 2026.12.22.232701, QuickJS-NG 0.19.0, Deno 2.9.8. YouTube n'a jamais bloqué l'adresse.
+
+| Mesure | Attendu | Obtenu |
+| --- | --- | --- |
+| Opus présent, 100 vidéos | 98 % | 99 ; la centième est limitée par l'âge |
+| Trames | 20 ms, moins de 1 000 octets | 797 320 trames, toutes à 20 ms, en stéréo ; 666 octets au plus, environ 133 kbit/s |
+| Recherche de 5 résultats | 4 s | p95 1,44 s, 40 sur 40 |
+| Lien au premier son, sans moteur JavaScript | 8 s | p95 1,9 s ; environ 2 s de plus par reprise |
+| Idem avec Deno, avec QuickJS-NG | 8 s | **dépassé** : p95 9,5 s ; médiane 9,4 s |
+| WebM hostile, `symphonia-format-mkv` 0.6.1 | aucune panique, moins de 32 Mo | 360 000 fichiers, 0 panique, 15,4 Mo ; `webm-iterable` panique, écarté |
+| Mise à jour altérée | ancienne version gardée | toutes refusées |
+| 5 téléchargements et 3 recherches | moins de 512 Mo | 458 Mo sans moteur ; avec Deno, 498 Mo et 4 processus tués |
+| Arrêt forcé | rien ne reste | aucun processus ; un fichier temporaire possible, d'où un dossier par lancement |
+
+**Pas mesuré** : les 48 h sur le NAS (T203.1), un processeur faible, amd64, les vrais messages de blocage.
+
+**Ce qui corrige les choix techniques ci-dessus**
+
+- **Moteur JavaScript** : pas nécessaire pour le chemin principal. Le client `visionos` de `yt-dlp` s'en passe, mais environ un lien de son sur quatre est refusé (403) ; un lien neuf marche. Trois extractions au plus, puis le moteur en dernier recours, un seul à la fois.
+- **Choix du moteur** : rouvert. Alpine a un paquet `deno`. Deno refuse à un script de lancer un programme, QuickJS-NG non ; il prend environ 320 Mo et porte l'image de 8 à 56 Mo. À trancher avec les chiffres du NAS ; sans eux, pas de moteur dans l'image.
+- **Clé officielle** : `AC0C BBE6 848D 6A87 3464 AF4E 57CF 6593 3B5A 7581`, publiée dans `public.key` du dépôt `yt-dlp/yt-dlp`. Le fichier signé ne contient pas la version : la comparer à celle que donne le programme, sinon une ancienne version renommée passe.
+
+**Raisons d'un échec** (T219)
+
+| Message ou signe | Raison |
+| --- | --- |
+| `Private video`, `has been removed`, `This video is unavailable`, `This video is not available` | `not_found` |
+| `has not made this video available in your country`, ou titre et durée connus sans son | `not_playable` |
+| `Sign in to confirm your age` (tester « not a bot » avant, même début) | `adults_only` |
+| `live_status: is_live`, `This live stream recording is not available` | `live` |
+| 403 après trois essais, délai dépassé, « not a bot », 429, message inconnu | `youtube_unavailable` |
+
+**Conséquences pour la suite**
+
+- **T204** : `PlaylistId` refuse les « mix » (`RD…`).
+- **T218** : 20 ms stéréo ; ni redécoupage, ni réencodage.
+- **T219** : `--ignore-config --no-plugin-dirs --no-remote-components --no-js-runtimes --no-cookies --no-update --ignore-no-formats-error`, environnement vidé, adresse construite par nous après `--` ; un groupe de processus et un dossier temporaire par lancement ; directs retirés des recherches. Une playlist se lit en une demande.
+- **T221** : informations, puis son par `--load-info-json` ; budget de lecture par appel dans `symphonia` ; fin de fichier jugée sur le code de sortie de `yt-dlp` ; le son va dans `/data`, pas en mémoire (une heure : 62 à 68 Mo).
+- **T223** : la vidéo témoin teste le son, avec trois essais ; `pgp` sans ses options par défaut.
+- **T226** : Alpine, 512 Mo avec un seul moteur à la fois.
+
+## V1.14 — choix pris en route (à valider par Bastien)
+
+- **X1** (T204) — L'horloge a une seule forme : état, position, vitesse. La vitesse survit à une pause, un chargement garde sa position.
+- **X2** (T204) — `pause` et `resume` portent la position, pour le geste dans le lecteur comme pour le bouton : tous s'arrêtent sur l'image où la personne s'est arrêtée.
+- **X3** (T204) — L'élément en cours compte dans les 50 : 49 au plus attendent.
+- **X4** (T204) — Le pseudo du demandeur voyage avec l'élément, pour l'afficher même s'il est parti.
+- **X5** (T204) — Les « mix » de YouTube (`RD…`) ne sont pas des playlists : un lien de vidéo qui en porte un lance la vidéo.
+- **X6** (T204) — Une playlist saute les vidéos de plus de 12 h, mais les compte dans son total.

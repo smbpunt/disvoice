@@ -2,7 +2,8 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionSpan, MentionSpans, MessageBody, MessageContent,
-    MessageId, Nickname, PinState, QuotedContent, Reply, Timestamp, UnreadCount, UserId,
+    MessageId, Nickname, PinState, QuotedContent, Reply, TextContent, Timestamp, UnreadCount,
+    UserId,
 };
 use disvoice_text::Query;
 
@@ -82,8 +83,9 @@ impl MemoryStore {
                 })
             })
             .collect::<Result<Vec<_>, StoreError>>()?;
-        MessageContent::new(stored.body.clone(), attachments)
+        TextContent::new(stored.body.clone(), attachments)
             .and_then(|content| content.with_mention_spans(MentionSpans::new(spans)?))
+            .map(MessageContent::Text)
             .map_err(|error| StoreError::Corrupt(error.to_string()))
     }
 

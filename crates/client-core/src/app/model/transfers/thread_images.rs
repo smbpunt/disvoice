@@ -58,7 +58,7 @@ pub(super) fn images(message: &ChatMessage) -> impl Iterator<Item = &Attachment>
 #[cfg(test)]
 mod tests {
     use disvoice_protocol::{
-        FileName, FileSize, ImageFormat, MessageContent, PixelSize, Role, ServerMessage,
+        FileName, FileSize, ImageFormat, PixelSize, Role, ServerMessage, TextContent,
     };
 
     use super::*;
@@ -89,7 +89,7 @@ mod tests {
         for (id, files) in (1..).zip(messages) {
             let mut posted = message(id, ANNONCES, BOB);
             if !files.is_empty() {
-                posted.content = MessageContent::new(None, files).expect("content");
+                posted.content = TextContent::new(None, files).expect("content").into();
             }
             state.apply(&ServerMessage::MessageCreated { message: posted });
         }

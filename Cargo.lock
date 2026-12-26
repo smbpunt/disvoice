@@ -2131,7 +2131,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-bot"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2155,7 +2155,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2176,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client-cli"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2192,7 +2192,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-client-core"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "audio_thread_priority",
  "chrono",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-mcp"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-platform"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "block2",
  "core-foundation 0.10.0",
@@ -2290,7 +2290,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-protocol"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "emojis",
  "hex",
@@ -2302,7 +2302,7 @@ dependencies = [
 
 [[package]]
 name = "disvoice-server"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2344,14 +2344,14 @@ dependencies = [
 
 [[package]]
 name = "disvoice-text"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "unicode-normalization",
 ]
 
 [[package]]
 name = "disvoice-theme"
-version = "0.13.0-beta.1"
+version = "0.13.0-beta.2"
 dependencies = [
  "thiserror 2.0.21",
  "toml_edit 0.25.21+spec-1.1.0",

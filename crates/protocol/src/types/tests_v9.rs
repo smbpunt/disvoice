@@ -225,13 +225,16 @@ fn simple_enums_shapes() {
 #[test]
 fn features_and_storage_shapes() {
     let features = ServerFeatures {
+        playback: FeatureState::Enabled,
+        music: FeatureState::Disabled,
         direct_messages: FeatureState::Enabled,
         groups: FeatureState::Disabled,
         server_photo: FeatureState::Enabled,
         link_previews: FeatureState::Disabled,
     };
     let expected = json!({"direct_messages": "enabled", "groups": "disabled",
-        "server_photo": "enabled", "link_previews": "disabled"});
+        "server_photo": "enabled", "link_previews": "disabled",
+        "playback": "enabled", "music": "disabled"});
     assert_eq!(serde_json::to_value(features).unwrap(), expected);
     assert_eq!(
         serde_json::from_value::<ServerFeatures>(expected.clone()).unwrap(),

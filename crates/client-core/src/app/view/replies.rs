@@ -2,13 +2,14 @@
 //! a reply, "Reply to {nickname}" band above the input, checkbox
 //! of the "Appearance" tab. Everything is prepared here; the interface draws.
 
-use disvoice_protocol::{ChatMessage, Reply};
+use disvoice_protocol::{ChatMessage, QuotedText, Reply};
 
 use super::super::intent::Intent;
 use super::super::model::AppModel;
 use super::excerpt::{ExcerptPart, or_file, parts};
 use crate::i18n::{CommonLabel, ReplyText};
 use crate::state::ServerState;
+use crate::state::shown::written_quote;
 
 /// Quoted message line, above a reply (F212, F213).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,23 +52,23 @@ pub(super) fn quote(
             author_nickname,
             content,
             ..
-        } => QuoteView::Available {
-            author: author_nickname.to_string(),
-            excerpt: or_file(
-                model
-                    .bodies
-                    .quotes
-                    .get(*message_id)
-                    .map(|excerpt| {
-                        let shown = state.shown(content.body_text(), content.mention_spans());
-                        parts(excerpt, &shown)
-                    })
-                    .unwrap_or_default(),
-                content.body_text(),
-                content.attachment(),
-            ),
-            jump: Intent::JumpToMessage(message.channel_id, *message_id),
-        },
+        } => {
+            let (body, spans) = written_quote(content);
+            QuoteView::Available {
+                author: author_nickname.to_string(),
+                excerpt: or_file(
+                    model
+                        .bodies
+                        .quotes
+                        .get(*message_id)
+                        .map(|excerpt| parts(excerpt, &state.shown(body, spans)))
+                        .unwrap_or_default(),
+                    body,
+                    content.as_text().and_then(QuotedText::attachment),
+                ),
+                jump: Intent::JumpToMessage(message.channel_id, *message_id),
+            }
+        }
         Reply::Unavailable => QuoteView::Unavailable,
     })
 }

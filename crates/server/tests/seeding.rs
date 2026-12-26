@@ -45,6 +45,7 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     assert_eq!(
         snapshot.channels[2].kind,
         ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::DEFAULT,
             webcam: disvoice_protocol::SharePolicy::Everyone,
@@ -53,6 +54,7 @@ async fn configured_channels_are_created_only_in_an_empty_database() {
     assert_eq!(
         snapshot.channels[3].kind,
         ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::from_kbps(96).unwrap(),
             webcam: disvoice_protocol::SharePolicy::Everyone,

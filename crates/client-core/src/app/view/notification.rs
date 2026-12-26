@@ -15,6 +15,7 @@ use super::server_items;
 use crate::desktop::SystemNotification;
 use crate::i18n::{DirectText, Lang, NotifyLabel, NotifyText, WelcomeText};
 use crate::notify::{Preview, Target};
+use crate::state::shown::written;
 use crate::state::{PlaceInfo, ServerState};
 
 /// Longest preview, in characters (F345).
@@ -64,14 +65,14 @@ fn place_line(lang: Lang, slot: &Slot, state: &ServerState, message: &ChatMessag
 
 /// The excerpt of the message, as one line of plain text.
 fn preview(state: &ServerState, message: &ChatMessage) -> String {
-    let content = &message.content;
+    let (body, spans) = written(&message.content);
     let formatting = state
         .place(message.channel_id)
         .map_or(ChannelFormatting::Enabled, PlaceInfo::formatting);
-    let source = marked(content.body_text(), content.mention_spans());
+    let source = marked(body, spans);
     let pieces = or_file(
         parts(&excerpt(&source, formatting), &shown_of(state, message)),
-        content.body_text(),
+        body,
         first_file(message),
     );
     let text: String = pieces.into_iter().map(|piece| piece.text).collect();

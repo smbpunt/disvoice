@@ -16,7 +16,7 @@ use disvoice_client_core::{
 };
 use disvoice_protocol::{
     ChannelId, CleanupAction, ClientMessage, ConfigRevision, ConfigText, FileIds, MessageBody,
-    MessageId, OutgoingContent, PublicKey, ServerMessage,
+    MessageId, OutgoingContent, PublicKey, ServerMessage, TextContent,
 };
 use serde_json::Value;
 use tokio::time::Instant;
@@ -229,7 +229,7 @@ impl Session {
                         };
                         let echo = message.author_id == me
                             && message.channel_id == self.channel
-                            && message.content.body() == Some(body);
+                            && message.content.as_text().and_then(TextContent::body) == Some(body);
                         echo.then_some(message.id)
                     }
                     ServerEventKind::Status(_)

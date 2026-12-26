@@ -8,6 +8,7 @@
 #![warn(missing_docs)]
 
 mod auth;
+pub mod companion;
 mod constants;
 mod error;
 pub mod h264;
@@ -27,6 +28,8 @@ pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
 pub use messages::link_preview::{LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings};
+pub use messages::playback_events::{CompanionState, PlaybackEvent};
+pub use messages::playback_requests::PlaybackRequest;
 pub use messages::priority::{PriorityEvent, PriorityRequest};
 pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
@@ -48,7 +51,7 @@ pub use types::chat::{
 pub use types::config::{
     ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
 };
-pub use types::content::{MessageContent, OutgoingContent, QuotedContent};
+pub use types::content::{MessageContent, OutgoingContent, QuotedContent, QuotedText, TextContent};
 pub use types::direct::{
     Conversation, ConversationChange, ConversationCursor, ConversationKind, ConversationList,
     ConversationListRule, ConversationName, ConversationNameRule, ConversationParts,
@@ -85,6 +88,19 @@ pub use types::model::{
     ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess,
     ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
 };
+pub use types::opus::opus_duration;
+pub use types::playback::{
+    ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackCount, PlaybackCountRule,
+    PlaybackDuration, PlaybackDurationRule, PlaybackEntry, PlaybackEntryId, PlaybackEntryMarker,
+    PlaybackMedia, PlaybackPolicy, PlaybackPosition, PlaybackPositionRule, PlaybackQueue,
+    PlaybackQueueRule, PlaybackRequester, PlaybackSpeed, PlaybackState, PlaybackVolume,
+    PlaybackVolumeRule, QueuePlace, QueuePlaceRule,
+};
+pub use types::playback_control::{
+    PlaybackAction, PlaybackFailure, PlaybackReport, PlaybackResult, PlaybackResults,
+    PlaybackResultsRule, PlaybackSearch, PlaybackSearchRule, PlaybackStopReason, PlaybackTarget,
+};
+pub use types::playback_note::{PlaybackNote, PlaybackOutcome};
 pub use types::preview_address::{PreviewAddress, PreviewUrl};
 pub use types::preview_host::{PreviewDomain, PreviewDomains, PreviewDomainsRule, PreviewHost};
 pub use types::preview_text::{
@@ -118,7 +134,9 @@ pub use types::theme::{
     BackgroundSizeRule, ServerTheme, ThemeBackground, ThemeValues,
 };
 pub use types::token::FileToken;
-pub use types::tracks::{OfferSession, OfferedTrack, OfferedTracks, OfferedTracksRule, TrackRole};
+pub use types::tracks::{
+    OfferSession, OfferedTrack, OfferedTracks, OfferedTracksRule, TrackRole, TrackSource,
+};
 pub use types::upload::{
     AttachmentIds, FileIds, UploadContent, UploadIds, UploadSpec, UploadTarget,
 };
@@ -135,3 +153,6 @@ pub use types::views::{
     VideoViewsRule, ViewAudio, ViewMark, ViewVersion, WantedVersions, WantedVersionsRule,
 };
 pub use types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
+pub use types::youtube::{
+    LinkRefusal, PlaylistId, PlaylistIdRule, VideoId, VideoIdRule, YoutubeLink,
+};

@@ -39,6 +39,7 @@ fn state() -> ServerState {
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
+            playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,

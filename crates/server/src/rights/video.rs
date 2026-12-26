@@ -56,6 +56,7 @@ mod tests {
         for share in POLICIES {
             for webcam in POLICIES {
                 let voice = ChannelKind::Voice {
+                    playback: disvoice_protocol::PlaybackPolicy::default(),
                     bitrate: Bitrate::DEFAULT,
                     share,
                     webcam,

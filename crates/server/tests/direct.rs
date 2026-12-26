@@ -83,7 +83,14 @@ async fn the_other_member_sees_nothing_before_the_first_message() {
         .last_message
         .as_ref()
         .unwrap();
-    assert_eq!(last.content.body().map(MessageBody::as_str), Some("salut"));
+    assert_eq!(
+        last.content
+            .as_text()
+            .unwrap()
+            .body()
+            .map(MessageBody::as_str),
+        Some("salut")
+    );
     server.shutdown().await;
 }
 
@@ -119,7 +126,7 @@ async fn an_offline_member_finds_messages_and_unread_at_login() {
     };
     let texts: Vec<&str> = messages
         .iter()
-        .filter_map(|m| m.content.body().map(MessageBody::as_str))
+        .filter_map(|m| m.content.as_text().unwrap().body().map(MessageBody::as_str))
         .collect();
     assert_eq!(texts, ["deux", "un"], "newest first");
     server.shutdown().await;
@@ -269,7 +276,14 @@ async fn everything_is_kept_across_a_restart() {
         .last_message
         .as_ref()
         .unwrap();
-    assert_eq!(last.content.body().map(MessageBody::as_str), Some("gardé"));
+    assert_eq!(
+        last.content
+            .as_text()
+            .unwrap()
+            .body()
+            .map(MessageBody::as_str),
+        Some("gardé")
+    );
     assert!(list(&mut bob).await.conversations.is_empty());
     assert_eq!(direct_with(&mut bob, alice.user_id).await, place);
     server.shutdown().await;

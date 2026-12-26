@@ -133,6 +133,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
         | ServerMessage::Profile(_)
+        | ServerMessage::Playback(_)
         | ServerMessage::Direct(_)
         | ServerMessage::LinkPreview(_)
         | ServerMessage::Priority(_)

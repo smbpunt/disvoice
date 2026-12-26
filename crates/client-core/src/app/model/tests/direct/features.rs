@@ -17,6 +17,8 @@ fn changed(
         SERVER,
         ServerMessage::Direct(DirectEvent::ServerFeaturesChanged {
             features: ServerFeatures {
+                playback: FeatureState::Enabled,
+                music: FeatureState::Disabled,
                 direct_messages: direct,
                 groups,
                 server_photo: FeatureState::Enabled,

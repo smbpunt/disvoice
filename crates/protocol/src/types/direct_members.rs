@@ -106,9 +106,10 @@ pub struct DirectPeer {
     pub messages: PeerMessages,
 }
 
-/// Features of the server: direct messages, its picture and the link
-/// previews (F340, F366, F399). All enabled by default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Features of the server: direct messages, its picture, the link previews,
+/// music and videos (F340, F366, F399, F542, F546). All enabled by default,
+/// but what needs the music program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ServerFeatures {
     /// Direct messages.
     pub direct_messages: FeatureState,
@@ -118,6 +119,25 @@ pub struct ServerFeatures {
     pub server_photo: FeatureState,
     /// Link previews (F399).
     pub link_previews: FeatureState,
+    /// Music and videos in the voice channels (F542).
+    pub playback: FeatureState,
+    /// What needs the music program: music, search by title, playlists
+    /// (F546). Enabled only while the program is there and `playback` is
+    /// enabled.
+    pub music: FeatureState,
+}
+
+impl Default for ServerFeatures {
+    fn default() -> Self {
+        Self {
+            direct_messages: FeatureState::Enabled,
+            groups: FeatureState::Enabled,
+            server_photo: FeatureState::Enabled,
+            link_previews: FeatureState::Enabled,
+            playback: FeatureState::Enabled,
+            music: FeatureState::Disabled,
+        }
+    }
 }
 
 /// Weight of the direct messages, in `storage` (F369).

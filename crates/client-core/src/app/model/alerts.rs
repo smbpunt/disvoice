@@ -218,6 +218,8 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::Direct(_)
         // Protocol 11: no sound announces a priority speaker (F439).
         | ServerMessage::Priority(_)
+        // Protocol 14 (music and videos): not followed yet (T214).
+        | ServerMessage::Playback(_)
         // Protocol 13: the new colors are enough.
         | ServerMessage::Theme(_) => Alert::default(),
     }

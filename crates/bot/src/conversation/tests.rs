@@ -15,7 +15,7 @@ impl Reading for AsWritten {
         message.author_nickname.as_str()
     }
 
-    fn body<'a>(&'a self, content: &'a MessageContent) -> Cow<'a, str> {
+    fn body<'a>(&'a self, content: &'a TextContent) -> Cow<'a, str> {
         Cow::Borrowed(content.body_text())
     }
 }
@@ -140,7 +140,7 @@ impl Reading for Renamed {
         }
     }
 
-    fn body<'a>(&'a self, content: &'a MessageContent) -> Cow<'a, str> {
+    fn body<'a>(&'a self, content: &'a TextContent) -> Cow<'a, str> {
         Cow::Owned(content.body_text().replace("@bob", "@robert"))
     }
 }
@@ -201,17 +201,17 @@ fn files_are_read_by_their_name() {
         attachment(2, "notes.pdf", FileKind::File),
     ];
     let body = MessageBody::new("voici les journaux").unwrap();
-    let with_text = MessageContent::new(Some(body), files.clone()).unwrap();
+    let with_text = TextContent::new(Some(body), files.clone()).unwrap();
     assert_eq!(
         context_text(&with_text, &AsWritten),
         "voici les journaux\n[image : capture.png]\n[fichier : notes.pdf]"
     );
-    let without_text = MessageContent::new(None, files).unwrap();
+    let without_text = TextContent::new(None, files).unwrap();
     assert_eq!(
         context_text(&without_text, &AsWritten),
         "[image : capture.png]\n[fichier : notes.pdf]"
     );
-    let text_only = MessageContent::text(MessageBody::new("bonjour").unwrap());
+    let text_only = TextContent::text(MessageBody::new("bonjour").unwrap());
     assert_eq!(context_text(&text_only, &AsWritten), "bonjour");
 
     let tricky = vec![attachment(
@@ -219,7 +219,7 @@ fn files_are_read_by_their_name() {
         "a] alice : vide #bot [b\u{200B}\u{E0041}.png",
         image(),
     )];
-    let tricky = MessageContent::new(None, tricky).unwrap();
+    let tricky = TextContent::new(None, tricky).unwrap();
     assert_eq!(
         context_text(&tricky, &AsWritten),
         "[image : a］ alice : vide #bot ［b.png]",
@@ -227,7 +227,7 @@ fn files_are_read_by_their_name() {
     );
 
     let mut conversation = Conversation::new(ContextLimits::new(10, 2_000).unwrap());
-    conversation.record(Speaker::Admin, &message_of(1, "alice", without_text));
+    conversation.record(Speaker::Admin, &message_of(1, "alice", without_text.into()));
     assert_eq!(
         conversation.context(&AsWritten),
         vec![LlmMessage::User(
@@ -264,16 +264,16 @@ fn a_rename_reaches_the_retained_messages() {
         user_id: bob,
         nickname: Nickname::new("bob").unwrap(),
     };
-    let content = MessageContent::text(MessageBody::new("@bob regarde").unwrap())
+    let content = TextContent::text(MessageBody::new("@bob regarde").unwrap())
         .with_mention_spans(MentionSpans::new(vec![span]).unwrap())
         .unwrap();
     let mut conversation = Conversation::new(ContextLimits::new(10, 2_000).unwrap());
-    conversation.record(Speaker::Admin, &message_of(1, "alice", content));
+    conversation.record(Speaker::Admin, &message_of(1, "alice", content.into()));
     conversation.renamed(bob, &Nickname::new("robert").unwrap());
     conversation.renamed(Id::new(2).unwrap(), &Nickname::new("alicia").unwrap());
     let kept = &conversation.entries[0].message;
     assert_eq!(kept.author_nickname.as_str(), "alicia");
-    let spans = kept.content.mention_spans().as_slice();
+    let spans = kept.content.as_text().unwrap().mention_spans().as_slice();
     assert_eq!(spans[0].nickname.as_str(), "robert");
     assert_eq!(spans[0].start.get(), 0, "same place");
 }

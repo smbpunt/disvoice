@@ -213,7 +213,7 @@ fn spans_are_sorted_and_apart() {
 fn spans_fit_in_the_text() {
     let body = MessageBody::new("@bob").unwrap();
     let spans = |list| MentionSpans::new(list).unwrap();
-    let text = MessageContent::text(body.clone());
+    let text = TextContent::text(body.clone());
     assert!(
         text.clone()
             .with_mention_spans(spans(vec![span(0, 4)]))
@@ -225,7 +225,7 @@ fn spans_fit_in_the_text() {
             .is_err()
     );
     assert!(text.with_mention_spans(spans(vec![span(3, 2)])).is_err());
-    let quote = QuotedContent::text(body);
+    let quote = QuotedText::text(body);
     assert!(
         quote
             .clone()
@@ -239,7 +239,7 @@ fn spans_fit_in_the_text() {
         size: FileSize::new(1).unwrap(),
         kind: FileKind::File,
     };
-    let files_only = MessageContent::new(None, vec![file]).unwrap();
+    let files_only = TextContent::new(None, vec![file]).unwrap();
     assert!(
         files_only
             .clone()
@@ -251,7 +251,7 @@ fn spans_fit_in_the_text() {
             .with_mention_spans(spans(vec![span(0, 2)]))
             .is_err()
     );
-    let quote_of_file = QuotedContent::new(None, Some(FileName::new("a").unwrap())).unwrap();
+    let quote_of_file = QuotedText::new(None, Some(FileName::new("a").unwrap())).unwrap();
     assert!(
         quote_of_file
             .with_mention_spans(spans(vec![span(0, 2)]))
@@ -262,9 +262,12 @@ fn spans_fit_in_the_text() {
 /// A reply quotes the spans of the message it quotes.
 #[test]
 fn quote_keeps_the_spans() {
-    let content = MessageContent::text(MessageBody::new("@bob !").unwrap())
+    let content = TextContent::text(MessageBody::new("@bob !").unwrap())
         .with_mention_spans(MentionSpans::new(vec![span(0, 4)]).unwrap())
         .unwrap();
-    let quote = QuotedContent::of(&content);
-    assert_eq!(quote.mention_spans(), content.mention_spans());
+    let quote = QuotedContent::of(&content.clone().into());
+    assert_eq!(
+        quote.as_text().unwrap().mention_spans(),
+        content.mention_spans()
+    );
 }

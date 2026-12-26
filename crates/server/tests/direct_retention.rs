@@ -50,7 +50,7 @@ fn deletes(seen: &[ServerMessage], place: ChannelId, message: MessageId) -> bool
 async fn until_text(session: &mut Session, text: &str) -> Vec<ServerMessage> {
     until(session, |m| {
         matches!(m, ServerMessage::MessageCreated { message }
-            if message.content.body().is_some_and(|b| b.as_str() == text))
+            if message.content.as_text().unwrap().body().is_some_and(|b| b.as_str() == text))
     })
     .await
 }

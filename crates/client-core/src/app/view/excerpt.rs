@@ -7,7 +7,7 @@ use disvoice_text::{Excerpt, Query, SegmentKind};
 use super::super::model::bodies::marked::restore;
 use super::rich::mask;
 use crate::state::ServerState;
-use crate::state::shown::Shown;
+use crate::state::shown::{Shown, written};
 
 /// Piece of an excerpt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,8 +56,8 @@ pub(super) fn parts(excerpt: &Excerpt, shown: &Shown<'_>) -> Vec<ExcerptPart> {
 
 /// Displayed text of a message, for the `@nickname` of its excerpt.
 pub(super) fn shown_of<'a>(state: &'a ServerState, message: &'a ChatMessage) -> Shown<'a> {
-    let content = &message.content;
-    state.shown(content.body_text(), content.mention_spans())
+    let (body, spans) = written(&message.content);
+    state.shown(body, spans)
 }
 
 fn part(text: String, look: ExcerptLook) -> ExcerptPart {
@@ -87,7 +87,7 @@ pub(super) fn result_parts(
 ) -> Vec<ExcerptPart> {
     match found_file(message, words) {
         Some(name) => with_found(parts, name),
-        None => or_file(parts, message.content.body_text(), first_file(message)),
+        None => or_file(parts, written(&message.content).0, first_file(message)),
     }
 }
 

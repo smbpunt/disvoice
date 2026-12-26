@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest, MediaId,
-    PriorityRequest, ServerMessage, UserId, VideoRequest, VoiceLeaveReason,
+    PlaybackRequest, PriorityRequest, ServerMessage, UserId, VideoRequest, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -128,6 +128,7 @@ fn touches_config(message: &ClientMessage) -> bool {
             VideoRequest::SetChannelWebcam { .. } | VideoRequest::SetVideoLimits { .. },
         ) => true,
         ClientMessage::Files(request) => file_request_touches_config(request),
+        ClientMessage::Playback(request) => playback_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
         // ban; mic mutes are not in the file
         // (ongoing moderation); the rest touches neither settings,
@@ -196,6 +197,27 @@ fn file_request_touches_config(request: &FileRequest) -> bool {
         | FileRequest::FetchStorage
         | FileRequest::PlanCleanup { .. }
         | FileRequest::ApplyCleanup(_) => false,
+    }
+}
+
+/// Same question for the requests of protocol 14: the right of a channel and
+/// the switch of the server are in the file (F541, F542).
+fn playback_request_touches_config(request: &PlaybackRequest) -> bool {
+    match request {
+        PlaybackRequest::SetChannelPlayback { .. } | PlaybackRequest::SetPlaybackEnabled { .. } => {
+            true
+        }
+        PlaybackRequest::StartPlayback { .. }
+        | PlaybackRequest::SearchPlayback { .. }
+        | PlaybackRequest::ControlPlayback { .. }
+        | PlaybackRequest::SetPlaybackVolume { .. }
+        | PlaybackRequest::ClearPlaybackQueue { .. }
+        | PlaybackRequest::StopPlayback { .. }
+        | PlaybackRequest::WatchPlayback { .. }
+        | PlaybackRequest::UnwatchPlayback { .. }
+        | PlaybackRequest::ReportPlayback { .. }
+        | PlaybackRequest::FetchPlayback { .. }
+        | PlaybackRequest::GetPlaybackStatus => false,
     }
 }
 

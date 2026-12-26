@@ -50,7 +50,7 @@ async fn reply(
 async fn created(connection: &mut Connection, text: &str) -> ChatMessage {
     let wanted = |message: &ServerMessage| {
         matches!(message, ServerMessage::MessageCreated { message }
-            if message.content.body_text() == text)
+            if message.content.as_text().unwrap().body_text() == text)
     };
     match collect_until(connection, wanted).await.pop() {
         Some(ServerMessage::MessageCreated { message }) => message,
@@ -131,7 +131,7 @@ async fn unreadable_targets_are_not_found() {
         assert_eq!(answer, Err(ErrorCode::NotFound), "{target}");
         let sent = |message: &ServerMessage| {
             matches!(message, ServerMessage::MessageCreated { message }
-                if message.content.body_text() == "non")
+                if message.content.as_text().unwrap().body_text() == "non")
         };
         assert!(!received.iter().any(sent), "{received:?}");
     }
@@ -180,7 +180,10 @@ async fn each_reader_gets_the_quote_he_may_read() {
         .unwrap();
     let for_alice = edited(&mut alice, answer.id).await;
     assert_eq!(
-        (for_alice.content.body_text(), for_alice.reply),
+        (
+            for_alice.content.as_text().unwrap().body_text(),
+            for_alice.reply
+        ),
         ("réponse modifiée", quoting(&question))
     );
     assert_eq!(

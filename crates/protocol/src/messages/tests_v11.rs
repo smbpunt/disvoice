@@ -49,7 +49,7 @@ fn snapshot_json() -> Value {
            "categories": [], "channels": [], "users": [],
            "voice_states": [{"user_id": 1, "channel_id": 4, "server_mute": "unmuted",
                              "self_voice": "open"}],
-           "unread": [], "shares": [], "webcams": [],
+           "unread": [], "shares": [], "webcams": [], "playbacks": [],
            "video_limits": VideoLimits::default(),
            "priority_attenuation_percent": 70,
            "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
@@ -58,7 +58,8 @@ fn snapshot_json() -> Value {
                                 "photos": "enabled"},
            "photo": null, "theme": null,
            "features": {"direct_messages": "enabled", "groups": "enabled",
-                        "server_photo": "enabled", "link_previews": "enabled"},
+                        "server_photo": "enabled", "link_previews": "enabled",
+                        "playback": "enabled", "music": "disabled"},
            "direct_peers": []})
 }
 

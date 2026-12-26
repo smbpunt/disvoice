@@ -1,6 +1,6 @@
 # Disvoice — Plan d'implémentation
 
-La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T187, est faite le 25/12/2026. La V1.13, T188 à T201, est en cours ; la V1.14, T202 à T227, est découpée et comparée au code. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
+La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T187, est faite le 25/12/2026. La V1.13, T188 à T201, est faite le 26/12/2026. La V1.14, T202 à T227, est en cours. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
 
 Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `exigences.md` (exigences F numérotées), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Les exigences numérotées (F) sont dans `exigences.md` du dossier de leur version ; [SPEC.md](SPEC.md) ne garde que l'objectif, les principes, les choix techniques, les exigences non fonctionnelles et le périmètre. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
@@ -15,7 +15,7 @@ Quand une nouvelle version commence, la section de la version terminée part dan
 
 ## Versions cadrées
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; découpée ci-dessous, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; découpée ci-dessous, T202 à T227). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; découpée ci-dessous, T202 à T227). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.
 
 ## Architecture
 
@@ -42,11 +42,18 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 25/12/2026
+## Reprise — état au 26/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication complète, `.dmg` et zip Windows compris (run 51845126527). Seconde livraison : T197 à T200 faites. La CI de `622e9d50` (run 51848042971) était rouge sous Linux par une course dans un test, `an_invisible_reading_goes_out_at_a_visible_connection` (accusé publié juste après `welcome`), corrigée avec T200. Suite : T201, recette et version `0.13.0-beta.2` (étape 114). En avance : **T202**, prototype du lecteur : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md) ; **Windows attend Bastien** (essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt), T210 et T213 ne commencent pas avant. T203, prototype `yt-dlp`, en cours sur la branche `proto/v1.14-ytdlp`.
+**V1.14 en cours** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
 
-### Avant la V1.13
+- **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
+- **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
+- **Faites** : T204, protocole 14 (étape 116).
+- **En cours** : T205, droits et configuration du serveur (`v1.14/t205`), et T206, état et règles du client (`v1.14/t206`), étape 117.
+
+### Avant la V1.14
+
+**La V1.13 « Thèmes » est codée et recettée sur papier** : T188 à T201 faites les 25 et 26/12/2026 (étapes 105 à 114), exigences F490 à F513, protocole 13, migration 0025. Versions `0.13.0-beta.1` et `0.13.0-beta.2`. Recette, choix X1 à X36 et limites : [v1.13/recette.md](v1.13/recette.md) ; tâches : [v1.13/historique.md](v1.13/historique.md). **Dernier passage complet** : 5 350 réussis, 4 bancs ignorés, 1 échec sous charge : `the_server_answers_during_a_decode` (V1.9), dont le décodage dépasse le délai d'attente du test quand la machine compile à côté ; réussi seul au calme. Rien vu à l'écran ni sous Windows : 52 essais dans [v1.13/essais.md](v1.13/essais.md). À regarder d'abord : T188.1 (fond fixe par défaut sous Windows ou non), l'émoji composé refusé (X6), la mémoire avec une image de fond, 188 Mo pour une cible de 150 (X8). Deux tests instables corrigés pendant T200 et T201, dans les tests et l'outil de charge seulement : `an_invisible_reading_goes_out_at_a_visible_connection` et `eight_clients_on_two_channels_pass_the_load_test`. Défaut corrigé au passage dans la 0.13.0-beta.1 : un spectateur pouvait rester figé après une mauvaise passe du réseau (présent dans la 0.12.0-beta.1).
 
 **La V1.12 « Partage et webcam » est codée et recettée sur papier** : T164 à T184, T186 et T187 faites les 24 et 25/12/2026 (étapes 93 à 104), exigences F448 à F489, protocole 12, migration 0024. Version `0.12.0-beta.1`. Recette, choix X1 à X54 et limites : [v1.12/recette.md](v1.12/recette.md) ; tâches : [v1.12/historique.md](v1.12/historique.md). **Dernier passage complet** : 4 981 réussis, 0 échec, 4 bancs ignorés. CI verte sur `c41a53bf` (run 51788096089), avant le commit de version. Aucune vraie caméra ni aucun partage réel essayé : 144 essais dans [v1.12/essais.md](v1.12/essais.md). À regarder d'abord : la phrase de F474 tenue en partie (X7), la mémoire du client dans les premières minutes (T183.1), et la limite au-delà de 50 personnes par canal (T182).
 
@@ -118,106 +125,11 @@ Décisions :
 - aucune mesure du client ne peut tourner pendant que Bastien utilise la machine (fenêtre recouverte non dessinée) ;
 - le serveur n'attend pas la fin des sessions à l'arrêt : un test ne doit rien affirmer sur le disque juste après `shutdown()`.
 
-La V1.12 est dans [v1.12/plan.md](v1.12/plan.md). La V1.10 est dans [v1.10/plan.md](v1.10/plan.md). La V1.9 est dans [v1.9/plan.md](v1.9/plan.md). La V1.8 est dans [v1.8/plan.md](v1.8/plan.md). La V1.7 est dans [v1.7/plan.md](v1.7/plan.md).
+La V1.13 est dans [v1.13/plan.md](v1.13/plan.md). La V1.12 est dans [v1.12/plan.md](v1.12/plan.md). La V1.10 est dans [v1.10/plan.md](v1.10/plan.md). La V1.9 est dans [v1.9/plan.md](v1.9/plan.md). La V1.8 est dans [v1.8/plan.md](v1.8/plan.md). La V1.7 est dans [v1.7/plan.md](v1.7/plan.md).
 
 ## Passe de fixes V1.8 (étapes 78 et 79)
 
 Faite le 20/12/2026 : T135 à T139, les six points « À corriger » de la séance Windows. Détail dans [v1.8/historique.md](v1.8/historique.md), choix dans [v1.8/decisions.md](v1.8/decisions.md) (« passe de fixes »), essais T135.1 à T138.4 dans [v1.8/essais.md](v1.8/essais.md).
-
-## V1.13
-
-« Thèmes » : trois thèmes de plus, thèmes importés, thème de serveur. Exigences F490 à F513 de [v1.13/exigences.md](v1.13/exigences.md) ; F80, F81, F90, F156, F157, F159 à F161, F171, F176, F181, F255, F259, F262 et F439 étendues. Choix fonctionnels arrêtés : `docs/v1.13/spec.md`, qui fait foi. Choix techniques, valeurs des thèmes et choix de cadrage à valider : [v1.13/decisions.md](v1.13/decisions.md). Commence quand la V1.12 est finie. Deux livraisons, chacune avec sa version : `0.13.0-beta.1` (thèmes et import, sans toucher au protocole ni au serveur), puis `0.13.0-beta.2` (thème de serveur, protocole 13).
-
-F493 (« Clair » et « Sombre » ne bougent pas) et F511 (sortir d'un thème illisible) sont exigées avec leurs tests.
-
-**Consigne de Bastien (24/12/2026)** : la maquette est une direction artistique ; aucune fonctionnalité n'est ajoutée ; ni « Cyberpunk » ni « Tron » dans le produit ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.13/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
-
-**Polices** : Bastien a accepté le 24/12/2026 le téléchargement d'Instrument Serif 400 et de Geist Mono Medium, pour T191.
-
-### Architecture V1.13
-
-Un crate de plus, `crates/theme`, pur. Pas de nouveau binaire, pas de nouveau port.
-
-- **`crates/theme`** : clés, types validés, lecture TOML, liste des problèmes, contraste, bornes de l'image, les cinq thèmes intégrés (`themes/*.toml`, en `include_str!`) et l'exemple de la documentation. Ni E/S, ni gpui, ni décodage d'image. Pris par `client`, `client-core` (en option, comme `crates/text`) et `server`.
-- **Client, modèle** (`client-core/app`) : `themes/` (nouveau) : bibliothèque des thèmes importés, choix, repli sur « Système » ; `themes/shown.rs` (pur) : la seule règle qui dit quel thème s'applique, d'après l'écran, le panneau et « Ignorer » ; `themes/server.rs` : copies des thèmes de serveur, sur le modèle de `server_photos/` ; `backdrop/drift.rs` (pur) : position des taches et règle « le fond bouge-t-il ? ». `Appearance` ne désigne plus que le thème du système.
-- **Client, interface** : `theme/` convertit un thème du crate en couleurs gpui, un seul thème appliqué à la fois ; `backdrop.rs` dessine taches, motifs et image du thème appliqué ; `views/appearance.rs` a le menu (`views/select.rs` de T167), l'aperçu et l'import ; `views/admin_theme.rs` (nouveau).
-- **Système** (`crates/platform`) : `motion/` (nouveau) lit « moins d'animations », sur le modèle de `quiet/`.
-- **Serveur** : `server_theme/` (nouveau), sur le modèle de `server_photo/` ; `rights/server_theme.rs`, seul point de contrôle, avec `Action::ManageServer` ; route `GET /themes/<ThemeId>` ; annonces dans le même tour que l'atténuation. Migration `0025` : table `server_theme` à une ligne, déclencheurs sur `blobs`, table `uploads` reconstruite avec la cible de plus.
-
-### Protocole 13
-
-- **Types** : `ThemeId` (32 hexa, neuf à chaque import) ; `ThemeValues` (texte de 1 à 16 384 octets, sans caractère de contrôle hors fins de ligne et tabulations) ; `ServerTheme` : `{ id, values, background: { size, format: "png" | "jpeg", width, height } | null }`.
-- **Envoi de l'image** : `UploadTarget` gagne `theme_background` ; `UploadContent::Background { format, width, height }`, côtés de 1 à 2 560, 1 Mio au plus.
-- **Instantané** : `theme: ThemeId | null`. **Stockage** : `server_theme_bytes`.
-- **Client → serveur**, sous `ClientMessage::Theme(ThemeRequest)` : `set_server_theme { values, background: UploadId | null }` et `remove_server_theme` (admin) ; `fetch_server_theme`.
-- **Serveur → client**, sous `ServerMessage::Theme(ThemeEvent)` : `server_theme { request_id, theme: ServerTheme | null }` au demandeur ; `server_theme_changed { theme: ThemeId | null }` à tous.
-- **HTTP** : `GET /themes/<ThemeId>`, l'image de fond, avec le jeton de session ; `404` si le thème est inconnu, remplacé, retiré ou sans image.
-- **Refus** : `forbidden`, `unknown_upload`, `upload_incomplete`, `not_an_image`, `not_found`, `storage_quota_reached`, et deux codes nouveaux : `invalid_theme` et `background_too_large`. `invalid_theme` aussi quand les valeurs nomment une image sans `background`, ou l'inverse. `fetch_server_theme` sans thème répond `null`. Un refus garde l'ancien thème.
-
-### Prototype et replis
-
-Code jetable, branche `proto/v1.13`, jamais fusionnée ; les mesures entrent dans [v1.13/decisions.md](v1.13/decisions.md). La partie à faire à la main ne bloque aucune tâche (règle du 29/11/2026).
-
-**T188 — fond animé.** Niveau : dev senior. Le fond de « Néon » en taches qui dérivent à 12 images par seconde, dans le vrai client, salon chargé. Sur ce Mac, machine libre ; sous Windows, un petit programme par Bastien.
-
-| Ce qu'on mesure | Attendu | Repli, dans l'ordre |
-| --- | --- | --- |
-| Processeur et carte graphique, fond animé contre fixe, fenêtre en grand | moins de 3 % d'un cœur et de 5 % de la carte en plus | 8 images par seconde ; fond figé pendant une vidéo ; fixe par défaut sous Windows, sur décision de Bastien |
-| Fenêtre au second plan, réduite, couverte | aucune image dessinée par le fond | — |
-| Vidéo 1080p60 regardée en même temps | aucune image perdue de plus | fond figé pendant une vidéo |
-| 50 changements de thème, image de fond comprise | mémoire stable, client sous 150 Mo | image réduite à 1 920 pixels |
-| Mouvement vu à l'œil | fluide, discret | dérive plus lente |
-
-### Ordre des tâches
-
-| Étape | Agent 1 | Agent 2 |
-| --- | --- | --- |
-| 105 | T188 — prototype : fond animé | T189 — `crates/theme` |
-| 106 | T190 — client : les thèmes actuels en fichiers | T193 — système : moins d'animations |
-| 107 | T191 — client : trois thèmes, clés, polices | T192 — client : fond |
-| 108 | T194 — client : import | T196 — documentation : créer un thème |
-| 109 | T195 — client : menu, aperçu ; version `0.13.0-beta.1` | — |
-| 110 | T197 — protocole 13 | — |
-| 111 | T198 — serveur : thème du serveur | — |
-| 112 | T199 — client : thème de serveur | — |
-| 113 | T200 — client : import par l'admin | — |
-| 114 | T201 — recette V1.13 et version `0.13.0-beta.2` | — |
-
-Les règles des étapes à deux agents s'appliquent (un worktree par agent, branche `v1.13/tNNN`). Aucune tâche ne dépend d'une tâche de sa propre étape. Croisements connus :
-
-- Étape 107 : `theme/mod.rs`. T191 a les couleurs, les ombres et les polices ; T192 n'y ajoute que le fond. T191 fusionne en premier.
-- Étape 106 : `interface_prefs.rs` est à T190 seul ; T193 ne touche que `platform` et son trait.
-
-**Niveaux** : T189, T197, T198 et T199 sont **sensibles** (vérification partagée avec le serveur, protocole, droits, base, contenu reçu d'un serveur). T190 à T195 et T200 sont **normales** ; pour T190, l'orchestrateur lit en plus les tests d'identité. T196 est **simple**. T188 et T201 vont à un dev senior.
-
-**Windows** : T193 passe par une PR brouillon pour avoir la CI. **Fichiers proches de 400 lignes** : `theme/metrics.rs`, `app/runtime/execute.rs`, `app/model/events.rs`, `protocol/messages/client.rs`, `messages/server.rs`, `server/view.rs`, `app/view/types.rs`, `app/panels/settings.rs`, `main.rs`, `views/widgets.rs` (relevé avant la V1.12, à refaire) ; chaque tâche découpe ceux qu'elle touche avant d'y ajouter.
-
-### Tâches
-
-**Première livraison : thèmes et import**
-
-
-**Seconde livraison : thème de serveur**
-
-- [ ] **T201** — Recette V1.13 et version `0.13.0-beta.2` (dev senior).
-  - Chaque exigence F490 à F513 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien, `docs/MCP.md`, README et `SPEC.md` relus.
-
-### Refus à la relecture
-
-Ceux des versions précédentes s'appliquent, avec `docs/v1.13/spec.md` comme périmètre. S'ajoutent :
-
-- « Clair » ou « Sombre » qui change ailleurs qu'à l'anneau d'un prioritaire ; un test d'identité avec une tolérance.
-- Une couleur, une ombre ou une police écrite dans une vue ; un `if` sur le nom d'un thème.
-- Une taille, un rayon ou une disposition qui dépend du thème.
-- Une animation à la cadence de l'écran ; une minuterie qui tourne quand le fond ne bouge pas ; `refresh_windows` pour animer.
-- Une image rendue deux fois à l'atlas, ou libérée ailleurs que par la vue qui la dessine.
-- Une seconde vérification écrite à part de `crates/theme`, au client ou au serveur ; un import qui s'arrête au premier problème.
-- Un second endroit qui décide du thème affiché, hors de `themes/shown.rs`.
-- Un thème de serveur appliqué sans avoir été revérifié par le client ; les valeurs d'un thème dans l'instantané.
-- Du CSS, du code, une adresse ou un chemin dans un thème ; une police importée.
-- « Cyberpunk » ou « Tron » dans le client, le code ou `docs/THEMES.md`.
-- Une clé absente acceptée dans un thème du format courant ; une clé ajoutée sans clé de reprise (F513) ; un champ ou un chemin gardé pour un ancien client.
-- Hors périmètre : bibliothèque en ligne, éditeur, dossier de dépôt au serveur, couleur d'accent au choix, version claire des trois thèmes, clé de thème dans `disvoice.toml`.
 
 ## V1.14
 
@@ -352,10 +264,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : les vidéos**
 
 - [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
-- [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus.
-- [ ] **T204** — Protocole 14 (sensible, après T202 et T203).
-  - Types, messages des deux connexions, `MessageContent` à deux cas, version 14, `PROTOCOL.md`, `match` complétés partout, client et bot compris, sans rien dessiner de neuf. Les demandes répondent `invalid_state` jusqu'à leur tâche.
-  - Exigences : types et messages de F514 à F523, F539, F545. Tests : bornes et forme JSON ; chaque forme de lien, liens hostiles ; `opus_duration`.
+- [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
 - [ ] **T205** — Serveur : droits et configuration (sensible).
   - Migration `0026` en entier (`playback_notes` comprise), `rights/playback.rs`, droit par canal, interrupteur, `companion_key`, fichier, plan, miroir, premier démarrage, textes de `read_config`.
   - Exigences : F541, F542. Tests : droits par rôle et par valeur ; changement par le client et par le fichier ; premier démarrage avec un fichier rempli ; plan lisible.

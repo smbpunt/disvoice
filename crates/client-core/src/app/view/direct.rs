@@ -17,6 +17,7 @@ use super::{ActionView, MemberView, MembersView, badge, call, groups};
 use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
 use crate::notify;
 use crate::state::conversations::ListedConversation;
+use crate::state::shown::written;
 use crate::state::{Entry, ServerState};
 
 /// "Direct messages" section of the displayed server (F323).
@@ -211,7 +212,6 @@ fn excerpt(
     let Some(last) = conversation.last_message() else {
         return Vec::new();
     };
-    let content = &last.content;
     let text = or_file(
         model
             .direct
@@ -219,7 +219,7 @@ fn excerpt(
             .get(last.id)
             .map(|excerpt| parts(excerpt, &shown_of(state, last)))
             .unwrap_or_default(),
-        content.body_text(),
+        written(&last.content).0,
         first_file(last),
     );
     let lang = model.lang();

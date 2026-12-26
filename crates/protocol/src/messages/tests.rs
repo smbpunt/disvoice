@@ -52,6 +52,7 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         category_id: Some(category(1)),
         name: ChannelName::new("Salon").unwrap(),
         kind: ChannelKind::Voice {
+            playback: crate::PlaybackPolicy::default(),
             bitrate: Bitrate::DEFAULT,
             share: SharePolicy::Admins,
             webcam: SharePolicy::Nobody,
@@ -283,7 +284,8 @@ fn channel_kind_shape() {
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
     assert_eq!(
         value["kind"],
-        json!({"type": "voice", "bitrate": 64, "share": "admins", "webcam": "nobody"})
+        json!({"type": "voice", "bitrate": 64, "share": "admins", "webcam": "nobody",
+               "playback": "everyone"})
     );
 }
 

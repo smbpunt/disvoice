@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     Attachment, ChannelFormatting, ChatMessage, FileId, FileKind, FileName, FileSize, HistoryState,
-    ImageFormat, MessageBody, MessageContent, PixelSize, Role, ServerMessage,
+    ImageFormat, MessageBody, PixelSize, Role, ServerMessage, TextContent,
 };
 
 use super::pins::{SERVER, chat, opened};
@@ -59,7 +59,9 @@ pub(super) fn plain(id: u64) -> Attachment {
 pub(super) fn with_files(id: u64, text: Option<&str>, files: Vec<Attachment>) -> ChatMessage {
     let body = text.map(|text| MessageBody::new(text).unwrap_or_else(|error| panic!("{error}")));
     let mut sent = message(id, ANNONCES, BOB);
-    sent.content = MessageContent::new(body, files).unwrap_or_else(|error| panic!("{error}"));
+    sent.content = TextContent::new(body, files)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .into();
     sent
 }
 

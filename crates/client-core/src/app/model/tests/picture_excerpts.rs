@@ -4,7 +4,7 @@
 //! a file name shows that name (F245).
 
 use disvoice_protocol::{
-    FileName, ImageFormat, MentionSet, MentionedUsers, QuotedContent, Reply, Role, ServerMessage,
+    FileName, ImageFormat, MentionSet, MentionedUsers, QuotedText, Reply, Role, ServerMessage,
 };
 
 use super::pictures::{image, plain, shown, thread, with_files};
@@ -34,7 +34,9 @@ fn a_message_without_text_is_quoted_by_its_first_file() {
         author_id: user(BOB),
         author_nickname: disvoice_protocol::Nickname::new("bob")
             .unwrap_or_else(|error| panic!("{error}")),
-        content: QuotedContent::new(None, Some(name)).unwrap_or_else(|error| panic!("{error}")),
+        content: QuotedText::new(None, Some(name))
+            .unwrap_or_else(|error| panic!("{error}"))
+            .into(),
     });
     harness.message(SERVER, ServerMessage::MessageCreated { message: reply });
     let quote = shown(&harness, 202).quote;

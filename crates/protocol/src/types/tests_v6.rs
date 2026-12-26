@@ -167,27 +167,31 @@ fn attachment_ids_are_bounded_and_unique() {
 #[test]
 fn message_content_needs_text_or_a_file() {
     assert_eq!(
-        MessageContent::new(None, Vec::new()),
+        TextContent::new(None, Vec::new()),
         Err(ValidationError::Inconsistent { field: "body" })
     );
-    assert!(MessageContent::new(Some(body()), Vec::new()).is_ok());
-    assert!(MessageContent::new(None, vec![attachment(1)]).is_ok());
-    assert!(MessageContent::new(None, (1..=5).map(attachment).collect()).is_ok());
-    assert!(MessageContent::new(Some(body()), (1..=6).map(attachment).collect()).is_err());
-    assert!(MessageContent::new(None, vec![attachment(1), attachment(1)]).is_err());
+    assert!(TextContent::new(Some(body()), Vec::new()).is_ok());
+    assert!(TextContent::new(None, vec![attachment(1)]).is_ok());
+    assert!(TextContent::new(None, (1..=5).map(attachment).collect()).is_ok());
+    assert!(TextContent::new(Some(body()), (1..=6).map(attachment).collect()).is_err());
+    assert!(TextContent::new(None, vec![attachment(1), attachment(1)]).is_err());
     assert_eq!(
         OutgoingContent::new(None, UploadIds::default()),
         Err(ValidationError::Inconsistent { field: "body" })
     );
     let uploads = UploadIds::new(vec![upload_id(1)]).unwrap();
     assert!(OutgoingContent::new(None, uploads).is_ok());
-    assert!(QuotedContent::new(None, None).is_err());
-    assert!(QuotedContent::new(None, Some(FileName::new("a.png").unwrap())).is_ok());
-    let stored = MessageContent::new(None, vec![attachment(4), attachment(2)]).unwrap();
-    let quoted = QuotedContent::of(&stored);
-    assert_eq!(quoted.body(), None);
+    assert!(QuotedText::new(None, None).is_err());
+    assert!(QuotedText::new(None, Some(FileName::new("a.png").unwrap())).is_ok());
+    let stored = TextContent::new(None, vec![attachment(4), attachment(2)]).unwrap();
+    let quoted = QuotedContent::of(&stored.into());
+    assert_eq!(quoted.as_text().unwrap().body(), None);
     assert_eq!(
-        quoted.attachment().map(|name| name.as_str()),
+        quoted
+            .as_text()
+            .unwrap()
+            .attachment()
+            .map(|name| name.as_str()),
         Some("f4.bin")
     );
 }

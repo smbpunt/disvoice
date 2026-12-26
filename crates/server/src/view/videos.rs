@@ -65,6 +65,7 @@ mod tests {
     fn channels(webcam: SharePolicy) -> Layout {
         let voice = |id, share| ChannelInfo {
             kind: ChannelKind::Voice {
+                playback: disvoice_protocol::PlaybackPolicy::default(),
                 bitrate: disvoice_protocol::Bitrate::DEFAULT,
                 share,
                 webcam,

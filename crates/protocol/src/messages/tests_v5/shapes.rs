@@ -10,7 +10,7 @@ use crate::*;
 /// `message(body, reply)` of `tests_v5`, as hand-written JSON.
 fn message_json(body: &str, reply: Value) -> Value {
     json!({"id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-           "author_avatar": null, "body": body, "attachments": [], "mention_spans": [],
+           "author_avatar": null, "body": body, "attachments": [], "mention_spans": [], "kind": "text",
            "created_at": 0, "edited_at": null,
            "mentions": {"kind": "users", "users": []}, "reply": reply,
            "pin": "pinned", "link_preview": null})

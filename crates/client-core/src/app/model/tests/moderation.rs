@@ -51,6 +51,7 @@ fn with_second_voice_channel(harness: &mut Harness) {
         category_id: None,
         name: ChannelName::new("jeux").unwrap(),
         kind: ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: SharePolicy::Everyone,
             bitrate: Bitrate::DEFAULT,
             webcam: SharePolicy::Everyone,

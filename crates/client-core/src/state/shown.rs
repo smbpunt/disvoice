@@ -8,8 +8,11 @@
 
 use std::borrow::Cow;
 use std::ops::Range;
+use std::sync::LazyLock;
 
-use disvoice_protocol::{MentionSpan, MentionSpans, Nickname, UserId};
+use disvoice_protocol::{
+    MentionSpan, MentionSpans, MessageContent, Nickname, QuotedContent, UserId,
+};
 
 use super::ServerState;
 
@@ -144,6 +147,35 @@ pub(crate) fn marked<'a>(shown: Shown<'a>, mark: impl Fn(&str) -> String) -> Cow
     }
     text.push_str(&shown.text[done..]);
     Cow::Owned(text)
+}
+
+/// No span: the note of a playback mentions nobody.
+static NO_SPANS: LazyLock<MentionSpans> = LazyLock::new(MentionSpans::default);
+
+/// Text of a message and its mention spans, before [`shown`]. The title
+/// stands for the note of a playback, until its sentence is written in the
+/// language of each one (F539, T214).
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) fn written(content: &MessageContent) -> (&str, &MentionSpans) {
+    match content {
+        MessageContent::Text(content) => (content.body_text(), content.mention_spans()),
+        MessageContent::Playback(note) => (note.title.as_str(), &NO_SPANS),
+    }
+}
+
+/// Same as [`written`], for the message quoted by a reply.
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) fn written_quote(content: &QuotedContent) -> (&str, &MentionSpans) {
+    match content {
+        QuotedContent::Text(content) => (content.body_text(), content.mention_spans()),
+        QuotedContent::Playback(note) => (note.title.as_str(), &NO_SPANS),
+    }
 }
 
 impl ServerState {

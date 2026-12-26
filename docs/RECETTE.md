@@ -14,6 +14,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.9](v1.9/recette.md)
 - [V1.10](v1.10/recette.md)
 - [V1.12](v1.12/recette.md)
+- [V1.13](v1.13/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -110,4 +111,15 @@ V1.12, à tester à la main (essais de [v1.12/essais.md](v1.12/essais.md) entre 
 - La baisse de qualité sur un vrai Wi-Fi faible, sans effet pour les autres (T168.2, T184.1 à T184.4).
 - L'écran qui reste allumé pendant un partage, puis se met en veille (T187.1 à T187.5).
 - La mémoire du vrai client sur 10 minutes de mosaïque, et la première image sur un vrai réseau (T183.1, T183.2).
+- Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.
+
+V1.13, à tester à la main (essais de [v1.13/essais.md](v1.13/essais.md) entre parenthèses ; recette T201 dans [v1.13/recette.md](v1.13/recette.md)) :
+
+- Le coût du fond animé sous Windows, qui décide s'il est fixe par défaut (T188.1, T188.2, T188.4).
+- L'aspect des cinq thèmes, sur tous les écrans : jamais regardé par personne (T190.1 à T190.4, T191.1 à T191.6, T195.7).
+- Le mouvement du fond, son arrêt et sa reprise, sous les deux systèmes (T192.1 à T192.6, T193.1 à T193.3).
+- L'import avec le vrai sélecteur de fichier, une grande photo, un fichier plein de fautes, et la documentation suivie par quelqu'un qui ne développe pas (T194.1 à T194.4, T195.1 à T195.6, T196.1, T196.2).
+- Le thème d'un serveur entre deux vrais clients, et la sortie d'un thème illisible (T199.1 à T199.6, T200.1 à T200.6, T201.4).
+- Le temps d'un changement de thème et la mémoire après cinquante changements, non mesurés sur le client (T201.3).
+- Le retour de l'image après une mauvaise passe d'un vrai réseau (T201.1).
 - Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.

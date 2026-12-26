@@ -139,6 +139,7 @@ mod tests {
             category_id: Some(category),
             name: ChannelName::new("vocal").unwrap(),
             kind: ChannelKind::Voice {
+                playback: disvoice_protocol::PlaybackPolicy::default(),
                 bitrate: Bitrate::DEFAULT,
                 share: disvoice_protocol::SharePolicy::Everyone,
                 webcam: disvoice_protocol::SharePolicy::Nobody,
@@ -157,6 +158,7 @@ mod tests {
         assert_eq!(info.id, channel);
         assert_eq!(info.keep_files, disvoice_protocol::Retention::Days7);
         info.kind = ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             bitrate: Bitrate::from_kbps(128).unwrap(),
             share: disvoice_protocol::SharePolicy::Admins,
             webcam: disvoice_protocol::SharePolicy::Everyone,

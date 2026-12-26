@@ -20,6 +20,7 @@ use super::member_picker::PickFor;
 use super::{AppModel, Pane};
 use crate::i18n::{ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
+use crate::state::shown::written;
 use crate::state::{DirectChoice, ServerState};
 
 /// What the model follows of the direct messages.
@@ -346,11 +347,8 @@ impl AppModel {
                 .iter()
                 .filter_map(|conversation| conversation.last_message())
                 .map(|last| {
-                    let content = &last.content;
-                    (
-                        last.id,
-                        marked(content.body_text(), content.mention_spans()),
-                    )
+                    let (body, spans) = written(&last.content);
+                    (last.id, marked(body, spans))
                 }),
         );
     }

@@ -47,12 +47,12 @@ fn heaviest_files() -> Vec<Attachment> {
 fn message(body: &str, heavy: bool) -> ChatMessage {
     let body = MessageBody::new(body).unwrap();
     let files = if heavy { heaviest_files() } else { Vec::new() };
-    let mut content = MessageContent::new(Some(body.clone()), files).unwrap();
+    let mut content = TextContent::new(Some(body.clone()), files).unwrap();
     let mut reply = None;
     let mut mentions = MentionSet::none();
     if heavy {
         content = content.with_mention_spans(heaviest_spans()).unwrap();
-        let quote = QuotedContent::new(Some(body), Some(FileName::new("a").unwrap()))
+        let quote = QuotedText::new(Some(body), Some(FileName::new("a").unwrap()))
             .unwrap()
             .with_mention_spans(heaviest_spans())
             .unwrap();
@@ -60,7 +60,7 @@ fn message(body: &str, heavy: bool) -> ChatMessage {
             message_id: largest_id(),
             author_id: largest_id(),
             author_nickname: longest_nickname(),
-            content: quote,
+            content: quote.into(),
         });
         let users = (0..MAX_MENTIONS as u64).map(|n| UserId::new(u64::MAX - n).unwrap());
         mentions = MentionSet::Users {
@@ -73,7 +73,7 @@ fn message(body: &str, heavy: bool) -> ChatMessage {
         author_id: largest_id(),
         author_nickname: longest_nickname(),
         author_avatar: None,
-        content,
+        content: content.into(),
         created_at: Timestamp(i64::MIN),
         edited_at: None,
         mentions,

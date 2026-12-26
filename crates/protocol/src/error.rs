@@ -93,7 +93,8 @@ pub enum ValidationError {
         /// Name of the field concerned.
         field: &'static str,
     },
-    /// Reserved name (`.` or `..` as a file name).
+    /// Reserved name (`.` or `..` as a file name, a YouTube mix as a
+    /// playlist).
     #[error("{field}: reserved name")]
     ReservedName {
         /// Name of the field concerned.

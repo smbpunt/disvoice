@@ -13,6 +13,7 @@ use disvoice_text::{Excerpt, Query, search_excerpt};
 use super::super::bodies::analyse;
 use super::super::bodies::marked::marked;
 use crate::state::ServerState;
+use crate::state::shown::written;
 
 /// Excerpt of each result, with the text and the setting it comes from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,8 +43,8 @@ impl SearchExcerpts {
             let Some(formatting) = formatting(state, message) else {
                 continue;
             };
-            let content = &message.content;
-            let body = marked(content.body_text(), content.mention_spans());
+            let (body, spans) = written(&message.content);
+            let body = marked(body, spans);
             let entry = match self.kept.remove(&message.id) {
                 Some(entry) if *entry.body == *body && entry.formatting == formatting => entry,
                 Some(_) | None => Kept {

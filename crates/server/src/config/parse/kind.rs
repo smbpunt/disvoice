@@ -1,6 +1,6 @@
 //! Type of a channel and the settings that only a voice channel has.
 
-use disvoice_protocol::{Bitrate, ChannelKind, ChannelType, SharePolicy};
+use disvoice_protocol::{Bitrate, ChannelKind, ChannelType, PlaybackPolicy, SharePolicy};
 
 use super::super::vocabulary as word;
 use super::ParseError;
@@ -23,6 +23,8 @@ pub(super) fn channel_kind(
                 bitrate: bitrate.unwrap_or(default_bitrate),
                 share: share.unwrap_or_default(),
                 webcam: webcam.unwrap_or_default(),
+                // Not in the file yet (T205).
+                playback: PlaybackPolicy::default(),
             });
         }
         ChannelType::Text => [

@@ -50,11 +50,11 @@ fn heaviest_message() -> ChatMessage {
     let longest = MessageBody::new("😀".repeat(MAX_MESSAGE_CHARS)).unwrap();
     let files = heaviest_files();
     let first_name = files.first().map(|file| file.name.clone());
-    let content = MessageContent::new(Some(longest.clone()), files)
+    let content = TextContent::new(Some(longest.clone()), files)
         .unwrap()
         .with_mention_spans(heaviest_spans())
         .unwrap();
-    let quote = QuotedContent::new(Some(longest), first_name)
+    let quote = QuotedText::new(Some(longest), first_name)
         .unwrap()
         .with_mention_spans(heaviest_spans())
         .unwrap();
@@ -67,7 +67,7 @@ fn heaviest_message() -> ChatMessage {
         author_id: largest_id(),
         author_nickname: longest_nickname(),
         author_avatar: Some(AvatarId::new("a".repeat(MAX_AVATAR_ID_CHARS)).unwrap()),
-        content,
+        content: content.into(),
         created_at: Timestamp(i64::MIN),
         edited_at: Some(Timestamp(i64::MIN)),
         mentions: MentionSet::Users {
@@ -77,7 +77,7 @@ fn heaviest_message() -> ChatMessage {
             message_id: largest_id(),
             author_id: largest_id(),
             author_nickname: longest_nickname(),
-            content: quote,
+            content: quote.into(),
         }),
         pin: PinState::Unpinned,
         link_preview: None,

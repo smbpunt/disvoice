@@ -115,8 +115,12 @@ pub(crate) fn heard(
     reading: &impl Reading,
     now: Instant,
 ) -> Answer {
+    // The note of a playback says nothing to the bot (F540).
+    let Some(content) = message.content.as_text() else {
+        return Answer::NotACommand;
+    };
     conversation.record(Speaker::Admin, message);
-    confirmations.answer(&reading.body(&message.content), now)
+    confirmations.answer(&reading.body(content), now)
 }
 
 /// The bot: its connection, its provider and its memory.

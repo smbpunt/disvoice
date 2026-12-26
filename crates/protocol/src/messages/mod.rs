@@ -10,6 +10,8 @@ pub(crate) mod file_requests;
 pub(crate) mod frame;
 pub(crate) mod gifs;
 pub(crate) mod link_preview;
+pub(crate) mod playback_events;
+pub(crate) mod playback_requests;
 pub(crate) mod priority;
 pub(crate) mod profile_events;
 pub(crate) mod profile_requests;
@@ -51,3 +53,6 @@ mod tests_v12;
 
 #[cfg(test)]
 mod tests_v13;
+
+#[cfg(test)]
+mod tests_v14;

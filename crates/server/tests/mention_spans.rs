@@ -19,7 +19,7 @@ use rusqlite::Connection;
 
 /// Spans of a message as (start, length, user, nickname).
 fn spans(message: &ChatMessage) -> Vec<(u64, u64, UserId, String)> {
-    places(message.content.mention_spans())
+    places(message.content.as_text().unwrap().mention_spans())
 }
 
 /// Spans of a text as (start, length, user, nickname).
@@ -96,7 +96,7 @@ async fn a_rename_keeps_the_span_and_the_mention() {
     assert_eq!(answer, Ok(()));
     alice.wait_for(|m| is_renamed(m, bob_id, "Robert")).await;
     let old = read(&mut alice, sent.id).await;
-    assert_eq!(old.content.body_text(), "salut @Bob !");
+    assert_eq!(old.content.as_text().unwrap().body_text(), "salut @Bob !");
     assert_eq!(spans(&old), [(6, 4, bob_id, "Robert".to_owned())]);
     assert_eq!(old.mentions, users(&[bob_id]));
     drop(bob);
@@ -161,7 +161,7 @@ async fn spans_follow_edits_quotes_and_deletions() {
     let Some(Reply::Available { content, .. }) = &reply.reply else {
         panic!("quoted message expected: {:?}", reply.reply);
     };
-    let quoted = places(content.mention_spans());
+    let quoted = places(content.as_text().unwrap().mention_spans());
     assert_eq!(quoted[1], (12, 4, bob_id, "bobby".to_owned()));
     assert_eq!(quoted.len(), 2);
 

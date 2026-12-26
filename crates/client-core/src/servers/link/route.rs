@@ -122,6 +122,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::Video(_)
         // Protocol 13 broadcast.
         | ServerMessage::Theme(ThemeEvent::ServerThemeChanged { .. })
+        // Protocol 14: broadcasts, and results that name their request long
+        // after its `ack`.
+        | ServerMessage::Playback(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

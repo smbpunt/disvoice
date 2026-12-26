@@ -114,7 +114,7 @@ async fn nothing_to_remove_gets_no_code() {
         .bot_until(|text| text.contains("Rien à supprimer"))
         .await;
     for (_, message) in &seen {
-        let text = message.content.body_text();
+        let text = message.content.as_text().unwrap().body_text();
         assert!(codes_in(text).is_empty(), "no code: {text}");
     }
     let requests = scenario.received();
@@ -140,7 +140,15 @@ async fn ask_to_empty(bench: &mut Bench, scenario: &Scenario, channel: ChannelId
     let seen = bench
         .bot_until(|text| codes_in(text).len() == 1 && text.contains("attends"))
         .await;
-    let prompt = seen.last().unwrap().1.content.body_text().to_owned();
+    let prompt = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(!prompt.contains("allow_deletions"), "{prompt}");
     codes_in(&prompt).remove(0)
 }
@@ -166,7 +174,15 @@ async fn emptying_a_channel_is_confirmed_once_despite_new_messages() {
     let seen = bench
         .bot_until(|text| text.starts_with("Confirmé") || text.contains("a changé"))
         .await;
-    let done = seen.last().unwrap().1.content.body_text().to_owned();
+    let done = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(done.starts_with("Confirmé et exécuté"), "{done}");
     assert!(done.contains("Parti : 4 messages"), "{done}");
     assert_eq!(messages_in(&mut bench, public).await, 0);
@@ -186,7 +202,15 @@ async fn the_bot_empties_its_own_channel_at_once() {
     let seen = bench
         .bot_until(|text| text.starts_with("Confirmé") || text.contains("a changé"))
         .await;
-    let done = seen.last().unwrap().1.content.body_text().to_owned();
+    let done = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(done.starts_with("Confirmé et exécuté"), "{done}");
     assert!(done.contains("Parti : 3 messages"), "{done}");
     assert_eq!(

@@ -71,9 +71,9 @@ async fn history(session: &mut Session) -> (usize, Vec<ChatMessage>) {
 /// included if any.
 fn all_spans_show(messages: &[ChatMessage], nickname: &str) {
     for message in messages {
-        let mut lists = vec![message.content.mention_spans()];
+        let mut lists = vec![message.content.as_text().unwrap().mention_spans()];
         if let Some(Reply::Available { content, .. }) = &message.reply {
-            lists.push(content.mention_spans());
+            lists.push(content.as_text().unwrap().mention_spans());
         }
         for list in lists {
             assert_eq!(list.as_slice().len(), MAX_MENTION_SPANS);

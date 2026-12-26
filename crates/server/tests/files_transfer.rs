@@ -25,7 +25,7 @@ async fn a_sent_file_downloads_identical() {
     let bytes: Vec<u8> = (0..200_000_u32).map(|i| (i % 251) as u8).collect();
     let upload = alice.upload(address, general, "notes.pdf", &bytes).await;
     let message = alice.send(general, None, &[upload]).await.unwrap();
-    assert_eq!(message.content.body(), None);
+    assert_eq!(message.content.as_text().unwrap().body(), None);
     let attachment = &message.content.attachments()[0];
     assert_eq!(attachment.name.as_str(), "notes.pdf");
     assert_eq!(attachment.size.get(), 200_000);

@@ -1,7 +1,7 @@
 //! Server messages that concern voice transport.
 
 use disvoice_protocol::{
-    IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, UserId,
+    IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, TrackSource, UserId,
 };
 
 /// WebRTC signalling received from the server.
@@ -30,12 +30,20 @@ impl VoiceSignal {
                 session: MediaSession::Voice,
                 sdp,
             } => Some(Self::Offer(sdp.clone())),
-            ServerMessage::VoiceTrack { user_id, mid } => Some(Self::Track(*user_id, mid.clone())),
+            ServerMessage::VoiceTrack {
+                source: TrackSource::Member { user_id },
+                mid,
+            } => Some(Self::Track(*user_id, mid.clone())),
             ServerMessage::IceCandidate {
                 session: MediaSession::Voice,
                 candidate,
             } => Some(Self::Candidate(candidate.clone())),
-            ServerMessage::SdpAnswer {
+            // Music of the channel (F544): not heard yet (T224).
+            ServerMessage::VoiceTrack {
+                source: TrackSource::Music,
+                ..
+            }
+            | ServerMessage::SdpAnswer {
                 session: MediaSession::Screen,
                 ..
             }
@@ -94,6 +102,8 @@ impl VoiceSignal {
             | ServerMessage::LinkPreview(_)
             // Protocol 11 (priority speaker): followed by the server state.
             | ServerMessage::Priority(_)
+            // Protocol 14 (music and videos): not followed yet (T206).
+            | ServerMessage::Playback(_)
             // Protocol 13 (theme of the server): nothing to do with voice.
             | ServerMessage::Theme(_)
             | ServerMessage::ServerMuteChanged { .. }
@@ -114,13 +124,18 @@ mod tests {
         let user_id = UserId::new(3).unwrap();
         let mid = MediaId::new("1").unwrap();
         let track = ServerMessage::VoiceTrack {
-            user_id,
+            source: TrackSource::Member { user_id },
             mid: mid.clone(),
         };
         assert_eq!(
             VoiceSignal::from_message(&track),
             Some(VoiceSignal::Track(user_id, mid))
         );
+        let music = ServerMessage::VoiceTrack {
+            source: TrackSource::Music,
+            mid: MediaId::new("2").unwrap(),
+        };
+        assert_eq!(VoiceSignal::from_message(&music), None);
         let gone = ServerMessage::UserDisconnected { user_id };
         assert_eq!(VoiceSignal::from_message(&gone), None);
         let screen = ServerMessage::SdpAnswer {

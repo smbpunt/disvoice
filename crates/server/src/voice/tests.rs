@@ -53,6 +53,7 @@ fn layout() -> Layout {
         category_id: None,
         name: ChannelName::new(format!("c{id}")).unwrap(),
         kind: ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             bitrate: disvoice_protocol::Bitrate::DEFAULT,
             share: disvoice_protocol::SharePolicy::Everyone,
             webcam: disvoice_protocol::SharePolicy::Everyone,

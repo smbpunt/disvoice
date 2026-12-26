@@ -5,7 +5,8 @@ use std::net::IpAddr;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, UserId,
+    ErrorCode, IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription,
+    TrackSource, UserId,
 };
 
 use super::{Notice, Relay, voice_key};
@@ -115,7 +116,7 @@ impl Relay {
         };
         for (source, mid) in renegotiation.given {
             let track = ServerMessage::VoiceTrack {
-                user_id: source,
+                source: TrackSource::Member { user_id: source },
                 mid,
             };
             self.notices.push(Notice::To(user, track));

@@ -115,7 +115,12 @@ fn users(ids: &[UserId]) -> MentionSet {
 
 /// Spans as (start, length, user, nickname).
 fn spans(message: &ChatMessage) -> Vec<(u64, u64, UserId, &str)> {
-    let list = message.content.mention_spans().as_slice();
+    let list = message
+        .content
+        .as_text()
+        .unwrap()
+        .mention_spans()
+        .as_slice();
     list.iter()
         .map(|s| {
             (

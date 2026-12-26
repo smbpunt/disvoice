@@ -88,6 +88,6 @@ fn after_message(message: &ServerMessage) -> Messages {
         M::CleanupPlan(_) | M::CleanupApplied(_) | M::HistoryReset { .. } => Redrawn,
         M::StorageAlert { .. } | M::Config(_) | M::Theme(_) => Redrawn,
         M::Profile(_) | M::Direct(_) | M::LinkPreview(_) => Redrawn,
-        M::Priority(_) | M::Video(_) => Redrawn,
+        M::Priority(_) | M::Video(_) | M::Playback(_) => Redrawn,
     }
 }

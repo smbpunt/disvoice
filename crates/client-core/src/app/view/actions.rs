@@ -143,6 +143,9 @@ pub(super) fn views(
     let has_text = !shown.is_empty();
     let mut permitted = permitted(standing);
     permitted.retain(|action| *action != MessageAction::CopyText || has_text);
+    // The note of a playback is not edited (F540).
+    let is_text = message.content.as_text().is_some();
+    permitted.retain(|action| *action != MessageAction::Edit || is_text);
     let view = |action| MessageActionView {
         action,
         label: label(action, lang),

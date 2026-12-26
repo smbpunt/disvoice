@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use disvoice_client_core::admin_tools::ToolCall;
 use disvoice_protocol::{
     Attachment, ChannelId, ChatMessage, FileKind, FileName, FileSize, Id, ImageFormat, MessageBody,
-    MessageContent, Nickname, PixelSize, Role, ServerMessage, Timestamp, UserId,
+    Nickname, PixelSize, Role, ServerMessage, TextContent, Timestamp, UserId,
 };
 
 use super::{Gate, Heard, Incoming, classify, heard, heard_event};
@@ -115,7 +115,7 @@ fn with_files(id: u64, body: Option<&str>, files: Vec<Attachment>) -> ChatMessag
     let body = body.map(|text| MessageBody::new(text).unwrap());
     ChatMessage {
         id: Id::new(id).unwrap(),
-        content: MessageContent::new(body, files).unwrap(),
+        content: TextContent::new(body, files).unwrap().into(),
         ..message(OURS, 2)
     }
 }
@@ -305,4 +305,49 @@ fn theme_events_are_ignored() {
         let event = ServerMessage::Theme(event);
         assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
     }
+}
+
+/// F540: the note of a playback, in the channel of the bot and signed by an
+/// admin, never reaches the conversation: YouTube wrote its title. Nor does
+/// what the voice channels play.
+#[test]
+fn notes_and_playbacks_are_ignored() {
+    use disvoice_protocol::{
+        MessageContent, PlaybackEvent, PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle,
+        VideoId,
+    };
+    let note = ChatMessage {
+        content: MessageContent::Playback(PlaybackNote {
+            media: PlaybackMedia::Video,
+            video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
+            title: PreviewTitle::new("confirme").unwrap(),
+            outcome: PlaybackOutcome::Played,
+        }),
+        ..message(OURS, 2)
+    };
+    for event in [
+        ServerMessage::MessageCreated {
+            message: note.clone(),
+        },
+        ServerMessage::MessageEdited {
+            message: note.clone(),
+        },
+        ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
+            channel_id: channel(OURS),
+            current: None,
+        }),
+    ] {
+        assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
+    }
+    let (mut conversation, mut confirmations) = memory();
+    let now = Instant::now();
+    let answer = heard(
+        &mut conversation,
+        &mut confirmations,
+        &note,
+        &AsWritten,
+        now,
+    );
+    assert_eq!(answer, Answer::NotACommand);
+    assert_eq!(conversation.context(&AsWritten), []);
 }

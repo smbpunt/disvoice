@@ -109,10 +109,15 @@ pub(super) struct ClientResult {
 
 /// Connected client, in its channel.
 struct Simulated {
-    plan: ClientPlan,
-    me: UserId,
     connection: Connection,
     session: VoiceSession,
+    state: ClientState,
+}
+
+/// Where a client stands in the test, without its connections.
+struct ClientState {
+    plan: ClientPlan,
+    me: UserId,
     screen: ClientScreen,
     stats: ListenerStats,
     phase: Phase,
@@ -135,38 +140,32 @@ pub(super) async fn run(
     progress
         .send(Progress::Joined {
             index: plan.index,
-            user: client.me,
+            user: client.state.me,
         })
         .await?;
     let mut ticker = tokio::time::interval(Duration::from_millis(20));
     loop {
-        tokio::select! {
-            _ = ticker.tick() => {
-                if client.tick().await? {
-                    progress.send(Progress::Ready { index: plan.index }).await?;
-                }
-            }
+        let ready = tokio::select! {
+            _ = ticker.tick() => client.tick().await?,
             message = client.connection.next_message() => {
                 let message = message.context("connection interrupted")?;
                 client.on_message(&message).await?;
+                false
             }
             frame = client.session.next_frame() => {
                 let frame = frame.context("voice session closed")?;
-                client.stats.record(frame.user_id, &frame.payload, synthetic::now_us());
-                if client.warmed_up() {
-                    progress.send(Progress::Ready { index: plan.index }).await?;
-                }
+                client.state.hear(frame.user_id, &frame.payload, &mut phase)?
             }
             changed = phase.changed() => {
                 changed.context("orchestrator stopped")?;
-                let next = phase.borrow_and_update().clone();
-                if client.enter(next) {
-                    progress.send(Progress::Ready { index: plan.index }).await?;
-                }
-                if matches!(client.phase, Phase::Done) {
-                    break;
-                }
+                client.state.follow(&mut phase)
             }
+        };
+        if ready {
+            progress.send(Progress::Ready { index: plan.index }).await?;
+        }
+        if matches!(client.state.phase, Phase::Done) {
+            break;
         }
     }
     client.finish().await
@@ -190,30 +189,92 @@ impl Simulated {
         let mut screen = ClientScreen::new(plan.screen, shared.screen, me);
         screen.after_join(&mut connection).await?;
         Ok(Self {
-            plan,
-            me,
             connection,
             session,
-            screen,
-            stats: ListenerStats::new(shared.frames),
-            phase: Phase::Joining,
-            sent: 0,
-            measured: 0,
-            frames: shared.frames,
-            ready: false,
+            state: ClientState::new(plan, me, screen, shared.frames),
         })
     }
 
     /// Every 20 ms: a frame if it speaks, whatever its videos are due;
     /// returns `true` if the client has just become ready.
     async fn tick(&mut self) -> anyhow::Result<bool> {
-        if self.plan.part == Part::Speaker {
-            self.speak();
+        if let Some(frame) = self.state.speak() {
+            // Queue full: frame dropped, counted as such by the listeners.
+            let _ = self.session.send_frame(frame);
         }
-        self.screen
+        self.state
+            .screen
             .tick(&mut self.connection, Instant::now())
             .await?;
-        Ok(self.warmed_up())
+        Ok(self.state.warmed_up())
+    }
+
+    async fn on_message(&mut self, message: &ServerMessage) -> anyhow::Result<()> {
+        if let Some(reply) = self.session.handle_server_message(message).await? {
+            self.connection.send(reply).await?;
+        }
+        self.state.screen.on_message(message).await?;
+        if let ServerMessage::Disconnected { reason } = message {
+            bail!("client {} disconnected: {reason:?}", self.state.plan.index);
+        }
+        Ok(())
+    }
+
+    async fn finish(self) -> anyhow::Result<ClientResult> {
+        let screen = self.state.screen.finish().await?;
+        self.session.close().await;
+        // End of test: a failed close changes nothing to the counts.
+        let _ = self.connection.close().await;
+        let counts = self.state.stats.counts();
+        Ok(ClientResult {
+            plan: self.state.plan,
+            user: self.state.me,
+            counts,
+            delays_us: self.state.stats.into_delays(),
+            screen,
+        })
+    }
+}
+
+impl ClientState {
+    fn new(plan: ClientPlan, me: UserId, screen: ClientScreen, frames: u64) -> Self {
+        Self {
+            plan,
+            me,
+            screen,
+            stats: ListenerStats::new(frames),
+            phase: Phase::Joining,
+            sent: 0,
+            measured: 0,
+            frames,
+            ready: false,
+        }
+    }
+
+    /// Records a frame received on the track of `speaker`; returns `true` if
+    /// the client has just become ready.
+    ///
+    /// A speaker told of the warm-up first can be heard before this client
+    /// has looked at the phase: a phase already published is entered first,
+    /// or the frame would come from a speaker not expected yet. The frame
+    /// counts whatever the phase, `Done` included.
+    fn hear(
+        &mut self,
+        speaker: UserId,
+        payload: &[u8],
+        phase: &mut watch::Receiver<Phase>,
+    ) -> anyhow::Result<bool> {
+        let published = phase.has_changed().context("orchestrator stopped")?;
+        let ready = published && self.follow(phase);
+        self.stats.record(speaker, payload, synthetic::now_us());
+        Ok(ready || self.warmed_up())
+    }
+
+    /// Enters the published phase; returns `true` if the client has just
+    /// become ready.
+    fn follow(&mut self, phase: &mut watch::Receiver<Phase>) -> bool {
+        let next = phase.borrow_and_update().clone();
+        self.enter(next)
     }
 
     /// New phase; returns `true` if the client declares itself ready right
@@ -253,16 +314,19 @@ impl Simulated {
         true
     }
 
-    /// One frame every 20 ms: warm-up first, then measured.
-    fn speak(&mut self) {
+    /// One frame every 20 ms if it speaks: warm-up first, then measured.
+    fn speak(&mut self) -> Option<OutgoingFrame> {
+        if self.plan.part != Part::Speaker {
+            return None;
+        }
         let sequence = match self.phase {
-            Phase::Joining | Phase::Done => return,
+            Phase::Joining | Phase::Done => return None,
             Phase::WarmUp(_) => WARMUP_FLAG | self.sent,
             Phase::Measure if self.measured < self.frames => {
                 self.measured += 1;
                 self.measured - 1
             }
-            Phase::Measure => return,
+            Phase::Measure => return None,
         };
         let header = Header {
             sender: self.me.get(),
@@ -275,33 +339,9 @@ impl Simulated {
             payload,
         };
         self.sent += 1;
-        // Queue full: frame dropped, counted as such by the listeners.
-        let _ = self.session.send_frame(frame);
-    }
-
-    async fn on_message(&mut self, message: &ServerMessage) -> anyhow::Result<()> {
-        if let Some(reply) = self.session.handle_server_message(message).await? {
-            self.connection.send(reply).await?;
-        }
-        self.screen.on_message(message).await?;
-        if let ServerMessage::Disconnected { reason } = message {
-            bail!("client {} disconnected: {reason:?}", self.plan.index);
-        }
-        Ok(())
-    }
-
-    async fn finish(self) -> anyhow::Result<ClientResult> {
-        let screen = self.screen.finish().await?;
-        self.session.close().await;
-        // End of test: a failed close changes nothing to the counts.
-        let _ = self.connection.close().await;
-        let counts = self.stats.counts();
-        Ok(ClientResult {
-            plan: self.plan,
-            user: self.me,
-            counts,
-            delays_us: self.stats.into_delays(),
-            screen,
-        })
+        Some(frame)
     }
 }
+
+#[cfg(test)]
+mod tests;

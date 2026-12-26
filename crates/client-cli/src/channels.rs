@@ -286,6 +286,7 @@ fn print_server(state: &ServerState) {
                 bitrate,
                 share,
                 webcam,
+                playback: _,
             } => {
                 let kbps = bitrate.kbps();
                 format!("vocal {kbps} kbit/s, partage : {share:?}, webcam : {webcam:?}")

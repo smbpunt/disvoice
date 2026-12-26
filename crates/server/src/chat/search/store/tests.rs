@@ -102,7 +102,10 @@ fn a_refused_row_keeps_the_page_open() {
     let (rows, state) = checked_page(&store, &Query::new("chat"), &everything(), None).unwrap();
     assert_eq!(state, HistoryState::More);
     assert_eq!(rows.len(), SEARCH_PAGE_SIZE - 1);
-    assert!(rows.iter().all(|m| m.content.body_text() == "chat"));
+    assert!(
+        rows.iter()
+            .all(|m| m.content.as_text().unwrap().body_text() == "chat")
+    );
 }
 
 #[test]

@@ -5,7 +5,7 @@
 
 use disvoice_protocol::{
     ChatMessage, MAX_MESSAGE_CHARS, MentionSet, MentionSpan, MentionedUsers, MessageBody,
-    MessageContent, Nickname, ProfileEvent, QuotedContent, Reply, Role, ServerMessage,
+    MessageContent, Nickname, ProfileEvent, QuotedContent, Reply, Role, ServerMessage, TextContent,
 };
 
 use super::home::busy;
@@ -19,9 +19,10 @@ use crate::app::view::{ActionEffect, ExcerptPart, Look, MessageAction, QuoteView
 pub(super) use crate::state::shown::fixtures::{span, spans};
 
 pub(super) fn content(body: &str, list: Vec<MentionSpan>) -> MessageContent {
-    MessageContent::text(MessageBody::new(body).unwrap())
+    TextContent::text(MessageBody::new(body).unwrap())
         .with_mention_spans(spans(list))
         .unwrap()
+        .into()
 }
 
 pub(super) fn mentioning(ids: &[u64]) -> MentionSet {

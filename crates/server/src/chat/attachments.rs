@@ -193,8 +193,12 @@ pub(super) fn check_change(message: &ChatMessage, change: &MessageChange) -> Res
 }
 
 /// Text of a message as the search sees it (F245): its text followed by the
-/// names of its files.
+/// names of its files, or the title of the note of a playback (F540).
 pub(crate) fn searchable_text(content: &MessageContent) -> String {
+    let content = match content {
+        MessageContent::Text(content) => content,
+        MessageContent::Playback(note) => return note.title.as_str().to_owned(),
+    };
     let names = content.attachments().iter().map(|file| file.name.as_str());
     let body = content.body().map(MessageBody::as_str);
     body.into_iter().chain(names).collect::<Vec<_>>().join(" ")
@@ -203,7 +207,8 @@ pub(crate) fn searchable_text(content: &MessageContent) -> String {
 #[cfg(test)]
 mod tests {
     use disvoice_protocol::{
-        Attachment, FileKind, FileName, FileSize, MentionSet, Nickname, PinState, Timestamp, UserId,
+        Attachment, FileKind, FileName, FileSize, MentionSet, Nickname, PinState, TextContent,
+        Timestamp, UserId,
     };
 
     use super::*;
@@ -224,8 +229,9 @@ mod tests {
             author_id: UserId::new(1).unwrap(),
             author_nickname: Nickname::new("alice").unwrap(),
             author_avatar: None,
-            content: MessageContent::new(body.map(|text| MessageBody::new(text).unwrap()), files)
-                .unwrap(),
+            content: TextContent::new(body.map(|text| MessageBody::new(text).unwrap()), files)
+                .unwrap()
+                .into(),
             created_at: Timestamp(0),
             edited_at: None,
             mentions: MentionSet::none(),
@@ -270,5 +276,21 @@ mod tests {
         assert_eq!(searchable_text(&sent.content), "voici capture-ecran.png");
         let files_only = message(None, vec![file(1, "a.pdf"), file(2, "b.pdf")]);
         assert_eq!(searchable_text(&files_only.content), "a.pdf b.pdf");
+    }
+
+    /// F540: the note of a playback is found by its title, and by nothing
+    /// else of it.
+    #[test]
+    fn the_search_sees_the_title_of_a_note() {
+        use disvoice_protocol::{
+            PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle, VideoId,
+        };
+        let note = MessageContent::Playback(PlaybackNote {
+            media: PlaybackMedia::Video,
+            video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
+            title: PreviewTitle::new("Un titre").unwrap(),
+            outcome: PlaybackOutcome::Played,
+        });
+        assert_eq!(searchable_text(&note), "Un titre");
     }
 }

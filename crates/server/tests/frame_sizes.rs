@@ -89,7 +89,10 @@ async fn large_frames_are_read_whole_on_both_sides() {
     let ServerMessage::History { messages, .. } = page else {
         unreachable!()
     };
-    let read: Vec<&str> = messages.iter().map(|m| m.content.body_text()).collect();
+    let read: Vec<&str> = messages
+        .iter()
+        .map(|m| m.content.as_text().unwrap().body_text())
+        .collect();
     let sent: Vec<String> = (0..5).rev().map(long_body).collect();
     assert_eq!(read, sent);
     server.shutdown().await;

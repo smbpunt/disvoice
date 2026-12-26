@@ -46,6 +46,7 @@ fn an_existing_database_reads_with_the_default_values() {
         .map(|channel| channel.kind)
         .collect();
     let voice = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::default(),
         bitrate: Bitrate::from_kbps(96).unwrap(),
         share: SharePolicy::Nobody,
         webcam: SharePolicy::Everyone,
