@@ -2,15 +2,16 @@
 
 mod content;
 mod mentions;
+mod notes;
 mod read_state;
 
 pub(in crate::storage) use mentions::insert_spans;
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, FeatureState, MessageBody, MessageId, Nickname, PinState,
-    Reply, Timestamp,
+    AvatarId, ChannelId, ChatMessage, FeatureState, MessageBody, MessageContent, MessageId,
+    Nickname, PinState, QuotedContent, Reply, Timestamp,
 };
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, link_previews, search};
 use crate::chat::{
@@ -28,8 +29,10 @@ use crate::storage::StoreError;
 /// text for a message of files only), the name of the first file of the
 /// quoted message, and the mention spans of the message and of the quoted
 /// message (JSON lists, with the current nickname of each identity, F281),
-/// the current picture of the author (F300), and its shown link preview as
-/// one JSON object (written as `PREVIEW_JSON` of `link_previews.rs`).
+/// the current picture of the author (F300), its shown link preview as one
+/// JSON object (written as `PREVIEW_JSON` of `link_previews.rs`), and the
+/// notes of a playback of the message and of the quoted message (JSON
+/// objects in the shape of the protocol, F539).
 /// A quoted message from another
 /// channel (inconsistent database) is read as absent: it would not be judged
 /// with the policy of its own channel.
@@ -60,7 +63,11 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
          'picture_id', lp.picture_id, 'picture_hash', lp.picture_hash,
          'picture_size', (SELECT b.size FROM blobs b WHERE b.hash = lp.picture_hash),
          'picture_width', lp.picture_width, 'picture_height', lp.picture_height)
-         FROM link_previews lp WHERE lp.message_id = m.id AND lp.state = 'shown')
+         FROM link_previews lp WHERE lp.message_id = m.id AND lp.state = 'shown'),
+     (SELECT json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
+         'outcome', n.outcome) FROM playback_notes n WHERE n.message_id = m.id),
+     (SELECT json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
+         'outcome', n.outcome) FROM playback_notes n WHERE n.message_id = q.id)
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
@@ -83,16 +90,18 @@ pub(super) struct MessageRow {
     spans: String,
     avatar: Option<String>,
     preview: Option<String>,
+    note: Option<String>,
 }
 
 /// Quoted message read from the database: author, current nickname, text,
-/// name of its first file and mention spans.
+/// name of its first file, mention spans and note of a playback.
 struct QuotedRow {
     author: i64,
     nickname: String,
     body: String,
     attachment: Option<String>,
     spans: String,
+    note: Option<String>,
 }
 
 pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
@@ -114,6 +123,7 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
                 body,
                 attachment: row.get(15)?,
                 spans: row.get(17)?,
+                note: row.get(21)?,
             }),
             _ => None,
         },
@@ -122,6 +132,7 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
         spans: row.get(16)?,
         avatar: row.get(18)?,
         preview: row.get(19)?,
+        note: row.get(20)?,
     })
 }
 
@@ -145,7 +156,10 @@ fn reply_from_sql(
         message_id: id_from_sql(message_id)?,
         author_id: id_from_sql(quoted.author)?,
         author_nickname: decode(Nickname::new(quoted.nickname))?,
-        content: content::quoted(quoted.body, quoted.attachment, &quoted.spans)?,
+        content: match quoted.note {
+            Some(note) => QuotedContent::Playback(content::note(&note)?),
+            None => content::quoted(quoted.body, quoted.attachment, &quoted.spans)?,
+        },
     }))
 }
 
@@ -166,7 +180,10 @@ pub(super) fn message_from_row(
         author_id: id_from_sql(row.author)?,
         author_nickname: decode(Nickname::new(row.nickname))?,
         author_avatar: decode(row.avatar.map(AvatarId::new).transpose())?,
-        content: content::message(row.body, &row.attachments, &row.spans)?,
+        content: match row.note {
+            Some(note) => MessageContent::Playback(content::note(&note)?),
+            None => content::message(row.body, &row.attachments, &row.spans)?,
+        },
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions::from_sql(row.everyone, row.mentioned)?,
@@ -252,23 +269,29 @@ impl MessageReader for SqliteStore {
     }
 }
 
+/// Writes the row of a message, in the transaction opened by the caller;
+/// returns its identifier.
+fn insert_row(transaction: &Connection, draft: &MessageDraft) -> Result<i64, StoreError> {
+    transaction
+        .prepare_cached(
+            "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?
+        .execute(params![
+            id_to_sql(draft.channel_id)?,
+            id_to_sql(draft.author_id)?,
+            content::body_to_sql(draft.body.as_ref()),
+            draft.created_at.0,
+            draft.reply_to.map(id_to_sql).transpose()?
+        ])?;
+    Ok(transaction.last_insert_rowid())
+}
+
 impl MessageWriter for SqliteStore {
     /// The message and its indexed words (F221) are written together.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
         let transaction = self.connection.savepoint()?;
-        transaction
-            .prepare_cached(
-                "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-            )?
-            .execute(params![
-                id_to_sql(draft.channel_id)?,
-                id_to_sql(draft.author_id)?,
-                content::body_to_sql(draft.body.as_ref()),
-                draft.created_at.0,
-                draft.reply_to.map(id_to_sql).transpose()?
-            ])?;
-        let id = transaction.last_insert_rowid();
+        let id = insert_row(&transaction, draft)?;
         search::index(&transaction, id, content::body_to_sql(draft.body.as_ref()))?;
         transaction.commit()?;
         id_from_sql(id)
@@ -297,8 +320,9 @@ impl MessageWriter for SqliteStore {
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
-        // Its mentions, its spans, its reactions and its pin leave with it
-        // (ON DELETE CASCADE), its indexed words through a trigger (F224).
+        // Its mentions, its spans, its reactions, its pin and its note leave
+        // with it (ON DELETE CASCADE), its indexed words through a trigger
+        // (F224).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())

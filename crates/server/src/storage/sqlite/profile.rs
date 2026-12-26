@@ -12,10 +12,17 @@ use crate::storage::StoreError;
 /// `messages_by_author (author_id, channel_id)` (migration 0013): one range of
 /// the index per channel of the layout, without reading a row of `messages`
 /// nor looking up `channels` once per message. Those of the conversations
-/// are left out: a count that grows would betray a private activity (F330).
-pub(in crate::storage) const MESSAGE_COUNT_SQL: &str = "SELECT COUNT(*) FROM messages
+/// are left out: a count that grows would betray a private activity (F330);
+/// so are the notes of the playbacks, which the member did not write (F539).
+/// The notes are subtracted, led by their own table (`CROSS JOIN` keeps that
+/// order): a `NOT EXISTS` would look them up once per message of the author.
+pub(in crate::storage) const MESSAGE_COUNT_SQL: &str = "SELECT
+    (SELECT COUNT(*) FROM messages
      WHERE author_id = ?1
-       AND channel_id IN (SELECT id FROM channels WHERE place = 'layout')";
+       AND channel_id IN (SELECT id FROM channels WHERE place = 'layout'))
+    - (SELECT COUNT(*) FROM playback_notes n CROSS JOIN messages m ON m.id = n.message_id
+       WHERE m.author_id = ?1
+         AND m.channel_id IN (SELECT id FROM channels WHERE place = 'layout'))";
 
 /// Count read from the database, as a protocol value.
 fn count_from_sql(value: i64) -> Result<MemberCount, StoreError> {

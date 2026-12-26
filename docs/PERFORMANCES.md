@@ -370,6 +370,7 @@ Le FEC d'Opus n'a jamais été activé. Avec 5 % de pertes à 64 kbit/s, il ram�
 - **D1** — La limite vaut aussi pour un admin qui change le mot de passe ; le premier démarrage n'y passe pas. `argon2` est optimisé en profil de test.
 - **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
 - **S4** — `ORDER BY +m.id` trie à chaque page et ralentit la première purge : les messages sont lus par date, dans l'ordre de l'index existant. Une page regarde 5 000 messages au plus.
+- **T4** — Si `Disvoice.app` est déplacé pendant qu'il tourne, la réduction « Avancée » ne trouve plus son modèle jusqu'au prochain lancement : « Standard » prend le relais. Le script refuse de produire un `.app` sans modèle.
 - **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
 - **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
 - **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.

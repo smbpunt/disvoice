@@ -7,9 +7,9 @@ mod tasks;
 
 use std::net::SocketAddr;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
-use disvoice_protocol::AdminToken;
+use disvoice_protocol::{AdminToken, ChannelId, PlaybackNote, UserId};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -28,6 +28,7 @@ use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
+use crate::playback::notes::{self, NoteOrigin};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
@@ -54,6 +55,7 @@ pub struct RunningServer {
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
     previews: JoinHandle<()>,
+    context: Weak<Context>,
 }
 
 impl RunningServer {
@@ -81,6 +83,21 @@ impl RunningServer {
     /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token
+    }
+
+    /// Leaves the note of a playback in the chat, as an entry of `requester`
+    /// launched from `text_channel` does (F539). For the integration tests,
+    /// as long as nothing can be launched: T211 removes it.
+    #[doc(hidden)]
+    pub async fn leave_playback_note(
+        &self,
+        requester: UserId,
+        text_channel: ChannelId,
+        note: PlaybackNote,
+    ) {
+        if let Some(context) = self.context.upgrade() {
+            notes::leave(&context, NoteOrigin::new(requester, text_channel), note).await;
+        }
     }
 
     /// Stops listening, disconnects the sessions (`server_shutdown`), stops
@@ -309,6 +326,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let database = context.database.clone();
+    let kept = Arc::downgrade(&context);
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
@@ -322,5 +340,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         mirror,
         gif_drop,
         previews,
+        context: kept,
     })
 }

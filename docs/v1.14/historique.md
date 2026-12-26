@@ -27,3 +27,13 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : tout passe par un faux lecteur ; une publicité est reconnue à sa durée (supposé, jamais mesuré), une publicité de même durée passerait inaperçue. F533 ne couvre que la fenêtre principale jusqu'à T215.
   - **À suivre** : `f533_overlays` ne voit ni un élément en `.absolute()` sans `.occlude()`, ni les infobulles (T212, T213). Volume de la musique : T224.
   - **Revue** : règle de F533 et son test lus par l'orchestrateur ; `code-review medium`, huit remarques, sept corrigées.
+
+### Étape 118
+
+- [x] **T207** — Serveur : messages de lecture (dev senior, sensible).
+  - **Fait le 26/12/2026** : `playback/notes.rs` écrit la note d'un élément au nom du demandeur, droits relus à ce moment-là, une note au plus par élément ; lue dans l'historique, les réponses, les épinglés et la recherche ; jamais non lue ; jamais modifiable ; suit la rétention et la suppression du canal.
+  - **Exigences** : F539, F540 (serveur) : `chat/store/tests/notes.rs` et `playback/notes/tests.rs` (SQLite et mémoire), `tests/playback_notes.rs`, `tests/playback_notes_rights.rs`, `bot/tests/playback.rs`.
+  - **À retirer par T211** : `RunningServer::leave_playback_note`, porte pour les tests tant que rien ne se lance.
+  - **Reste au client** (T214) : une note reçue en direct compte encore comme non lue et sonne.
+  - **Relevé sur T206, à voir en T208 et T213** : un volume envoyé avant que le lecteur soit prêt serait perdu ; un saut à la main pourrait faire passer une vidéo pour un direct si sa durée valait 0 au départ.
+  - **Revue** : diff du serveur lu par l'orchestrateur ; `code-review medium`, aucun défaut.

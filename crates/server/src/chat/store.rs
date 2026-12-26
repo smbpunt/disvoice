@@ -128,7 +128,7 @@ pub(crate) trait ReadStateStore {
     /// them, those that mention `user` by `@nickname`, those that carry
     /// `@tous` (F115, F116, F152), and those that reply to an
     /// existing message of `user` without mentioning them (F215), according to
-    /// `replies::notice`.
+    /// `replies::notice`. The note of a playback never counts (F540).
     fn unread_counts(
         &self,
         user: UserId,
@@ -163,8 +163,9 @@ pub(crate) enum ChatError {
     /// The GIF library is disabled (F252).
     #[error(transparent)]
     Library(LibraryRefusal),
-    /// The change would leave a message without text nor file (F238).
-    #[error("message without text nor file")]
+    /// The change would leave a message without text nor file (F238), or
+    /// edits the note of a playback (F540).
+    #[error("message without text nor file, or note of a playback")]
     InvalidState,
     /// Refused by the conversation: blocked, read only, refused or
     /// disabled (F332, F336, F339, F340).
