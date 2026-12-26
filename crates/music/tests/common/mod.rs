@@ -9,7 +9,9 @@ use std::time::Duration;
 pub mod extractor;
 pub mod pieces;
 pub mod program;
+pub mod releases;
 pub mod server;
+pub mod updating;
 pub mod webm;
 pub mod yt_dlp;
 

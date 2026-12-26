@@ -1,8 +1,9 @@
 # Publishing a version.
 #
 # - Tag `vX.Y.Z` or `vX.Y.Z-beta.N` pushed: everything is built, the CI runs
-#   again, then the server image goes to Docker Hub and the GitHub release is
-#   created with the Windows .zip. The macOS .dmg is added when it is ready.
+#   again, then the images of the server and of the music program go to
+#   Docker Hub and the GitHub release is created with the Windows .zip. The
+#   macOS .dmg is added when it is ready.
 # - Manual run (workflow_dispatch): everything is built and stored as
 #   workflow artifacts, nothing is published. Only this run also builds the
 #   `deepfilter_bench` bench for Windows.
@@ -21,11 +22,14 @@
 # A version with a suffix (`-beta.1`, `-rc.1`) is a pre-release: image
 # without `latest`, GitHub release marked "pre-release".
 #
-# The server image goes to Docker Hub as soon as the CI and its two builds
-# have succeeded, without waiting for the clients: it does not depend on
-# them, and a client of a previous version stays compatible as long as
-# `PROTOCOL_VERSION` does not change. The GitHub release waits for the end of
-# the Windows client, which stays optional (see the `windows` job).
+# The two images have the same version and are published together: the music
+# program and the server must have the same protocol. They go to Docker Hub as
+# soon as the CI and their builds have succeeded, without waiting for the
+# clients: they do not depend on them, and a client of a previous version
+# stays compatible as long as `PROTOCOL_VERSION` does not change. The GitHub
+# release waits for the end of the Windows client, which stays optional (see
+# the `windows` job). If one of the two images could not be published,
+# "Re-run failed jobs" publishes it, then the release.
 #
 # Nothing waits for macOS: GitHub sometimes has no macOS runner for hours.
 # `macos-release` adds the .dmg to the existing release. If a macOS job
@@ -51,7 +55,6 @@ env:
   RUST_TOOLCHAIN: "1.100"
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  IMAGE: docker.io/smbpunt/disvoice-server
   # Copied into Info.plist (LSMinimumSystemVersion) by the bundle script.
   MACOSX_DEPLOYMENT_TARGET: "11.0"
 
@@ -67,6 +70,7 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       prerelease: ${{ steps.check.outputs.prerelease }}
       publish: ${{ steps.check.outputs.publish }}
+      images: ${{ steps.check.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,12 +98,20 @@ jobs:
             publish=false
           fi
           if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          # 0.14.0-beta.1 brings the videos alone: its server plays no music
+          # yet, so it comes without the music program.
+          if [[ "$version" == "0.14.0-beta.1" ]]; then
+            images='["server"]'
+          else
+            images='["server", "music"]'
+          fi
           {
+            echo "images=$images"
             echo "version=$version"
             echo "prerelease=$prerelease"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
-          echo "Version $version (pré-version : $prerelease, publication : $publish)"
+          echo "Version $version (pre-release: $prerelease, publish: $publish, images: $images)"
 
   # --- Tests -----------------------------------------------------------------
   ci:
@@ -115,12 +127,12 @@ jobs:
     permissions:
       contents: read
 
-  # --- Server image ---------------------------------------------------------
+  # --- Images of the server and of the music program ------------------------
   # One architecture per native runner (no QEMU emulation, too slow to
   # compile Rust with LTO); each image is pushed by its digest alone, then
-  # `docker-merge` joins the two under the version's tags.
+  # `docker-merge` joins the two of an image under the version's tags.
   docker-build:
-    name: Server image (${{ matrix.platform }})
+    name: Docker image (${{ matrix.image }}, ${{ matrix.platform }})
     needs: version
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -129,12 +141,16 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
+        image: ${{ fromJSON(needs.version.outputs.images) }}
+        platform: [linux/amd64, linux/arm64]
         include:
           - platform: linux/amd64
             runner: ubuntu-24.04
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     env:
+      NAME: ${{ matrix.image }}
+      IMAGE: docker.io/smbpunt/disvoice-${{ matrix.image }}
       PUBLISH: ${{ needs.version.outputs.publish }}
       VERSION: ${{ needs.version.outputs.version }}
       PLATFORM: ${{ matrix.platform }}
@@ -162,6 +178,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          file: ${{ matrix.image == 'music' && 'Dockerfile.music' || 'Dockerfile' }}
           platforms: ${{ matrix.platform }}
           labels: |
             org.opencontainers.image.version=${{ env.VERSION }}
@@ -169,9 +186,22 @@ jobs:
           outputs: >-
             ${{ env.PUBLISH == 'true'
               && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE)
-              || format('type=docker,name={0}:{1},dest={2}/disvoice-server.tar', env.IMAGE, env.VERSION, runner.temp) }}
+              || format('type=docker,name={0}:{1},dest={2}/disvoice-{3}.tar', env.IMAGE, env.VERSION, runner.temp, env.NAME) }}
           # The `docker` exporter (local archive) does not take attestations.
           provenance: ${{ env.PUBLISH == 'true' && 'mode=min' || 'false' }}
+
+      # Before any tag points to it. Neither `yt-dlp` nor YouTube is contacted.
+      - name: Content, and start of the music program
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if [[ "$PUBLISH" == "true" ]]; then
+            image="$IMAGE@$DIGEST"
+          else
+            image="$IMAGE:$VERSION"
+            docker load -i "$RUNNER_TEMP/disvoice-$NAME.tar"
+          fi
+          scripts/check-image.sh "$NAME" "$image"
 
       - name: Digest
         if: env.PUBLISH == 'true'
@@ -185,7 +215,7 @@ jobs:
         if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: digest-${{ env.PLATFORM_PAIR }}
+          name: digest-${{ env.NAME }}-${{ env.PLATFORM_PAIR }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -194,8 +224,8 @@ jobs:
         if: env.PUBLISH != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docker-image-${{ env.PLATFORM_PAIR }}
-          path: ${{ runner.temp }}/disvoice-server.tar
+          name: docker-image-${{ env.NAME }}-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/disvoice-${{ env.NAME }}.tar
           if-no-files-found: error
 
   # --- macOS client ----------------------------------------------------------
@@ -512,11 +542,11 @@ jobs:
           retention-days: 30
 
   # --- Publication -----------------------------------------------------------
-  # Only on a tag, and only if the CI (without macOS) and the image have
+  # Only on a tag, and only if the CI (without macOS) and the images have
   # succeeded. `!cancelled()` allows waiting for the Windows job without
   # depending on its success.
   docker-merge:
-    name: Docker Hub publication
+    name: Docker Hub publication (${{ matrix.image }})
     needs: [version, ci, docker-build]
     if: >-
       !cancelled()
@@ -526,13 +556,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.version.outputs.images) }}
     env:
+      IMAGE: docker.io/smbpunt/disvoice-${{ matrix.image }}
       VERSION: ${{ needs.version.outputs.version }}
       PRERELEASE: ${{ needs.version.outputs.prerelease }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: digest-*
+          pattern: digest-${{ matrix.image }}-*
           path: ${{ runner.temp }}/digests
           merge-multiple: true
 

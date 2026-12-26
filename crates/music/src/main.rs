@@ -15,14 +15,24 @@ use anyhow::Context;
 use clap::Parser;
 use disvoice_music::link::{Delays, Link};
 use disvoice_music::sounds::{SoundLimits, Sounds, empty_folder};
+use disvoice_music::update::{
+    ARCHIVE, ReleaseKey, ReleaseSite, UpdateDelays, UpdateSettings, Updates,
+};
 use disvoice_music::ytdlp::{RunLimits, YtDlp, YtDlpSettings, limits};
 use disvoice_music::{CompanionKey, Engine, ServerAddress};
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
-/// Time before a `yt-dlp` that did not run is tried again: a machine that
-/// has just started can be too slow for it.
+/// Time before a `yt-dlp` given by the admin that did not run is tried again:
+/// a machine that has just started can be too slow for it.
 const INSTALL_AGAIN: Duration = Duration::from_secs(60);
+
+/// Longest wait for the end of what is in progress, once asked to stop.
+const STOP: Duration = Duration::from_secs(3);
+
+/// Libraries that write in their detailed logs what must stay out of them:
+/// every message, searches included; every address, signed links included.
+const SILENCED: [&str; 4] = ["tungstenite", "tokio_tungstenite", "hyper", "reqwest"];
 
 /// Music program of a Disvoice server: runs yt-dlp for its voice channels.
 #[derive(Debug, Parser)]
@@ -31,12 +41,14 @@ struct Args {
     /// Address of the Disvoice server: host, host:port or [ipv6]:port.
     #[arg(long, env = "DISVOICE_MUSIC_SERVER")]
     server: ServerAddress,
-    /// Folder of the program: its key and its temporary files, 2 GB of sounds
-    /// at most.
+    /// Folder of the program: its key, yt-dlp, and its temporary files, 2 GB
+    /// of sounds at most.
     #[arg(long, env = "DISVOICE_MUSIC_DATA_DIR")]
     data_dir: PathBuf,
-    /// Executable of yt-dlp: the standalone one of its project, not the
-    /// script that needs Python.
+    /// Executable of yt-dlp to use as it is: the standalone one of its
+    /// project, not the script that needs Python. It is then never updated.
+    /// Without this option, the program downloads yt-dlp from GitHub, checks
+    /// its signature, and keeps it up to date by itself.
     #[arg(long, env = "DISVOICE_MUSIC_YT_DLP")]
     yt_dlp: Option<PathBuf>,
     /// JavaScript engine for yt-dlp, used only when it fails without one:
@@ -53,10 +65,11 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let args = Args::parse();
+    let asked = std::env::var(EnvFilter::DEFAULT_ENV).unwrap_or_default();
     tracing_subscriber::fmt()
         .with_writer(io::stderr)
         .with_ansi(false)
-        .with_env_filter(filter())
+        .with_env_filter(filter(&asked))
         .init();
     match start(args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -67,21 +80,21 @@ fn main() -> ExitCode {
     }
 }
 
-/// `RUST_LOG`, or `info`. The WebSocket library writes every message in its
-/// detailed logs, searches included: kept out whatever is asked.
-fn filter() -> EnvFilter {
-    let asked = std::env::var(EnvFilter::DEFAULT_ENV).unwrap_or_default();
+/// What is `asked` in `RUST_LOG`, or `info`; the [`SILENCED`] libraries are kept out whatever is
+/// asked.
+fn filter(asked: &str) -> EnvFilter {
     let kept: Vec<&str> = asked
         .split(',')
-        .filter(|directive| !directive.contains("tungstenite"))
+        .filter(|directive| !SILENCED.iter().any(|name| directive.contains(name)))
         .collect();
     let filter = match kept.join(",") {
         nothing if nothing.is_empty() => "info".into(),
         kept => EnvFilter::try_new(kept).unwrap_or_else(|_| "info".into()),
     };
-    ["tungstenite=warn", "tokio_tungstenite=warn"]
-        .into_iter()
-        .filter_map(|directive| directive.parse().ok())
+    // `hyper` also stands for the libraries whose names start with it.
+    SILENCED
+        .iter()
+        .filter_map(|name| format!("{name}=warn").parse().ok())
         .fold(filter, EnvFilter::add_directive)
 }
 
@@ -103,53 +116,75 @@ fn start(args: Args) -> anyhow::Result<()> {
         engine: args.js_engine,
         limits: RunLimits::default(),
     };
-    let yt_dlp = args.yt_dlp.map(std::path::absolute).transpose()?;
     let link = Link {
         address: args.server,
         key,
         delays: Delays::default(),
     };
     let extractor = Arc::new(YtDlp::new(settings));
+    let supply = match args.yt_dlp {
+        Some(path) => Supply::Fixed(std::path::absolute(path)?),
+        None => Supply::Updated(Box::new(updates(&extractor, &data)?)),
+    };
     let sounds = Sounds::new(extractor, &data.join("sounds"), SoundLimits::default());
     let sounds = Arc::new(sounds.with_context(folder)?);
-    tokio::runtime::Runtime::new()?.block_on(serve(link, &sounds, yt_dlp))
+    let runtime = tokio::runtime::Runtime::new()?;
+    let served = runtime.block_on(serve(link, &sounds, supply));
+    // What still runs is killed with it. An archive being unpacked is not
+    // waited for: what is left of it is removed at the next start.
+    runtime.shutdown_timeout(STOP);
+    served
 }
 
-async fn serve(
-    link: Link,
-    sounds: &Arc<Sounds<YtDlp>>,
-    yt_dlp: Option<PathBuf>,
-) -> anyhow::Result<()> {
+/// Where `yt-dlp` comes from.
+enum Supply {
+    /// Given by the admin, who also updates it.
+    Fixed(PathBuf),
+    /// Downloaded, then kept up to date (F550).
+    Updated(Box<Updates>),
+}
+
+fn updates(yt_dlp: &Arc<YtDlp>, data: &Path) -> anyhow::Result<Updates> {
+    let archive = ARCHIVE.context(
+        "yt-dlp is not published for this kind of machine: give one with DISVOICE_MUSIC_YT_DLP",
+    )?;
+    let settings = UpdateSettings {
+        folder: data.join("yt-dlp"),
+        archive: archive.to_owned(),
+        site: ReleaseSite::github()?,
+        key: ReleaseKey::official()?,
+        delays: UpdateDelays::default(),
+    };
+    Updates::open(Arc::clone(yt_dlp), settings).context("folder of yt-dlp")
+}
+
+async fn serve(link: Link, sounds: &Arc<Sounds<YtDlp>>, supply: Supply) -> anyhow::Result<()> {
     let mut terminate = signal(SignalKind::terminate())?;
-    let extractor = sounds.extractor();
+    // What is already there once before the server is told anything, then the
+    // rest beside it.
     let work = async {
-        let mut wanted = yt_dlp.as_deref();
-        if wanted.is_none() {
-            tracing::error!("no yt-dlp: nothing can be found");
-        }
-        // Once before the server is told anything, then beside it.
-        if let Some(path) = wanted
-            && install(extractor, path).await
-        {
-            wanted = None;
-        }
-        let again = async {
-            while let Some(path) = wanted {
-                tokio::time::sleep(INSTALL_AGAIN).await;
-                if install(extractor, path).await {
-                    wanted = None;
-                }
+        match supply {
+            Supply::Fixed(path) => {
+                let extractor = sounds.extractor();
+                let installed = install(extractor, &path).await;
+                let again = async {
+                    if !installed {
+                        install_again(extractor, &path).await;
+                    }
+                };
+                tokio::join!(link.run(sounds), again).0
             }
-        };
-        let (never, ()) = tokio::join!(link.run(sounds), again);
-        never
+            Supply::Updated(mut updates) => {
+                updates.start().await;
+                tokio::join!(link.run(sounds), updates.run()).0
+            }
+        }
     };
     tokio::select! {
         never = work => match never {},
         _ = terminate.recv() => {}
         interrupted = tokio::signal::ctrl_c() => interrupted?,
     }
-    // What still runs is killed with the runtime.
     tracing::info!("stopped");
     Ok(())
 }
@@ -157,11 +192,59 @@ async fn serve(
 /// Uses this `yt-dlp` if it runs.
 async fn install(extractor: &YtDlp, path: &Path) -> bool {
     match extractor.install(path).await {
-        Ok(version) => tracing::info!("yt-dlp {}", version.as_str()),
+        Ok(version) => tracing::info!("yt-dlp {}, never updated", version.as_str()),
         Err(error) => {
             tracing::error!("{error}");
             return false;
         }
     }
     true
+}
+
+/// Tries this `yt-dlp` until it runs.
+async fn install_again(extractor: &YtDlp, path: &Path) {
+    loop {
+        tokio::time::sleep(INSTALL_AGAIN).await;
+        if install(extractor, path).await {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::File;
+
+    use super::*;
+
+    /// The most detailed logs, whoever asks for them, have neither a message
+    /// nor an address from the libraries of the network.
+    #[test]
+    fn the_libraries_of_the_network_stay_silent() {
+        for asked in [
+            "trace",
+            "trace,hyper_util::client=trace,reqwest=trace",
+            "hyper=trace,tokio_tungstenite::compat=trace,trace",
+        ] {
+            let mut log = tempfile::tempfile().unwrap();
+            let writer = log.try_clone().unwrap();
+            let logs = tracing_subscriber::fmt()
+                .with_env_filter(filter(asked))
+                .with_writer(move || -> File { writer.try_clone().unwrap() })
+                .finish();
+            tracing::subscriber::with_default(logs, || {
+                tracing::trace!(target: "disvoice_music::update", "ours");
+                tracing::trace!(target: "tungstenite::protocol", "a search");
+                tracing::trace!(target: "tokio_tungstenite::compat", "a search");
+                tracing::debug!(target: "hyper_util::client::legacy::connect", "an address");
+                tracing::debug!(target: "hyper::proto", "an address");
+                tracing::trace!(target: "reqwest::connect", "a link");
+            });
+            let mut written = String::new();
+            io::Seek::rewind(&mut log).unwrap();
+            io::Read::read_to_string(&mut log, &mut written).unwrap();
+            assert!(written.contains("ours"), "{asked}: {written}");
+            assert_eq!(written.lines().count(), 1, "{asked}: {written}");
+        }
+    }
 }

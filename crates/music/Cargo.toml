@@ -23,6 +23,12 @@ ed25519-dalek.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true
+# Signature of the releases of `yt-dlp` (F550), checked with the key of its
+# project, kept in this crate. Without its default features: only signatures
+# are read here.
+pgp = { version = "0.23.1", default-features = false }
+# Releases of `yt-dlp`, over HTTPS: the client of the bot.
+reqwest.workspace = true
 # `process`: groups of processes killed whole, and their limits, without
 # `unsafe`.
 rustix = { workspace = true, features = ["process"] }
@@ -37,7 +43,16 @@ tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# Certificates of GitHub, checked against the embedded roots like in the bot.
+webpki-roots.workspace = true
+# Archives of `yt-dlp`, read only: `deflate` in pure Rust, the only method
+# they use. The version pinned by `client-core`.
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+# `sys_rng`: randomness of the key that signs the releases of the tests.
+getrandom = { workspace = true, features = ["sys_rng"] }
 rcgen.workspace = true
 tempfile.workspace = true
+# Stopped clock of the delays between two updates.
+tokio = { workspace = true, features = ["test-util"] }

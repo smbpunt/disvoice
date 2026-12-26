@@ -4,5 +4,5 @@ target
 .claude
 docs
 *.md
-Dockerfile
+Dockerfile*
 docker-compose.yml

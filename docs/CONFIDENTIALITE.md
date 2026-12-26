@@ -32,7 +32,7 @@ Votre poste ne contacte pas YouTube : ni pour chercher un titre, ni pour écoute
 
 Quand une vidéo est lancée, le serveur demande son titre à YouTube. Il n'envoie que l'identifiant de la vidéo. YouTube voit l'adresse du serveur et la version de Disvoice.
 
-La musique, la recherche par titre et les playlists passent par le programme de musique, si la personne qui héberge le serveur l'a installé. Il contacte YouTube depuis la machine où il tourne, et YouTube voit l'adresse de cette machine. Il n'envoie que :
+La musique, la recherche par titre et les playlists passent par le programme de musique, si la personne qui héberge le serveur l'a installé. Il contacte YouTube depuis la machine où il tourne, et YouTube voit l'adresse de cette machine. De vos demandes, il n'envoie que :
 
 - le titre écrit après `!play` ou `!watch`, pour une recherche ;
 - l'identifiant de la vidéo ou de la playlist lancée.
@@ -41,13 +41,15 @@ Dans les deux cas, ni pseudo, ni message, ni cookie ne part.
 
 Ces demandes partent même si les aperçus de liens sont désactivés, ou si YouTube est dans leurs domaines bloqués. Elles ne partent pas si un admin a coupé la fonction.
 
+Le programme de musique contacte aussi GitHub chaque jour, pour tenir `yt-dlp` à jour, et essaie chaque nouvelle version sur une vidéo publique de YouTube, toujours la même. Cela continue même si la fonction est coupée, tant que le programme tourne. Rien de ce que vous cherchez ou écoutez n'y est envoyé.
+
 À part cela, quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages, YouTube compris, et garde l'aperçu (titre, texte, miniature).
 
 ## Ce qui est gardé
 
 - **Dans le chat** : une note avec le titre, le lien et la personne qui l'a demandée, quand la musique ou la vidéo est jouée ou refusée. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
 - **La file en cours** : en mémoire sur le serveur, perdue à son redémarrage.
-- **Le son d'une musique** : dans un fichier temporaire du programme de musique, effacé 10 minutes après la fin du morceau et à chaque démarrage du programme.
+- **Le son d'une musique** : dans un fichier temporaire du programme de musique, effacé 10 minutes après que le dernier canal a fini de l'écouter, ou plus tôt si la place manque. Si le programme s'arrête avant, le fichier est effacé à son prochain démarrage.
 - **Rien d'autre.** Une vidéo ne passe pas par le serveur et n'est pas enregistrée. Une recherche n'est ni publiée ni gardée : seule la personne qui cherche voit ses résultats.
 
 La note fait partie de la base du serveur, donc de ses sauvegardes.

@@ -234,11 +234,11 @@ mod tests {
         assert_eq!(shelf.next_deadline(), None);
         shelf.leave(id, Leave::Closed, now);
         assert_eq!(shelf.next_deadline(), Some(now + KEEP));
-        assert_eq!(shelf.due(now + KEEP - Duration::from_secs(1)), []);
+        assert!(shelf.due(now + KEEP - Duration::from_secs(1)).is_empty());
         // Used again, the time starts afresh.
         let (same, _) = shelf.join(&video('a')).unwrap();
         assert_eq!(same, id);
-        assert_eq!(shelf.due(now + 2 * KEEP), []);
+        assert!(shelf.due(now + 2 * KEEP).is_empty());
         shelf.leave(id, Leave::Lost, now + KEEP);
         assert_eq!(shelf.due(now + 2 * KEEP), ['a']);
         assert!(shelf.join(&video('a')).is_none());
@@ -268,7 +268,7 @@ mod tests {
         assert!(shelf.join(&video('a')).is_none());
         let second = shelf.add(&video('a'), 'b');
         assert_ne!(broken, second);
-        assert_eq!(shelf.due(now + KEEP), []);
+        assert!(shelf.due(now + KEEP).is_empty());
         shelf.leave(broken, Leave::Lost, now);
         assert_eq!(shelf.due(now), ['a']);
         assert_eq!(shelf.join(&video('a')).unwrap().0, second);

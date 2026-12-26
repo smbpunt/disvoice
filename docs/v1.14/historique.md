@@ -121,6 +121,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T223** : essayer une version candidate par `Extractor::sound` sur un `YtDlp` à part.
   - **Pour T226** : `/data` demande 2 Go pour les sons, plus les fichiers de travail ; huit `yt-dlp` au plus à la fois (cinq sons, trois demandes).
 
+### Étape 126
+
+- [x] **T223** — Programme de musique : mises à jour (sensible).
+  - **Fait le 26/12/2026** : `music/src/update/` télécharge la version `nightly` de `yt-dlp` sur GitHub, vérifie la signature du projet puis la somme, essaie la version sur une vidéo témoin, la met en service et garde la précédente. Rien n'est lancé avant ces contrôles.
+  - **Dépendances** : `pgp` 0.23.1 et `zip` 9.9.0, prévues ; `reqwest` et `webpki-roots`, déjà dans le dépôt. `Cargo.lock` : `curve25519-dalek` passe à 5.1.0 et `ecdsa` à 0.17.1 pour tous les programmes.
+  - **Exigences** : F550 et l'état de F546 (`music/tests/{update,update_refused}.rs`, tests de `music/src/update/`).
+  - **Essai réel sous macOS, hors dépôt** : la vraie version du 22/12/2026 vérifiée, essayée et mise en service en 9 s ; puis une description, un morceau de 19 s et un de plus de 10 minutes, avec des sauts, sans format refusé. Rien n'a été écouté.
+  - **Revue** : `code-review medium`, dix remarques corrigées ; diff relu ligne à ligne, clé et signature vérifiées à part avec `gpg`, rien à renvoyer. Vingt-sept points du code cassés un à un, tous vus.
+  - **Limites** : sous Linux, passé seulement par les tests de la CI ; à la toute première installation, seul HTTPS empêche de recevoir une ancienne version signée.
+  - **Pour T226** : ne pas définir `DISVOICE_MUSIC_YT_DLP` dans l'image ; compiler pour musl sous Alpine ; `/data` sans `noexec`, 500 Mo en plus des 2 Go de sons ; neuf `yt-dlp` au plus ; `github.com`, `release-assets.githubusercontent.com` et `objects.githubusercontent.com` en 443, plus YouTube.
+
 ### Étape 127
 
 - [x] **T225** — Client : `!play`, résultats, états (normale).
@@ -131,6 +142,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : rien vu à l'écran ; l'avis de musique perdue ne se voit que dans la vue d'appel, pas depuis un chat.
   - **Pour T222** : envoyer `playback_stopped` aux présents, sans `playback_changed` de musique après, qui effacerait l'avis ; `waiting` s'affiche « Interrompue, reprise en attente… », `loading` pendant la récupération.
   - **Pour T226** : confirmer dans `CONFIDENTIALITE.md` l'effacement des sons (10 minutes, et à chaque démarrage).
+
+### Étape 128
+
+- [x] **T226** — Image, publication, documentation (normale).
+  - **Fait le 26/12/2026** : `Dockerfile.music` (Alpine, 24 Mo, sans `yt-dlp` ni moteur JavaScript), profil `music` de `docker-compose.yml`, [MUSIQUE.md](../MUSIQUE.md), image de musique dans la CI et dans `release.yml` (amd64 et arm64), `scripts/check-image.sh`.
+  - **Exigences** : F552 (avertissement en tête de `MUSIQUE.md`, sans test : c'est un texte) ; F553 (`scripts/check-image.sh` et l'étape « Server and music program apart » de la CI).
+  - **Essai réel, une fois, en conteneur Linux arm64** : clé refusée puis acceptée sans redémarrer le serveur, `yt-dlp` téléchargé, vérifié et en service en 5 s, aucun processus restant, arrêt propre. En amd64, essayé par émulation avec un faux `yt-dlp` seulement.
+  - **Revue** : `code-review medium`, sept remarques, cinq corrigées ; diff relu, rien à renvoyer.
+  - **Limites** : `release.yml` modifié n'a jamais tourné sur GitHub (T226.4) ; les deux images peuvent être publiées l'une sans l'autre si Docker Hub échoue, relancer le travail suffit.
+  - **Relevé à la lecture, ni reproduit ni corrigé** (T223, `music/src/update/rhythm.rs`) : si `yt-dlp` se répare puis recasse pendant une longue attente, la recherche d'une nouvelle version peut tarder jusqu'à un jour.
+  - **Pour T227** : le README et `SPEC.md` disent encore « pas de musique pour l'instant » ; vérifier que le jeton Docker Hub peut créer `disvoice-music` et que ce dépôt est public. Une version posée entre `0.14.0-beta.1` et T222 doit être ajoutée à la condition de `release.yml`, sinon l'image de musique est publiée.
 
 ### Hors plan
 

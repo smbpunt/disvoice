@@ -122,12 +122,13 @@ jobs:
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
           cargo nextest run -p disvoice-platform --features share --locked -- share:: camera::
 
-  # `disvoice-mcp` and `disvoice-bot` build without the audio chain
-  # (`audio` feature of `client-core` disabled): bare runner, without ALSA,
-  # meson or ninja. The bot also does without OpenSSL (rustls, embedded
-  # roots). No Rust cache: the 10 GB quota goes to the heavier jobs.
+  # `disvoice-mcp` and `disvoice-bot` build without the audio chain (`audio`
+  # feature of `client-core` disabled), and `disvoice-music` without
+  # `client-core`: bare runner, without ALSA, meson or ninja. The bot and the
+  # music program also do without OpenSSL (rustls, embedded roots). No Rust
+  # cache: the 10 GB quota goes to the heavier jobs.
   mcp-without-audio:
-    name: disvoice-mcp and disvoice-bot without audio chain (Linux)
+    name: disvoice-mcp, disvoice-bot and disvoice-music without audio chain (Linux)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -143,7 +144,7 @@ jobs:
 
       - name: No audio dependency
         run: |
-          for package in disvoice-mcp disvoice-bot; do
+          for package in disvoice-mcp disvoice-bot disvoice-music; do
             if cargo tree -p "$package" -e normal,build --locked --prefix none \
               | grep -E '^(cpal|opus|audiopus_sys|webrtc-audio-processing|nnnoiseless|alsa)'; then
               echo "$package pulls in the audio chain" >&2
@@ -158,7 +159,7 @@ jobs:
       - name: No binary embeds OpenH264
         run: |
           set -euo pipefail
-          for package in disvoice-server disvoice-client disvoice-client-cli disvoice-mcp disvoice-bot; do
+          for package in disvoice-server disvoice-client disvoice-client-cli disvoice-mcp disvoice-bot disvoice-music; do
             tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
             if grep -E '^openh264' <<<"$tree"; then
               echo "$package embeds OpenH264" >&2
@@ -172,7 +173,7 @@ jobs:
       - name: Neither libDF nor tract outside the graphical client
         run: |
           set -euo pipefail
-          for package in disvoice-mcp disvoice-bot disvoice-client-cli disvoice-platform disvoice-server; do
+          for package in disvoice-mcp disvoice-bot disvoice-client-cli disvoice-platform disvoice-server disvoice-music; do
             tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
             if grep -E '^(deep_filter|tract-)' <<<"$tree"; then
               echo "$package pulls in DeepFilterNet" >&2
@@ -180,11 +181,30 @@ jobs:
             fi
           done
 
-      - name: No OpenSSL in the bot
+      - name: No OpenSSL in the bot and the music program
         run: |
-          if cargo tree -p disvoice-bot -e normal,build --locked --prefix none \
-            | grep -E '^(openssl-sys|openssl |native-tls)'; then
-            echo "disvoice-bot pulls in OpenSSL" >&2
+          set -euo pipefail
+          for package in disvoice-bot disvoice-music; do
+            tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
+            if grep -E '^(openssl-sys|openssl |native-tls)' <<<"$tree"; then
+              echo "$package pulls in OpenSSL" >&2
+              exit 1
+            fi
+          done
+
+      # The music program is apart (F553): the server uses it in its tests
+      # only, and it knows nothing but the protocol.
+      - name: Server and music program apart
+        run: |
+          set -euo pipefail
+          tree=$(cargo tree -p disvoice-server -e normal,build --locked --prefix none)
+          if grep -E '^disvoice-music ' <<<"$tree"; then
+            echo "disvoice-server embeds the music program" >&2
+            exit 1
+          fi
+          tree=$(cargo tree -p disvoice-music -e normal,build --locked --prefix none)
+          if grep -E '^disvoice-' <<<"$tree" | grep -vE '^disvoice-(music|protocol) '; then
+            echo "disvoice-music pulls in another crate of Disvoice" >&2
             exit 1
           fi
 
@@ -222,7 +242,7 @@ jobs:
           done
 
       - name: Build
-        run: cargo build -p disvoice-mcp -p disvoice-bot --locked
+        run: cargo build -p disvoice-mcp -p disvoice-bot -p disvoice-music --locked
 
   # Windows code of `disvoice-platform` (Raw Input, registry, named pipe),
   # without then with the `share` feature (capture, Media Foundation codecs
@@ -419,7 +439,7 @@ jobs:
           "Icône 1 et manifeste 1 présents."
 
   # Are the image builds concerned by this push or pull request? Never when
-  # called by `release.yml` (tag or manual run): it builds the server image
+  # called by `release.yml` (tag or manual run): it builds the published images
   # itself, and the commit already went through here on `main`.
   image-changes:
     name: Changes to the Docker images
@@ -452,26 +472,33 @@ jobs:
           changed=true
           if git rev-parse --verify --quiet "$base^{commit}"; then
             files=$(git diff --name-only --no-renames "$base" HEAD -- \
-              ':(glob)Dockerfile*' .dockerignore Cargo.toml Cargo.lock ':(glob)crates/*/Cargo.toml')
+              ':(glob)Dockerfile*' .dockerignore scripts/check-image.sh crates/music/src \
+              Cargo.toml Cargo.lock ':(glob)crates/*/Cargo.toml')
             echo "$files"
             if [[ -z "$files" ]]; then changed=false; fi
           fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
-  # The two images still build (amd64 only, nothing is published). Plain
-  # `docker build`: no GitHub cache, whose quota goes to the Rust jobs.
+  # The images still build, and hold what they must (F553); nothing is
+  # published. arm64 too for the music program: `yt-dlp` is not the same file
+  # there. Plain `docker build`: no GitHub cache, whose quota goes to the Rust
+  # jobs.
   docker-images:
-    name: Docker image (${{ matrix.dockerfile }})
+    name: Docker image (${{ matrix.image }}, ${{ matrix.platform }})
     needs: image-changes
     if: needs.image-changes.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        dockerfile: [Dockerfile, Dockerfile.bot]
+        include:
+          - { image: server, dockerfile: Dockerfile, platform: linux/amd64, runner: ubuntu-24.04 }
+          - { image: bot, dockerfile: Dockerfile.bot, platform: linux/amd64, runner: ubuntu-24.04 }
+          - { image: music, dockerfile: Dockerfile.music, platform: linux/amd64, runner: ubuntu-24.04 }
+          - { image: music, dockerfile: Dockerfile.music, platform: linux/arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -479,5 +506,15 @@ jobs:
 
       - name: Build
         env:
+          IMAGE: ${{ matrix.image }}
           DOCKERFILE: ${{ matrix.dockerfile }}
-        run: docker build --platform linux/amd64 -f "$DOCKERFILE" .
+          PLATFORM: ${{ matrix.platform }}
+        run: docker build --platform "$PLATFORM" -f "$DOCKERFILE" -t "disvoice-$IMAGE" .
+
+      # `yt-dlp` is neither contacted nor downloaded: a fake one is used,
+      # without network.
+      - name: Content, and start of the music program
+        if: matrix.image != 'bot'
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: scripts/check-image.sh "$IMAGE" "disvoice-$IMAGE"

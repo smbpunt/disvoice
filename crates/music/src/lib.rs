@@ -7,6 +7,7 @@
 //! - [`Extractor`]: what the program knows how to ask YouTube;
 //! - [`sounds`]: the pieces of music, from their download to their blocks of
 //!   frames, and what is kept of them on the disk;
+//! - [`update`]: `yt-dlp` downloaded, checked, tried and replaced;
 //! - [`ytdlp`]: the real extractor, one bounded process per request.
 
 #[cfg(not(unix))]
@@ -21,6 +22,7 @@ pub mod link;
 mod made;
 mod settings;
 pub mod sounds;
+pub mod update;
 mod webm;
 pub mod ytdlp;
 
