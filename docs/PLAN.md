@@ -44,14 +44,13 @@ Décisions :
 
 ## Reprise — état au 26/12/2026
 
-**V1.14 arrêtée le 26/12/2026 en attendant les deux essais de Bastien** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
+**V1.14 en cours** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
 
-- **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
-- **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
+- **T202** (prototype du lecteur) : bon sous macOS et sous Windows (T202.1 fait par Bastien le 26/12/2026), mesures dans [v1.14/decisions.md](v1.14/decisions.md).
+- **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h tournent sur le NAS** (T203.1) depuis le 26/12/2026 à 11:47 UTC, fin prévue le 28/12/2026 ; lancé avec `network_mode: host`, le réseau des conteneurs n'y ayant pas Internet. Il ne bloque que la seconde livraison (avant T218).
 - **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125) ; T223, mises à jour de `yt-dlp` (étape 126) ; T225, `!play`, résultats et états du client (étape 127) ; T226, image, publication et documentation (étape 128).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : rien. Toutes les tâches faisables sans les deux essais sont faites.
-- **Attend T202.1 (Windows)** : T210, T213, T215, puis T217, qui pose le tag `v0.14.0-beta.1`.
+- **En cours** : T210, lecteur Windows (`v1.14/t210`, PR brouillon pour la CI). Ensuite T213, T215, puis T217, qui pose le tag `v0.14.0-beta.1`.
 - **Attend T203.1 (48 h sur le NAS)** : T218, T222, T224, puis T227, qui pose le tag `v0.14.0-beta.2`.
 - **Dernier état vérifié** : `main` à `0d523fc3` (T223 et T226) : 5 974 réussis, 0 échec, 4 bancs ignorés ; CI verte partout, macOS et les quatre images Docker compris (runs 51930237740 et 51930237729).
 - **Écart** : T225 (`e8c1f391`) a été poussée avec un test rouge, `software_delay_of_the_voice_chain_stays_under_80_ms` (86,3 ms, machine chargée). Rejoué au calme : 10 réussites sur 10, entre 66,7 et 68,5 ms.
@@ -269,7 +268,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : les vidéos**
 
-- [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.

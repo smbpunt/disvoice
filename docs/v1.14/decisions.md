@@ -171,6 +171,24 @@ Branche `proto/v1.14`, dossier `proto-t202/`, jamais fusionnée. Mac M3 Pro char
 - **T208** : `loadHTMLString` avec l'adresse de base suffit ; volume réglé avant de lancer ; le client demande la position toutes les 250 ms ; clavier rendu à la vue gpui à chaque clic hors de la vidéo.
 - **T210** : ne jamais changer la taille pendant que gpui tient la fenêtre ; « Chargement… » à la première ouverture.
 
+**Essai T202.1 sur le PC de Bastien, 26/12/2026** (Windows, WebView2 159, deux écrans 2560 x 1440 à 100 %)
+
+| Mesure | Attendu | Obtenu |
+| --- | --- | --- |
+| Lecteur dans la fenêtre, `GPUI_DISABLE_DIRECT_COMPOSITION=1` | visible et en place | 8 sur 8, sur les deux écrans, 144 images par seconde |
+| Même chose, mode d'origine de gpui | — | invisible, 0 sur 8, comme sur la CI |
+| Fenêtre qui suit (repli) | visible et en place | 16 sur 16 ; suit et se cache bien |
+| Lecture avec le son, sans clic | 10 sur 10 | 10 sur 10, en 0,9 à 1,8 s ; aucune publicité |
+| Écart entre deux lecteurs | moins de 1 s dans 95 % | 100 % plus de 3 s après un ordre ; 98,1 % transitions comprises |
+| Mémoire du lecteur | moins de 600 Mo | 495 Mo ; tout rendu après la fermeture |
+| Son de la vidéo dans un partage | à part de Disvoice | -90 dB pour Disvoice et ses enfants, -30 dB pour le reste |
+| Vidéos de la V1.12, avec la variable | pas plus de 10 % de perte | aucune perte ; 3 partages et 15 webcams, mémoire et processeur égaux |
+
+- **Voie A retenue** : lecteur dans la fenêtre, variable posée au début de `main`.
+- **Gestes** : pause, reprise, glissé, vitesse et flèches reconnus, aucun faux. L'étape « Barre rouge » n'a pas été jouée : les clics ont mis en pause sans toucher la barre. F8 enfoncée puis relâchée est vue, et Échap aussi, avec le clavier dans la vidéo.
+- **Son dans un partage** : le son du lecteur ne semble pas compté avec Disvoice ni ses enfants (sauf si un autre programme sonnait pendant la mesure). Un partage d'écran avec le son, qui n'exclut que Disvoice, enverrait alors la vidéo aux autres : à traiter en T213, puis à vérifier avec le vrai client (T202.4).
+- **Pas mesuré** : échelles 125, 150 et 200 % (T202.2), publicités.
+
 ## V1.14 — mesures de T203 (`yt-dlp`, 26/12/2026)
 
 Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur Alpine arm64 sur ce Mac, `yt-dlp` nightly 2026.12.22.232701, QuickJS-NG 0.19.0, Deno 2.9.8. YouTube n'a jamais bloqué l'adresse.

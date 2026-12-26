@@ -4,6 +4,11 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 ## V1.14 — tâches terminées
 
+### Étape 115
+
+- [x] **T202** — Prototype : lecteur YouTube.
+  - **Fait le 26/12/2026** : mesuré sous macOS, puis sur le PC Windows de Bastien (T202.1). Voie A retenue sous Windows, repli non nécessaire. Mesures dans [decisions.md](decisions.md) ; code dans la branche `proto/v1.14`, jamais fusionnée.
+
 ### Étape 116
 
 - [x] **T204** — Protocole 14 (dev senior, sensible).
