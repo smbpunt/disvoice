@@ -11,13 +11,15 @@
 //! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
 //! the conversations (F315, F316, F322, F326, F330, `direct`), the picture
 //! of the server (F361, F362, F366, `server_photo`), its theme (F506, F507,
-//! `server_theme`), the link previews (F395, F398, F428, `previews`).
+//! `server_theme`), the link previews (F395, F398, F428, `previews`), the
+//! music and videos (F522, F541, F542, `playback`).
 
 pub(crate) mod direct;
 mod files;
 mod floor;
 mod gifs;
 mod layout;
+pub(crate) mod playback;
 mod previews;
 mod profile;
 mod search;

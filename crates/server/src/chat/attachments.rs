@@ -178,10 +178,14 @@ fn check_uploads<S: UploadReader>(
     Ok(gifs)
 }
 
-/// An edit only removes files of this message (`not_found` otherwise), and
-/// never leaves it without text nor file (F238, `invalid_state`).
+/// The note of a playback is never edited (F540, `invalid_state`). An edit
+/// only removes files of this message (`not_found` otherwise), and never
+/// leaves it without text nor file (F238, `invalid_state`).
 pub(super) fn check_change(message: &ChatMessage, change: &MessageChange) -> Result<(), ChatError> {
-    let files = message.content.attachments();
+    let files = match &message.content {
+        MessageContent::Text(content) => content.attachments(),
+        MessageContent::Playback(_) => return Err(ChatError::InvalidState),
+    };
     let foreign = |id: &FileId| !files.iter().any(|file| file.id == *id);
     if change.remove.iter().any(foreign) {
         return Err(ChatError::NotFound);

@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::announce::{self, Announced, SystemResolver};
+use crate::announce::{self, Announced, OwnAddresses, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::bootstrap::{BootstrapStore, seed};
@@ -28,6 +28,7 @@ use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
+use crate::playback::{self, Launches, PlaybackHandle, Youtube};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
@@ -234,13 +235,20 @@ async fn spawn_voice(
     database: &Database,
     udp: UdpSocket,
     announced: Announced,
+    playback: PlaybackHandle,
 ) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
     let layout = database.call(|store| store.layout()).await??;
     let muted = database.call(|store| store.muted_users()).await??;
     let settings = database.call(|store| store.server_settings()).await??;
     let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, settings.video)?;
+    let (voice, task) = crate::voice::spawn(
+        udp,
+        announced,
+        (hub.clone(), playback),
+        muted,
+        settings.video,
+    )?;
     Ok((hub, voice, task))
 }
 
@@ -278,10 +286,14 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let fingerprint = prepared.tls.fingerprint();
     let (tcp, local_addr) = bind_websocket(&network, &fingerprint).await?;
     let (udp, announced) = bind_audio(&network).await?;
-    let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
+    let own = OwnAddresses::new(announced.clone(), [network.bind_address, local_addr.ip()]);
+    let youtube = Youtube::new(options.outbound.clone(), own.clone());
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
-    let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
+    let (playback, playback_inbox) = PlaybackHandle::channel();
+    let (hub, voice, voice_task) =
+        spawn_voice(&prepared.database, udp, announced, playback.clone()).await?;
     let (previews, demands) = Previews::channel();
+    let (launches, videos) = Launches::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
@@ -289,6 +301,8 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let context = Arc::new(Context {
         hub,
         voice,
+        playback,
+        launches,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         announcements: crate::announcements::Announcements::default(),
@@ -305,6 +319,8 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
         previews,
     });
+    playback::spawn(&context, playback_inbox, options.playback_timer);
+    playback::spawn_launches(&context, videos, youtube);
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let database = context.database.clone();

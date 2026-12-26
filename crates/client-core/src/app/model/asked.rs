@@ -66,6 +66,10 @@ impl AppModel {
                 self.theme_change_answered(server, ticket, result);
                 Vec::new()
             }
+            (Purpose::Playback, Err(error)) => {
+                tracing::debug!("video player: request refused: {error}");
+                self.playback_refused()
+            }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };

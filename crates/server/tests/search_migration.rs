@@ -19,8 +19,12 @@ use search_common::{SERVER, bodies, first_page};
 /// Database file in the data folder of the server.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Takes a database back to version 7, the last migration (0025) first.
-const DOWNGRADE: &str = "DROP TABLE server_theme;
+/// Takes a database back to version 7, the last migration (0026) first.
+const DOWNGRADE: &str = "DROP TABLE playback_notes;
+     ALTER TABLE channels DROP COLUMN playback;
+     ALTER TABLE settings DROP COLUMN companion_key;
+     ALTER TABLE settings DROP COLUMN playback_enabled;
+     DROP TABLE server_theme;
      ALTER TABLE channels DROP COLUMN webcam;
      ALTER TABLE settings DROP COLUMN webcam_max_bitrate_kbps;
      ALTER TABLE settings DROP COLUMN webcam_max_definition;

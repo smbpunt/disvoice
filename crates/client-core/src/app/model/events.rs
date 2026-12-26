@@ -213,7 +213,7 @@ impl AppModel {
             ServerMessage::LinkPreview(_) | ServerMessage::Priority(_) => Vec::new(),
             // Followed by the server state, then by `settle_themes`.
             ServerMessage::Theme(_) => Vec::new(),
-            // Protocol 14 (music and videos): not followed yet (T212).
+            // Followed by the server state, then by `follow_playback`.
             ServerMessage::Playback(_) => Vec::new(),
         }
     }

@@ -51,6 +51,7 @@ pub(crate) mod participant_menu;
 pub(crate) mod photo_wants;
 pub(crate) mod photos;
 pub(crate) mod pins;
+pub(crate) mod playback;
 mod presence;
 pub(crate) mod preview_settings;
 mod priority;
@@ -100,7 +101,7 @@ use super::composer::Composer;
 use super::field_text::Revisions;
 use super::focus::FocusMove;
 use super::form::AddServerForm;
-use super::intent::{Intent, NotifyIntent, VideoIntent};
+use super::intent::Intent;
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
@@ -189,6 +190,8 @@ pub(crate) struct AppModel {
     /// Outgoing and watched screen share (F117–F125).
     pub(crate) share: ShareModel,
     pub(crate) webcam: webcam::WebcamModel,
+    /// Player of the YouTube videos of my channel (F530 to F536).
+    pub(crate) playback: playback::PlaybackModel,
     /// Launcher, if it is open (F448).
     pub(crate) launcher: Option<launcher::Launcher>,
     /// What the event banners keep (F134).
@@ -291,6 +294,7 @@ impl AppModel {
             focus_moved: None,
             share: ShareModel::default(),
             webcam: webcam::WebcamModel::default(),
+            playback: playback::PlaybackModel::default(),
             launcher: None,
             alerts: alerts::AlertMemory::default(),
             about: AboutInfo::default(),
@@ -332,6 +336,13 @@ impl AppModel {
         intent: Intent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        // What the player says several times a second is no gesture: nothing
+        // open is in its way, nothing else follows it.
+        if let Intent::Playback(report) = &intent
+            && report.is_report()
+        {
+            return self.playback_intent(*report, states);
+        }
         let intent = self.resolve_choice(intent);
         if !self.accepts(&intent)
             || self.select_takes(&intent)
@@ -370,29 +381,6 @@ impl AppModel {
             commands.extend(self.settle_photos(states));
         }
         commands
-    }
-
-    /// Any other action closes the server menu (F65), the
-    /// "Notifications" menu (F342; a level chosen in it closes it
-    /// itself, once it has read its server), the menu of a participant
-    /// (F380) and the library's;
-    /// the share window or the bubble that moves, what the system says and the reports
-    /// of what the screen drew are not one.
-    fn close_menus_for(&mut self, intent: &Intent) {
-        let keeps = matches!(
-            intent,
-            Intent::ToggleServerMenu
-                | Intent::PlaceViewerWindow(..)
-                | Intent::Video(VideoIntent::MoveBubble(..))
-                | Intent::SystemAppearance(_)
-                | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::SetLevel(..))
-        );
-        if !keeps && !intent.reports_drawing() {
-            self.server_menu = None;
-            self.notifications.menu = None;
-            self.direct.participant_menu = None;
-            self.shelf.close_menu_unless(intent);
-        }
     }
 
     /// Displayed server and its displayed channel.

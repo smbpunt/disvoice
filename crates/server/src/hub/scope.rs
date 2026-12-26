@@ -27,12 +27,13 @@ pub(crate) enum Scope {
         /// User who leaves.
         user: UserId,
     },
-    /// Priority speaker (F440): this user, present in this voice channel,
-    /// unless the channel was just hidden from them.
+    /// This user alone, unless the channel was just hidden from them: the
+    /// priority speakers of the channel they are in (F440), what a channel
+    /// plays (F543).
     Present {
         /// Voice channel.
         channel: ChannelId,
-        /// User seated there.
+        /// User told.
         user: UserId,
     },
     /// Who watches a share (F460): its sharer and the admins, those who see
@@ -60,6 +61,9 @@ pub(crate) enum Scope {
     /// The sessions that manage the link previews: admins
     /// (`link_preview_settings`, F398).
     PreviewSettings,
+    /// The sessions that manage the music and videos: admins
+    /// (`playback_status`, F546).
+    PlaybackStatus,
 }
 
 /// Number of a layout, increasing in the order of the writes in the database.
@@ -155,6 +159,7 @@ impl Policies {
                 .is_some_and(|policy| rights::can_read_chat(viewer, *policy)),
             Scope::Storage => rights::sees_storage(viewer.role),
             Scope::PreviewSettings => rights::sees_preview_settings(viewer.role),
+            Scope::PlaybackStatus => rights::playback::sees_playback_status(viewer.role),
         }
     }
 
@@ -242,6 +247,8 @@ mod tests {
         assert!(policies.admits(other(), admin, Scope::Storage));
         assert!(!policies.admits(other(), member, Scope::PreviewSettings));
         assert!(policies.admits(other(), admin, Scope::PreviewSettings));
+        assert!(!policies.admits(other(), member, Scope::PlaybackStatus));
+        assert!(policies.admits(other(), admin, Scope::PlaybackStatus));
     }
 
     #[test]

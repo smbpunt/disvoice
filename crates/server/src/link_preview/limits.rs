@@ -1,18 +1,17 @@
 //! Limits of the link previews against abuse, pure and in memory only, the
-//! instant given by the caller: the loads of each member per minute
-//! (F420), and the failures of the last minutes, by link and by domain
-//! (F422). Lost at a restart, without consequence.
+//! instant given by the caller: the loads of each member per minute (F420,
+//! counted by `MemberRate`), and the failures of the last minutes, by link
+//! and by domain (F422). Lost at a restart, without consequence.
 
 use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
 use std::net::IpAddr;
 
-use disvoice_protocol::{Timestamp, UserId};
+use disvoice_protocol::Timestamp;
 
-/// Loads a member may start in [`RATE_WINDOW_MS`] (F420).
+/// Loads a member may start in a minute (F420), all sessions and places
+/// together.
 pub(crate) const LOADS_PER_MINUTE: usize = 5;
-/// Window of the member rate: one minute.
-const RATE_WINDOW_MS: i64 = 60_000;
 /// How long a failed link, or a closed domain, is left alone (F422).
 const FAILURE_MS: i64 = 5 * 60_000;
 /// Failures of a domain within [`FAILURE_MS`] that close it.
@@ -45,42 +44,6 @@ impl Domain {
             (None, _) => String::new(),
         };
         Self(domain)
-    }
-}
-
-/// Loads of each member over the last minute, all sessions and places
-/// together (F420).
-#[derive(Debug, Default)]
-pub(crate) struct MemberRate {
-    loads: HashMap<UserId, VecDeque<Timestamp>>,
-}
-
-impl MemberRate {
-    /// May `user` start a load at `at`? Nothing is counted.
-    pub(crate) fn allows(&self, user: UserId, at: Timestamp) -> bool {
-        let since = at.0.saturating_sub(RATE_WINDOW_MS);
-        let recent = self
-            .loads
-            .get(&user)
-            .map_or(0, |loads| loads.iter().filter(|t| t.0 > since).count());
-        recent < LOADS_PER_MINUTE
-    }
-
-    /// Counts a load of `user` at `at` if they may start one; `false`
-    /// otherwise. The members without a load in the last minute are
-    /// forgotten.
-    pub(crate) fn take(&mut self, user: UserId, at: Timestamp) -> bool {
-        let since = at.0.saturating_sub(RATE_WINDOW_MS);
-        self.loads.retain(|_, loads| {
-            loads.retain(|t| t.0 > since);
-            !loads.is_empty()
-        });
-        let loads = self.loads.entry(user).or_default();
-        if loads.len() >= LOADS_PER_MINUTE {
-            return false;
-        }
-        loads.push_back(at);
-        true
     }
 }
 

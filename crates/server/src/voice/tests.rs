@@ -114,7 +114,7 @@ async fn setup_with_hub(
     let (voice, task) = spawn(
         socket,
         crate::announce::fixed(None),
-        hub.clone(),
+        (hub.clone(), crate::playback::PlaybackHandle::channel().0),
         HashSet::new(),
         VideoLimits::default(),
     )

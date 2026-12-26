@@ -8,7 +8,7 @@ use disvoice_protocol::{DirectEvent, ErrorCode, Retention, ServerFeatures, Serve
 
 use crate::hub::Scope;
 use crate::net::{Context, internal};
-use crate::server_info::DirectFeatures;
+use crate::server_info::{DirectFeatures, SettingsStore};
 use crate::storage::StoreError;
 
 /// Writing of section `[direct_messages]`.
@@ -19,16 +19,27 @@ pub(crate) trait DirectFeaturesWriter {
     fn set_direct_keep(&mut self, keep: Retention) -> Result<(), StoreError>;
 }
 
-/// `server_features_changed` to every session: the switches changed (direct
-/// messages, groups, picture of the server).
-pub(crate) async fn publish_features(
-    context: &Context,
-    features: ServerFeatures,
-) -> Result<(), ErrorCode> {
-    let message = ServerMessage::Direct(DirectEvent::ServerFeaturesChanged { features });
-    context
-        .hub
-        .broadcast(Scope::Everyone, message)
+/// `server_features_changed` to every session after a switch changed (direct
+/// messages, groups, picture of the server, link previews, music and
+/// videos). The message carries them all: they are read again in the turn of
+/// the announcements, for two switches changed at the same time not to leave
+/// the clients on the older reading.
+pub(crate) async fn publish_features(context: &Context) -> Result<(), ErrorCode> {
+    let send = async |features| {
+        let message = ServerMessage::Direct(DirectEvent::ServerFeaturesChanged { features });
+        let sent = context.hub.broadcast(Scope::Everyone, message);
+        sent.await.map_err(internal)
+    };
+    context.announcements.in_turn(current(context), send).await
+}
+
+/// Switches stored now.
+async fn current(context: &Context) -> Result<ServerFeatures, ErrorCode> {
+    let settings = context
+        .database
+        .call(|store| store.server_settings())
         .await
-        .map_err(internal)
+        .map_err(internal)?
+        .map_err(internal)?;
+    Ok(settings.features())
 }

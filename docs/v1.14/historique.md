@@ -11,3 +11,55 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** (types et messages) : F514 à F523, F539, F540, F545, F546 : `types/tests_v14*`, `messages/tests_v14*`, `companion/tests*`, `crates/server/tests/protocol_v14.rs`.
   - **À reprendre** : titre d'une note lu comme du Markdown, note qui compte comme non lue et sonne côté client (T207, T214) ; `welcome` pourrait dépasser 64 Kio vers 70 lectures en même temps (estimé, T209).
   - **Revue** : types, messages et code du serveur lus par l'orchestrateur ; `code-review medium`, six remarques, trois corrigées, trois reportées.
+
+### Étape 117
+
+- [x] **T205** — Serveur : droits et configuration (dev senior, sensible).
+  - **Fait le 26/12/2026** : migration `0026`, `rights/playback.rs`, droit de lancer par canal, interrupteur du serveur, `companion_key`, `playback_status` aux admins, section `[playback]` du fichier, plan, miroir, premier démarrage, textes de `read_config`.
+  - **Exigences** : F541, F542 (`rights/playback.rs`, `tests/playback_settings.rs`, `playback_settings_file.rs`, `config/engine_tests/playback.rs`, `storage/migrations/tests_0026.rs`) ; F545, F546 en partie (clé, état).
+  - **Au passage** : `server_features_changed` est relu à son tour d'annonce ; deux interrupteurs changés en même temps pouvaient laisser les clients sur un état périmé.
+  - **À brancher** : arrêt de ce qui n'est plus permis dans `view::clear_unseen`, `view::change_role` et `playback::admin::publish` (T209) ; état et clé du programme dans `playback/admin.rs` (T220).
+  - **Limite antérieure relevée** : `link_preview_settings` part hors du tour d'annonce ; deux changements rapprochés peuvent laisser les admins sur l'ancien état.
+  - **Revue** : droits, migration, stockage et annonces lus par l'orchestrateur ; `code-review medium`, aucun défaut bloquant.
+- [x] **T206** — Client : état et règles (dev senior, normale).
+  - **Fait le 26/12/2026**, dans `client-core` seulement : `state/playback.rs`, `app/playback/` (position, contrôle, volume, disposition, rattrapage, gestes, publicités), `player/` (traits, messages de la page bornés, un seul lecteur à la fois, faux lecteur), `app/video_plan/player.rs` et `app/overlay.rs` (F533), accord et volume personnel gardés.
+  - **Exigences** : F522, F526, F534 (règles) ; F530, F531, F532, F536 côté modèle ; F489, F543 côté client. **F533** : `the_player_never_plays_unseen`, `it_plays_only_with_everything_right`, `each_overlay_that_reaches_the_player_hides_it`, `each_window_over_the_call_hides_it`, `off_the_screen_it_is_paused_and_told`, `on_another_server_it_is_paused`, `the_next_video_never_opens_unseen` ; un menu oublié ne compile pas, ou fait échouer `client-core/tests/f533_overlays.rs`.
+  - **Limites** : tout passe par un faux lecteur ; une publicité est reconnue à sa durée (supposé, jamais mesuré), une publicité de même durée passerait inaperçue. F533 ne couvre que la fenêtre principale jusqu'à T215.
+  - **À suivre** : `f533_overlays` ne voit ni un élément en `.absolute()` sans `.occlude()`, ni les infobulles (T212, T213). Volume de la musique : T224.
+  - **Revue** : règle de F533 et son test lus par l'orchestrateur ; `code-review medium`, huit remarques, sept corrigées.
+
+### Étape 118
+
+- [x] **T207** — Serveur : messages de lecture (dev senior, sensible).
+  - **Fait le 26/12/2026** : `playback/notes.rs` écrit la note d'un élément au nom du demandeur, droits relus à ce moment-là, une note au plus par élément ; lue dans l'historique, les réponses, les épinglés et la recherche ; jamais non lue ; jamais modifiable ; suit la rétention et la suppression du canal.
+  - **Exigences** : F539, F540 (serveur) : `chat/store/tests/notes.rs` et `playback/notes/tests.rs` (SQLite et mémoire), `tests/playback_notes.rs`, `tests/playback_notes_rights.rs`, `bot/tests/playback.rs`.
+  - **À retirer par T211** : `RunningServer::leave_playback_note`, porte pour les tests tant que rien ne se lance.
+  - **Reste au client** (T214) : une note reçue en direct compte encore comme non lue et sonne.
+  - **Relevé sur T206, à voir en T208 et T213** : un volume envoyé avant que le lecteur soit prêt serait perdu ; un saut à la main pourrait faire passer une vidéo pour un direct si sa durée valait 0 au départ.
+  - **Revue** : diff du serveur lu par l'orchestrateur ; `code-review medium`, aucun défaut.
+- [x] **T208** — Lecteur macOS et page (dev senior).
+  - **Fait le 26/12/2026** : `platform/src/player/` : page à nous (`page.html`), appels construits depuis des valeurs typées (`script`), adresses permises (`address`), messages bornés (`link`), et `WKWebView` (`macos/`), session en mémoire, sans fenêtre, caméra, micro, fichier ni téléchargement ; clavier rendu à l'application. Les autres systèmes répondent « composant absent ».
+  - **Exigences** : F530, F537, F538 : tests de `player/{mod,script,address,link,unavailable}.rs`. La libération du composant a été vérifiée en vrai sur ce Mac (0,1 s), sans test automatique.
+  - **Corrigé sur T206** : un volume changé pendant l'ouverture n'est plus perdu ; un saut à la main n'est plus pris pour un direct.
+  - **À reprendre par T210** : `page.html`, `script`, `address` et `link` tels quels. Branchement dans le client : T213.
+  - **Limites connues** : WebKit garde un processus graphique (environ 25 Mo) après la fermeture ; un saut à la main avant le début, sans durée connue, peut encore passer pour un direct.
+  - **Revue** : `unsafe` et isolement lus par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
+
+### Étape 119
+
+- [x] **T209** — Serveur : file et horloge (dev senior, sensible).
+  - **Fait le 26/12/2026** : une seule tâche tient la file, l'horloge et les spectateurs de chaque canal vocal ; règles pures à temps injecté (`model`, `entry`, `clock`, `reports`, `channels`), sans verrou. Contrôle, départs et retours, grâce de 30 secondes, volume commun, retrait de ce qui n'est plus permis, note laissée quand l'élément joue vraiment.
+  - **Exigences** : F519 (bornes), F521 à F526, F534, F541 à F543 côté serveur : `playback/model/tests.rs`, `playback/channels/tests.rs`, `tests/playback_life.rs`, `playback_control.rs`, `playback_rights.rs`, `playback_seen.rs`, `playback_snapshot.rs`. F536 reste à T211.
+  - **Entrée pour T211** : `playback::launch(context, Launch { … })`, qui vérifie le droit, la présence et les bornes. À retirer par T211 : `RunningServer::launch_playback` et `leave_playback_note` (`server/doors.rs`).
+  - **Limites connues** : au-delà d'environ 256 lectures visibles d'une même personne, la rafale qui suit `welcome` peut la déconnecter ; un nouveau pseudo n'apparaît sur un élément qu'au changement de lecture suivant ; pas de test de charge dédié au client lent.
+  - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
+
+### Étape 120
+
+- [x] **T211** — Serveur : lancement par un lien (dev senior, sensible).
+  - **Fait le 26/12/2026** : `start_playback` accuse réception, demande le titre à l'oEmbed de YouTube dans une tâche à part (`playback/launches.rs`, `playback/youtube.rs`), puis ajoute l'élément. Adresse écrite par le serveur, identifiant vérifié, 10 s et 64 Kio au plus, aucune redirection, 4 appels à la fois, 10 lancements par minute et par membre. Droits, présence et bornes relus après la réponse.
+  - **Exigences** : F515, F516, F518 à F520, F536, F539, F541 à F543, F546 (sans programme), F381 : `tests/playback_start.rs`, `playback_youtube.rs`, `playback_crossings.rs`, `playback_refused.rs`, `playback/model/tests/refused.rs`, `playback/youtube/tests.rs`.
+  - **Portes de test retirées** : les tests passent par de vraies demandes et un faux YouTube (`tests/youtube_common`).
+  - **Pour T214** : envoyer `watch_playback` avant `report_playback` ; pas de `unwatch_playback` après `blocked` ou `live`. **Pour T215 et T214** : « Regarder ensemble » envoie l'identifiant du message et son canal. **Pour T220** : la musique se branche dans `playback/start.rs` (`without_music`), et `MemberRate` sert aussi aux recherches.
+  - **Limites connues** : une personne qui regarde seule est crue sur un refus ; direct, vidéo pour adultes et vidéo trop longue ne se voient que dans le lecteur ; si YouTube est lent, la rafale d'un membre peut faire échouer le lancement d'un autre.
+  - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 2 défauts corrigés.

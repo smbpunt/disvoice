@@ -70,7 +70,7 @@ impl Panel {
     /// Is the action possible with this panel open? The voice
     /// commands (microphone, headset, hang up) always remain accessible.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
-        // Voice, screen share and webcam stay within reach under a panel.
+        // Voice, screen share, webcam and video stay within reach under a panel.
         if matches!(
             intent,
             Intent::Cancel
@@ -81,7 +81,11 @@ impl Panel {
                 | Intent::Share(_)
                 | Intent::Webcam(_)
                 | Intent::Video(_)
-                | Intent::Slide(Slider::ShareVolume(_) | Slider::VoiceVolume, _)
+                | Intent::Playback(_)
+                | Intent::Slide(
+                    Slider::ShareVolume(_) | Slider::VoiceVolume | Slider::PlaybackVolume,
+                    _
+                )
         ) || intent.reports_drawing()
         {
             return true;

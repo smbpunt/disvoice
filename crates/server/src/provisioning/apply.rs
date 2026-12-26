@@ -17,6 +17,7 @@ use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan};
 use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
+use crate::playback::settings::PlaybackSettingsWriter;
 use crate::profile::ProfileFeaturesWriter;
 use crate::server_info::{Layout, LayoutStore};
 use crate::server_photo::ServerPhotoSwitch;
@@ -46,6 +47,7 @@ pub(crate) trait ConfigWriter:
     + DirectFeaturesWriter
     + ServerPhotoSwitch
     + PreviewSettingsWriter
+    + PlaybackSettingsWriter
 {
 }
 
@@ -61,6 +63,7 @@ impl<S> ConfigWriter for S where
         + DirectFeaturesWriter
         + ServerPhotoSwitch
         + PreviewSettingsWriter
+        + PlaybackSettingsWriter
 {
 }
 
@@ -153,7 +156,9 @@ fn execute<S: ConfigWriter>(
         | Change::SetDirectKeep { .. }
         | Change::SetServerPhoto { .. }
         | Change::SetLinkPreviews { .. }
-        | Change::SetLinkPreviewDomains { .. } => {
+        | Change::SetLinkPreviewDomains { .. }
+        | Change::SetPlayback { .. }
+        | Change::SetCompanionKey { .. } => {
             features::execute_feature(store, change, effects)?;
         }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
@@ -218,6 +223,8 @@ fn execute_setting<S: ConfigWriter>(
         | Change::SetServerPhoto { .. }
         | Change::SetLinkPreviews { .. }
         | Change::SetLinkPreviewDomains { .. }
+        | Change::SetPlayback { .. }
+        | Change::SetCompanionKey { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
@@ -278,6 +285,8 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetServerPhoto { .. }
         | Change::SetLinkPreviews { .. }
         | Change::SetLinkPreviewDomains { .. }
+        | Change::SetPlayback { .. }
+        | Change::SetCompanionKey { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

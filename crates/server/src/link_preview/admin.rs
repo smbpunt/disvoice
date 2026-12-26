@@ -16,7 +16,6 @@ use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
 use crate::rights;
-use crate::server_info::SettingsStore;
 use crate::storage::{SqliteStore, StoreError};
 
 /// `get_link_preview_settings`: the settings, to the requester alone, right
@@ -72,8 +71,7 @@ pub(crate) async fn publish(context: &Context, state_changed: bool) -> Result<()
     let sent = context.hub.broadcast(Scope::PreviewSettings, message);
     sent.await.map_err(internal)?;
     if state_changed {
-        let server = run(context, |store| store.server_settings()).await?;
-        crate::direct::publish_features(context, server.features()).await?;
+        crate::direct::publish_features(context).await?;
     }
     Ok(())
 }

@@ -64,6 +64,48 @@ fn the_request_has_a_fixed_host_and_path_whatever_the_link() {
     }
 }
 
+/// F515: the request of a launch, whole; an identifier starting with `-` is
+/// one like any other.
+#[test]
+fn the_request_of_a_video_is_written_here() {
+    for id in ["dQw4w9WgXcQ", "-_-_-_-_-_-"] {
+        let request = video_request(&VideoId::new(id).unwrap()).unwrap();
+        assert_eq!(request.host_str(), Some(OEMBED_HOST));
+        assert_eq!(
+            request.as_str(),
+            format!(
+                "https://www.youtube.com/oembed?format=json\
+                 &url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D{id}"
+            )
+        );
+    }
+}
+
+/// F416, F539: the title of a launch is cleaned like that of a card; without
+/// one that can be read, there is none.
+#[test]
+fn the_title_of_a_video_is_cleaned_and_bounded() {
+    let read = |body: &str| title(body.as_bytes()).map(PreviewTitle::into_inner);
+    let trapped = r#"{"title":" Un\u202e titre\n\u0000 "}"#;
+    assert_eq!(read(trapped).as_deref(), Some("Un titre"));
+    let long = format!(r#"{{"title":"{}"}}"#, "é".repeat(5_000));
+    let cut = read(&long).unwrap();
+    assert_eq!(
+        cut.chars().count(),
+        disvoice_protocol::MAX_PREVIEW_TITLE_CHARS
+    );
+    for unreadable in [
+        "",
+        "<html>",
+        "[]",
+        "{}",
+        r#"{"title":7}"#,
+        r#"{"title":"\u200b"}"#,
+    ] {
+        assert_eq!(read(unreadable), None, "{unreadable}");
+    }
+}
+
 #[test]
 fn the_answer_gives_title_channel_and_thumbnail() {
     let reading = answer(

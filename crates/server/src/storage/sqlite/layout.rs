@@ -20,35 +20,38 @@ fn position_from_sql(value: i64) -> Result<Position, StoreError> {
     decode(u32::try_from(value)).map(Position)
 }
 
-/// Columns `kind`, `bitrate_kbps`, `share` and `webcam` of a channel.
+/// Columns `kind`, `bitrate_kbps`, `share`, `webcam` and `playback` of a
+/// channel.
 pub(super) struct KindColumns {
     pub(super) kind: &'static str,
     pub(super) bitrate: Option<u32>,
     pub(super) share: &'static str,
     pub(super) webcam: &'static str,
+    pub(super) playback: &'static str,
 }
 
-/// A text channel keeps the default rights to share and to send a webcam,
-/// without effect.
+/// A text channel keeps the default rights to share, to send a webcam and to
+/// launch music or a video, without effect.
 pub(super) fn kind_to_sql(kind: ChannelKind) -> KindColumns {
     match kind {
         ChannelKind::Voice {
             bitrate,
             share,
             webcam,
-            // No column yet (T205).
-            playback: _,
+            playback,
         } => KindColumns {
             kind: "voice",
             bitrate: Some(bitrate.kbps()),
             share: share_to_sql(share),
             webcam: share_to_sql(webcam),
+            playback: playback_to_sql(playback),
         },
         ChannelKind::Text => KindColumns {
             kind: "text",
             bitrate: None,
             share: share_to_sql(SharePolicy::default()),
             webcam: share_to_sql(SharePolicy::default()),
+            playback: playback_to_sql(PlaybackPolicy::default()),
         },
     }
 }
@@ -56,14 +59,14 @@ pub(super) fn kind_to_sql(kind: ChannelKind) -> KindColumns {
 fn kind_from_sql(
     kind: &str,
     bitrate: Option<u32>,
-    [share, webcam]: [&str; 2],
+    [share, webcam, playback]: [&str; 3],
 ) -> Result<ChannelKind, StoreError> {
     match (kind, bitrate) {
         ("voice", Some(kbps)) => Ok(ChannelKind::Voice {
             bitrate: decode(Bitrate::from_kbps(kbps))?,
             share: share_from_sql(share)?,
             webcam: share_from_sql(webcam)?,
-            playback: PlaybackPolicy::default(),
+            playback: playback_from_sql(playback)?,
         }),
         ("text", None) => Ok(ChannelKind::Text),
         (other, _) => Err(StoreError::Corrupt(format!(
@@ -140,6 +143,26 @@ fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
     }
 }
 
+/// Right as written in the column `channels.playback`.
+fn playback_to_sql(playback: PlaybackPolicy) -> &'static str {
+    match playback {
+        PlaybackPolicy::Everyone => "everyone",
+        PlaybackPolicy::Admins => "admins",
+        PlaybackPolicy::Nobody => "nobody",
+    }
+}
+
+fn playback_from_sql(text: &str) -> Result<PlaybackPolicy, StoreError> {
+    match text {
+        "everyone" => Ok(PlaybackPolicy::Everyone),
+        "admins" => Ok(PlaybackPolicy::Admins),
+        "nobody" => Ok(PlaybackPolicy::Nobody),
+        other => Err(StoreError::Corrupt(format!(
+            "unknown right to launch music or a video: {other}"
+        ))),
+    }
+}
+
 /// Retention as written in the columns `keep_files` and `keep_messages`.
 pub(super) fn retention_to_sql(retention: Retention) -> &'static str {
     match retention {
@@ -163,9 +186,9 @@ pub(super) fn retention_from_sql(text: &str) -> Result<Retention, StoreError> {
 }
 
 /// Row read from `channels`: identifier, category, name, type, bitrate,
-/// position, history, access, rights to share and to send a webcam,
-/// formatting, files, then the
-/// retention of the files and of the messages.
+/// position, history, access, rights to share, to send a webcam and to launch
+/// music or a video, formatting, files, then the retention of the files and
+/// of the messages.
 type ChannelRow = (
     i64,
     Option<i64>,
@@ -175,7 +198,7 @@ type ChannelRow = (
     i64,
     String,
     String,
-    [String; 2],
+    [String; 3],
     String,
     String,
     (String, String),
@@ -190,7 +213,7 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
         name: decode(ChannelName::new(name))?,
-        kind: kind_from_sql(&kind, bitrate, [&rights[0], &rights[1]])?,
+        kind: kind_from_sql(&kind, bitrate, [&rights[0], &rights[1], &rights[2]])?,
         position: position_from_sql(position)?,
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
@@ -210,8 +233,8 @@ fn insert_channels(
         let columns = kind_to_sql(channel.kind);
         connection.execute(
             "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, share,
-                                   webcam)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                                   webcam, playback)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 category,
                 channel.name.as_str(),
@@ -219,7 +242,8 @@ fn insert_channels(
                 columns.bitrate,
                 position_to_sql(index)?,
                 columns.share,
-                columns.webcam
+                columns.webcam,
+                columns.playback
             ],
         )?;
     }
@@ -270,7 +294,7 @@ impl SqliteStore {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
                     c.history, c.audience, c.share, c.formatting, c.files, c.keep_files,
-                    c.keep_messages, c.webcam
+                    c.keep_messages, c.webcam, c.playback
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              WHERE c.place = 'layout'
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
@@ -285,7 +309,7 @@ impl SqliteStore {
                 row.get(5)?,
                 row.get(6)?,
                 row.get(7)?,
-                [row.get(8)?, row.get(13)?],
+                [row.get(8)?, row.get(13)?, row.get(14)?],
                 row.get(9)?,
                 row.get(10)?,
                 (row.get(11)?, row.get(12)?),
@@ -320,7 +344,7 @@ mod tests {
     fn layout_round_trips_in_order() {
         let store = SqliteStore::open_in_memory().unwrap();
         let voice = ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
+            playback: PlaybackPolicy::Nobody,
             bitrate: Bitrate::from_kbps(96).unwrap(),
             share: SharePolicy::Nobody,
             webcam: SharePolicy::Admins,

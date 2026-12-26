@@ -274,6 +274,7 @@ impl AppModel {
             | Purpose::Share(_)
             | Purpose::Speaking
             | Purpose::PrioritySpeaker
+            | Purpose::Playback
             | Purpose::Jump(..)
             | Purpose::Pin(_)
             | Purpose::Pins(..)

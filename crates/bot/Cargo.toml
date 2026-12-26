@@ -36,4 +36,8 @@ webpki-roots.workspace = true
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# The fake YouTube of the tests of the server, compiled here too (T211).
+flate2 = "1.1.11"
+rcgen.workspace = true
+tokio-rustls.workspace = true
 tempfile.workspace = true

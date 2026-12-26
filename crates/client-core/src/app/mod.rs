@@ -32,7 +32,9 @@ mod log_view;
 mod modal;
 mod model;
 mod monogram;
+mod overlay;
 mod panels;
+mod playback;
 mod reactions;
 mod runtime;
 mod server_photos;
@@ -109,6 +111,8 @@ pub use intent::GifIntent;
 pub use intent::MessageMenuIntent;
 /// Pinned messages (F217, F218).
 pub use intent::PinIntent;
+/// Player of the YouTube videos (F530 to F536).
+pub use intent::PlaybackIntent;
 /// Profile (F278 to F283).
 pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
@@ -166,6 +170,8 @@ pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
+/// Place of the player of the videos (F532).
+pub use playback::{Neighbours, PlayerLayout, PlayerShape, player_layout};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
@@ -185,8 +191,12 @@ pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
 /// Size at which a video is drawn (F468).
 pub use video_plan::DrawnSize;
+/// Why the player of the videos is off the screen, and its room (F532, F533).
+pub use video_plan::{PlayerHidden, PlayerRoom};
 /// Backdrop of the window (F496 to F498, F502).
 pub use view::BackdropView;
+/// What becomes of the player of the videos (F530 to F536).
+pub use view::PlayerStatus;
 pub use view::member_card::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView,
     MemberCardView,

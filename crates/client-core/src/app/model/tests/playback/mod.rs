@@ -1,0 +1,269 @@
+//! The player of the videos, from the clicks to a fake web component (F530 to
+//! F536), without a network and on a false clock.
+
+mod opening;
+mod server;
+mod visibility;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use disvoice_protocol::{
+    ClientMessage, CurrentPlayback, Nickname, PlaybackClock, PlaybackEntry, PlaybackEntryId,
+    PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackQueue, PlaybackRequest,
+    PlaybackRequester, PlaybackSpeed, PlaybackState, PlaybackVolume, PreviewTitle, Role,
+    ServerMessage, VideoId, VoiceJoinReason,
+};
+
+use super::alerts::voice_joined;
+use super::share::{A, in_voice};
+use super::storage::{TestClock, advance};
+use super::{BOB, Harness, ME, SALON, channel, user};
+use crate::app::command::Command;
+use crate::app::intent::{Intent, PlaybackIntent};
+use crate::app::interface_prefs::YoutubeAgreement;
+use crate::app::video_plan::PlayerRoom;
+use crate::app::view::PlayerStatus;
+use crate::player::fake::{FakeCall, FakeHost};
+use crate::player::{
+    PlayerCommand, PlayerEvent, PlayerId, PlayerOrder, PlayerSample, PlayerSeat, PlayerShown,
+    PlayerState, SeatEvents,
+};
+use crate::servers::{ServerEvent, ServerEventKind};
+
+const LENGTH: Duration = Duration::from_secs(212);
+
+/// The model, the seat of the interface with its fake component, and a page
+/// that obeys at once.
+struct Rig {
+    harness: Harness,
+    host: FakeHost,
+    seat: PlayerSeat<FakeHost>,
+    said: Rc<RefCell<Vec<(PlayerId, PlayerEvent)>>>,
+    /// Requests of the player, in order.
+    sent: Vec<PlaybackRequest>,
+    /// Everything asked of the component.
+    calls: Vec<FakeCall>,
+    playing: bool,
+    position: Duration,
+}
+
+fn entry_id(id: u64) -> PlaybackEntryId {
+    PlaybackEntryId::new(id).unwrap()
+}
+
+/// Item `id`, asked for by `requester`.
+fn item(id: u64, media: PlaybackMedia, requester: u64) -> PlaybackEntry {
+    PlaybackEntry {
+        entry_id: entry_id(id),
+        media,
+        video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
+        title: PreviewTitle::new("Un titre").unwrap(),
+        requester: PlaybackRequester {
+            user_id: user(requester),
+            nickname: Nickname::new("bob").unwrap(),
+        },
+        duration_ms: None,
+    }
+}
+
+fn current(entry: PlaybackEntry, state: PlaybackState, seconds: u64) -> CurrentPlayback {
+    CurrentPlayback {
+        entry,
+        clock: PlaybackClock {
+            state,
+            position_ms: PlaybackPosition::new(seconds * 1000).unwrap(),
+            speed: PlaybackSpeed::Normal,
+        },
+    }
+}
+
+impl Rig {
+    /// In the room with bob, its call view laid with room for a player;
+    /// nothing plays.
+    fn new(role: Role) -> Self {
+        let mut harness = in_voice(role);
+        harness.model.storage.clock = Arc::new(TestClock::stopped());
+        harness.message(A, voice_joined(ME, SALON, VoiceJoinReason::Joined));
+        let (host, said) = (FakeHost::default(), Rc::default());
+        let sink: Rc<RefCell<Vec<_>>> = Rc::clone(&said);
+        let events: SeatEvents = Rc::new(move |id, event| sink.borrow_mut().push((id, event)));
+        let mut rig = Self {
+            harness,
+            seat: PlayerSeat::new(host.clone(), events),
+            host,
+            said,
+            sent: Vec::new(),
+            calls: Vec::new(),
+            playing: false,
+            position: Duration::ZERO,
+        };
+        rig.act(PlaybackIntent::Room(PlayerRoom::Enough));
+        rig
+    }
+
+    /// Bob's video 7 plays for all, at 60 s; the agreement is given, and
+    /// "Watch" clicked.
+    fn watching(role: Role) -> Self {
+        let mut rig = Self::new(role);
+        rig.harness.model.interface.youtube = YoutubeAgreement::Given;
+        rig.play(7);
+        rig.act(PlaybackIntent::Watch);
+        rig.ready();
+        rig.run(8);
+        assert_eq!(rig.status(), Some(PlayerStatus::Playing));
+        rig.sent.clear();
+        rig.calls.clear();
+        rig
+    }
+
+    /// Bob's video `id` plays for all, at 60 s.
+    fn play(&mut self, id: u64) {
+        let video = item(id, PlaybackMedia::Video, BOB);
+        self.changed(Some(current(video, PlaybackState::Playing, 60)));
+    }
+
+    fn changed(&mut self, current: Option<CurrentPlayback>) {
+        self.told(PlaybackEvent::PlaybackChanged {
+            channel_id: channel(SALON),
+            current,
+        });
+    }
+
+    fn volume(&mut self, percent: u64) {
+        self.told(PlaybackEvent::PlaybackQueueChanged {
+            channel_id: channel(SALON),
+            volume: PlaybackVolume::new(percent).unwrap(),
+            entries: PlaybackQueue::new(Vec::new()).unwrap(),
+        });
+    }
+
+    fn told(&mut self, event: PlaybackEvent) {
+        self.message(ServerMessage::Playback(event));
+    }
+
+    /// A message of the server, at the time of the false clock.
+    fn message(&mut self, message: ServerMessage) {
+        let now = self.harness.model.storage.clock.now();
+        if let Some(state) = self.harness.states.servers.get_mut(&A) {
+            state.apply_at(&message, now);
+        }
+        self.event(ServerEventKind::Message(Box::new(message)));
+    }
+
+    /// An event whose state is already applied.
+    fn event(&mut self, kind: ServerEventKind) {
+        let event = ServerEvent { server: A, kind };
+        let model = &mut self.harness.model;
+        let commands = model.handle_event(&event, &self.harness.states);
+        self.carry_out(commands);
+    }
+
+    fn act(&mut self, action: PlaybackIntent) {
+        self.intent(Intent::Playback(action));
+    }
+
+    fn intent(&mut self, intent: Intent) {
+        let commands = self.harness.intent(intent);
+        self.carry_out(commands);
+    }
+
+    /// After what a test changed by itself in the model.
+    fn settle(&mut self) {
+        let commands = self.harness.model.follow_playback(&self.harness.states);
+        self.carry_out(commands);
+    }
+
+    /// As the interface and the engine do.
+    fn carry_out(&mut self, commands: Vec<Command>) {
+        for command in commands {
+            match command {
+                Command::Player(command) => self.apply(command),
+                Command::Request {
+                    message: ClientMessage::Playback(request),
+                    ..
+                } => self.sent.push(request),
+                _ => {}
+            }
+        }
+        let said: Vec<_> = self.said.take();
+        for (id, event) in said {
+            self.act(PlaybackIntent::Player(id, event));
+        }
+    }
+
+    fn apply(&mut self, command: PlayerCommand) {
+        if let PlayerCommand::Open(..) = &command {
+            (self.playing, self.position) = (false, Duration::ZERO);
+        }
+        self.seat.apply(command, &());
+        for call in self.host.take_calls() {
+            match call {
+                FakeCall::Ordered(PlayerOrder::Play) => self.playing = true,
+                FakeCall::Ordered(PlayerOrder::Pause) => self.playing = false,
+                FakeCall::Ordered(PlayerOrder::Seek(to)) => self.position = to,
+                FakeCall::Ordered(PlayerOrder::Sample) => {
+                    self.host.say(PlayerEvent::Sample(self.sample()));
+                    continue;
+                }
+                FakeCall::Ordered(PlayerOrder::SetSpeed(_) | PlayerOrder::SetVolume(_))
+                | FakeCall::Placed(_)
+                | FakeCall::Shown(_) => {}
+            }
+            self.calls.push(call);
+        }
+    }
+
+    fn sample(&self) -> PlayerSample {
+        PlayerSample {
+            position: self.position,
+            duration: Some(LENGTH),
+            state: if self.playing {
+                PlayerState::Playing
+            } else {
+                PlayerState::Paused
+            },
+            speed: 100,
+        }
+    }
+
+    fn page_says(&mut self, event: PlayerEvent) {
+        self.host.say(event);
+        self.carry_out(Vec::new());
+    }
+
+    fn ready(&mut self) {
+        let duration = Some(LENGTH);
+        self.page_says(PlayerEvent::Ready { duration });
+    }
+
+    /// Time goes by: the engine wakes only when the model asks for it.
+    fn run(&mut self, seconds: u64) {
+        let step = Duration::from_millis(250);
+        for _ in 0..seconds * 4 {
+            advance(&mut self.harness, step);
+            if self.playing {
+                self.position += step;
+            }
+            if self.harness.model.playback_due_in() == Some(Duration::ZERO) {
+                let commands = self.harness.model.playback_tick(&self.harness.states);
+                self.carry_out(commands);
+            }
+        }
+    }
+
+    fn status(&self) -> Option<PlayerStatus> {
+        self.harness.view().player
+    }
+
+    /// Is the component on screen, and playing?
+    fn seen(&self) -> (bool, bool) {
+        let shows = self.calls.iter().rev().find_map(|call| match call {
+            FakeCall::Shown(shown) => Some(*shown == PlayerShown::Shown),
+            FakeCall::Ordered(_) | FakeCall::Placed(_) => None,
+        });
+        (shows.unwrap_or(true), self.playing)
+    }
+}

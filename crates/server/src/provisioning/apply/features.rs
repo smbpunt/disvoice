@@ -1,10 +1,12 @@
 //! Parts of the server switched on or off by a configuration: GIF library
 //! (F252), parts of the profile (F312), direct messages, groups and their
 //! retention (F367, F368), picture of the server (F366), link previews and
-//! their domains (F398, F399).
+//! their domains (F398, F399), music and videos and the key of the music
+//! program (F542, F545).
 
 use super::{ApplyError, ConfigWriter};
 use crate::config::Change;
+use crate::playback::Switch;
 use crate::provisioning::effects::Effects;
 
 /// Writes a part switched on or off and notes it to be announced.
@@ -41,6 +43,14 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         Change::SetLinkPreviewDomains { to, .. } => {
             store.set_preview_domains(to)?;
             effects.preview_domains = true;
+        }
+        Change::SetPlayback { to, .. } => {
+            store.set_playback_state(*to)?;
+            effects.playback = Some(Switch::Moved);
+        }
+        Change::SetCompanionKey { to, .. } => {
+            store.set_companion_key(*to)?;
+            effects.playback.get_or_insert(Switch::Unmoved);
         }
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }

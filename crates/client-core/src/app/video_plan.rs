@@ -3,7 +3,10 @@
 //! light or paused, and whether its sound is heard. The model gives it what
 //! it knows ([`Scene`]), and turns the answer into the list of views asked of
 //! the server and the shares given to the audio chain. The voices never go
-//! through here: no fullscreen can cut them.
+//! through here: no fullscreen can cut them. The YouTube player has its own
+//! rule on the same scene ([`player_hidden`], F533).
+
+mod player;
 
 use disvoice_protocol::{VideoKind, ViewAudio, ViewVersion};
 
@@ -11,6 +14,8 @@ use super::model::share_viewer::ViewerPlace;
 use crate::desktop::WindowSeen;
 use crate::media::VideoId;
 use crate::media::views::WantedVideo;
+pub use player::{PlayerHidden, PlayerRoom};
+pub(crate) use player::{PlayerScene, player_hidden};
 
 /// What the main window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

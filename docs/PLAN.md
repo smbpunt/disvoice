@@ -48,8 +48,8 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116).
-- **En cours** : T205, droits et configuration du serveur (`v1.14/t205`), et T206, état et règles du client (`v1.14/t206`), étape 117.
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien (étape 120).
+- **En cours** : T212, commandes et bandeau (`v1.14/t212`), et un lot hors plan, tests fiables sous charge (`v1.14/tests`). Puis T214 et T216.
 
 ### Avant la V1.14
 
@@ -265,27 +265,9 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 - [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
-- [ ] **T205** — Serveur : droits et configuration (sensible).
-  - Migration `0026` en entier (`playback_notes` comprise), `rights/playback.rs`, droit par canal, interrupteur, `companion_key`, fichier, plan, miroir, premier démarrage, textes de `read_config`.
-  - Exigences : F541, F542. Tests : droits par rôle et par valeur ; changement par le client et par le fichier ; premier démarrage avec un fichier rempli ; plan lisible.
-- [ ] **T206** — Client : état et règles (normale).
-  - `state/playback.rs`, `app/playback/`, traits du lecteur et faux lecteur, rattrapage, `video_plan` et `covered()` étendus, volume personnel gardé.
-  - Exigences : F522, F526, F533, F534 (règles). Tests, horloge fausse : pause, vitesse, saut, fin ; publicité et chargement simulés ; trois échecs ; « ça joue » envoyé seulement quand la position avance ; geste dans le lecteur par qui contrôle et par un autre ; pause de publicité, de chargement ou du client jamais envoyée ; vidéo suivante lecteur affiché ou caché ; chaque ligne de visibilité ; volume combiné ; disposition à 860 × 600.
-- [ ] **T207** — Serveur : messages de lecture (sensible, après T205).
-  - Lecture et écriture de `playback_notes`, non-lu (SQLite et mémoire), recherche, citation, ménage, bot.
-  - Exigences : F539, F540 (serveur). Tests avec un vrai serveur : aucun non-lu à la reconnexion, trouvé par son titre, non modifiable, supprimé par le demandeur ou un admin, ignoré par le bot.
-- [ ] **T208** — Système : lecteur macOS et page (normale, après T202 et T206).
-  - Page locale, politique de contenu, messages validés, `WKWebView`, session non gardée, navigation bornée, clavier rendu, libération.
-  - Exigences : F530, F537, F538 (macOS). Tests : messages hostiles de la page, adresses permises et refusées. Essais à la main : ceux du prototype.
-- [ ] **T209** — Serveur : file et horloge (sensible, après T205 et T207).
-  - `VoiceEvent::Seated` avec le canal ; `playback/` : modèle, horloge, vie d'une vidéo, tâche, contrôle, départs, droits changés à chaud, regarder et ne plus regarder, volume.
-  - Exigences : F519, F521 à F526, F534 (serveur), F541 (effet), F543. Tests avec un vrai serveur : deux « suivant » en même temps ; personne ne regarde pendant une heure, rien n'est passé ; tous arrêtent puis l'un revient, même position ; durée fausse puis corrigée ; chargement sans fin ; admin hors du canal ; admin rétrogradé ; arrivée d'un invité dans un canal réservé ; demandeur parti puis revenu ; canal vide avec et sans retour ; canal supprimé ; droit fermé pendant une lecture ; deux canaux indépendants ; membre qui ne voit pas le canal vocal.
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
   - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.
-- [ ] **T211** — Serveur : lancer par un lien (sensible, après T207 et T209).
-  - oEmbed sans les réglages des aperçus, 10 lancements par minute et par membre, « Regarder ensemble » par l'identifiant du message, durée et blocage rapportés, message au début de l'élément. Titre, `!play` et playlist répondent `music_not_installed`.
-  - Exigences : F515, F516, F518, F520, F536, F539, F546. Tests avec un faux YouTube : chaque refus ; hors vocal ; conversation privée ; fausse durée ; faux blocage ; un bloqué sur trois ; direct rapporté ; onzième lancement de la minute ; canal texte devenu interdit ; aperçus coupés.
 - [ ] **T212** — Client : commandes et bandeau (normale, après T204 et T206).
   - `composer/command.rs`, liste d'aide, brouillon gardé, tuile, ligne des canaux, bandeau, file, un dessin par seconde.
   - Exigences : F514, F516, F523 et F524 (client), F527 à F529. Tests : chaque commande, mal écrite, casse, `!!!`, réponse, fichier ; listes `@` et `:` coupées pendant une commande ; double clic sur « Suivant » ; aucun réveil en pause.

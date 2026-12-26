@@ -11,8 +11,8 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
-    DirectPolicy, DirectStorage, ErrorCode, FeatureState, PROTOCOL_VERSION, ProfileEvent,
-    ProfileRequest, RequestId, ServerFeatures, ServerMessage,
+    DirectPolicy, DirectStorage, ErrorCode, PROTOCOL_VERSION, ProfileEvent, ProfileRequest,
+    RequestId, ServerFeatures, ServerMessage,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -55,12 +55,7 @@ async fn welcome_carries_the_defaults() {
     assert_eq!(welcome.direct_policy, DirectPolicy::Everyone);
     assert_eq!(welcome.blocked, BlockedIds::default());
     assert_eq!(welcome.server.photo, None);
-    let features = ServerFeatures {
-        // Not served yet (T205).
-        playback: FeatureState::Disabled,
-        ..ServerFeatures::default()
-    };
-    assert_eq!(welcome.server.features, features);
+    assert_eq!(welcome.server.features, ServerFeatures::default());
     assert!(welcome.server.direct_peers.as_slice().is_empty());
     server.shutdown().await;
 }

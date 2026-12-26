@@ -12,6 +12,7 @@ use disvoice_protocol::{
 
 use super::{MaxUsers, NetworkConfig};
 use crate::link_preview::domains::DomainLists;
+use crate::playback::settings::PlaybackSettings;
 use crate::server_info::DirectFeatures;
 
 /// Only version of the file format accepted by the engine.
@@ -50,6 +51,8 @@ pub(crate) struct ServerSettings {
     /// Are the link previews enabled, `enabled` of `[link_previews]`
     /// (F399)?
     pub(crate) link_previews: FeatureState,
+    /// Music and videos, section `[playback]` (F542, F545).
+    pub(crate) playback: PlaybackSettings,
 }
 
 /// Ban of a public key.
@@ -64,8 +67,8 @@ pub(crate) struct BanEntry {
 /// Own settings of a channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ChannelSettings {
-    /// Text, or voice with its bitrate and its rights to share and to send
-    /// a webcam.
+    /// Text, or voice with its bitrate and its rights to share, to send a
+    /// webcam and to launch music or a video.
     pub(crate) kind: ChannelKind,
     /// Full history or since arrival.
     pub(crate) history: HistoryMode,

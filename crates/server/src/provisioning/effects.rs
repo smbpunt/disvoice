@@ -4,7 +4,7 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
-use crate::server_info::{DirectFeatures, SettingsStore};
+use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
     Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
     ProfileEvent, ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits,
@@ -16,6 +16,7 @@ use crate::config::BanEntry;
 use crate::hub::{LayoutRevision, Scope};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
+use crate::playback::Switch;
 
 /// What an application changed and that the sessions must learn.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -48,6 +49,9 @@ pub(crate) struct Effects {
     pub(crate) link_previews: Option<FeatureState>,
     /// New lists of domains for the link previews (F398).
     pub(crate) preview_domains: bool,
+    /// Music and videos switched on or off, or new key of the music program
+    /// (F542, F545).
+    pub(crate) playback: Option<Switch>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -78,6 +82,7 @@ pub(crate) async fn publish(
         server_photo,
         link_previews,
         preview_domains,
+        playback,
         roles,
         bans,
         unbans,
@@ -97,13 +102,13 @@ pub(crate) async fn publish(
         publish_limits(context, limits).await?;
     }
     publish_features(context, (gif_library, profile_features)).await?;
-    let direct = (direct_features, direct_keep);
-    apply_direct_and_photo(context, direct, server_photo).await?;
-    publish_previews(context, link_previews.is_some(), preview_domains).await?;
+    apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
     }
     change_roles(context, roles).await?;
+    let previews = (link_previews.is_some(), preview_domains);
+    publish_admin_settings(context, previews, playback).await?;
     disconnect_banned(context, bans).await?;
     reopen_unbanned(context, unbans).await
 }
@@ -125,15 +130,19 @@ async fn publish_in_turn(
     Ok(())
 }
 
-/// The settings of the link previews to the admins after a change, the
-/// state to everyone if it changed (F398, F399).
-async fn publish_previews(
+/// The settings followed by the admins, once the roles have changed for the
+/// new admins to hear them, and their switch to everyone if it moved: link
+/// previews (F398, F399), music and videos (F542, F546).
+async fn publish_admin_settings(
     context: &Context,
-    state_changed: bool,
-    domains_changed: bool,
+    (previews_moved, domains_changed): (bool, bool),
+    playback: Option<Switch>,
 ) -> Result<(), ErrorCode> {
-    if state_changed || domains_changed {
-        crate::link_preview::publish_settings(context, state_changed).await?;
+    if previews_moved || domains_changed {
+        crate::link_preview::publish_settings(context, previews_moved).await?;
+    }
+    if let Some(switch) = playback {
+        crate::playback::publish(context, switch).await?;
     }
     Ok(())
 }
@@ -190,13 +199,7 @@ async fn apply_direct_and_photo(
     if direct.is_none() && server_photo.is_none() {
         return Ok(());
     }
-    let settings = context
-        .database
-        .call(|db| db.server_settings())
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
-    crate::direct::publish_features(context, settings.features()).await?;
+    crate::direct::publish_features(context).await?;
     if server_photo.is_some() {
         crate::server_photo::publish_shown(context).await?;
     }

@@ -7,6 +7,7 @@ mod activity;
 mod chat;
 mod conversation;
 mod files;
+mod playback;
 mod presence;
 mod profile;
 mod roster;
@@ -87,6 +88,7 @@ enum Command {
         readers: Vec<Reader>,
         delivery: Delivery,
     },
+    Playback(playback::PlaybackCommand),
     Layout(Layout, LayoutRevision),
     SendTo {
         user_id: UserId,
@@ -312,6 +314,7 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::Broadcast { scope, message } => roster.broadcast_to(scope, &message),
         Command::BroadcastChat { event, message } => roster.broadcast_chat(event, &message),
         Command::Deliver { readers, delivery } => roster.deliver_to(&readers, &delivery),
+        Command::Playback(command) => playback::handle(roster, command),
         Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
         Command::Sessions { reply } => {

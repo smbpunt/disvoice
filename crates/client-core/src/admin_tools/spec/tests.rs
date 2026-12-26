@@ -235,3 +235,28 @@ fn configuration_tools_describe_the_videos() {
         assert!(read.contains(key), "{key}");
     }
 }
+
+/// F541, F542, F545: the configuration tools describe the right to launch
+/// music and videos, their switch and the key of the music program, which is
+/// asked for, never made up; none of the changes is a deletion.
+#[test]
+fn configuration_tools_describe_the_music_and_videos() {
+    let read = ToolName::ReadConfig.spec().description;
+    for key in [
+        "par canal vocal, playback",
+        "\"nobody\", qui vaut aussi pour les admins",
+        "[playback]",
+        "companion_key (facultatif : clé publique Ed25519",
+        "64 caractères hexadécimaux",
+        "Ne jamais inventer cette clé",
+        "Retirer un droit de lancer, ou désactiver, arrête aussitôt ce qui n'est \
+         plus permis, lecture en cours et file comprises.",
+        "Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.",
+    ] {
+        assert!(read.contains(key), "{key}");
+    }
+    let plan = ToolName::PlanConfig.spec().description;
+    for key in ["[playback] (enabled)", "companion_key"] {
+        assert!(plan.contains(key), "{key}");
+    }
+}

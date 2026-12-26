@@ -17,6 +17,7 @@ mod member_card;
 mod message_menu;
 mod notify;
 mod pins;
+mod playback;
 mod profile;
 mod react;
 mod reply;
@@ -57,6 +58,7 @@ pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};
 pub use pins::PinIntent;
+pub use playback::PlaybackIntent;
 pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
@@ -306,6 +308,8 @@ pub enum Intent {
     Video(VideoIntent),
     /// One's own webcam (F471, F476).
     Webcam(WebcamIntent),
+    /// Player of the YouTube videos of one's voice channel (F530 to F534).
+    Playback(PlaybackIntent),
     /// Launcher: what to share, seen before it goes out (F448 to F455).
     Launcher(LauncherIntent),
     /// Click on an entry of "Talking about you": displays this room of this

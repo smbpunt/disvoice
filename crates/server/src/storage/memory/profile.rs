@@ -38,7 +38,8 @@ impl MemberStats for MemoryStore {
     }
 
     fn message_count(&self, user: UserId) -> Result<MemberCount, StoreError> {
-        count(self.messages.iter().filter(|m| m.author_id == user).count())
+        let own = self.messages.iter().filter(|m| m.author_id == user);
+        count(own.filter(|m| m.note.is_none()).count())
     }
 }
 

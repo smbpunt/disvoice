@@ -107,6 +107,7 @@ impl AppModel {
             Intent::Share(action) => self.share_intent(action, states),
             Intent::Video(action) => self.video_intent(action, states),
             Intent::Webcam(action) => self.webcam_intent(action, states),
+            Intent::Playback(action) => self.playback_intent(action, states),
             Intent::Launcher(action) => self.launcher_intent(action, states),
             Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),

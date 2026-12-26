@@ -13,12 +13,13 @@ use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::Instant;
 
 use super::gate::{FromLoad, Gate, Granted, Resolved};
-use super::limits::{Failures, MemberRate};
+use super::limits::{Failures, LOADS_PER_MINUTE};
 use super::log::{Cause, Logged, Obtained};
 use super::pipeline::{Job, LoadFailure, Loader};
 use super::prepare::{Prepared, prepare};
 use super::publish::{announce, publish};
 use super::queue::{Queue, Ticket};
+use crate::member_rate::MemberRate;
 use crate::net::Context;
 
 /// Demands waiting to be read by the task; beyond, a demand is dropped.
@@ -99,7 +100,7 @@ async fn run(context: Arc<Context>, Demands(mut demands): Demands, loader: Loade
     let mut service = Service {
         context,
         loader,
-        rate: MemberRate::default(),
+        rate: MemberRate::new(LOADS_PER_MINUTE),
         failures: Failures::default(),
         queue: Queue::default(),
         waiting: HashMap::new(),

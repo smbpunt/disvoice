@@ -47,7 +47,7 @@ impl ReadStateStore for SqliteStore {
     /// reply to an existing message of the user without mentioning them
     /// (F215), like `chat::notice`. Led by the channels of the layout
     /// (index `channels_in_layout`): the messages of the conversations are
-    /// never read (T117).
+    /// never read (T117). The note of a playback never counts (F540).
     fn unread_counts(
         &self,
         user: UserId,
@@ -68,6 +68,7 @@ impl ReadStateStore for SqliteStore {
              JOIN messages m ON m.channel_id = c.id
                             AND m.id > MAX(?2, COALESCE(r.last_read_message_id, 0))
              WHERE c.place = 'layout' AND m.author_id != ?1
+               AND NOT EXISTS (SELECT 1 FROM playback_notes n WHERE n.message_id = m.id)
              GROUP BY m.channel_id ORDER BY m.channel_id",
         )?;
         let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {

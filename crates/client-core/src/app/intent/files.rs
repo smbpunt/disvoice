@@ -67,6 +67,9 @@ impl super::Intent {
                 )
                 | Self::Gifs(super::GifIntent::Near(_))
                 | Self::Video(super::VideoIntent::Drawn(..) | super::VideoIntent::Window(..))
+                | Self::Playback(
+                    super::PlaybackIntent::Room(_) | super::PlaybackIntent::Player(..)
+                )
                 | Self::Files(FilesIntent::Pictures(
                     PictureIntent::Near(_) | PictureIntent::Rows { .. }
                 ))

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{QuotaBytes, ServerPassword};
 
-use crate::clock::{Clock, SystemClock};
+use crate::clock::{Clock, SystemClock, SystemTimer, Timer};
 use crate::config::{Config, PublicAudioAddress};
 use crate::outbound::Outbound;
 
@@ -40,6 +40,9 @@ pub struct ServerOptions {
     pub data_dir: PathBuf,
     /// Clock (system in production, manual in tests).
     pub clock: Arc<dyn Clock>,
+    /// Time that paces the music and the videos (system in production, manual
+    /// in tests).
+    pub playback_timer: Arc<dyn Timer>,
     /// Password of a new database (`DISVOICE_INITIAL_PASSWORD`, F78);
     /// ignored if the database already exists.
     pub initial_password: Option<ServerPassword>,
@@ -60,7 +63,8 @@ pub struct ServerOptions {
     /// Period of the sweeps of `<data>/gifs/`, the first one at startup
     /// (F274); zero: only the startup sweep.
     pub gif_drop_interval: Duration,
-    /// Resolver, connector and authorities of the link previews (F403, F426).
+    /// Resolver, connector and authorities of the link previews (F403, F426)
+    /// and of the launch of a video (F515).
     pub outbound: Outbound,
 }
 
@@ -80,6 +84,7 @@ impl ServerOptions {
             config,
             data_dir,
             clock: Arc::new(SystemClock),
+            playback_timer: Arc::new(SystemTimer::default()),
             initial_password: None,
             public_audio_address: None,
             total_quota: None,

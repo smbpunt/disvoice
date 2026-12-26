@@ -38,8 +38,10 @@ pub(crate) const HEADER: &str = "\
 #   (vocal seulement, 32 à 128 ; absent : débit par défaut), share (vocal
 #   seulement : \"everyone\", \"admins\" ou \"nobody\" ; absent :
 #   \"everyone\"), webcam (vocal seulement : mêmes valeurs que share ;
-#   absent : \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
-#   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
+#   absent : \"everyone\"), playback (qui lance musique et vidéos, vocal
+#   seulement : mêmes valeurs que share, \"nobody\" vaut aussi pour les
+#   admins ; absent : \"everyone\"), history (\"since_join\" ou \"full\" ;
+#   absent : \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
 #   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
 #   \"enabled\"), files (\"everyone\", \"admins\" ou \"nobody\" ; absent :
 #   \"everyone\"), keep_files et keep_messages (\"forever\", 7, 30, 90 ou 365
@@ -144,6 +146,18 @@ pub(crate) const BLOCKED_DOMAINS: &str = "Domaines bloqués, 100 au plus : jamai
      redirection, ni pour une image. Un domaine couvre aussi ses sous-domaines ;\n\
      la liste des bloqués l'emporte sur celle des autorisés.";
 
+pub(crate) const PLAYBACK: &str = "Musique et vidéos YouTube lancées dans les canaux vocaux. « false » : plus\n\
+     personne ne peut en lancer, admins compris ; le droit de chaque canal est\n\
+     gardé et revient avec « true ». Avec un lien, les vidéos ne demandent rien de\n\
+     plus. La musique, la recherche et les playlists demandent le programme de\n\
+     musique, installé à part : companion_key = \"…\" déclare sa clé publique,\n\
+     64 caractères hexadécimaux. Sans cette ligne, aucun programme n'est accepté.\n\
+     Appliqué à chaud.";
+pub(crate) const PLAYBACK_ENABLED: &str = "Musique et vidéos : true (activées) ou false.";
+pub(crate) const COMPANION_KEY: &str = "Clé publique du programme de musique, 64 caractères hexadécimaux : il l'affiche\n\
+     à son premier démarrage. Un seul programme par serveur. Retirer la ligne : plus\n\
+     aucun n'est accepté.";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =
@@ -162,6 +176,9 @@ pub(crate) const CHANNEL_SHARE: &str = "Qui peut partager son écran dans ce can
      monde), « admins » (admins seulement) ou « nobody » (personne).";
 pub(crate) const CHANNEL_WEBCAM: &str = "Qui peut allumer sa webcam dans ce canal vocal : « everyone » (tout le\n\
      monde), « admins » (admins seulement) ou « nobody » (personne).";
+pub(crate) const CHANNEL_PLAYBACK: &str = "Qui peut lancer musique et vidéos dans ce canal vocal : « everyone » (tout le\n\
+     monde), « admins » (admins seulement) ou « nobody » (personne, pas même les\n\
+     admins).";
 pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
      « full » : tout l'historique est lisible.";
 pub(crate) const CHANNEL_AUDIENCE: &str =

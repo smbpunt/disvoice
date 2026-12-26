@@ -222,3 +222,26 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X4** (T204) — Le pseudo du demandeur voyage avec l'élément, pour l'afficher même s'il est parti.
 - **X5** (T204) — Les « mix » de YouTube (`RD…`) ne sont pas des playlists : un lien de vidéo qui en porte un lance la vidéo.
 - **X6** (T204) — Une playlist saute les vidéos de plus de 12 h, mais les compte dans son total.
+
+- **X7** (T205) — Lancer quand la fonction est coupée répond `invalid_state` ; sans le droit, `forbidden`, admins compris si le canal est à « personne ».
+- **X8** (T205) — Une clé de programme de musique mal formée ou faible est refusée dès le fichier, avec son numéro de ligne.
+
+- **X9** (T206) — Vidéo refusée par YouTube : le lecteur se ferme, mais je compte encore parmi ceux qui regardent, pour que « tous ceux qui la regardent » le constatent (F536). Panne locale : je ne compte plus, et un nouveau clic sur « Regarder » réessaie.
+- **X10** (T206) — « Ça joue » est renvoyé quand l'horloge du serveur repasse en attente ou en chargement.
+- **X11** (T206) — Une pause faite pour soi reste après la libération du lecteur ; chaque vidéo a son propre composant.
+
+- **X12** (T207) — Les droits sont lus quand la note part, pas au lancement : un demandeur déconnecté ou expulsé laisse sa note, un banni non.
+- **X13** (T207) — Les notes ne comptent pas dans le nombre de messages du profil. Répondre à une note compte comme une réponse au demandeur.
+
+- **X14** (T209) — La durée d'une vidéo est la médiane de ce que disent les lecteurs ; à deux, la plus longue, pour qu'une publicité ne coupe pas la vidéo. Une personne seule à regarder est crue.
+- **X15** (T209) — Le premier lecteur fixe le départ à 10 secondes près ; plus loin, sa position est ignorée, sinon n'importe qui déplacerait la vidéo sans la contrôler.
+- **X16** (T209) — Un demandeur parti, banni ou qui ne voit plus le canal garde ses éléments, que ceux du canal contrôlent. Seuls le droit du canal, le rôle et l'interrupteur retirent.
+- **X17** (T209) — `welcome` porte 16 lectures au plus, pour tenir dans une trame ; quand il y en a 16 ou plus, elles suivent toutes, une par une, juste après.
+
+- **X18** (T208) — Dans le lecteur, les cadres peuvent ouvrir `youtube.com`, et aussi `doubleclick.net` et `googlesyndication.com` : YouTube y met ses publicités, auxquelles on ne touche pas. Écart assumé avec « n'ouvre que YouTube » (F537), à confirmer à la première publicité (T202.6, T208.7).
+- **X19** (T208) — Un lien cliqué dans le lecteur part toujours dans le navigateur, même vers YouTube : sinon il remplacerait le lecteur.
+
+- **X20** (T211) — Une raison d'échec de plus au protocole, `no_longer_allowed` : permis à l'accusé, perdu quand YouTube a répondu (canal quitté, droit retiré, canal supprimé).
+- **X21** (T211) — Quelqu'un chez qui la vidéo a joué compte encore pour F536 tant qu'il est dans le canal, même lecteur caché : sinon, ouvrir ses réglages laisserait la décision à la seule personne bloquée.
+- **X22** (T211) — Dans un canal, les éléments entrent dans l'ordre des demandes, même si YouTube répond dans un autre. Le résultat ne va qu'à la session qui a demandé.
+- **X23** (T211) — Les lancements ratés comptent dans les 10 par minute, pas les demandes de musique.

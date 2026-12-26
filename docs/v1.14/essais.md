@@ -19,3 +19,26 @@ Partie V1.14 de [ESSAIS.md](../ESSAIS.md).
   3. Suivre : `docker logs --tail 5 disvoice-essai-ytdlp`.
   4. Après 48 h (« ESSAI TERMINÉ ») : `docker cp disvoice-essai-ytdlp:/data/resultat.txt .`, et l'envoyer à la session.
   5. Tout enlever : `docker compose down -v`, puis `docker rmi disvoice-essai-ytdlp:1`.
+
+## Droits et configuration (T205)
+
+- **T205.1** — `[playback] enabled = false` dans le fichier d'un serveur lancé, puis `plan_config` : « désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé) ».
+- **T205.2** — Une `companion_key` tronquée : modification refusée avec la ligne et la raison, le serveur garde ses réglages.
+
+## Lecteur macOS (T208)
+
+Dans le vrai client, une fois T213 faite.
+
+- **T208.1** — Cliquer dans la vidéo, puis dans la saisie du chat, et écrire : le texte va dans le chat.
+- **T208.2** — Cliquer dans la vidéo, puis touche pour parler et Échap : la touche pour parler marche ; noter ce que fait Échap.
+- **T208.3** — Cliquer sur le titre ou le logo YouTube : un seul onglet s'ouvre dans le navigateur, le lecteur reste en place.
+- **T208.4** — Déposer un fichier sur la vidéo : rien ne s'ouvre dans le lecteur.
+- **T208.5** — Redimensionner et changer d'écran pendant la lecture : la vidéo reste à sa place.
+- **T208.6** — Couper le réseau, puis « Regarder » : panne chez soi seulement, en 30 s au plus.
+- **T208.7** — À la première publicité : elle s'affiche normalement ; chercher `refused` dans le journal (niveau debug).
+
+## Lancement par un lien (T211)
+
+- **T211.1** — En vocal, lancer une vidéo publique : son vrai titre, place 0, puis la note quand elle joue.
+- **T211.2** — Une vidéo privée, puis une interdite hors de YouTube : « introuvable », puis « illisible hors de YouTube ».
+- **T211.3** — À deux, une vidéo bloquée chez un seul, ni demandeur ni admin : elle continue pour l'autre, même s'il ouvre ses réglages un moment.

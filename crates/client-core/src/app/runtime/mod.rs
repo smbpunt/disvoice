@@ -60,6 +60,7 @@ use crate::audio::{Devices, InputListener, PriorityVoice, system_devices};
 use crate::files::transfer::HttpTransport;
 use crate::identity::Identity;
 use crate::logs::LogTail;
+use crate::player::PlayerCommand;
 use crate::presence::IdleSource;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
@@ -123,6 +124,7 @@ pub struct AppHandle {
     cameras: watch::Receiver<CameraImages>,
     launcher_preview: WatchedVideos,
     own_videos: WatchedVideos,
+    player: Option<mpsc::UnboundedReceiver<PlayerCommand>>,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -187,6 +189,14 @@ impl AppHandle {
     /// (F459, F480): images taken here, not received back.
     pub fn own_videos(&self) -> WatchedVideos {
         self.own_videos.clone()
+    }
+
+    /// What the model asks of the player of the videos (F530), for the
+    /// [`PlayerSeat`] of the interface: once, `None` afterwards.
+    ///
+    /// [`PlayerSeat`]: crate::player::PlayerSeat
+    pub fn take_player_commands(&mut self) -> Option<mpsc::UnboundedReceiver<PlayerCommand>> {
+        self.player.take()
     }
 
     /// Saving of the last visit, to request when the client
@@ -286,6 +296,8 @@ struct Engine {
     awake: AwakeDriver,
     /// Reading of the system's request for fewer animations (F497).
     motion: MotionDriver,
+    /// The player of the videos, in the interface (F530).
+    player: mpsc::UnboundedSender<PlayerCommand>,
 }
 
 impl Engine {

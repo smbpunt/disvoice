@@ -14,6 +14,7 @@ use disvoice_protocol::{
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
 use super::{MaxUsers, NetworkConfig};
 use crate::link_preview::domains::DomainLists;
+use crate::playback::settings::{CompanionKey, PlaybackSettings};
 use crate::server_info::DirectFeatures;
 
 mod layout;
@@ -85,6 +86,17 @@ pub(crate) enum Change {
     /// New lists of domains for the link previews (F398): never a deletion,
     /// they apply to the next loads only.
     SetLinkPreviewDomains { from: DomainLists, to: DomainLists },
+    /// Music and videos switched on or off (F542): never a deletion, the
+    /// rights of the channels are kept.
+    SetPlayback {
+        from: FeatureState,
+        to: FeatureState,
+    },
+    /// Key of the music program declared, changed or removed (F545).
+    SetCompanionKey {
+        from: Option<CompanionKey>,
+        to: Option<CompanionKey>,
+    },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
     /// Key added to the admins.
@@ -135,8 +147,9 @@ pub(crate) enum Change {
         parent: Parent,
         position: Position,
     },
-    /// Type, bitrate, rights to share and to send a webcam, history, access, formatting, files or
-    /// retention of a modified channel. A shortened retention that removes
+    /// Type, bitrate, rights to share, to send a webcam and to launch music
+    /// or a video, history, access, formatting, files or retention of a
+    /// modified channel. A shortened retention that removes
     /// something right away is a deletion for the plan (F258).
     UpdateChannel {
         id: ChannelId,
@@ -166,6 +179,8 @@ impl Change {
             | Change::SetServerPhoto { .. }
             | Change::SetLinkPreviews { .. }
             | Change::SetLinkPreviewDomains { .. }
+            | Change::SetPlayback { .. }
+            | Change::SetCompanionKey { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -224,6 +239,7 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         });
     }
     changes.extend(features(before, after));
+    changes.extend(playback(before.playback, after.playback));
     changes
 }
 
@@ -293,6 +309,20 @@ fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         });
     }
     changes
+}
+
+/// Music and videos: the switch and the key apart, for a change of one in the
+/// file to leave the other as a client has just set it.
+fn playback(before: PlaybackSettings, after: PlaybackSettings) -> Vec<Change> {
+    let state = (before.state != after.state).then_some(Change::SetPlayback {
+        from: before.state,
+        to: after.state,
+    });
+    let key = (before.companion_key != after.companion_key).then_some(Change::SetCompanionKey {
+        from: before.companion_key,
+        to: after.companion_key,
+    });
+    state.into_iter().chain(key).collect()
 }
 
 /// Removals then additions; the order of the list does not matter.

@@ -64,6 +64,8 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetServerPhoto { .. }
         | Change::SetLinkPreviews { .. }
         | Change::SetLinkPreviewDomains { .. }
+        | Change::SetPlayback { .. }
+        | Change::SetCompanionKey { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

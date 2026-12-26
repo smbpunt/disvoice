@@ -4,6 +4,7 @@ mod anchors;
 mod gifs;
 mod mentions;
 mod message_rights;
+mod notes;
 mod pins;
 mod policies;
 mod reactions;

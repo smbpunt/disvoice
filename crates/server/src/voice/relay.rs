@@ -66,6 +66,10 @@ pub(crate) enum Notice {
     /// `voice_joined`) or no longer (`false`, after their `voice_left`): an
     /// invisible user is seen by the others only there (F286).
     InVoice(UserId, bool),
+    /// Seat taken or left, for the playback task: it comes after the messages
+    /// that tell the registry what this user sees from there (F110), for its
+    /// own to be filtered accordingly.
+    Seat(VoiceEvent),
 }
 
 /// Voice relay: a single owner, the voice task.

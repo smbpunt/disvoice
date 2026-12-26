@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     ChannelId, Conversation, ConversationList, DirectEvent, FilePolicy, HistoryState, MentionSet,
-    RequestId,
+    MessageId, RequestId,
 };
 
 use super::*;

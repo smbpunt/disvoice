@@ -22,6 +22,7 @@ use crate::config::NetworkConfig;
 use crate::files::Files;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::MirrorLink;
+use crate::playback::{Launches, PlaybackHandle};
 use crate::storage::Database;
 use crate::voice::{MuteRevisions, VoiceHandle};
 
@@ -38,12 +39,16 @@ pub(crate) struct Context {
     pub(crate) hub: HubHandle,
     /// Voice task (presence and WebRTC relay).
     pub(crate) voice: VoiceHandle,
+    /// Playback task (music and videos of the voice channels).
+    pub(crate) playback: PlaybackHandle,
+    /// Where the videos to launch wait for YouTube.
+    pub(crate) launches: Launches,
     /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
-    /// Turn of the announcements of the attenuation (F438) and of the limits
-    /// of the videos (F474).
+    /// Turn of the announcements of the settings that several changes may
+    /// tell at the same time (listed in `announcements`).
     pub(crate) announcements: Announcements,
     /// Clock.
     pub(crate) clock: Arc<dyn Clock>,

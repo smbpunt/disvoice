@@ -7,6 +7,7 @@
 //! calculation of its own.
 
 use super::intent::{Slider, TrackPoint};
+use super::playback::ListenVolume;
 use super::voice_volume::VoiceVolume;
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
 use crate::i18n::{Lang, percent};
@@ -43,6 +44,11 @@ fn range(slider: Slider) -> Range {
             min: 0.0,
             max: f32::from(CueVolume::MAX_PERCENT),
             step: 10.0,
+        },
+        Slider::PlaybackVolume => Range {
+            min: 0.0,
+            max: f32::from(ListenVolume::MAX_PERCENT),
+            step: 5.0,
         },
         Slider::VoiceVolume => Range {
             min: 0.0,
@@ -86,6 +92,7 @@ pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
         Slider::UserVolume(_)
         | Slider::CueVolume
         | Slider::ShareVolume(_)
+        | Slider::PlaybackVolume
         | Slider::VoiceVolume => percent(lang, value),
     }
 }

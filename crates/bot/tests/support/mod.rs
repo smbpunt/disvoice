@@ -140,6 +140,20 @@ impl Bench {
         api_key: Option<ApiKey>,
         clock: Option<Arc<ManualClock>>,
     ) -> Self {
+        let set = |options: &mut ServerOptions| {
+            if let Some(clock) = clock {
+                options.clock = clock;
+            }
+        };
+        Self::start_set(provider, (bot_audience, limits, api_key), set).await
+    }
+
+    /// Same, the options of the server changed by `set`.
+    pub async fn start_set<P: LlmProvider>(
+        provider: P,
+        (bot_audience, limits, api_key): (&str, Limits, Option<ApiKey>),
+        set: impl FnOnce(&mut ServerOptions),
+    ) -> Self {
         log_buffer();
         let admin_identity = Identity::generate().unwrap();
         let bot_identity = Identity::generate().unwrap();
@@ -148,9 +162,7 @@ impl Bench {
         let data = tempfile::tempdir().unwrap();
         let config = Config::from_toml(&server_toml(&[admin_key, bot_key], bot_audience)).unwrap();
         let mut options = ServerOptions::new(config, data.path().to_path_buf());
-        if let Some(clock) = clock {
-            options.clock = clock;
-        }
+        set(&mut options);
         let server = start(options).await.unwrap();
         let mut admin = connect_as(&server, &admin_identity, "alice").await;
         let channel = |name: &str| {

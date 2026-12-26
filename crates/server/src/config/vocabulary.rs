@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, GifLibraryState, HistoryMode,
-    Retention, SharePolicy, VideoDefinition,
+    PlaybackPolicy, Retention, SharePolicy, VideoDefinition,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
@@ -28,6 +28,8 @@ pub(crate) const STORAGE: &str = "storage";
 pub(crate) const PROFILE: &str = "profile";
 pub(crate) const DIRECT_MESSAGES: &str = "direct_messages";
 pub(crate) const LINK_PREVIEWS: &str = "link_previews";
+/// Section of the music and videos, and right to launch them in a channel.
+pub(crate) const PLAYBACK: &str = "playback";
 
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
 pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
@@ -44,6 +46,7 @@ pub(crate) const GROUPS: &str = "groups";
 pub(crate) const KEEP: &str = "keep";
 pub(crate) const ALLOWED_DOMAINS: &str = "allowed_domains";
 pub(crate) const BLOCKED_DOMAINS: &str = "blocked_domains";
+pub(crate) const COMPANION_KEY: &str = "companion_key";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -87,6 +90,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     PROFILE,
     DIRECT_MESSAGES,
     LINK_PREVIEWS,
+    PLAYBACK,
     BANS,
     CHANNELS,
     CATEGORIES,
@@ -112,6 +116,8 @@ pub(crate) const PROFILE_KEYS: &[&str] = &[PHOTOS, LINKS, TAGLINES];
 pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS, KEEP];
 /// Fields allowed in `[link_previews]` (F398, F399).
 pub(crate) const LINK_PREVIEWS_KEYS: &[&str] = &[ENABLED, ALLOWED_DOMAINS, BLOCKED_DOMAINS];
+/// Fields allowed in `[playback]` (F542, F545).
+pub(crate) const PLAYBACK_KEYS: &[&str] = &[ENABLED, COMPANION_KEY];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.
@@ -124,6 +130,7 @@ pub(crate) const CHANNEL_KEYS: &[&str] = &[
     AUDIENCE,
     SHARE,
     WEBCAM,
+    PLAYBACK,
     FORMATTING,
     FILES,
     KEEP_FILES,
@@ -202,6 +209,29 @@ pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
             SharePolicy::Nobody,
         ],
         share_word,
+        word,
+    )
+}
+
+/// Word of the file for the right to launch music or a video in a voice
+/// channel (F541).
+pub(crate) fn playback_word(playback: PlaybackPolicy) -> &'static str {
+    match playback {
+        PlaybackPolicy::Everyone => "everyone",
+        PlaybackPolicy::Admins => "admins",
+        PlaybackPolicy::Nobody => "nobody",
+    }
+}
+
+/// Right to launch music or a video from its word.
+pub(crate) fn playback_from(word: &str) -> Option<PlaybackPolicy> {
+    find_word(
+        [
+            PlaybackPolicy::Everyone,
+            PlaybackPolicy::Admins,
+            PlaybackPolicy::Nobody,
+        ],
+        playback_word,
         word,
     )
 }

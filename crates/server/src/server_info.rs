@@ -1,14 +1,15 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    AvatarId, Bitrate, CategoryInfo, ChannelInfo, DirectPeers, FeatureState, FileLimits,
-    GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures, Retention,
-    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits, ThemeId,
-    UnreadCount, VideoLimits, VoiceState, WebcamInfo,
+    AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelPlayback, DirectPeers, FeatureState,
+    FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures,
+    Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits,
+    ThemeId, UnreadCount, VideoLimits, VoiceState, WebcamInfo,
 };
 
 use crate::auth::password::{self, PasswordDigest};
 use crate::config::MaxUsers;
+use crate::playback::settings::PlaybackSettings;
 use crate::rights::{self, Viewer};
 use crate::storage::StoreError;
 
@@ -47,6 +48,8 @@ pub(crate) struct ServerSettings {
     /// `[link_previews]` (F399)? Their lists are read apart
     /// (`link_preview::settings`).
     pub(crate) link_previews: FeatureState,
+    /// Music and videos, section `[playback]` (F542, F545).
+    pub(crate) playback: PlaybackSettings,
 }
 
 impl ServerSettings {
@@ -58,8 +61,8 @@ impl ServerSettings {
             groups: self.direct.groups,
             server_photo: self.server_photo,
             link_previews: self.link_previews,
-            // Nothing plays yet: the switch is T205's, the program T220's.
-            playback: FeatureState::Disabled,
+            playback: self.playback.state,
+            // No music program can connect yet (T220).
             music: FeatureState::Disabled,
         }
     }
@@ -96,6 +99,11 @@ pub(crate) trait LayoutStore {
     fn layout(&self) -> Result<Layout, StoreError>;
 }
 
+/// Most playbacks held by a snapshot: with the longest titles, more of them
+/// would not leave room for the rest in a frame. Whoever receives that many is
+/// told all of them right after (`PlaybackHandle::tell_all`).
+pub(crate) const MAX_SNAPSHOT_PLAYBACKS: usize = 16;
+
 /// The whole server state, before filtering according to what a session sees.
 #[derive(Debug, Clone)]
 pub(crate) struct ServerView {
@@ -116,6 +124,8 @@ pub(crate) struct ServerView {
     pub(crate) shares: Vec<ShareInfo>,
     /// Webcams on, all channels combined.
     pub(crate) webcams: Vec<WebcamInfo>,
+    /// What plays, all channels combined, by channel.
+    pub(crate) playbacks: Vec<ChannelPlayback>,
     /// Unread counts of the session, all channels combined.
     pub(crate) unread: Vec<UnreadCount>,
     /// Unread counts of the conversations of the session, already bounded
@@ -148,6 +158,9 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     shares.retain(|share| visible(share.channel_id));
     let mut webcams = view.webcams;
     webcams.retain(|webcam| visible(webcam.channel_id));
+    let mut playbacks = view.playbacks;
+    playbacks.retain(|playback| visible(playback.channel_id));
+    playbacks.truncate(MAX_SNAPSHOT_PLAYBACKS);
     let unread = view
         .unread
         .into_iter()
@@ -165,8 +178,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         webcams,
-        // Nothing plays yet (T209).
-        playbacks: Vec::new(),
+        playbacks,
         video_limits: view.settings.video,
         priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {
@@ -225,6 +237,7 @@ mod tests {
                 direct_keep: Retention::Forever,
                 server_photo: FeatureState::Enabled,
                 link_previews: FeatureState::Enabled,
+                playback: PlaybackSettings::default(),
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -258,6 +271,7 @@ mod tests {
                     channel_id,
                 })
                 .to_vec(),
+            playbacks: Vec::new(),
             unread: channels
                 .map(|channel_id| UnreadCount {
                     channel_id,
@@ -326,5 +340,18 @@ mod tests {
         assert_eq!(seen.shares.len(), 2);
         assert_eq!(seen.webcams.len(), 2);
         assert_eq!(seen.unread.len(), 1);
+    }
+
+    /// F542: the switch of the server is what the clients read; without a
+    /// music program, there is no music, whatever the switch (F546).
+    #[test]
+    fn the_features_follow_the_switch_of_the_playback() {
+        for state in [FeatureState::Enabled, FeatureState::Disabled] {
+            let mut view = view();
+            view.settings.playback.state = state;
+            let seen = snapshot(viewer(Role::Member), view);
+            assert_eq!(seen.features.playback, state);
+            assert_eq!(seen.features.music, FeatureState::Disabled);
+        }
     }
 }

@@ -1,6 +1,6 @@
 //! Kind of a channel: bitrate of a voice channel (F26), rights to share a
-//! screen (F119) and to send a webcam (F469) there, refused for a text
-//! channel.
+//! screen (F119), to send a webcam (F469) and to launch music or a video
+//! (F541) there, refused for a text channel.
 
 use disvoice_protocol::{Bitrate, ChannelKind, ChannelType, PlaybackPolicy, SharePolicy};
 
@@ -75,6 +75,28 @@ pub(super) fn with_webcam(
             bitrate,
             share,
             playback,
+            ..
+        } => Ok(ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+            playback,
+        }),
+        ChannelKind::Text => Err(LayoutError::NotVoice),
+    }
+}
+
+/// Changes the right to launch music or a video in a voice channel (F541);
+/// refused for a text channel.
+pub(super) fn with_playback(
+    kind: ChannelKind,
+    playback: PlaybackPolicy,
+) -> Result<ChannelKind, LayoutError> {
+    match kind {
+        ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
             ..
         } => Ok(ChannelKind::Voice {
             bitrate,

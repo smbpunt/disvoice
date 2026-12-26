@@ -15,8 +15,6 @@
 //! its own domain. The deadline of a load runs from the end of its wait in
 //! the queue and covers its later waits.
 
-use std::net::IpAddr;
-
 use tokio::io::AsyncWriteExt;
 use url::Url;
 
@@ -27,7 +25,7 @@ use super::picture::{self, Download, Encoded, Output, PictureError, Pictures, Us
 use super::reading::{self, Card, Reading, STATUS_OK};
 use super::settings::PreviewSettings;
 use super::{page, youtube};
-use crate::announce::Announced;
+use crate::announce::OwnAddresses;
 use crate::files::{DiskBlobs, SIGNATURE_BYTES};
 use crate::outbound::{Deadline, Outbound, OutboundError, Response, Rules, Step};
 
@@ -132,40 +130,25 @@ pub(crate) struct Loader {
     outbound: Outbound,
     blobs: DiskBlobs,
     pictures: Pictures,
-    /// The public address the server announces.
-    announced: Announced,
-    /// The addresses it listens on.
-    listening: Vec<IpAddr>,
+    own: OwnAddresses,
 }
 
 impl Loader {
-    /// The loader of a server that announces `announced` and listens on
-    /// `listening`; an unspecified address is no address of its own (its
-    /// interfaces are private or announced, F405).
-    pub(crate) fn new(
-        outbound: Outbound,
-        blobs: DiskBlobs,
-        (announced, listening): (Announced, [IpAddr; 2]),
-    ) -> Self {
-        let listening = listening.into_iter().filter(|a| !a.is_unspecified());
+    /// The loader of a server whose addresses are `own`.
+    pub(crate) fn new(outbound: Outbound, blobs: DiskBlobs, own: OwnAddresses) -> Self {
         Self {
             outbound,
             blobs,
             pictures: Pictures::new(),
-            announced,
-            listening: listening.collect(),
+            own,
         }
     }
 
     /// The rules of a load: the blocked domains, and the server's own
     /// addresses as they are now (F405, S6). Never `Rules::none()`.
     fn rules(&self, settings: &PreviewSettings) -> Rules {
-        let mut own = self.listening.clone();
-        if let Some(announced) = *self.announced.borrow() {
-            own.push(announced.ip());
-        }
         let settings = settings.clone();
-        Rules::new(move |name| settings.blocks(name), own)
+        Rules::new(move |name| settings.blocks(name), self.own.now())
     }
 
     /// Opens `target`, then for each step (the target, every redirect):
