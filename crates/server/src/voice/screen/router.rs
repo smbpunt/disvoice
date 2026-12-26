@@ -138,7 +138,7 @@ impl Router {
     /// Applies a change decided by the voice task.
     fn on_voice(&mut self, event: VoiceEvent, now: Instant) {
         match event {
-            VoiceEvent::Seated(Participant { user, serial }) => {
+            VoiceEvent::Seated(Participant { user, serial }, _) => {
                 self.seats.insert(user, serial);
             }
             VoiceEvent::Left(user) => {

@@ -179,10 +179,12 @@ impl Relay {
             };
             self.depart(user, previous, left);
         }
-        self.tell_screen(VoiceEvent::Seated(Participant {
+        let who = Participant {
             user,
             serial: seat.serial,
-        }));
+        };
+        let seated = VoiceEvent::Seated(who, seat.channel);
+        self.tell_screen(seated.clone());
         let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
         for listener in listeners {
             if let Some(peer) = self.peers.get_mut(&listener) {
@@ -202,6 +204,7 @@ impl Relay {
         };
         self.notices.push(Notice::Channel(seat.channel, joined));
         self.tell_priorities(user, seat.channel);
+        self.notices.push(Notice::Seat(seated));
     }
 
     /// `user` leaves voice: their departure is announced, then they are no
@@ -245,5 +248,6 @@ impl Relay {
         if seat.guest {
             self.notices.push(Notice::GuestLeft(user, channel));
         }
+        self.notices.push(Notice::Seat(VoiceEvent::Left(user)));
     }
 }

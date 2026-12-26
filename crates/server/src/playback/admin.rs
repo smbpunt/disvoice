@@ -65,10 +65,13 @@ pub(crate) enum Switch {
 
 /// Tells a change of the settings, read again in the turn of the
 /// announcements: the switch to everyone if it moved, the status to the
-/// admins.
+/// admins. Switched off, everything that plays stops.
 pub(crate) async fn publish(context: &Context, switch: Switch) -> Result<(), ErrorCode> {
     match switch {
-        Switch::Moved => crate::direct::publish_features(context).await?,
+        Switch::Moved => {
+            crate::direct::publish_features(context).await?;
+            super::stop_unallowed(context).await?;
+        }
         Switch::Unmoved => {}
     }
     let send = async |settings| {

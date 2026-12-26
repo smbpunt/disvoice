@@ -249,6 +249,8 @@ fn configuration_tools_describe_the_music_and_videos() {
         "companion_key (facultatif : clé publique Ed25519",
         "64 caractères hexadécimaux",
         "Ne jamais inventer cette clé",
+        "Retirer un droit de lancer, ou désactiver, arrête aussitôt ce qui n'est \
+         plus permis, lecture en cours et file comprises.",
         "Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.",
     ] {
         assert!(read.contains(key), "{key}");

@@ -40,7 +40,7 @@ mod video_limits;
 mod view;
 mod voice;
 
-pub use clock::{Clock, ManualClock, SystemClock};
+pub use clock::{Clock, ManualClock, ManualTimer, SystemClock, SystemTimer, Timer};
 pub use config::{
     Config, ConfigError, DEFAULT_CONFIG, MaxUsers, NetworkConfig, PublicAddressError,
     PublicAudioAddress, TOTAL_QUOTA_VARIABLE, TotalQuotaError, parse_total_quota_mb,

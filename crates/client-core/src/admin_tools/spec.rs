@@ -168,6 +168,8 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     de musique, 64 caractères hexadécimaux, affichée par ce programme ; \
     absente, aucun programme n'est accepté et seules les vidéos par lien \
     marchent). Ne jamais inventer cette clé : la demander à l'utilisateur. \
+    Retirer un droit de lancer, ou désactiver, arrête aussitôt ce qui n'est \
+    plus permis, lecture en cours et file comprises. \
     Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \

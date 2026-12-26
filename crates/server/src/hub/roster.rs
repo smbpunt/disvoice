@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 mod avatar;
 mod files;
+mod playback;
 mod presence;
 mod profile;
 mod typing;

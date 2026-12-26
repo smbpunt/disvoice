@@ -40,7 +40,8 @@ pub(super) async fn set(
                 by: Ownership::of(caller.user_id, target),
                 revision,
             };
-            context.hub.rename(rename).await.map_err(internal)
+            context.hub.rename(rename).await.map_err(internal)?;
+            crate::playback::renamed(context, target).await
         }
     }
 }

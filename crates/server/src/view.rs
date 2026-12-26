@@ -1,8 +1,8 @@
 //! What each session sees of the server, and its live tracking (F74, F75):
 //! full state for `welcome` and `view_refreshed`, leaving voice in a
-//! channel that became invisible, stopping the videos that are no longer allowed
-//! (`videos`), role change. The decisions come from `rights`; this
-//! module assembles and notifies.
+//! channel that became invisible, stopping the videos (`videos`) and the
+//! playbacks that are no longer allowed, role change. The decisions come from
+//! `rights`; this module assembles and notifies.
 
 mod videos;
 
@@ -14,6 +14,7 @@ use disvoice_protocol::{
 use crate::hub::{LayoutRevision, OnlineSession};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
+use crate::playback;
 use crate::profile::MemberCounter;
 use crate::rights::{self, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
@@ -49,6 +50,8 @@ pub(crate) async fn snapshot_for(
     let unread = crate::chat::unread_for(context, user, viewer.history_floor).await?;
     let conversation_unread = crate::direct::unread_for(context, user).await?;
     let direct_peers = crate::direct::peers_for(context, user).await?;
+    // Read last: the clocks they carry run from this instant.
+    let playbacks = context.playback.playing().await.map_err(internal)?;
     let view = ServerView {
         settings,
         layout,
@@ -58,6 +61,7 @@ pub(crate) async fn snapshot_for(
         voice_states: voice.states,
         shares: voice.shares,
         webcams: voice.webcams,
+        playbacks,
         unread,
         conversation_unread,
         direct_peers,
@@ -78,14 +82,22 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
         };
         let users = context.hub.users_for(user).await.map_err(internal)?;
         let server = snapshot_for(context, user, session.viewer(), users).await?;
-        Ok(Some(ServerMessage::ViewRefreshed { server }))
+        Ok(Some(server))
     };
-    let send = async |message| match message {
-        Some(message) => context.hub.send_to(user, message).await.map_err(internal),
-        None => Ok(()),
+    let send = async |server: Option<ServerSnapshot>| {
+        let Some(server) = server else {
+            return Ok(Vec::new());
+        };
+        let playing = server.playbacks.iter().map(|one| one.channel_id).collect();
+        let message = ServerMessage::ViewRefreshed { server };
+        let sent = context.hub.send_to(user, message).await;
+        sent.map_err(internal).map(|()| playing)
     };
-    context.announcements.in_turn(gather, send).await?;
-    // Outside this state, which replaces what the client knew.
+    let playing = context.announcements.in_turn(gather, send).await?;
+    // This state replaces what the client knew, and what plays may have
+    // changed, or stopped, since it was gathered.
+    let told = context.playback.tell_all(user, playing);
+    told.map_err(internal)?;
     context.voice.tell_watchers(user).await.map_err(internal)
 }
 
@@ -106,7 +118,8 @@ async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCod
 /// New role of `user` (promotion, demotion, admin token): the
 /// registry immediately filters with the new role (`role_changed` broadcast),
 /// a demoted admin loses their priority (F429),
-/// a demoted admin leaves a reserved voice channel, then the target receives
+/// a demoted admin leaves a reserved voice channel and loses what they may no
+/// longer share or launch (F119, F541), then the target receives
 /// `view_refreshed` (F75).
 pub(crate) async fn change_role(
     context: &Context,
@@ -123,6 +136,7 @@ pub(crate) async fn change_role(
         .map_err(internal)?;
     evict_unseen(context, &layout).await?;
     stop_unallowed_videos(context).await?;
+    playback::stop_unallowed(context).await?;
     refresh(context, user).await
 }
 
@@ -163,10 +177,12 @@ pub(crate) async fn publish_layout(
     Ok(())
 }
 
-/// Frees the seats and stops the videos that the new layout forbids.
+/// Frees the seats, stops the videos and removes the entries of the playbacks
+/// that the new layout forbids.
 async fn clear_unseen(context: &Context, after: &Layout) -> Result<(), ErrorCode> {
     evict_unseen(context, after).await?;
-    stop_unallowed_videos(context).await
+    stop_unallowed_videos(context).await?;
+    playback::stop_unallowed(context).await
 }
 
 /// Voice seats to free: their channel no longer exists (`deleted`) or

@@ -22,6 +22,7 @@ use crate::config::NetworkConfig;
 use crate::files::Files;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::MirrorLink;
+use crate::playback::PlaybackHandle;
 use crate::storage::Database;
 use crate::voice::{MuteRevisions, VoiceHandle};
 
@@ -38,6 +39,8 @@ pub(crate) struct Context {
     pub(crate) hub: HubHandle,
     /// Voice task (presence and WebRTC relay).
     pub(crate) voice: VoiceHandle,
+    /// Playback task (music and videos of the voice channels).
+    pub(crate) playback: PlaybackHandle,
     /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
