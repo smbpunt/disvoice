@@ -188,12 +188,13 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Gain** (mesuré) : 48 ms à 17 µs ; 1 406 transactions à une seule.
   - **Attention** : la première purge d'un gros canal retrie à chaque page de 100. Tests : `cleanup/plan/tests.rs`, `storage_cleanup.rs`, `direct_retention.rs`.
   - **Fait** : rien à supprimer : de 33 à 0,05 ms par passage ; si seuls les fichiers expirent, de 1 794 transactions à aucune quand il n'y a rien à faire (mesuré, canal de 179 000 messages). La première purge d'un gros canal garde sa durée, environ 12 s.
-- [ ] **T4 — Modèle de réduction de bruit en un seul exemplaire** (M).
+- [x] **T4 — Modèle de réduction de bruit en un seul exemplaire** (M).
   - **Où** : `Cargo.toml:39` (`default-model`), `crates/client-core/src/audio/denoise/deepfilter.rs:40`, `release.yml:281` (`lipo`).
   - **Constat** : 7,98 Mo par architecture, donc deux fois dans le binaire universel.
   - **À faire** : sur macOS, une copie dans `Contents/Resources`, lue par `DfParams::new(chemin)`, avec repli sur le modèle embarqué hors du `.app`. Le son ne change pas.
   - **Gain** : environ 8 Mo sur l'universel (calculé).
   - **À ne pas livrer sans écoute** : les poids arrondis à 16 bits (7,98 à 5,09 Mo, mesuré) changent légèrement le son. À ranger dans les essais.
+  - **Fait** : modèle livré une fois dans `Disvoice.app`, son identique au bit près (test). `.dmg` universel de 38,2 à 30,2 Mo avec une tranche arm64 mise deux fois (simulé).
 - [ ] **R4 — Rythme d'envoi vidéo de str0m** (S en code, M avec la validation).
   - **Où** : str0m 0.26.0 `src/pacer/leaky.rs:125-143`, appelé par `crates/server/src/voice/link.rs:185`.
   - **Constat** : str0m refait un tour complet de session après chaque paquet vidéo.
