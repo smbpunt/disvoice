@@ -66,6 +66,19 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.13](v1.13/exigences.md)
 - [V1.14](v1.14/exigences.md)
 
+## Musique et vidéos YouTube (V1.14)
+
+Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a sa lecture et sa file (50 éléments, 25 par membre). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
+
+- **Droit par canal vocal** : `playback` vaut `"everyone"` (par défaut), `"admins"` ou `"nobody"` (personne, admins compris).
+- **Interrupteur** : un admin coupe la fonction pour tout le serveur.
+- **Configuration** : section `[playback]` avec `enabled` (`true` par défaut) et `companion_key`, la clé publique du programme de musique (facultative).
+
+Limites :
+
+- Pas de musique, de recherche ni de playlist avant la seconde livraison : seulement une vidéo par son lien.
+- Lecteur sous macOS seulement pour l'instant ; Windows à venir.
+
 ## Exigences non fonctionnelles
 
 | Exigence | Cible V1 |

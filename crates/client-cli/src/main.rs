@@ -7,6 +7,7 @@ mod config;
 mod conversations;
 mod loadtest;
 mod online;
+mod playback;
 mod profile;
 mod screen;
 mod synthetic;
@@ -95,6 +96,13 @@ enum Command {
         #[command(subcommand)]
         command: config::ConfigCommand,
     },
+    /// Lance une vidéo YouTube dans un canal vocal et contrôle la lecture.
+    Playback {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: playback::PlaybackCommand,
+    },
     /// Rejoint un canal vocal, émet des trames Opus factices et compte
     /// celles reçues par locuteur.
     Voice(voice::VoiceArgs),
@@ -157,6 +165,7 @@ fn main() -> anyhow::Result<()> {
         Command::Admin { server, command } => admin::run(&dir, &server, command),
         Command::Config { server, command } => config::run(&dir, &server, command),
         Command::Profile { server, command } => profile::run(&dir, &server, command),
+        Command::Playback { server, command } => playback::run(&dir, &server, command),
     }
 }
 

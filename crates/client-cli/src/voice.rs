@@ -85,7 +85,10 @@ pub(crate) fn run(dir: &Path, args: VoiceArgs) -> anyhow::Result<()> {
 }
 
 /// Finds the voice channel by identifier or name; also returns its bitrate.
-fn find_channel(state: &ServerState, wanted: &str) -> anyhow::Result<(ChannelId, Bitrate)> {
+pub(crate) fn find_channel(
+    state: &ServerState,
+    wanted: &str,
+) -> anyhow::Result<(ChannelId, Bitrate)> {
     let channel = state
         .channels()
         .iter()

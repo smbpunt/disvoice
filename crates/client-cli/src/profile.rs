@@ -3,15 +3,14 @@
 //! line never touches another member's profile.
 
 use std::path::Path;
-use std::time::Duration;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{ClientMessage, Nickname, ProfileRequest, ServerMessage, Status};
 
 use crate::ServerArgs;
-use crate::online::with_connection;
+use crate::online::{ask, with_connection};
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum ProfileCommand {
@@ -74,37 +73,6 @@ pub(crate) async fn send_status(
         status: status.into(),
     };
     ask(connection, ClientMessage::Profile(request)).await
-}
-
-/// Longest wait for the answer to a request.
-const ANSWER_WAIT: Duration = Duration::from_secs(15);
-
-/// Sends a request and reads until its `ack`, at most [`ANSWER_WAIT`]; a
-/// refusal or a silent server is an error. The messages read meanwhile
-/// are returned, in order.
-async fn ask(
-    connection: &mut Connection,
-    message: ClientMessage,
-) -> anyhow::Result<Vec<ServerMessage>> {
-    let id = connection.send(message).await?;
-    let deadline = tokio::time::Instant::now() + ANSWER_WAIT;
-    let mut before = Vec::new();
-    loop {
-        let Ok(message) = tokio::time::timeout_at(deadline, connection.next_message()).await else {
-            bail!(
-                "no answer from the server within {} s",
-                ANSWER_WAIT.as_secs()
-            );
-        };
-        match message.context("connection interrupted")? {
-            ServerMessage::Ack { request_id } if request_id == id => return Ok(before),
-            ServerMessage::Error {
-                request_id: Some(request_id),
-                error,
-            } if request_id == id => bail!("refused by the server: {error:?}"),
-            other => before.push(other),
-        }
-    }
 }
 
 #[cfg(test)]
