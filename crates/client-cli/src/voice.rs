@@ -10,7 +10,8 @@ use disvoice_client_core::{
     ConnectRequest, Connection, KnownServers, OutgoingFrame, ServerState, VoiceSession, connect,
 };
 use disvoice_protocol::{
-    Bitrate, ChannelId, Nickname, ServerMessage, ServerPassword, ShareAudio, ShareSource,
+    Bitrate, ChannelId, ChannelInfo, ChannelKind, Nickname, ServerMessage, ServerPassword,
+    ShareAudio, ShareSource,
 };
 
 use super::synthetic::{self, Header, Tally};
@@ -84,16 +85,30 @@ pub(crate) fn run(dir: &Path, args: VoiceArgs) -> anyhow::Result<()> {
     })
 }
 
+/// The channel of this identifier, or else of this name. Several may share a
+/// name: a `preferred` one comes first.
+pub(crate) fn named<'a>(
+    state: &'a ServerState,
+    wanted: &str,
+    preferred: impl Fn(&ChannelInfo) -> bool,
+) -> anyhow::Result<&'a ChannelInfo> {
+    let channels = state.channels();
+    let of_name = || channels.iter().filter(|one| one.name.as_str() == wanted);
+    channels
+        .iter()
+        .find(|one| one.id.to_string() == wanted)
+        .or_else(|| of_name().find(|one| preferred(one)))
+        .or_else(|| of_name().next())
+        .with_context(|| format!("channel « {wanted} » not found"))
+}
+
 /// Finds the voice channel by identifier or name; also returns its bitrate.
 pub(crate) fn find_channel(
     state: &ServerState,
     wanted: &str,
 ) -> anyhow::Result<(ChannelId, Bitrate)> {
-    let channel = state
-        .channels()
-        .iter()
-        .find(|channel| channel.id.to_string() == wanted || channel.name.as_str() == wanted)
-        .with_context(|| format!("channel « {wanted} » not found"))?;
+    let voice = |channel: &ChannelInfo| matches!(channel.kind, ChannelKind::Voice { .. });
+    let channel = named(state, wanted, voice)?;
     match state.channel_bitrate(channel.id) {
         Some(bitrate) => Ok((channel.id, bitrate)),
         None => bail!("« {wanted} » is not a voice channel"),

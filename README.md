@@ -243,7 +243,7 @@ $CLI admin $SERVER --nickname alice ban 3 --seconds 3600
 
 Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`. La ligne de commande n'affiche aucun aperçu de lien.
 
-`playback` lance une vidéo par son lien (`play`) et contrôle la lecture d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>`, `volume <0 à 100>`, `stop` (admins) et `clear`, chacune avec `--channel`. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin agit sans y entrer.
+`playback` lance une vidéo par son lien (`play`) et contrôle la lecture d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>`, `volume <0 à 100>`, `stop` (admins) et `clear`, chacune avec `--channel`. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin n'y entre que pour `play`. La ligne de commande prend par défaut l'identité du client de bureau et le déconnecte du serveur, donc du vocal ; `--data-dir` en utilise une autre.
 
 Test de charge (50 clients, 5 canaux, 30 s) :
 

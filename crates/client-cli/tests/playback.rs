@@ -18,17 +18,22 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use disvoice_client_core::{Connection, Identity, ServerState};
-use disvoice_protocol::{ChannelId, ClientMessage, SelfVoice, ServerMessage};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, PlaybackEvent, PlaybackReport, PlaybackRequest, SelfVoice,
+    ServerMessage,
+};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use support::{CLI, arguments, member, wait_for};
 use tempfile::TempDir;
 use youtube_common::{Youtube, oembed_path};
 
-/// A server with a voice channel and these admins, whose YouTube is fake.
+/// A server with this admin, and a voice channel that shares its name with a
+/// text channel listed before it, whose YouTube is fake.
 async fn server(data: &TempDir, youtube: &Youtube, admin: &Path) -> RunningServer {
     let identity = Identity::load_or_create(admin).unwrap().0;
     let config = Config::from_toml(&format!(
         "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+         [[channels]]\nname = \"salon\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         identity.public_key()
@@ -46,7 +51,7 @@ async fn server(data: &TempDir, youtube: &Youtube, admin: &Path) -> RunningServe
 async fn listener(server: &RunningServer) -> (Connection, ChannelId) {
     let mut listener = member(server, "lou").await;
     let channels = ServerState::from_welcome(listener.welcome());
-    let salon = channels.channels()[0].id;
+    let salon = channels.channels()[1].id;
     let join = ClientMessage::JoinVoice {
         channel_id: salon,
         self_voice: SelfVoice::Open,
@@ -58,6 +63,23 @@ async fn listener(server: &RunningServer) -> (Connection, ChannelId) {
     })
     .await;
     (listener, salon)
+}
+
+/// How many people entered a voice channel since the last look.
+async fn arrivals(listener: &mut Connection, salon: ChannelId) -> usize {
+    let request = PlaybackRequest::FetchPlayback { channel_id: salon };
+    let id = listener.send(ClientMessage::Playback(request)).await;
+    let (id, mut entered) = (id.unwrap(), 0);
+    wait_for(listener, |message| match message {
+        ServerMessage::VoiceJoined { .. } => {
+            entered += 1;
+            None
+        }
+        ServerMessage::Ack { request_id } if *request_id == id => Some(()),
+        _ => None,
+    })
+    .await;
+    entered
 }
 
 /// Runs `playback <command> --channel salon <rest>` under `nickname`.
@@ -133,7 +155,7 @@ async fn a_video_is_launched_and_driven_from_the_command_line() {
 
     playback(dir, &server, &["resume"]).await;
     let output = playback(dir, &server, &["queue"]).await;
-    assert!(!output.contains("en pause"), "{output}");
+    assert!(output.contains("« Un » (clio) : en attente"), "{output}");
 
     playback(dir, &server, &["remove", "2"]).await;
     let output = playback(dir, &server, &["queue"]).await;
@@ -152,7 +174,7 @@ async fn clear_and_stop_follow_the_role() {
     let youtube = Youtube::new();
     let (data, admin, clio) = (tempdir(), tempdir(), tempdir());
     let server = server(&data, &youtube, admin.path()).await;
-    let _listener = listener(&server).await;
+    let (mut listener, salon) = listener(&server).await;
     for title in ["Un", "Deux"] {
         let link = format!("https://youtu.be/{}", youtube.video(title).as_str());
         playback(clio.path(), &server, &["play", &link]).await;
@@ -166,16 +188,62 @@ async fn clear_and_stop_follow_the_role() {
     );
 
     let root = admin.path();
+    let link = format!("https://youtu.be/{}", youtube.video("Trois").as_str());
+    playback_as("root", root, &server, &["play", &link]).await;
+    playback(clio.path(), &server, &["clear"]).await;
+    let output = playback_as("root", root, &server, &["queue"]).await;
+    assert!(
+        output.contains("« Un »") && !output.contains("Deux") && output.contains("Trois"),
+        "{output}"
+    );
+    assert!(arrivals(&mut listener, salon).await > 0);
     playback_as("root", root, &server, &["clear"]).await;
     let output = playback_as("root", root, &server, &["queue"]).await;
     assert!(
-        output.contains("« Un »") && !output.contains("Deux"),
+        output.contains("« Un »") && !output.contains("Trois"),
         "{output}"
     );
 
     playback_as("root", root, &server, &["stop"]).await;
     let output = playback_as("root", root, &server, &["queue"]).await;
     assert!(output.contains("Rien ne joue."), "{output}");
+    assert_eq!(arrivals(&mut listener, salon).await, 0);
+}
+
+/// F539: `--text` says where the note goes; by name, a text channel comes
+/// before the voice channel of the same name.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_note_goes_to_the_text_channel_asked_for() {
+    let youtube = Youtube::new();
+    let (data, admin, clio) = (tempdir(), tempdir(), tempdir());
+    let server = server(&data, &youtube, admin.path()).await;
+    let (mut listener, salon) = listener(&server).await;
+    let link = format!("https://youtu.be/{}", youtube.video("Un").as_str());
+    playback(clio.path(), &server, &["play", &link, "--text", "salon"]).await;
+
+    let entry_id = wait_for(&mut listener, |message| match message {
+        ServerMessage::Playback(PlaybackEvent::PlaybackChanged { current, .. }) => {
+            current.as_ref().map(|current| current.entry.entry_id)
+        }
+        _ => None,
+    })
+    .await;
+    let report = PlaybackReport::Blocked;
+    for request in [
+        PlaybackRequest::WatchPlayback { entry_id },
+        PlaybackRequest::ReportPlayback { entry_id, report },
+    ] {
+        let request = ClientMessage::Playback(request);
+        listener.send(request).await.unwrap();
+    }
+    let noted = wait_for(&mut listener, |message| match message {
+        ServerMessage::MessageCreated { message } => Some(message.channel_id),
+        _ => None,
+    })
+    .await;
+    let channels = ServerState::from_welcome(listener.welcome());
+    assert_eq!(noted, channels.channels()[0].id);
+    assert_ne!(noted, salon);
 }
 
 /// What the command line refuses by itself, or finds nothing to act on.
@@ -193,6 +261,7 @@ async fn nothing_to_act_on_is_an_error() {
     ] {
         let output = try_as("root", admin.path(), &server, command).await;
         let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{command:?}");
         assert!(stderr.contains(told), "{stderr}");
     }
     assert!(youtube.paths().is_empty());

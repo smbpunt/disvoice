@@ -26,17 +26,17 @@ Le lecteur est soumis aux [conditions d'utilisation de YouTube](https://www.yout
 
 ## Ce que le serveur demande à YouTube
 
-Quand une vidéo est lancée, le serveur demande son titre à YouTube. Il n'envoie que l'identifiant de la vidéo : ni pseudo, ni message, ni cookie. YouTube voit l'adresse du serveur.
+Quand une vidéo est lancée, le serveur demande son titre à YouTube. Il n'envoie que l'identifiant de la vidéo : ni pseudo, ni message, ni cookie. YouTube voit l'adresse du serveur et la version de Disvoice.
 
 Cette demande part même si les aperçus de liens sont désactivés, ou si YouTube est dans leurs domaines bloqués. Elle ne part pas si un admin a coupé la fonction.
 
-À part cela, quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages, YouTube compris.
+À part cela, quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages, YouTube compris, et garde l'aperçu (titre, texte, miniature).
 
 ## Ce qui est gardé
 
 - **Dans le chat** : une note avec le titre, le lien de la vidéo et la personne qui l'a demandée, quand la vidéo est jouée ou refusée. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
 - **La file en cours** : en mémoire sur le serveur, perdue à son redémarrage.
-- **Rien d'autre.** La vidéo ne passe pas par le serveur et n'est pas enregistrée.
+- **Rien d'autre pour une vidéo lancée.** La vidéo ne passe pas par le serveur et n'est pas enregistrée.
 
 La note fait partie de la base du serveur, donc de ses sauvegardes.
 

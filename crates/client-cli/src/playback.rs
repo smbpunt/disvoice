@@ -9,15 +9,15 @@ use std::time::Duration;
 use anyhow::{Context, anyhow, bail};
 use disvoice_client_core::{Connection, ServerState};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, CurrentPlayback, PlaybackAction, PlaybackEntry, PlaybackEvent,
-    PlaybackMedia, PlaybackPosition, PlaybackRequest, PlaybackSpeed, PlaybackTarget,
+    ChannelId, ChannelKind, ClientMessage, CurrentPlayback, PlaybackAction, PlaybackEntry,
+    PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackRequest, PlaybackSpeed, PlaybackTarget,
     PlaybackVolume, RequestId, Role, SelfVoice, ServerMessage, VideoId, YoutubeLink,
 };
 use tokio::time::Instant;
 
 use crate::ServerArgs;
 use crate::online::{ANSWER_WAIT, ask, with_connection};
-use crate::voice::find_channel;
+use crate::voice::{find_channel, named};
 
 mod args;
 mod show;
@@ -108,13 +108,7 @@ async fn play(
     let state = ServerState::from_welcome(connection.welcome());
     let (voice, _) = find_channel(&state, &channel.channel)?;
     let text_channel_id = match text {
-        Some(wanted) => {
-            let mut channels = state.channels().iter();
-            let found = channels
-                .find(|one| one.id.to_string() == wanted || one.name.as_str() == wanted)
-                .with_context(|| format!("channel « {wanted} » not found"))?;
-            found.id
-        }
+        Some(wanted) => named(&state, wanted, |one| one.kind == ChannelKind::Text)?.id,
         None => voice,
     };
     enter(connection, voice).await?;
