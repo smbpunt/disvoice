@@ -20,14 +20,7 @@ use super::super::SystemPlayer;
 use super::super::folder::DataFolder;
 use super::super::stage::Stage;
 use super::super::start::Component;
-use super::bench::{Bench, WAIT, pump_until};
-
-const FRAME: PlayerFrame = PlayerFrame {
-    x: 100.0,
-    y: 50.0,
-    width: 640.0,
-    height: 360.0,
-};
+use super::bench::{Bench, FRAME, WAIT, pump_until};
 
 fn bounds(player: &SystemPlayer) -> RECT {
     let mut bounds = RECT::default();

@@ -3,12 +3,17 @@
 use std::path::Path;
 use std::time::Duration;
 
-use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_13;
-use windows::core::{BOOL, Interface as _};
+use disvoice_client_core::player::{PlayerShown, PlayerSurface as _};
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, ICoreWebView2_2, ICoreWebView2_13,
+};
+use webview2_com::WebResourceRequestedEventHandler;
+use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::core::{BOOL, Interface as _, w};
 
 use super::super::SystemPlayer;
-use super::super::start::Component;
-use super::bench::{Bench, ask, click, pump_until};
+use super::super::start::{Component, text};
+use super::bench::{Bench, FRAME, ask, click, press, pump_until};
 
 const HERE: &str = "\"https://io.github.smbpunt.disvoice/\"";
 
@@ -72,32 +77,76 @@ fn a_window_is_never_opened_and_a_click_goes_to_the_browser() {
     assert_eq!(ask(&player, "location.href"), HERE);
 }
 
+/// Stands for YouTube in its frame, answered here: nothing is contacted.
+fn pretend_youtube(player: &SystemPlayer, page: &'static str) {
+    let web = player.stage.browser().unwrap().web;
+    // SAFETY: plain calls, on the thread of the web view, with objects it keeps.
+    unsafe {
+        let maker = web.cast::<ICoreWebView2_2>().unwrap();
+        let maker = maker.Environment().unwrap();
+        let served = WebResourceRequestedEventHandler::create(Box::new(move |_, asked| {
+            let asked = asked.unwrap();
+            let address = text(|address| asked.Request()?.Uri(address))?;
+            println!("served {address}");
+            if address.starts_with("https://www.youtube.com/embed/") {
+                let page = SHCreateMemStream(Some(page.as_bytes()));
+                let kind = w!("Content-Type: text/html");
+                let answer = maker.CreateWebResourceResponse(page.as_ref(), 200, w!("OK"), kind)?;
+                asked.SetResponse(&answer)?;
+            }
+            Ok(())
+        }));
+        let site = w!("https://www.youtube.com/*");
+        web.AddWebResourceRequestedFilter(site, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+            .unwrap();
+        web.add_WebResourceRequested(&served, &mut 0).unwrap();
+    }
+}
+
 /// A frame created by a click, as that of an advertisement after "play", does
-/// not open the browser; a link clicked in it later does, and stays out of it.
-/// Nothing is contacted: the browser is cut from the network.
-#[test]
-fn a_link_clicked_in_the_player_leaves_it_in_place() {
+/// not open the browser; a link clicked in it later does, and the player stays.
+fn click_a_link_in_the_player(page: &'static str) {
     let mut bench = Bench::new();
-    let player = opened(&mut bench);
+    let mut player = opened(&mut bench);
+    player.place(FRAME);
+    player.show(PlayerShown::Shown);
+    pretend_youtube(&player, page);
     click(
         &player,
         "window.f = document.createElement('iframe'); \
          f.src = 'https://www.youtube.com/embed/dQw4w9WgXcQ'; \
          f.loads = 0; f.onload = () => { f.loads += 1; }; \
-         document.body.appendChild(f); 0",
+         document.body.replaceChildren(f); 0",
     );
     let loads = || ask(&player, "f.loads");
     assert!(pump_until(|| loads() == "1", Duration::from_secs(20)));
+    settle();
     assert_eq!(bench.browsed(), [] as [String; 0]);
 
+    press(&player);
     let watch = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    click(&player, &format!("f.src = '{watch}'; 0"));
     assert!(pump_until(
         || bench.browsed() == [watch],
         Duration::from_secs(20)
     ));
     settle();
     assert_eq!(loads(), "1");
+}
+
+#[test]
+fn a_link_clicked_in_the_player_leaves_it_in_place() {
+    click_a_link_in_the_player(
+        "<a style='position:fixed;inset:0' \
+         href='https://www.youtube.com/watch?v=dQw4w9WgXcQ'>title</a>",
+    );
+}
+
+#[test]
+fn a_link_clicked_for_a_window_leaves_the_player_in_place() {
+    click_a_link_in_the_player(
+        "<a style='position:fixed;inset:0' target='_blank' \
+         href='https://www.youtube.com/watch?v=dQw4w9WgXcQ'>title</a>",
+    );
 }
 
 #[test]

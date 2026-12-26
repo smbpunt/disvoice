@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::player::{
-    PlayerError, PlayerEvent, PlayerEvents, PlayerFault, PlayerSetup, PlayerVolume,
+    PlayerError, PlayerEvent, PlayerEvents, PlayerFault, PlayerFrame, PlayerSetup, PlayerVolume,
 };
 use disvoice_protocol::VideoId;
 use raw_window_handle::{
@@ -29,6 +29,14 @@ use super::super::{SystemPlayer, open};
 
 /// Longest wait: the first opening of a runner took 9.5 s (T202).
 pub(super) const WAIT: Duration = Duration::from_secs(60);
+
+/// Where the player is laid.
+pub(super) const FRAME: PlayerFrame = PlayerFrame {
+    x: 100.0,
+    y: 50.0,
+    width: 640.0,
+    height: 360.0,
+};
 
 /// Runs the loop of this thread until this is true; `false` if it never is.
 pub(super) fn pump_until(mut done: impl FnMut() -> bool, within: Duration) -> bool {
@@ -168,6 +176,28 @@ pub(super) fn click(player: &SystemPlayer, script: &str) -> String {
 }
 
 fn evaluate(player: &SystemPlayer, script: &str, clicked: bool) -> String {
+    let answer = protocol(player, "Runtime.evaluate", &evaluation(script, clicked));
+    // {"result":{"type":"string","value":"…"}}
+    let value = answer.split_once("\"value\":").map(|(_, value)| value);
+    let value = value.and_then(|value| value.strip_suffix("}}"));
+    value
+        .unwrap_or_else(|| panic!("{script}: {answer}"))
+        .to_owned()
+}
+
+/// Presses and releases the mouse in the middle of the player, seen by the web
+/// view alone: the pointer of the screen does not move.
+pub(super) fn press(player: &SystemPlayer) {
+    let at = |edge| ask(player, &format!("Math.round({edge} / 2)"));
+    let (x, y) = (at("innerWidth"), at("innerHeight"));
+    for kind in ["mousePressed", "mouseReleased"] {
+        let event =
+            format!(r#"{{"type":"{kind}","x":{x},"y":{y},"button":"left","clickCount":1}}"#);
+        protocol(player, "Input.dispatchMouseEvent", &event);
+    }
+}
+
+fn protocol(player: &SystemPlayer, method: &str, asked: &str) -> String {
     let web = player.stage.browser().unwrap().web;
     let answer: Rc<RefCell<Option<String>>> = Rc::default();
     let sink = Rc::clone(&answer);
@@ -176,15 +206,9 @@ fn evaluate(player: &SystemPlayer, script: &str, clicked: bool) -> String {
             *sink.borrow_mut() = Some(result.map_or_else(|error| error.to_string(), |()| value));
             Ok(())
         }));
-    let asked = HSTRING::from(evaluation(script, clicked));
+    let (method, asked) = (HSTRING::from(method), HSTRING::from(asked));
     // SAFETY: on the thread of the web view.
-    unsafe { web.CallDevToolsProtocolMethod(w!("Runtime.evaluate"), &asked, &done) }.unwrap();
-    assert!(pump_until(|| answer.borrow().is_some(), WAIT), "{script}");
-    let answer = answer.take().unwrap();
-    // {"result":{"type":"string","value":"…"}}
-    let value = answer.split_once("\"value\":").map(|(_, value)| value);
-    let value = value.and_then(|value| value.strip_suffix("}}"));
-    value
-        .unwrap_or_else(|| panic!("{script}: {answer}"))
-        .to_owned()
+    unsafe { web.CallDevToolsProtocolMethod(&method, &asked, &done) }.unwrap();
+    assert!(pump_until(|| answer.borrow().is_some(), WAIT), "{asked}");
+    answer.take().unwrap()
 }

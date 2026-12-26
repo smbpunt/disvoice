@@ -41,12 +41,16 @@ impl Component {
         }
     }
 
-    /// Cut from the network, for the tests: YouTube is never contacted.
+    /// Cut from the network, for the tests: YouTube is never contacted. With a
+    /// camera and a microphone made up, so that refusing them means something.
     #[cfg(test)]
     pub(super) fn without_network() -> Self {
         Self {
             programs: None,
-            arguments: format!("{SOUND_WITHOUT_CLICK} --host-resolver-rules=\"MAP * ~NOTFOUND\""),
+            arguments: format!(
+                "{SOUND_WITHOUT_CLICK} --use-fake-device-for-media-stream \
+                 --host-resolver-rules=\"MAP * ~NOTFOUND\""
+            ),
         }
     }
 
