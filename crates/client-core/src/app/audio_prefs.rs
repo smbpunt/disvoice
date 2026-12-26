@@ -2,7 +2,8 @@
 //! personal settings (interface sounds and their switches, activation mode, push-to-talk
 //! key and microphone and headset shortcuts included) and per-user volumes, kept per server
 //! since user identifiers are specific to each server.
-//! The volume of the call bar's voices (F182) is there too.
+//! The volumes of the call bar's voices (F182) and of the playbacks (F526)
+//! are there too.
 //! Two display settings are added: the places of the windows of the
 //! watched videos (F154, F464) and the advanced audio settings open or collapsed
 //! (F146). Pure type, plus a thin file layer.
@@ -18,6 +19,7 @@ use std::path::Path;
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
+use super::playback::ListenVolume;
 use super::viewer_window::KeptWindows;
 use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
@@ -114,6 +116,10 @@ pub(crate) struct AudioPrefs {
     /// other settings.
     #[serde(deserialize_with = "lenient")]
     pub(crate) voice_volume: VoiceVolume,
+    /// My own volume of the music and videos (F526), kept from one launch to
+    /// the next. Unreadable, absent or above 100%: 50%.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) playback_volume: ListenVolume,
     /// Volumes of each user, by server address.
     volumes: BTreeMap<String, Volumes>,
 }

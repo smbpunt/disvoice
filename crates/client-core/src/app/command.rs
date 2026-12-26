@@ -63,6 +63,8 @@ pub(crate) enum Purpose {
     /// Start or end of my priority (F430): the server may refuse it, or have
     /// ended it already (F441), without consequence.
     PrioritySpeaker,
+    /// What my player tells the server (F534): refused, it goes back to what all see.
+    Playback,
     /// Admin action, named in the explanation of a refusal.
     Admin(AdminAction),
     /// First-start admin token (F42).
@@ -360,6 +362,8 @@ pub(crate) enum Command {
     /// Write or erase the last picture of a server in the client folder
     /// (F363): a failure is only logged.
     ServerPhotoDisk(super::server_photos::DiskChange),
+    /// The player of the videos, in the interface (F530 to F534).
+    Player(crate::player::PlayerCommand),
     /// Launch at session start (F355).
     Desktop(DesktopCommand),
     /// Read, check and prepare the chosen theme and its image outside the

@@ -11,7 +11,7 @@
 //! implemented for each system by `disvoice-platform`, as is the system idle
 //! reading of the automatic "Away" ([`presence`]), and the icon near the
 //! clock, the Dock or taskbar badge and the launch at session start
-//! ([`desktop`]).
+//! ([`desktop`]), and the YouTube player in its web component (`player`).
 //!
 //! The audio chain depends on the `audio` feature, on by default: without
 //! it, the library builds without cpal, Opus or
@@ -51,6 +51,8 @@ pub mod media;
 #[cfg(feature = "share")]
 mod notify;
 mod passwords;
+#[cfg(feature = "share")]
+pub mod player;
 pub mod presence;
 #[cfg(feature = "share")]
 mod profile;

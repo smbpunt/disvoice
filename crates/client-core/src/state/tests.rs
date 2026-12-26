@@ -13,6 +13,7 @@ mod lowered_views;
 mod mentions;
 mod nicknames;
 mod peers;
+mod playback;
 mod priority;
 mod server_photo;
 mod videos;

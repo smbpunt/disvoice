@@ -25,6 +25,7 @@ mod mirror;
 mod moderation;
 mod net;
 pub mod outbound;
+mod playback;
 mod profile;
 mod provisioning;
 mod random;

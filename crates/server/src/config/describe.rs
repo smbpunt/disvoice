@@ -36,6 +36,8 @@ pub(crate) fn describe(
         Change::SetServerPhoto { to, .. } => features::server_photo_text(*to).to_owned(),
         Change::SetLinkPreviews { to, .. } => features::link_previews_text(*to).to_owned(),
         Change::SetLinkPreviewDomains { from, to } => features::preview_domains_text(from, to),
+        Change::SetPlayback { to, .. } => features::playback_text(*to).to_owned(),
+        Change::SetCompanionKey { from, to } => features::companion_key_text(*from, *to),
         Change::SetNetwork(_) => NETWORK.to_owned(),
         Change::AddAdmin(key) => format!("ajoute l'admin {}", short_key(key)),
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),

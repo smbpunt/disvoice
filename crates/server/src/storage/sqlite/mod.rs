@@ -11,6 +11,7 @@ mod link_previews;
 mod moderation;
 mod pins;
 mod places;
+mod playback_settings;
 #[cfg(test)]
 mod prepared_tests;
 mod preview_settings;

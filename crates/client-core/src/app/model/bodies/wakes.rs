@@ -52,7 +52,7 @@ pub(crate) fn after_intent(intent: &Intent) -> Messages {
         Intent::Storage(_) | Intent::ServerPhoto(_) | Intent::Profile(_) => Redrawn,
         Intent::MemberCard(_) | Intent::LinkPreview(_) | Intent::Direct(_) => Redrawn,
         Intent::Desktop(_) | Intent::Notify(_) | Intent::Quit => Redrawn,
-        Intent::ToggleServerThemes | Intent::ServerTheme(_) => Redrawn,
+        Intent::ToggleServerThemes | Intent::ServerTheme(_) | Intent::Playback(_) => Redrawn,
     }
 }
 

@@ -30,6 +30,7 @@ use crate::files::transfer::system_downloads;
 use crate::identity::{Identity, IdentityError};
 use crate::known_servers::KnownServersError;
 use crate::media::ShareSupport;
+use crate::player::PlayerCommand;
 use crate::server_list::ServerList;
 use crate::server_list::ServerListError;
 use crate::servers::{ServerManager, VoiceIo};
@@ -65,7 +66,8 @@ pub(crate) async fn launch_full(
         transport,
         share,
     };
-    let engine = Engine::new(started, config, drivers, (publish, answers));
+    let (player, player_commands) = mpsc::unbounded_channel();
+    let engine = Engine::new(started, config, drivers, (publish, answers, player));
     let task = tokio::spawn(engine.run(Inbox::new(received, answered, visit_requests)));
     Ok(AppHandle {
         intents,
@@ -75,6 +77,7 @@ pub(crate) async fn launch_full(
         cameras,
         launcher_preview,
         own_videos,
+        player: Some(player_commands),
         visits,
         task,
         #[cfg(test)]
@@ -144,12 +147,20 @@ struct Drivers {
     share: ShareDriver,
 }
 
+/// Where the engine sends the screens, the answers to its requests and what
+/// the player of the videos must do.
+type Outlets = (
+    watch::Sender<Arc<AppView>>,
+    mpsc::UnboundedSender<Answer>,
+    mpsc::UnboundedSender<PlayerCommand>,
+);
+
 impl Engine {
     fn new(
         started: Started,
         config: AppConfig,
         drivers: Drivers,
-        (publish, answers): (watch::Sender<Arc<AppView>>, mpsc::UnboundedSender<Answer>),
+        (publish, answers, player): Outlets,
     ) -> Self {
         let Started {
             mut model,
@@ -186,6 +197,7 @@ impl Engine {
             quiet,
             awake,
             motion,
+            player,
         }
     }
 }

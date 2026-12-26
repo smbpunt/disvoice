@@ -56,6 +56,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             direct_keep: stored.direct_keep,
             server_photo: stored.server_photo,
             link_previews: stored.link_previews,
+            playback: stored.playback,
         },
         network: network.clone(),
         preview_domains: store.preview_settings()?.domains().clone(),

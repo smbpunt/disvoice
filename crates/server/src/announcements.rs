@@ -1,6 +1,7 @@
 //! Turn of the announcements of a setting that two changes in a row may tell
 //! at the same time: attenuation of the priority speaker (F438), limits of
-//! the videos (F474), theme of the server (F506).
+//! the videos (F474), theme of the server (F506), switches of the server
+//! (`server_features_changed`), status of the music and videos (F546).
 //!
 //! The writes are ordered by the database thread, the announcements by
 //! [`Announcements`]: each one reads the value again once its turn has come,

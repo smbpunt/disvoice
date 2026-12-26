@@ -58,15 +58,15 @@ impl AppModel {
     pub(super) fn follow_videos(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.follow_webcams(states);
         self.forget_ended_bubbles(states);
+        let mut commands = self.follow_playback(states);
         let Some(place) = self.share.place else {
-            return Vec::new();
+            return commands;
         };
         self.drop_ended_videos(place, states);
         let plan = video_plan::plan(&self.scene(states));
         let wanted: Vec<_> = plan.iter().map(|planned| planned.wanted).collect();
         self.share.views.show(&wanted);
         let (server, _) = place;
-        let mut commands = Vec::new();
         let views = self.share.views.wanted();
         if *views != self.share.follow.received {
             self.share.follow.received = views.clone();
@@ -91,7 +91,7 @@ impl AppModel {
 
     /// Is the screen to stay on (F489)?
     pub(crate) fn wants_screen_awake(&self, states: &dyn ServerStates) -> bool {
-        video_plan::share_in_sight(&video_plan::plan(&self.scene(states)))
+        self.video_plays() || video_plan::share_in_sight(&video_plan::plan(&self.scene(states)))
     }
 
     /// Is my own share drawn in the call view (F459)? Its images are prepared
@@ -121,7 +121,7 @@ impl AppModel {
             && self.launcher.is_none()
     }
 
-    fn scene(&self, states: &dyn ServerStates) -> Scene {
+    pub(super) fn scene(&self, states: &dyn ServerStates) -> Scene {
         // The settings are a page of their own; the other panels are laid over
         // the call view (F467).
         let settings = matches!(self.panel, Some(Panel::Settings(_)));

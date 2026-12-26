@@ -23,6 +23,7 @@ mod fields;
 mod kind;
 mod legacy;
 mod locate;
+mod playback;
 mod previews;
 mod video;
 
@@ -197,6 +198,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         direct_keep,
         server_photo: switch(root, word::SERVER_PHOTO)?,
         link_previews,
+        playback: playback::playback(root)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root

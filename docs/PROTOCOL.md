@@ -1191,7 +1191,7 @@ Fichier de configuration (F475), tous facultatifs, tenus à jour par les requêt
 
 Ce qu'un canal vocal joue : une musique, dont le serveur envoie le son, ou une vidéo YouTube, que chaque client affiche dans le lecteur officiel. Une file par canal, 50 éléments au plus, celui en cours compris. Le client lit les commandes (`!play`…) et envoie des demandes typées : le serveur n'interprète aucun texte de message.
 
-Les types et les formes de cette section sont définitifs. **Tant que la tâche indiquée n'est pas faite, la demande répond `invalid_state`**, et `features.playback` et `features.music` valent `disabled`.
+Les types et les formes de cette section sont définitifs. **Tant que la tâche indiquée n'est pas faite, la demande répond `invalid_state`**. `features.playback` suit l'interrupteur du serveur (T205) ; `features.music` vaut `disabled` jusqu'à T220.
 
 | Sens | Message | Champs | Rôle | Servi par |
 | --- | --- | --- | --- | --- |
@@ -1207,14 +1207,14 @@ Les types et les formes de cette section sont définitifs. **Tant que la tâche 
 | C → S | `fetch_playback` | `channel_id` | demande l'état et la file d'un canal où l'on est, ou de n'importe lequel pour un admin | T209 |
 | C → S | `set_channel_playback` | `channel_id`, `policy: PlaybackPolicy` | qui peut lancer dans ce canal vocal, admins (F541) | T205 |
 | C → S | `set_playback_enabled` | `state: FeatureState` | active ou coupe la musique et les vidéos pour tout le serveur, admins (F542) | T205 |
-| C → S | `get_playback_status` | | demande `playback_status`, admins (F546) | T211, T220 |
+| C → S | `get_playback_status` | | demande `playback_status`, admins (F546) ; il arrive après l'`ack` | T205 |
 | S → C | `playback_changed` | `channel_id`, `current: <CurrentPlayback> \| null` | à ceux qui voient le canal vocal ; à celui qui y arrive ; en réponse à `fetch_playback`. `null` : plus rien ne joue | T209 |
 | S → C | `playback_queue_changed` | `channel_id`, `volume`, `entries: [<PlaybackEntry>…]` | aux présents et aux admins (F543) ; à celui qui arrive ; en réponse à `fetch_playback`. `entries` : ce qui attend, dans l'ordre, sans l'élément en cours | T209 |
 | S → C | `playback_stopped` | `channel_id`, `reason: PlaybackStopReason`, `removed: PlaybackCount` | aux présents, une fois : des éléments sont partis sans que personne ne le demande (F549) | T222 |
 | S → C | `playback_queued` | `request_id`, `position: QueuePlace`, `added: PlaybackCount`, `requested` | au demandeur : lancement réussi, sa place, et combien d'éléments ajoutés sur combien (« 25 ajoutés sur 80 », F519) | T211 |
 | S → C | `playback_failed` | `request_id`, `reason: PlaybackFailure` | au demandeur : lancement ou recherche en échec (F520) | T211 |
 | S → C | `playback_search_results` | `request_id`, `results: [<PlaybackResult>…]` | au demandeur : 5 résultats au plus, le meilleur d'abord ; vide : rien trouvé | T220 |
-| S → C | `playback_status` | `state: FeatureState`, `companion: CompanionState` | aux admins : réponse à `get_playback_status`, puis à chaque changement (F546) | T211, T220 |
+| S → C | `playback_status` | `state: FeatureState`, `companion: CompanionState` | aux admins : réponse à `get_playback_status`, puis à chaque changement (F546), par un client ou par le fichier. Jusqu'à T220, `companion` vaut `not_configured` sans clé déclarée, `absent` avec | T205, T220 |
 
 ```json
 {"request_id": 50, "type": "start_playback", "text_channel_id": 3, "media": "video", "target": {"kind": "video", "video_id": "dQw4w9WgXcQ"}}
@@ -1236,7 +1236,18 @@ Les types et les formes de cette section sont définitifs. **Tant que la tâche 
 - **Note de lecture** (F539, F540) : quand un élément joue vraiment, ou est refusé, un message `"kind": "playback"` part dans le canal texte, au nom du demandeur. Il se cite, s'épingle, se supprime et se trouve par son titre comme un autre message ; il ne se modifie pas, ne compte pas comme non lu, ne mentionne personne et n'a pas d'aperçu de lien. Il ne nomme jamais le canal vocal. Servi par T207.
 - **Tailles** : une file pleine, titres et pseudos les plus longs compris, tient dans une trame de 64 Kio.
 
-Fichier de configuration : le droit par canal et la section `[playback]` arrivent avec T205.
+- **Réglages** (F541, F542) : `set_channel_playback` suit les règles de `set_channel_webcam` (`forbidden` pour un membre, puis `not_found`, puis `invalid_state` sur un canal texte) et diffuse `layout_changed` ; `set_playback_enabled` diffuse `server_features_changed` à tous et `playback_status` aux admins. L'interrupteur déjà dans l'état demandé répond `ack` sans rien diffuser. Fonction coupée, les droits des canaux sont gardés.
+- **Droit de lancer** : fonction coupée, `invalid_state` ; droit du canal refusé, `forbidden`, admins compris pour `"nobody"`. Servi avec `start_playback` (T211).
+
+Fichier de configuration (F541, F542, F545), tous facultatifs, appliqués à chaud ; une valeur refusée l'est avec sa ligne :
+
+| Champ | Place | Valeurs | Défaut |
+| --- | --- | --- | --- |
+| `playback` | canal vocal (refusé sur un canal texte) | `"everyone"`, `"admins"`, `"nobody"` (admins compris) | `"everyone"` |
+| `enabled` | `[playback]` | `true`, `false` | `true` |
+| `companion_key` | `[playback]` | clé publique Ed25519 du programme de musique, 64 caractères hexadécimaux | absente : aucun programme n'est accepté |
+
+Les deux premiers sont tenus à jour par les requêtes ; `companion_key` ne se change que par le fichier ou `apply_config`.
 
 ## Programme de musique (F545 à F551)
 
@@ -1333,7 +1344,8 @@ Règles :
 - **Parties du profil** (F312) : section `[profile]`, champs `photos`, `links`, `taglines` (booléens, `true` si absents ; toujours écrits dans un fichier rendu). Un changement est un seul `ConfigChange` `modify`, jamais un `delete` ; `config_version` reste à 2.
 - **Messages privés et photo du serveur** (F367) : section `[direct_messages]`, champs `enabled`, `groups` (booléens, `true` si absents) et `keep` (`"forever"` si absent, ou `7`, `30`, `90`, `365`, comme `keep_messages` d'un canal) ; champ `server_photo` (booléen, `true` si absent) à côté de `name`. Toujours écrits dans un fichier rendu ; `config_version` reste à 2. Un changement de `enabled`, `groups` ou `server_photo` est un `ConfigChange` `modify`, jamais un `delete`. Un `keep` raccourci qui retirerait tout de suite des messages est un `delete` (`deletions_not_allowed` sans `allow`), comme la rétention d'un canal. Aucune conversation n'apparaît dans le fichier.
 - **Aperçus de liens** (F398 à F400) : section `[link_previews]`, champs `enabled` (booléen, `true` si absent), `allowed_domains` et `blocked_domains` (listes de chaînes, vides si absentes, 100 domaines au plus chacune, sans doublon). Un domaine s'écrit sans schéma, chemin ni port, en deux parties au moins ; il est gardé en minuscules ASCII, sans point final, un nom accentué converti en `xn--` (`"Bücher.Example."` devient `"xn--bcher-kva.example"`) ; une entrée qui n'est pas un domaine (adresse IP, `localhost`, `*.example.com`, URL) rend le fichier invalide. Toujours écrite dans un fichier rendu, avec le commentaire qui dit que le serveur contacte les sites cités, messages privés compris, et que ces sites voient l'adresse du serveur, jamais celle des membres (F400). Un changement d'`enabled` ou d'une liste est un `ConfigChange` `modify`, jamais un `delete` ; il s'applique à chaud.
-- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `video_limits_changed`, `profile_features_changed`, `server_features_changed`, `server_photo_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+- **Musique et vidéos** (F541, F542, F545) : `playback` d'un canal vocal et section `[playback]`, champs `enabled` et `companion_key` (« Musique et vidéos »). `enabled` est toujours écrit dans un fichier rendu, `companion_key` seulement quand une clé est déclarée. Un changement est un `ConfigChange` `modify`, jamais un `delete`.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `video_limits_changed`, `profile_features_changed`, `server_features_changed`, `playback_status` (admins), `server_photo_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
 
 ## Erreurs
 
@@ -1397,13 +1409,13 @@ Version 9 : `forbidden` vaut aussi pour gérer un groupe sans en être le gestio
 
 Version 13 : `forbidden` vaut aussi pour `set_server_theme`, `remove_server_theme` et la cible `theme_background` par un membre ; `not_found`, pour `remove_server_theme` sans thème.
 
-Version 14 : aucun code de plus. Les demandes de « Musique et vidéos » répondent `invalid_state` jusqu'à leur tâche ; l'échec d'un lancement n'est pas une erreur mais un `playback_failed`.
+Version 14 : aucun code de plus. `forbidden` vaut aussi pour `set_channel_playback`, `set_playback_enabled` et `get_playback_status` par un membre ; `invalid_state`, pour `set_channel_playback` sur un canal texte. Les autres demandes de « Musique et vidéos » répondent `invalid_state` jusqu'à leur tâche ; l'échec d'un lancement n'est pas une erreur mais un `playback_failed`.
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-La version 14 (V1.14) a ses types et ses messages ; aucune de ses demandes n'est encore servie (« Musique et vidéos », colonne « Servi par »).
+La version 14 (V1.14) a ses types et ses messages ; seuls le droit de lancer de chaque canal, l'interrupteur et `playback_status` sont servis (T205, requêtes et fichier, migration `0026`) ; le reste suit la colonne « Servi par » de « Musique et vidéos ».
 
 La version 13 (V1.13) est servie en entier : thème du serveur et image de fond (« Thème du serveur »).
 
@@ -1474,6 +1486,7 @@ Historique des versions :
 - **V1.13, T197** : version 13 ; tous les types et messages de « Thème du serveur » sont dans `crates/protocol` : `ThemeId`, `ThemeValues`, `ServerTheme`, la cible `theme_background`, `ServerSnapshot.theme`, `server_theme_bytes` de `storage`, `set_server_theme`, `remove_server_theme`, `fetch_server_theme`, `server_theme`, `server_theme_changed`, `invalid_theme` et `background_too_large`. Le serveur répond `invalid_state` aux trois requêtes et à un `begin_upload` de cette cible, sans rien écrire ni annoncer. Pas de migration.
 - **V1.13, T198** : le thème du serveur est servi : `set_server_theme`, `remove_server_theme`, `fetch_server_theme`, `server_theme_changed`, l'envoi `theme_background`, `GET /themes/<ThemeId>`, `theme` de l'état du serveur et `server_theme_bytes`. Migration `0025`.
 - **V1.14, T204** : version 14 ; tous les types et messages de « Musique et vidéos » et de « Programme de musique » sont dans `crates/protocol`. `ChatMessage` et `Reply` portent `kind` (texte ou note de lecture), `voice_track` porte `source`, `ChannelKind` `playback`, `ServerSnapshot` `playbacks`, `ServerFeatures` `playback` et `music`. Le serveur répond `invalid_state` à toutes les demandes nouvelles, quel que soit le rôle, annonce le droit `everyone` partout, `playbacks` vide, `playback` et `music` à `disabled`, et n'a pas encore `/music`. Les clients n'affichent rien de neuf : une note se lit par son titre. Pas de migration.
+- **V1.14, T205** : le serveur sert `set_channel_playback`, `set_playback_enabled` et `get_playback_status` (admins) ; `ChannelKind` porte le `playback` enregistré, `features.playback` suit l'interrupteur, `playback_status` part aux admins à chaque changement (`not_configured` ou `absent`). Configuration : `playback` par canal vocal, section `[playback]` (`enabled`, `companion_key`). `server_features_changed` est relu dans le tour des annonces : deux interrupteurs changés en même temps ne laissent plus les clients sur l'état le plus ancien. Migration `0026` (`channels.playback`, `settings.playback_enabled`, `settings.companion_key`, table `playback_notes`, pas encore lue ni écrite).
 
 Limites connues de la V1 :
 

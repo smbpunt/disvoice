@@ -213,8 +213,7 @@ pub(crate) async fn dispatch(
         ClientMessage::Theme(request) => {
             server_theme::handle(context, caller, request_id, request).await
         }
-        // Read and bounded, not served yet (T205 to T222).
-        ClientMessage::Playback(_) => Err(ErrorCode::InvalidState),
+        ClientMessage::Playback(request) => crate::playback::handle(context, caller, request).await,
     }
 }
 

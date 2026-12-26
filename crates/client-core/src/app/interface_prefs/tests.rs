@@ -125,6 +125,32 @@ fn the_themes_of_the_servers_are_followed_unless_saved_ignored() {
     }
 }
 
+/// F531: a file that says nothing, or with an unreadable value, is no
+/// agreement to contact YouTube; given, it is kept from one launch to the
+/// next.
+#[test]
+fn youtube_is_never_agreed_to_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    std::fs::write(&path, r#"{"theme":"neon"}"#).unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.youtube, YoutubeAgreement::NotGiven);
+    let given = InterfacePrefs {
+        youtube: YoutubeAgreement::Given,
+        ..read
+    };
+    given.save(dir.path()).unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.youtube, YoutubeAgreement::Given);
+    for value in [r#""yes""#, "true", "null", "{}"] {
+        let file = format!(r#"{{"theme":"neon","youtube":{value}}}"#);
+        std::fs::write(&path, file).unwrap();
+        let read = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(read.youtube, YoutubeAgreement::NotGiven, "{value}");
+        assert_eq!(read.theme, ThemeChoice::Neon, "{value}");
+    }
+}
+
 /// F161, F186: the choices are kept from one launch to the next.
 #[test]
 fn choices_survive_a_restart() {
@@ -155,6 +181,7 @@ fn choices_survive_a_restart() {
             webcam: WebcamDefinition::MAX,
         },
         storage_alerts: AlertClosings::new(),
+        youtube: YoutubeAgreement::Given,
     };
     chosen.save(dir.path()).unwrap();
     assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);

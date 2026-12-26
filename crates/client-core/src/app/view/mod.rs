@@ -49,6 +49,7 @@ mod own_share;
 mod panel_types;
 mod panels;
 mod pins;
+mod playback;
 mod presence;
 mod preview_settings;
 mod priority_settings;
@@ -138,6 +139,7 @@ pub use panel_types::{
     SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
+pub use playback::PlayerStatus;
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 pub use reactions::{
@@ -251,6 +253,7 @@ impl AppModel {
             share,
             launcher,
             webcam: webcam::view(self),
+            player: playback::status(self, states),
             lang: self.lang(),
             theme: self.theme(),
             backdrop: backdrop::view(self),

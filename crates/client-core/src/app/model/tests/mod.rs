@@ -80,6 +80,7 @@ mod pictures_follow;
 mod pin_events;
 mod pin_requests;
 mod pins;
+mod playback;
 mod popups;
 mod presence;
 mod priority;

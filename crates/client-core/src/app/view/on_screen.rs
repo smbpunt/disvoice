@@ -33,14 +33,14 @@ impl AppView {
     }
 
     /// Does what the system shows of the windows matter (F465, F467)? Only
-    /// with a video that is watched, or one of mine in the call view, even
-    /// covered.
+    /// with a video that is watched, the YouTube player included (F533), or one
+    /// of mine in the call view, even covered.
     pub fn follows_windows(&self) -> bool {
         let own = |tile: &TileView| tile.viewer.feed == ViewerFeed::Own;
         let mine = self.mosaic().is_some_and(|mosaic| mosaic.mine.is_some());
         let call = self.call_view();
         let filmed = call.is_some_and(|call| call.webcams.pictures().any(own));
-        mine || filmed || !self.share.viewers.is_empty()
+        mine || filmed || self.player.is_some() || !self.share.viewers.is_empty()
     }
 
     /// The tiles to paint: none under what covers the main window, the
@@ -58,7 +58,9 @@ impl AppView {
 
     /// Something is painted over the main window: blocking window,
     /// panel, launcher or image viewer. The images are then removed
-    /// from the call view (F185, F467).
+    /// from the call view (F185, F467). The YouTube player, laid in front of
+    /// everything, also leaves under any menu that can reach it: the model
+    /// decides (`Overlay`), and [`AppView::player`] says so (F533).
     pub fn covered(&self) -> bool {
         covers(self.modal.as_ref(), self.launcher.as_ref()) || self.image_viewer().is_some()
     }

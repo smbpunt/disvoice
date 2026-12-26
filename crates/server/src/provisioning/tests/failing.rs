@@ -14,6 +14,7 @@ use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::link_preview::domains::DomainLists;
 use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{BanRecord, BanWriter};
+use crate::playback::settings::{CompanionKey, PlaybackSettingsWriter};
 use crate::provisioning::{apply, plan_text, read_state};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::memory::MemoryStore;
@@ -191,6 +192,21 @@ impl<S: PreviewSettingsWriter> PreviewSettingsWriter for Failing<'_, S> {
     fn set_preview_domains(&mut self, domains: &DomainLists) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.set_preview_domains(domains)
+    }
+}
+
+impl<S: PlaybackSettingsWriter> PlaybackSettingsWriter for Failing<'_, S> {
+    fn set_playback_state(
+        &mut self,
+        state: disvoice_protocol::FeatureState,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_playback_state(state)
+    }
+
+    fn set_companion_key(&mut self, key: Option<CompanionKey>) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_companion_key(key)
     }
 }
 

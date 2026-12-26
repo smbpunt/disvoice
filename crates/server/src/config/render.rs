@@ -17,9 +17,11 @@ pub(crate) use blocks::{
 mod blocks;
 pub(crate) mod comments;
 mod kind;
+mod playback;
 mod previews;
 mod video;
 
+pub(crate) use playback::{apply_companion_key, apply_playback, playback_table};
 pub(crate) use previews::{apply_preview_domains, apply_previews, previews_table};
 pub(crate) use video::change_video_limits;
 
@@ -52,6 +54,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     root.insert(word::DIRECT_MESSAGES, Item::Table(direct));
     let previews = previews_table(settings.link_previews, document.preview_domains(), style);
     root.insert(word::LINK_PREVIEWS, Item::Table(previews));
+    let playback = playback_table(settings.playback, style);
+    root.insert(word::PLAYBACK, Item::Table(playback));
     let bans = document.bans().iter().map(|ban| ban_table(ban, style));
     insert_tables(root, word::BANS, bans);
     let channels = document.channels().iter();

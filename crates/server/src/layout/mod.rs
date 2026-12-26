@@ -6,7 +6,9 @@ mod plan;
 mod request;
 mod store;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy, Retention, SharePolicy};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, ErrorCode, FilePolicy, PlaybackPolicy, Retention, SharePolicy,
+};
 
 use plan::{LayoutEdit, LayoutError};
 pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
@@ -55,6 +57,21 @@ pub(crate) async fn set_webcam(
     webcam: SharePolicy,
 ) -> Result<(), ErrorCode> {
     let edit = LayoutEdit::SetChannelWebcam { channel_id, webcam };
+    self::edit(context, caller, edit).await
+}
+
+/// `set_channel_playback` (F541): admin only, apart from the rights to share
+/// and to send a webcam.
+pub(crate) async fn set_playback(
+    context: &Context,
+    caller: Caller,
+    channel_id: ChannelId,
+    playback: PlaybackPolicy,
+) -> Result<(), ErrorCode> {
+    let edit = LayoutEdit::SetChannelPlayback {
+        channel_id,
+        playback,
+    };
     self::edit(context, caller, edit).await
 }
 
