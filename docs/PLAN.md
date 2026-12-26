@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T221, son et cache du programme (`v1.14/t221`) ; T225, `!play`, résultats et états du client (`v1.14/t225`). Ensuite T223. La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; T218, T222, T224, T226 et T227 attendent T203.1.
+- **En cours** : T225, `!play`, résultats et états du client (`v1.14/t225`) ; T223, mises à jour de `yt-dlp` (`v1.14/t223`). La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; T218, T222, T224, T226 et T227 attendent T203.1.
 
 ### Avant la V1.14
 
@@ -281,9 +281,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Seconde livraison : la musique**
 
 - [ ] **T218** — Prototype : musique dans le relais (après T203). Tableau ci-dessus.
-- [ ] **T221** — Programme de musique : son et cache (sensible, après T219).
-  - Téléchargement au fil de l'eau, WebM, trames vérifiées, lecture par blocs, morceau suivant préparé, cache borné.
-  - Exigences : F544, F551. Tests avec des WebM fabriqués : tronqué, hostile, saut avant et arrière, disque plein, nettoyage au démarrage.
 - [ ] **T222** — Serveur : musique dans le vocal (sensible, après T218 et T220).
   - `voice/music.rs`, `TrackSource`, pistes, cadence, vérification des trames, attente et reprise, file commune avec les vidéos.
   - Exigences : F544, F547 à F549. Tests : horloge injectée ; trame trop grosse, trop longue ou non demandée ; coupure de 5 s, 30 s et 90 s avec dix morceaux en file ; musique puis vidéo ; auditeurs du canal seulement ; charge de F548.
