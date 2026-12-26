@@ -36,6 +36,9 @@ pub const SITE_ADDRESS: &str = "93.184.216.34";
 /// Longest wait for a preview that must come.
 const PREVIEW_WAIT: Duration = Duration::from_secs(20);
 
+/// A decode that never ends, however loaded the machine.
+pub const STUCK: Duration = Duration::from_secs(120);
+
 /// A server of previews: its fake world, its clock, its data folder and
 /// its admin.
 pub struct Previews {
@@ -265,6 +268,35 @@ pub async fn preview_of(session: &mut Session, id: MessageId) -> LinkPreview {
         unreachable!()
     };
     preview
+}
+
+/// The preview of message `id`, a picture that takes long to decode on a
+/// loaded machine: the delay only runs once the server has no picture left to
+/// decode (its downloaded file is erased at the end, F413).
+pub async fn picture_preview_of(
+    previews: &Previews,
+    session: &mut Session,
+    id: MessageId,
+) -> LinkPreview {
+    let started = tokio::time::Instant::now();
+    let mut working = started;
+    loop {
+        let wait = tokio::time::timeout(Duration::from_millis(500), session.next());
+        if let Ok(ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewAdded {
+            message_id,
+            preview,
+            ..
+        })) = wait.await
+            && message_id == id
+        {
+            return preview;
+        }
+        if temporary_files(previews.data.path()) > 0 {
+            working = tokio::time::Instant::now();
+        }
+        assert!(working.elapsed() < PREVIEW_WAIT, "preview expected");
+        assert!(started.elapsed() < STUCK, "decode without end");
+    }
 }
 
 /// What `session` receives in `during`.

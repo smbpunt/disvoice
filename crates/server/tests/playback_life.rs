@@ -9,6 +9,7 @@ mod note_common;
 mod play_common;
 mod preview_common;
 mod raw_common;
+mod youtube_common;
 
 use disvoice_protocol::{
     ErrorCode, MessageContent, PlaybackAction, PlaybackEvent, PlaybackOutcome, PlaybackRequest,
@@ -28,9 +29,9 @@ const PAUSED: PlaybackState = PlaybackState::Paused;
 async fn an_unwatched_video_waits_and_nothing_is_skipped() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
-    let alice = bench.seated("alice", salon).await;
-    assert_eq!(bench.launch(&alice, "un").await, Ok(0));
-    assert_eq!(bench.launch(&alice, "deux").await, Ok(1));
+    let mut alice = bench.seated("alice", salon).await;
+    assert_eq!(bench.launch(&mut alice, "un").await, Ok(0));
+    assert_eq!(bench.launch(&mut alice, "deux").await, Ok(1));
     let before = bench.state(salon).await;
     assert_eq!(before.at(), (WAITING, 0));
     bench.advance(3600).await;
@@ -78,7 +79,7 @@ async fn a_wrong_length_is_corrected_and_the_end_passes_on() {
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
     let entry = bench.play(&mut alice, salon, ("un", 15)).await;
-    assert_eq!(bench.launch(&alice, "deux").await, Ok(1));
+    assert_eq!(bench.launch(&mut alice, "deux").await, Ok(1));
     bench.advance(10).await;
     plays(&mut alice, entry, 200, 1).await.unwrap();
     bench.advance(189).await;
@@ -113,7 +114,7 @@ async fn an_endless_loading_neither_advances_nor_skips() {
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
     let mut bob = bench.seated("bob", salon).await;
-    bench.launch(&alice, "un").await.unwrap();
+    bench.launch(&mut alice, "un").await.unwrap();
     let entry = bench.state(salon).await.id();
     watch(&mut alice, entry).await.unwrap();
     bench.advance(3 * 3600).await;
@@ -133,7 +134,7 @@ async fn an_empty_channel_waits_for_a_return() {
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
     let entry = bench.play(&mut alice, salon, ("un", 600)).await;
-    bench.launch(&alice, "deux").await.unwrap();
+    bench.launch(&mut alice, "deux").await.unwrap();
     let request = PlaybackRequest::SetPlaybackVolume {
         channel_id: salon,
         volume: PlaybackVolume::new(35).unwrap(),
@@ -171,7 +172,7 @@ async fn an_empty_channel_waits_for_a_return() {
         (None, vec![], 100)
     );
     join(&mut alice, salon).await.unwrap();
-    assert_eq!(bench.launch(&alice, "trois").await, Ok(0));
+    assert_eq!(bench.launch(&mut alice, "trois").await, Ok(0));
     bench.server.shutdown().await;
 }
 
@@ -204,8 +205,8 @@ async fn the_note_leaves_when_the_entry_really_plays() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
-    bench.launch(&alice, "jamais vue").await.unwrap();
-    bench.launch(&alice, "vue").await.unwrap();
+    bench.launch(&mut alice, "jamais vue").await.unwrap();
+    bench.launch(&mut alice, "vue").await.unwrap();
     let first = bench.state(salon).await.id();
     watch(&mut alice, first).await.unwrap();
     control(&mut alice, first, PlaybackAction::Skip)

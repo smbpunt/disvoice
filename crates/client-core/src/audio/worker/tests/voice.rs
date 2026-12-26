@@ -183,6 +183,21 @@ fn devices_are_switched_while_running() {
     rig.tick(&[]);
 }
 
+/// F20: after each step, the speaker has its next call ready and 10 ms more:
+/// a step that comes a little late leaves no hole in what is played. The real
+/// thread steps several times within these 10 ms.
+#[test]
+fn the_speaker_finds_its_next_call_and_a_margin_ready() {
+    let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+    for call in 0..50 {
+        rig.tick(&[0.0; 480]);
+        assert_eq!(rig.worker.step(), Flow::Continue);
+        let ready = rig.worker.output.link.queued();
+        assert!(ready >= 960, "{ready} samples ready after call {call}");
+    }
+    assert!(POLL * 4 <= TICK, "{POLL:?} between two steps");
+}
+
 /// F20, F22: a speaker callback so late that it asks for more than its buffer
 /// holds does not stop the processing thread: the voice still goes out, and
 /// sounds are still played. In a thread of its own: a step that never ends

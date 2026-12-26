@@ -1,7 +1,9 @@
 //! YouTube links (F385, F410): the four hosts recognized, the oEmbed
 //! request to a fixed address written here, and the reading of its JSON
-//! answer. No address read in a page is ever asked for an oEmbed.
+//! answer. No address read in a page is ever asked for an oEmbed. The
+//! launch of a video (F515) asks the same oEmbed, from an identifier.
 
+use disvoice_protocol::{PreviewTitle, VideoId};
 use serde_json::Value;
 use url::form_urlencoded::byte_serialize;
 use url::{Host, Url};
@@ -17,6 +19,9 @@ const HOSTS: [&str; 4] = [
     "m.youtube.com",
     "youtu.be",
 ];
+
+/// Host of the oEmbed, the only one a launch contacts (F381).
+pub(crate) const OEMBED_HOST: &str = "www.youtube.com";
 
 /// The fixed oEmbed address; the link is its only free parameter.
 const OEMBED: &str = "https://www.youtube.com/oembed?format=json&url=";
@@ -39,8 +44,25 @@ pub(crate) fn oembed_request(link: &Link) -> Option<Url> {
     if !is_youtube(link) {
         return None;
     }
-    let encoded: String = byte_serialize(link.address().as_str().as_bytes()).collect();
+    oembed_of(link.address().as_str())
+}
+
+/// The oEmbed request of a video known by its identifier: every byte of it is
+/// written here but the 11 characters that [`VideoId`] checked.
+pub(crate) fn video_request(video: &VideoId) -> Option<Url> {
+    oembed_of(&format!("https://{OEMBED_HOST}/watch?v={}", video.as_str()))
+}
+
+fn oembed_of(address: &str) -> Option<Url> {
+    let encoded: String = byte_serialize(address.as_bytes()).collect();
     Url::parse(&format!("{OEMBED}{encoded}")).ok()
+}
+
+/// The title in the body of an oEmbed answer, cleaned and bounded (F416);
+/// `None` if the body is unreadable or has none.
+pub(crate) fn title(body: &[u8]) -> Option<PreviewTitle> {
+    let answer: Value = serde_json::from_slice(body).ok()?;
+    answer.get("title").and_then(Value::as_str).and_then(clean)
 }
 
 /// Reads the oEmbed answer: title (required), channel name and thumbnail.

@@ -1,4 +1,5 @@
-//! Requests of a session on what a voice channel plays (F522 to F526, F534):
+//! Requests of a session on what a voice channel plays (F522 to F526, F534,
+//! F536):
 //! read here, checked and run by the task.
 
 use disvoice_protocol::{
@@ -6,6 +7,7 @@ use disvoice_protocol::{
 };
 
 use super::handle::{Asker, Order, Played};
+use super::reports::Finding;
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::voice::requests::{current_role, read_layout, voice_channel};
@@ -81,22 +83,31 @@ pub(super) async fn unwatch(
     run(context, caller, Order::Unwatch { entry_id }).await
 }
 
-/// `report_playback` (F534). A refused video and a live stream (F536) are not
-/// served yet (T211).
+/// `report_playback` (F534, F536).
 pub(super) async fn report(
     context: &Context,
     caller: Caller,
     entry_id: PlaybackEntryId,
     report: PlaybackReport,
 ) -> Result<(), ErrorCode> {
-    let played = match report {
+    let order = match report {
         PlaybackReport::Playing {
             duration_ms: length,
             position_ms: position,
-        } => Played { length, position },
-        PlaybackReport::Blocked | PlaybackReport::Live => return Err(ErrorCode::InvalidState),
+        } => Order::Plays {
+            entry_id,
+            played: Played { length, position },
+        },
+        PlaybackReport::Blocked => Order::Refuses {
+            entry_id,
+            finding: Finding::Blocked,
+        },
+        PlaybackReport::Live => Order::Refuses {
+            entry_id,
+            finding: Finding::Live,
+        },
     };
-    run(context, caller, Order::Plays { entry_id, played }).await
+    run(context, caller, order).await
 }
 
 /// Runs a request about a channel. An admin, who reaches those where they are

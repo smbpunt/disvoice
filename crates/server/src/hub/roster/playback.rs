@@ -1,8 +1,12 @@
-//! Who receives the queue of a voice channel (F543).
+//! Who receives the queue of a voice channel (F543), and the late answer to
+//! a launch.
+
+use disvoice_protocol::ServerMessage;
 
 use super::super::playback::QueueBroadcast;
 use super::super::scope::Scope;
 use super::{Roster, deliver};
+use crate::rights::SessionKey;
 use crate::rights::playback::sees_queue;
 
 impl Roster {
@@ -23,11 +27,22 @@ impl Roster {
             .then(|| message.clone())
         });
     }
+
+    /// Sends `message` to this very session; to nobody if it is over, a newer
+    /// one of the same user included.
+    pub(crate) fn answer(&mut self, session: SessionKey, message: ServerMessage) {
+        let current = self.entries.get(&session.user);
+        if current.is_some_and(|entry| entry.serial == session.serial) {
+            self.send_to(session.user, message);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelId, PlaybackEvent, Role, ServerMessage};
+    use disvoice_protocol::{
+        ChannelId, PlaybackEvent, PlaybackFailure, RequestId, Role, ServerMessage,
+    };
     use tokio::sync::mpsc;
 
     use super::super::tests::{drain, limit, roster, session, user};
@@ -61,6 +76,31 @@ mod tests {
                 .map(|inbox| drain(inbox).contains(&message))
                 .collect();
             assert_eq!(told, reached, "{channel:?}");
+        }
+    }
+
+    /// A late answer never reaches the next session of the same person, which
+    /// numbers its requests anew.
+    #[test]
+    fn an_answer_reaches_the_session_that_asked_only() {
+        let mut roster = roster();
+        let mut join = || {
+            let (outbox, inbox) = mpsc::channel(8);
+            let joined = roster.join(session(1, Role::Member, 0), outbox, limit(5));
+            (joined.unwrap().serial, inbox)
+        };
+        let ((first, _), (second, mut inbox)) = (join(), join());
+        let message = ServerMessage::Playback(PlaybackEvent::PlaybackFailed {
+            request_id: RequestId(1),
+            reason: PlaybackFailure::RateLimited,
+        });
+        for (serial, reached) in [(first, false), (second, true)] {
+            let session = SessionKey {
+                user: user(1).user_id,
+                serial,
+            };
+            roster.answer(session, message.clone());
+            assert_eq!(drain(&mut inbox).contains(&message), reached);
         }
     }
 }

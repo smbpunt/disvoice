@@ -63,7 +63,8 @@ pub struct ServerOptions {
     /// Period of the sweeps of `<data>/gifs/`, the first one at startup
     /// (F274); zero: only the startup sweep.
     pub gif_drop_interval: Duration,
-    /// Resolver, connector and authorities of the link previews (F403, F426).
+    /// Resolver, connector and authorities of the link previews (F403, F426)
+    /// and of the launch of a video (F515).
     pub outbound: Outbound,
 }
 

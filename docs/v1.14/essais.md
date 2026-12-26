@@ -36,3 +36,9 @@ Dans le vrai client, une fois T213 faite.
 - **T208.5** — Redimensionner et changer d'écran pendant la lecture : la vidéo reste à sa place.
 - **T208.6** — Couper le réseau, puis « Regarder » : panne chez soi seulement, en 30 s au plus.
 - **T208.7** — À la première publicité : elle s'affiche normalement ; chercher `refused` dans le journal (niveau debug).
+
+## Lancement par un lien (T211)
+
+- **T211.1** — En vocal, lancer une vidéo publique : son vrai titre, place 0, puis la note quand elle joue.
+- **T211.2** — Une vidéo privée, puis une interdite hors de YouTube : « introuvable », puis « illisible hors de YouTube ».
+- **T211.3** — À deux, une vidéo bloquée chez un seul, ni demandeur ni admin : elle continue pour l'autre, même s'il ouvre ses réglages un moment.

@@ -21,7 +21,8 @@ use disvoice_protocol::{
 };
 use files_common::{Session, get, stored_files};
 use preview_common::{
-    Previews, eventually, no_preview, page_with_image, picture, picture_ids, png, preview_of,
+    Previews, eventually, no_preview, page_with_image, picture, picture_ids, picture_preview_of,
+    png, preview_of,
 };
 use retention_common::apply_keep;
 use storage_common::{DAY, apply, fetch, set_retention};
@@ -36,7 +37,10 @@ fn site(previews: &Previews) {
         Route::page("text/html", page_with_image("Article", "/image.png")),
     );
     site.route("/image.png", Route::page("image/png", png()));
-    let large = picture(3000, 2000, image::ImageFormat::Jpeg);
+    // Above both bounds of a displayed picture: 1,600 pixels a side, and 1 MiB
+    // once reduced. No larger: without optimization, each million pixels takes
+    // seconds on a loaded machine.
+    let large = picture(1700, 700, image::ImageFormat::Jpeg);
     site.route("/photo", Route::page("image/jpeg", large));
 }
 
@@ -61,7 +65,7 @@ async fn pictures_are_bounded_and_counted_on_their_line() {
         .send(general, Some("http://news.example/photo"), &[])
         .await
         .unwrap();
-    let preview = preview_of(&mut admin, sent.id).await;
+    let preview = picture_preview_of(&previews, &mut admin, sent.id).await;
     assert!(matches!(preview.content(), PreviewContent::Image { .. }));
     let server = previews.server.local_addr();
     let mut sizes = Vec::new();

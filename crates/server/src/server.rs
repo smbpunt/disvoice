@@ -1,6 +1,5 @@
 //! Server startup and shutdown.
 
-mod doors;
 mod environment;
 mod error;
 mod options;
@@ -8,14 +7,14 @@ mod tasks;
 
 use std::net::SocketAddr;
 use std::path::Path;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use disvoice_protocol::AdminToken;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::announce::{self, Announced, SystemResolver};
+use crate::announce::{self, Announced, OwnAddresses, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::bootstrap::{BootstrapStore, seed};
@@ -29,7 +28,7 @@ use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
-use crate::playback::{self, PlaybackHandle};
+use crate::playback::{self, Launches, PlaybackHandle, Youtube};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
@@ -56,7 +55,6 @@ pub struct RunningServer {
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
     previews: JoinHandle<()>,
-    context: Weak<Context>,
 }
 
 impl RunningServer {
@@ -288,12 +286,14 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let fingerprint = prepared.tls.fingerprint();
     let (tcp, local_addr) = bind_websocket(&network, &fingerprint).await?;
     let (udp, announced) = bind_audio(&network).await?;
-    let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
+    let own = OwnAddresses::new(announced.clone(), [network.bind_address, local_addr.ip()]);
+    let youtube = Youtube::new(options.outbound.clone(), own.clone());
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
     let (playback, playback_inbox) = PlaybackHandle::channel();
     let (hub, voice, voice_task) =
         spawn_voice(&prepared.database, udp, announced, playback.clone()).await?;
     let (previews, demands) = Previews::channel();
+    let (launches, videos) = Launches::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
@@ -302,6 +302,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         hub,
         voice,
         playback,
+        launches,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         announcements: crate::announcements::Announcements::default(),
@@ -320,10 +321,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         previews,
     });
     playback::spawn(&context, playback_inbox, options.playback_timer);
+    playback::spawn_launches(&context, videos, youtube);
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let database = context.database.clone();
-    let kept = Arc::downgrade(&context);
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
@@ -337,6 +338,5 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         mirror,
         gif_drop,
         previews,
-        context: kept,
     })
 }

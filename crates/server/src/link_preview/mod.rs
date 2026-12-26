@@ -31,7 +31,7 @@ pub(crate) mod stored;
 #[cfg(test)]
 mod test_random;
 mod text;
-mod youtube;
+pub(crate) mod youtube;
 
 pub(crate) use admin::publish as publish_settings;
 pub(crate) use link::first_link_of;

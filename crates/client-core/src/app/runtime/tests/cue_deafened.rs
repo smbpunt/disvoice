@@ -10,7 +10,8 @@ use disvoice_protocol::Bitrate;
 use tokio::sync::{broadcast, mpsc};
 
 use super::Client;
-use super::alerts::{heard_once, in_salon, server};
+use super::alerts::{heard_for, heard_once, in_salon, server};
+use super::share::participant;
 use crate::app::intent::Intent;
 use crate::app::model::AudioPlan;
 use crate::app::runtime::audio::AudioDriver;
@@ -19,22 +20,9 @@ use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
 use crate::audio::{
     AdminMute, AudioSettings, CueKind, Devices, Duck, HeardShares, LevelDisplay, MicKeys,
-    MuteState, NoiseReduction, PlaybackSource, PriorityRight, UnheardSettings,
+    MuteState, NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
-
-/// What the speaker plays during `length`, read as it comes.
-async fn heard_for(speaker: &mut PlaybackSource, length: Duration) -> Vec<f32> {
-    let deadline = tokio::time::Instant::now() + length;
-    let mut heard = Vec::new();
-    while tokio::time::Instant::now() < deadline {
-        let mut block = [0.0; 240];
-        speaker.fill(&mut block, |sample| sample);
-        heard.extend_from_slice(&block);
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    heard
-}
 
 /// F138: headset muted in voice, Bob's arrival and departure in my channel
 /// are not heard; headset reopened, his next departure is.
@@ -51,6 +39,7 @@ async fn an_arrival_is_not_heard_headset_muted() {
     let mut bob = Client::launch().await;
     bob.add_server(&server, "bob").await;
     let _bob_sound = in_salon(&mut bob).await;
+    participant(&mut alice, "bob").await;
     // Bob is in: the arrival would have been heard well within this time.
     let heard = heard_for(&mut sound.speaker, Duration::from_millis(1_000)).await;
     assert_eq!(rms(&heard), 0.0, "arrival heard headset muted");

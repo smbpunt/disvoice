@@ -250,7 +250,7 @@ fn noise_after_the_headset(level: NoiseReduction, display: LevelDisplay) -> f32 
         ..plain_settings()
     };
     let mut rig = rig(settings, SAMPLE_RATE, 1);
-    let stage = NoiseStage::patient(level);
+    let stage = NoiseStage::new(level);
     rig.worker.capture.replace_noise_stage(stage);
     rig.order(Command::LevelDisplay(display));
     let deadline = std::time::Instant::now() + Duration::from_secs(20);

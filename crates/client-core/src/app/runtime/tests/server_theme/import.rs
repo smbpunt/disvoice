@@ -119,8 +119,8 @@ async fn a_refused_file_changes_nothing_at_the_server() {
     let files = tempfile::tempdir().unwrap();
     let first = write(files.path(), "Alpha", None);
     give(&mut admin, &first, "Alpha").await;
-    // The answer only says that it is given; the theme itself is asked for
-    // once announced, and comes later.
+    // Accepted first, then announced and fetched: the refusal of a file, read
+    // on the spot, could come in between.
     admin
         .wait("the theme", |view| applies(view, "Alpha", false))
         .await;

@@ -5,6 +5,7 @@ mod common;
 mod files_common;
 mod play_common;
 mod raw_common;
+mod youtube_common;
 
 use std::collections::BTreeSet;
 
@@ -39,7 +40,7 @@ async fn a_great_many_playbacks_do_not_overflow_the_welcome() {
     for n in 0..PLAYING {
         let channel = bench.channel(&format!("v{n}"));
         join(&mut alice, channel).await.unwrap();
-        assert_eq!(bench.launch(&alice, &title).await, Ok(0));
+        assert_eq!(bench.launch(&mut alice, &title).await, Ok(0));
         expected.insert(channel);
     }
 

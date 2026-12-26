@@ -188,8 +188,9 @@ async fn finishing_lets_the_cue_play_in_full() {
     let mut heard = Vec::new();
     while !finished.is_finished() {
         let mut out = [0.0; 480];
-        speaker.fill(&mut out, identity);
-        heard.extend_from_slice(&out);
+        if speaker.fill_written(&mut out) {
+            heard.extend_from_slice(&out);
+        }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     // The sound starts with a zero (rise without click).

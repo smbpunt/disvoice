@@ -7,17 +7,20 @@ mod common;
 mod direct_common;
 mod files_common;
 mod note_common;
+mod play_common;
 mod preview_common;
 mod raw_common;
 mod storage_common;
+mod youtube_common;
 
 use direct_common::{direct_with, list};
 use disvoice_protocol::{
-    BanDuration, ChannelAudience, ChannelId, CleanupAction, ClientMessage, Retention, Role,
-    ServerMessage,
+    BanDuration, ChannelAudience, ChannelId, CleanupAction, ClientMessage, ErrorCode,
+    PlaybackTarget, Retention, Role, ServerMessage,
 };
 use files_common::Session;
-use note_common::{Bench, is_note, next_note, note, rows_left};
+use note_common::{Bench, is_note, next_note, play, rows_left, skip, video_id};
+use play_common::{Refused, join, launch, video};
 use preview_common::received;
 use storage_common::{DAY, apply, history, messages_of, messages_until, pin, set_retention};
 
@@ -47,28 +50,33 @@ async fn set_role(admin: &mut Session, target: &Session, role: Role) {
 #[tokio::test]
 async fn no_note_where_the_requester_no_longer_writes() {
     let mut bench = Bench::start().await;
-    let (alice, general) = (bench.alice.user_id, bench.general);
+    let general = bench.general;
     let reserve = |audience| ClientMessage::SetChannelAudience {
         channel_id: general,
         audience,
     };
+    let entry = bench.launch(general, "réservé").await;
     let reserved = reserve(ChannelAudience::Admins);
     bench.admin.ask(reserved).await.0.unwrap();
-    bench.leave(alice, general, note("réservé")).await;
+    play(&mut bench.alice, entry).await;
+    skip(&mut bench.alice, entry).await;
     set_role(&mut bench.admin, &bench.alice, Role::Admin).await;
-    bench.leave(alice, general, note("admin")).await;
+    bench.leave(general, "admin").await;
+    let entry = bench.launch(general, "rétrogradée").await;
     set_role(&mut bench.admin, &bench.alice, Role::Member).await;
-    bench.leave(alice, general, note("rétrogradée")).await;
-    assert_eq!(titles(&mut bench.admin, general).await, ["admin"]);
+    play(&mut bench.alice, entry).await;
+    skip(&mut bench.alice, entry).await;
 
     let open = reserve(ChannelAudience::Everyone);
     bench.admin.ask(open).await.0.unwrap();
-    bench.leave(alice, general, note("rouvert")).await;
+    bench.leave(general, "rouvert").await;
     let seen = next_note(&mut bench.bob).await;
     let disvoice_protocol::MessageContent::Playback(first) = seen.content else {
         unreachable!()
     };
     assert_eq!(first.title.as_str(), "rouvert", "nothing told before");
+    let left = titles(&mut bench.admin, general).await;
+    assert_eq!(left, ["admin", "rouvert"]);
     bench.previews.server.shutdown().await;
 }
 
@@ -78,30 +86,42 @@ async fn no_note_where_the_requester_no_longer_writes() {
 async fn a_requester_gone_leaves_a_note_unless_banned() {
     let mut bench = Bench::start().await;
     let (alice, general) = (bench.alice.user_id, bench.general);
+    join(&mut bench.bob, bench.voice).await.unwrap();
+    let first = bench.launch(general, "partie").await;
+    let second = bench.launch(general, "bannie").await;
     let kick = ClientMessage::Kick { user_id: alice };
     bench.admin.ask(kick).await.0.unwrap();
-    bench.leave(alice, general, note("partie")).await;
+    play(&mut bench.bob, first).await;
+    next_note(&mut bench.admin).await;
+    skip(&mut bench.bob, first).await;
     let ban = ClientMessage::Ban {
         user_id: alice,
         duration: BanDuration::Permanent,
     };
     bench.admin.ask(ban).await.0.unwrap();
-    bench.leave(alice, general, note("bannie")).await;
+    play(&mut bench.bob, second).await;
+    let quiet = std::time::Duration::from_millis(300);
+    let told = received(&mut bench.admin, quiet).await;
+    assert!(!told.iter().any(is_note), "{told:?}");
     assert_eq!(titles(&mut bench.admin, general).await, ["partie"]);
     bench.previews.server.shutdown().await;
 }
 
-/// F516, F539: neither a conversation nor a deleted channel takes a note.
+/// F516, F539: nothing is launched from a conversation, and a deleted channel
+/// takes no note.
 #[tokio::test]
 async fn no_note_in_a_conversation_nor_a_deleted_channel() {
     let mut bench = Bench::start().await;
-    let alice = bench.alice.user_id;
     let other = bench.admin.channel("autre");
     let direct = direct_with(&mut bench.alice, bench.bob.user_id).await;
-    bench.leave(alice, direct, note("privé")).await;
+    let video_id = video_id();
+    let request = video(direct, PlaybackTarget::Video { video_id });
+    let refused = launch(&mut bench.alice, request).await.0;
+    assert_eq!(refused, Err(Refused::Error(ErrorCode::InvalidState)));
+    let entry = bench.launch(other, "supprimé").await;
     let delete = ClientMessage::DeleteChannel { channel_id: other };
     bench.admin.ask(delete).await.0.unwrap();
-    bench.leave(alice, other, note("supprimé")).await;
+    play(&mut bench.alice, entry).await;
     assert_eq!(history(&mut bench.alice, direct).await, []);
     // The conversation did not even appear for the other member (F322).
     assert_eq!(list(&mut bench.bob).await.conversations, []);

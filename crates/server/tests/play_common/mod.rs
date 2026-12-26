@@ -1,11 +1,14 @@
 //! Tools for the tests of what the voice channels play: a real server whose
-//! playback time is moved by hand, an admin who reads everything from outside
-//! the channels, and members seated in voice without audio.
+//! playback time is moved by hand, whose YouTube is a fake one, an admin who
+//! reads everything from outside the channels, and members seated in voice
+//! without audio.
 //!
 //! Nothing here waits for real time: before the time moves, and before
 //! anything is read, the playback task is known to be up to date.
 
 #![allow(dead_code)]
+
+mod launches;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,14 +16,17 @@ use std::time::Duration;
 use disvoice_protocol::{
     ChannelId, ClientMessage, CurrentPlayback, ErrorCode, MessageBody, OutgoingContent,
     PlaybackAction, PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackEvent,
-    PlaybackPosition, PlaybackReport, PlaybackRequest, PlaybackState, PreviewTitle, SelfVoice,
-    ServerMessage, VideoId,
+    PlaybackPosition, PlaybackReport, PlaybackRequest, PlaybackState, PlaybackTarget, SelfVoice,
+    ServerMessage, Timestamp,
 };
-use disvoice_server::{ManualTimer, RunningServer, ServerOptions, start};
+use disvoice_server::{ManualClock, ManualTimer, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 
 use crate::common::{Client, config_with_admin, options};
 use crate::files_common::Session;
+use crate::youtube_common::Youtube;
+
+pub use launches::*;
 
 /// Channels of the tests: the last one, where nothing ever plays, tells the
 /// admin that what they asked before was answered.
@@ -35,6 +41,8 @@ pub struct Bench {
     pub server: RunningServer,
     pub data: TempDir,
     pub timer: Arc<ManualTimer>,
+    pub clock: Arc<ManualClock>,
+    pub youtube: Youtube,
     pub root: Session,
     marks: u32,
 }
@@ -77,8 +85,12 @@ impl Bench {
         let data = tempfile::tempdir().unwrap();
         let admin = Client::new();
         let timer = Arc::new(ManualTimer::default());
+        let clock = Arc::new(ManualClock::new(Timestamp(1_700_000_000_000)));
+        let youtube = Youtube::new();
         let options = ServerOptions {
             playback_timer: timer.clone(),
+            clock: clock.clone(),
+            outbound: youtube.outbound(),
             ..options(config_with_admin(&admin, channels), data.path())
         };
         let server = start(options).await.expect("server start");
@@ -87,6 +99,8 @@ impl Bench {
             server,
             data,
             timer,
+            clock,
+            youtube,
             root,
             marks: 0,
         }
@@ -108,16 +122,24 @@ impl Bench {
         member
     }
 
-    /// Launches a video from the channel where `session` is, as a link
-    /// written in "général" will do; its place.
-    pub async fn launch(&self, session: &Session, title: &str) -> Result<u64, ErrorCode> {
-        let video_id = VideoId::new("dQw4w9WgXcQ").unwrap();
-        let title = PreviewTitle::new(title).unwrap();
-        let text = self.channel("général");
-        let launched = self
-            .server
-            .launch_playback(session.user_id, text, (video_id, title));
-        launched.await.map(|place| place.get())
+    /// Launches a video of this title from the channel where `session` is, by
+    /// its link written in "général"; its place. Long enough after the one
+    /// before for the rate of a member never to stop it.
+    pub async fn launch(&self, session: &mut Session, title: &str) -> Launched {
+        self.launch_told(session, title).await.0
+    }
+
+    /// Same, with what `session` was told meanwhile.
+    pub async fn launch_told(
+        &self,
+        session: &mut Session,
+        title: &str,
+    ) -> (Launched, Vec<ServerMessage>) {
+        self.clock.advance_seconds(7);
+        let video_id = self.youtube.video(title);
+        let target = PlaybackTarget::Video { video_id };
+        let request = video(self.channel("général"), target);
+        launch(session, request).await
     }
 
     /// Launches this video, watches it and says that it plays, from its
@@ -273,15 +295,21 @@ pub async fn plays(
     length: u64,
     position: u64,
 ) -> Result<(), ErrorCode> {
-    let report = PlaybackReport::Playing {
+    let played = PlaybackReport::Playing {
         duration_ms: PlaybackDuration::new(length * 1000).unwrap(),
         position_ms: at(position),
     };
-    ask(
-        session,
-        PlaybackRequest::ReportPlayback { entry_id, report },
-    )
-    .await
+    report(session, entry_id, played).await
+}
+
+/// `report_playback`.
+pub async fn report(
+    session: &mut Session,
+    entry_id: PlaybackEntryId,
+    report: PlaybackReport,
+) -> Result<(), ErrorCode> {
+    let request = PlaybackRequest::ReportPlayback { entry_id, report };
+    ask(session, request).await
 }
 
 /// This position, in seconds.

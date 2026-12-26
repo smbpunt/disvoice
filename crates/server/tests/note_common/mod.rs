@@ -1,6 +1,7 @@
 //! Tools for the tests of the notes left in the chat by the music and the
-//! videos (F539, F540): a real server, a note left as an entry of a member
-//! does, and the requests of the chat that meet it.
+//! videos (F539, F540): a real server, videos launched by a member from a
+//! text channel and played, and the requests of the chat that meet their
+//! notes.
 
 #![allow(dead_code)]
 
@@ -8,29 +9,38 @@ use std::path::Path;
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageBody, MessageContent, MessageId,
-    OutgoingContent, PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle, SearchQuery,
-    SearchScope, ServerMessage, UnreadCount, UserId, VideoId,
+    OutgoingContent, PlaybackAction, PlaybackEntry, PlaybackEntryId, PlaybackEvent, PlaybackMedia,
+    PlaybackNote, PlaybackOutcome, PlaybackTarget, PreviewTitle, SearchQuery, SearchScope,
+    ServerMessage, UnreadCount, VideoId,
 };
 
 use crate::common::Client;
 use crate::files_common::Session;
+use crate::play_common::{control, join, launch, playback_events, plays, video, watch};
 use crate::preview_common::Previews;
+use crate::youtube_common::{oembed_path, open_on, titled};
 
 /// Voice channel where the entries play: its name is never told by a note.
 pub const VOICE: &str = "[[channels]]\nname = \"salon-vocal\"\ntype = \"voice\"";
+
+/// The only video of these tests; its title changes from one launch to the
+/// next.
+pub fn video_id() -> VideoId {
+    VideoId::new("dQw4w9WgXcQ").unwrap()
+}
 
 /// A video that played.
 pub fn note(title: &str) -> PlaybackNote {
     PlaybackNote {
         media: PlaybackMedia::Video,
-        video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
+        video_id: video_id(),
         title: PreviewTitle::new(title).unwrap(),
         outcome: PlaybackOutcome::Played,
     }
 }
 
-/// A server, its admin "root" and two members, the author of the notes and
-/// a reader.
+/// A server, its admin "root" and two members: alice, in the voice channel,
+/// author of the notes, and a reader.
 pub struct Bench {
     pub previews: Previews,
     pub admin: Session,
@@ -39,17 +49,21 @@ pub struct Bench {
     pub bob_client: Client,
     pub bob: Session,
     pub general: ChannelId,
+    pub voice: ChannelId,
 }
 
 impl Bench {
     pub async fn start() -> Self {
         let previews = Previews::start(VOICE).await;
+        open_on(&previews.world);
         let address = previews.server.local_addr();
         let admin = previews.admin_session().await;
         let (alice_client, bob_client) = (Client::new(), Client::new());
-        let alice = Session::open(address, &alice_client, "alice").await;
+        let mut alice = Session::open(address, &alice_client, "alice").await;
         let bob = Session::open(address, &bob_client, "bob").await;
         let general = admin.channel("général");
+        let voice = admin.channel("salon-vocal");
+        join(&mut alice, voice).await.unwrap();
         Self {
             previews,
             admin,
@@ -58,19 +72,34 @@ impl Bench {
             bob_client,
             bob,
             general,
+            voice,
         }
     }
 
-    /// Leaves `note` in `channel`, as an entry of `requester` does.
-    pub async fn leave(&self, requester: UserId, channel: ChannelId, note: PlaybackNote) {
-        let server = &self.previews.server;
-        server.leave_playback_note(requester, channel, note).await;
+    /// Alice launches a video of this title from `channel`; its entry, that
+    /// nobody watches yet.
+    pub async fn launch(&mut self, channel: ChannelId, title: &str) -> PlaybackEntryId {
+        let video_id = video_id();
+        let site = &self.previews.world.site;
+        site.route(&oembed_path(&video_id), titled(title));
+        let request = video(channel, PlaybackTarget::Video { video_id });
+        let (launched, told) = launch(&mut self.alice, request).await;
+        launched.unwrap();
+        let entries = playback_events(&told).into_iter().flat_map(entries);
+        let mut named = entries.filter(|entry| entry.title.as_str() == title);
+        named.next().expect("the entry launched").entry_id
+    }
+
+    /// Alice launches a video from `channel`, which plays, then passes it.
+    pub async fn leave(&mut self, channel: ChannelId, title: &str) {
+        let entry = self.launch(channel, title).await;
+        play(&mut self.alice, entry).await;
+        skip(&mut self.alice, entry).await;
     }
 
     /// A note of alice in "général", as the admin receives it.
     pub async fn note_of_alice(&mut self, title: &str) -> ChatMessage {
-        self.leave(self.alice.user_id, self.general, note(title))
-            .await;
+        self.leave(self.general, title).await;
         next_note(&mut self.admin).await
     }
 
@@ -80,6 +109,29 @@ impl Bench {
         self.bob = Session::open(address, &self.bob_client, "bob").await;
         self.bob.server.unread.clone()
     }
+}
+
+/// Entries told by this event, the current one first.
+fn entries(event: &PlaybackEvent) -> Vec<&PlaybackEntry> {
+    match event {
+        PlaybackEvent::PlaybackChanged { current, .. } => {
+            current.iter().map(|current| &current.entry).collect()
+        }
+        PlaybackEvent::PlaybackQueueChanged { entries, .. } => entries.as_slice().iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `session` watches this entry, which plays.
+pub async fn play(session: &mut Session, entry: PlaybackEntryId) {
+    watch(session, entry).await.unwrap();
+    plays(session, entry, 600, 0).await.unwrap();
+}
+
+/// Passes this entry.
+pub async fn skip(session: &mut Session, entry: PlaybackEntryId) {
+    let skipped = control(session, entry, PlaybackAction::Skip).await;
+    skipped.unwrap();
 }
 
 /// Is it the creation of a note?

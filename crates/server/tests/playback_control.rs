@@ -5,12 +5,16 @@ mod common;
 mod files_common;
 mod play_common;
 mod raw_common;
+mod youtube_common;
 
 use disvoice_protocol::{
     ClientMessage, ErrorCode, Nickname, PlaybackAction, PlaybackEntryId, PlaybackEvent,
-    PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState, PlaybackVolume, ProfileRequest,
+    PlaybackFailure, PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState, PlaybackVolume,
+    ProfileRequest,
 };
-use play_common::{Bench, ask, at, control, join, leave, playback_events, plays, unwatch, watch};
+use play_common::{
+    Bench, Refused, ask, at, control, join, leave, playback_events, plays, unwatch, watch,
+};
 
 const FORBIDDEN: Result<(), ErrorCode> = Err(ErrorCode::Forbidden);
 const INVALID: Result<(), ErrorCode> = Err(ErrorCode::InvalidState);
@@ -23,7 +27,7 @@ async fn two_skips_at_once_pass_a_single_entry() {
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
     for title in ["un", "deux", "trois"] {
-        bench.launch(&alice, title).await.unwrap();
+        bench.launch(&mut alice, title).await.unwrap();
     }
     let entry = bench.state(salon).await.id();
     let (first, second) = tokio::join!(
@@ -45,7 +49,7 @@ async fn an_admin_controls_from_outside_the_channel() {
     let mut bob = bench.seated("bob", salon).await;
     let entry = bench.play(&mut alice, salon, ("un", 600)).await;
     for title in ["deux", "trois"] {
-        bench.launch(&alice, title).await.unwrap();
+        bench.launch(&mut alice, title).await.unwrap();
     }
     let position_ms = at(300);
     let volume = PlaybackVolume::new(20).unwrap();
@@ -194,13 +198,15 @@ async fn hostile_requests_change_nothing() {
     }
     let on_text = PlaybackRequest::StopPlayback { channel_id: text };
     assert_eq!(ask(&mut bench.root, on_text).await, INVALID);
-    // He watches: his word on the position does not move the entry.
+    // He watches: his word on the position does not move the entry, nor does
+    // his refusal pass it while alice watches it (F536).
     watch(&mut bob, entry).await.unwrap();
     assert_eq!(plays(&mut bob, entry, 600, 599).await, Ok(()));
     for report in [PlaybackReport::Blocked, PlaybackReport::Live] {
         let entry_id = entry;
         let request = PlaybackRequest::ReportPlayback { entry_id, report };
-        assert_eq!(ask(&mut bob, request).await, INVALID, "served by T211");
+        assert_eq!(ask(&mut bob, request.clone()).await, Ok(()), "his word");
+        assert_eq!(ask(&mut eve, request).await, INVALID, "from outside");
     }
     assert_eq!(bench.state(salon).await, before);
     let told = bench.told(&mut alice).await;
@@ -221,18 +227,18 @@ async fn hostile_requests_change_nothing() {
 async fn the_bounds_of_the_queue_hold() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
-    let alice = bench.seated("alice", salon).await;
-    let bob = bench.seated("bob", salon).await;
-    let carol = bench.seated("carol", salon).await;
+    let mut alice = bench.seated("alice", salon).await;
+    let mut bob = bench.seated("bob", salon).await;
+    let mut carol = bench.seated("carol", salon).await;
     for place in 0..25 {
-        assert_eq!(bench.launch(&alice, "à alice").await, Ok(place));
+        assert_eq!(bench.launch(&mut alice, "à alice").await, Ok(place));
     }
-    let refused = Err(ErrorCode::InvalidState);
-    assert_eq!(bench.launch(&alice, "à alice").await, refused);
+    let refused = Err(Refused::Failed(PlaybackFailure::QueueFull));
+    assert_eq!(bench.launch(&mut alice, "à alice").await, refused);
     for place in 25..50 {
-        assert_eq!(bench.launch(&bob, "à bob").await, Ok(place));
+        assert_eq!(bench.launch(&mut bob, "à bob").await, Ok(place));
     }
-    assert_eq!(bench.launch(&carol, "à carol").await, refused);
+    assert_eq!(bench.launch(&mut carol, "à carol").await, refused);
     assert_eq!(bench.state(salon).await.titles().len(), 50);
     bench.server.shutdown().await;
 }
@@ -244,13 +250,13 @@ async fn the_entries_carry_the_nickname_of_the_moment() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
-    bench.launch(&alice, "un").await.unwrap();
+    bench.launch(&mut alice, "un").await.unwrap();
     let request = ClientMessage::Profile(ProfileRequest::SetNickname {
         user_id: alice.user_id,
         nickname: Nickname::new("alicia").unwrap(),
     });
     alice.ask(request).await.0.unwrap();
-    bench.launch(&alice, "deux").await.unwrap();
+    bench.launch(&mut alice, "deux").await.unwrap();
     let shown = bench.state(salon).await;
     let current = &shown.current.as_ref().unwrap().entry;
     for entry in [current, &shown.waiting[0]] {

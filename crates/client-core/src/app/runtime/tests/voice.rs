@@ -365,14 +365,19 @@ async fn back_in_the_voice_channel_after_a_cut() {
 
 /// Listens to the speaker in 5 ms calls, like an audio callback,
 /// until a whole interface sound has been heard; returns that sound, from
-/// its first sample, followed by 50 ms.
+/// its first sample, followed by 50 ms. On a loaded machine, the audio chain
+/// comes late: only what it has written is read, without a hole. This test comes
+/// late too, and catches up: a chain that stops waits one second at most for its
+/// last sound to be read.
 pub(super) async fn next_cue(sound: &mut Sound) -> Vec<f32> {
-    let deadline = Instant::now() + super::WAIT;
+    let began = Instant::now();
     let mut heard = Vec::new();
     loop {
         let mut block = [0.0; RATE / 200];
-        sound.speaker.fill(&mut block, identity);
-        heard.extend_from_slice(&block);
+        let due = (began.elapsed().as_secs_f64() * RATE as f64) as usize;
+        while heard.len() <= due && sound.speaker.fill_written(&mut block) {
+            heard.extend_from_slice(&block);
+        }
         // A sound starts with a zero (click-free ramp).
         let start = heard.iter().position(|sample| *sample != 0.0);
         if let Some(start) = start.map(|index| index - 1)
@@ -380,7 +385,7 @@ pub(super) async fn next_cue(sound: &mut Sound) -> Vec<f32> {
         {
             return heard.split_off(start);
         }
-        assert!(Instant::now() < deadline, "interface sound expected");
+        assert!(began.elapsed() < super::WAIT, "interface sound expected");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }

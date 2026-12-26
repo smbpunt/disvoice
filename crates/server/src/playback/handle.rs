@@ -11,6 +11,7 @@ use disvoice_protocol::{
 use tokio::sync::{mpsc, oneshot};
 
 use super::channels::AddRefusal;
+use super::reports::Finding;
 use crate::voice::{Participant, VoiceEvent};
 
 /// Who asks: this session, whose user has this role now.
@@ -46,6 +47,11 @@ pub(super) enum Order {
     Plays {
         entry_id: PlaybackEntryId,
         played: Played,
+    },
+    /// It does not play the video (F536).
+    Refuses {
+        entry_id: PlaybackEntryId,
+        finding: Finding,
     },
     /// Asks for the state and the queue.
     Fetch { channel: ChannelId },

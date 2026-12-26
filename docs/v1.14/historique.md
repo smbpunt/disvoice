@@ -53,3 +53,20 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Entrée pour T211** : `playback::launch(context, Launch { … })`, qui vérifie le droit, la présence et les bornes. À retirer par T211 : `RunningServer::launch_playback` et `leave_playback_note` (`server/doors.rs`).
   - **Limites connues** : au-delà d'environ 256 lectures visibles d'une même personne, la rafale qui suit `welcome` peut la déconnecter ; un nouveau pseudo n'apparaît sur un élément qu'au changement de lecture suivant ; pas de test de charge dédié au client lent.
   - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
+
+### Étape 120
+
+- [x] **T211** — Serveur : lancement par un lien (dev senior, sensible).
+  - **Fait le 26/12/2026** : `start_playback` accuse réception, demande le titre à l'oEmbed de YouTube dans une tâche à part (`playback/launches.rs`, `playback/youtube.rs`), puis ajoute l'élément. Adresse écrite par le serveur, identifiant vérifié, 10 s et 64 Kio au plus, aucune redirection, 4 appels à la fois, 10 lancements par minute et par membre. Droits, présence et bornes relus après la réponse.
+  - **Exigences** : F515, F516, F518 à F520, F536, F539, F541 à F543, F546 (sans programme), F381 : `tests/playback_start.rs`, `playback_youtube.rs`, `playback_crossings.rs`, `playback_refused.rs`, `playback/model/tests/refused.rs`, `playback/youtube/tests.rs`.
+  - **Portes de test retirées** : les tests passent par de vraies demandes et un faux YouTube (`tests/youtube_common`).
+  - **Pour T214** : envoyer `watch_playback` avant `report_playback` ; pas de `unwatch_playback` après `blocked` ou `live`. **Pour T215 et T214** : « Regarder ensemble » envoie l'identifiant du message et son canal. **Pour T220** : la musique se branche dans `playback/start.rs` (`without_music`), et `MemberRate` sert aussi aux recherches.
+  - **Limites connues** : une personne qui regarde seule est crue sur un refus ; direct, vidéo pour adultes et vidéo trop longue ne se voient que dans le lecteur ; si YouTube est lent, la rafale d'un membre peut faire échouer le lancement d'un autre.
+  - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 2 défauts corrigés.
+
+### Hors plan
+
+- [x] **Tests fiables sous charge** (dev senior).
+  - **Fait le 26/12/2026** : causes prouvées, aucun défaut du produit, aucun changement de comportement. Sons d'interface : le faux haut-parleur lisait des trous quand le fil audio avait du retard. Import d'un thème refusé : course du test. Décodage d'images : images de test trop grandes pour une compilation sans optimisation. Test du micro et réduction « Avancée » : les 30 ms d'attente du produit restent, les tests attendent 10 s. Voix baissée par un admin : silences des trames en retard pris pour une baisse.
+  - **Vérifié** : chaque correctif échoue si on casse ce que le test protège ; 100 à 360 passages en charge sans échec, sauf `duck` (1 sur 60 sur cœurs lents).
+  - **Laissé** : `software_delay_of_the_voice_chain_stays_under_80_ms` mesure un vrai délai, la CI le saute ; quelques tests vocaux restent fragiles sur une machine saturée (`moves_and_removal_are_heard_and_shown`, `admin_mute`, `closed_mic`, `share_live`).

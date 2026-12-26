@@ -9,10 +9,10 @@ use std::time::Duration;
 use disvoice_protocol::UserId;
 
 use super::admin::redeem;
+use super::alerts::played_alone;
 use super::{Client, server, shown};
 use crate::app::intent::{Field, Intent, ProfileIntent};
 use crate::app::view::{AppView, Look};
-use crate::audio::fake_device::FakeStream;
 
 /// Authors of the messages of the displayed chat.
 fn authors(view: &AppView) -> Vec<String> {
@@ -176,12 +176,7 @@ async fn a_rename_by_an_admin_is_shown_and_heard_by_its_target() {
             && member(view, "Bobby").is_some()
     })
     .await;
-    let FakeStream::Output { mut source, .. } = bob.stream().await else {
-        panic!("output expected for the sound");
-    };
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let mut played = vec![0.0_f32; 48_000 / 10];
-    source.fill(&mut played, |sample| sample);
+    let played = played_alone(&bob).await;
     assert!(played.iter().any(|sample| sample.abs() > 0.01));
     for (name, client) in [("Alice", &mut alice), ("Carole", &mut carole)] {
         let view = client

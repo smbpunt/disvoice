@@ -8,6 +8,7 @@
 //! (`choose`), resolution goes through the [`Resolve`] trait.
 
 mod choose;
+mod own;
 mod refresh;
 mod resolver;
 
@@ -17,6 +18,7 @@ use tokio::sync::watch;
 
 use crate::config::{PublicAudioAddress, PublicHost};
 
+pub(crate) use own::OwnAddresses;
 pub(crate) use resolver::{Resolve, SystemResolver};
 
 /// Current announced address; `None` as long as none is known, the

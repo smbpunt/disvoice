@@ -1,15 +1,18 @@
 //! Addition of an entry already resolved to the queue of a voice channel: the
-//! right to launch (F541), then the queue and its bounds (F519). What finds
-//! the title of a link and limits the launches comes before.
+//! rights to launch (F541) and to write (F516), then the queue and its bounds
+//! (F519). What finds the title of a link and limits the launches comes before
+//! (`launches`).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, FeatureState, PlaybackDuration, PlaybackMedia, PlaybackRequester,
-    PreviewTitle, QueuePlace, Role, UserId, VideoId,
+    ChannelId, ErrorCode, FeatureState, PlaybackDuration, PlaybackFailure, PlaybackMedia,
+    PlaybackRequester, PreviewTitle, QueuePlace, Role, Timestamp, UserId, VideoId,
 };
 
 use super::channels::AddRefusal;
 use super::handle::NewEntry;
-use crate::auth::login::{RoleLookup, UserRecord};
+use super::notes::may_write;
+use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
+use crate::chat::ChannelLookup;
 use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
 use crate::rights::playback::{LaunchRefusal, may_launch};
@@ -19,33 +22,36 @@ use crate::voice::requests::voice_channel;
 
 /// Entry ready to be launched.
 #[derive(Debug, Clone)]
-pub(crate) struct Launch {
+pub(super) struct Launch {
     /// Who asked for it.
-    pub(crate) requester: UserId,
+    pub(super) requester: UserId,
     /// Voice channel where they were when they asked: launched only if they
     /// still are there.
-    pub(crate) voice_channel: ChannelId,
+    pub(super) voice_channel: ChannelId,
     /// Text channel where they asked, for the note (F539).
-    pub(crate) text_channel: ChannelId,
+    pub(super) text_channel: ChannelId,
     /// Music or video.
-    pub(crate) media: PlaybackMedia,
+    pub(super) media: PlaybackMedia,
     /// What to play.
-    pub(crate) video_id: VideoId,
+    pub(super) video_id: VideoId,
     /// Its title, already cleaned.
-    pub(crate) title: PreviewTitle,
+    pub(super) title: PreviewTitle,
     /// Its duration, if it is known: the viewers tell it otherwise.
-    pub(crate) duration: Option<PlaybackDuration>,
+    pub(super) duration: Option<PlaybackDuration>,
 }
 
 /// Why nothing was launched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub(crate) enum LaunchError {
+pub(super) enum LaunchError {
     /// No right to launch there, or function switched off (F541, F542).
     #[error(transparent)]
     Refused(#[from] LaunchRefusal),
     /// The requester left the voice channel, or it is gone.
     #[error("the requester is not in the voice channel")]
     NotInChannel,
+    /// The requester does not write in the text channel, or it is gone (F516).
+    #[error("the requester does not write in the text channel")]
+    CannotWrite,
     /// The queue, or the share of the requester, is full (F519).
     #[error("playback queue full")]
     QueueFull,
@@ -63,26 +69,69 @@ impl From<AddRefusal> for LaunchError {
     }
 }
 
+/// Before the request is acknowledged.
+impl From<LaunchError> for ErrorCode {
+    fn from(error: LaunchError) -> Self {
+        match error {
+            LaunchError::Refused(refusal) => refusal.into(),
+            LaunchError::CannotWrite => ErrorCode::Forbidden,
+            LaunchError::NotInChannel | LaunchError::QueueFull => ErrorCode::InvalidState,
+            LaunchError::Internal => ErrorCode::Internal,
+        }
+    }
+}
+
+/// Once YouTube has answered: what was allowed no longer is.
+impl From<LaunchError> for PlaybackFailure {
+    fn from(error: LaunchError) -> Self {
+        match error {
+            LaunchError::Refused(_) | LaunchError::NotInChannel | LaunchError::CannotWrite => {
+                PlaybackFailure::NoLongerAllowed
+            }
+            LaunchError::QueueFull => PlaybackFailure::QueueFull,
+            // Already logged; for the requester, the video was not found out.
+            LaunchError::Internal => PlaybackFailure::YoutubeUnavailable,
+        }
+    }
+}
+
+/// May `user` launch in this voice channel now, from this text channel? The
+/// same rule as [`launch`], which asks it again. Whether they are in the
+/// voice channel is asked elsewhere.
+pub(super) async fn check(
+    context: &Context,
+    user: UserId,
+    (voice_channel, text_channel): (ChannelId, ChannelId),
+) -> Result<(), LaunchError> {
+    let known = read(context, user, text_channel).await;
+    let known = known.map_err(|_| LaunchError::Internal)?;
+    known.allows(voice_channel)
+}
+
 /// Launches an entry; its place in the queue, 0 if nothing was playing.
 ///
 /// What it depends on is read in the turn of the announcements, held until the
 /// entry is in the queue: a change of right or of nickname finds it there, or
 /// is already read.
-pub(crate) async fn launch(context: &Context, launch: Launch) -> Result<QueuePlace, LaunchError> {
-    let user = launch.requester;
-    let read = async {
-        let known = context.database.call(move |store| known(store, user)).await;
-        known.map_err(internal)?.map_err(internal)
-    };
+pub(super) async fn launch(context: &Context, launch: Launch) -> Result<QueuePlace, LaunchError> {
+    let read = read(context, launch.requester, launch.text_channel);
     let add = async |known| Ok(add(context, launch, known).await);
     let added = context.announcements.in_turn(read, add).await;
     added.map_err(|_| LaunchError::Internal)?
 }
 
+async fn read(context: &Context, user: UserId, text: ChannelId) -> Result<Known, ErrorCode> {
+    let now = context.clock.now();
+    let known = context
+        .database
+        .call(move |store| known(store, (user, text), now))
+        .await;
+    known.map_err(internal)?.map_err(internal)
+}
+
 async fn add(context: &Context, launch: Launch, known: Known) -> Result<QueuePlace, LaunchError> {
     let channel = launch.voice_channel;
-    let place = voice_channel(&known.layout, channel).map_err(|_| LaunchError::NotInChannel)?;
-    may_launch(known.role, known.state, place.kind)?;
+    known.allows(channel)?;
     let entry = NewEntry {
         requester: known.requester,
         channel,
@@ -126,11 +175,29 @@ struct Known {
     role: Role,
     state: FeatureState,
     layout: Layout,
+    /// Do they write in the text channel?
+    writes: bool,
 }
 
-fn known<S>(store: &S, user_id: UserId) -> Result<Known, StoreError>
+impl Known {
+    fn allows(&self, voice: ChannelId) -> Result<(), LaunchError> {
+        let place = voice_channel(&self.layout, voice).map_err(|_| LaunchError::NotInChannel)?;
+        may_launch(self.role, self.state, place.kind)?;
+        if self.writes {
+            Ok(())
+        } else {
+            Err(LaunchError::CannotWrite)
+        }
+    }
+}
+
+fn known<S>(
+    store: &S,
+    (user_id, text_channel): (UserId, ChannelId),
+    now: Timestamp,
+) -> Result<Known, StoreError>
 where
-    S: UserDirectory + RoleLookup + SettingsStore + LayoutStore,
+    S: UserDirectory + RoleLookup + BanLookup + SettingsStore + LayoutStore + ChannelLookup,
 {
     let user = store.user_by_id(user_id)?;
     let user = user.ok_or_else(|| StoreError::Corrupt(format!("user {user_id} vanished")))?;
@@ -142,5 +209,6 @@ where
         role: store.role_of_key(&user.public_key)?,
         state: store.server_settings()?.playback.state,
         layout: store.layout()?,
+        writes: may_write(store, (user_id, text_channel), now)?,
     })
 }

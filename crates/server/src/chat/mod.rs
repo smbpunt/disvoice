@@ -9,6 +9,7 @@
 mod attachments;
 mod audience;
 mod history;
+pub(crate) mod launch;
 mod mentions;
 mod page;
 pub(crate) mod pins;
