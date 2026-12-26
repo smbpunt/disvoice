@@ -116,6 +116,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : logique du client, partie système et règle F533 relues par l'orchestrateur, rien à renvoyer ; `code-review medium`, six remarques traitées. Cinq points du code cassés un à un, tous vus.
   - **Limites** : rien vu à l'écran ; la fenêtre à part s'ouvre la première fois au centre, souvent sur la principale : un clic dans la principale la recouvre et met la vidéo en pause, jusqu'à ce qu'on la déplace ; chaque passage recharge le lecteur, avec peut-être une publicité ; la vidéo dans l'appel ne se met pas en pause sous la fenêtre à part d'un partage (règle de T213) ; à 860 points de large, une icône peut être un peu coupée.
 
+### Étape 123
+
+- [x] **T217** — Recette des vidéos et version `0.14.0-beta.1` (dev senior).
+  - **Fait le 26/12/2026** : [recette.md](recette.md), exigences des vidéos rapprochées de leurs tests ou de leur essai, F531 et F533 phrase par phrase ; aucun défaut trouvé ; essais rangés dans [ESSAIS.md](../ESSAIS.md) ; version, README, image Docker du serveur construite et démarrée (25,8 Mo arm64, migration 26).
+  - **Test ajouté** : `no_window_goes_round_the_agreement` (F531), ni la fenêtre à part ni le plein écran ne contournent l'accord.
+  - **Passage complet** : 6 078 réussis, 0 échec, 4 bancs ignorés.
+  - **Revue** : `code-review medium` sur le test ajouté, trois remarques corrigées. Vingt-deux points du code cassés un à un, tous vus.
+  - **Pour T227** : la musique (F517, F544 à F553, F548) ; trois phrases sans test à elles : pas de « Regarder ensemble » en message privé (F518), rien gardé après un redémarrage (F525), la vidéo hors des trois partages (F118, F535).
+
 ### Étape 124
 
 - [x] **T219** — Programme de musique : connexion, recherche (sensible).
