@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::MemoryStore;
 use super::chat::StoredMessage;
-use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
+use crate::cleanup::{Candidate, CleanupReader, Page, Reach, Reading, StorageReader, StorageUsage};
 use crate::files::{Destination, UsageReader};
 use crate::server_photo::ServerPhotoReader;
 use crate::server_theme::background_bytes;
@@ -51,18 +51,24 @@ impl MemoryStore {
 }
 
 impl CleanupReader for MemoryStore {
-    fn candidates(&self, reach: Reach, page: Page) -> Result<Vec<Candidate>, StoreError> {
-        let mut messages: Vec<_> = self.messages.iter().collect();
-        messages.sort_by_key(|message| message.id);
-        let after = |message: &&StoredMessage| page.after.is_none_or(|after| message.id > after);
+    fn candidates(&self, reach: Reach, page: Page) -> Result<Reading, StoreError> {
+        let mut messages: Vec<_> = self.messages.iter().map(|m| self.candidate(m)).collect();
+        messages.sort_by_key(Candidate::cursor);
         let all = messages
             .into_iter()
-            .filter(after)
-            .map(|message| self.candidate(message));
+            .filter(|c| page.after.is_none_or(|after| c.cursor() > after));
         let chosen: Vec<Candidate> = match reach {
             Reach::Nothing => Vec::new(),
-            Reach::Channel(channel, before) => all
-                .filter(|c| c.channel == channel && before.is_none_or(|at| c.created_at < at))
+            Reach::Channel(channel) => all.filter(|c| c.channel == channel).collect(),
+            Reach::Retention {
+                channel,
+                before,
+                messages_before,
+            } => all
+                .filter(|c| c.channel == channel && c.created_at < before)
+                .filter(|c| {
+                    !c.files.is_empty() || messages_before.is_some_and(|at| c.created_at < at)
+                })
                 .collect(),
             Reach::FilesBefore(before) => all
                 .filter(|c| !c.files.is_empty() && c.created_at < before)
@@ -73,10 +79,8 @@ impl CleanupReader for MemoryStore {
             // No conversation in memory: they are tested on SQLite.
             Reach::Conversations(_) => Vec::new(),
         };
-        Ok(chosen
-            .into_iter()
-            .take(page.size.unwrap_or(usize::MAX))
-            .collect())
+        let size = page.size.unwrap_or(usize::MAX);
+        Ok(Reading::of(chosen.into_iter().take(size).collect(), page))
     }
 }
 

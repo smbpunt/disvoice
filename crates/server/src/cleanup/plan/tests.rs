@@ -77,7 +77,7 @@ fn emptying_a_channel_takes_everything_of_it() {
     let selection = plan(target, NOW, &messages);
     assert_eq!(ids(&selection), (vec![1, 2], vec![]));
     assert_eq!(selection.count, count(2, 1, 10));
-    assert_eq!(reach(target, NOW), Reach::Channel(channel(1), None));
+    assert_eq!(reach(target, NOW), Reach::Channel(channel(1)));
     assert!(backs_up(target));
 }
 
@@ -163,12 +163,26 @@ fn the_retention_spares_pinned_messages() {
     assert!(!backs_up(both));
 }
 
-/// The shorter of the two retentions bounds what is read.
+/// The shorter of the two retentions bounds what is read; past the one of
+/// the messages, only those carrying files are.
 #[test]
 fn the_reach_of_a_retention_is_its_shorter_delay() {
-    let target = retention(Retention::Days30, Retention::Days365);
-    let before = Timestamp(NOW.0 - 30 * DAY_MS);
-    assert_eq!(reach(target, NOW), Reach::Channel(channel(1), Some(before)));
+    let days = |days: i64| Timestamp(NOW.0 - days * DAY_MS);
+    let read = |before, messages_before| Reach::Retention {
+        channel: channel(1),
+        before,
+        messages_before,
+    };
+    let (month, year) = (Retention::Days30, Retention::Days365);
+    let cases = [
+        (month, year, read(days(30), Some(days(365)))),
+        (year, month, read(days(30), Some(days(30)))),
+        (month, Retention::Forever, read(days(30), None)),
+        (Retention::Forever, month, read(days(30), Some(days(30)))),
+    ];
+    for (keep_files, keep_messages, expected) in cases {
+        assert_eq!(reach(retention(keep_files, keep_messages), NOW), expected);
+    }
     assert_eq!(retention_days(Retention::Days90), Some(90));
     assert_eq!(retention_days(Retention::Forever), None);
 }

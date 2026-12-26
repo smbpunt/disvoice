@@ -74,7 +74,7 @@ pub(crate) async fn run(
 
 /// Runs `job` one page per call to the database, with a pause between two,
 /// so that the sessions are served during a long pass (T117). A failure
-/// after a committed page stops there: what left is still spread.
+/// after a first page stops there: what left is still spread.
 async fn by_pages(context: &Context, job: Job, backup_dir: PathBuf) -> Result<Removed, ErrorCode> {
     let first = job.clone();
     context

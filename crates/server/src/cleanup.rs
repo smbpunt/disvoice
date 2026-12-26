@@ -11,7 +11,9 @@ mod requests;
 mod retention;
 mod store;
 
-pub(crate) use plan::{Candidate, Page, Reach, direct_retention, retention_days};
+pub(crate) use plan::{
+    Candidate, Cursor, Page, RETENTION_SCAN, Reach, Reading, direct_retention, retention_days,
+};
 pub(crate) use report::{StorageReader, StorageUsage};
 pub(crate) use requests::{apply_cleanup, fetch_storage, plan_cleanup, set_storage_limits};
 pub(crate) use retention::{RetentionTask, RetentionTrigger};

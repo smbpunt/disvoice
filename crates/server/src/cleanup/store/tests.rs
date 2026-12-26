@@ -19,6 +19,8 @@ use crate::rights::SessionKey;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
+mod retention;
+
 const DAY: i64 = 24 * 60 * 60 * 1000;
 const NOW: Timestamp = Timestamp(100 * DAY);
 
