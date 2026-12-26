@@ -48,7 +48,8 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **En cours** : T204, protocole 14 (étape 116, branche `v1.14/t204`).
+- **Faites** : T204, protocole 14 (étape 116).
+- **En cours** : T205, droits et configuration du serveur (`v1.14/t205`), et T206, état et règles du client (`v1.14/t206`), étape 117.
 
 ### Avant la V1.14
 
@@ -264,9 +265,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 - [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
-- [ ] **T204** — Protocole 14 (sensible, après T202 et T203).
-  - Types, messages des deux connexions, `MessageContent` à deux cas, version 14, `PROTOCOL.md`, `match` complétés partout, client et bot compris, sans rien dessiner de neuf. Les demandes répondent `invalid_state` jusqu'à leur tâche.
-  - Exigences : types et messages de F514 à F523, F539, F545. Tests : bornes et forme JSON ; chaque forme de lien, liens hostiles ; `opus_duration`.
 - [ ] **T205** — Serveur : droits et configuration (sensible).
   - Migration `0026` en entier (`playback_notes` comprise), `rights/playback.rs`, droit par canal, interrupteur, `companion_key`, fichier, plan, miroir, premier démarrage, textes de `read_config`.
   - Exigences : F541, F542. Tests : droits par rôle et par valeur ; changement par le client et par le fichier ; premier démarrage avec un fichier rempli ; plan lisible.

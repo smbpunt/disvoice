@@ -213,3 +213,12 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **T221** : informations, puis son par `--load-info-json` ; budget de lecture par appel dans `symphonia` ; fin de fichier jugée sur le code de sortie de `yt-dlp` ; le son va dans `/data`, pas en mémoire (une heure : 62 à 68 Mo).
 - **T223** : la vidéo témoin teste le son, avec trois essais ; `pgp` sans ses options par défaut.
 - **T226** : Alpine, 512 Mo avec un seul moteur à la fois.
+
+## V1.14 — choix pris en route (à valider par Bastien)
+
+- **X1** (T204) — L'horloge a une seule forme : état, position, vitesse. La vitesse survit à une pause, un chargement garde sa position.
+- **X2** (T204) — `pause` et `resume` portent la position, pour le geste dans le lecteur comme pour le bouton : tous s'arrêtent sur l'image où la personne s'est arrêtée.
+- **X3** (T204) — L'élément en cours compte dans les 50 : 49 au plus attendent.
+- **X4** (T204) — Le pseudo du demandeur voyage avec l'élément, pour l'afficher même s'il est parti.
+- **X5** (T204) — Les « mix » de YouTube (`RD…`) ne sont pas des playlists : un lien de vidéo qui en porte un lance la vidéo.
+- **X6** (T204) — Une playlist saute les vidéos de plus de 12 h, mais les compte dans son total.
