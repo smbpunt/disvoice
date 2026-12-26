@@ -7,7 +7,9 @@ use super::super::model::AppModel;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::panels::slider;
-use super::{MainView, NicknameNoteView, SearchBarView, SliderView, search};
+use super::{
+    MainView, NicknameNoteView, SearchBarView, SliderView, VideoReminderView, search, watch,
+};
 use crate::i18n::VoiceLabel;
 
 /// Top bar tab (F164).
@@ -32,6 +34,9 @@ pub struct CallBarView {
     /// elsewhere: "You are watching {nickname}'s share" (F185). It
     /// continues, without image.
     pub watching: Option<String>,
+    /// Outside the call view, a video is watched in it: paused, and how to see
+    /// it (F535).
+    pub video: Option<VideoReminderView>,
 }
 
 /// What the top row, title bar of the window, carries (F228).
@@ -87,6 +92,7 @@ pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<Ca
         watching: (!on_call)
             .then(|| super::share::watching(model, states))
             .flatten(),
+        video: watch::reminder(model, states),
     })
 }
 

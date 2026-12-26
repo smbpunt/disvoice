@@ -1,0 +1,55 @@
+//! The windows of the YouTube player (F535): the separate one and the one that
+//! fills a screen. Both show the same: the banner, the buttons, then the
+//! player, never one over another.
+
+use super::super::model::AppModel;
+use super::super::model::playback::video_of;
+use super::super::model::share_viewer::ViewerPlace;
+use super::super::states::ServerStates;
+use super::super::viewer_window::WindowPlacement;
+use super::{PlaybackBannerView, WatchView, banner, playback, watch};
+use crate::i18n::ViewerLabel;
+
+/// The video of my channel, watched outside the main window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerWindowView {
+    /// Which windows are open, and which one carries the player.
+    pub place: ViewerPlace,
+    /// Title of the video, and of the windows.
+    pub title: String,
+    /// What plays, without the button of the queue: it opens in the main
+    /// window.
+    pub banner: PlaybackBannerView,
+    /// Buttons, what to know, and what is read as long as the player is not
+    /// there.
+    pub watch: WatchView,
+    /// Said in the separate window left behind fullscreen.
+    pub behind: String,
+    /// Where the separate window was last, to pass to
+    /// [`crate::app::viewer_window_placement`].
+    pub kept: Option<WindowPlacement>,
+}
+
+/// `None`: no window of the player is open. Not for music, which has nothing
+/// to show: the choice stays for the next video.
+pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<PlayerWindowView> {
+    let place = model.playback.place();
+    if place == ViewerPlace::Call {
+        return None;
+    }
+    let channel = states.active_voice()?;
+    let playing = video_of(channel, states)?;
+    let status = playback::status(model, states)?;
+    let lang = model.lang();
+    Some(PlayerWindowView {
+        place,
+        title: playing.entry.title.to_string(),
+        banner: PlaybackBannerView {
+            queue: None,
+            ..banner::banner(model, states, channel)?
+        },
+        watch: watch::watched(status, place, lang),
+        behind: ViewerLabel::ShownFullscreen.text(lang).to_owned(),
+        kept: model.player_window_kept().cloned(),
+    })
+}

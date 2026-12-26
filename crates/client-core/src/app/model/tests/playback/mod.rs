@@ -16,6 +16,9 @@ mod share_sound;
 mod together;
 mod visibility;
 mod watch;
+mod window_offers;
+mod window_rule;
+mod windows;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -41,7 +44,7 @@ use crate::app::view::PlayerStatus;
 use crate::player::fake::{FakeCall, FakeHost};
 use crate::player::{
     PlayerCommand, PlayerEvent, PlayerId, PlayerOrder, PlayerSample, PlayerSeat, PlayerShown,
-    PlayerState, SeatEvents,
+    PlayerState, PlayerWindow, SeatEvents,
 };
 use crate::servers::{ServerEvent, ServerEventKind};
 
@@ -112,7 +115,7 @@ impl Rig {
             playing: false,
             position: Duration::ZERO,
         };
-        rig.act(PlaybackIntent::Room(PlayerRoom::Enough));
+        rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough));
         rig
     }
 
@@ -210,7 +213,7 @@ impl Rig {
         if let PlayerCommand::Open(..) = &command {
             (self.playing, self.position) = (false, Duration::ZERO);
         }
-        self.seat.apply(command, &());
+        self.seat.apply(command, Some(&()));
         for call in self.host.take_calls() {
             match call {
                 FakeCall::Ordered(PlayerOrder::Play) => self.playing = true,

@@ -13,13 +13,23 @@ use crate::app::video_plan::PlayerHidden;
 use crate::app::window_follow::WindowOf;
 use crate::desktop::{WindowLook, WindowSeen};
 
-const SEEN: (bool, bool) = (true, true);
+pub(super) const SEEN: (bool, bool) = (true, true);
 const GONE: (bool, bool) = (false, false);
 
 /// Hidden for `why`: paused here, taken off, the server told; then back by
 /// `back`, playing where the others are.
 fn hides(name: &str, why: PlayerHidden, hide: impl Fn(&mut Rig), back: impl Fn(&mut Rig)) {
-    let mut rig = Rig::watching(Role::Member);
+    hides_in(Rig::watching(Role::Member), name, why, (hide, back));
+}
+
+/// Same, wherever `rig` watches.
+pub(super) fn hides_in(
+    mut rig: Rig,
+    name: &str,
+    why: PlayerHidden,
+    (hide, back): (impl Fn(&mut Rig), impl Fn(&mut Rig)),
+) {
+    let (opened, before) = (rig.host.opened(), rig.position.as_secs_f64());
     assert_eq!(rig.seen(), SEEN, "{name}");
     hide(&mut rig);
     assert_eq!(rig.status(), Some(PlayerStatus::Hidden(why)), "{name}");
@@ -46,22 +56,25 @@ fn hides(name: &str, why: PlayerHidden, hide: impl Fn(&mut Rig), back: impl Fn(&
     let watch = PlaybackRequest::WatchPlayback { entry_id };
     assert_eq!(rig.sent[1..], [watch], "{name}");
     rig.run(3);
-    assert_eq!(rig.host.opened(), 1, "{name}");
+    assert_eq!(rig.host.opened(), opened, "{name}");
     assert_eq!(rig.status(), Some(PlayerStatus::Playing), "{name}");
-    // 60 s, then 8, 20 and 3 s: where the others are.
-    let there = rig.position.as_secs_f64();
-    assert!((90.0..92.0).contains(&there), "{name}: {there}");
+    // 20 and 3 s later: where the others are.
+    let there = rig.position.as_secs_f64() - before;
+    assert!((22.0..24.5).contains(&there), "{name}: {there}");
 }
 
 pub(super) fn window(rig: &mut Rig, seen: WindowSeen) {
     let look = WindowLook {
         seen,
         fullscreen: false,
+        overlapped: false,
     };
-    rig.intent(Intent::Video(VideoIntent::Window(
-        WindowOf::Main,
-        Some(look),
-    )));
+    looks(rig, WindowOf::Main, look);
+}
+
+/// The system shows this window so, and goes on.
+pub(super) fn looks(rig: &mut Rig, window: WindowOf, look: WindowLook) {
+    rig.intent(Intent::Video(VideoIntent::Window(window, Some(look))));
     advance(&mut rig.harness, Duration::from_millis(300));
     let commands = rig.harness.model.settle_videos(&rig.harness.states);
     rig.carry_out(commands);
@@ -104,8 +117,13 @@ fn off_the_screen_it_is_paused_and_told() {
     hides(
         "no room",
         NoRoom,
-        |rig| rig.act(PlaybackIntent::Room(PlayerRoom::TooSmall)),
-        |rig| rig.act(PlaybackIntent::Room(PlayerRoom::Enough)),
+        |rig| {
+            rig.act(PlaybackIntent::Room(
+                PlayerWindow::Main,
+                PlayerRoom::TooSmall,
+            ))
+        },
+        |rig| rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough)),
     );
 }
 
@@ -120,13 +138,13 @@ fn on_another_server_it_is_paused() {
     assert_eq!(rig.status(), Some(PlayerStatus::Hidden(why)));
 }
 
-type Act = fn(&mut Rig);
+pub(super) type Act = fn(&mut Rig);
 
 fn escape(rig: &mut Rig) {
     rig.intent(Intent::Cancel);
 }
 
-fn modal(modal: Modal) -> impl Fn(&mut Rig) {
+pub(super) fn modal(modal: Modal) -> impl Fn(&mut Rig) {
     move |rig| {
         rig.harness.model.modals.push(modal.clone());
         rig.settle();
@@ -135,7 +153,7 @@ fn modal(modal: Modal) -> impl Fn(&mut Rig) {
 
 /// Opens each overlay that can reach the player, and closes it; `None`, it
 /// never does. No default: a new overlay needs its line.
-fn over(overlay: Overlay) -> Option<(Act, Act)> {
+pub(super) fn over(overlay: Overlay) -> Option<(Act, Act)> {
     match overlay {
         Overlay::Window => Some((|rig| rig.intent(open_card(BOB)), escape)),
         Overlay::Launcher => Some((

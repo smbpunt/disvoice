@@ -136,7 +136,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
         // The menu of the server opens the dialog: a window, like the others.
         Intent::ServerPhoto(_) => false,
-        Intent::FieldLeft(_) => true,
+        Intent::FieldLeft(_) | Intent::PlacePlayerWindow(_) => true,
         Intent::PlaceViewerWindow(..) | Intent::Share(_) | Intent::Video(_) | Intent::Slide(..) => {
             intent.reports_drawing() || share_viewer::from_viewer_windows(intent)
         }

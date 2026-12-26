@@ -4,11 +4,12 @@
 //! being watched (F185); voices volume; microphone and headset (F21, F139);
 //! "Partager", which opens the launcher or the menu to stop and to add (F448,
 //! F458), beside what is shared (F117, F122, F125); "Quitter".
+//! Above it, the reminder of a video paused in the call (F535).
 //! Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
     AppView, CallBarView, Intent, LauncherIntent, SendingView, ShareButtonView, ShareMenuRow,
-    ShareView, VoiceBarView, VoiceLinkView,
+    ShareView, VideoReminderView, VoiceBarView, VoiceLinkView, WatchActionView,
 };
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
@@ -48,10 +49,36 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
         div()
             .flex()
             .flex_none()
+            .flex_col()
+            .items_center()
+            .gap(t.space.md)
             .w_full()
-            .justify_center()
+            .children(call.video.as_ref().map(|video| reminder(video, ctx)))
             .child(bar),
     )
+}
+
+/// Above the bar, outside the call view: the video waits there, and how to see
+/// it (F535).
+fn reminder(view: &VideoReminderView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let button = |id: &'static str, action: &WatchActionView, first| {
+        let on_click = action.intent.clone();
+        let on_click = on_click.map(|intent| ctx.intents.on_click(intent));
+        chip(id, action.label.clone(), first, on_click, t).flex_none()
+    };
+    raised(t)
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .min_w_0()
+        .max_w_full()
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .rounded(t.radius.card)
+        .child(caption(view.text.clone(), t).min_w_0().truncate())
+        .child(button("video-back", &view.back, true))
+        .child(button("video-apart", &view.apart, false))
 }
 
 /// Link status and voices volume: the part that yields. The

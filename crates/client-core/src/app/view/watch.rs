@@ -8,11 +8,12 @@ use super::super::intent::{Intent, PlaybackIntent};
 use super::super::interface_prefs::YoutubeAgreement;
 use super::super::model::AppModel;
 use super::super::model::playback::{Component, video_of};
+use super::super::model::share_viewer::{ViewerMove, ViewerPlace};
 use super::super::outside::OutsidePage;
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerHidden;
 use super::{PlayerStatus, playback};
-use crate::i18n::{CommonLabel, Lang, WatchLabel};
+use crate::i18n::{CommonLabel, Lang, ShareLabel, ViewerLabel, VoiceLabel, WatchLabel};
 use crate::servers::ServerId;
 
 /// The video of the channel, for me alone.
@@ -22,11 +23,13 @@ pub struct WatchView {
     pub main: Option<WatchActionView>,
     /// "Stop watching".
     pub stop: Option<WatchActionView>,
+    /// To another window, or back (F535).
+    pub moves: Vec<WatchMoveView>,
     /// What to know now: a piece of advice, or why nothing is seen.
     pub note: Option<String>,
     /// Help for a component that is missing or does not start (F538).
     pub help: Option<PageLinkView>,
-    /// The player has a place in the call view, with this text under it: it is
+    /// The player has a place in this window, with this text under it: it is
     /// read as long as the player is not there. `None`: no place.
     pub place: Option<String>,
 }
@@ -38,6 +41,47 @@ pub struct WatchActionView {
     pub label: String,
     /// What it does; `None`: greyed, [`WatchView::note`] says why.
     pub intent: Option<Intent>,
+}
+
+/// Button that takes the video to another window, drawn as an icon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchMoveView {
+    /// Where to.
+    pub goes: ViewerMove,
+    /// Its tooltip.
+    pub label: String,
+}
+
+impl WatchMoveView {
+    fn new(goes: ViewerMove, lang: Lang) -> Self {
+        let label = match goes {
+            ViewerMove::OpenWindow => WatchLabel::OpenApart.text(lang),
+            ViewerMove::BringBack => ViewerLabel::BringBack.text(lang),
+            ViewerMove::ToggleFullscreen => ShareLabel::Fullscreen.text(lang),
+            // In fullscreen itself: how to leave it without the button.
+            ViewerMove::ExitFullscreen => ViewerLabel::EscapeFullscreen.text(lang),
+        };
+        Self {
+            goes,
+            label: label.to_owned(),
+        }
+    }
+
+    /// What a click sends.
+    pub fn intent(&self) -> Intent {
+        Intent::Playback(PlaybackIntent::Move(self.goes))
+    }
+}
+
+/// Outside the call view, a video watched there is paused: what to do (F535).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoReminderView {
+    /// "Vidéo en pause chez vous."
+    pub text: String,
+    /// Back to the call.
+    pub back: WatchActionView,
+    /// In a window of its own.
+    pub apart: WatchActionView,
 }
 
 /// Link to a page of [`OutsidePage`].
@@ -101,7 +145,54 @@ pub(super) fn view(
     let lang = model.lang();
     Some(match playback::status(model, states) {
         None | Some(PlayerStatus::AwaitsAgreement) => offer(model, states, channel),
-        Some(status) => watched(status, lang),
+        Some(status) => match model.playback.place() {
+            ViewerPlace::Call => watched(status, ViewerPlace::Call, lang),
+            place @ (ViewerPlace::Window | ViewerPlace::Fullscreen(_)) => elsewhere(place, lang),
+        },
+    })
+}
+
+/// In the call, while another window carries the player.
+fn elsewhere(place: ViewerPlace, lang: Lang) -> WatchView {
+    let (said, back, label) = if place.fullscreen() {
+        let label = ShareLabel::ExitFullscreen.text(lang);
+        (
+            WatchLabel::ShownFullscreen,
+            ViewerMove::ExitFullscreen,
+            label,
+        )
+    } else {
+        let label = ViewerLabel::BringBack.text(lang);
+        (WatchLabel::ShownApart, ViewerMove::BringBack, label)
+    };
+    WatchView {
+        main: Some(WatchActionView {
+            intent: Some(Intent::Playback(PlaybackIntent::Move(back))),
+            label: label.to_owned(),
+        }),
+        stop: Some(action(WatchLabel::Stop, PlaybackIntent::Stop, lang)),
+        moves: Vec::new(),
+        note: Some(note(said, lang)),
+        help: None,
+        place: None,
+    }
+}
+
+/// The player is off the screen because the call is: how to see it.
+pub(super) fn reminder(model: &AppModel, states: &dyn ServerStates) -> Option<VideoReminderView> {
+    let hidden = PlayerStatus::Hidden(PlayerHidden::CallNotShown);
+    if playback::status(model, states) != Some(hidden) {
+        return None;
+    }
+    let lang = model.lang();
+    let apart = PlaybackIntent::Move(ViewerMove::OpenWindow);
+    Some(VideoReminderView {
+        text: note(WatchLabel::PausedOutside, lang),
+        back: WatchActionView {
+            label: VoiceLabel::BackToCall.text(lang).to_owned(),
+            intent: Some(Intent::OpenCall),
+        },
+        apart: action(WatchLabel::OpenApart, apart, lang),
     })
 }
 
@@ -121,6 +212,7 @@ fn offer(model: &AppModel, states: &dyn ServerStates, channel: (ServerId, Channe
     WatchView {
         main: Some(main),
         stop: None,
+        moves: Vec::new(),
         note: Some(note(greyed.unwrap_or(WatchLabel::HeadsetAdvised), lang)),
         help: missing.map(|_| help),
         place: None,
@@ -131,10 +223,16 @@ fn note(label: WatchLabel, lang: Lang) -> String {
     label.text(lang).to_owned()
 }
 
-/// "Watch" was clicked: what is there, and what to do.
-fn watched(status: PlayerStatus, lang: Lang) -> WatchView {
+/// "Watch" was clicked: what is there, and what to do, in the window that
+/// carries the player.
+pub(super) fn watched(status: PlayerStatus, place: ViewerPlace, lang: Lang) -> WatchView {
     let (said, main) = match status {
-        PlayerStatus::Hidden(PlayerHidden::NoRoom) => (Some(WatchLabel::NoRoom), None),
+        PlayerStatus::Hidden(PlayerHidden::NoRoom) if place == ViewerPlace::Call => {
+            let apart = PlaybackIntent::Move(ViewerMove::OpenWindow);
+            let apart = (WatchLabel::OpenApart, apart);
+            (Some(WatchLabel::NoRoom), Some(apart))
+        }
+        PlayerStatus::Hidden(PlayerHidden::NoRoom) => (Some(WatchLabel::NoRoomApart), None),
         // Its place is known at the next draw.
         PlayerStatus::Hidden(PlayerHidden::NotLaid)
         | PlayerStatus::Loading
@@ -143,6 +241,7 @@ fn watched(status: PlayerStatus, lang: Lang) -> WatchView {
             PlayerHidden::Overlay
             | PlayerHidden::WindowReduced
             | PlayerHidden::BehindFullscreen
+            | PlayerHidden::UnderWindow
             | PlayerHidden::CallNotShown,
         ) => (Some(WatchLabel::Covered), None),
         PlayerStatus::NeedsClick => (Some(WatchLabel::NeedsClick), None),
@@ -163,8 +262,20 @@ fn watched(status: PlayerStatus, lang: Lang) -> WatchView {
     };
     // Nothing to show there: the others take the room.
     let over = matches!(status, PlayerStatus::Refused | PlayerStatus::Broken);
+    let moves: &[_] = match place {
+        ViewerPlace::Call if over => &[],
+        ViewerPlace::Call => &[ViewerMove::OpenWindow, ViewerMove::ToggleFullscreen],
+        ViewerPlace::Window if over => &[ViewerMove::BringBack],
+        ViewerPlace::Window => &[ViewerMove::ToggleFullscreen, ViewerMove::BringBack],
+        ViewerPlace::Fullscreen(_) => &[ViewerMove::ExitFullscreen],
+    };
+    // Not twice: it may be the main button.
+    let main_move = main.map(|(_, does)| does);
+    let moves = moves.iter().copied();
+    let moves = moves.filter(|goes| main_move != Some(PlaybackIntent::Move(*goes)));
     let said = said.map(|label| note(label, lang));
     WatchView {
+        moves: moves.map(|goes| WatchMoveView::new(goes, lang)).collect(),
         main: main.map(|(label, does)| action(label, does, lang)),
         stop: Some(action(WatchLabel::Stop, PlaybackIntent::Stop, lang)),
         place: (!over).then(|| said.clone().unwrap_or_default()),

@@ -123,14 +123,16 @@ impl AppModel {
     /// nothing at all without a banner in sight or while nothing advances.
     pub(crate) fn banner_moves_in(&self, states: &dyn ServerStates) -> Option<Duration> {
         let windows = &self.share.follow.windows;
-        if matches!(self.panel, Some(Panel::Settings(_)))
-            || self.launcher.is_some()
-            || windows.seen(WindowOf::Main) != WindowSeen::Visible
-        {
-            return None;
-        }
+        let main = !matches!(self.panel, Some(Panel::Settings(_)))
+            && self.launcher.is_none()
+            && windows.seen(WindowOf::Main) == WindowSeen::Visible;
         let now = self.storage.clock.now();
-        let places = self.banner_places(states).into_iter().flatten();
+        let places = self.banner_places(states).into_iter().filter(|_| main);
+        // The windows of the player have theirs too (F535).
+        let apart = states
+            .active_voice()
+            .filter(|_| self.player_seen_apart(states));
+        let places = places.chain([apart]).flatten();
         let due = places.filter_map(|(server, channel)| {
             let playing = states.state(server)?.playing(channel)?;
             playback::moves_in(&playing.clock, playing.entry.duration_ms, now)

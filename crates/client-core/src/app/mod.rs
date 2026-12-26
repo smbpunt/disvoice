@@ -174,7 +174,7 @@ pub use model::mosaic::{
 };
 /// Key of a profile picture in memory, named by the avatars (F300).
 pub use model::photos::PhotoKey;
-pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
+pub use model::share_viewer::{ViewerMove, ViewerOrigin, ViewerPlace};
 pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
 /// Pages of the help and of the agreement of the videos (F531, F538).
@@ -309,7 +309,10 @@ pub use view::{NoteView, WatchTogetherView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
 /// Watching the video of a voice channel (F530 to F538).
-pub use view::{PageLinkView, WatchActionView, WatchAgreementView, WatchSettingsView, WatchView};
+pub use view::{
+    PageLinkView, PlayerWindowView, VideoReminderView, WatchActionView, WatchAgreementView,
+    WatchMoveView, WatchSettingsView, WatchView,
+};
 /// What a voice channel plays, its banner and its queue (F527, F528).
 pub use view::{
     PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,

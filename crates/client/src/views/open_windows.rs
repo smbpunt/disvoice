@@ -2,7 +2,8 @@
 //! following the model: the separate one ([`super::share_window`]) and the
 //! fullscreen one ([`super::viewer_window`]) of each. What the system shows of
 //! them, and of the main window, goes back to the model (F465 to F467), which
-//! alone decides what it changes.
+//! alone decides what it changes. Those of the YouTube player are read with them
+//! ([`super::player_windows`]).
 
 use std::collections::HashMap;
 
@@ -12,6 +13,7 @@ use disvoice_client_core::app::{
 use disvoice_platform::window::{SystemWindow, look};
 use gpui::{App, DisplayId, Render, Window, WindowHandle};
 
+use super::player_windows::PlayerSystems;
 use super::share_window::{self, ShareWindow};
 use super::video::Videos;
 use super::viewer_window::{self, FullscreenViewer};
@@ -38,16 +40,20 @@ pub(super) struct OpenWindows {
     main: Option<SystemWindow>,
     separate: HashMap<VideoId, Opened<ShareWindow>>,
     fullscreen: HashMap<VideoId, Opened<FullscreenViewer>>,
+    /// Those of the YouTube player, which the layer opens: one may cover
+    /// another.
+    player: PlayerSystems,
     reports: WindowReports,
 }
 
 impl OpenWindows {
     /// None open yet, `main` being the main window.
-    pub(super) fn new(main: &Window) -> Self {
+    pub(super) fn new(main: &Window, player: PlayerSystems) -> Self {
         Self {
             main: SystemWindow::of(main),
             separate: HashMap::new(),
             fullscreen: HashMap::new(),
+            player,
             reports: WindowReports::default(),
         }
     }
@@ -138,6 +144,11 @@ impl OpenWindows {
     /// What the system now shows of all the windows: what to tell the model,
     /// nothing if nothing changed.
     pub(super) fn changes(&mut self) -> Vec<VideoIntent> {
+        let closed = self.player.take_closed().into_iter();
+        let mut changes: Vec<_> = closed
+            .filter_map(|window| self.reports.closed(window))
+            .collect();
+        let player = self.player.open();
         let main = self.main.iter().map(|main| (WindowOf::Main, main));
         let separate = self.separate.iter().filter_map(|(video, opened)| {
             let system = opened.system.as_ref()?;
@@ -147,13 +158,18 @@ impl OpenWindows {
             let system = opened.system.as_ref()?;
             Some((WindowOf::Fullscreen(*video), system))
         });
-        let (windows, systems): (Vec<_>, Vec<_>) = main.chain(separate).chain(fullscreen).unzip();
+        let (windows, systems): (Vec<_>, Vec<_>) = main
+            .chain(separate)
+            .chain(fullscreen)
+            .chain(player.iter().map(|(window, system)| (*window, system)))
+            .unzip();
         // Nothing can be said while the screen is locked or asleep: as before.
         let Some(looks) = look(&systems) else {
-            return Vec::new();
+            return changes;
         };
-        self.reports
-            .changes(windows.into_iter().zip(looks).collect())
+        let open = windows.into_iter().zip(looks).collect();
+        changes.extend(self.reports.changes(open));
+        changes
     }
 
     /// Nothing is watched any more: no window is followed, the main one

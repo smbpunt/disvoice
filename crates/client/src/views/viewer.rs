@@ -38,6 +38,7 @@ use tokio::sync::watch;
 use super::VideoPlaces;
 use super::bubble::{self, Bubble};
 use super::open_windows::{self, OpenWindows};
+use super::player_windows::PlayerSystems;
 use super::video::{VideoSurface, Videos, show_video};
 use super::video_places::{InPlace, in_place};
 use super::video_tile::{self, Tile};
@@ -79,6 +80,7 @@ impl ShareViewer {
         mut views: watch::Receiver<Arc<AppView>>,
         videos: Videos,
         places: VideoPlaces,
+        player: PlayerSystems,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -114,7 +116,7 @@ impl ShareViewer {
             surfaces: HashMap::new(),
             dragged: Rc::default(),
             places,
-            windows: OpenWindows::new(window),
+            windows: OpenWindows::new(window, player),
             reading: None,
             preview: None,
             _views: task,

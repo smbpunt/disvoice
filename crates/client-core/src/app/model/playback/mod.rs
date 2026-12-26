@@ -12,7 +12,7 @@
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
 //! (previews of the chat), what a launch became in [`launch`]; the queue, the
 //! banner and the loss of the music, in [`queue`]. [`share_sound`] keeps the
-//! player out of my own share.
+//! player out of my own share; [`windows`] says which window carries it.
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
@@ -27,11 +27,13 @@ mod queue;
 mod search;
 mod share_sound;
 mod together;
+mod windows;
 
 pub(crate) use queue::sees_queue;
 pub(crate) use search::Search;
 pub(crate) use together::{Together, shows_a_video};
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
@@ -45,8 +47,12 @@ use super::super::interface_prefs::YoutubeAgreement;
 use super::super::playback::{self, Out, Viewer};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
+use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
-use crate::player::{PlayerCommand, PlayerError, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
+use super::share_viewer::ViewerPlace;
+use crate::player::{
+    PlayerCommand, PlayerError, PlayerFault, PlayerId, PlayerOrder, PlayerVolume, PlayerWindow,
+};
 use crate::servers::{ServerId, VoiceStatus};
 use crate::state::playback::{HeardClock, PlayingNow};
 
@@ -81,8 +87,10 @@ pub(crate) struct PlaybackModel {
     /// "Watch" clicked without the agreement: the question is on screen.
     pub(crate) asked: Option<Place>,
     pub(crate) watch: Option<Watch>,
-    /// Room of the player in the call view.
-    room: PlayerRoom,
+    /// Room of the player in each window, as the interface last told it.
+    rooms: HashMap<PlayerWindow, PlayerRoom>,
+    /// Last place of its separate window, until it closes (F535).
+    moved: Option<WindowPlacement>,
     /// Players opened so far: the number of the last one.
     opened: u64,
     /// Seconds a jump takes here, learnt by the players before.
@@ -115,6 +123,8 @@ pub(crate) struct PlaybackModel {
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
     place: Place,
+    /// Call view, window or fullscreen (F535), for the whole queue too.
+    shown_in: ViewerPlace,
     pub(crate) player: Option<Player>,
     /// The item that would not play here: not tried again by itself.
     pub(crate) failed: Option<(PlaybackEntryId, PlayerFault)>,
@@ -129,6 +139,8 @@ pub(crate) struct Watch {
 pub(crate) struct Player {
     id: PlayerId,
     entry: PlaybackEntryId,
+    /// The window it opened in.
+    window: PlayerWindow,
     pub(crate) viewer: Viewer,
     /// Last clock given to the viewer.
     heard: HeardClock,
@@ -204,10 +216,12 @@ impl AppModel {
             }
             PlaybackIntent::Rejoin => self.with_viewer(|viewer| viewer.rejoin(now)),
             PlaybackIntent::Resynchronize => self.with_viewer(|viewer| viewer.resynchronize(now)),
-            PlaybackIntent::Room(room) => {
-                self.playback.room = room;
+            PlaybackIntent::Move(action) => self.move_player(action, states),
+            PlaybackIntent::Room(window, room) => {
+                self.playback.rooms.insert(window, room);
                 self.follow_playback(states)
             }
+            PlaybackIntent::MainWindowClosed => self.main_window_closed(states),
             PlaybackIntent::Player(id, event) => self.player_said(id, event, states),
             PlaybackIntent::PickResult(search, rank) => self.pick_result(search, rank, states),
             PlaybackIntent::CloseSearch => {
@@ -259,6 +273,7 @@ impl AppModel {
                     None => {
                         self.playback.watch = Some(Watch {
                             place,
+                            shown_in: ViewerPlace::Call,
                             player: None,
                             failed: None,
                             alone: None,

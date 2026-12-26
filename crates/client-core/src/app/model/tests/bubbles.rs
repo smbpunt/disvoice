@@ -74,6 +74,7 @@ fn window(harness: &mut Harness, window: WindowOf, seen: WindowSeen) {
     let look = WindowLook {
         seen,
         fullscreen: false,
+        overlapped: false,
     };
     act(harness, VideoIntent::Window(window, Some(look)));
     advance(harness, Duration::from_millis(300));

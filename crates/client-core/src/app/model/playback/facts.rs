@@ -3,7 +3,6 @@
 
 use disvoice_protocol::Role;
 
-use super::super::super::overlay::Overlay;
 use super::super::super::playback::{self, Control, Heard};
 use super::super::super::states::ServerStates;
 use super::super::super::video_plan::{PlayerHidden, PlayerScene, player_hidden};
@@ -16,9 +15,11 @@ use crate::state::playback::PlayingNow;
 impl AppModel {
     /// Why the player is off the screen; `None`, it is on it or could be.
     pub(crate) fn player_hidden(&self, states: &dyn ServerStates) -> Option<PlayerHidden> {
+        let window = self.playback.place().into();
+        let room = self.playback.rooms.get(&window);
         let player = PlayerScene {
-            over: Overlay::first_over_the_call(self),
-            room: self.playback.room,
+            carrier: self.player_carrier(),
+            room: room.copied().unwrap_or_default(),
         };
         player_hidden(&self.scene(states), player)
     }

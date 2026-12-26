@@ -90,6 +90,7 @@ fn main_window(harness: &mut Harness, seen: WindowSeen) {
     let look = WindowLook {
         seen,
         fullscreen: false,
+        overlapped: false,
     };
     let look = VideoIntent::Window(WindowOf::Main, Some(look));
     act(harness, look);

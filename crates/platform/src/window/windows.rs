@@ -4,11 +4,12 @@
 
 use std::ffi::c_void;
 
-use disvoice_client_core::desktop::{ScreenSpaces, WindowFacts, WindowPresence};
+use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
 use raw_window_handle::RawWindowHandle;
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{
-    DWMWA_CLOAKED, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmGetWindowAttribute, DwmSetWindowAttribute,
+    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -96,17 +97,21 @@ impl Native {
         } else {
             WindowPresence::InSight
         };
+        // A window missing from the list is just closing: under the rest.
+        let rank = stack.iter().position(|window| *window == self.id());
+        let rank = rank.unwrap_or(stack.len());
         WindowFacts {
             presence,
             fullscreen: frameless(self.window),
             screen: (!monitor.is_invalid()).then_some(monitor.0 as usize as u64),
-            // A window missing from the list is just closing: under the rest.
-            depth: Some(
-                stack
-                    .iter()
-                    .position(|window| *window == self.id())
-                    .unwrap_or(stack.len()),
-            ),
+            depth: Some(rank),
+            area: frame(self.window).map(|frame| WindowArea {
+                rank,
+                left: frame.left,
+                start: frame.top,
+                width: frame.right.saturating_sub(frame.left),
+                height: frame.bottom.saturating_sub(frame.top),
+            }),
         }
     }
 }
@@ -151,6 +156,22 @@ fn cloaked(window: HWND) -> bool {
         )
     };
     read.is_ok() && cloaked != 0
+}
+
+/// What is drawn of a window, in pixels, without the invisible edges by which
+/// it is resized: two windows side by side would overlap by them.
+fn frame(window: HWND) -> Option<RECT> {
+    let mut frame = RECT::default();
+    // SAFETY: read in a local value of the size given.
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            window,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&raw mut frame).cast(),
+            size_of::<RECT>() as u32,
+        )
+    };
+    read.is_ok().then_some(frame)
 }
 
 /// In fullscreen: without the frame that every window of the client has

@@ -14,8 +14,8 @@ use super::model::share_viewer::ViewerPlace;
 use crate::desktop::WindowSeen;
 use crate::media::VideoId;
 use crate::media::views::WantedVideo;
+pub(crate) use player::{PlayerCarrier, PlayerScene, player_hidden};
 pub use player::{PlayerHidden, PlayerRoom};
-pub(crate) use player::{PlayerScene, player_hidden};
 
 /// What the main window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

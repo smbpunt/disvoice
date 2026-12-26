@@ -1,7 +1,7 @@
 //! Icons of what a voice channel plays (F527, F528), of the Lucide set like
 //! those of [`crate::icons`], embedded the same way.
 
-use disvoice_client_core::app::PlayingKind;
+use disvoice_client_core::app::{PlayingKind, ViewerMove};
 
 use crate::icons;
 
@@ -13,14 +13,20 @@ pub(crate) const NEXT: &str = "playback/skip-forward.svg";
 /// "File d'attente".
 pub(crate) const QUEUE: &str = "playback/list-music.svg";
 const MUSIC: &str = "playback/music.svg";
+/// "Ramener", out of the window of the video (F535).
+const BRING_BACK: &str = "playback/corner-down-left.svg";
 
 /// Embedded files, by path.
-pub(crate) const EMBEDDED: [(&str, &[u8]); 5] = [
+pub(crate) const EMBEDDED: [(&str, &[u8]); 6] = [
     (PLAY, include_bytes!("../assets/icons/play.svg")),
     (PAUSE, include_bytes!("../assets/icons/pause.svg")),
     (NEXT, include_bytes!("../assets/icons/skip-forward.svg")),
     (QUEUE, include_bytes!("../assets/icons/list-music.svg")),
     (MUSIC, include_bytes!("../assets/icons/music.svg")),
+    (
+        BRING_BACK,
+        include_bytes!("../assets/icons/corner-down-left.svg"),
+    ),
 ];
 
 /// Pictogram of music or of a video, for `gpui::svg`.
@@ -28,6 +34,16 @@ pub(crate) fn kind(kind: PlayingKind) -> &'static str {
     match kind {
         PlayingKind::Music => MUSIC,
         PlayingKind::Video => icons::VIDEO,
+    }
+}
+
+/// Icon of what takes the video to another window (F535).
+pub(crate) fn watch_move(goes: ViewerMove) -> &'static str {
+    match goes {
+        ViewerMove::OpenWindow => icons::OPEN_WINDOW,
+        ViewerMove::BringBack => BRING_BACK,
+        ViewerMove::ToggleFullscreen => icons::FULLSCREEN,
+        ViewerMove::ExitFullscreen => icons::EXIT_FULLSCREEN,
     }
 }
 

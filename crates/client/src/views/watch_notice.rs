@@ -11,10 +11,10 @@ use gpui::{
     App, ClickEvent, Div, ParentElement as _, SharedString, Stateful, Styled as _, Window, div,
 };
 
-use super::Ctx;
 use super::controls::chip;
 use super::modals::{self, card, paragraph};
 use super::widgets::{ButtonKind, button, link, section_label};
+use super::{Ctx, Pen};
 
 /// The window of the agreement.
 pub(crate) fn dialog(view: &WatchAgreementView, ctx: &Ctx) -> Div {
@@ -72,10 +72,10 @@ pub(crate) fn settings(view: &WatchSettingsView, ctx: &Ctx) -> Div {
 }
 
 /// Link to one of our fixed pages, in the system browser.
-pub(crate) fn page_link(
+pub(crate) fn page_link<'a>(
     id: impl Into<gpui::ElementId>,
     view: &PageLinkView,
-    ctx: &Ctx,
+    ctx: impl Into<Pen<'a>>,
 ) -> Stateful<Div> {
     let page = view.page;
     let on_click = move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(page.address());
@@ -83,6 +83,6 @@ pub(crate) fn page_link(
         id,
         SharedString::from(view.label.clone()),
         on_click,
-        ctx.theme,
+        ctx.into().theme,
     )
 }

@@ -67,6 +67,7 @@ fn window(client: &Client, window: WindowOf, seen: WindowSeen) {
     let look = WindowLook {
         seen,
         fullscreen: false,
+        overlapped: false,
     };
     video(client, VideoIntent::Window(window, Some(look)));
 }

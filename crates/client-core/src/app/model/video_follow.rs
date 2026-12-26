@@ -10,14 +10,14 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::{VideoViews, ViewVersion};
 
 use super::super::command::{Command, ShareCommand, ShareRequest};
-use super::super::intent::{Intent, VideoIntent};
+use super::super::intent::{Intent, PlaybackIntent, VideoIntent};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::super::video_plan::{self, Candidate, DrawnSize, Frame, MainView, Scene};
 use super::super::window_follow::{FollowedWindows, WindowOf};
 use super::AppModel;
 use super::share::{OwnShare, request};
-use super::share_viewer::ViewerPlace;
+use super::share_viewer::{ViewerMove, ViewerPlace};
 use crate::desktop::{WindowLook, WindowSeen};
 use crate::media::VideoId;
 
@@ -194,8 +194,15 @@ impl AppModel {
             self.share.watched.settle_sizes();
         }
         let mut commands = Vec::new();
-        for video in self.share.follow.windows.settle(now) {
-            let left = Intent::Video(VideoIntent::ExitFullscreen(video));
+        for window in self.share.follow.windows.settle(now) {
+            let left = match window {
+                WindowOf::Fullscreen(video) => Intent::Video(VideoIntent::ExitFullscreen(video)),
+                WindowOf::PlayerFullscreen => {
+                    Intent::Playback(PlaybackIntent::Move(ViewerMove::ExitFullscreen))
+                }
+                // None of them fills a screen.
+                WindowOf::Main | WindowOf::Separate(_) | WindowOf::PlayerSeparate => continue,
+            };
             commands.extend(self.handle_intent(left, states));
         }
         commands.extend(self.follow_videos(states));

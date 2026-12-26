@@ -177,6 +177,9 @@ pub(crate) struct Sizes {
     /// rooms and members columns, the call bar fits on two
     /// lines without its buttons overflowing.
     pub(crate) window_min: (Pixels, Pixels),
+    /// Same for the separate window of the YouTube player: under its banner
+    /// and its buttons, 200 × 200 points at least are left for it (F532).
+    pub(crate) player_window_min: (Pixels, Pixels),
     /// Avatar of the author of a mention, tile of a server badge (home).
     pub(crate) avatar_md: Pixels,
     /// Avatar of a "En direct" card of the calm home.
@@ -337,6 +340,7 @@ impl Sizes {
             call_volume_min: px(120.),
             call_link_min: px(64.),
             window_min: (px(860.), px(600.)),
+            player_window_min: (px(560.), px(440.)),
             avatar_md: px(36.),
             avatar_lg: px(56.),
             home_page: px(1240.),

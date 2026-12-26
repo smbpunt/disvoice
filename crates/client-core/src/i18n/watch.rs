@@ -34,8 +34,18 @@ pub enum WatchLabel {
     Refused,
     /// The player broke down, here only.
     Broken,
-    /// Less than 200 × 200 points (F532).
+    /// Less than 200 × 200 points in the call view (F532).
     NoRoom,
+    /// Same, in a window of its own.
+    NoRoomApart,
+    /// Button: the video in a window of its own (F535).
+    OpenApart,
+    /// Said in the call while the video is in its window.
+    ShownApart,
+    /// Said in the call while it fills a screen.
+    ShownFullscreen,
+    /// Reminder outside the call view.
+    PausedOutside,
     /// No web component on this computer (F538).
     ComponentMissing,
     /// It is there and does not start (F538).

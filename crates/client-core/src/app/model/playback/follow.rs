@@ -8,9 +8,11 @@ use super::super::super::command::Command;
 use super::super::super::playback::{Control, Viewer};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
+use super::super::share_viewer::ViewerMove;
 use super::{Player, player, video_of};
 use crate::player::{
     PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerSetup, PlayerShown, PlayerVolume,
+    PlayerWindow,
 };
 use crate::state::playback::PlayingNow;
 
@@ -49,14 +51,19 @@ impl AppModel {
         let mut commands = Vec::new();
         let playing = video_of(place, states);
         let entry = playing.map(|playing| playing.entry.entry_id);
-        let open = watch.player.as_ref().map(|open| open.entry);
-        if open.is_some() && open != entry {
+        let window = PlayerWindow::from(watch.shown_in);
+        let kept = |open: &Player| Some(open.entry) == entry && open.window == window;
+        if watch.player.as_ref().is_some_and(|open| !kept(open)) {
             commands.extend(self.close_player());
         }
         // The server forgets who watched an item with the item.
         if let Some(watch) = &mut self.playback.watch {
             watch.failed = watch.failed.filter(|(failed, _)| Some(*failed) == entry);
             watch.told = watch.told.filter(|told| Some(*told) == entry);
+            // Nothing to see in fullscreen while music plays.
+            if playing.is_none() {
+                watch.shown_in = watch.shown_in.after(ViewerMove::ExitFullscreen, false);
+            }
         }
         if let Some(playing) = playing {
             commands.extend(self.follow_video(playing, states));
@@ -73,6 +80,7 @@ impl AppModel {
         let Some(watch) = &mut self.playback.watch else {
             return Vec::new();
         };
+        let window = PlayerWindow::from(watch.shown_in);
         let entry = playing.entry.entry_id;
         let failed = watch.failed.is_some_and(|(failed, _)| failed == entry);
         let mut commands = Vec::new();
@@ -80,7 +88,7 @@ impl AppModel {
             // F533: the next video opens alone, but never off the screen.
             self.playback.opened += 1;
             let mut open = opened(
-                PlayerId(self.playback.opened),
+                (PlayerId(self.playback.opened), window),
                 playing,
                 (control, volume, self.playback.lead),
             );
@@ -91,7 +99,7 @@ impl AppModel {
                 video: playing.entry.video_id.clone(),
                 volume,
             };
-            commands.push(player(PlayerCommand::Open(open.id, setup)));
+            commands.push(player(PlayerCommand::Open(open.id, window, setup)));
             commands.push(player(PlayerCommand::Show(open.id, PlayerShown::Shown)));
             watch.player = Some(open);
             return commands;
@@ -194,13 +202,14 @@ impl AppModel {
 }
 
 fn opened(
-    id: PlayerId,
+    (id, window): (PlayerId, PlayerWindow),
     playing: &PlayingNow,
     (control, volume, lead): (Control, PlayerVolume, Option<f64>),
 ) -> Player {
     Player {
         id,
         entry: playing.entry.entry_id,
+        window,
         viewer: Viewer::new(playing.clock, playing.entry.duration_ms, control, lead),
         heard: playing.clock,
         volume,

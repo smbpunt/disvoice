@@ -37,10 +37,14 @@ pub enum ViewerOrigin {
 
 /// Move of a video from one place to another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ViewerMove {
+pub enum ViewerMove {
+    /// From the call view to a window of its own.
     OpenWindow,
+    /// From its window back to the call view.
     BringBack,
+    /// To fullscreen, or back from it.
     ToggleFullscreen,
+    /// Back from fullscreen only.
     ExitFullscreen,
 }
 
@@ -58,9 +62,9 @@ impl ViewerPlace {
     }
 
     /// Place after a user action on a watched video.
-    /// The window opens as soon as requested; fullscreen waits for the image.
-    fn after(self, action: ViewerMove, state: WatchState) -> Self {
-        let viewing = state == WatchState::Viewing;
+    /// The window opens as soon as requested; fullscreen waits for the image
+    /// (`viewing`).
+    pub(super) fn after(self, action: ViewerMove, viewing: bool) -> Self {
         match action {
             ViewerMove::OpenWindow => match self {
                 Self::Call => Self::Window,
@@ -114,7 +118,7 @@ impl AppModel {
             return Vec::new();
         };
         let before = watched.place;
-        let after = before.after(action, watched.state);
+        let after = before.after(action, watched.state == WatchState::Viewing);
         self.share.watched.move_to(video, after);
         if before.fullscreen() && !after.fullscreen() {
             let under = match after {
@@ -156,6 +160,9 @@ impl AppModel {
         let before = self.prefs.viewer_windows.clone();
         for (kind, placement) in self.share.watched.closed_windows() {
             self.prefs.viewer_windows.keep(kind, placement);
+        }
+        if let Some(placement) = self.playback.closed_window() {
+            self.prefs.viewer_windows.player = Some(placement);
         }
         if self.prefs.viewer_windows == before {
             return Vec::new();
@@ -199,10 +206,10 @@ mod tests {
     /// fullscreen.
     #[test]
     fn the_window_opens_before_the_picture_comes() {
-        let place = ViewerPlace::Call.after(ViewerMove::OpenWindow, WatchState::Requested);
+        let place = ViewerPlace::Call.after(ViewerMove::OpenWindow, false);
         assert_eq!(place, ViewerPlace::Window);
         assert_eq!(
-            place.after(ViewerMove::ToggleFullscreen, WatchState::Requested),
+            place.after(ViewerMove::ToggleFullscreen, false),
             ViewerPlace::Window
         );
     }

@@ -58,6 +58,9 @@ impl super::Intent {
     /// not a gesture of the user: it closes no
     /// menu and passes every panel.
     pub(crate) fn reports_drawing(&self) -> bool {
+        if let Self::Playback(action) = self {
+            return action.is_report();
+        }
         matches!(
             self,
             Self::ThreadScrolled(_)
@@ -67,9 +70,7 @@ impl super::Intent {
                 )
                 | Self::Gifs(super::GifIntent::Near(_))
                 | Self::Video(super::VideoIntent::Drawn(..) | super::VideoIntent::Window(..))
-                | Self::Playback(
-                    super::PlaybackIntent::Room(_) | super::PlaybackIntent::Player(..)
-                )
+                | Self::PlacePlayerWindow(_)
                 | Self::Files(FilesIntent::Pictures(
                     PictureIntent::Near(_) | PictureIntent::Rows { .. }
                 ))

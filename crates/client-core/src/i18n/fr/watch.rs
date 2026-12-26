@@ -20,7 +20,14 @@ pub(crate) fn label(label: WatchLabel) -> &'static str {
         WatchLabel::Behind => "La vidéo n'arrive pas à suivre les autres.",
         WatchLabel::Refused => "YouTube ne permet pas de lire cette vidéo ici.",
         WatchLabel::Broken => "La vidéo ne marche pas chez vous. Les autres la voient toujours.",
-        WatchLabel::NoRoom => "Pas assez de place : agrandissez la fenêtre.",
+        WatchLabel::NoRoom => {
+            "Pas assez de place : agrandissez la fenêtre ou ouvrez la vidéo à part."
+        }
+        WatchLabel::NoRoomApart => "Pas assez de place : agrandissez la fenêtre.",
+        WatchLabel::OpenApart => "Ouvrir à part",
+        WatchLabel::ShownApart => "La vidéo est ouverte à part.",
+        WatchLabel::ShownFullscreen => "La vidéo est en plein écran.",
+        WatchLabel::PausedOutside => "Vidéo en pause chez vous.",
         WatchLabel::ComponentMissing => {
             "Il manque le composant web du système. Installez-le, puis relancez Disvoice."
         }

@@ -34,6 +34,7 @@ fn normal(presence: WindowPresence) -> WindowFacts {
         fullscreen: false,
         screen: Some(LEFT),
         depth: None,
+        area: None,
     }
 }
 

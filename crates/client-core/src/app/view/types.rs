@@ -77,6 +77,8 @@ pub struct AppView {
     pub webcam: super::WebcamView,
     /// Player of the YouTube videos; `None`, not watched here (F530).
     pub player: Option<super::PlayerStatus>,
+    /// Its windows, while it is watched outside the main one (F535).
+    pub player_window: Option<Box<super::PlayerWindowView>>,
     /// Displayed language (F186): the interface views ask the `i18n`
     /// module for their texts in this language.
     pub lang: Lang,

@@ -4,8 +4,9 @@
 
 use disvoice_protocol::{PlaybackEntryId, PlaybackSpeed};
 
+use crate::app::model::share_viewer::ViewerMove;
 use crate::app::video_plan::PlayerRoom;
-use crate::player::{PlayerEvent, PlayerId};
+use crate::player::{PlayerEvent, PlayerId, PlayerWindow};
 
 /// User action on the player, or report of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,9 +27,15 @@ pub enum PlaybackIntent {
     Rejoin,
     /// "Synchronize again", once the player gave up (F534).
     Resynchronize,
-    /// The call view was laid: room of the player (F532). A report, sent when
-    /// it changes.
-    Room(PlayerRoom),
+    /// To a window of its own, back to the call, to fullscreen or out of it
+    /// (F535).
+    Move(ViewerMove),
+    /// This window was laid: room of the player in it (F532), unknown once it
+    /// is closed. A report, sent when it changes.
+    Room(PlayerWindow, PlayerRoom),
+    /// The main window was put away by its close button: nothing stays open
+    /// nor plays without it. A report.
+    MainWindowClosed,
     /// What this player says: a report of the interface.
     Player(PlayerId, PlayerEvent),
     /// Launches the result at this rank of this search (F517): one of a list
@@ -68,8 +75,9 @@ impl PlaybackIntent {
     /// nothing.
     pub(crate) fn is_report(&self) -> bool {
         match self {
-            Self::Room(_) | Self::Player(..) => true,
+            Self::Room(..) | Self::MainWindowClosed | Self::Player(..) => true,
             Self::Watch
+            | Self::Move(_)
             | Self::Stop
             | Self::Agree
             | Self::Decline

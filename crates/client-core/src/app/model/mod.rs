@@ -345,15 +345,18 @@ impl AppModel {
             return self.playback_intent(*report, states);
         }
         let intent = self.resolve_choice(intent);
-        if !self.accepts(&intent)
-            || self.select_takes(&intent)
-            || self.message_menu_takes(&intent)
-            || self.status_menu_takes(&intent)
-            || self.share_menu_takes(&intent)
-        {
-            return Vec::new();
+        // The windows of the player are not under what is open in this one.
+        if !self.playback.acts_apart(&intent) {
+            if !self.accepts(&intent)
+                || self.select_takes(&intent)
+                || self.message_menu_takes(&intent)
+                || self.status_menu_takes(&intent)
+                || self.share_menu_takes(&intent)
+            {
+                return Vec::new();
+            }
+            self.close_menus_for(&intent);
         }
-        self.close_menus_for(&intent);
         let shown = self.current();
         let form = self.keyboard_form();
         let audio_tab = self.wants_level();

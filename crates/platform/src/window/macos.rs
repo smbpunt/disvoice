@@ -1,7 +1,7 @@
 //! The `NSWindow` behind GPUI's view (T116), and what AppKit says of it
 //! (T177).
 
-use disvoice_client_core::desktop::{ScreenSpaces, WindowFacts, WindowPresence};
+use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
@@ -48,8 +48,9 @@ impl Native {
         self.window.setAppearance(appearance.as_deref());
     }
 
-    /// `hidden`: is the whole application hidden (Cmd+H)?
-    fn facts(&self, hidden: bool) -> WindowFacts {
+    /// `hidden`: is the whole application hidden (Cmd+H)? `stack`: the windows
+    /// of Disvoice, the front one first.
+    fn facts(&self, hidden: bool, stack: &[Retained<NSWindow>]) -> WindowFacts {
         let window = &self.window;
         let style = window.styleMask();
         let in_sight = NSWindowOcclusionState::Visible;
@@ -67,7 +68,23 @@ impl Native {
             screen: window.screen().as_deref().and_then(number),
             // AppKit says itself what is hidden.
             depth: None,
+            area: self.area(stack),
         }
+    }
+
+    /// `None` for a window that is not on screen.
+    fn area(&self, stack: &[Retained<NSWindow>]) -> Option<WindowArea> {
+        let rank = stack.iter().position(|window| *window == self.window)?;
+        let frame = self.window.frame();
+        // Whole points are enough; `as` cuts what does not fit in an i32.
+        let whole = |value: f64| value.round() as i32;
+        Some(WindowArea {
+            rank,
+            left: whole(frame.origin.x),
+            start: whole(frame.origin.y),
+            width: whole(frame.size.width),
+            height: whole(frame.size.height),
+        })
     }
 }
 
@@ -77,8 +94,11 @@ impl Native {
 /// seems to cover anything, and what it hides would be heard again.
 pub(super) fn read(windows: &[&Native]) -> Option<(Vec<WindowFacts>, ScreenSpaces)> {
     let main_thread = MainThreadMarker::new()?;
-    let hidden = NSApplication::sharedApplication(main_thread).isHidden();
-    let facts: Vec<_> = windows.iter().map(|window| window.facts(hidden)).collect();
+    let application = NSApplication::sharedApplication(main_thread);
+    let (hidden, stack) = (application.isHidden(), application.orderedWindows());
+    let stack = stack.to_vec();
+    let facts = windows.iter().map(|window| window.facts(hidden, &stack));
+    let facts: Vec<_> = facts.collect();
     let mut seen = facts.iter().map(|facts| facts.presence);
     if !seen.any(|presence| presence == WindowPresence::InSight) && crate::idle::screen_off() {
         return None;

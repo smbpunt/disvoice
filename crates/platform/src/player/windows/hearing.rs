@@ -24,7 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_KEYDOWN, WM_KEYUP
 use windows::core::{Interface as _, Result};
 
 use super::super::address::PAGE_ADDRESS;
-use super::super::windows_rules::is_the_player;
+use super::super::windows_rules::{is_the_player, repeats};
 use super::guard::{flag, live, run};
 use super::stage::Stage;
 use super::start::text;
@@ -148,7 +148,7 @@ pub(super) fn follow_the_keyboard(
 }
 
 /// Gives GPUI's window the key as if typed there. The page has it as well: it
-/// closes its own menus with it. No other key is looked at.
+/// closes its own menus with it. Held, it goes once. No other key is looked at.
 fn pass_escape(stage: &Stage, pressed: &ICoreWebView2AcceleratorKeyPressedEventArgs) -> Result<()> {
     let (mut key, mut kind, mut details) = (0, COREWEBVIEW2_KEY_EVENT_KIND::default(), 0);
     // SAFETY: plain readings of a live key, in local values.
@@ -161,6 +161,7 @@ fn pass_escape(stage: &Stage, pressed: &ICoreWebView2AcceleratorKeyPressedEventA
         return Ok(());
     }
     let message = match kind {
+        COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN if repeats(details) => return Ok(()),
         COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN => WM_KEYDOWN,
         COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP => WM_KEYUP,
         // With Alt: a shortcut of Windows.

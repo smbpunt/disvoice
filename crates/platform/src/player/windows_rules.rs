@@ -40,6 +40,12 @@ pub(super) fn evaluation(script: &str, clicked: bool) -> String {
     format!("{{\"expression\":\"{script}\",\"userGesture\":{clicked},\"returnByValue\":true}}")
 }
 
+/// Does this key, as Windows details it, repeat because it is held? Escape
+/// acts once: held, it would leave fullscreen, then close what is behind.
+pub(super) fn repeats(details: i32) -> bool {
+    details & (1 << 30) != 0
+}
+
 /// Rectangle in pixels of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Pixels {
@@ -172,6 +178,14 @@ mod tests {
             assert!(!is_recent_enough(bad), "{bad}");
         }
         assert!(is_recent_enough(&oldest_version()));
+    }
+
+    /// F535: Escape held in the player is a single key.
+    #[test]
+    fn a_held_key_repeats() {
+        // As the first press, then a held one, of Escape (scan code 1).
+        assert!(!repeats(0x0001_0001));
+        assert!(repeats(0x4001_0001));
     }
 
     #[test]

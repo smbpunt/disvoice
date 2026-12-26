@@ -212,12 +212,15 @@ fn each_step_says_what_to_do() {
     let place = |text: &str| Some(text.to_owned());
     let label = |text: &str| Some(text.to_owned());
     // The place is drawn before the player opens: it must be known.
-    rig.act(PlaybackIntent::Room(PlayerRoom::Unknown));
+    rig.act(PlaybackIntent::Room(
+        PlayerWindow::Main,
+        PlayerRoom::Unknown,
+    ));
     click_watch(&mut rig);
     assert_eq!(rig.host.opened(), 0);
     let loading = (None, "Chargement…".to_owned(), place("Chargement…"));
     assert_eq!(step(&rig), loading);
-    rig.act(PlaybackIntent::Room(PlayerRoom::Enough));
+    rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough));
     assert_eq!((rig.host.opened(), step(&rig)), (1, loading));
     rig.page_says(PlayerEvent::NeedsClick);
     assert!(step(&rig).1.starts_with("Cliquez dans la vidéo"));
@@ -235,11 +238,14 @@ fn each_step_says_what_to_do() {
     assert_eq!(rig.status(), Some(PlayerStatus::Playing));
 
     // F532: said, and its place kept to see when there is room again.
-    rig.act(PlaybackIntent::Room(PlayerRoom::TooSmall));
+    rig.act(PlaybackIntent::Room(
+        PlayerWindow::Main,
+        PlayerRoom::TooSmall,
+    ));
     let (_, note, laid) = step(&rig);
     assert!(note.contains("agrandissez la fenêtre"), "{note}");
     assert!(laid.is_some());
-    rig.act(PlaybackIntent::Room(PlayerRoom::Enough));
+    rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough));
 
     rig.page_says(PlayerEvent::Failed(PlayerFault::Broken));
     let (main, note, laid) = step(&rig);

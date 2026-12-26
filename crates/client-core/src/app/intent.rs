@@ -222,6 +222,8 @@ pub enum Intent {
     /// The separate window of this video moved or changed size: its
     /// place is kept (F154).
     PlaceViewerWindow(VideoId, WindowPlacement),
+    /// Same for the separate window of the YouTube player (F535): a report.
+    PlacePlayerWindow(WindowPlacement),
     /// Opens the settings page, on the audio tab (F61).
     OpenSettings,
     /// Displays a tab of the settings page (F61).

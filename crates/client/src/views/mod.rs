@@ -54,6 +54,8 @@ pub(crate) mod pins;
 mod playback;
 mod player;
 pub(crate) mod player_layer;
+mod player_window;
+pub(crate) mod player_windows;
 pub(crate) mod profile;
 mod queue;
 pub(crate) mod reactions;
@@ -119,7 +121,7 @@ pub(crate) struct Ctx<'a> {
     /// Places of the videos, recorded by the views that show them (F185,
     /// F461); [`viewer::ShareViewer`] paints them there.
     pub(crate) video_places: &'a VideoPlaces,
-    /// Place of the YouTube player, recorded by the call view (F532);
+    /// Place of the YouTube player in the call view, which records it (F532);
     /// [`player_layer::PlayerLayer`] lays it there.
     pub(crate) player_place: &'a PlayerPlace,
     /// The open list of the dropdowns (F484), owned by the root.
@@ -132,6 +134,23 @@ pub(crate) struct Ctx<'a> {
     pub(crate) thumbnails: &'a launcher::Thumbnails,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).
     pub(crate) backdrop: &'a Entity<Backdrop>,
+}
+
+/// What draws a view that needs nothing of the main window: the banner and the
+/// buttons of the player are in its own windows too (F535).
+#[derive(Clone, Copy)]
+pub(crate) struct Pen<'a> {
+    pub(crate) theme: &'a Theme,
+    pub(crate) intents: &'a Intents,
+}
+
+impl<'a> From<&Ctx<'a>> for Pen<'a> {
+    fn from(ctx: &Ctx<'a>) -> Self {
+        Self {
+            theme: ctx.theme,
+            intents: ctx.intents,
+        }
+    }
 }
 
 impl Ctx<'_> {

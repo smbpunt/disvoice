@@ -20,6 +20,7 @@ use crate::intents::Intents;
 use crate::root::Root;
 use crate::theme;
 use crate::views::player_layer::PlayerLayer;
+use crate::views::player_windows::{PlayerSystems, PlayerWindows};
 use crate::views::video::Videos;
 use crate::views::viewer::ShareViewer;
 use crate::views::{PlayerPlace, VideoPlaces};
@@ -54,8 +55,13 @@ impl Shell {
         let (shown, laid) = places.clone();
         let commands = engine.take_player_commands();
         let intents = Intents::new(engine.sender());
-        let player = cx.new(|cx| PlayerLayer::new(commands, laid, intents, window, cx));
-        let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
+        let systems = PlayerSystems::default();
+        let (opened, engine_views) = (systems.clone(), engine.views());
+        let player = cx.new(|cx| {
+            let windows = PlayerWindows::new(opened, intents, cx.weak_entity());
+            PlayerLayer::new((commands, engine_views), laid, windows, window, cx)
+        });
+        let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, systems, window, cx));
         let system_themes = engine.system_themes().clone();
         let backdrop = cx.new(|cx| Backdrop::new(screens, &system_themes, window, cx));
         let drawn = backdrop.clone();

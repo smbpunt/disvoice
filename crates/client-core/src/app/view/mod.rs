@@ -55,6 +55,7 @@ mod panels;
 mod pins;
 mod playback;
 mod playback_admin;
+mod player_window;
 mod presence;
 mod preview_settings;
 mod priority_settings;
@@ -156,6 +157,8 @@ pub use panel_types::{
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use playback::{MusicLostView, PlayerStatus};
 pub use playback_admin::MusicProgramView;
+/// Its windows outside the main one (F535).
+pub use player_window::PlayerWindowView;
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 pub use reactions::{
@@ -204,7 +207,10 @@ pub use unheard::{UnheardSettingsView, UnheardView};
 pub use video_admin::{LimitGroupView, VideoLimitsView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 /// Watching the video of the channel (F530 to F538).
-pub use watch::{PageLinkView, WatchActionView, WatchAgreementView, WatchSettingsView, WatchView};
+pub use watch::{
+    PageLinkView, VideoReminderView, WatchActionView, WatchAgreementView, WatchMoveView,
+    WatchSettingsView, WatchView,
+};
 pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
 pub use webcam_items::WebcamItemView;
 /// Webcams at the place of the photos (F478, F481).
@@ -272,6 +278,7 @@ impl AppModel {
             launcher,
             webcam: webcam::view(self),
             player: playback::status(self, states),
+            player_window: player_window::view(self, states).map(Box::new),
             lang: self.lang(),
             theme: self.theme(),
             backdrop: backdrop::view(self),

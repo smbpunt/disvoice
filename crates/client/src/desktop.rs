@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use disvoice_client_core::app::{
     AppHandle, CloseAction, DesktopBackend, DesktopIntent, Intent, LauncherIntent, NotifyIntent,
-    tray_intent,
+    PlaybackIntent, tray_intent,
 };
 use disvoice_client_core::desktop::{NotifierEvent, TrayEvent};
 use disvoice_platform::autostart;
@@ -138,6 +138,8 @@ fn hide(intents: &UnboundedSender<Intent>, cx: &mut App) {
     // Out of sight, what it shows is no longer captured, a camera above all
     // (F486).
     let _ = intents.send(Intent::Launcher(LauncherIntent::Close));
+    // Nor does a video play without the window that opened it (F535).
+    let _ = intents.send(Intent::Playback(PlaybackIntent::MainWindowClosed));
 }
 
 /// Brings the main window back in front, at its place (F353): the one

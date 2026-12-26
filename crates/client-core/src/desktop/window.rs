@@ -41,6 +41,41 @@ pub struct WindowFacts {
     /// say what is behind another window (Windows): each activation brings a
     /// window in front. `None` where [`WindowPresence`] says it (macOS).
     pub depth: Option<usize>,
+    /// Where it is among all the windows; `None`, the system does not say.
+    pub area: Option<WindowArea>,
+}
+
+/// Rectangle of a window over all the screens, in the unit of the system, and
+/// its rank among the windows of Disvoice at least, 0 in front.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WindowArea {
+    /// 0 in front.
+    pub rank: usize,
+    /// Left edge.
+    pub left: i32,
+    /// Edge at one end of the vertical axis, whichever way it goes.
+    pub start: i32,
+    /// Width.
+    pub width: i32,
+    /// Height.
+    pub height: i32,
+}
+
+/// Two windows side by side may share a few points of their edges: that much
+/// hides nothing.
+const SLIVER: i32 = 8;
+
+impl WindowArea {
+    /// Do the two have more than their edges in common?
+    fn meets(self, other: Self) -> bool {
+        let common = |start: i32, length: i32, other: i32, other_length: i32| {
+            let end = start.saturating_add(length);
+            let other_end = other.saturating_add(other_length);
+            end.min(other_end).saturating_sub(start.max(other)) > SLIVER
+        };
+        common(self.left, self.width, other.left, other.width)
+            && common(self.start, self.height, other.start, other.height)
+    }
 }
 
 /// Does a fullscreen leave the other screens alone?
@@ -60,6 +95,9 @@ pub struct WindowLook {
     pub seen: WindowSeen,
     /// Does it fill its screen?
     pub fullscreen: bool,
+    /// Is another window of Disvoice in front of a part of it? Only the
+    /// YouTube player minds (F533).
+    pub overlapped: bool,
 }
 
 /// What can be seen of each window of Disvoice, in the order of `windows`,
@@ -78,11 +116,17 @@ pub fn look(windows: &[WindowFacts], spaces: ScreenSpaces) -> Vec<WindowLook> {
             WindowSeen::Visible
         }
     };
-    let windows = windows.iter().enumerate();
+    let overlapped = |index: usize, window: &WindowFacts| {
+        let mut others = windows.iter().enumerate();
+        others.any(|(other, facts)| other != index && overlaps(facts, window))
+    };
     windows
+        .iter()
+        .enumerate()
         .map(|(index, window)| WindowLook {
             seen: seen(index, window),
             fullscreen: window.fullscreen,
+            overlapped: overlapped(index, window),
         })
         .collect()
 }
@@ -105,6 +149,21 @@ fn covers(over: &WindowFacts, under: &WindowFacts, spaces: ScreenSpaces) -> bool
     over.fullscreen && over.presence == WindowPresence::InSight && reaches && hidden
 }
 
+/// Is `over`, whatever its size, in front of a part of `under`? Not if it is
+/// itself out of sight, behind another application: it is then that one that
+/// hides both. Nothing goes behind a fullscreen of macOS, alone in its space:
+/// out of sight, it has left its place to what is in sight there.
+fn overlaps(over: &WindowFacts, under: &WindowFacts) -> bool {
+    let (Some(front), Some(back)) = (over.area, under.area) else {
+        return false;
+    };
+    let left = under.fullscreen && under.presence == WindowPresence::OutOfSight;
+    over.presence == WindowPresence::InSight
+        && under.presence != WindowPresence::Reduced
+        && (front.rank < back.rank || left)
+        && front.meets(back)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +179,7 @@ mod tests {
             fullscreen,
             screen,
             depth: None,
+            area: None,
         }
     }
 
@@ -251,5 +311,67 @@ mod tests {
         let full = mac(InSight, true, None);
         let hidden = mac(OutOfSight, false, None);
         assert_eq!(apart(&[hidden, full]), [VISIBLE; 2]);
+    }
+
+    fn at(facts: WindowFacts, rank: usize, (left, start): (i32, i32)) -> WindowFacts {
+        WindowFacts {
+            area: Some(WindowArea {
+                rank,
+                left,
+                start,
+                width: 960,
+                height: 540,
+            }),
+            ..facts
+        }
+    }
+
+    fn overlapped(windows: &[WindowFacts]) -> Vec<bool> {
+        let looks = look(windows, ScreenSpaces::Separate);
+        looks.iter().map(|look| look.overlapped).collect()
+    }
+
+    /// F533: a window of Disvoice in front of a part of another, on any system;
+    /// what is seen of it for the shares does not change.
+    #[test]
+    fn a_window_in_front_overlaps_the_one_behind() {
+        for facts in [mac(InSight, false, LEFT), windows(0, false, LEFT)] {
+            let pair = [at(facts, 1, (0, 0)), at(facts, 0, (600, 300))];
+            assert_eq!(overlapped(&pair), [true, false]);
+            assert_eq!(look(&pair, ScreenSpaces::Separate)[1].seen, VISIBLE);
+            // Side by side, or with their edges on each other.
+            for beside in [(960, 0), (953, 0), (0, 540), (-955, 200), (2000, 0)] {
+                let pair = [at(facts, 1, (0, 0)), at(facts, 0, beside)];
+                assert_eq!(overlapped(&pair), [false; 2], "{beside:?}");
+            }
+        }
+    }
+
+    /// F533: behind another application, both windows are; and one put away is
+    /// in front of nothing.
+    #[test]
+    fn only_a_window_in_sight_overlaps() {
+        let hidden = at(mac(OutOfSight, false, LEFT), 1, (0, 0));
+        let front = |presence| at(mac(presence, false, LEFT), 0, (0, 0));
+        assert_eq!(overlapped(&[hidden, front(InSight)]), [true, false]);
+        for presence in [OutOfSight, Reduced] {
+            assert_eq!(overlapped(&[hidden, front(presence)]), [false; 2]);
+        }
+        let unknown = mac(InSight, false, LEFT);
+        assert_eq!(overlapped(&[hidden, unknown]), [false; 2]);
+    }
+
+    /// macOS: back on the desktop with a fullscreen left open, whatever the
+    /// ranks say across the spaces.
+    #[test]
+    fn a_fullscreen_left_in_its_space_is_overlapped() {
+        let full = |presence| at(mac(presence, true, LEFT), 0, (0, 0));
+        let main = at(mac(InSight, false, LEFT), 1, (100, 100));
+        assert_eq!(overlapped(&[full(OutOfSight), main]), [true, false]);
+        let covered = at(mac(OutOfSight, false, LEFT), 1, (100, 100));
+        assert_eq!(overlapped(&[full(InSight), covered]), [false, true]);
+        // On the other screen, nothing of it is in front.
+        let elsewhere = at(mac(InSight, false, RIGHT), 1, (2000, 100));
+        assert_eq!(overlapped(&[full(OutOfSight), elsewhere]), [false; 2]);
     }
 }

@@ -164,7 +164,7 @@ pub struct WindowPlacement {
 }
 
 /// Last place of the separate window of each kind of video (F464): a webcam
-/// is not watched at the size of a share.
+/// is not watched at the size of a share, nor a YouTube video (F535).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct KeptWindows {
@@ -172,6 +172,9 @@ pub(crate) struct KeptWindows {
     share: Option<WindowPlacement>,
     #[serde(deserialize_with = "lenient")]
     webcam: Option<WindowPlacement>,
+    /// That of the YouTube player.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) player: Option<WindowPlacement>,
 }
 
 impl KeptWindows {

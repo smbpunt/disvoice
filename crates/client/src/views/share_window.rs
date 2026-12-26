@@ -108,34 +108,7 @@ pub(crate) fn open(
     others: &[WindowPlacement],
     cx: &mut App,
 ) -> Option<WindowHandle<ShareWindow>> {
-    let displays = cx.displays();
-    let screens: Vec<Screen> = displays
-        .iter()
-        .filter_map(|display| screen_of(display.as_ref()))
-        .collect();
-    let primary = cx
-        .primary_display()
-        .and_then(|display| screen_of(display.as_ref()))
-        .or_else(|| screens.first().cloned());
-    let kept = viewer.window.as_ref();
-    let placement =
-        primary.map(|primary| viewer_window_placement(kept, &primary, &screens, others));
-    let display_id = placement.as_ref().and_then(|placement| {
-        displays
-            .iter()
-            .find(|display| screen_of(display.as_ref()).is_some_and(|s| s.id == placement.screen))
-            .map(|display| display.id())
-    });
-    let options = WindowOptions {
-        window_bounds: placement
-            .map(|placement| WindowBounds::Windowed(bounds_of(placement.bounds))),
-        display_id,
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(viewer.window_title.clone().into()),
-            ..gpui::TitlebarOptions::default()
-        }),
-        ..WindowOptions::default()
-    };
+    let options = separate_options(&viewer.window_title, viewer.window.as_ref(), others, cx);
     let viewer = viewer.clone();
     let opened = cx.open_window(options, move |window, cx| {
         cx.new(|cx| ShareWindow::new(viewer, videos, window, cx))
@@ -146,6 +119,42 @@ pub(crate) fn open(
             tracing::warn!("share window refused: {error}");
             None
         }
+    }
+}
+
+/// A separate window at the place given by the model, beside the `others`.
+pub(super) fn separate_options(
+    title: &str,
+    kept: Option<&WindowPlacement>,
+    others: &[WindowPlacement],
+    cx: &App,
+) -> WindowOptions {
+    let displays = cx.displays();
+    let screens: Vec<Screen> = displays
+        .iter()
+        .filter_map(|display| screen_of(display.as_ref()))
+        .collect();
+    let primary = cx
+        .primary_display()
+        .and_then(|display| screen_of(display.as_ref()))
+        .or_else(|| screens.first().cloned());
+    let placement =
+        primary.map(|primary| viewer_window_placement(kept, &primary, &screens, others));
+    let display_id = placement.as_ref().and_then(|placement| {
+        displays
+            .iter()
+            .find(|display| screen_of(display.as_ref()).is_some_and(|s| s.id == placement.screen))
+            .map(|display| display.id())
+    });
+    WindowOptions {
+        window_bounds: placement
+            .map(|placement| WindowBounds::Windowed(bounds_of(placement.bounds))),
+        display_id,
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some(title.to_owned().into()),
+            ..gpui::TitlebarOptions::default()
+        }),
+        ..WindowOptions::default()
     }
 }
 
@@ -182,7 +191,7 @@ fn screen_of(display: &dyn PlatformDisplay) -> Option<Screen> {
 /// Current place of the window: its screen, and its rectangle in the
 /// size that `open_window` expects, so that the size round-trips
 /// exactly (see [`opening_bounds`]).
-fn placement_of(window: &Window, cx: &App) -> Option<WindowPlacement> {
+pub(super) fn placement_of(window: &Window, cx: &App) -> Option<WindowPlacement> {
     let screen = screen_of(window.display(cx)?.as_ref())?;
     Some(WindowPlacement {
         screen: screen.id,

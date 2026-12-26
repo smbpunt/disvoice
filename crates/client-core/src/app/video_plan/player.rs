@@ -4,10 +4,10 @@
 
 use super::{MainView, Scene};
 use crate::app::overlay::Overlay;
-use crate::desktop::WindowSeen;
+use crate::desktop::{WindowLook, WindowSeen};
 
-/// Is there room for the player, as the interface last laid the call view
-/// ([`stage_layout`])?
+/// Is there room for the player, as the interface last laid the window that
+/// carries it ([`stage_layout`])?
 ///
 /// [`stage_layout`]: crate::app::stage_layout
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -21,21 +21,36 @@ pub enum PlayerRoom {
     TooSmall,
 }
 
+/// The window that carries the player, and what can hide it there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PlayerCarrier {
+    /// The call view of the main window.
+    Call {
+        /// Open over it, where the player would hide it.
+        over: Option<Overlay>,
+    },
+    /// Its separate window, or its fullscreen (F535): what is seen of it. What
+    /// the main window displays does not matter.
+    Apart(WindowLook),
+}
+
 /// What the player adds to the scene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PlayerScene {
-    /// Open over the main window, where the player would hide it.
-    pub(crate) over: Option<Overlay>,
+    pub(crate) carrier: PlayerCarrier,
+    /// In that window.
     pub(crate) room: PlayerRoom,
 }
 
 /// Why the player is off the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PlayerHidden {
-    /// The window is minimized or hidden.
+    /// Its window is minimized or hidden.
     WindowReduced,
     /// A fullscreen of Disvoice is in front.
     BehindFullscreen,
+    /// Another window of Disvoice is in front of a part of its own.
+    UnderWindow,
     /// The call is not displayed: chat, settings, home, another server.
     CallNotShown,
     /// A panel, a card or a menu is open over the call.
@@ -51,18 +66,27 @@ pub enum PlayerHidden {
 /// off the screen. Behind another application, it goes on: the system says
 /// [`WindowSeen::Visible`].
 pub(crate) fn player_hidden(scene: &Scene, player: PlayerScene) -> Option<PlayerHidden> {
-    match scene.main_window {
+    let window = match player.carrier {
+        PlayerCarrier::Call { .. } => scene.main_window,
+        PlayerCarrier::Apart(look) => look.seen,
+    };
+    match window {
         WindowSeen::Reduced => return Some(PlayerHidden::WindowReduced),
         WindowSeen::Covered => return Some(PlayerHidden::BehindFullscreen),
         WindowSeen::Visible => {}
     }
-    match (scene.main_view, player.over, player.room) {
-        (MainView::Elsewhere, _, _) => Some(PlayerHidden::CallNotShown),
-        (MainView::Call, Some(_), _) => Some(PlayerHidden::Overlay),
-        (MainView::Call, None, PlayerRoom::Unknown) => Some(PlayerHidden::NotLaid),
-        (MainView::Call, None, PlayerRoom::TooSmall) => Some(PlayerHidden::NoRoom),
-        (MainView::Call, None, PlayerRoom::Enough) => None,
-    }
+    let over = match player.carrier {
+        PlayerCarrier::Call { .. } if scene.main_view == MainView::Elsewhere => {
+            Some(PlayerHidden::CallNotShown)
+        }
+        PlayerCarrier::Call { over } => over.map(|_| PlayerHidden::Overlay),
+        PlayerCarrier::Apart(look) => look.overlapped.then_some(PlayerHidden::UnderWindow),
+    };
+    over.or(match player.room {
+        PlayerRoom::Unknown => Some(PlayerHidden::NotLaid),
+        PlayerRoom::TooSmall => Some(PlayerHidden::NoRoom),
+        PlayerRoom::Enough => None,
+    })
 }
 
 #[cfg(test)]
@@ -70,9 +94,19 @@ mod tests {
     use super::*;
 
     const FREE: PlayerScene = PlayerScene {
-        over: None,
+        carrier: PlayerCarrier::Call { over: None },
         room: PlayerRoom::Enough,
     };
+    const ROOMS: [PlayerRoom; 3] = [
+        PlayerRoom::Unknown,
+        PlayerRoom::Enough,
+        PlayerRoom::TooSmall,
+    ];
+    const SEEN: [WindowSeen; 3] = [
+        WindowSeen::Visible,
+        WindowSeen::Reduced,
+        WindowSeen::Covered,
+    ];
 
     fn hidden(
         main_window: WindowSeen,
@@ -93,7 +127,9 @@ mod tests {
     fn the_player_never_plays_unseen() {
         use WindowSeen::{Covered, Reduced, Visible};
         let menu = PlayerScene {
-            over: Some(Overlay::ShareMenu),
+            carrier: PlayerCarrier::Call {
+                over: Some(Overlay::ShareMenu),
+            },
             ..FREE
         };
         let short = PlayerScene {
@@ -143,21 +179,74 @@ mod tests {
     #[test]
     fn it_plays_only_with_everything_right() {
         let mut playing = 0;
-        for window in [
-            WindowSeen::Visible,
-            WindowSeen::Reduced,
-            WindowSeen::Covered,
-        ] {
+        for window in SEEN {
             for view in [MainView::Call, MainView::Elsewhere] {
                 for over in std::iter::once(None).chain(Overlay::ALL.map(Some)) {
-                    for room in [
-                        PlayerRoom::Unknown,
-                        PlayerRoom::Enough,
-                        PlayerRoom::TooSmall,
-                    ] {
-                        let player = PlayerScene { over, room };
+                    for room in ROOMS {
+                        let carrier = PlayerCarrier::Call { over };
+                        let player = PlayerScene { carrier, room };
                         playing += usize::from(hidden(window, view, player).is_none());
                     }
+                }
+            }
+        }
+        assert_eq!(playing, 1);
+    }
+
+    fn apart(seen: WindowSeen, overlapped: bool, room: PlayerRoom) -> PlayerScene {
+        let look = WindowLook {
+            seen,
+            fullscreen: false,
+            overlapped,
+        };
+        PlayerScene {
+            carrier: PlayerCarrier::Apart(look),
+            room,
+        }
+    }
+
+    /// F533, line by line, for a window of its own and for fullscreen: only
+    /// that window counts.
+    #[test]
+    fn apart_only_its_own_window_counts() {
+        use PlayerRoom::{Enough, TooSmall, Unknown};
+        use WindowSeen::{Covered, Reduced, Visible};
+        for (player, expected) in [
+            (apart(Visible, false, Enough), None),
+            (
+                apart(Reduced, false, Enough),
+                Some(PlayerHidden::WindowReduced),
+            ),
+            (
+                apart(Covered, false, Enough),
+                Some(PlayerHidden::BehindFullscreen),
+            ),
+            (
+                apart(Visible, true, Enough),
+                Some(PlayerHidden::UnderWindow),
+            ),
+            (apart(Visible, false, Unknown), Some(PlayerHidden::NotLaid)),
+            (apart(Visible, false, TooSmall), Some(PlayerHidden::NoRoom)),
+        ] {
+            for main in SEEN {
+                for view in [MainView::Call, MainView::Elsewhere] {
+                    let found = hidden(main, view, player);
+                    assert_eq!(found, expected, "{main:?} {view:?} {player:?}");
+                }
+            }
+        }
+    }
+
+    /// Apart too, a single state of its window lets it play.
+    #[test]
+    fn apart_it_plays_only_with_everything_right() {
+        let mut playing = 0;
+        for seen in SEEN {
+            for overlapped in [false, true] {
+                for room in ROOMS {
+                    let player = apart(seen, overlapped, room);
+                    let found = hidden(WindowSeen::Visible, MainView::Call, player);
+                    playing += usize::from(found.is_none());
                 }
             }
         }

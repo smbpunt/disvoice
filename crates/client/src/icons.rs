@@ -76,11 +76,11 @@ const GRID: &str = "icons/layout-grid.svg";
 
 /// Commands of the watched share reduced to their icon (F263): "Plein
 /// écran".
-const FULLSCREEN: &str = "icons/maximize.svg";
+pub(crate) const FULLSCREEN: &str = "icons/maximize.svg";
 /// "Quitter le plein écran".
-const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
+pub(crate) const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
 /// "Ouvrir dans une fenêtre".
-const OPEN_WINDOW: &str = "icons/external-link.svg";
+pub(crate) const OPEN_WINDOW: &str = "icons/external-link.svg";
 /// "Ne plus regarder", the drawing of [`EYE_OFF`].
 const STOP_WATCHING: &str = EYE_OFF;
 /// "Masquer" of my own share (F459): put away, as a window is.

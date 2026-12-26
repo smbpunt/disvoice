@@ -13,10 +13,10 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
 };
 
-use super::Ctx;
 use super::controls::{by_tab, chip};
 use super::slider;
 use super::widgets::{caption, card_surface, clickable, keep_focus, link, one_line};
+use super::{Ctx, Pen};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 use crate::{icons, playback_icons};
@@ -130,8 +130,14 @@ pub(crate) fn small(playing: &PlayingView, ctx: &Ctx) -> Stateful<Div> {
 
 /// The banner (F528), as wide as its place: the title, the time, then the
 /// buttons and the volumes, which go to the next line when room is short.
-/// `place` tells apart that of the call view and that of the queue.
-pub(crate) fn banner(view: &PlaybackBannerView, place: &'static str, ctx: &Ctx) -> Div {
+/// `place` tells apart that of the call view, that of the queue and that of
+/// the windows of the player.
+pub(crate) fn banner<'a>(
+    view: &PlaybackBannerView,
+    place: &'static str,
+    ctx: impl Into<Pen<'a>>,
+) -> Div {
+    let ctx = ctx.into();
     let t = ctx.theme;
     let volume = |what, icon, volume: &SharedSliderView| {
         let id = format!("playback-{place}-{what}");
@@ -171,7 +177,7 @@ pub(crate) fn banner(view: &PlaybackBannerView, place: &'static str, ctx: &Ctx) 
 }
 
 /// Pictogram, title, then who asked for it and the state.
-fn heading(view: &PlaybackBannerView, place: &str, ctx: &Ctx) -> Stateful<Div> {
+fn heading(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let playing = &view.playing;
     let state = view.state.clone();
@@ -206,7 +212,7 @@ fn heading(view: &PlaybackBannerView, place: &str, ctx: &Ctx) -> Stateful<Div> {
 }
 
 /// The bar, to be moved or only read, and the time.
-fn progress(view: &PlaybackBannerView, place: &str, ctx: &Ctx) -> Div {
+fn progress(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Div {
     let t = ctx.theme;
     let id = format!("playback-{place}-position");
     let bar = view.progress.as_ref().map(|bar| {
@@ -227,7 +233,7 @@ fn progress(view: &PlaybackBannerView, place: &str, ctx: &Ctx) -> Div {
 }
 
 /// A volume: its icon, its bar if it can be set, its value.
-fn volume(id: String, icon: &'static str, view: &SharedSliderView, ctx: &Ctx) -> Stateful<Div> {
+fn volume(id: String, icon: &'static str, view: &SharedSliderView, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let SliderView { label, value, .. } = &view.slider;
     let track = view
@@ -259,7 +265,7 @@ fn volume(id: String, icon: &'static str, view: &SharedSliderView, ctx: &Ctx) ->
 }
 
 /// Pause or play again, next, and the speeds of a video.
-fn controls(view: &PlaybackControlsView, place: &str, ctx: &Ctx) -> Div {
+fn controls(view: &PlaybackControlsView, place: &str, ctx: Pen) -> Div {
     let t = ctx.theme;
     let toggle = if view.paused {
         playback_icons::PLAY
@@ -281,11 +287,11 @@ fn controls(view: &PlaybackControlsView, place: &str, ctx: &Ctx) -> Div {
 }
 
 /// Button reduced to its icon, its label in the tooltip.
-fn button(
+pub(super) fn button(
     id: String,
     icon: &'static str,
     (label, intent): &(String, Intent),
-    ctx: &Ctx,
+    ctx: Pen,
 ) -> Stateful<Div> {
     let t = ctx.theme;
     let base = icon_box(id, icon, t);
@@ -318,7 +324,7 @@ fn icon_box(id: String, icon: &'static str, t: &Theme) -> Stateful<Div> {
         )
 }
 
-fn speed(id: String, view: &SpeedView, ctx: &Ctx) -> Stateful<Div> {
+fn speed(id: String, view: &SpeedView, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let on_click = ctx.intents.on_click_here(view.intent.clone());
     let button = chip(
@@ -332,7 +338,7 @@ fn speed(id: String, view: &SpeedView, ctx: &Ctx) -> Stateful<Div> {
 }
 
 /// Opens or closes the queue, with how many wait.
-fn queue_button(view: &QueueButtonView, place: &str, ctx: &Ctx) -> Stateful<Div> {
+fn queue_button(view: &QueueButtonView, place: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let base = icon_box(format!("playback-{place}-queue"), playback_icons::QUEUE, t);
     let base = if view.open {

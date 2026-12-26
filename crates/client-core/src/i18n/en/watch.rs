@@ -20,7 +20,14 @@ pub(crate) fn label(label: WatchLabel) -> &'static str {
         WatchLabel::Behind => "The video cannot keep up with the others.",
         WatchLabel::Refused => "YouTube does not allow this video to be played here.",
         WatchLabel::Broken => "The video does not work for you. The others still see it.",
-        WatchLabel::NoRoom => "Not enough room: make the window larger.",
+        WatchLabel::NoRoom => {
+            "Not enough room: make the window larger or open the video in its own window."
+        }
+        WatchLabel::NoRoomApart => "Not enough room: make the window larger.",
+        WatchLabel::OpenApart => "Open in its own window",
+        WatchLabel::ShownApart => "The video is open in its own window.",
+        WatchLabel::ShownFullscreen => "The video is in full screen.",
+        WatchLabel::PausedOutside => "Video paused for you.",
         WatchLabel::ComponentMissing => {
             "The web component of the system is missing. Install it, then restart Disvoice."
         }

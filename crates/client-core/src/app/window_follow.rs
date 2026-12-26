@@ -23,6 +23,20 @@ pub enum WindowOf {
     Separate(VideoId),
     /// The one that shows a video in fullscreen (F120).
     Fullscreen(VideoId),
+    /// The separate window of the YouTube player (F535).
+    PlayerSeparate,
+    /// Its fullscreen.
+    PlayerFullscreen,
+}
+
+impl WindowOf {
+    /// Does it only exist to fill a screen?
+    fn is_fullscreen(self) -> bool {
+        match self {
+            Self::Fullscreen(_) | Self::PlayerFullscreen => true,
+            Self::Main | Self::Separate(_) | Self::PlayerSeparate => false,
+        }
+    }
 }
 
 /// What the interface last reported of each open window.
@@ -68,8 +82,13 @@ impl FollowedWindows {
     /// What can be seen of a window; on screen as long as nothing is said of
     /// it.
     pub(crate) fn seen(&self, window: WindowOf) -> WindowSeen {
+        self.look(window).seen
+    }
+
+    /// Same, with what the player also minds (F533).
+    pub(crate) fn look(&self, window: WindowOf) -> WindowLook {
         let followed = self.0.get(&window);
-        followed.map_or_else(WindowSeen::default, |followed| followed.settled.seen)
+        followed.map_or_else(WindowLook::default, |followed| followed.settled)
     }
 
     /// The interface reports a window, or that it is closed.
@@ -103,8 +122,19 @@ impl FollowedWindows {
         if followed.settled.seen == WindowSeen::Covered {
             let (next, since) = followed.next.unwrap_or((followed.settled, now));
             followed.settled.seen = WindowSeen::Visible;
+            followed.settled.overlapped = false;
             followed.next = (next != followed.settled).then_some((next, since));
         }
+    }
+
+    /// This window has just been put away by its close button: followed at
+    /// once. What was last said of it comes back if the system goes on saying
+    /// it, as when it is opened again before the next reading.
+    pub(crate) fn put_away(&mut self, window: WindowOf, now: Instant) {
+        let followed = self.0.entry(window).or_default();
+        let said = followed.next.map_or(followed.settled, |(next, _)| next);
+        followed.settled.seen = WindowSeen::Reduced;
+        followed.next = (said != followed.settled).then_some((said, now));
     }
 
     /// Time left before the next change is to be followed.
@@ -113,21 +143,18 @@ impl FollowedWindows {
         waiting.map(|(_, since)| left(since, now)).min()
     }
 
-    /// Follows the changes that lasted; the videos whose fullscreen window
-    /// stopped filling its screen without being asked to: the system did it
-    /// (green button of macOS).
-    pub(crate) fn settle(&mut self, now: Instant) -> Vec<VideoId> {
+    /// Follows the changes that lasted; the fullscreen windows that stopped
+    /// filling their screen without being asked to: the system did it (green
+    /// button of macOS).
+    pub(crate) fn settle(&mut self, now: Instant) -> Vec<WindowOf> {
         let mut left_by_system = Vec::new();
         for (window, followed) in &mut self.0 {
             let due = |(_, since): &mut (WindowLook, Instant)| left(*since, now).is_zero();
             let Some((look, _)) = followed.next.take_if(due) else {
                 continue;
             };
-            if let WindowOf::Fullscreen(video) = window
-                && followed.settled.fullscreen
-                && !look.fullscreen
-            {
-                left_by_system.push(*video);
+            if window.is_fullscreen() && followed.settled.fullscreen && !look.fullscreen {
+                left_by_system.push(*window);
             }
             followed.settled = look;
         }
@@ -151,7 +178,11 @@ mod tests {
     const FULL: WindowLook = look(WindowSeen::Visible, true);
 
     const fn look(seen: WindowSeen, fullscreen: bool) -> WindowLook {
-        WindowLook { seen, fullscreen }
+        WindowLook {
+            seen,
+            fullscreen,
+            overlapped: false,
+        }
     }
 
     fn millis(count: u64) -> Duration {
@@ -246,7 +277,8 @@ mod tests {
     fn the_fullscreen_left_by_the_system_is_told() {
         let start = Instant::now();
         let mut windows = FollowedWindows::default();
-        let full = WindowOf::Fullscreen(share());
+        let fulls = [WindowOf::Fullscreen(share()), WindowOf::PlayerFullscreen];
+        let others = [WindowOf::Separate(share()), WindowOf::PlayerSeparate, MAIN];
         let steps = [
             (VISIBLE, false),
             (COVERED, false),
@@ -255,11 +287,30 @@ mod tests {
         ];
         for (step, (look, told)) in steps.into_iter().enumerate() {
             let at = start + millis(1_000) * u32::try_from(step).unwrap();
-            for window in [full, WindowOf::Separate(share()), MAIN] {
+            for window in fulls.into_iter().chain(others) {
                 windows.report(window, Some(look), at);
             }
             let left = windows.settle(at + millis(300));
-            assert_eq!(left, vec![share(); usize::from(told)]);
+            assert_eq!(left.len(), if told { 2 } else { 0 });
+            assert!(left.iter().all(|window| fulls.contains(window)));
         }
+    }
+
+    /// F533: the main window put away is so at once; opened again before the
+    /// system said anything, it is back a moment later.
+    #[test]
+    fn a_window_put_away_is_followed_at_once() {
+        let start = Instant::now();
+        let mut windows = FollowedWindows::default();
+        windows.report(MAIN, Some(VISIBLE), start);
+        windows.put_away(MAIN, start);
+        assert_eq!(windows.seen(MAIN), WindowSeen::Reduced);
+        let mut confirmed = windows.clone();
+        let reduced = look(WindowSeen::Reduced, false);
+        confirmed.report(MAIN, Some(reduced), start + millis(100));
+        assert_eq!(confirmed.settle_in(start + millis(100)), None);
+        assert_eq!(confirmed.seen(MAIN), WindowSeen::Reduced);
+        windows.settle(start + millis(300));
+        assert_eq!(windows.seen(MAIN), WindowSeen::Visible);
     }
 }

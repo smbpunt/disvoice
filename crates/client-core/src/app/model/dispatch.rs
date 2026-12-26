@@ -66,6 +66,7 @@ impl AppModel {
             Intent::PlaceViewerWindow(video, placement) => {
                 self.place_viewer_window(video, placement)
             }
+            Intent::PlacePlayerWindow(placement) => self.place_player_window(placement),
             Intent::OpenSettings => self.open_settings(),
             Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab, states),
             Intent::FilterLogs(filter) => self.filter_logs(filter),

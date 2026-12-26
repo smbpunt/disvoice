@@ -24,10 +24,12 @@ use gpui::{
 
 use super::controls::{by_tab, chip};
 use super::widgets::{caption, keep_focus};
-use super::{Ctx, call_row, mosaic, watch_notice};
+use super::{Ctx, Pen, call_row, mosaic, playback, watch_notice};
+use crate::playback_icons;
+use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Where the call view last laid the player, in the coordinates of the window.
+/// Where a window last laid the player, in the coordinates of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) enum Laid {
     /// No stage in the page.
@@ -63,13 +65,13 @@ impl Laid {
     }
 }
 
-/// The place of the player, shared by the root, which records it, and the
-/// layer, which reads it in the same draw turn.
+/// The place of the player in a window, shared by what draws it there, which
+/// records it, and the layer, which reads it in the same draw turn.
 #[derive(Clone, Default)]
 pub(crate) struct PlayerPlace(Rc<Cell<Laid>>);
 
 impl PlayerPlace {
-    /// Forgets it: the root is redrawn, perhaps without a stage.
+    /// Forgets it: the window is redrawn, perhaps without a stage.
     pub(crate) fn clear(&self) {
         self.0.set(Laid::Nowhere);
     }
@@ -86,10 +88,9 @@ impl PlayerPlace {
 /// The strip under the banner: what I can do, then what to know. Always one
 /// line, whatever it says: were its height to change, the player would gain
 /// and lose its room in turn.
-pub(crate) fn strip(view: &WatchView, ctx: &Ctx) -> Div {
+pub(crate) fn strip<'a>(view: &WatchView, ctx: impl Into<Pen<'a>>) -> Div {
+    let ctx = ctx.into();
     let t = ctx.theme;
-    let main = view.main.as_ref();
-    let stop = view.stop.as_ref();
     let help = view.help.as_ref();
     div()
         .flex()
@@ -100,14 +101,32 @@ pub(crate) fn strip(view: &WatchView, ctx: &Ctx) -> Div {
         .pb(t.space.md)
         // A press in it leaves the keyboard where it is.
         .on_mouse_down(MouseButton::Left, keep_focus)
-        .children(main.map(|main| action("watch-main", main, true, ctx)))
-        .children(stop.map(|stop| action("watch-stop", stop, false, ctx)))
+        // The middle of the smallest window is narrow: nothing goes past it.
+        .overflow_hidden()
+        .child(buttons(view, ctx))
         .children(view.note.as_ref().map(|text| note(text, ctx)))
         .children(help.map(|help| watch_notice::page_link("watch-help", help, ctx).flex_none()))
 }
 
+/// What I can do: for the video, then to another window (F535).
+fn buttons(view: &WatchView, ctx: Pen) -> Div {
+    let main = view.main.as_ref();
+    let stop = view.stop.as_ref();
+    div()
+        .flex()
+        .flex_none()
+        .gap(ctx.theme.space.xs)
+        .children(main.map(|main| action("watch-main", main, true, ctx)))
+        .children(stop.map(|stop| action("watch-stop", stop, false, ctx)))
+        .children(view.moves.iter().map(|to| {
+            let shown = (to.label.clone(), to.intent());
+            let id = format!("watch-{:?}", to.goes);
+            playback::button(id, playback_icons::watch_move(to.goes), &shown, ctx)
+        }))
+}
+
 /// Button; greyed, it does nothing and the keyboard goes past it.
-fn action(id: &'static str, view: &WatchActionView, first: bool, ctx: &Ctx) -> Stateful<Div> {
+fn action(id: &'static str, view: &WatchActionView, first: bool, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let label = view.label.clone();
     let on_click = view.intent.clone();
@@ -121,7 +140,7 @@ fn action(id: &'static str, view: &WatchActionView, first: bool, ctx: &Ctx) -> S
 }
 
 /// Cut on its line; whole in its tooltip.
-fn note(text: &str, ctx: &Ctx) -> Stateful<Div> {
+fn note(text: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     caption(SharedString::from(text.to_owned()), t)
         .id("watch-note")
@@ -140,7 +159,38 @@ pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
     let tiles = tiles.iter().map(|tile| mosaic::place(tile, ctx));
     let mine = shares.and_then(|shares| shares.mine.as_ref());
     let mine = mine.map(|tile| mosaic::place(tile, ctx).into_any_element());
-    let under = div()
+    // Room for what the call bar says above its buttons (F445): it would be
+    // hidden by the player.
+    div().px(t.space.md).pb(t.space.x4l).child(Stage {
+        row: call_row::render(call, ctx).into_any_element(),
+        under: under(said, t).into_any_element(),
+        tiles: tiles.map(IntoElement::into_any_element).collect(),
+        mine,
+        shape: shares.map(|shares| shares.shape),
+        sizes: mosaic::sizes(t),
+        place: ctx.player_place.clone(),
+    })
+}
+
+/// The stage of a window of its own: the player alone (F535).
+pub(super) fn alone(said: &str, place: &PlayerPlace, t: &Theme) -> Div {
+    div().child(Stage {
+        row: gpui::Empty.into_any_element(),
+        under: under(said, t).into_any_element(),
+        tiles: Vec::new(),
+        mine: None,
+        shape: None,
+        sizes: MosaicSizes {
+            gap: 0.,
+            ..mosaic::sizes(t)
+        },
+        place: place.clone(),
+    })
+}
+
+/// What is read in the place of the player as long as it is not there.
+pub(super) fn under(said: &str, t: &Theme) -> Div {
+    div()
         .flex()
         .size_full()
         .items_center()
@@ -150,18 +200,7 @@ pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
         .text_center()
         .text_size(t.text.sm)
         .text_color(t.color.on_video)
-        .child(SharedString::from(said.to_owned()));
-    // Room for what the call bar says above its buttons (F445): it would be
-    // hidden by the player.
-    div().px(t.space.md).pb(t.space.x4l).child(Stage {
-        row: call_row::render(call, ctx).into_any_element(),
-        under: under.into_any_element(),
-        tiles: tiles.map(IntoElement::into_any_element).collect(),
-        mine,
-        shape: shares.map(|shares| shares.shape),
-        sizes: mosaic::sizes(t),
-        place: ctx.player_place.clone(),
-    })
+        .child(SharedString::from(said.to_owned()))
 }
 
 /// Lays out its children by [`stage_layout`], in the room it gets.

@@ -121,6 +121,7 @@ fn a_covered_window_silences_the_shares_and_no_voice() {
     let covered = WindowLook {
         seen: WindowSeen::Covered,
         fullscreen: false,
+        overlapped: false,
     };
     let report = VideoIntent::Window(WindowOf::Main, Some(covered));
     act(&mut harness, report);

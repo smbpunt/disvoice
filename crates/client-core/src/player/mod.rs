@@ -21,7 +21,7 @@ use std::time::Duration;
 use disvoice_protocol::{PlaybackSpeed, VideoId};
 
 pub use page::{PageMessage, PlayerEvent, PlayerFault, PlayerSample, PlayerState};
-pub use seat::{PlayerCommand, PlayerId, PlayerSeat, SeatEvents};
+pub use seat::{PlayerCommand, PlayerId, PlayerSeat, PlayerWindow, SeatEvents};
 
 /// Volume given to the player: 0 to 100 %, already combined (F526).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

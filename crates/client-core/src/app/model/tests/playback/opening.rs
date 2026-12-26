@@ -133,11 +133,14 @@ fn a_refused_video_is_told_and_the_next_one_opens() {
     assert_eq!((rig.host.opened(), rig.host.open_now()), (1, 0));
     assert_eq!(rig.sent.len(), 2);
     // What is said is about the item that plays, open or not.
-    rig.act(PlaybackIntent::Room(PlayerRoom::TooSmall));
+    rig.act(PlaybackIntent::Room(
+        PlayerWindow::Main,
+        PlayerRoom::TooSmall,
+    ));
     rig.play(8);
     let why = crate::app::video_plan::PlayerHidden::NoRoom;
     assert_eq!(rig.status(), Some(PlayerStatus::Hidden(why)));
-    rig.act(PlaybackIntent::Room(PlayerRoom::Enough));
+    rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough));
     assert_eq!(rig.host.open_now(), 1);
 }
 

@@ -106,6 +106,19 @@ pub(crate) fn open(
     display: Option<DisplayId>,
     cx: &mut App,
 ) -> Option<WindowHandle<FullscreenViewer>> {
+    let options = fullscreen_options(&viewer.title, display, cx);
+    let opened = cx.open_window(options, |window, cx| {
+        cx.new(|cx| FullscreenViewer::new(viewer, videos, window, cx))
+    });
+    shown(opened, close, cx)
+}
+
+/// A full-screen window on this screen, otherwise on the main one.
+pub(super) fn fullscreen_options(
+    title: &str,
+    display: Option<DisplayId>,
+    cx: &App,
+) -> WindowOptions {
     let screen = display
         .and_then(|id| cx.find_display(id))
         .or_else(|| cx.primary_display());
@@ -122,19 +135,25 @@ pub(crate) fn open(
         ?bounds,
         "full-screen window requested"
     );
-    let options = WindowOptions {
+    WindowOptions {
         window_bounds: Some(WindowBounds::Fullscreen(bounds)),
         show: SHOWN_AT_OPENING,
         display_id: screen.map(|screen| screen.id()),
         titlebar: Some(gpui::TitlebarOptions {
-            title: Some(viewer.title.clone().into()),
+            title: Some(title.to_owned().into()),
             ..gpui::TitlebarOptions::default()
         }),
         ..WindowOptions::default()
-    };
-    let opened = cx.open_window(options, |window, cx| {
-        cx.new(|cx| FullscreenViewer::new(viewer, videos, window, cx))
-    });
+    }
+}
+
+/// The full-screen window just asked for, on screen; `None` if it is refused
+/// or cannot be shown, `close` then takes it away.
+pub(super) fn shown<T: Render>(
+    opened: gpui::Result<WindowHandle<T>>,
+    close: fn(WindowHandle<T>, &mut App),
+    cx: &mut App,
+) -> Option<WindowHandle<T>> {
     let handle = match opened {
         Ok(handle) => handle,
         Err(error) => {
@@ -173,14 +192,14 @@ const SHOWN_AT_OPENING: bool = true;
 /// (Windows); an error if it is already gone. Elsewhere, nothing: it is
 /// already shown.
 #[cfg(target_os = "windows")]
-fn show_hidden(handle: WindowHandle<FullscreenViewer>, cx: &mut App) -> gpui::Result<()> {
+fn show_hidden<T: Render>(handle: WindowHandle<T>, cx: &mut App) -> gpui::Result<()> {
     handle.update(cx, |_, window, _| window.activate_window())?;
     tracing::info!("full-screen window activated");
     Ok(())
 }
 
 #[cfg(not(target_os = "windows"))]
-fn show_hidden(_: WindowHandle<FullscreenViewer>, _: &mut App) -> gpui::Result<()> {
+fn show_hidden<T: Render>(_: WindowHandle<T>, _: &mut App) -> gpui::Result<()> {
     Ok(())
 }
 

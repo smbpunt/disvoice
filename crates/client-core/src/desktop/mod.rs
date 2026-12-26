@@ -36,7 +36,9 @@ pub use quiet::{QuietHours, QuietMode};
 pub use tray::{
     TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
 };
-pub use window::{ScreenSpaces, WindowFacts, WindowLook, WindowPresence, WindowSeen, look};
+pub use window::{
+    ScreenSpaces, WindowArea, WindowFacts, WindowLook, WindowPresence, WindowSeen, look,
+};
 
 /// Desktop system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
