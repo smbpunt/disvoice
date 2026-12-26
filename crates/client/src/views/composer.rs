@@ -1,7 +1,8 @@
 //! Composer (F30): toolbar (F195), multi-line field
 //! (F197), counter out of 2,000, error, edit mode (F33),
 //! "Réponse à {pseudo}" strip (F211),
-//! proposed nicknames after `@` (F113) or emojis after `:` (F204), emoji
+//! proposed nicknames after `@` (F113) or emojis after `:` (F204),
+//! results of a title to launch (F517), emoji
 //! button and its picker (F203), "+" to attach files (F266), files around
 //! it (F235 to F238).
 
@@ -17,7 +18,7 @@ use gpui::{
 
 use super::controls::tool_button;
 use super::widgets::{ButtonKind, button, error_text, keep_focus, one_line, raised};
-use super::{Ctx, composer_files, emoji_picker, replies};
+use super::{Ctx, composer_files, emoji_picker, lookup, replies};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -84,6 +85,12 @@ fn open_entry(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .capture_action(composer_files::on_paste(ctx.intents.clone()))
         .px(t.space.x2l)
         .pb(t.space.x2l)
+        .children(
+            composer
+                .lookup
+                .as_ref()
+                .map(|view| lookup::render(view, ctx)),
+        )
         .children(suggestions(&composer.suggestions, ctx))
         .children(composer.editing.then(|| editing_hint(ctx)))
         .children(composer.reply.as_ref().map(|band| replies::band(band, ctx)))

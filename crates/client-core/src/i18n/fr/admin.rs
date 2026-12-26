@@ -103,6 +103,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::WebcamPolicy => "Droit d'allumer sa webcam",
         AdminAction::PlaybackPolicy => "Droit de lancer musique et vidéos",
         AdminAction::PlaybackSwitch => "Musique et vidéos du serveur",
+        AdminAction::PlaybackStatus => "État du programme de musique",
         AdminAction::VideoLimits => "Limites des vidéos",
         AdminAction::PriorityAttenuation => "Atténuation de la parole prioritaire",
     }

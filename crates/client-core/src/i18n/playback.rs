@@ -1,7 +1,7 @@
 //! Music and videos of the voice channels (F514 to F529): commands of the
 //! chat, banner, queue, and what a launch becomes.
 
-use disvoice_protocol::{PlaybackFailure, PlaybackMedia};
+use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
 
 use super::{Lang, en, fr};
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
@@ -41,6 +41,10 @@ pub enum PlaybackLabel {
     Remove,
     /// Button of the preview of a video (F518).
     WatchTogether,
+    /// A launch is on its way, until the server answers.
+    Launching,
+    /// The music was cut and will go on where it was (F549).
+    Resuming,
 }
 
 impl PlaybackLabel {
@@ -95,10 +99,11 @@ pub enum PlaybackText {
     NotPlayed(NotPlayed),
     /// Before the title of a note, in an excerpt.
     NotePrefix(PlaybackMedia),
-    /// What a command does, in the list offered after `!` (F529).
-    Help(CommandWord),
-    /// A command badly written (F514).
-    Fault(CommandFault),
+    /// What a command does, in the list offered after `!` (F529), with the
+    /// music program or without: a title can only be searched for with it.
+    Help(CommandWord, FeatureState),
+    /// A command badly written (F514), with the music program or without.
+    Fault(CommandFault, FeatureState),
     /// Not possible here, now or for me: nothing was sent.
     Refused(PlaybackRefusal),
     /// Launched (F519): place of the first item added (0: it plays at once),
@@ -113,6 +118,14 @@ pub enum PlaybackText {
     },
     /// Not launched (F520).
     Failed(PlaybackFailure),
+    /// This title is being searched for (F517).
+    Searching(String),
+    /// Over the results of this title.
+    Results(String),
+    /// No result for this title.
+    NothingFound(String),
+    /// The music is lost, and this many items with it (F549).
+    MusicLost(u64),
     /// The server refused a launch, for this reason.
     LaunchRefused(String),
     /// The server refused an action on what plays, for this reason.
@@ -198,8 +211,10 @@ mod tests {
     #[test]
     fn each_command_is_explained() {
         for lang in [Lang::Fr, Lang::En] {
-            let texts = CommandWord::ALL.map(|word| PlaybackText::Help(word).text(lang));
-            assert_eq!(HashSet::from(texts).len(), CommandWord::ALL.len());
+            for music in [FeatureState::Enabled, FeatureState::Disabled] {
+                let texts = CommandWord::ALL.map(|word| PlaybackText::Help(word, music).text(lang));
+                assert_eq!(HashSet::from(texts).len(), CommandWord::ALL.len());
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Music and videos of the voice channels, in French.
 
-use disvoice_protocol::{PlaybackFailure, PlaybackMedia};
+use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
 
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
 use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText};
@@ -25,6 +25,8 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
         PlaybackLabel::Remove => "Retirer",
         PlaybackLabel::WatchTogether => "Regarder ensemble",
+        PlaybackLabel::Launching => "Lancement en cours…",
+        PlaybackLabel::Resuming => "Interrompue, reprise en attente…",
     }
 }
 
@@ -40,8 +42,8 @@ pub(crate) fn text(text: &PlaybackText) -> String {
         PlaybackText::NotPlayed(why) => not_played(*why).to_owned(),
         PlaybackText::NotePrefix(PlaybackMedia::Music) => "Musique : ".to_owned(),
         PlaybackText::NotePrefix(PlaybackMedia::Video) => "Vidéo : ".to_owned(),
-        PlaybackText::Help(word) => help(*word).to_owned(),
-        PlaybackText::Fault(fault) => self::fault(*fault),
+        PlaybackText::Help(word, music) => help(*word, *music).to_owned(),
+        PlaybackText::Fault(fault, music) => self::fault(*fault, *music),
         PlaybackText::Refused(refusal) => refused(*refusal),
         PlaybackText::Queued {
             place,
@@ -49,6 +51,18 @@ pub(crate) fn text(text: &PlaybackText) -> String {
             requested,
         } => queued(*place, *added, *requested),
         PlaybackText::Failed(failure) => failed(*failure).to_owned(),
+        PlaybackText::Searching(title) => format!("Recherche de « {title} »…"),
+        PlaybackText::Results(title) => format!("Résultats pour « {title} »"),
+        PlaybackText::NothingFound(title) => format!("Aucun résultat pour « {title} »"),
+        PlaybackText::MusicLost(1) => {
+            "La musique s'est arrêtée, le serveur ne la reçoit plus : 1 morceau retiré de la file"
+                .to_owned()
+        }
+        PlaybackText::MusicLost(count) => {
+            format!(
+                "La musique s'est arrêtée, le serveur ne la reçoit plus : {count} morceaux retirés de la file"
+            )
+        }
         PlaybackText::LaunchRefused(reason) => format!("Lancement impossible : {reason}"),
         PlaybackText::ActionRefused(reason) => format!("Lecture inchangée : {reason}"),
     }
@@ -62,10 +76,13 @@ fn not_played(why: NotPlayed) -> &'static str {
     }
 }
 
-fn help(word: CommandWord) -> &'static str {
+fn help(word: CommandWord, music: FeatureState) -> &'static str {
     match word {
-        CommandWord::Play => "écouter une musique ensemble : un lien YouTube",
-        CommandWord::Watch => "regarder une vidéo ensemble : un lien YouTube",
+        CommandWord::Play => "écouter une musique ensemble : un titre ou un lien YouTube",
+        CommandWord::Watch => match music {
+            FeatureState::Enabled => "regarder une vidéo ensemble : un titre ou un lien YouTube",
+            FeatureState::Disabled => "regarder une vidéo ensemble : un lien YouTube",
+        },
         CommandWord::Pause => "mettre en pause pour tous",
         CommandWord::Resume => "reprendre pour tous",
         CommandWord::Seek => "aller à une position : 1:30, +30 ou -10",
@@ -79,8 +96,16 @@ fn help(word: CommandWord) -> &'static str {
     }
 }
 
-fn fault(fault: CommandFault) -> String {
+fn fault(fault: CommandFault, music: FeatureState) -> String {
     match fault {
+        CommandFault::NothingToLaunch(word)
+            if word == CommandWord::Play || music == FeatureState::Enabled =>
+        {
+            format!(
+                "Ajoutez un titre ou un lien YouTube après {}",
+                word.written()
+            )
+        }
         CommandFault::NothingToLaunch(word) => {
             format!("Ajoutez un lien YouTube après {}", word.written())
         }

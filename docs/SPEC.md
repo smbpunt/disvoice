@@ -22,7 +22,7 @@ Critères de validation :
 Une installation = un serveur. Le client ouvre plusieurs serveurs comme des communautés Discord.
 
 - **Hébergement** : une seule image Docker, aucune dépendance externe. À partir de la V1.14, la musique demande un programme à part, facultatif, avec sa propre image (F545).
-- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400). À partir de la V1.14, le serveur contacte aussi YouTube quand une lecture est lancée ; un admin peut couper la fonction (F542).
+- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400). À partir de la V1.14, le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée ; un admin peut couper la fonction (F542).
 - **Accès** : serveur public ou protégé par mot de passe.
 - **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement).
 - **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Seule exception, à partir de la V1.14 : le composant web du système, chargé pendant une vidéo YouTube regardée, puis libéré (F530). Client et serveur compilés en natif.

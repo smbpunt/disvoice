@@ -6,8 +6,12 @@
 //! - [`facts`]: what it depends on.
 //! - [`follow`]: what becomes of it after each action or event.
 //!
-//! What I ask for everyone is in [`commands`] (written in the chat) and
-//! [`orders`] (buttons and sliders) and [`together`] (previews of the chat); the queue and the banner, in [`queue`].
+//! - [`page`]: what its page says.
+//!
+//! What I ask for everyone is in [`commands`] (written in the chat), [`search`]
+//! (results of a title), [`orders`] (buttons and sliders) and [`together`]
+//! (previews of the chat), what a launch became in [`launch`]; the queue, the
+//! banner and the loss of the music, in [`queue`].
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
@@ -15,17 +19,22 @@
 mod commands;
 mod facts;
 mod follow;
+mod launch;
 mod orders;
+mod page;
 mod queue;
+mod search;
 mod together;
 
 pub(crate) use queue::sees_queue;
+pub(crate) use search::Search;
 pub(crate) use together::{Together, shows_a_video};
 
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, PlaybackEntryId, PlaybackMedia, PlaybackRequest, PlaybackVolume,
+    ChannelId, ClientMessage, PlaybackCount, PlaybackEntryId, PlaybackMedia, PlaybackRequest,
+    PlaybackVolume,
 };
 
 use super::super::command::{Command, Purpose};
@@ -35,7 +44,7 @@ use super::super::playback::{self, Out, Viewer};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
 use super::AppModel;
-use crate::player::{PlayerCommand, PlayerEvent, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
+use crate::player::{PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
 use crate::servers::{ServerId, VoiceStatus};
 use crate::state::playback::{HeardClock, PlayingNow};
 
@@ -66,9 +75,16 @@ pub(crate) struct PlaybackModel {
     /// that carries it comes a moment later than the rest.
     common: Option<(Place, PlaybackVolume)>,
     /// Commands of the chat whose request is not known to have left.
-    written: Vec<commands::Written>,
+    written: Vec<launch::Written>,
     /// Number of the last one.
     ticket: u64,
+    /// Launches without an answer, and the chat each comes from.
+    launching: Vec<(u64, Place)>,
+    /// Title searched for, or its results (F517).
+    pub(crate) search: Option<Search>,
+    /// The music of this channel is lost, and how many items went with it
+    /// (F549).
+    pub(crate) lost: Option<(Place, PlaybackCount)>,
     /// Slider that holds for everyone, held or on its way.
     held: Option<orders::Held>,
     /// Last "Next" or "Remove" pressed.
@@ -173,6 +189,15 @@ impl AppModel {
                 self.follow_playback(states)
             }
             PlaybackIntent::Player(id, event) => self.player_said(id, event, states),
+            PlaybackIntent::PickResult(search, rank) => self.pick_result(search, rank, states),
+            PlaybackIntent::CloseSearch => {
+                self.close_results();
+                Vec::new()
+            }
+            PlaybackIntent::DismissMusicLost => {
+                self.playback.lost = None;
+                Vec::new()
+            }
         }
     }
 
@@ -267,84 +292,6 @@ impl AppModel {
             }
         });
         commands.collect()
-    }
-
-    /// The page says something; one of a player already closed is ignored.
-    fn player_said(
-        &mut self,
-        id: PlayerId,
-        event: PlayerEvent,
-        states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        let watch = self.playback.watch.as_mut();
-        let open = watch.and_then(|watch| watch.player.as_mut());
-        let Some(open) = open.filter(|open| open.id == id) else {
-            return Vec::new();
-        };
-        let now = self.storage.clock.now();
-        match event {
-            PlayerEvent::Ready { duration } => {
-                // The server first learns that I watch, then what I see; and
-                // nothing is heard at a volume changed since the opening.
-                let mut commands = self.with_viewer(|viewer| viewer.player_ready(now, duration));
-                commands.splice(0..0, self.tell_watched(states));
-                let volume = self.player_volume(states);
-                let watch = self.playback.watch.as_mut();
-                let open = watch.and_then(|watch| watch.player.as_mut());
-                commands.splice(0..0, open.and_then(|open| open.set_volume(volume)));
-                commands
-            }
-            PlayerEvent::Sample(sample) => {
-                let commands = self.with_viewer(|viewer| viewer.sampled(now, &sample));
-                self.forget_click_needed();
-                commands
-            }
-            PlayerEvent::NeedsClick => {
-                open.needs_click = true;
-                Vec::new()
-            }
-            PlayerEvent::Failed(fault) => self.player_failed(fault),
-        }
-    }
-
-    fn forget_click_needed(&mut self) {
-        let watch = self.playback.watch.as_mut();
-        if let Some(open) = watch.and_then(|watch| watch.player.as_mut())
-            && open.viewer.following() != playback::Following::Starting
-        {
-            open.needs_click = false;
-        }
-    }
-
-    /// F536: the component is freed, the choice stays for the next item.
-    /// Refused by YouTube, I go on counting among those who watch: the server
-    /// skips once all of them are refused. Broken here, I do not watch.
-    fn player_failed(&mut self, fault: PlayerFault) -> Vec<Command> {
-        let mut commands = Vec::new();
-        if let Some(watch) = &mut self.playback.watch
-            && let Some(open) = &watch.player
-        {
-            let entry = open.entry;
-            watch.failed = Some((entry, fault));
-            commands.extend(match fault {
-                PlayerFault::Refused => watch.tell(Some(entry)),
-                PlayerFault::Broken => watch.tell(None),
-            });
-        }
-        commands.extend(self.with_viewer(|viewer| viewer.failed(fault)));
-        commands.extend(self.close_player());
-        commands
-    }
-
-    /// The server refused a request of the player (a gesture I no longer had
-    /// the right to): back to what all see.
-    pub(super) fn playback_refused(&mut self) -> Vec<Command> {
-        let now = self.storage.clock.now();
-        let watch = self.playback.watch.as_ref();
-        let Some(heard) = watch.and_then(|watch| Some(watch.player.as_ref()?.heard)) else {
-            return Vec::new();
-        };
-        self.with_viewer(|viewer| viewer.put_back(now, heard))
     }
 
     /// The voice link is back after a cut: what arrived meanwhile may have

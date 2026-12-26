@@ -35,6 +35,7 @@ mod launcher_types;
 mod library;
 mod link_preview;
 mod link_warning;
+mod lookup;
 mod marks;
 pub(crate) mod member_card;
 mod mentions;
@@ -136,6 +137,7 @@ pub use link_preview::{
     WatchTogetherView,
 };
 pub use link_warning::LinkWarningView;
+pub use lookup::{LookupView, ResultView};
 pub use message::MessageView;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
@@ -151,7 +153,8 @@ pub use panel_types::{
     SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
-pub use playback::PlayerStatus;
+pub use playback::{MusicLostView, PlayerStatus};
+pub use playback_admin::MusicProgramView;
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 pub use reactions::{

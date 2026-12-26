@@ -195,7 +195,7 @@ impl Root {
                     && let Some(chat) = server.chat()
                 {
                     input.set_placeholder(&chat.composer.placeholder, cx);
-                    input.set_list_open(!chat.composer.suggestions.is_empty());
+                    input.set_list_open(chat.composer.arrows_choose());
                 }
                 if let (Field::EmojiSearch, MainView::Server(server)) = (input.field(), &view.main)
                     && let Some(picker) = server.chat().and_then(|chat| chat.picker.as_ref())

@@ -3,9 +3,9 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackEntry, PlaybackEvent, PlaybackMedia,
-    PlaybackPosition, PlaybackQueue, PlaybackRequester, PlaybackSpeed, PlaybackState,
-    PlaybackVolume, PreviewTitle, VideoId, VoiceLeaveReason,
+    ChannelPlayback, CompanionState, CurrentPlayback, FeatureState, PlaybackClock, PlaybackEntry,
+    PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackQueue, PlaybackRequester,
+    PlaybackSpeed, PlaybackState, PlaybackVolume, PreviewTitle, VideoId, VoiceLeaveReason,
 };
 
 use super::*;
@@ -151,4 +151,24 @@ fn a_gone_channel_plays_nothing() {
     });
     assert_eq!(state.playing(id(3)), None);
     assert_eq!(state.playback_queue(id(3)), None);
+}
+
+/// F546: the state of the music program is told to the admins only: a member
+/// again, I no longer have it.
+#[test]
+fn the_music_program_is_for_the_admins() {
+    let mut admin = voice_welcome();
+    admin.role = Role::Admin;
+    let mut state = ServerState::from_welcome(&admin);
+    assert_eq!(state.music_program(), None);
+    state.apply(&ServerMessage::Playback(PlaybackEvent::PlaybackStatus {
+        state: FeatureState::Enabled,
+        companion: CompanionState::Absent,
+    }));
+    assert_eq!(state.music_program(), Some(&CompanionState::Absent));
+    state.apply(&ServerMessage::RoleChanged {
+        user_id: id(1),
+        role: Role::Member,
+    });
+    assert_eq!(state.music_program(), None);
 }

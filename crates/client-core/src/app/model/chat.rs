@@ -122,6 +122,9 @@ impl AppModel {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
         };
+        if let Some(commands) = self.pick_selected(states) {
+            return commands;
+        }
         let connected = self.slot(server).is_some_and(Slot::is_online);
         if !connected || states.state(server).is_none() {
             self.notice = Some(Translated::new(|lang| ChatText::NotConnected.text(lang)));

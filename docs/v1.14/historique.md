@@ -121,6 +121,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T223** : essayer une version candidate par `Extractor::sound` sur un `YtDlp` à part.
   - **Pour T226** : `/data` demande 2 Go pour les sons, plus les fichiers de travail ; huit `yt-dlp` au plus à la fois (cinq sons, trois demandes).
 
+### Étape 127
+
+- [x] **T225** — Client : `!play`, résultats, états (normale).
+  - **Fait le 26/12/2026** : `!play` et `!watch` suivis d'un titre cherchent et montrent cinq résultats au-dessus de la saisie, au clavier ou à la souris ; « Recherche… », « Lancement en cours… », musique interrompue, avis de musique perdue dans l'appel, état du programme de musique pour l'admin.
+  - **Exigences** : F514, F517, F519, F546, F549 (`client-core/src/app/model/tests/playback/{search,lost,commands}.rs`, `tests/playback_admin.rs`, `client/src/views/tests/playback.rs`).
+  - **Textes** : la phrase de F400 dit maintenant « une musique ou une vidéo est cherchée ou lancée », et cite le programme de musique, partout où elle paraît ; `CONFIDENTIALITE.md` couvre la musique et la recherche.
+  - **Revue** : `code-review medium`, cinq remarques corrigées ; règles clés relues, rien à renvoyer.
+  - **Limites** : rien vu à l'écran ; l'avis de musique perdue ne se voit que dans la vue d'appel, pas depuis un chat.
+  - **Pour T222** : envoyer `playback_stopped` aux présents, sans `playback_changed` de musique après, qui effacerait l'avis ; `waiting` s'affiche « Interrompue, reprise en attente… », `loading` pendant la récupération.
+  - **Pour T226** : confirmer dans `CONFIDENTIALITE.md` l'effacement des sons (10 minutes, et à chaque démarrage).
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

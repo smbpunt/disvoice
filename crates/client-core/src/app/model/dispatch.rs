@@ -103,6 +103,7 @@ impl AppModel {
             Intent::Admin(AdminIntent::ShowTab(AdminTab::LinkPreviews)) => {
                 self.show_preview_settings(states)
             }
+            Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)) => self.show_server_tab(states),
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),

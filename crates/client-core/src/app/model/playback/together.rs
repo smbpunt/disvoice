@@ -3,11 +3,11 @@
 //! video in the message itself.
 
 use disvoice_protocol::{
-    ClientMessage, FeatureState, LinkPreview, MessageId, PlaybackMedia, PlaybackRequest,
-    PlaybackTarget, YoutubeLink,
+    FeatureState, LinkPreview, MessageId, PlaybackMedia, PlaybackRequest, PlaybackTarget,
+    YoutubeLink,
 };
 
-use super::super::super::command::{Asked, Command};
+use super::super::super::command::Command;
 use super::super::super::composer::command::CommandWord;
 use super::super::super::playback::{ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
@@ -92,10 +92,6 @@ impl AppModel {
                 message_id: message,
             },
         };
-        vec![Command::Ask {
-            server,
-            message: ClientMessage::Playback(start),
-            asked: Asked::Launch(self.next_ticket()),
-        }]
+        vec![self.launch(place, start, None)]
     }
 }

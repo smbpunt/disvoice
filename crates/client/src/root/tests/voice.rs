@@ -61,6 +61,7 @@ pub(super) fn in_voice(drawn: &mut Drawn<'_>, speaking: SpeakingView) {
 pub(super) fn call(server: &mut ServerView, video: VideoId) -> CallView {
     CallView {
         banner: None,
+        music_lost: None,
         playing: None,
         channel: chat(server).id,
         title: "voice".into(),
