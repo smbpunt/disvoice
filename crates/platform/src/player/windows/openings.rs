@@ -82,10 +82,6 @@ pub(super) fn judge_the_frames(stage: &Weak<Stage>, web: &ICoreWebView2) -> Resu
         let own = FrameNavigationStartingEventHandler::create(Box::new(move |_, asked| {
             let Some(asked) = asked else { return Ok(()) };
             let opening = Opening::read(&asked)?;
-            println!(
-                "DIAG own {} {} {}",
-                opening.address, opening.by_person, opening.redirected
-            );
             if clicks.is_link(&opening.address, opening.by_person, opening.redirected) {
                 judged(&weak, &asked, |stage, opening| {
                     stage.link().frame(Instant::now(), &opening.address, true)
@@ -140,7 +136,6 @@ fn judged(
     // SAFETY: a live question, answered at once.
     unsafe { asked.SetCancel(true)? };
     let opening = Opening::read(asked)?;
-    println!("DIAG judged {} {}", opening.address, opening.by_person);
     let Some(stage) = live(stage) else {
         return Ok(());
     };

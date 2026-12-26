@@ -87,7 +87,6 @@ fn pretend_youtube(player: &SystemPlayer, page: &'static str) {
         let served = WebResourceRequestedEventHandler::create(Box::new(move |_, asked| {
             let asked = asked.unwrap();
             let address = text(|address| asked.Request()?.Uri(address))?;
-            println!("served {address}");
             if address.starts_with("https://www.youtube.com/embed/") {
                 let page = SHCreateMemStream(Some(page.as_bytes()));
                 let kind = w!("Content-Type: text/html");
