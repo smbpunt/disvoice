@@ -271,3 +271,9 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X41** (T220) — Pour une vidéo par lien, le programme ne peut refuser que ce qu'il sait : introuvable, direct, réservée aux adultes, trop longue. Après 15 s sans réponse, elle part sans lui.
 - **X42** (T220) — Dans un canal, un lancement prêt attend les précédents 15 s au plus : une playlist bloquée peut être doublée. Précise X22.
 - **X43** (T220) — Une demande faite sans programme connecté ne compte pas dans les 10 par minute. Fonction coupée, le programme reste connecté sans rien recevoir.
+
+- **X44** (T221) — Le WebM est lu par notre démultiplexeur, pas par `symphonia-format-mkv` prévu plus haut : celui-ci veut un fichier où revenir en arrière et un fil à lui, alors que le son arrive au fil de l'eau. Aucune dépendance de plus ; il a servi à vérifier le nôtre.
+- **X45** (T221) — Le cache garde les trames vérifiées, pas le WebM. Il est vidé à chaque démarrage : un fichier coupé net ne passe jamais pour complet.
+- **X46** (T221) — Bornes : 2 Go en tout, 512 Mo et 6 h par morceau, 10 minutes sans lecteur, 5 téléchargements à la fois. Elles ne sont pas encore réglables par l'admin.
+- **X47** (T221) — Un téléchargement s'arrête dès que plus personne n'en veut, mais continue une minute si la connexion au serveur est perdue (F549).
+- **X48** (T221) — Un lien refusé par YouTube est redemandé, trois essais au plus, puis le moteur JavaScript s'il est réglé. Précise X33.

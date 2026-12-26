@@ -1510,6 +1510,7 @@ Historique des versions :
 - **V1.14, T211** : le serveur sert `start_playback` pour une vidéo et pour celle d'un aperçu (« Regarder ensemble »), avec `playback_queued` et `playback_failed`, et `report_playback` `blocked` et `live`. Une musique, une playlist et `search_playback` répondent `music_not_installed`, ou `music_unavailable` si une clé est déclarée, jusqu'à T220. Raison de plus dans `PlaybackFailure` : `no_longer_allowed`. Pas de migration.
 - **V1.14, T219** : le programme de musique existe (`crates/music`, binaire `disvoice-music`). Il prouve sa clé, envoie `status`, répond à `describe`, `search` et `list`, et attend après `refused` ou `replaced`. `open` répond `stream_failed` (`internal`) jusqu'à T221. Aucun message ne change.
 - **V1.14, T220** : le serveur accepte le programme de musique sur `/music` : preuve de la clé, un seul programme, `features.music` et `playback_status` à chaque changement. `start_playback` sert la musique et les playlists, `search_playback` répond `playback_search_results`, et une vidéo a sa durée dès le lancement. `list` demande toujours 50 vidéos. Le son vient avec T222. Aucun message ne change, pas de migration.
+- **V1.14, T221** : le programme de musique sert `open`, `read` et `close` : `opened`, trames en binaire, `end`, `stream_failed`. Les blocs peuvent arriver dans un autre ordre que les lectures : c'est l'index de départ du bloc qui compte. Un numéro encore ouvert et réutilisé ferme la connexion. Le serveur n'en ouvre aucun jusqu'à T222. Aucun message ne change.
 
 Limites connues de la V1 :
 

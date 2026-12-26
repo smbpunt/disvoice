@@ -78,3 +78,8 @@ Dans le vrai client, une fois T213 faite.
 
 - **T220.1** — Vrai programme avec `yt-dlp` et vrai serveur : une recherche, un lien de musique, une playlist avec des vidéos privées.
 - **T220.2** — Retirer puis remettre `companion_key` dans le fichier pendant que le programme tourne : il est déconnecté, puis revient.
+
+## Son et cache du programme (T221)
+
+- **T221.1** — Avec le vrai `yt-dlp`, jouer un morceau court, puis un de plus de 10 minutes, et sauter en avant et en arrière : son complet, sauts justes, aucun « format non pris en charge ».
+- **T221.2** — Sur le NAS, enchaîner des morceaux dans plusieurs canaux, puis redémarrer : `/data/sounds` reste sous 2 Go, la mémoire est stable, le dossier est vidé au redémarrage.

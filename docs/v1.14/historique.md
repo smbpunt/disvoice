@@ -111,6 +111,16 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T222** : `music/session.rs` ignore les trames, `opened`, `end` et `stream_failed` ; le rythme des messages reçus (`ThrottlePolicy::SIGNALING`) est trop lent pour le son ; `Current::ready()` fait passer à `playing`, `MUSIC_LOADING` abandonne ; la place du programme est un `watch` à observer pour F549, et `playback_stopped` reste à envoyer.
   - **Pour T225** : `features.music` dit si un programme est connecté, même en mauvais état ; le détail est dans `playback_status`, pour les admins ; `added` peut être inférieur à `requested` ; une recherche sans résultat rend une liste vide.
 
+- [x] **T221** — Programme de musique : son et cache (sensible).
+  - **Fait le 26/12/2026** : son téléchargé au fil de l'eau, WebM lu par un démultiplexeur à nous (`music/src/webm/`), trames vérifiées et écrites dans le cache (`music/src/sounds/`), lecture par blocs, morceau suivant préparé, lien refusé redemandé (`ytdlp/sound.rs`).
+  - **Protocole** : aucun message changé. Aucune dépendance ajoutée.
+  - **Exigences** : F551 et la part du programme de F544, F546, F547 et F549 (`music/tests/{streams,sound,cache,program}.rs`, `music/src/{webm,sounds}/tests.rs`).
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur six ; diff relu ligne à ligne, rien à renvoyer. Trente-neuf pannes introduites une à une : une seule reste invisible, car l'effacement du fichier est assuré deux fois. Hors dépôt, 800 000 fichiers au hasard ou abîmés, sans panique.
+  - **Limites** : aucun essai avec un vrai WebM de YouTube ni le vrai `yt-dlp` ; si le disque se remplit pendant une recherche, l'admin ne voit pas « disque plein ».
+  - **Pour T222** : ouvrir le morceau suivant suffit à le préparer ; toujours envoyer `close` ; `opened` peut prendre jusqu'à 300 s si les cinq places sont prises ; les blocs peuvent arriver dans un autre ordre que les lectures, seul l'index de départ compte ; après une reconnexion, rouvrir dans la minute retrouve le son ; rester sous 128 lectures en attente par morceau.
+  - **Pour T223** : essayer une version candidate par `Extractor::sound` sur un `YtDlp` à part.
+  - **Pour T226** : `/data` demande 2 Go pour les sons, plus les fichiers de travail ; huit `yt-dlp` au plus à la fois (cinq sons, trois demandes).
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

@@ -8,15 +8,20 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Stdio;
 
-use common::server::FakeServer;
-use common::yt_dlp::{FakeYtDlp, PROGRAM, alive, says};
-use common::{soon, until};
-use disvoice_protocol::companion::{CompanionFault, CompanionHealth, FromCompanion, ToCompanion};
-use disvoice_protocol::{PlaybackSearch, RequestId};
+use common::server::{FakeServer, Said};
+use common::yt_dlp::{FakeYtDlp, PROGRAM, alive, plays, says};
+use common::{soon, until, webm};
+use disvoice_protocol::companion::{
+    BlockLength, CompanionFault, CompanionHealth, FromCompanion, MusicFrameIndex, StreamId,
+    ToCompanion,
+};
+use disvoice_protocol::{PlaybackSearch, RequestId, VideoId};
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::json;
 use tempfile::TempDir;
 use tokio::process::{Child, Command};
+
+const VIDEO: &str = "-1B2c3D4e5F";
 
 /// Starts the program with the most detailed logs.
 fn start(server: &FakeServer, data: &Path, yt_dlp: Option<&FakeYtDlp>) -> Child {
@@ -89,6 +94,57 @@ async fn a_search_from_end_to_end_leaves_nothing_in_the_logs() {
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&data), 0o700);
     assert_eq!(mode(&data.join("work")), 0o700);
+}
+
+/// F544, F547: a piece of music from end to end. The logs have neither its
+/// title, nor its video, nor the signed link, nor an address; the file of
+/// the sound is private, and one left by a killed program is removed.
+#[tokio::test]
+async fn a_piece_of_music_from_end_to_end() {
+    let answer = json!({"id": VIDEO, "title": "Private title", "duration": 60,
+        "format_id": "251", "formats": [{"url": "https://192.0.2.7/?sig=secretlink"}]});
+    let refused = "echo 'ERROR: https://192.0.2.7/?sig=secretlink: HTTP Error 403' >&2; exit 1";
+    let sound = format!("[ $try = 1 ] && {{ {refused}; }}\n/bin/cat \"$here/sound\"");
+    let fake = FakeYtDlp::new(&plays(&sound, &says(&answer)));
+    fake.put("sound", &webm::file(75));
+    let folder = TempDir::new().unwrap();
+    let sounds = folder.path().join("sounds");
+    fs::create_dir(&sounds).unwrap();
+    fs::write(sounds.join(format!("{VIDEO}.0")), "cut short").unwrap();
+    let server = FakeServer::start().await;
+    let program = start(&server, folder.path(), Some(&fake));
+    let (mut session, _) = server.accepted().await;
+
+    let stream = StreamId(1);
+    let video_id = VideoId::new(VIDEO).unwrap();
+    session.send(&ToCompanion::Open { stream, video_id }).await;
+    let opened = session.receive().await;
+    let FromCompanion::Opened { duration_ms, .. } = opened else {
+        panic!("opened expected: {opened:?}");
+    };
+    assert_eq!(duration_ms.get(), 60_000);
+    let read = ToCompanion::Read {
+        stream,
+        from: MusicFrameIndex::new(40).unwrap(),
+        count: BlockLength::new(50).unwrap(),
+    };
+    session.send(&read).await;
+    let Some(Said::Block(block)) = session.said().await else {
+        panic!("block expected");
+    };
+    let numbers = block.frames().iter().map(|f| webm::number(f.as_bytes()));
+    assert_eq!(numbers.collect::<Vec<_>>(), (40..75).collect::<Vec<_>>());
+    let end = session.receive().await;
+    assert!(matches!(end, FromCompanion::End { .. }), "{end:?}");
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&sounds), 0o700);
+    assert_eq!(mode(&sounds.join(format!("{VIDEO}.0"))), 0o600);
+
+    let logs = stop(program).await;
+    assert!(logs.contains("LinkRefused"), "{logs}");
+    for hidden in ["Private title", "secretlink", "192.0.2.7", VIDEO] {
+        assert!(!logs.contains(hidden), "{hidden} in {logs}");
+    }
 }
 
 /// F545, F546: the same key after a restart, the leftovers of a killed

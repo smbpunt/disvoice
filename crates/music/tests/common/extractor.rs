@@ -1,14 +1,16 @@
 //! Fake extractor: fixed answers, given when the test wants.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use disvoice_music::{Description, Extractor, Listing};
+use disvoice_music::{Description, Extractor, Listing, SoundPart};
 use disvoice_protocol::companion::{
     CompanionFailure, CompanionHealth, FoundVideo, FoundVideos, ListedVideo, ListedVideos,
     SourceText,
 };
 use disvoice_protocol::{PlaybackCount, PlaybackDuration, PlaybackSearch, PlaylistId, VideoId};
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::{Semaphore, mpsc, watch};
 
 use super::server::version;
 
@@ -17,11 +19,29 @@ pub const SLOW: &str = "slowslowslo";
 /// Video that does not exist.
 pub const UNKNOWN: &str = "unknownunkn";
 
+/// What happens during the download of a sound.
+#[derive(Clone)]
+pub enum Step {
+    /// The file starts, or starts again; duration in milliseconds.
+    Start(u64),
+    /// Bytes of the file.
+    Bytes(Vec<u8>),
+    /// Waits for [`FakeExtractor::release`].
+    Wait,
+    /// The download fails.
+    Fail(CompanionFailure),
+}
+
 pub struct FakeExtractor {
     health: watch::Sender<CompanionHealth>,
     release: Semaphore,
     /// Slow requests in progress.
     pub waiting: AtomicUsize,
+    sounds: Mutex<HashMap<String, Vec<Step>>>,
+    /// Downloads in progress.
+    downloading: AtomicUsize,
+    /// Downloads started so far.
+    downloads: AtomicUsize,
 }
 
 /// Counts a slow request, abandoned or not.
@@ -60,6 +80,9 @@ impl FakeExtractor {
             health: watch::channel(ready()).0,
             release: Semaphore::new(0),
             waiting: AtomicUsize::new(0),
+            sounds: Mutex::default(),
+            downloading: AtomicUsize::new(0),
+            downloads: AtomicUsize::new(0),
         }
     }
 
@@ -74,6 +97,19 @@ impl FakeExtractor {
 
     pub fn waiting(&self) -> usize {
         self.waiting.load(Ordering::SeqCst)
+    }
+
+    /// Says how the sound of `video` comes, from the next download on.
+    pub fn sound_is(&self, video: &str, steps: Vec<Step>) {
+        self.sounds.lock().unwrap().insert(video.to_owned(), steps);
+    }
+
+    pub fn downloading(&self) -> usize {
+        self.downloading.load(Ordering::SeqCst)
+    }
+
+    pub fn downloads(&self) -> usize {
+        self.downloads.load(Ordering::SeqCst)
     }
 }
 
@@ -116,6 +152,30 @@ impl Extractor for FakeExtractor {
             videos: ListedVideos::new(vec![video; limit.get() as usize]).unwrap(),
             total: 80,
         })
+    }
+
+    async fn sound(
+        &self,
+        video: &VideoId,
+        parts: mpsc::Sender<SoundPart>,
+    ) -> Result<(), CompanionFailure> {
+        self.downloads.fetch_add(1, Ordering::SeqCst);
+        let _downloading = Waiting::new(&self.downloading);
+        let steps = self.sounds.lock().unwrap().get(video.as_str()).cloned();
+        for step in steps.ok_or(CompanionFailure::NotFound)? {
+            let part = match step {
+                Step::Start(millis) => SoundPart::Start(PlaybackDuration::new(millis).unwrap()),
+                Step::Bytes(bytes) => SoundPart::Bytes(bytes),
+                Step::Wait => {
+                    self.release.acquire().await.unwrap().forget();
+                    continue;
+                }
+                Step::Fail(reason) => return Err(reason),
+            };
+            let sent = parts.send(part).await;
+            sent.map_err(|_| CompanionFailure::Internal)?;
+        }
+        Ok(())
     }
 
     fn health(&self) -> watch::Receiver<CompanionHealth> {
