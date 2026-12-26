@@ -33,6 +33,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         None if call.webcams.any_picture() => webcam::gallery(call, ctx),
         None => avatars(call, ctx),
     };
+    let lost = call.music_lost.as_ref();
     div()
         .flex()
         .flex_col()
@@ -41,6 +42,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .h_full()
         .child(header(call, ctx))
         .children(call.banner.as_ref().map(|view| playback::strip(view, ctx)))
+        .children(lost.map(|view| playback::music_lost(view, ctx)))
         .child(body.flex_1().min_h_0())
 }
 

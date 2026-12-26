@@ -1,11 +1,13 @@
-//! What the views draw of the playback of a voice channel (F527 to F529),
-//! checked on their text (the client has no rendering in tests).
+//! What the views draw of the playback of a voice channel (F517, F527 to
+//! F529, F546, F549), checked on their text (the client has no rendering in tests).
 
 use super::section;
 
 const CALL: &str = include_str!("../call.rs");
 const PLAYBACK: &str = include_str!("../playback.rs");
 const QUEUE: &str = include_str!("../queue.rs");
+const LOOKUP: &str = include_str!("../lookup.rs");
+const COMPOSER: &str = include_str!("../composer.rs");
 
 /// F528: the banner has its own strip, above what the call view shows: never
 /// in the place of a video, nor floating.
@@ -98,4 +100,53 @@ fn a_note_is_drawn_as_it_is() {
     let note = include_str!("../note.rs");
     assert!(!note.contains("rich_text::"));
     assert_eq!(note.matches(".on_click(ctx").count(), 1);
+}
+
+/// F517, F533: the results take room over the field, in the flow of the chat,
+/// where no player is: nothing of them floats.
+#[test]
+fn the_results_float_over_nothing() {
+    let entry = section(COMPOSER, "fn open_entry(", "\n}");
+    let lookup = entry.find("lookup::render(view, ctx)").expect("results");
+    let field = entry
+        .find("suggestions(&composer.suggestions")
+        .expect("field");
+    assert!(lookup < field);
+    for floats in [".absolute()", "deferred", "anchored", ".occlude()"] {
+        assert!(!LOOKUP.contains(floats), "{floats}");
+    }
+}
+
+/// F517: titles and names are drawn as they are, and a row launches.
+#[test]
+fn a_result_is_drawn_as_it_is() {
+    assert!(!LOOKUP.contains("rich_text::"));
+    let row = section(LOOKUP, "fn row(", "\n}");
+    assert!(row.contains("one_line(result.title.clone())"));
+    assert!(row.contains("one_line(result.details.clone())"));
+    assert!(row.contains("on_click_here(result.intent.clone())"));
+    let root = include_str!("../../root.rs");
+    assert!(root.contains("set_list_open(chat.composer.arrows_choose())"));
+}
+
+/// F533, F549: the notice of the lost music has its strip, above the video.
+#[test]
+fn the_lost_music_never_goes_over_a_video() {
+    let render = section(CALL, "fn render(", "\n}");
+    let strip = render
+        .find("playback::music_lost(view, ctx)")
+        .expect("strip");
+    assert!(strip < render.find(".child(body.").expect("body"));
+    let notice = section(PLAYBACK, "fn music_lost(", "\n}");
+    assert!(notice.contains("view.text.clone()") && notice.contains("view.close.clone()"));
+}
+
+/// F546: the "Server" tab draws the state of the music program, fault included.
+#[test]
+fn the_admin_sees_the_music_program() {
+    let admin = include_str!("../admin.rs");
+    let tab = section(admin, "fn server_tab(", "\n}");
+    assert!(tab.contains("music_program(view, ctx)"));
+    let block = section(admin, "fn music_program(", "\n}");
+    assert!(block.contains("view.lines") && block.contains("view.fault"));
 }

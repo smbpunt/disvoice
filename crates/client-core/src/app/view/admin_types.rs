@@ -156,6 +156,8 @@ pub struct AdminView {
     pub attenuation: super::SelectView,
     /// Music and videos on or off for the whole server (F542).
     pub playback: super::SelectView,
+    /// State of the music program, on the "Server" tab (F546).
+    pub music_program: Option<super::MusicProgramView>,
     /// Limits of the videos, on the "Server" tab (F470, F472, F473).
     pub video_limits: Option<super::VideoLimitsView>,
     /// "GIF" tab, when it is shown (F251, F252).

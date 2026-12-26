@@ -16,7 +16,7 @@ use super::channels::kind;
 use super::message::message_view;
 use super::{
     ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, SuggestionView,
-    ToolbarButtonView, field_view, marks, mentions, reactions, replies,
+    ToolbarButtonView, field_view, lookup, marks, mentions, reactions, replies,
 };
 use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang, PlaybackText};
 use crate::servers::ServerId;
@@ -158,6 +158,7 @@ fn composer_view(
         suggestions: commands(model, state, (slot.id, channel_id), voice)
             .or_else(|| reactions::suggestions(model, formatting))
             .unwrap_or_else(|| mentions::suggestions(composer.proposed(&candidates))),
+        lookup: lookup::view(model, (slot.id, channel_id)),
         toolbar: toolbar(model, slot, formatting),
         emoji: reactions::emoji_button(model, slot),
         files: super::transfers::composer_files(
@@ -184,7 +185,7 @@ fn commands(
     let rows = list.words.iter().enumerate();
     let rows = rows.map(|(index, word)| SuggestionView {
         label: word.written().to_owned(),
-        help: Some(PlaybackText::Help(*word).text(model.lang())),
+        help: Some(PlaybackText::Help(*word, state.features().music).text(model.lang())),
         selected: index == list.selected,
         intent: Intent::PickSuggestion(index),
     });

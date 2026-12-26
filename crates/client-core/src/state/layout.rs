@@ -32,7 +32,7 @@ impl ServerState {
         // Not in the snapshot, and not sent again.
         self.wanted = wanted;
         self.lowered = lowered;
-        self.playbacks.keep_queues(playbacks);
+        self.playbacks.keep_told(playbacks);
         self.voice.keep_priority(&voice);
         // My conversations are not in the layout: they stay, their unread
         // those of the snapshot.

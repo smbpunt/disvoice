@@ -1,8 +1,11 @@
-//! The queue in the right column (F528), and when the banners move.
+//! The queue in the right column (F528), when the banners move, and the
+//! notice of the music lost (F549).
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, PlaybackRequest, Role};
+use disvoice_protocol::{
+    ChannelId, PlaybackEvent, PlaybackMedia, PlaybackRequest, PlaybackStopReason, Role,
+};
 
 use super::super::super::command::Command;
 use super::super::super::panels::Panel;
@@ -60,6 +63,41 @@ impl AppModel {
         });
         if elsewhere || gone {
             self.close_queue();
+        }
+    }
+
+    /// The music of my channel is lost (F549): said in the call, until I close
+    /// the notice, leave the channel, or music plays again.
+    pub(in super::super) fn playback_told(
+        &mut self,
+        server: ServerId,
+        event: &PlaybackEvent,
+        states: &dyn ServerStates,
+    ) {
+        match event {
+            PlaybackEvent::PlaybackStopped {
+                channel_id,
+                reason: PlaybackStopReason::MusicLost,
+                removed,
+            } => {
+                let place = (server, *channel_id);
+                if states.active_voice() == Some(place) {
+                    self.playback.lost = Some((place, *removed));
+                }
+            }
+            PlaybackEvent::PlaybackChanged {
+                channel_id,
+                current: Some(current),
+            } if current.entry.media == PlaybackMedia::Music => {
+                let lost = &mut self.playback.lost;
+                lost.take_if(|(place, _)| *place == (server, *channel_id));
+            }
+            PlaybackEvent::PlaybackChanged { .. }
+            | PlaybackEvent::PlaybackQueueChanged { .. }
+            | PlaybackEvent::PlaybackQueued { .. }
+            | PlaybackEvent::PlaybackFailed { .. }
+            | PlaybackEvent::PlaybackSearchResults { .. }
+            | PlaybackEvent::PlaybackStatus { .. } => {}
         }
     }
 

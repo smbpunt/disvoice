@@ -21,6 +21,9 @@ impl AppModel {
         self.hear_common_volume(states);
         self.settle_held(states);
         self.settle_queue(states);
+        self.settle_search(states);
+        let lost = &mut self.playback.lost;
+        lost.take_if(|(place, _)| states.active_voice() != Some(*place));
         if self.playback.asked.is_some_and(|asked| {
             states.active_voice() != Some(asked) || video_of(asked, states).is_none()
         }) {

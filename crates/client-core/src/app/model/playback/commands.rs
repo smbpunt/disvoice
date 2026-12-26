@@ -1,16 +1,15 @@
-//! Commands written in the chat (F514, F516, F529): read by the composer,
+//! Commands written in the chat (F514 to F517, F529): read by the composer,
 //! checked here, sent as requests. Nothing is published. The text goes once
 //! something is sent, and stays, with the reason under it, when nothing is.
 
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEntry, PlaybackEvent,
-    PlaybackRequest, PlaybackTarget, ServerMessage, YoutubeLink,
+    ChannelId, ClientMessage, ErrorCode, FeatureState, PlaybackAction, PlaybackEntry,
+    PlaybackMedia, PlaybackRequest, PlaybackSearch, PlaybackTarget, YoutubeLink,
 };
 
-use super::super::super::command::{Asked, Command, Purpose};
-use super::super::super::composer::before;
+use super::super::super::command::{Command, Purpose};
 use super::super::super::composer::command::{ChatCommand, CommandWord, SeekTo, Wanted};
 use super::super::super::playback::{self, ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
@@ -20,19 +19,12 @@ use crate::i18n::{ConnectionText, PlaybackText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::{PlaceInfo, ServerState};
 
-/// Text of a command whose request may still not leave.
-#[derive(Debug, Clone)]
-pub(super) struct Written {
-    ticket: u64,
-    /// Chat it was written in.
-    place: Place,
-    text: String,
-}
-
 /// What a command does.
 enum Effect {
     Send(PlaybackRequest),
     Launch(PlaybackRequest),
+    /// Search this title, to launch one of its results in this voice channel.
+    Search(PlaybackMedia, PlaybackSearch, ChannelId),
     OpenQueue(Place),
 }
 
@@ -47,7 +39,11 @@ impl AppModel {
             return None;
         }
         let command = self.composer.command()?;
-        let effect = command.map_err(PlaybackText::Fault).and_then(|command| {
+        let music = states
+            .state(place.0)
+            .map_or(FeatureState::Disabled, |state| state.features().music);
+        let fault = |fault| PlaybackText::Fault(fault, music);
+        let effect = command.map_err(fault).and_then(|command| {
             self.effect(place, &command, states)
                 .map_err(PlaybackText::Refused)
         });
@@ -67,22 +63,11 @@ impl AppModel {
                 let ticket = self.keep_written(place, text);
                 vec![order(server, request, Some(ticket))]
             }
-            Effect::Launch(request) => vec![Command::Ask {
-                server,
-                message: ClientMessage::Playback(request),
-                asked: Asked::Launch(self.keep_written(place, text)),
-            }],
+            Effect::Launch(request) => vec![self.launch(place, request, Some(text))],
+            Effect::Search(media, title, channel) => {
+                vec![self.search(place, (server, channel), (media, title), text)]
+            }
         })
-    }
-
-    fn keep_written(&mut self, place: Place, text: String) -> u64 {
-        let ticket = self.next_ticket();
-        self.playback.written.push(Written {
-            ticket,
-            place,
-            text,
-        });
-        ticket
     }
 
     /// Number of a request whose answer is awaited.
@@ -136,11 +121,15 @@ impl AppModel {
         let facts = ChannelFacts::of(state, channel_id);
         facts.check(command.word())?;
         Ok(Effect::Send(match command {
-            ChatCommand::Launch(media, wanted) => {
+            ChatCommand::Launch(media, Wanted::Title(title)) => {
+                facts.music()?;
+                return Ok(Effect::Search(*media, title.clone(), channel_id));
+            }
+            ChatCommand::Launch(media, Wanted::Link(link)) => {
                 return Ok(Effect::Launch(PlaybackRequest::StartPlayback {
                     text_channel_id,
                     media: *media,
-                    target: target(wanted, &facts)?,
+                    target: target(link, &facts)?,
                 }));
             }
             ChatCommand::Queue => return Ok(Effect::OpenQueue((server, channel_id))),
@@ -179,72 +168,6 @@ impl AppModel {
         })
     }
 
-    /// What a launch became (F519, F520): said to me alone.
-    pub(in super::super) fn launch_answered(
-        &mut self,
-        server: ServerId,
-        ticket: u64,
-        result: &Result<ServerMessage, RequestError>,
-        states: &dyn ServerStates,
-    ) {
-        let said = match result {
-            Ok(ServerMessage::Playback(PlaybackEvent::PlaybackQueued {
-                position,
-                added,
-                requested,
-                ..
-            })) => PlaybackText::Queued {
-                place: position.get(),
-                added: added.get(),
-                requested: u64::from(*requested),
-            },
-            Ok(ServerMessage::Playback(PlaybackEvent::PlaybackFailed { reason, .. })) => {
-                PlaybackText::Failed(*reason)
-            }
-            Ok(other) => {
-                tracing::warn!("launch: unexpected answer: {other:?}");
-                return self.settle_written(ticket, None);
-            }
-            Err(error) => {
-                self.settle_written(ticket, Some(error));
-                self.notice = Some(self.launch_refused(server, error, states));
-                return;
-            }
-        };
-        self.settle_written(ticket, None);
-        self.notice = Some(Translated::new(|lang| said.text(lang)));
-    }
-
-    /// Refused before anything was looked up on YouTube: what changed since
-    /// it was checked here, or else what the server says.
-    fn launch_refused(
-        &self,
-        server: ServerId,
-        error: &RequestError,
-        states: &dyn ServerStates,
-    ) -> Translated {
-        let voice = states.active_voice().filter(|(at, _)| *at == server);
-        let known = states.state(server).zip(voice);
-        let now = known.map_or(Err(PlaybackRefusal::NotInVoice), |(state, (_, channel))| {
-            ChannelFacts::of(state, channel).check(CommandWord::Watch)
-        });
-        let refusal = match (error, now) {
-            (RequestError::Rejected(_), Err(refusal)) => Some(refusal),
-            (RequestError::Rejected(ErrorCode::Forbidden), Ok(())) => {
-                Some(PlaybackRefusal::NotAllowed)
-            }
-            (_, Ok(()) | Err(_)) => None,
-        };
-        let zone = self.zone;
-        Translated::new(|lang| match refusal {
-            Some(refusal) => PlaybackText::Refused(refusal).text(lang),
-            None => {
-                let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-                PlaybackText::LaunchRefused(reason).text(lang)
-            }
-        })
-    }
-
     /// Answer to a request that holds for everyone: a refusal is said, and
     /// the slider that sent it shows what is true again.
     pub(in super::super) fn playback_order_answered(
@@ -271,36 +194,6 @@ impl AppModel {
             };
             said.text(lang)
         }));
-    }
-
-    /// The command is forgotten; its text comes back if it never left.
-    fn settle_written(&mut self, ticket: u64, error: Option<&RequestError>) {
-        let written = &mut self.playback.written;
-        let Some(at) = written.iter().position(|kept| kept.ticket == ticket) else {
-            return;
-        };
-        let Written { place, text, .. } = written.swap_remove(at);
-        if !error.is_some_and(never_left) {
-            return;
-        }
-        if self.current() == Some(place) {
-            self.composer.give_back_text(&text, &mut self.revisions);
-        } else {
-            let kept = self.drafts.entry(place).or_default();
-            *kept = before(&text, kept);
-        }
-    }
-}
-
-/// Was nothing sent?
-fn never_left(error: &RequestError) -> bool {
-    match error {
-        RequestError::UnknownServer
-        | RequestError::NotConnected
-        | RequestError::StillRunning
-        | RequestError::Reserved
-        | RequestError::Inconsistent => true,
-        RequestError::Interrupted | RequestError::Rejected(_) => false,
     }
 }
 
@@ -359,20 +252,15 @@ pub(super) fn channel_of(
         .ok_or(PlaybackRefusal::NotInVoice)
 }
 
-/// A title is searched for by the music program, its results shown over the
-/// composer: with them, it stops being refused here (F517). A playlist needs
-/// the program too (F546).
-fn target(wanted: &Wanted, facts: &ChannelFacts<'_>) -> Result<PlaybackTarget, PlaybackRefusal> {
-    match wanted {
-        Wanted::Link(YoutubeLink::Video(video_id)) => Ok(PlaybackTarget::Video {
+/// What a link launches; a playlist needs the music program (F546).
+fn target(link: &YoutubeLink, facts: &ChannelFacts<'_>) -> Result<PlaybackTarget, PlaybackRefusal> {
+    match link {
+        YoutubeLink::Video(video_id) => Ok(PlaybackTarget::Video {
             video_id: video_id.clone(),
         }),
-        Wanted::Link(YoutubeLink::Playlist(playlist_id)) => {
-            facts.music().map(|()| PlaybackTarget::Playlist {
-                playlist_id: playlist_id.clone(),
-            })
-        }
-        Wanted::Title(_) => Err(PlaybackRefusal::Unavailable),
+        YoutubeLink::Playlist(playlist_id) => facts.music().map(|()| PlaybackTarget::Playlist {
+            playlist_id: playlist_id.clone(),
+        }),
     }
 }
 

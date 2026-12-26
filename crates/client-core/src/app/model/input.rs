@@ -225,8 +225,8 @@ impl AppModel {
     /// Esc: launcher, password or confirmation window,
     /// form, panel (first what it has in progress), each drawn over the
     /// image viewer, then the image viewer (F242),
-    /// emoji picker (F203), then, displayed chat, edit of a
-    /// message, then reply band (F211).
+    /// emoji picker (F203), then, displayed chat, results of a title (F517),
+    /// edit of a message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.launcher.is_some() {
             return self.close_launcher();
@@ -265,14 +265,12 @@ impl AppModel {
         if self.reacting.close_picker() {
             return Vec::new();
         }
-        // Edit of a message, then reply band (F211): nothing
+        // Results of a title (F517), edit, then reply band (F211): nothing
         // that is not visible, behind the call view for example.
         if self.chat_shown(states).is_none() {
             return Vec::new();
         }
-        if !self.composer.cancel_edit(&mut self.revisions) {
-            self.composer.cancel_reply();
-        }
+        self.cancel_in_chat();
         Vec::new()
     }
 
