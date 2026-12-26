@@ -60,7 +60,7 @@ Dans le vrai client, une fois T213 faite.
 
 ## Programme de musique (T219)
 
-- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage.
+- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage. Bon sous macOS le 26/12/2026 (T223) ; reste Linux.
 - **T219.2** — Après T220 : une recherche, une vidéo, une playlist et une vidéo privée. Résultats ou raison juste, et ni titre cherché ni lien dans le journal.
 - **T219.3** — La même chose avec Deno, puis QuickJS : pas d'arrêt pour mémoire.
 
@@ -81,7 +81,7 @@ Dans le vrai client, une fois T213 faite.
 
 ## Son et cache du programme (T221)
 
-- **T221.1** — Avec le vrai `yt-dlp`, jouer un morceau court, puis un de plus de 10 minutes, et sauter en avant et en arrière : son complet, sauts justes, aucun « format non pris en charge ».
+- **T221.1** — Avec le vrai `yt-dlp`, jouer un morceau court, puis un de plus de 10 minutes, et sauter en avant et en arrière : son complet, sauts justes, aucun « format non pris en charge ». Trames bonnes sous macOS le 26/12/2026 (T223) ; reste l'écoute, après T224.
 - **T221.2** — Sur le NAS, enchaîner des morceaux dans plusieurs canaux, puis redémarrer : `/data/sounds` reste sous 2 Go, la mémoire est stable, le dossier est vidé au redémarrage.
 
 ## `!play`, résultats et états (T225)
@@ -91,3 +91,8 @@ Dans le vrai client, une fois T213 faite.
 - **T225.3** — Résultats ouverts pendant qu'une vidéo joue, fenêtre petite : la liste ne couvre jamais le lecteur, un titre long est coupé proprement.
 - **T225.4** — Admin, onglet « Serveur », programme absent, connecté, puis en panne : l'état et les versions sont justes.
 - **T225.5** — Après T222, arrêter le programme en plein morceau pendant plus d'une minute : « Interrompue… », puis un seul avis dans l'appel, qui se ferme.
+
+## Mises à jour de `yt-dlp` (T223)
+
+- **T223.1** — Sous Linux, dossier neuf, sans `DISVOICE_MUSIC_YT_DLP` : l'admin voit que `yt-dlp` n'est pas là, puis sa version.
+- **T223.2** — Laisser tourner plus d'un jour avec une musique en cours : nouvelle version en place, aucune coupure, deux versions au plus dans `/data/yt-dlp`.

@@ -282,3 +282,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X50** (T225) — « Aucun résultat » et un refus du serveur ne rendent pas le texte : il ne revient que si la demande n'est pas partie, comme pour X25. Si le droit est perdu au moment de choisir, la liste reste et la raison est dite.
 - **X51** (T225) — L'avis de musique perdue reste jusqu'à sa fermeture, la sortie du canal ou une nouvelle musique ; une vidéo ne l'efface pas.
 - **X52** (T225) — `!watch` ne propose un titre que si le programme de musique est connecté.
+
+- **X53** (T223) — Si aucune version n'a le son de la vidéo témoin, la nouvelle est prise : elle n'est pas pire, et la précédente reste là. Une vidéo témoin supprimée ne bloque donc pas les mises à jour.
+- **X54** (T223) — Une version refusée après essai n'est pas retéléchargée pendant un jour, sauf si celle en place ne marche plus.
+- **X55** (T223) — Recherche au démarrage, puis chaque jour ; en cas de problème, après une heure, puis de moins en moins souvent. « YouTube refuse » ne déclenche rien : une autre version n'y changerait rien.
+- **X56** (T223) — `DISVOICE_MUSIC_YT_DLP` donne une version choisie par l'admin : elle n'est jamais mise à jour, et GitHub n'est jamais contacté.

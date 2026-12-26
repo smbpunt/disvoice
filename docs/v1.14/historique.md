@@ -121,6 +121,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T223** : essayer une version candidate par `Extractor::sound` sur un `YtDlp` à part.
   - **Pour T226** : `/data` demande 2 Go pour les sons, plus les fichiers de travail ; huit `yt-dlp` au plus à la fois (cinq sons, trois demandes).
 
+### Étape 126
+
+- [x] **T223** — Programme de musique : mises à jour (sensible).
+  - **Fait le 26/12/2026** : `music/src/update/` télécharge la version `nightly` de `yt-dlp` sur GitHub, vérifie la signature du projet puis la somme, essaie la version sur une vidéo témoin, la met en service et garde la précédente. Rien n'est lancé avant ces contrôles.
+  - **Dépendances** : `pgp` 0.23.1 et `zip` 9.9.0, prévues ; `reqwest` et `webpki-roots`, déjà dans le dépôt. `Cargo.lock` : `curve25519-dalek` passe à 5.1.0 et `ecdsa` à 0.17.1 pour tous les programmes.
+  - **Exigences** : F550 et l'état de F546 (`music/tests/{update,update_refused}.rs`, tests de `music/src/update/`).
+  - **Essai réel sous macOS, hors dépôt** : la vraie version du 22/12/2026 vérifiée, essayée et mise en service en 9 s ; puis une description, un morceau de 19 s et un de plus de 10 minutes, avec des sauts, sans format refusé. Rien n'a été écouté.
+  - **Revue** : `code-review medium`, dix remarques corrigées ; diff relu ligne à ligne, clé et signature vérifiées à part avec `gpg`, rien à renvoyer. Vingt-sept points du code cassés un à un, tous vus.
+  - **Limites** : sous Linux, passé seulement par les tests de la CI ; à la toute première installation, seul HTTPS empêche de recevoir une ancienne version signée.
+  - **Pour T226** : ne pas définir `DISVOICE_MUSIC_YT_DLP` dans l'image ; compiler pour musl sous Alpine ; `/data` sans `noexec`, 500 Mo en plus des 2 Go de sons ; neuf `yt-dlp` au plus ; `github.com`, `release-assets.githubusercontent.com` et `objects.githubusercontent.com` en 443, plus YouTube.
+
 ### Étape 127
 
 - [x] **T225** — Client : `!play`, résultats, états (normale).
