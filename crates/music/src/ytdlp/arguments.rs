@@ -1,0 +1,192 @@
+//! Command line of `yt-dlp`: always the same options, and one target built
+//! here from checked values. Nothing received is ever an option of its own.
+
+use std::ffi::OsString;
+
+use disvoice_protocol::{PlaybackSearch, PlaylistId, VideoId};
+
+use crate::settings::Engine;
+
+/// Results asked for in a search: more than the 5 wanted, live streams being
+/// left out afterwards. Still one request to YouTube.
+const SEARCHED: usize = 10;
+
+/// Entries asked for in a playlist: a page of YouTube, so one request, and
+/// room for the entries left out.
+const LISTED: usize = 100;
+
+/// Options of every run: no configuration of anyone, no plugin, no cookie,
+/// no update, no program started, short waits.
+const FIXED: &[&str] = &[
+    "--ignore-config",
+    "--no-plugin-dirs",
+    "--no-remote-components",
+    "--no-js-runtimes",
+    "--no-cookies",
+    "--no-cookies-from-browser",
+    "--no-cache-dir",
+    "--no-update",
+    "--no-progress",
+    "--color=never",
+    "--socket-timeout=10",
+    "--retries=2",
+    "--extractor-retries=1",
+    "--fixup=never",
+    "--downloader=native",
+    "--use-extractors=youtube,youtube:search,youtube:playlist,youtube:tab",
+    "--dump-single-json",
+];
+
+/// What to ask `yt-dlp`.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Job<'a> {
+    /// Information of a video.
+    Describe(&'a VideoId),
+    /// Search by title.
+    Search(&'a PlaybackSearch),
+    /// First entries of a playlist.
+    List(&'a PlaylistId),
+}
+
+impl Job<'_> {
+    /// Name for the logs, without anything received.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Job::Describe(_) => "describe",
+            Job::Search(_) => "search",
+            Job::List(_) => "list",
+        }
+    }
+
+    /// Arguments of `yt-dlp` for this job. Without `engine`, `yt-dlp` uses
+    /// the only client of YouTube that needs no JavaScript.
+    pub(super) fn arguments(self, engine: Option<&Engine>) -> Vec<OsString> {
+        let mut arguments: Vec<OsString> = FIXED.iter().map(OsString::from).collect();
+        match engine {
+            None => arguments.push(
+                "--extractor-args=youtube:player_client=visionos;skip=hls,dash,translated_subs"
+                    .into(),
+            ),
+            Some(engine) => {
+                let mut runtime = OsString::from(format!("--js-runtimes={}:", engine.kind.name()));
+                runtime.push(&engine.path);
+                arguments.push(runtime);
+                arguments.push("--extractor-args=youtube:skip=hls,dash,translated_subs".into());
+            }
+        }
+        let target = match self {
+            Job::Describe(video) => {
+                arguments.extend([
+                    "--no-playlist".into(),
+                    "--format=bestaudio[ext=webm][acodec=opus]".into(),
+                    // Without it, a live stream is only "no formats found".
+                    "--ignore-no-formats-error".into(),
+                ]);
+                format!("https://www.youtube.com/watch?v={video}")
+            }
+            Job::Search(text) => {
+                arguments.push("--flat-playlist".into());
+                format!("ytsearch{SEARCHED}:{text}")
+            }
+            Job::List(playlist) => {
+                arguments.extend([
+                    "--yes-playlist".into(),
+                    "--flat-playlist".into(),
+                    format!("--playlist-items=1:{LISTED}").into(),
+                ]);
+                format!("https://www.youtube.com/playlist?list={playlist}")
+            }
+        };
+        arguments.extend(["--".into(), target.into()]);
+        arguments
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(arguments: Vec<OsString>) -> Vec<String> {
+        arguments
+            .into_iter()
+            .map(|argument| argument.into_string().unwrap())
+            .collect()
+    }
+
+    /// Everything before `--`, and the only thing after it.
+    fn split(arguments: Vec<OsString>) -> (Vec<String>, String) {
+        let mut arguments = texts(arguments);
+        let target = arguments.pop().unwrap();
+        assert_eq!(arguments.pop().unwrap(), "--");
+        assert!(arguments.iter().all(|a| a.starts_with("--") && a != "--"));
+        (arguments, target)
+    }
+
+    /// F547: a value that looks like an option stays inside the target, and
+    /// changes none of the options.
+    #[test]
+    fn what_is_received_only_enters_the_target() {
+        let video = |id: &str| VideoId::new(id).unwrap();
+        let (options, target) = split(Job::Describe(&video("-abcdefghij")).arguments(None));
+        assert_eq!(target, "https://www.youtube.com/watch?v=-abcdefghij");
+        let (same, _) = split(Job::Describe(&video("aaaaaaaaaaa")).arguments(None));
+        assert_eq!(options, same);
+
+        let search = |text: &str| PlaybackSearch::new(text).unwrap();
+        let (options, _) = split(Job::Search(&search("a song")).arguments(None));
+        for hostile in [
+            "--exec=touch /tmp/x",
+            "-o/etc/passwd",
+            "--",
+            "$(reboot); `reboot` | reboot & \"'\\",
+            "https://example.org/x",
+            "ytsearchall:x",
+            "%(title)s",
+        ] {
+            let (same, target) = split(Job::Search(&search(hostile)).arguments(None));
+            assert_eq!(options, same, "{hostile}");
+            assert_eq!(target, format!("ytsearch10:{hostile}"));
+        }
+
+        let list = PlaylistId::new("--exec").unwrap();
+        let (_, target) = split(Job::List(&list).arguments(None));
+        assert_eq!(target, "https://www.youtube.com/playlist?list=--exec");
+    }
+
+    #[test]
+    fn no_run_reads_a_configuration_or_starts_a_program() {
+        let video = VideoId::new("aaaaaaaaaaa").unwrap();
+        let engine: Engine = "deno:/usr/bin/deno".parse().unwrap();
+        for engine in [None, Some(&engine)] {
+            let (options, _) = split(Job::Describe(&video).arguments(engine));
+            for needed in [
+                "--ignore-config",
+                "--no-plugin-dirs",
+                "--no-remote-components",
+                "--no-cookies",
+                "--no-update",
+            ] {
+                assert!(options.iter().any(|o| o == needed), "{needed}");
+            }
+            for refused in ["--exec", "--downloader-args", "--postprocessor", "--config"] {
+                assert!(!options.iter().any(|o| o.starts_with(refused)), "{refused}");
+            }
+        }
+    }
+
+    /// The engine of the admin comes after `--no-js-runtimes`, which clears
+    /// the list; without one, no engine is named.
+    #[test]
+    fn the_engine_is_that_of_the_admin_or_none() {
+        let video = VideoId::new("aaaaaaaaaaa").unwrap();
+        let place = |arguments: &[String], wanted: &str| arguments.iter().position(|a| a == wanted);
+        let without = texts(Job::Describe(&video).arguments(None));
+        assert!(!without.iter().any(|a| a.starts_with("--js-runtimes")));
+        let engine: Engine = "quickjs:/opt/qjs".parse().unwrap();
+        let with = texts(Job::Describe(&video).arguments(Some(&engine)));
+        let cleared = place(&with, "--no-js-runtimes").unwrap();
+        let named = place(&with, "--js-runtimes=quickjs:/opt/qjs").unwrap();
+        assert!(cleared < named);
+        assert!(!with.iter().any(|a| a.contains("visionos")));
+    }
+}

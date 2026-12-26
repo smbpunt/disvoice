@@ -1,0 +1,43 @@
+[package]
+name = "disvoice-music"
+description = "Programme de musique de Disvoice, facultatif : lance yt-dlp pour un serveur"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "disvoice_music"
+path = "src/lib.rs"
+
+[[bin]]
+name = "disvoice-music"
+path = "src/main.rs"
+
+[dependencies]
+disvoice-protocol.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+ed25519-dalek.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+# `process`: groups of processes killed whole, and their limits, without
+# `unsafe`.
+rustix = { workspace = true, features = ["process"] }
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# `process`: `yt-dlp` and its outputs; `fs`: its folder.
+tokio = { workspace = true, features = ["fs", "process"] }
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,264 @@
+//! `yt-dlp`, the real [`Extractor`]. One process per request, with the same
+//! options, an empty environment and a folder of its own; bounded in number,
+//! duration, memory and output, and killed with everything it started.
+
+use std::ffi::OsString;
+use std::fmt::Display;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use disvoice_protocol::companion::{
+    CompanionFailure, CompanionHealth, CompanionVersion, FoundVideos,
+};
+use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, VideoId};
+use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, watch};
+use tokio::time::timeout;
+
+use crate::extractor::{Description, Extractor, Listing};
+use crate::settings::Engine;
+
+mod answer;
+mod arguments;
+mod health;
+pub mod limits;
+mod process;
+mod reason;
+mod run;
+
+use arguments::Job;
+use health::Tracker;
+use process::Launch;
+use reason::Reason;
+use run::{Output, RunError};
+
+/// Runs of `yt-dlp` at the same time, sounds not included.
+const PLACES: usize = 3;
+
+/// Bounds of one run.
+#[derive(Debug, Clone, Copy)]
+pub struct RunLimits {
+    /// Longest duration.
+    pub duration: Duration,
+    /// Private memory of each process, in bytes (Linux only).
+    pub memory: u64,
+    /// The same when a JavaScript engine runs, which needs much more.
+    pub engine_memory: u64,
+}
+
+impl Default for RunLimits {
+    fn default() -> Self {
+        Self {
+            duration: Duration::from_secs(30),
+            memory: 256 << 20,
+            engine_memory: 1 << 30,
+        }
+    }
+}
+
+/// What never changes from a run to the next.
+#[derive(Debug, Clone)]
+pub struct YtDlpSettings {
+    /// This program, started again with [`limits::LAUNCHER_ARGUMENT`].
+    pub launcher: PathBuf,
+    /// Folder of the runs, private, emptied at each start of the program.
+    pub work: PathBuf,
+    /// JavaScript engine of the admin, for the last try.
+    pub engine: Option<Engine>,
+    /// Bounds.
+    pub limits: RunLimits,
+}
+
+/// Why a `yt-dlp` is not used.
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    /// It does not run.
+    #[error("yt-dlp does not run: {0}")]
+    Broken(String),
+    /// It runs, but does not say its version.
+    #[error("yt-dlp does not give its version")]
+    NoVersion,
+}
+
+/// Waits for a place. The semaphores are never closed: no error in practice.
+async fn place(places: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, AcquireError> {
+    Arc::clone(places).acquire_owned().await
+}
+
+/// Version of `yt-dlp` in use, and how it is doing.
+#[derive(Default)]
+struct State {
+    executable: Option<PathBuf>,
+    tracker: Tracker,
+}
+
+/// The real extractor.
+pub struct YtDlp {
+    settings: YtDlpSettings,
+    places: Arc<Semaphore>,
+    /// One JavaScript engine at a time: it takes most of the memory.
+    engine_place: Arc<Semaphore>,
+    state: Mutex<State>,
+    health: watch::Sender<CompanionHealth>,
+}
+
+impl YtDlp {
+    /// An extractor without `yt-dlp` yet: see [`YtDlp::install`].
+    pub fn new(settings: YtDlpSettings) -> Self {
+        let state = State::default();
+        let (health, _) = watch::channel(state.tracker.health());
+        Self {
+            settings,
+            places: Arc::new(Semaphore::new(PLACES)),
+            engine_place: Arc::new(Semaphore::new(1)),
+            state: Mutex::new(state),
+            health,
+        }
+    }
+
+    /// Uses the `yt-dlp` at this absolute path from the next request on,
+    /// once it has given its version. The runs in progress keep theirs.
+    pub async fn install(&self, executable: &Path) -> Result<CompanionVersion, InstallError> {
+        let arguments = ["--ignore-config", "--no-plugin-dirs", "--version"];
+        let launch = self.launch(executable, arguments.map(OsString::from).into(), None);
+        let broken = |error: &dyn Display| InstallError::Broken(error.to_string());
+        let place = place(&self.places).await.map_err(|error| broken(&error))?;
+        let output = run::run(launch, self.settings.limits.duration, vec![place])
+            .await
+            .map_err(|error| broken(&error))?;
+        if !output.success {
+            // Nothing was received yet: its words are safe to repeat.
+            let said = output.stderr.lines().last().unwrap_or("it says nothing");
+            return Err(broken(&said));
+        }
+        let said = String::from_utf8_lossy(&output.stdout);
+        let version = CompanionVersion::new(said.trim()).map_err(|_| InstallError::NoVersion)?;
+        let installed = version.clone();
+        self.change(|state| {
+            state.executable = Some(executable.to_owned());
+            state.tracker.installed(installed);
+        });
+        Ok(version)
+    }
+
+    fn launch(
+        &self,
+        executable: &Path,
+        arguments: Vec<OsString>,
+        engine: Option<&Engine>,
+    ) -> Launch {
+        let limits = self.settings.limits;
+        Launch {
+            launcher: self.settings.launcher.clone(),
+            executable: executable.to_owned(),
+            arguments,
+            memory: engine.map_or(limits.memory, |_| limits.engine_memory),
+            work: self.settings.work.clone(),
+        }
+    }
+
+    /// Asks once without JavaScript, then once with the engine of the admin
+    /// if it can change the answer.
+    async fn ask<T>(
+        &self,
+        job: Job<'_>,
+        read: impl Fn(&Output) -> Result<T, Reason>,
+    ) -> Result<T, CompanionFailure> {
+        let mut result = self.run_once(job, None, &read).await;
+        if let (Err(first), Some(engine), Job::Describe(_)) = (&result, &self.settings.engine, job)
+            && first.depends_on_the_client()
+        {
+            // Bounded with the wait for its place: when many videos want the
+            // engine, the first reason is worth more than no answer in time.
+            let again = self.run_once(job, Some(engine), &read);
+            match timeout(self.settings.limits.duration, again).await {
+                Ok(Ok(answer)) => result = Ok(answer),
+                Ok(Err(second)) if second.is_precise() => result = Err(second),
+                Ok(Err(_)) | Err(_) => {}
+            }
+        }
+        let reason = result.as_ref().err().copied();
+        self.change(|state| state.tracker.ended(reason));
+        result.map_err(Reason::failure)
+    }
+
+    async fn run_once<T>(
+        &self,
+        job: Job<'_>,
+        engine: Option<&Engine>,
+        read: impl Fn(&Output) -> Result<T, Reason>,
+    ) -> Result<T, Reason> {
+        let Some(executable) = self.state().executable.clone() else {
+            return Err(Reason::Internal);
+        };
+        let launch = self.launch(&executable, job.arguments(engine), engine);
+        let internal = |_| Reason::Internal;
+        // The engine first: waiting for it must not keep a place.
+        let mut permits = Vec::with_capacity(2);
+        if engine.is_some() {
+            permits.push(place(&self.engine_place).await.map_err(internal)?);
+        }
+        permits.push(place(&self.places).await.map_err(internal)?);
+        let name = job.name();
+        let output = run::run(launch, self.settings.limits.duration, permits)
+            .await
+            .map_err(|error| {
+                tracing::warn!("{name}: {error}");
+                match error {
+                    RunError::TooLong => Reason::Unreachable,
+                    RunError::NotStarted(_) | RunError::TooLarge | RunError::Unreadable(_) => {
+                        Reason::Internal
+                    }
+                }
+            })?;
+        read(&output).inspect_err(|reason| match (reason, job) {
+            // The words of a search come back in its errors.
+            (Reason::Unknown, Job::Describe(_) | Job::List(_)) => {
+                tracing::warn!("{name}: {}", reason::loggable(&output.stderr));
+            }
+            _ => tracing::info!("{name}: {reason:?}"),
+        })
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Changes the state, and announces its health if it is not the same.
+    fn change(&self, change: impl FnOnce(&mut State)) {
+        let mut state = self.state();
+        change(&mut state);
+        let new = state.tracker.health();
+        self.health.send_if_modified(|health| {
+            let changed = *health != new;
+            *health = new;
+            changed
+        });
+    }
+}
+
+impl Extractor for YtDlp {
+    async fn describe(&self, video: &VideoId) -> Result<Description, CompanionFailure> {
+        self.ask(Job::Describe(video), |output| {
+            answer::describe(output, video)
+        })
+        .await
+    }
+
+    async fn search(&self, text: &PlaybackSearch) -> Result<FoundVideos, CompanionFailure> {
+        self.ask(Job::Search(text), answer::search).await
+    }
+
+    async fn list(
+        &self,
+        playlist: &PlaylistId,
+        limit: PlaybackCount,
+    ) -> Result<Listing, CompanionFailure> {
+        self.ask(Job::List(playlist), |output| answer::list(output, limit))
+            .await
+    }
+
+    fn health(&self) -> watch::Receiver<CompanionHealth> {
+        self.health.subscribe()
+    }
+}
