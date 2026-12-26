@@ -1,6 +1,8 @@
 //! When a player opens and closes (F530, F531), what YouTube refuses (F536).
 
+use super::windows::{apart, go, page, place};
 use super::*;
+use crate::app::model::share_viewer::{ViewerMove, ViewerOrigin, ViewerPlace};
 use crate::player::PlayerFault;
 
 /// F531: without the agreement, "Watch" asks and opens nothing; declined, it
@@ -47,6 +49,74 @@ fn the_agreement_taken_back_closes_the_player() {
     rig.act(PlaybackIntent::Watch);
     assert_eq!(rig.status(), Some(PlayerStatus::AwaitsAgreement));
     assert_eq!(rig.host.opened(), 1);
+}
+
+/// F531: neither the separate window nor fullscreen goes round the agreement:
+/// never asked, the question open, declined, or taken back in each window,
+/// nothing opens, there or in the call, and nothing is said to the server.
+#[test]
+fn no_window_goes_round_the_agreement() {
+    type Reach = fn() -> Rig;
+    let cases: [(&str, Reach); 5] = [
+        ("never asked", || with_a_video(&[])),
+        ("question open", || {
+            let rig = with_a_video(&[PlaybackIntent::Watch]);
+            assert_eq!(rig.status(), Some(PlayerStatus::AwaitsAgreement));
+            rig
+        }),
+        ("declined", || {
+            with_a_video(&[PlaybackIntent::Watch, PlaybackIntent::Decline])
+        }),
+        ("taken back apart", || {
+            let mut rig = apart(Role::Member);
+            rig.act(PlaybackIntent::WithdrawAgreement);
+            rig
+        }),
+        ("taken back in fullscreen", || {
+            let mut rig = apart(Role::Member);
+            go(&mut rig, ViewerMove::ToggleFullscreen);
+            assert_eq!(place(&rig), ViewerPlace::Fullscreen(ViewerOrigin::Window));
+            rig.act(PlaybackIntent::WithdrawAgreement);
+            rig
+        }),
+    ];
+    for (name, reach) in cases {
+        for action in [
+            ViewerMove::OpenWindow,
+            ViewerMove::ToggleFullscreen,
+            ViewerMove::ExitFullscreen,
+            ViewerMove::BringBack,
+        ] {
+            let mut rig = reach();
+            let opened = rig.host.opened();
+            rig.sent.clear();
+            rig.act(PlaybackIntent::Move(action));
+            for window in [
+                PlayerWindow::Separate,
+                PlayerWindow::Fullscreen,
+                PlayerWindow::Main,
+            ] {
+                rig.act(PlaybackIntent::Room(window, PlayerRoom::Enough));
+            }
+            rig.play(8);
+            rig.run(3);
+            assert_eq!(page(&rig), None, "{name} {action:?}");
+            let host = (rig.host.opened(), rig.host.open_now());
+            assert_eq!(host, (opened, 0), "{name} {action:?}");
+            assert_eq!(rig.sent, [], "{name} {action:?}");
+        }
+    }
+}
+
+/// Bob's video plays, the agreement never given, after these clicks.
+fn with_a_video(clicks: &[PlaybackIntent]) -> Rig {
+    let mut rig = Rig::new(Role::Member);
+    rig.play(7);
+    for click in clicks {
+        rig.act(*click);
+    }
+    assert_eq!((rig.host.opened(), rig.sent.len()), (0, 0));
+    rig
 }
 
 /// F530: with the agreement, still nothing without the click; music never

@@ -15,6 +15,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.10](v1.10/recette.md)
 - [V1.12](v1.12/recette.md)
 - [V1.13](v1.13/recette.md)
+- [V1.14](v1.14/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -123,3 +124,13 @@ V1.13, à tester à la main (essais de [v1.13/essais.md](v1.13/essais.md) entre 
 - Le temps d'un changement de thème et la mémoire après cinquante changements, non mesurés sur le client (T201.3).
 - Le retour de l'image après une mauvaise passe d'un vrai réseau (T201.1).
 - Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.
+
+V1.14, première livraison (vidéos), à tester à la main (essais de [v1.14/essais.md](v1.14/essais.md) entre parenthèses ; recette T217 dans [v1.14/recette.md](v1.14/recette.md)) :
+
+- Le lecteur dans le vrai client, sous macOS et sous Windows : jamais vu par personne (T213.1 à T213.10, T208.1 à T208.7, T210.1 à T210.10).
+- La fenêtre à part et le plein écran, sur un et deux écrans (T215.1 à T215.11).
+- La première publicité (T202.6, T208.7, T210.10).
+- L'écart réel entre deux personnes, et les gestes dans la barre de YouTube (T213.10, T212.4).
+- Les commandes, le bandeau, la file et les notes à l'écran (T211.1 à T211.3, T212.1 à T212.8, T214.1 à T214.7).
+- Un partage dont la fenêtre se ferme, avec de vraies applications (T228.1 à T228.9).
+- Le partage d'un écran avec le son pendant qu'on regarde (T202.4, T213.7).

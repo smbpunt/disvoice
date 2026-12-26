@@ -38,13 +38,13 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
 - Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.
-- Vidéos YouTube regardées ensemble dans un canal vocal (à partir de la 0.14) : une file par canal, pause et position communes, lecteur officiel de YouTube chez chacun, droit de lancer par canal et interrupteur pour tout le serveur. Le lecteur n'existe que sous macOS pour l'instant, Windows à venir ; la musique et la recherche par titre viendront ensuite. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
+- Vidéos YouTube regardées ensemble dans un canal vocal (à partir de la 0.14) : une file par canal, pause et position communes, lecteur officiel de YouTube chez chacun, droit de lancer par canal et interrupteur pour tout le serveur. On lance une vidéo par son lien, avec `!watch` ou « Regarder ensemble » sous un aperçu ; elle se regarde dans l'appel, dans une fenêtre à part ou en plein écran. La musique, la recherche par titre et les playlists viendront avec la 0.14.0-beta.2. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
 | Programme | Rôle |
 | --- | --- |
-| `disvoice-server` | Serveur : image Docker de 24 Mo, SQLite, aucune dépendance externe |
+| `disvoice-server` | Serveur : image Docker de 26 Mo, SQLite, aucune dépendance externe |
 | `disvoice` | Client natif (GPUI) pour macOS et Windows, plusieurs serveurs à la fois |
 | `disvoice-cli` | Client en ligne de commande : chat, administration, test de charge |
 | `disvoice-mcp` | Serveur MCP d'administration |
@@ -57,7 +57,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.13.0-beta.2
+    image: smbpunt/disvoice-server:0.14.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -78,7 +78,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.13.0-beta.2. Cette version change le protocole (version 13) : un client 0.13.0-beta.2 ne se connecte ni à un serveur 0.13.0-beta.1, ni à un serveur 0.12 ou plus ancien, et l'inverse non plus ; mettez à jour le serveur et tous les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.14.0-beta.1. Cette version change le protocole (version 14) : un client 0.14.0-beta.1 ne se connecte pas à un serveur 0.13 ou plus ancien, et l'inverse non plus ; mettez à jour le serveur et tous les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -119,7 +119,7 @@ docker compose up -d --build
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
 - Par canal vocal, `playback = "everyone" | "admins" | "nobody"` règle qui peut y lancer une vidéo (`"everyone"` par défaut ; `"nobody"` vaut aussi pour les admins).
-- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative et sans effet utile avant la 0.14.0-beta.2 ([installer la musique](docs/MUSIQUE.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
+- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative, à laisser de côté avant la 0.14.0-beta.2 ([installer la musique](docs/MUSIQUE.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
 - `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
@@ -195,7 +195,8 @@ cargo run --release -p disvoice-client
 | --- | --- | --- |
 | Client, vocal, chat, regarder un partage | macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié | Windows 10 et 11 (x86_64) |
 | Partager son écran | macOS 14 ou plus | Windows 10 (1903) ou plus ; pas sur une édition N sans le pack multimédia |
-| Allumer sa webcam | oui (jamais essayé avec une vraie caméra) | oui, sauf édition N sans le pack multimédia (jamais essayé avec une vraie caméra) |
+| Allumer sa webcam | oui (jamais essayé avec une vraie caméra) | oui, sauf édition N sans le pack multimédia (gestes de base essayés) |
+| Regarder une vidéo YouTube | oui (jamais essayé dans l'application) | avec WebView2 115 ou plus, présent sur la plupart des postes (jamais essayé dans l'application) |
 | Son d'une application partagée | macOS 14 ou plus | Windows 11 seulement : sous Windows 10, le partage part sans son, et c'est affiché |
 | Touche de push-to-talk et raccourcis globaux | oui, avec l'autorisation ci-dessous (raccourcis micro et son : non essayés dans l'application) | oui (non essayé sur un vrai poste) |
 
@@ -300,9 +301,9 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 
 ## Limites connues
 
-- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais, et rien de la 0.12 ni de la 0.13 n'y a été vu.
-- Les thèmes de la 0.13 (les trois nouveaux, les thèmes importés, ceux des serveurs) n'ont été regardés par personne à l'écran. Le coût du fond animé est mesuré sur un prototype, sur un seul Mac : 1,3 point de processeur en plus en moyenne ; jamais sous Windows. Une grande image de fond ajoute environ 45 Mo de mémoire au client.
-- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra. Le lanceur, la mosaïque, le plein écran et le mode « Connexion lente » n'ont été vus qu'avec de fausses images, ou pas du tout.
+- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais : les gestes de base du partage et de la webcam, à deux, et un premier regard sur les thèmes.
+- Les thèmes de la 0.13 sont à reprendre : vus une fois sous Windows, leur fond n'y bougeait pas à l'œil. Les thèmes importés et ceux des serveurs n'ont été regardés par personne. Le coût du fond animé est mesuré sur un prototype, sur un seul Mac : 1,3 point de processeur en plus en moyenne ; jamais sous Windows. Une grande image de fond ajoute environ 45 Mo de mémoire au client.
+- Partage d'écran et webcam essayés sur de vrais écrans et une vraie caméra sous Windows seulement, à deux et pour les gestes de base ; jamais sous macOS, ni à trois. Le reste est testé avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
 - Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos) tout ce que la 0.8 ajoute (messages privés, notifications, icône, pastille, photo du serveur, « Amis en ligne ») et les aperçus de liens de la 0.9 (carte, image, croix, onglet d'admin), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.
 - L'absence automatique n'a jamais attendu 15 vraies minutes, ni vu un vrai écran verrouillé : seule sa règle est testée. Sous Windows, l'écran mis en veille sans verrouillage ne fait pas passer « Absent » tout de suite. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
@@ -317,7 +318,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- Vidéos YouTube : pas de musique, de recherche ni de playlist pour l'instant ; lecteur sous macOS seulement, Windows à venir. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur.
+- Vidéos YouTube : pas de musique, de recherche ni de playlist avant la 0.14.0-beta.2. Le lecteur n'a jamais été vu dans l'application, sous macOS comme sous Windows : seuls des prototypes ont joué des vidéos, et aucune publicité n'est encore passée. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur. Sans casque, votre micro peut renvoyer le son de la vidéo aux autres ; ce son sort par la sortie audio du système, pas par celle choisie dans Disvoice. Pendant que vous regardez, le partage d'un écran part sans son. Dans une petite fenêtre, le lecteur peut manquer de place.
 - Hors périmètre : client web, client Linux, flou ou image de fond pour la webcam, webcam en message privé, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence

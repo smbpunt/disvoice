@@ -77,7 +77,7 @@ Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a sa lectur
 Limites :
 
 - Pas de musique, de recherche ni de playlist avant la seconde livraison : seulement une vidéo par son lien.
-- Lecteur sous macOS seulement pour l'instant ; Windows à venir.
+- Sous Windows, le lecteur demande WebView2 115 ou plus ; sans lui, « Regarder » est grisé avec la raison.
 
 ## Exigences non fonctionnelles
 
