@@ -354,7 +354,7 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 - **V1, V3** — Regarder un partage Windows depuis le Mac, puis un partage Mac depuis Windows : couleurs justes.
 - **V7** — Dire si l'aperçu de son propre partage à 15 images par seconde convient.
 - **D4** — Changer de réseau Wi-Fi client ouvert : la coupure est vue en 10 à 20 s ; aucune reconnexion de trop en partage de connexion mobile.
-- **I1** — Défiler, survoler, ouvrir menus et photos dans un serveur chargé : rien ne manque, rien ne clignote. Sous Windows : déplacer, agrandir et fermer la fenêtre pendant qu'un GIF ou une vidéo tourne.
+- **I1** — Défiler, survoler, ouvrir menus et photos dans un serveur chargé : rien ne manque, rien ne clignote. Sous Windows : déplacer, agrandir et fermer la fenêtre pendant qu'un GIF ou une vidéo tourne. Pendant une lecture (V1.14) : la bannière et la file avancent, Tab puis Échap reviennent au champ de message.
 - **T1, T2** — Installer le `.dmg` et le zip Windows produits par la CI.
 
 ## 8. Relevé hors sujet
