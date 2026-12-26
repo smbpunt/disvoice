@@ -25,7 +25,7 @@ use super::super::playback::{self, Out, Viewer};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
 use super::AppModel;
-use crate::player::{PlayerCommand, PlayerEvent, PlayerFault, PlayerId, PlayerVolume};
+use crate::player::{PlayerCommand, PlayerEvent, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
 use crate::servers::{ServerId, VoiceStatus};
 use crate::state::playback::{HeardClock, PlayingNow};
 
@@ -93,6 +93,16 @@ impl Player {
             return None;
         }
         Some(self.polled.map_or(Duration::ZERO, |at| left(at, POLL, now)))
+    }
+
+    /// Before it is ready, the page would lose the order: it is given then.
+    fn set_volume(&mut self, volume: PlayerVolume) -> Option<Command> {
+        if self.volume == volume || !self.viewer.is_ready() {
+            return None;
+        }
+        self.volume = volume;
+        let order = PlayerOrder::SetVolume(volume);
+        Some(player(PlayerCommand::Order(self.id, order)))
     }
 
     fn freed_in(&self, now: Instant) -> Option<Duration> {
@@ -255,9 +265,14 @@ impl AppModel {
         let now = self.storage.clock.now();
         match event {
             PlayerEvent::Ready { duration } => {
-                // The server first learns that I watch, then what I see.
+                // The server first learns that I watch, then what I see; and
+                // nothing is heard at a volume changed since the opening.
                 let mut commands = self.with_viewer(|viewer| viewer.player_ready(now, duration));
                 commands.splice(0..0, self.tell_watched(states));
+                let volume = self.player_volume(states);
+                let watch = self.playback.watch.as_mut();
+                let open = watch.and_then(|watch| watch.player.as_mut());
+                commands.splice(0..0, open.and_then(|open| open.set_volume(volume)));
                 commands
             }
             PlayerEvent::Sample(sample) => {

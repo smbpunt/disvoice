@@ -26,6 +26,9 @@ const ADVERT_AT_MOST: Duration = Duration::from_secs(180);
 /// A live starts further than any place asked for.
 const LIVE_AHEAD: f64 = 30.0;
 
+/// Further than the time gone by, by this much: a jump.
+const JUMPED: f64 = 0.9;
+
 /// Jumps tried in a row.
 const TRIES: u8 = 3;
 
@@ -50,6 +53,8 @@ pub(super) struct Length {
     told: Option<f64>,
     /// Last place asked for, and when.
     asked: Option<(f64, Instant)>,
+    /// Last position seen, when, and the length then.
+    seen: Option<(f64, Instant, f64)>,
     live: bool,
 }
 
@@ -89,6 +94,24 @@ impl Length {
         self.other = None;
         self.known = Some(length);
         false
+    }
+
+    /// A person jumps in the player: that is a place asked for too. The video
+    /// has `begun` then, and its length stays the same, while a live goes to
+    /// its place before it begins.
+    fn follow_jumps(&mut self, now: Instant, sample: &PlayerSample, begun: bool) {
+        let position = sample.position.as_secs_f64();
+        let length = sample.duration.map(|length| length.as_secs_f64());
+        let before = self.seen.take();
+        self.seen = length.map(|length| (position, now, length));
+        if let Some(((from, at, was), length)) = before.zip(length) {
+            let speed = f64::from(sample.speed) / 100.0;
+            let played = now.saturating_duration_since(at).as_secs_f64() * speed;
+            let same = (length - was).abs() <= LENGTH_OF_ANOTHER + played;
+            if begun && same && position > from + played + JUMPED {
+                self.sought(position, now);
+            }
+        }
     }
 
     /// F520, F536: no length once ready, then a position nobody asked for, or
@@ -224,6 +247,7 @@ impl Viewer {
     }
 
     fn report(&mut self, now: Instant, sample: &PlayerSample, out: &mut Vec<Out>) {
+        self.length.follow_jumps(now, sample, self.begun);
         if !self.length.live && self.length.looks_live(now, sample) {
             self.length.live = true;
             out.push(Out::Report(PlaybackReport::Live));

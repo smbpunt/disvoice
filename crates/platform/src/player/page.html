@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-disvoice' https://www.youtube.com; style-src 'nonce-disvoice'; frame-src https://www.youtube.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style nonce="disvoice">html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe,#player{display:block;width:100%;height:100%;border:0}</style>
+</head><body><div id="player"></div>
+<script nonce="disvoice">
+"use strict";
+// The official YouTube player and nothing else. The client calls `dv.*`; the
+// answers are those of `PageMessage` (crates/client-core/src/player/page.rs).
+var dv = (function () {
+  var READY_WITHIN = 30000;
+  var player = null, opened = false, ready = false, failed = false;
+
+  function send(message) {
+    var text = JSON.stringify(message);
+    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.disvoice) {
+      webkit.messageHandlers.disvoice.postMessage(text);
+    } else if (window.chrome && chrome.webview) {
+      chrome.webview.postMessage(text);
+    }
+  }
+
+  function fail(code) {
+    if (failed) return;
+    failed = true;
+    send({ k: "error", code: code });
+  }
+
+  // What the player says, or null: it may not know yet.
+  function read(name) {
+    try {
+      var value = player[name]();
+      return typeof value === "number" ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function order(name, value, more) {
+    if (ready && !failed) player[name](value, more);
+  }
+
+  // Volume first: nothing is ever heard louder than asked.
+  function started(volume) {
+    player.setVolume(volume);
+    ready = true;
+    send({ k: "ready", d: read("getDuration") });
+  }
+
+  function create(video, volume) {
+    player = new YT.Player("player", {
+      width: "100%", height: "100%", videoId: video, host: "https://www.youtube.com",
+      playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, fs: 0, origin: self.origin },
+      events: {
+        onReady: function () { started(volume); },
+        onError: function (event) { fail(typeof event.data === "number" ? event.data : null); },
+        onAutoplayBlocked: function () { send({ k: "blocked" }); }
+      }
+    });
+  }
+
+  window.onerror = function (message, _, line) { send({ k: "log", m: "line " + line + ": " + message }); };
+  document.addEventListener("securitypolicyviolation", function (event) {
+    send({ k: "log", m: "refused by the policy of the page: " + event.violatedDirective });
+  });
+
+  return {
+    open: function (video, volume) {
+      if (opened) return;
+      opened = true;
+      window.onYouTubeIframeAPIReady = function () { create(video, volume); };
+      var script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.onerror = function () { fail(null); };
+      document.head.appendChild(script);
+      // A second script, or the player itself, may never come.
+      setTimeout(function () { if (!ready) fail(null); }, READY_WITHIN);
+    },
+    play: function () { order("playVideo"); },
+    pause: function () { order("pauseVideo"); },
+    seek: function (seconds) { order("seekTo", seconds, true); },
+    speed: function (times) { order("setPlaybackRate", times); },
+    volume: function (percent) { order("setVolume", percent); },
+    sample: function () {
+      if (!ready || failed) return;
+      send({ k: "sample", t: read("getCurrentTime"), d: read("getDuration"),
+        s: read("getPlayerState"), r: read("getPlaybackRate") });
+    },
+    loaded: function () { send({ k: "loaded" }); }
+  };
+})();
+dv.loaded();
+</script></body></html>

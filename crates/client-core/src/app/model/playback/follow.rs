@@ -89,11 +89,7 @@ impl AppModel {
             return commands;
         };
         open.viewer.set_control(control);
-        if open.volume != volume {
-            open.volume = volume;
-            let order = PlayerOrder::SetVolume(volume);
-            commands.push(player(PlayerCommand::Order(open.id, order)));
-        }
+        commands.extend(open.set_volume(volume));
         if open.heard != playing.clock {
             open.heard = playing.clock;
             let duration = playing.entry.duration_ms;
