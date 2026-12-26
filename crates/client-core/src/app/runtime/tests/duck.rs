@@ -24,9 +24,14 @@ struct Room {
     alice: Sound,
     bob: Sound,
     carol: Sound,
+    /// Voice only, without its silences: on a loaded machine, late frames
+    /// leave some, which are not a voice that goes down.
     heard_by_alice: Vec<f32>,
     heard_by_bob: Vec<f32>,
 }
+
+/// Least voice listened to by Alice during each attenuation: 600 ms.
+const LISTENED: usize = 3 * TAIL;
 
 /// Level of the last sounds heard.
 fn level(heard: &[f32]) -> f32 {
@@ -39,7 +44,10 @@ impl Room {
         let end = Instant::now() + Duration::from_millis(ms);
         while Instant::now() < end {
             self.carol.tick(Some(0.3), &mut Vec::new());
-            self.alice.tick(None, &mut self.heard_by_alice);
+            let mut heard = Vec::new();
+            self.alice.tick(None, &mut heard);
+            heard.retain(|sample| *sample != 0.0);
+            self.heard_by_alice.extend(heard);
             self.bob.tick(None, &mut self.heard_by_bob);
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -61,6 +69,20 @@ impl Room {
             let heard = level(&self.heard_by_bob);
             assert!(Instant::now() < deadline, "{heard} heard, not {expected}");
         }
+    }
+
+    /// Carol speaks until Alice has heard enough of her since the last call,
+    /// always at `expected`.
+    async fn alice_has_heard(&mut self, expected: f32) {
+        let deadline = Instant::now() + WAIT;
+        while self.heard_by_alice.len() < LISTENED {
+            assert!(Instant::now() < deadline, "voice expected at Alice's");
+            self.run(50).await;
+        }
+        for heard in self.heard_by_alice.as_chunks::<TAIL>().0 {
+            assert!(level(heard) > 0.8 * expected, "{} at Alice's", level(heard));
+        }
+        self.heard_by_alice.clear();
     }
 }
 
@@ -100,15 +122,14 @@ async fn the_others_are_lowered_while_an_admin_holds_the_key() {
     fake.send_line(ShortcutLine::PrioritySpeaker, InputEvent::Pressed);
     room.heard_by_alice.clear();
     room.bob_hears(0.3 * full).await;
+    room.alice_has_heard(full).await;
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
     alice.send(Intent::Admin(AdminIntent::SetAttenuation(
         PriorityAttenuation::from_percent(60).expect("percent"),
     )));
     room.bob_hears(0.4 * full).await;
-    for heard in room.heard_by_alice.as_chunks::<TAIL>().0 {
-        assert!(level(heard) > 0.8 * full, "{} at Alice's", level(heard));
-    }
+    room.alice_has_heard(full).await;
 
     fake.send_line(ShortcutLine::PrioritySpeaker, InputEvent::Released);
     room.bob_hears(full).await;

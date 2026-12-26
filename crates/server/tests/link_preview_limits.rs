@@ -16,8 +16,8 @@ use direct_common::direct_with;
 use disvoice_protocol::{ClientMessage, ServerMessage};
 use files_common::Session;
 use preview_common::{
-    Previews, SITE_ADDRESS, eventually, flood, is_preview_of, members, no_preview, page, picture,
-    preview_lines, preview_of,
+    Previews, SITE_ADDRESS, STUCK, eventually, flood, is_preview_of, members, no_preview, page,
+    picture, preview_lines, preview_of,
 };
 
 const QUIET: Duration = Duration::from_millis(800);
@@ -258,13 +258,15 @@ async fn two_loads_at_once_by_domain_and_by_address() {
     previews.server.shutdown().await;
 }
 
-/// F414: while a large picture is decoded, the server answers a request
-/// within 50 ms.
+/// F414: while a picture is decoded, the server goes on answering: ten
+/// requests at least before its preview comes, none of which waits for a good
+/// part of the decode. The decode is the yardstick, not a delay in
+/// milliseconds: a loaded machine slows both down alike.
 #[tokio::test]
 async fn the_server_answers_during_a_decode() {
     let previews = Previews::start("").await;
     previews.site("pics.example");
-    let large = picture(2000, 2000, image::ImageFormat::Jpeg);
+    let large = picture(1000, 1000, image::ImageFormat::Jpeg);
     let site = &previews.world.site;
     site.route("/large", Route::page("image/jpeg", large));
     let mut alice = previews.member("alice").await;
@@ -274,10 +276,9 @@ async fn the_server_answers_during_a_decode() {
         .await
         .unwrap();
     eventually(Duration::from_secs(5), || site.requests().len() == 1).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let mut slowest = Duration::ZERO;
-    let mut arrived = false;
-    for _ in 0..10 {
+    let decoding = Instant::now();
+    let (mut answers, mut slowest) = (0, Duration::ZERO);
+    loop {
         let started = Instant::now();
         let request = ClientMessage::FetchPins {
             channel_id: general,
@@ -286,12 +287,18 @@ async fn the_server_answers_during_a_decode() {
         let (answer, before) = alice.ask(request).await;
         answer.unwrap();
         slowest = slowest.max(started.elapsed());
-        arrived |= before.iter().any(|m| is_preview_of(m, sent.id));
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        if before.iter().any(|m| is_preview_of(m, sent.id)) {
+            break;
+        }
+        answers += 1;
+        assert!(decoding.elapsed() < STUCK, "no preview");
+        // Then slower: past its burst of 50, a session gets 10 answers a second.
+        let pause = if answers < 20 { 10 } else { 150 };
+        tokio::time::sleep(Duration::from_millis(pause)).await;
     }
-    assert!(!arrived, "the decode lasted the whole measure");
-    preview_of(&mut alice, sent.id).await;
-    assert!(slowest < Duration::from_millis(50), "{slowest:?}");
+    let decoding = decoding.elapsed();
+    assert!(answers >= 10, "{answers} answers in {decoding:?}");
+    assert!(slowest < decoding / 4, "{slowest:?} of {decoding:?}");
     assert_eq!(previews.world.net.connections_to(SITE_ADDRESS), 1);
     previews.server.shutdown().await;
 }

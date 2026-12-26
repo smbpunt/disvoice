@@ -5,17 +5,16 @@
 //! card (F108–F111).
 
 use std::path::Path;
-use std::time::Duration;
 
 use disvoice_protocol::{ChannelId, ServerMute};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
+use super::alerts::played_alone;
 use super::desktop::go_behind;
 use super::{Client, channel, open_card, shown};
 use crate::app::intent::{DesktopIntent, Field, Intent, Moderation};
 use crate::app::view::{AppView, Look, ModalView, ModerationView};
-use crate::audio::fake_device::FakeStream;
 
 /// Server with a text channel and two voice channels.
 async fn server(data: &Path) -> RunningServer {
@@ -96,12 +95,7 @@ fn mention_seen(view: &AppView) -> bool {
 /// F115: outside voice, the mention sound opens the only output and
 /// plays something there.
 async fn mention_cue_heard(bob: &Client) {
-    let FakeStream::Output { mut source, .. } = bob.stream().await else {
-        panic!("output expected for the mention sound");
-    };
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let mut played = vec![0.0_f32; 48_000 / 10];
-    source.fill(&mut played, |sample| sample);
+    let played = played_alone(bob).await;
     assert!(played.iter().any(|sample| sample.abs() > 0.01));
 }
 
