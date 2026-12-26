@@ -343,7 +343,7 @@ fn action_at(command: &ChatCommand, here: Duration) -> Option<PlaybackAction> {
 
 /// The voice channel a command of this chat acts on (F516): mine, on the same
 /// server, from any channel but not from a conversation.
-fn channel_of(
+pub(super) fn channel_of(
     (server, chat): Place,
     state: &ServerState,
     voice: Option<Place>,

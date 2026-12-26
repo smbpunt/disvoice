@@ -111,6 +111,7 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
         cameras,
         launcher_preview,
         own_videos,
+        player: None,
         visits,
         task,
         #[cfg(test)]
@@ -345,6 +346,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
         role: Role::Member,
         server: ServerSnapshot {
             webcams: Vec::new(),
+            playbacks: Vec::new(),
             video_limits: VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: FileLimits::default(),

@@ -8,9 +8,8 @@ use super::super::intent::{CardTarget, Intent};
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
-use super::excerpt::{ExcerptPart, first_file, or_file, parts, shown_of};
+use super::excerpt::{ExcerptPart, message_parts};
 use crate::state::ServerState;
-use crate::state::shown::written;
 
 /// Pin of a message of the thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -120,15 +119,7 @@ fn item(
         author: state.author_nickname(message).to_string(),
         author_card: CardTarget::new(panel.place().0, message.author_id),
         time: model.zone.format_in(message.created_at, model.lang()),
-        excerpt: or_file(
-            panel
-                .excerpts
-                .get(message.id)
-                .map(|excerpt| parts(excerpt, &shown_of(state, message)))
-                .unwrap_or_default(),
-            written(&message.content).0,
-            first_file(message),
-        ),
+        excerpt: message_parts(panel.excerpts.get(message.id), state, message, model.lang()),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
     }
 }

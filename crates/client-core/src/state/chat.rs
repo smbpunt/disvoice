@@ -180,7 +180,8 @@ impl ChannelChat {
     }
 
     /// New real-time message that counts nowhere: that of a member I
-    /// blocked, in a conversation (F337). It is shown all the same.
+    /// blocked, in a conversation (F337), or the note of a playback (F540).
+    /// It is shown all the same.
     pub(crate) fn shown_only(&mut self, message: ChatMessage) {
         self.window.created(message);
     }

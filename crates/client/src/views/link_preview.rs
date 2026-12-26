@@ -7,7 +7,8 @@
 //! before opening (F387); the card itself opens nothing. For its author and
 //! for an admin, a cross appears at its top right corner while it is
 //! hovered (F394, F395); its click removes the preview at once and does not
-//! reach the card.
+//! reach the card. A video has a "Watch together" button (F518), whose click
+//! does not reach the card either.
 //!
 //! The image of a direct link (F386) takes the place of the card, in the
 //! box of the thread's images, drawn as an attached image (`attachments`).
@@ -18,7 +19,7 @@ use std::collections::HashMap;
 
 use disvoice_client_core::app::{
     CardThumbnailView, ChatView, LinkPreviewView, MessageId, PictureUse, PreviewCardView,
-    PreviewRemoveView,
+    PreviewRemoveView, WatchTogetherView,
 };
 use gpui::{
     AnyElement, Div, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement as _,
@@ -27,6 +28,7 @@ use gpui::{
 
 use super::attachments::cache::{Source, SourceKind};
 use super::attachments::{Part, cached, key, row};
+use super::controls::chip;
 use super::message::Painter;
 use crate::tooltip::Tooltip;
 
@@ -112,7 +114,7 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
         .on_click(ctx.intents.on_click(card.open.clone()))
-        .child(texts(card, ctx))
+        .child(texts(id, card, ctx))
         .children(card.thumbnail.as_ref().map(|shown| thumbnail(shown, ctx)))
         .children(
             card.remove
@@ -154,7 +156,7 @@ fn remove_cross(
 }
 
 /// Site, title, channel, description and domain, in a column.
-fn texts(card: &PreviewCardView, ctx: &Painter<'_>) -> Div {
+fn texts(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> Div {
     let t = ctx.theme;
     div()
         .flex_1()
@@ -185,6 +187,24 @@ fn texts(card: &PreviewCardView, ctx: &Painter<'_>) -> Div {
                 .child(plain(description))
         }))
         .child(small(&card.host, ctx).text_color(t.color.muted))
+        .children(card.watch.as_ref().map(|view| watch(id, view, ctx)))
+}
+
+/// "Watch together" (F518), greyed with its reason in the tooltip. A click
+/// goes no further than the button, even greyed: it opens no warning.
+fn watch(id: MessageId, view: &WatchTogetherView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    let name = SharedString::from(format!("watch-together-{id}"));
+    let on_click = view.action.as_ref().ok();
+    let on_click = on_click.map(|intent| ctx.intents.on_click_here(intent.clone()));
+    let button = chip(name, view.label.clone(), false, on_click, t);
+    let button = match &view.action {
+        Ok(_) => button,
+        Err(why) => button
+            .tooltip(Tooltip::text(why.clone()))
+            .on_click(|_, _, cx| cx.stop_propagation()),
+    };
+    div().flex().pt(t.space.xs).child(button)
 }
 
 /// The thumbnail in the box its announced sides reserve: empty until it

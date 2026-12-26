@@ -229,7 +229,7 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
 
 /// Category, history (F57), access (F73), formatting (F199), files (F236),
 /// for a voice channel the bitrate (F26), the rights to share the screen
-/// (F119) and to turn on one's webcam (F469), each in a dropdown; retention
+/// (F119) and to turn on one's webcam (F469) and to launch music and videos (F541), each in a dropdown; retention
 /// (F258, F270), which opens its choice. The settings wrap onto as many
 /// lines as needed: all stay visible (F272).
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
@@ -251,6 +251,7 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         .child(setting(&channel.files))
         .children(channel.share.as_ref().map(setting))
         .children(channel.webcam.as_ref().map(setting))
+        .children(channel.playback.as_ref().map(setting))
         .child(super::admin_retention::retention_chip(
             channel.id,
             &channel.retention,

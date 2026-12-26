@@ -15,6 +15,7 @@ fn message(id: u64, body: &str) -> MessageView {
         time: String::new(),
         body: body.to_owned(),
         text: RichText::default(),
+        note: None,
         mentions_me: false,
         quote: None,
         edited: false,
@@ -235,6 +236,7 @@ fn an_arriving_preview_keeps_the_reading_place() {
         author: None,
         host: "exemple.fr".to_owned(),
         thumbnail: None,
+        watch: None,
         open: Intent::Cancel,
         remove: None,
     }));

@@ -4,10 +4,12 @@
 mod answers;
 mod banner;
 mod commands;
+mod launched;
 mod offers;
 mod opening;
 mod queue;
 mod server;
+mod together;
 mod visibility;
 
 use std::cell::RefCell;

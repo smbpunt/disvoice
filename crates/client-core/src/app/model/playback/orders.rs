@@ -5,7 +5,8 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, PlaybackAction, PlaybackEntryId, PlaybackPosition, PlaybackRequest, PlaybackVolume,
+    ChannelId, MessageId, PlaybackAction, PlaybackEntryId, PlaybackPosition, PlaybackRequest,
+    PlaybackVolume,
 };
 
 use super::super::super::command::Command;
@@ -19,18 +20,21 @@ use super::{Place, PlaybackModel};
 use crate::servers::ServerId;
 use crate::state::playback::PlayingNow;
 
-/// A second press on "Next" or "Remove" within this time is that of a double
-/// click: the item that has just come under the pointer stays.
+/// A second press on "Next", "Remove" or "Watch together" within this time
+/// is that of a double click: the item that has just come under the pointer
+/// stays, and a video is launched once.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 
 /// One arrow on the progress bar.
 const POSITION_STEP: Duration = Duration::from_secs(10);
 
-/// A button with this guard, and the channel it acts on.
+/// A button with this guard, and the channel it is in or acts on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Pressed {
     Next(Place),
     Remove(Place),
+    /// "Watch together" under this message (F518).
+    Together(Place, MessageId),
 }
 
 /// Slider that holds for everyone, held or just released: it is drawn there,
@@ -116,7 +120,7 @@ impl AppModel {
     }
 
     /// `false` for the second press of a double click.
-    fn first_press(&mut self, button: Pressed) -> bool {
+    pub(super) fn first_press(&mut self, button: Pressed) -> bool {
         let now = self.storage.clock.now();
         let before = self.playback.pressed.filter(|(same, _)| *same == button);
         if before.is_some_and(|(_, at)| now.saturating_duration_since(at) < DOUBLE_CLICK) {

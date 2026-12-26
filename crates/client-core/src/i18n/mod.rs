@@ -139,7 +139,7 @@ mod playback;
 #[cfg(feature = "share")]
 pub(crate) use playback::command_word;
 #[cfg(feature = "share")]
-pub use playback::{PlaybackLabel, PlaybackText};
+pub use playback::{NotPlayed, PlaybackLabel, PlaybackText};
 #[cfg(feature = "share")]
 mod pins;
 #[cfg(feature = "share")]

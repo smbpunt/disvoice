@@ -1,10 +1,11 @@
-//! Actions of the admin menu (F13, F26, F40, F41, F57, F73, F119, F469 to F473)
+//! Actions of the admin menu (F13, F26, F40, F41, F57, F73, F119, F469 to F473,
+//! F541, F542)
 //! and of a participant's voice moderation (F108, F110, F111).
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FrameRate, HistoryMode,
-    PriorityAttenuation, Role, ServerMute, ShareDefinition, SharePolicy, UserId, VideoBitrate,
-    WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    Bitrate, CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FeatureState, FrameRate,
+    HistoryMode, PlaybackPolicy, PriorityAttenuation, Role, ServerMute, ShareDefinition,
+    SharePolicy, UserId, VideoBitrate, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::Step;
@@ -124,6 +125,10 @@ pub enum AdminIntent {
     SetChannelShare(ChannelId, SharePolicy),
     /// Right to turn on one's webcam in a voice channel (F469).
     SetChannelWebcam(ChannelId, SharePolicy),
+    /// Right to launch music and videos in a voice channel (F541).
+    SetChannelPlayback(ChannelId, PlaybackPolicy),
+    /// Switches music and videos on or off for the whole server (F542).
+    SetPlaybackEnabled(FeatureState),
     /// Changes one limit of the videos, the others unchanged (F475).
     SetVideoLimit(VideoLimit),
     /// Formatting of a channel's chat: enabled or disabled (F199).

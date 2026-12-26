@@ -106,7 +106,7 @@ fn ordinary(rig: &mut Rig, text: &str) {
     assert!(published, "{text}: {commands:?}");
 }
 
-fn features(rig: &mut Rig, playback: FeatureState, music: FeatureState) {
+pub(super) fn features(rig: &mut Rig, playback: FeatureState, music: FeatureState) {
     let features = ServerFeatures {
         playback,
         music,

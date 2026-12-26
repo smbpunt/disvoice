@@ -7,7 +7,7 @@ use disvoice_protocol::ServerMessage;
 use super::super::command::Command;
 use super::super::states::ServerStates;
 use super::AppModel;
-use super::alerts::{Alert, Known, alert, channel_info, moved_banner, stop_alert};
+use super::alerts::{Alert, Known, Told, alert, channel_info, moved_banner, stop_alert};
 use crate::i18n::{AlertText, Translated};
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
@@ -23,11 +23,18 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
+        let active = states.active_voice();
+        let playback = &mut self.alerts.playback;
+        playback.follow(active);
+        let played = if let ServerMessage::Playback(event) = message {
+            playback.hear(server, event)
+        } else {
+            Told::Unknown
+        };
         let memory = &self.alerts;
         let known = Known {
             state,
-            my_channel: states
-                .active_voice()
+            my_channel: active
                 .filter(|(active, _)| *active == server)
                 .map(|(_, channel)| channel),
             last_room: memory
@@ -37,6 +44,7 @@ impl AppModel {
                 .map(|(_, channel, name)| (*channel, name.as_str())),
             redeeming: memory.redeeming == Some(server),
             previous_role: memory.roles.get(&server).copied(),
+            played,
         };
         let mut found = alert(message, &known);
         self.alerts.roles.insert(server, state.role());
@@ -115,6 +123,7 @@ impl AppModel {
     /// on a server where I am no longer in voice is forgotten.
     pub(super) fn remember_room(&mut self, states: &dyn ServerStates) {
         let active = states.active_voice();
+        self.alerts.playback.follow(active);
         if let Some((at, _)) = self.alerts.pending_move
             && active.map(|(server, _)| server) != Some(at)
         {

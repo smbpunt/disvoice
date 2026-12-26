@@ -91,6 +91,7 @@ impl AppModel {
         }
         self.forget_thread(server);
         self.modals.forget(server);
+        self.alerts.playback.forget(server);
         if let Some(state) = states.state(server) {
             self.alerts.roles.insert(server, state.role());
         }

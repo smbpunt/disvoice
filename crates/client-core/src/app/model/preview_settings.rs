@@ -66,6 +66,7 @@ impl AppModel {
             LinkPreviewIntent::Ask(_)
             | LinkPreviewIntent::Opened
             | LinkPreviewIntent::Remove(_)
+            | LinkPreviewIntent::WatchTogether(_)
             | LinkPreviewIntent::ToggleHidden => return Vec::new(),
         };
         let Some(panel) = self.previews_tab() else {

@@ -231,7 +231,8 @@ impl AppModel {
 
     /// A message received live (F341 to F344, F360): what
     /// [`notify::decide`] says becomes its sound, through `cue_allowed`,
-    /// and its notification. Nothing for a place I do not see.
+    /// and its notification. Nothing for a place I do not see, nor for the
+    /// note of a playback (F540).
     pub(super) fn message_received(
         &self,
         server: ServerId,
@@ -241,6 +242,9 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
+        if message.content.as_text().is_none() {
+            return Vec::new();
+        }
         let Some(incoming) = self.incoming(server, state, message, states) else {
             return Vec::new();
         };
