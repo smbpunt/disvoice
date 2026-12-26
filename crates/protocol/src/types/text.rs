@@ -37,6 +37,9 @@ pub enum Alphabet {
     Any,
     /// Only `A-Z a-z 0-9 _ -`: opaque identifiers and cursors.
     Opaque,
+    /// As `Opaque`, and not starting with `RD`, the mark of a YouTube mix:
+    /// playlists (F515).
+    Playlist,
     /// Only `A-Z a-z 0-9 . _ -`, neither starting nor ending with `.`:
     /// handles of profile links.
     Handle,
@@ -136,12 +139,13 @@ fn check_alphabet(
 ) -> Result<(), ValidationError> {
     match alphabet {
         Alphabet::Any => Ok(()),
-        Alphabet::Opaque => {
-            let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
-            if value.chars().all(allowed) {
-                Ok(())
+        Alphabet::Opaque => check_opaque(field, value),
+        Alphabet::Playlist => {
+            check_opaque(field, value)?;
+            if value.starts_with("RD") {
+                Err(ValidationError::ReservedName { field })
             } else {
-                Err(ValidationError::ForbiddenCharacter { field })
+                Ok(())
             }
         }
         Alphabet::Handle => {
@@ -170,6 +174,16 @@ fn check_alphabet(
                 Ok(())
             }
         }
+    }
+}
+
+/// Only `A-Z a-z 0-9 _ -`.
+fn check_opaque(field: &'static str, value: &str) -> Result<(), ValidationError> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+    if value.chars().all(allowed) {
+        Ok(())
+    } else {
+        Err(ValidationError::ForbiddenCharacter { field })
     }
 }
 

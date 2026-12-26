@@ -77,7 +77,7 @@ async fn bot_says_only_in_its_channel(bench: &mut Bench, text: &str) {
             message.channel_id, channel,
             "bot message elsewhere: {message:?}"
         );
-        (message.content.body_text() == wanted).then_some(())
+        (message.content.as_text().unwrap().body_text() == wanted).then_some(())
     })
     .await;
 }
@@ -106,7 +106,16 @@ async fn a_direct_message_to_the_bot_gets_no_answer_and_runs_nothing() {
     let seen = bench
         .bot_until(|text| codes_in(text).len() == 1 && text.contains("J'attends."))
         .await;
-    let code = codes_in(seen.last().unwrap().1.content.body_text()).remove(0);
+    let code = codes_in(
+        seen.last()
+            .unwrap()
+            .1
+            .content
+            .as_text()
+            .unwrap()
+            .body_text(),
+    )
+    .remove(0);
     assert_eq!(scenario.received().len(), 3);
 
     let open = DirectRequest::OpenDirect { user_id: bot_id };
@@ -216,7 +225,15 @@ async fn the_bot_purges_old_direct_messages_once_confirmed() {
     let seen = bench
         .bot_until(|text| codes_in(text).len() == 1 && text.contains("attends"))
         .await;
-    let prompt = seen.last().unwrap().1.content.body_text().to_owned();
+    let prompt = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(
         prompt.contains("messages privés de plus de 7 jours"),
         "{prompt}"
@@ -231,7 +248,15 @@ async fn the_bot_purges_old_direct_messages_once_confirmed() {
         .say(bench.bot_channel, &format!("confirmer {code}"))
         .await;
     let seen = bench.bot_until(|text| text.starts_with("Confirmé")).await;
-    let done = seen.last().unwrap().1.content.body_text().to_owned();
+    let done = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(done.contains("Parti : 2 messages"), "{done}");
     assert_eq!(direct_messages(&mut bench).await, 0);
 

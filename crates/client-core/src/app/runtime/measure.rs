@@ -18,9 +18,9 @@ use disvoice_protocol::{
     Attachment, Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FilePolicy, FileSize,
     FileToken, GifLibraryState, HistoryMode, HistoryState, ImageFormat, MemberCount, MentionSet,
-    MessageContent, MessageId, Nickname, OnlineUser, PinState, PixelSize, Position,
-    ProfileFeatures, Retention, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
-    Status, StorageAlert, Timestamp, UserId, VideoLimits,
+    MessageId, Nickname, OnlineUser, PinState, PixelSize, Position, ProfileFeatures, Retention,
+    Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Status, StorageAlert,
+    TextContent, Timestamp, UserId, VideoLimits,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -314,7 +314,7 @@ fn message(
         author_id: UserId::new(author).ok()?,
         author_nickname: Nickname::new(nickname).ok()?,
         author_avatar: photos::avatar(case, author),
-        content: MessageContent::new(None, vec![attachment]).ok()?,
+        content: TextContent::new(None, vec![attachment]).ok()?.into(),
         created_at: Timestamp(1_795_784_709_000 + i64::try_from(index).ok()? * 60_000),
         edited_at: None,
         pin: PinState::Unpinned,

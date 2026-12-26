@@ -36,7 +36,14 @@ async fn confirmation_prompt(bench: &mut Bench, codes: usize) -> String {
     let seen = bench
         .bot_until(|text| codes_in(text).len() == codes && text.contains("attends"))
         .await;
-    seen.last().unwrap().1.content.body_text().to_owned()
+    seen.last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned()
 }
 
 /// Tool results of the last request received.
@@ -160,7 +167,15 @@ async fn cleanup_is_applied_only_after_confirmation() {
     let done = bench
         .bot_until(|text| text.starts_with("Confirmé et exécuté"))
         .await;
-    let done = done.last().unwrap().1.content.body_text().to_owned();
+    let done = done
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(done.contains("Parti : 3 messages"), "{done}");
     assert_eq!(messages_in(&mut bench, public).await, 0);
     assert!(
@@ -272,7 +287,7 @@ async fn wrong_or_expired_code_does_nothing() {
     .unwrap();
     wait_for(&mut bench.admin, |message| match message {
         ServerMessage::MessageCreated { message } => {
-            (message.content.body_text() == "toujours là").then_some(())
+            (message.content.as_text().unwrap().body_text() == "toujours là").then_some(())
         }
         _ => None,
     })
@@ -312,7 +327,7 @@ async fn configuration_already_in_place_gets_no_code() {
         .bot_until(|text| text.contains("Rien à changer"))
         .await;
     for (_, message) in &seen {
-        let text = message.content.body_text();
+        let text = message.content.as_text().unwrap().body_text();
         assert!(codes_in(text).is_empty(), "no code: {text}");
     }
     let requests = scenario.received();
@@ -351,7 +366,15 @@ async fn a_refusal_after_confirmation_is_told_to_the_admins() {
     let seen = bench
         .bot_until(|text| text.starts_with("Confirmé, mais refusé"))
         .await;
-    let text = seen.last().unwrap().1.content.body_text().to_owned();
+    let text = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(text.contains("introuvable"), "{text}");
     for word in ["list_users", "réessayer", "rappeler"] {
         assert!(!text.contains(word), "no instruction for the LLM: {text}");

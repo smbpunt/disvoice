@@ -6,6 +6,7 @@ use crate::error::ErrorCode;
 use crate::messages::config_events::ConfigEvent;
 use crate::messages::direct_events::DirectEvent;
 use crate::messages::link_preview::LinkPreviewEvent;
+use crate::messages::playback_events::PlaybackEvent;
 use crate::messages::priority::PriorityEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
 use crate::messages::theme::ThemeEvent;
@@ -24,6 +25,7 @@ use crate::types::model::{
 use crate::types::share::{ShareInfo, ShareStopReason};
 use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
+use crate::types::tracks::TrackSource;
 use crate::types::values::{Bitrate, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
@@ -171,10 +173,11 @@ pub enum ServerMessage {
         /// Candidate line.
         candidate: IceCandidateLine,
     },
-    /// The audio track `mid` carries the voice of this user.
+    /// The audio track `mid` carries this sound.
     VoiceTrack {
-        /// Sending user.
-        user_id: UserId,
+        /// Whose: in JSON, the fields `source` and `user_id`.
+        #[serde(flatten)]
+        source: TrackSource,
         /// Media identifier of the track in the WebRTC session.
         mid: MediaId,
     },
@@ -381,4 +384,7 @@ pub enum ServerMessage {
     /// Messages of protocol 13 (F506, F507); in JSON, tagged by `type`.
     #[serde(untagged)]
     Theme(ThemeEvent),
+    /// Messages of protocol 14 (F514 to F546); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Playback(PlaybackEvent),
 }

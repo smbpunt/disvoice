@@ -13,7 +13,7 @@ fn group_json() -> Value {
             {"user_id": 2, "nickname": "bob", "avatar": null, "joined_at": 150, "seen": null}],
         "state": "open", "created_at": 100, "activity_at": 300,
         "last_message": {"id": 9, "channel_id": 40, "author_id": 1, "author_nickname": "alice",
-            "author_avatar": "a1", "body": "salut", "attachments": [], "mention_spans": [],
+            "author_avatar": "a1", "body": "salut", "attachments": [], "mention_spans": [], "kind": "text",
             "created_at": 300, "edited_at": null,
             "mentions": {"kind": "users", "users": []}, "reply": null,
             "pin": "unpinned", "link_preview": null},
@@ -221,6 +221,8 @@ fn server_photo_and_features() {
     assert_server(
         ServerMessage::Direct(DirectEvent::ServerFeaturesChanged {
             features: ServerFeatures {
+                playback: FeatureState::Enabled,
+                music: FeatureState::Disabled,
                 direct_messages: FeatureState::Disabled,
                 groups: FeatureState::Enabled,
                 server_photo: FeatureState::Disabled,
@@ -229,6 +231,6 @@ fn server_photo_and_features() {
         }),
         json!({"type": "server_features_changed", "features": {
             "direct_messages": "disabled", "groups": "enabled", "server_photo": "disabled",
-            "link_previews": "enabled"}}),
+            "link_previews": "enabled", "playback": "enabled", "music": "disabled"}}),
     );
 }

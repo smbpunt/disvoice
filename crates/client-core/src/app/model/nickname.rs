@@ -241,7 +241,7 @@ fn profile_of(message: &ServerMessage) -> Option<&ProfileEvent> {
         M::ServerMuteChanged { .. } | M::SpeakingChanged { .. } | M::ShareStarted { .. } => None,
         M::ShareStopped { .. } | M::SdpOffer { .. } | M::SdpAnswer { .. } => None,
         M::IceCandidate { .. } | M::VoiceTrack { .. } | M::Config(_) => None,
-        M::UploadReady { .. } | M::Theme(_) => None,
+        M::UploadReady { .. } | M::Theme(_) | M::Playback(_) => None,
         M::Gifs { .. } | M::FileLimitsChanged { .. } | M::GifLibraryChanged { .. } => None,
         M::Storage { .. } | M::CleanupPlan { .. } | M::CleanupApplied { .. } => None,
         M::StorageAlert { .. } | M::Direct(_) | M::LinkPreview(_) | M::Priority(_) => None,

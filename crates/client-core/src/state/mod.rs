@@ -231,6 +231,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 14 (music and videos): not followed yet (T206).
+            ServerMessage::Playback(_) => {}
             // Protocol 13 (theme of the server): `theme.rs`.
             ServerMessage::Theme(event) => self.theme_event(event),
             // Protocol 12 (several videos): `video.rs`.

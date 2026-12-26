@@ -108,6 +108,7 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     );
     // F11: a voice channel takes the default bitrate, a text channel has none.
     let default_voice = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::default(),
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
         webcam: disvoice_protocol::SharePolicy::Everyone,
@@ -200,6 +201,7 @@ async fn bitrate_is_set_on_voice_channels_only() {
     assert_eq!(
         channels[0].kind,
         ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate,
             webcam: disvoice_protocol::SharePolicy::Everyone,
@@ -225,6 +227,7 @@ async fn bitrate_is_set_on_voice_channels_only() {
     assert_eq!(
         again.welcome().server.channels[0].kind,
         ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate,
             webcam: disvoice_protocol::SharePolicy::Everyone,

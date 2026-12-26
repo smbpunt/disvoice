@@ -15,7 +15,8 @@ use std::collections::VecDeque;
 use disvoice_client_core::ServerState;
 use disvoice_client_core::admin_tools::{quoted, visible};
 use disvoice_protocol::{
-    ChatMessage, FileKind, MentionSpan, MentionSpans, MessageContent, MessageId, Nickname, UserId,
+    ChatMessage, FileKind, MentionSpan, MentionSpans, MessageContent, MessageId, Nickname,
+    TextContent, UserId,
 };
 
 use crate::config::ContextLimits;
@@ -38,7 +39,7 @@ pub(crate) trait Reading {
 
     /// Text of the body as it is displayed (F281), each mentioned
     /// nickname quoted as data.
-    fn body<'a>(&'a self, content: &'a MessageContent) -> Cow<'a, str>;
+    fn body<'a>(&'a self, content: &'a TextContent) -> Cow<'a, str>;
 }
 
 /// The server state follows the renames received during the session, and
@@ -49,7 +50,7 @@ impl Reading for ServerState {
         self.author_nickname(message).as_str()
     }
 
-    fn body<'a>(&'a self, content: &'a MessageContent) -> Cow<'a, str> {
+    fn body<'a>(&'a self, content: &'a TextContent) -> Cow<'a, str> {
         self.shown_text_marked(content.body_text(), content.mention_spans(), quoted)
     }
 }
@@ -150,7 +151,7 @@ impl Conversation {
 /// Text of a message for the context: its displayed text, then one line
 /// per file, « [image : capture.png] » or « [fichier : notes.pdf] »
 /// (F261). The bot never downloads a file: the name is all it knows of it.
-pub(crate) fn context_text(content: &MessageContent, reading: &impl Reading) -> String {
+pub(crate) fn context_text(content: &TextContent, reading: &impl Reading) -> String {
     let mut lines: Vec<String> = Vec::new();
     if content.body().is_some() {
         lines.push(reading.body(content).into_owned());
@@ -188,7 +189,10 @@ fn renamed_in(message: &mut ChatMessage, user: UserId, nickname: &Nickname) {
     if message.author_id == user {
         message.author_nickname.clone_from(nickname);
     }
-    let spans = message.content.mention_spans().as_slice();
+    let Some(content) = message.content.as_text() else {
+        return;
+    };
+    let spans = content.mention_spans().as_slice();
     if !spans.iter().any(|span| span.user_id == user) {
         return;
     }
@@ -204,13 +208,12 @@ fn renamed_in(message: &mut ChatMessage, user: UserId, nickname: &Nickname) {
         })
         .collect();
     // Same places in the same text: as valid as the spans they replace.
-    let content = &message.content;
     let rebuilt = MentionSpans::new(spans).and_then(|spans| {
-        MessageContent::new(content.body().cloned(), content.attachments().to_vec())?
+        TextContent::new(content.body().cloned(), content.attachments().to_vec())?
             .with_mention_spans(spans)
     });
     match rebuilt {
-        Ok(content) => message.content = content,
+        Ok(content) => message.content = MessageContent::Text(content),
         Err(error) => tracing::warn!("mention spans not renamed: {error}"),
     }
 }
@@ -218,7 +221,11 @@ fn renamed_in(message: &mut ChatMessage, user: UserId, nickname: &Nickname) {
 /// Text of a message as the LLM sees it: current nickname first for an
 /// admin, quoted as data so that it cannot imitate another line's author.
 fn render(entry: &Entry, reading: &impl Reading) -> String {
-    let text = context_text(&entry.message.content, reading);
+    let text = match &entry.message.content {
+        MessageContent::Text(content) => context_text(content, reading),
+        // Never retained (`heard_event`): its title is not an admin's text.
+        MessageContent::Playback(_) => String::new(),
+    };
     match entry.speaker {
         Speaker::Admin => format!("{} : {text}", quoted(reading.author(&entry.message))),
         Speaker::Bot => text,

@@ -49,6 +49,7 @@ fn audio_follows_the_voice_channel_and_its_bitrate() {
     for info in &mut channels {
         if info.id == channel(SALON) {
             info.kind = ChannelKind::Voice {
+                playback: disvoice_protocol::PlaybackPolicy::default(),
                 share: disvoice_protocol::SharePolicy::Everyone,
                 bitrate: Bitrate::from_kbps(96).unwrap(),
                 webcam: disvoice_protocol::SharePolicy::Everyone,

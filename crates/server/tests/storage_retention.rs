@@ -109,7 +109,7 @@ async fn history_reset_only_to_readers() {
     post(&mut admin, address, general, Some("fin"), &[]).await;
     let received = until(&mut alice, |m| {
         matches!(m, ServerMessage::MessageCreated { message }
-            if message.content.body().is_some_and(|b| b.as_str() == "fin"))
+            if message.content.as_text().unwrap().body().is_some_and(|b| b.as_str() == "fin"))
     })
     .await;
     assert!(has_reset(&received, general));

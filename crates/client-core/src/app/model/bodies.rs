@@ -17,7 +17,9 @@ use disvoice_protocol::{
 use disvoice_text::{Block, Document, Line, Piece, code_ranges};
 
 use crate::servers::ServerId;
+use crate::state::shown::written;
 
+mod displayed;
 pub(crate) mod excerpts;
 pub(crate) mod marked;
 
@@ -45,22 +47,20 @@ struct Version {
 
 impl Version {
     fn of(message: &ChatMessage) -> Self {
+        let (body, spans) = written(&message.content);
         Self {
-            body: message.content.body_text().to_owned(),
+            body: body.to_owned(),
             edited_at: message.edited_at,
-            spans: placements(message.content.mention_spans()).collect(),
+            spans: placements(spans).collect(),
         }
     }
 
     /// Is `message` still this version?
     fn is(&self, message: &ChatMessage) -> bool {
-        self.body == message.content.body_text()
+        let (body, spans) = written(&message.content);
+        self.body == body
             && self.edited_at == message.edited_at
-            && self
-                .spans
-                .iter()
-                .copied()
-                .eq(placements(message.content.mention_spans()))
+            && self.spans.iter().copied().eq(placements(spans))
     }
 }
 
@@ -95,8 +95,8 @@ pub(crate) struct Kept<'a> {
 
 impl Entry {
     fn new(message: &ChatMessage, formatting: ChannelFormatting) -> Self {
-        let content = &message.content;
-        let source = marked::marked(content.body_text(), content.mention_spans());
+        let (body, spans) = written(&message.content);
+        let source = marked::marked(body, spans);
         let raw_code = match formatting {
             ChannelFormatting::Enabled => Vec::new(),
             ChannelFormatting::Disabled => code_ranges(&source),

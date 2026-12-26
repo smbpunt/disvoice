@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     Attachment, ChatMessage, CleanupTarget, ClientMessage, FileId, FileKind, FileName, FileRequest,
-    FileSize, MessageContent, ServerMessage,
+    FileSize, ServerMessage, TextContent,
 };
 
 use super::storage::{
@@ -28,7 +28,7 @@ fn with_file(id: u64) -> ChatMessage {
         size: FileSize::new(700).unwrap(),
         kind: FileKind::File,
     };
-    created.content = MessageContent::new(None, vec![attachment]).unwrap();
+    created.content = TextContent::new(None, vec![attachment]).unwrap().into();
     created
 }
 

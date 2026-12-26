@@ -103,6 +103,8 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Config(_)
         // The theme of the server, seen by everyone (F506).
         | ServerMessage::Theme(_)
+        // Music and videos of the voice channels, never of a conversation.
+        | ServerMessage::Playback(_)
         | ServerMessage::Profile(_) => true,
         ServerMessage::Priority(event) => kept_priority(event),
     }

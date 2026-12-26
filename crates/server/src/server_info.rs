@@ -58,6 +58,9 @@ impl ServerSettings {
             groups: self.direct.groups,
             server_photo: self.server_photo,
             link_previews: self.link_previews,
+            // Nothing plays yet: the switch is T205's, the program T220's.
+            playback: FeatureState::Disabled,
+            music: FeatureState::Disabled,
         }
     }
 }
@@ -162,6 +165,8 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         webcams,
+        // Nothing plays yet (T209).
+        playbacks: Vec::new(),
         video_limits: view.settings.video,
         priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {

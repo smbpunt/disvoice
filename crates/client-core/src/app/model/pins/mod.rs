@@ -20,6 +20,7 @@ use super::side::Side;
 use super::{AppModel, Slot};
 use crate::i18n::{ConnectionText, PinsLabel, PinsText, Translated};
 use crate::servers::{RequestError, ServerId};
+use crate::state::shown::written;
 use crate::state::{PinCursor, PinList, PinRequests, PlaceInfo};
 use notices::PinNotices;
 
@@ -221,11 +222,8 @@ impl AppModel {
             panel.excerpts.sync(
                 formatting,
                 panel.list.messages().map(|message| {
-                    let content = &message.content;
-                    (
-                        message.id,
-                        marked(content.body_text(), content.mention_spans()),
-                    )
+                    let (body, spans) = written(&message.content);
+                    (message.id, marked(body, spans))
                 }),
             );
         }

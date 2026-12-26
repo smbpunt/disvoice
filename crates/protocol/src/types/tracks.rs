@@ -1,14 +1,30 @@
-//! Tracks of the `screen` session: what each active line of an SDP offer
-//! carries, said by the client instead of guessed from the kind and the
-//! direction of the line.
+//! Tracks of the WebRTC sessions: whose sound a track of the `voice` session
+//! carries and, for the `screen` session, what each active line of an SDP
+//! offer carries, said by the client instead of guessed from the kind and
+//! the direction of the line.
 
 use serde::{Deserialize, Serialize};
 
 use crate::constants::MAX_SCREEN_TRACKS;
 use crate::error::ValidationError;
+use crate::types::ids::UserId;
 use crate::types::lists::{BoundedList, ListRule};
 use crate::types::text::MediaId;
 use crate::types::views::VideoSlot;
+
+/// Whose sound a track of the `voice` session carries, in `voice_track`. In
+/// JSON, the field `source`, and `user_id` for a member.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "source", rename_all = "snake_case")]
+pub enum TrackSource {
+    /// Voice of a member.
+    Member {
+        /// Who speaks.
+        user_id: UserId,
+    },
+    /// Music of the channel (F544): nobody's voice.
+    Music,
+}
 
 /// What a track of the `screen` session carries. In JSON, the field `role`,
 /// and `slot` for a reception.

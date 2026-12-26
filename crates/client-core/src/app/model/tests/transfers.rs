@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use disvoice_protocol::{
     Attachment, ClientMessage, ErrorCode, FileId, FileKind, FileName, FilePolicy, FileRequest,
-    FileSize, MessageBody, MessageContent, Role, ServerMessage, UploadId,
+    FileSize, MessageBody, Role, ServerMessage, TextContent, UploadId,
 };
 
 use super::attach::{attach, files, notice, prepared, requests, set_files};
@@ -273,8 +273,9 @@ fn with_file(id: u64, text: Option<&str>) -> disvoice_protocol::ChatMessage {
     };
     let body = text.map(|text| MessageBody::new(text).unwrap_or_else(|error| panic!("{error}")));
     let mut mine = message(id, ANNONCES, ME);
-    mine.content =
-        MessageContent::new(body, vec![attachment]).unwrap_or_else(|error| panic!("{error}"));
+    mine.content = TextContent::new(body, vec![attachment])
+        .unwrap_or_else(|error| panic!("{error}"))
+        .into();
     mine
 }
 

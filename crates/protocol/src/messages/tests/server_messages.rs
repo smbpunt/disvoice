@@ -31,6 +31,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
     use ServerMessage::*;
     let (categories, channels) = layout();
     let snapshot = ServerSnapshot {
+        playbacks: Vec::new(),
         name: ServerName::new("Chez nous").unwrap(),
         access: ServerAccess::Public,
         default_bitrate: Bitrate::DEFAULT,
@@ -162,7 +163,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
             candidate: candidate(),
         },
         VoiceTrack {
-            user_id: user(1),
+            source: crate::TrackSource::Member { user_id: user(1) },
             mid: MediaId::new("0").unwrap(),
         },
         SpeakingChanged {

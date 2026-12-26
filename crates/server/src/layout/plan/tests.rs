@@ -74,6 +74,7 @@ fn new_category_and_channel_go_last() {
         category_id: Some(cat(1)),
         name,
         kind: ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             bitrate: Bitrate::DEFAULT,
             share: SharePolicy::Everyone,
             webcam: SharePolicy::Everyone,
@@ -186,6 +187,7 @@ fn bitrate_applies_to_voice_channels_only() {
     };
     assert_eq!(run(edit), Err(LayoutError::NotVoice));
     let voice = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::Nobody,
         bitrate: Bitrate::DEFAULT,
         share: SharePolicy::Admins,
         webcam: SharePolicy::Nobody,
@@ -193,6 +195,7 @@ fn bitrate_applies_to_voice_channels_only() {
     assert_eq!(
         with_bitrate(voice, bitrate),
         Ok(ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::Nobody,
             bitrate,
             share: SharePolicy::Admins,
             webcam: SharePolicy::Nobody,
@@ -214,6 +217,7 @@ fn share_policy_applies_to_voice_channels_only() {
     };
     assert_eq!(run(edit), Err(LayoutError::NotVoice));
     let voice = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::Nobody,
         bitrate: Bitrate::from_kbps(96).unwrap(),
         share: SharePolicy::Everyone,
         webcam: SharePolicy::Admins,
@@ -221,6 +225,7 @@ fn share_policy_applies_to_voice_channels_only() {
     assert_eq!(
         with_share(voice, SharePolicy::Nobody),
         Ok(ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::Nobody,
             bitrate: Bitrate::from_kbps(96).unwrap(),
             share: SharePolicy::Nobody,
             webcam: SharePolicy::Admins,
@@ -242,6 +247,7 @@ fn webcam_right_applies_to_voice_channels_only() {
     };
     assert_eq!(run(edit), Err(LayoutError::NotVoice));
     let voice = |webcam| ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::Nobody,
         bitrate: Bitrate::from_kbps(96).unwrap(),
         share: SharePolicy::Admins,
         webcam,

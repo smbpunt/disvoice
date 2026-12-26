@@ -24,11 +24,11 @@ fn span(start: u64, length: u64, id: u64, nickname: &str) -> MentionSpan {
 fn created(body: Value, spans: Value, quoted: Value, quoted_spans: Value) -> Value {
     json!({"type": "message_created", "message": {
         "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-        "author_avatar": "p1", "body": body, "attachments": [], "mention_spans": spans,
+        "author_avatar": "p1", "body": body, "attachments": [], "mention_spans": spans, "kind": "text",
         "created_at": 0, "edited_at": null, "mentions": {"kind": "users", "users": [7]},
         "reply": {"state": "available", "message_id": 4, "author_id": 3,
                   "author_nickname": "bob", "body": quoted, "attachment": "a.png",
-                  "mention_spans": quoted_spans},
+                  "mention_spans": quoted_spans, "kind": "text"},
         "pin": "unpinned", "link_preview": null}})
 }
 
@@ -52,12 +52,20 @@ fn chat_message_carries_avatar_and_spans() {
         message.author_avatar.as_ref().map(AvatarId::as_str),
         Some("p1")
     );
-    let spans = message.content.mention_spans().as_slice();
+    let spans = message
+        .content
+        .as_text()
+        .unwrap()
+        .mention_spans()
+        .as_slice();
     assert_eq!(spans, [span(6, 4, 7, "Bob"), span(14, 4, 7, "Bob")]);
     let Some(Reply::Available { content, .. }) = &message.reply else {
         panic!("no quote");
     };
-    assert_eq!(content.mention_spans().as_slice(), [span(0, 4, 7, "Bob")]);
+    assert_eq!(
+        content.as_text().unwrap().mention_spans().as_slice(),
+        [span(0, 4, 7, "Bob")]
+    );
     assert_eq!(serde_json::to_value(&read).unwrap(), frame);
 }
 
@@ -65,7 +73,7 @@ fn chat_message_carries_avatar_and_spans() {
 #[test]
 fn spans_count_characters_not_bytes() {
     let body = |text: &str| Some(MessageBody::new(text).unwrap());
-    let content = MessageContent::new(body("éé@bob"), Vec::new()).unwrap();
+    let content = TextContent::new(body("éé@bob"), Vec::new()).unwrap();
     let fits = MentionSpans::new(vec![span(2, 4, 7, "Bob")]).unwrap();
     assert!(content.clone().with_mention_spans(fits).is_ok());
     let beyond = MentionSpans::new(vec![span(3, 4, 7, "Bob")]).unwrap();
@@ -319,7 +327,16 @@ fn a_frame_carries_at_most_100_spans() {
     let ServerMessage::MessageCreated { message } = &read else {
         panic!("not a message: {read:?}");
     };
-    assert_eq!(message.content.mention_spans().as_slice().len(), 100);
+    assert_eq!(
+        message
+            .content
+            .as_text()
+            .unwrap()
+            .mention_spans()
+            .as_slice()
+            .len(),
+        100
+    );
     for frame in [
         created(text.clone(), spans(max + 1), text.clone(), none.clone()),
         created(text.clone(), none, text.clone(), spans(max + 1)),

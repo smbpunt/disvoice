@@ -235,7 +235,9 @@ fn the_webcam_right_of_a_channel_is_read_planned_and_patched() {
             bitrate,
             share,
             webcam,
+            playback,
         } => {
+            assert_eq!(playback, disvoice_protocol::PlaybackPolicy::Everyone);
             assert_eq!(bitrate, Bitrate::from_kbps(96).unwrap());
             assert_eq!(share, SharePolicy::Everyone);
             webcam

@@ -37,16 +37,16 @@ pub(super) fn largest_message_created(name: &str) -> ServerMessage {
     let files = (1..=MAX_ATTACHMENTS as u64)
         .map(|id| attachment(id, name, image(MAX_PIXEL_SIZE, MAX_PIXEL_SIZE)))
         .collect();
-    let content = MessageContent::new(Some(longest.clone()), files).unwrap();
-    let quote = QuotedContent::new(Some(longest), Some(FileName::new(name).unwrap())).unwrap();
+    let content = TextContent::new(Some(longest.clone()), files).unwrap();
+    let quote = QuotedText::new(Some(longest), Some(FileName::new(name).unwrap())).unwrap();
     let reply = Reply::Available {
         message_id: message_id(4),
         author_id: UserId::new(3).unwrap(),
         author_nickname: Nickname::new("bob").unwrap(),
-        content: quote,
+        content: quote.into(),
     };
     ServerMessage::MessageCreated {
-        message: chat_message(content, Some(reply)),
+        message: chat_message(content.into(), Some(reply)),
     }
 }
 
@@ -136,7 +136,7 @@ fn message_requests_shapes() {
 
 #[test]
 fn chat_message_and_reply_shapes() {
-    let content = MessageContent::new(
+    let content = TextContent::new(
         None,
         vec![
             attachment(5, "a.png", image(800, 600)),
@@ -144,14 +144,14 @@ fn chat_message_and_reply_shapes() {
         ],
     )
     .unwrap();
-    let quote = QuotedContent::new(None, Some(FileName::new("b.gif").unwrap())).unwrap();
+    let quote = QuotedText::new(None, Some(FileName::new("b.gif").unwrap())).unwrap();
     let reply = Reply::Available {
         message_id: message_id(4),
         author_id: UserId::new(3).unwrap(),
         author_nickname: Nickname::new("bob").unwrap(),
-        content: quote,
+        content: quote.into(),
     };
-    let value = serde_json::to_value(chat_message(content, Some(reply))).unwrap();
+    let value = serde_json::to_value(chat_message(content.into(), Some(reply))).unwrap();
     assert_eq!(value["body"], Value::Null);
     assert_eq!(
         value["attachments"],
@@ -163,7 +163,7 @@ fn chat_message_and_reply_shapes() {
         value["reply"],
         json!({"state": "available", "message_id": 4, "author_id": 3,
                "author_nickname": "bob", "body": null, "attachment": "b.gif",
-               "mention_spans": []})
+               "mention_spans": [], "kind": "text"})
     );
 }
 

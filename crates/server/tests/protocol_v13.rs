@@ -1,6 +1,6 @@
-//! Protocol 13 (T197), against a real server: a version 12 client is
-//! refused, and so are frames out of bounds; a member who asks to change the
-//! theme of the server is refused before anything is written (T198).
+//! Protocol 13 (T197), against a real server: frames out of bounds are
+//! refused; a member who asks to change the theme of the server is refused
+//! before anything is written (T198).
 
 mod common;
 mod files_common;
@@ -13,33 +13,13 @@ use std::path::Path;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BackgroundDimensions, BackgroundFormat, BeginUpload, ClientMessage, ErrorCode, FileName,
-    FileRequest, FileSize, MAX_THEME_BACKGROUND_BYTES, MAX_THEME_BYTES, PROTOCOL_VERSION,
-    RequestId, ServerMessage, ThemeEvent, ThemeRequest, ThemeValues, UploadContent, UploadId,
-    UploadSpec, UploadTarget,
+    FileRequest, FileSize, MAX_THEME_BACKGROUND_BYTES, MAX_THEME_BYTES, ServerMessage, ThemeEvent,
+    ThemeRequest, ThemeValues, UploadContent, UploadId, UploadSpec, UploadTarget,
 };
 use files_common::{Session, file, stored_files};
-use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
 
 const GENERAL: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"";
-
-/// A client speaking version 12 (0.12.0) receives `unsupported_version` with
-/// version 13, then the connection closes.
-#[tokio::test]
-async fn version_twelve_clients_are_refused() {
-    assert_eq!(PROTOCOL_VERSION, 13);
-    let data = tempfile::tempdir().unwrap();
-    let server = start_server(config(""), data.path()).await;
-    let mut raw = Raw::open(server.local_addr()).await;
-    raw.auth(&Client::new().identity, "ancien", 12).await;
-    let ServerMessage::Error { request_id, error } = raw.error().await else {
-        unreachable!()
-    };
-    assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 13 });
-    assert!(matches!(raw.receive().await, Received::Closed));
-    server.shutdown().await;
-}
 
 /// Out of the bounds of their types, the requests of version 13 are
 /// `malformed_message`, even for an admin.

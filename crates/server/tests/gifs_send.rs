@@ -40,7 +40,7 @@ async fn a_sent_gif_is_an_ordinary_file() {
     let sent = send_gif(&mut alice, general, chat, Some(question.id))
         .await
         .unwrap();
-    assert_eq!(sent.content.body(), None);
+    assert_eq!(sent.content.as_text().unwrap().body(), None);
     let quoted = matches!(
         sent.reply,
         Some(Reply::Available { message_id, .. }) if message_id == question.id

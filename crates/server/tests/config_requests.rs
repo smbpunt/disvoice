@@ -134,6 +134,7 @@ async fn application_is_seen_by_another_client() {
     assert_eq!(
         channels[1].kind,
         disvoice_protocol::ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate,
             webcam: disvoice_protocol::SharePolicy::Everyone,

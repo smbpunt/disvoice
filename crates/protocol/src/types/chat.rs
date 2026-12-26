@@ -23,7 +23,8 @@ pub enum Reply {
         author_nickname: Nickname,
         /// Its whole text, the name of its first file and the mention
         /// spans of the text: the client derives the excerpt from them. In
-        /// JSON, the fields `body`, `attachment` and `mention_spans`.
+        /// JSON, the field `kind`, then `body`, `attachment` and
+        /// `mention_spans`, or those of the note of a playback.
         #[serde(flatten)]
         content: QuotedContent,
     },

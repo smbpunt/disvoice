@@ -34,7 +34,8 @@ pub(crate) fn layout() -> Vec<ChannelInfo> {
 
 pub(crate) fn chat_message(place: u64) -> Value {
     json!({"id": 5, "channel_id": place, "author_id": 2, "author_nickname": "plume",
-        "author_avatar": null, "body": "texte", "attachments": [], "mention_spans": [],
+        "author_avatar": null, "kind": "text", "body": "texte", "attachments": [],
+        "mention_spans": [],
         "created_at": 1, "edited_at": null, "mentions": {"kind": "users", "users": []},
         "reply": null, "pin": "unpinned", "link_preview": null})
 }
@@ -135,6 +136,7 @@ pub(crate) fn snapshot() -> ServerSnapshot {
         messages: PeerMessages::new(3).unwrap(),
     };
     ServerSnapshot {
+        playbacks: Vec::new(),
         name: ServerName::new("Test").unwrap(),
         access: ServerAccess::Public,
         default_bitrate: Bitrate::DEFAULT,

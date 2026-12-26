@@ -133,6 +133,15 @@ async fn messages_carry_no_picture_by_default() {
     let general = alice.channel("général");
     let message = alice.send(general, Some("salut @bob"), &[]).await.unwrap();
     assert_eq!(message.author_avatar, None);
-    assert_eq!(message.content.mention_spans().as_slice().len(), 1);
+    assert_eq!(
+        message
+            .content
+            .as_text()
+            .unwrap()
+            .mention_spans()
+            .as_slice()
+            .len(),
+        1
+    );
     server.shutdown().await;
 }

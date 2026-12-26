@@ -12,6 +12,7 @@ use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
+use crate::types::playback::{ChannelPlayback, PlaybackPolicy};
 use crate::types::priority::PriorityAttenuation;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
 use crate::types::share::{ShareInfo, SharePolicy};
@@ -54,12 +55,14 @@ pub enum ChannelType {
 /// Kind of an existing channel, with its own settings.
 ///
 /// In JSON: `{"type":"text"}` or
-/// `{"type":"voice","bitrate":64,"share":"everyone","webcam":"everyone"}`.
+/// `{"type":"voice","bitrate":64,"share":"everyone","webcam":"everyone",
+/// "playback":"everyone"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChannelKind {
-    /// Voice channel, its audio bitrate (F26) and its rights to share (F119)
-    /// and to send a webcam (F469).
+    /// Voice channel, its audio bitrate (F26) and its rights to share
+    /// (F119), to send a webcam (F469) and to launch music or a video
+    /// (F541).
     Voice {
         /// Audio bitrate of the channel.
         bitrate: Bitrate,
@@ -67,6 +70,8 @@ pub enum ChannelKind {
         share: SharePolicy,
         /// Who can send their webcam there.
         webcam: SharePolicy,
+        /// Who can launch music or a video there.
+        playback: PlaybackPolicy,
     },
     /// Text-only channel.
     Text,
@@ -230,6 +235,9 @@ pub struct ServerSnapshot {
     pub shares: Vec<ShareInfo>,
     /// Webcams that are on (F478).
     pub webcams: Vec<WebcamInfo>,
+    /// What the visible voice channels play (F543); a channel where nothing
+    /// plays is absent.
+    pub playbacks: Vec<ChannelPlayback>,
     /// Limits of the shares and webcams (F125, F470, F472, F473).
     pub video_limits: VideoLimits,
     /// How much a priority speaker lowers the others (F437). Who speaks
@@ -252,8 +260,9 @@ pub struct ServerSnapshot {
     /// `fetch_server_theme`.
     #[serde(deserialize_with = "Option::deserialize")]
     pub theme: Option<ThemeId>,
-    /// Direct messages, groups and picture of the server enabled or not
-    /// (F340, F366).
+    /// Parts of the server enabled or not: direct messages, groups, picture
+    /// of the server, link previews, music and videos (F340, F366, F399,
+    /// F542, F546).
     pub features: ServerFeatures,
     /// Members with whom the session has the most direct messages (F373);
     /// empty when direct messages are disabled.
@@ -274,9 +283,10 @@ pub struct ChatMessage {
     /// Profile picture of the author; `null`: none (F300).
     #[serde(deserialize_with = "Option::deserialize")]
     pub author_avatar: Option<AvatarId>,
-    /// Plain text, files and mention spans: in JSON, the fields `body`
-    /// (text or `null`), `attachments` and `mention_spans` (F30, F234,
-    /// F281).
+    /// Plain text, files and mention spans, or note of a playback: in JSON,
+    /// the field `kind`, then `body` (text or `null`), `attachments` and
+    /// `mention_spans` (F30, F234, F281), or `media`, `video_id`, `title`
+    /// and `outcome` (F539).
     #[serde(flatten)]
     pub content: MessageContent,
     /// Date and time of sending.

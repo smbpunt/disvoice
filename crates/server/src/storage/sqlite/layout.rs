@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelInfo,
-    ChannelKind, ChannelName, HistoryMode, Position, Retention, SharePolicy,
+    ChannelKind, ChannelName, HistoryMode, PlaybackPolicy, Position, Retention, SharePolicy,
 };
 use rusqlite::{Connection, params};
 
@@ -36,6 +36,8 @@ pub(super) fn kind_to_sql(kind: ChannelKind) -> KindColumns {
             bitrate,
             share,
             webcam,
+            // No column yet (T205).
+            playback: _,
         } => KindColumns {
             kind: "voice",
             bitrate: Some(bitrate.kbps()),
@@ -61,6 +63,7 @@ fn kind_from_sql(
             bitrate: decode(Bitrate::from_kbps(kbps))?,
             share: share_from_sql(share)?,
             webcam: share_from_sql(webcam)?,
+            playback: PlaybackPolicy::default(),
         }),
         ("text", None) => Ok(ChannelKind::Text),
         (other, _) => Err(StoreError::Corrupt(format!(
@@ -317,6 +320,7 @@ mod tests {
     fn layout_round_trips_in_order() {
         let store = SqliteStore::open_in_memory().unwrap();
         let voice = ChannelKind::Voice {
+            playback: disvoice_protocol::PlaybackPolicy::default(),
             bitrate: Bitrate::from_kbps(96).unwrap(),
             share: SharePolicy::Nobody,
             webcam: SharePolicy::Admins,

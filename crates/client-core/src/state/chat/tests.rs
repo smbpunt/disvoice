@@ -141,7 +141,8 @@ fn a_mention_received_while_detached_keeps_its_text() {
     mention.content = disvoice_protocol::MessageContent::text(MessageBody::new("corrigé").unwrap());
     chat.edited(mention.clone(), me());
     assert_eq!(
-        chat.last_mention().map(|known| known.content.body_text()),
+        chat.last_mention()
+            .map(|known| known.content.as_text().unwrap().body_text()),
         Some("corrigé")
     );
     let mut older = message(80, 2);

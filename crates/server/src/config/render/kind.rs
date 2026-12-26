@@ -19,6 +19,8 @@ pub(super) fn apply_kind(table: &mut Table, kind: ChannelKind, style: Style) {
             bitrate,
             share,
             webcam,
+            // Not in the file yet (T205).
+            playback: _,
         } => {
             let kbps = Value::from(i64::from(bitrate.kbps()));
             set_field(table, word::BITRATE, kbps, comments::CHANNEL_BITRATE, style);

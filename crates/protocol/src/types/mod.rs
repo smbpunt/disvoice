@@ -16,6 +16,10 @@ pub(crate) mod link_preview;
 pub(crate) mod lists;
 pub(crate) mod mention;
 pub(crate) mod model;
+pub(crate) mod opus;
+pub(crate) mod playback;
+pub(crate) mod playback_control;
+pub(crate) mod playback_note;
 pub(crate) mod preview_address;
 pub(crate) mod preview_host;
 pub(crate) mod preview_text;
@@ -33,6 +37,7 @@ pub(crate) mod values;
 pub(crate) mod video;
 pub(crate) mod views;
 pub(crate) mod voice;
+pub(crate) mod youtube;
 
 #[cfg(test)]
 mod tests_v6;
@@ -51,3 +56,6 @@ mod tests_v12;
 
 #[cfg(test)]
 mod tests_v13;
+
+#[cfg(test)]
+pub(crate) mod tests_v14;

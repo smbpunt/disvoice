@@ -53,6 +53,7 @@ pub(super) fn channel_view(
             bitrate,
             share,
             webcam,
+            playback: _,
         } => (Some(bitrate), Some(share), Some(webcam)),
         ChannelKind::Text => (None, None, None),
     };

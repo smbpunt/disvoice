@@ -7,7 +7,7 @@
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, LinkPreviewEvent, MessageBody,
-    MessageId, PriorityEvent, ServerMessage, ServerSnapshot, VideoEvent, Welcome,
+    MessageId, PlaybackEvent, PriorityEvent, ServerMessage, ServerSnapshot, VideoEvent, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -34,7 +34,7 @@ pub async fn post(connection: &mut Connection, channel: ChannelId, text: &str) -
     connection.send_message(channel, body(text)).await.unwrap();
     let wanted = |message: &ServerMessage| {
         matches!(message, ServerMessage::MessageCreated { message }
-            if message.channel_id == channel && message.content.body_text() == text)
+            if message.channel_id == channel && message.content.as_text().unwrap().body_text() == text)
     };
     match collect_until(connection, wanted).await.pop() {
         Some(ServerMessage::MessageCreated { message }) => message,
@@ -87,7 +87,7 @@ pub async fn ask(
 pub fn created_text(text: &'static str) -> impl Fn(&ServerMessage) -> bool {
     move |message| {
         matches!(message, ServerMessage::MessageCreated { message }
-            if message.content.body_text() == text)
+            if message.content.as_text().unwrap().body_text() == text)
     }
 }
 
@@ -110,6 +110,10 @@ pub fn snapshot_mentions(server: &ServerSnapshot, channel: ChannelId) -> bool {
             .webcams
             .iter()
             .any(|webcam| webcam.channel_id == channel)
+        || server
+            .playbacks
+            .iter()
+            .any(|playback| playback.channel_id == channel)
 }
 
 /// Does this server message betray the existence of this channel?
@@ -170,6 +174,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
             *channel_id == channel
         }
         ServerMessage::Video(event) => video_mentions(event, channel),
+        ServerMessage::Playback(event) => playback_mentions(event, channel),
         // About the whole server.
         ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. })
         | ServerMessage::Theme(_) => false,
@@ -203,6 +208,20 @@ fn video_mentions(event: &VideoEvent, channel: ChannelId) -> bool {
         | VideoEvent::VideoViewsServed { .. }
         | VideoEvent::ShareWatchers { .. }
         | VideoEvent::VideoLimitsChanged { .. } => false,
+    }
+}
+
+/// Same question for a message of protocol 14.
+fn playback_mentions(event: &PlaybackEvent, channel: ChannelId) -> bool {
+    match event {
+        PlaybackEvent::PlaybackChanged { channel_id, .. }
+        | PlaybackEvent::PlaybackQueueChanged { channel_id, .. }
+        | PlaybackEvent::PlaybackStopped { channel_id, .. } => *channel_id == channel,
+        // To the requester alone, or to the admins about the whole server.
+        PlaybackEvent::PlaybackQueued { .. }
+        | PlaybackEvent::PlaybackFailed { .. }
+        | PlaybackEvent::PlaybackSearchResults { .. }
+        | PlaybackEvent::PlaybackStatus { .. } => false,
     }
 }
 

@@ -2,7 +2,8 @@
 //! table of the protocol.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageId, Nickname, ProfileEvent, ServerMessage, UserId,
+    ChannelId, ChatMessage, MessageContent, MessageId, Nickname, ProfileEvent, ServerMessage,
+    UserId,
 };
 
 /// What a server message means for the bot's conversation.
@@ -29,8 +30,16 @@ pub(crate) enum Heard {
 /// of the protocol, not logic to split.
 pub(crate) fn heard_event(message: ServerMessage) -> Heard {
     match message {
-        ServerMessage::MessageCreated { message } => Heard::Created(message),
-        ServerMessage::MessageEdited { message } => Heard::Edited(message),
+        // The bot ignores the note of a playback (F540): its title comes from
+        // YouTube, not from an admin.
+        ServerMessage::MessageCreated { message } => match message.content {
+            MessageContent::Text(_) => Heard::Created(message),
+            MessageContent::Playback(_) => Heard::Ignored,
+        },
+        ServerMessage::MessageEdited { message } => match message.content {
+            MessageContent::Text(_) => Heard::Edited(message),
+            MessageContent::Playback(_) => Heard::Ignored,
+        },
         ServerMessage::MessageDeleted {
             channel_id,
             message_id,
@@ -99,6 +108,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Video(_)
         // Protocol 13: nor the theme of the server, which only colors.
         | ServerMessage::Theme(_)
+        // Protocol 14: nor what the voice channels play.
+        | ServerMessage::Playback(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

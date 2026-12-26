@@ -158,7 +158,7 @@ fn chat_message_carries_reply_and_pin() {
         value["reply"],
         json!({"state": "available", "message_id": 4, "author_id": 3,
                "author_nickname": "bob", "body": "question ?", "attachment": null,
-               "mention_spans": []})
+               "mention_spans": [], "kind": "text"})
     );
     assert_eq!(value["pin"], json!("pinned"));
     let value = serde_json::to_value(message("oui", Some(Reply::Unavailable))).unwrap();

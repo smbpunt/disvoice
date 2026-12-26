@@ -45,11 +45,14 @@ pub(super) fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
                 bitrate: old,
                 share: old_share,
                 webcam: old_webcam,
+                // Not in the file yet (T205).
+                playback: _,
             },
             ChannelKind::Voice {
                 bitrate,
                 share,
                 webcam,
+                playback: _,
             },
         ) => {
             let mut parts = Vec::new();
@@ -70,6 +73,7 @@ pub(super) fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
                 bitrate,
                 share,
                 webcam,
+                playback: _,
             },
         ) => {
             vec![
@@ -103,13 +107,14 @@ fn webcam_text(webcam: SharePolicy) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::Bitrate;
+    use disvoice_protocol::{Bitrate, PlaybackPolicy};
 
     fn voice(share: SharePolicy, webcam: SharePolicy) -> ChannelKind {
         ChannelKind::Voice {
             bitrate: Bitrate::DEFAULT,
             share,
             webcam,
+            playback: PlaybackPolicy::default(),
         }
     }
 

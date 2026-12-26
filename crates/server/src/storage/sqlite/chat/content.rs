@@ -3,7 +3,8 @@
 //! built by SQLite.
 
 use disvoice_protocol::{
-    Attachment, FileName, MentionSpans, MessageBody, MessageContent, QuotedContent,
+    Attachment, FileName, MentionSpans, MessageBody, MessageContent, QuotedContent, QuotedText,
+    TextContent,
 };
 
 use crate::storage::StoreError;
@@ -35,8 +36,9 @@ pub(super) fn message(
     spans: &str,
 ) -> Result<MessageContent, StoreError> {
     let files: Vec<Attachment> = decode(serde_json::from_str(attachments))?;
-    let content = decode(MessageContent::new(body_from_sql(body)?, files))?;
-    decode(content.with_mention_spans(spans_from_sql(spans)?))
+    let content = decode(TextContent::new(body_from_sql(body)?, files))?;
+    let content = decode(content.with_mention_spans(spans_from_sql(spans)?))?;
+    Ok(MessageContent::Text(content))
 }
 
 /// Quote of a message: its text, the name of its first file and its
@@ -47,11 +49,9 @@ pub(super) fn quoted(
     spans: &str,
 ) -> Result<QuotedContent, StoreError> {
     let attachment = attachment.map(FileName::new).transpose();
-    let content = decode(QuotedContent::new(
-        body_from_sql(body)?,
-        decode(attachment)?,
-    ))?;
-    decode(content.with_mention_spans(spans_from_sql(spans)?))
+    let content = decode(QuotedText::new(body_from_sql(body)?, decode(attachment)?))?;
+    let content = decode(content.with_mention_spans(spans_from_sql(spans)?))?;
+    Ok(QuotedContent::Text(content))
 }
 
 #[cfg(test)]
@@ -62,7 +62,7 @@ mod tests {
     fn files_are_read_from_their_json_list() {
         let json = r#"[{"id":3,"name":"a.png","size":10,"kind":{"type":"image","format":"png","width":4,"height":2}},{"id":4,"name":"b.pdf","size":1,"kind":{"type":"file"}}]"#;
         let content = message(String::new(), json, "[]").unwrap();
-        assert_eq!(content.body(), None);
+        assert_eq!(content.as_text().unwrap().body(), None);
         let names: Vec<&str> = content
             .attachments()
             .iter()
@@ -70,18 +70,21 @@ mod tests {
             .collect();
         assert_eq!(names, ["a.png", "b.pdf"]);
         let text = message("bonjour".into(), "[]", "[]").unwrap();
-        assert_eq!(text.body_text(), "bonjour");
+        assert_eq!(text.as_text().unwrap().body_text(), "bonjour");
     }
 
     #[test]
     fn spans_are_read_from_their_json_list() {
         let spans = r#"[{"start":6,"length":4,"user_id":2,"nickname":"Robert"}]"#;
         let content = message("salut @bob".into(), "[]", spans).unwrap();
-        let read = content.mention_spans().as_slice();
+        let read = content.as_text().unwrap().mention_spans().as_slice();
         assert_eq!((read[0].start.get(), read[0].length.get()), (6, 4));
         assert_eq!(read[0].nickname.as_str(), "Robert");
         let quote = quoted("salut @bob".into(), None, spans).unwrap();
-        assert_eq!(quote.mention_spans(), content.mention_spans());
+        assert_eq!(
+            quote.as_text().unwrap().mention_spans(),
+            content.as_text().unwrap().mention_spans()
+        );
         // A span beyond the text is a corrupt database.
         assert!(message("@bob".into(), "[]", spans).is_err());
     }
@@ -92,6 +95,8 @@ mod tests {
         assert!(quoted(String::new(), None, "[]").is_err());
         assert_eq!(
             quoted(String::new(), Some("a.pdf".into()), "[]")
+                .unwrap()
+                .as_text()
                 .unwrap()
                 .body(),
             None

@@ -9,7 +9,6 @@ use crate::*;
 
 #[test]
 fn constants_of_version_thirteen() {
-    assert_eq!(PROTOCOL_VERSION, 13);
     assert_eq!(
         (THEME_ID_BYTES, MAX_THEME_BYTES),
         (16, 16_384),

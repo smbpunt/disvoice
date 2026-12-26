@@ -187,7 +187,7 @@ async fn existing_channels_are_since_join_after_migration() {
     let bodies: Vec<&str> = page
         .messages
         .iter()
-        .map(|m| m.content.body_text())
+        .map(|m| m.content.as_text().unwrap().body_text())
         .collect();
     assert_eq!(bodies, ["après l'arrivée"]);
     let mut newcomer = Client::new()

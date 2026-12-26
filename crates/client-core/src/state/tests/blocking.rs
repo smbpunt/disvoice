@@ -63,6 +63,8 @@ fn listed(state: ConversationState) -> ServerState {
 fn features(direct_messages: FeatureState, groups: FeatureState) -> ServerMessage {
     ServerMessage::Direct(DirectEvent::ServerFeaturesChanged {
         features: ServerFeatures {
+            playback: FeatureState::Enabled,
+            music: FeatureState::Disabled,
             direct_messages,
             groups,
             server_photo: FeatureState::Enabled,

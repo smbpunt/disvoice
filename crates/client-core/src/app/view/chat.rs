@@ -24,7 +24,7 @@ use super::{
 };
 use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang};
 use crate::servers::ServerId;
-use crate::state::shown::Shown;
+use crate::state::shown::{Shown, written};
 use crate::state::{PlaceInfo, ServerState, WindowPlace};
 
 /// Chat of the channel displayed on this server; `voice` is the active voice,
@@ -132,8 +132,8 @@ fn message_view(
     (place, online): (Place, bool),
     marks: &marks::Marks,
 ) -> MessageView {
-    let content = &message.content;
-    let shown = state.shown(content.body_text(), content.mention_spans());
+    let (body, spans) = written(&message.content);
+    let shown = state.shown(body, spans);
     let own = message.author_id == state.user_id();
     let standing = Standing {
         online,

@@ -45,7 +45,7 @@ async fn stays_connected_to_two_servers_and_reads_both_chats() {
                     state
                         .messages(server.text)
                         .iter()
-                        .any(|msg| msg.content.body() == Some(&body))
+                        .any(|msg| msg.content.as_text().unwrap().body() == Some(&body))
                 })
             })
             .await;
@@ -53,7 +53,7 @@ async fn stays_connected_to_two_servers_and_reads_both_chats() {
             &event.kind,
             ServerEventKind::Message(message) if matches!(
                 &**message,
-                ServerMessage::MessageCreated { message } if message.content.body() == Some(&body)
+                ServerMessage::MessageCreated { message } if message.content.as_text().unwrap().body() == Some(&body)
             )
         )));
     }

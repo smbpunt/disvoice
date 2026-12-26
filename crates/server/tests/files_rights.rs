@@ -245,9 +245,13 @@ async fn history_carries_the_files() {
     let Some(disvoice_protocol::Reply::Available { content, .. }) = &messages[0].reply else {
         panic!("quote expected: {:?}", messages[0].reply);
     };
-    assert_eq!(content.body(), None);
+    assert_eq!(content.as_text().unwrap().body(), None);
     assert_eq!(
-        content.attachment().map(|name| name.as_str()),
+        content
+            .as_text()
+            .unwrap()
+            .attachment()
+            .map(|name| name.as_str()),
         Some("carte.png")
     );
     server.shutdown().await;

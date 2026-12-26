@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use disvoice_protocol::{ChatMessage, HistoryState, MessageId};
+use disvoice_protocol::{ChatMessage, HistoryState, MessageContent, MessageId};
 use disvoice_text::Query;
 
 use crate::servers::ServerId;
@@ -118,8 +118,13 @@ impl SearchList {
 }
 
 /// Text of a message as the search sees it (F245), as the server
-/// builds it: its text followed by the names of its files.
-fn searchable_text(content: &disvoice_protocol::MessageContent) -> String {
+/// builds it: its text followed by the names of its files, or the title of
+/// the note of a playback (F540).
+fn searchable_text(content: &MessageContent) -> String {
+    let content = match content {
+        MessageContent::Text(content) => content,
+        MessageContent::Playback(note) => return note.title.as_str().to_owned(),
+    };
     let names = content.attachments().iter().map(|file| file.name.as_str());
     let body = content.body().map(disvoice_protocol::MessageBody::as_str);
     body.into_iter().chain(names).collect::<Vec<_>>().join(" ")

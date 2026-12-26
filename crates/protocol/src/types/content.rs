@@ -1,13 +1,59 @@
 //! Content of a message: its text, its files, or both, never neither
-//! (F30, F234), and the mention spans of its text (F281).
+//! (F30, F234), and the mention spans of its text (F281); or the note of a
+//! playback (F539).
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::ValidationError;
 use crate::types::files::{Attachment, FileName};
+use crate::types::playback_note::PlaybackNote;
 use crate::types::spans::MentionSpans;
 use crate::types::text::MessageBody;
 use crate::types::upload::{FileIds, UploadIds};
+
+/// What a stored message holds: what a person wrote, or the note of a
+/// playback. A note has no text: whoever reads a message has to say what
+/// they do with it.
+///
+/// In JSON, the field `"kind"` of the message, `"text"` or `"playback"`,
+/// and the fields of [`TextContent`] or of [`PlaybackNote`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MessageContent {
+    /// Text and files.
+    Text(TextContent),
+    /// Music or video launched in a voice channel (F539).
+    Playback(PlaybackNote),
+}
+
+impl MessageContent {
+    /// Message with text only, without mention spans.
+    pub fn text(body: MessageBody) -> Self {
+        Self::Text(TextContent::text(body))
+    }
+
+    /// What a person wrote; `None` for a note.
+    pub fn as_text(&self) -> Option<&TextContent> {
+        match self {
+            Self::Text(content) => Some(content),
+            Self::Playback(_) => None,
+        }
+    }
+
+    /// Files, in the order of sending; a note has none.
+    pub fn attachments(&self) -> &[Attachment] {
+        match self {
+            Self::Text(content) => content.attachments(),
+            Self::Playback(_) => &[],
+        }
+    }
+}
+
+impl From<TextContent> for MessageContent {
+    fn from(content: TextContent) -> Self {
+        Self::Text(content)
+    }
+}
 
 /// Text and files of a stored message: at least one of the two, 0 to
 /// `MAX_ATTACHMENTS` files without duplicates, in the order of sending,
@@ -17,21 +63,21 @@ use crate::types::upload::{FileIds, UploadIds};
 /// In JSON, three fields of the message: `"body"` (text or `null`),
 /// `"attachments"` (list) and `"mention_spans"` (list).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "RawMessageContent", into = "RawMessageContent")]
-pub struct MessageContent {
+#[serde(try_from = "RawTextContent", into = "RawTextContent")]
+pub struct TextContent {
     body: Option<MessageBody>,
     attachments: Vec<Attachment>,
     mention_spans: MentionSpans,
 }
 
 #[derive(Serialize, Deserialize)]
-struct RawMessageContent {
+struct RawTextContent {
     body: Option<MessageBody>,
     attachments: Vec<Attachment>,
     mention_spans: MentionSpans,
 }
 
-impl MessageContent {
+impl TextContent {
     /// Message with text only, without mention spans.
     pub fn text(body: MessageBody) -> Self {
         Self {
@@ -84,15 +130,15 @@ impl MessageContent {
     }
 }
 
-impl TryFrom<RawMessageContent> for MessageContent {
+impl TryFrom<RawTextContent> for TextContent {
     type Error = ValidationError;
-    fn try_from(raw: RawMessageContent) -> Result<Self, Self::Error> {
+    fn try_from(raw: RawTextContent) -> Result<Self, Self::Error> {
         Self::new(raw.body, raw.attachments)?.with_mention_spans(raw.mention_spans)
     }
 }
 
-impl From<MessageContent> for RawMessageContent {
-    fn from(content: MessageContent) -> Self {
+impl From<TextContent> for RawTextContent {
+    fn from(content: TextContent) -> Self {
         Self {
             body: content.body,
             attachments: content.attachments,
@@ -161,28 +207,69 @@ impl From<OutgoingContent> for RawOutgoingContent {
     }
 }
 
-/// What a reply shows of the quoted message (F193): its whole text and the
+/// What a reply shows of the quoted message: what a person wrote, or the
+/// note of a playback. In JSON, the field `"kind"` of the reply, `"text"` or
+/// `"playback"`, and the fields of [`QuotedText`] or of [`PlaybackNote`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum QuotedContent {
+    /// Text, or name of the first file.
+    Text(QuotedText),
+    /// Note of a playback, whole.
+    Playback(PlaybackNote),
+}
+
+impl QuotedContent {
+    /// Quote of a message with text only, without mention spans.
+    pub fn text(body: MessageBody) -> Self {
+        Self::Text(QuotedText::text(body))
+    }
+
+    /// The quoted text; `None` for a note.
+    pub fn as_text(&self) -> Option<&QuotedText> {
+        match self {
+            Self::Text(content) => Some(content),
+            Self::Playback(_) => None,
+        }
+    }
+
+    /// Quote of a stored message.
+    pub fn of(content: &MessageContent) -> Self {
+        match content {
+            MessageContent::Text(content) => Self::Text(QuotedText::of(content)),
+            MessageContent::Playback(note) => Self::Playback(note.clone()),
+        }
+    }
+}
+
+impl From<QuotedText> for QuotedContent {
+    fn from(content: QuotedText) -> Self {
+        Self::Text(content)
+    }
+}
+
+/// What a reply shows of a quoted text (F193): the whole of it and the
 /// name of its first file, at least one of the two, and the mention spans
 /// of the text, which all fit in it (none without text).
 ///
 /// In JSON, three fields of the reply: `"body"` (text or `null`),
 /// `"attachment"` (file name or `null`) and `"mention_spans"` (list).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "RawQuotedContent", into = "RawQuotedContent")]
-pub struct QuotedContent {
+#[serde(try_from = "RawQuotedText", into = "RawQuotedText")]
+pub struct QuotedText {
     body: Option<MessageBody>,
     attachment: Option<FileName>,
     mention_spans: MentionSpans,
 }
 
 #[derive(Serialize, Deserialize)]
-struct RawQuotedContent {
+struct RawQuotedText {
     body: Option<MessageBody>,
     attachment: Option<FileName>,
     mention_spans: MentionSpans,
 }
 
-impl QuotedContent {
+impl QuotedText {
     /// Quote of a message with text only, without mention spans.
     pub fn text(body: MessageBody) -> Self {
         Self {
@@ -192,8 +279,8 @@ impl QuotedContent {
         }
     }
 
-    /// Quote of a stored message, its mention spans included.
-    pub fn of(content: &MessageContent) -> Self {
+    /// Quote of the text of a stored message, its mention spans included.
+    fn of(content: &TextContent) -> Self {
         Self {
             body: content.body.clone(),
             attachment: content.attachments.first().map(|file| file.name.clone()),
@@ -242,15 +329,15 @@ impl QuotedContent {
     }
 }
 
-impl TryFrom<RawQuotedContent> for QuotedContent {
+impl TryFrom<RawQuotedText> for QuotedText {
     type Error = ValidationError;
-    fn try_from(raw: RawQuotedContent) -> Result<Self, Self::Error> {
+    fn try_from(raw: RawQuotedText) -> Result<Self, Self::Error> {
         Self::new(raw.body, raw.attachment)?.with_mention_spans(raw.mention_spans)
     }
 }
 
-impl From<QuotedContent> for RawQuotedContent {
-    fn from(content: QuotedContent) -> Self {
+impl From<QuotedText> for RawQuotedText {
+    fn from(content: QuotedText) -> Self {
         Self {
             body: content.body,
             attachment: content.attachment,

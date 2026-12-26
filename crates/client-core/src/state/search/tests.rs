@@ -120,7 +120,7 @@ fn an_edited_result_stays_only_if_it_still_matches() {
     let body = list
         .messages()
         .next()
-        .map(|m| m.content.body_text().to_owned());
+        .map(|m| m.content.as_text().unwrap().body_text().to_owned());
     assert_eq!(body.as_deref(), Some("Un ÉTÉ chaud"));
     list.edited(&message(70, "hiver"), &query);
     assert_eq!(listed(&list), [90]);

@@ -61,6 +61,7 @@ mod mosaic;
 mod navigation;
 mod nickname;
 mod nickname_views;
+mod notes;
 mod notifications;
 mod outbox;
 mod own_share;
@@ -254,6 +255,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         avatar: None,
     };
     let voice = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::default(),
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
         webcam: disvoice_protocol::SharePolicy::Everyone,
@@ -263,6 +265,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         nickname: Nickname::new("alice").unwrap(),
         role,
         server: ServerSnapshot {
+            playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: disvoice_protocol::VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,

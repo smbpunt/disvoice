@@ -15,7 +15,7 @@ use std::time::Instant;
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
-    SpeakingState, UserId,
+    SpeakingState, TrackSource, UserId,
 };
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
@@ -265,7 +265,7 @@ impl Relay {
         };
         for (source, mid) in renegotiation.added {
             let track = ServerMessage::VoiceTrack {
-                user_id: source,
+                source: TrackSource::Member { user_id: source },
                 mid,
             };
             self.notices.push(Notice::To(user, track));

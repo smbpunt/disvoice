@@ -10,6 +10,7 @@ use super::super::model::pins::PinsPanel;
 use super::HistoryView;
 use super::excerpt::{ExcerptPart, first_file, or_file, parts, shown_of};
 use crate::state::ServerState;
+use crate::state::shown::written;
 
 /// Pin of a message of the thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -125,7 +126,7 @@ fn item(
                 .get(message.id)
                 .map(|excerpt| parts(excerpt, &shown_of(state, message)))
                 .unwrap_or_default(),
-            message.content.body_text(),
+            written(&message.content).0,
             first_file(message),
         ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),

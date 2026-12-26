@@ -292,7 +292,7 @@ impl Bench {
         let mut seen = Vec::new();
         loop {
             let (change, message) = self.bot_message().await;
-            let finished = done(message.content.body_text());
+            let finished = done(message.content.as_text().unwrap().body_text());
             seen.push((change, message));
             if finished {
                 return seen;

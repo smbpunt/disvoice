@@ -38,14 +38,15 @@ fn limits_out_of_range_are_refused() {
 fn refreshed(change: impl FnOnce(&mut Value)) -> Value {
     let mut server = json!({"name": "s", "access": "public", "default_bitrate": 64,
         "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
-        "shares": [], "webcams": [{"user_id": 4, "channel_id": 2}],
+        "shares": [], "playbacks": [], "webcams": [{"user_id": 4, "channel_id": 2}],
         "video_limits": limits_json(), "priority_attenuation_percent": 70,
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 1,
         "profile_features": {"taglines": "enabled", "links": "enabled", "photos": "enabled"},
         "photo": null, "theme": null,
         "features": {"direct_messages": "enabled", "groups": "enabled",
-                     "server_photo": "enabled", "link_previews": "enabled"},
+                     "server_photo": "enabled", "link_previews": "enabled",
+                     "playback": "enabled", "music": "disabled"},
         "direct_peers": []});
     change(&mut server);
     json!({"type": "view_refreshed", "server": server})

@@ -109,7 +109,7 @@ fn the_list_follows_unpins_deletions_and_edits() {
     assert_eq!(
         list.messages()
             .next()
-            .map(|first| first.content.body_text()),
+            .map(|first| first.content.as_text().unwrap().body_text()),
         Some("corrigé")
     );
     list.edited(&message(99, "inconnu", PinState::Pinned));

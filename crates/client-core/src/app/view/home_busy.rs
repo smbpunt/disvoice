@@ -20,6 +20,7 @@ use super::{
     MentionMessageView, badge, server_items,
 };
 use crate::i18n::{DirectText, WelcomeText};
+use crate::state::shown::written;
 use crate::state::{PlaceInfo, ServerState};
 
 /// Ordinary home, under the title `title`.
@@ -149,8 +150,8 @@ fn mention_entry(
         None => model.server_photo_key(slot, Some(state)),
     };
     let message = notice.map(|message| {
-        let content = &message.content;
-        let source = marked(content.body_text(), content.mention_spans());
+        let (body, spans) = written(&message.content);
+        let source = marked(body, spans);
         let displayed = shown_of(state, message);
         MentionMessageView {
             author: message.author_nickname.to_string(),
@@ -158,7 +159,7 @@ fn mention_entry(
             time: model.zone.format_in(message.created_at, lang),
             text: or_file(
                 parts(&excerpt(&source, formatting), &displayed),
-                content.body_text(),
+                body,
                 first_file(message),
             ),
         }

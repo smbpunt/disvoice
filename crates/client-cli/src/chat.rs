@@ -10,7 +10,9 @@ use std::path::Path;
 use anyhow::{Context, bail};
 use clap::Subcommand;
 use disvoice_client_core::{Connection, ServerState, UtcDateTime};
-use disvoice_protocol::{ChannelId, ChatMessage, MessageBody, ServerMessage, Timestamp};
+use disvoice_protocol::{
+    ChannelId, ChatMessage, MessageBody, MessageContent, ServerMessage, Timestamp,
+};
 
 use crate::ServerArgs;
 use crate::conversations::in_layout;
@@ -176,13 +178,19 @@ fn describe(message: &ChatMessage, state: &ServerState) -> String {
     } else {
         ""
     };
+    let shown = match &message.content {
+        MessageContent::Text(content) => {
+            state.shown_text(content.body_text(), content.mention_spans())
+        }
+        MessageContent::Playback(note) => note.title.as_str().into(),
+    };
     format!(
         "[canal {}] #{} {} {} : {}{edited}",
         message.channel_id,
         message.id,
         format_utc(message.created_at),
         state.author_nickname(message),
-        state.shown_text(message.content.body_text(), message.content.mention_spans())
+        shown
     )
 }
 

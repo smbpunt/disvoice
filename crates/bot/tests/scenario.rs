@@ -27,14 +27,14 @@ fn finish() -> Step {
     Step::finish(Finish::Complete)
 }
 
-/// T59, T77, T89, T101, T119, T141, T153, T166, T197: the bot speaks protocol
-/// version 13.
+/// T59, T77, T89, T101, T119, T141, T153, T166, T197, T204: the bot speaks protocol
+/// version 14.
 /// The server refuses any other version (`crates/server/tests/handshake.rs`);
 /// `Bench::start` waits for the bot's `user_connected`, hence its handshake
-/// in 13.
+/// in 14.
 #[tokio::test]
-async fn bot_connects_in_protocol_version_thirteen() {
-    assert_eq!(PROTOCOL_VERSION, 13);
+async fn bot_connects_in_protocol_version_fourteen() {
+    assert_eq!(PROTOCOL_VERSION, 14);
     let (provider, _scenario) = ScriptedProvider::new();
     let bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
     bench.stop().await;
@@ -59,7 +59,7 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
 
     let seen = bench.bot_until(|text| text == "Bonjour !").await;
     assert_eq!(seen[0].0, Change::Created);
-    assert_eq!(seen[0].1.content.body_text(), "Bon");
+    assert_eq!(seen[0].1.content.as_text().unwrap().body_text(), "Bon");
     assert!(
         seen[1..]
             .iter()
@@ -106,7 +106,7 @@ async fn long_reply_is_split_into_messages() {
     let bounded = |text: &str| text.chars().count() <= MAX_MESSAGE_CHARS;
     assert!(
         seen.iter()
-            .all(|(_, message)| bounded(message.content.body_text()))
+            .all(|(_, message)| bounded(message.content.as_text().unwrap().body_text()))
     );
     bench.stop().await;
 }
@@ -163,6 +163,8 @@ async fn unreserved_channel_is_refused_and_explained() {
     assert!(
         explanation
             .content
+            .as_text()
+            .unwrap()
             .body_text()
             .contains("pas réservé aux admins"),
         "{explanation:?}"
@@ -186,7 +188,15 @@ async fn api_error_is_explained_in_the_channel() {
     let seen = bench
         .bot_until(|text| text.contains("clé API refusée"))
         .await;
-    let last = seen.last().unwrap().1.content.body_text().to_owned();
+    let last = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(last.starts_with("Je regarde"), "{last}");
     assert!(
         last.contains("DISVOICE_BOT_API_KEY"),
@@ -214,7 +224,7 @@ async fn requests_per_minute_are_limited() {
         .await;
     assert!(
         seen.iter()
-            .all(|(_, message)| message.content.body_text() != "réponse 3")
+            .all(|(_, message)| message.content.as_text().unwrap().body_text() != "réponse 3")
     );
     assert_eq!(scenario.received().len(), 2);
     bench.stop().await;
@@ -272,7 +282,15 @@ async fn api_key_never_reaches_the_channel_or_the_logs() {
     let mut bench = Bench::start(provider, "admins", limits(30, LONG), Some(key)).await;
     bench.say(bench.bot_channel, "bonjour").await;
     let seen = bench.bot_until(|text| text.contains("HTTP 400")).await;
-    let text = seen.last().unwrap().1.content.body_text().to_owned();
+    let text = seen
+        .last()
+        .unwrap()
+        .1
+        .content
+        .as_text()
+        .unwrap()
+        .body_text()
+        .to_owned();
     assert!(
         text.contains("cle invalide : ***"),
         "provider message masked: {text}"

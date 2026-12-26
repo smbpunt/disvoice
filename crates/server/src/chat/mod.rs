@@ -21,8 +21,8 @@ pub(crate) mod search;
 mod store;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageId,
-    OutgoingContent, ServerMessage, UnreadCount, UserId,
+    ChannelId, ChatMessage, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageContent,
+    MessageId, OutgoingContent, ServerMessage, UnreadCount, UserId,
 };
 
 pub(crate) use attachments::{
@@ -221,10 +221,11 @@ async fn post(
 /// May the text of `message` hold a link (F382)? A quick look, so that a
 /// message without one asks no preview; the link itself is decided later.
 fn may_have_link(message: &ChatMessage) -> bool {
-    message
-        .content
-        .body()
-        .is_some_and(|body| body.as_str().to_ascii_lowercase().contains("http"))
+    match &message.content {
+        MessageContent::Text(content) => content.body_text().to_ascii_lowercase().contains("http"),
+        // The link of a note is not in a text: no preview (F539).
+        MessageContent::Playback(_) => false,
+    }
 }
 
 /// `edit_message`: edits their message, removes the files asked, recomputes

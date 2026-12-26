@@ -10,6 +10,7 @@ use super::*;
 fn voice_channel(value: u64, webcam: SharePolicy) -> ChannelInfo {
     let mut channel = channel(value);
     channel.kind = ChannelKind::Voice {
+        playback: disvoice_protocol::PlaybackPolicy::default(),
         bitrate: disvoice_protocol::Bitrate::from_kbps(64).unwrap(),
         share: SharePolicy::Everyone,
         webcam,

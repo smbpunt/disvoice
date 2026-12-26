@@ -92,6 +92,8 @@ impl AppModel {
             M::Priority(_) => Vec::new(),
             // Protocol 13 (theme of the server): nothing to do with messages.
             M::Theme(_) => Vec::new(),
+            // Protocol 14 (music and videos): nothing to do with messages.
+            M::Playback(_) => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),
