@@ -237,3 +237,6 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X15** (T209) — Le premier lecteur fixe le départ à 10 secondes près ; plus loin, sa position est ignorée, sinon n'importe qui déplacerait la vidéo sans la contrôler.
 - **X16** (T209) — Un demandeur parti, banni ou qui ne voit plus le canal garde ses éléments, que ceux du canal contrôlent. Seuls le droit du canal, le rôle et l'interrupteur retirent.
 - **X17** (T209) — `welcome` porte 16 lectures au plus, pour tenir dans une trame ; quand il y en a 16 ou plus, elles suivent toutes, une par une, juste après.
+
+- **X18** (T208) — Dans le lecteur, les cadres peuvent ouvrir `youtube.com`, et aussi `doubleclick.net` et `googlesyndication.com` : YouTube y met ses publicités, auxquelles on ne touche pas. Écart assumé avec « n'ouvre que YouTube » (F537), à confirmer à la première publicité (T202.6, T208.7).
+- **X19** (T208) — Un lien cliqué dans le lecteur part toujours dans le navigateur, même vers YouTube : sinon il remplacerait le lecteur.

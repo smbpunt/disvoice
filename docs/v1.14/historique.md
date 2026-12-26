@@ -37,6 +37,13 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Reste au client** (T214) : une note reçue en direct compte encore comme non lue et sonne.
   - **Relevé sur T206, à voir en T208 et T213** : un volume envoyé avant que le lecteur soit prêt serait perdu ; un saut à la main pourrait faire passer une vidéo pour un direct si sa durée valait 0 au départ.
   - **Revue** : diff du serveur lu par l'orchestrateur ; `code-review medium`, aucun défaut.
+- [x] **T208** — Lecteur macOS et page (dev senior).
+  - **Fait le 26/12/2026** : `platform/src/player/` : page à nous (`page.html`), appels construits depuis des valeurs typées (`script`), adresses permises (`address`), messages bornés (`link`), et `WKWebView` (`macos/`), session en mémoire, sans fenêtre, caméra, micro, fichier ni téléchargement ; clavier rendu à l'application. Les autres systèmes répondent « composant absent ».
+  - **Exigences** : F530, F537, F538 : tests de `player/{mod,script,address,link,unavailable}.rs`. La libération du composant a été vérifiée en vrai sur ce Mac (0,1 s), sans test automatique.
+  - **Corrigé sur T206** : un volume changé pendant l'ouverture n'est plus perdu ; un saut à la main n'est plus pris pour un direct.
+  - **À reprendre par T210** : `page.html`, `script`, `address` et `link` tels quels. Branchement dans le client : T213.
+  - **Limites connues** : WebKit garde un processus graphique (environ 25 Mo) après la fermeture ; un saut à la main avant le début, sans durée connue, peut encore passer pour un direct.
+  - **Revue** : `unsafe` et isolement lus par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
 
 ### Étape 119
 
