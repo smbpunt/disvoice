@@ -87,6 +87,8 @@ struct Args {
 }
 
 fn main() -> anyhow::Result<()> {
+    // Before anything else: read by GPUI when it starts (T210).
+    disvoice_platform::player::prepare();
     let started = Instant::now();
     let args = Args::parse();
     #[cfg(feature = "measure")]

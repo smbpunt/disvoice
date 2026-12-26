@@ -26,6 +26,7 @@ share = [
     "dep:objc2-video-toolbox",
     "dep:objc2-web-kit",
     "dep:screencapturekit",
+    "dep:webview2-com",
 ]
 
 # Without `client-core`'s audio chain outside the `share` feature: only
@@ -178,6 +179,9 @@ screencapturekit = { version = "=12.0.0", features = ["macos_15_2"], optional = 
 # audio loopback activation, screen sharing).
 [target.'cfg(windows)'.dependencies]
 windows-core = "=0.62.2"
+# Player of the YouTube videos (T210, measured by T202), `share` feature:
+# WebView2, over the same `windows`. Its loader is linked in: no DLL to ship.
+webview2-com = { version = "=0.39.1", optional = true }
 
 # Same version as cpal's and the T21 prototype. The `Graphics*`,
 # `Media*`, `System_Com*`, `System_Ole`, `System_Variant` and `System_WinRT*` spaces serve

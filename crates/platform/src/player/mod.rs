@@ -2,8 +2,8 @@
 //! the [`PlayerHost`] of each one.
 //!
 //! - macOS: a `WKWebView` beside GPUI's view, in its window (`macos/`).
-//! - Other systems: no player ([`PlayerError::Missing`]); the one of Windows
-//!   comes with T210.
+//! - Windows: WebView2, child of GPUI's window (`windows/`).
+//! - Other systems: no player ([`PlayerError::Missing`]).
 //!
 //! What does not depend on the system is written once, without a system call:
 //! our page (`page.html`), what it is told ([`script`]), which addresses it
@@ -17,28 +17,46 @@
 //! [`PlayerHost`]: disvoice_client_core::player::PlayerHost
 //! [`PlayerError::Missing`]: disvoice_client_core::player::PlayerError::Missing
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod address;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod link;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod script;
 // Also compiled in tests everywhere, to check that it refuses.
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;
+#[cfg(windows)]
+mod windows;
+// Also compiled in tests everywhere: no system call in it.
+#[cfg(any(windows, test))]
+mod windows_rules;
 
+#[cfg(windows)]
+use self::windows as imp;
 #[cfg(target_os = "macos")]
 use macos as imp;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 use unavailable as imp;
 
 pub use imp::{SystemPlayer, SystemPlayerHost};
 
 /// Our page, whole: it loads nothing before it is told which video.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 const PAGE: &str = include_str!("page.html");
+
+/// Makes room for a player; first line of `main`, before GPUI starts.
+///
+/// On Windows, GPUI would draw over the player: this chooses its other way of
+/// drawing, for the whole client. It also removes, without waiting, what the
+/// player of a client that stopped too soon left on the disk (F537). Nothing
+/// to do elsewhere.
+pub fn prepare() {
+    #[cfg(windows)]
+    windows::prepare();
+}
 
 #[cfg(test)]
 mod tests {
