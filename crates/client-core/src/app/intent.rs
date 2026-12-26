@@ -58,7 +58,7 @@ pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};
 pub use pins::PinIntent;
-pub use playback::PlaybackIntent;
+pub use playback::{PlaybackIntent, PlaybackOrder};
 pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
@@ -68,7 +68,7 @@ pub use server_photo::ServerPhotoIntent;
 pub use server_theme::ServerThemeIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
-pub use slider::{Slider, TrackPoint};
+pub use slider::{SharedSlider, Slider, TrackPoint};
 pub use storage::{CleanupChoice, StorageIntent};
 pub use themes::ThemeIntent;
 pub use video::VideoIntent;
@@ -216,6 +216,9 @@ pub enum Intent {
     /// bar, on the bar or elsewhere: the value reached is
     /// saved, once, if it changed since the press (R6).
     ReleaseSlider(Slider),
+    /// Arrow on a slider that has the keyboard: one step, applied and saved at
+    /// once (F528).
+    StepSlider(Slider, Step),
     /// The separate window of this video moved or changed size: its
     /// place is kept (F154).
     PlaceViewerWindow(VideoId, WindowPlacement),
@@ -310,6 +313,8 @@ pub enum Intent {
     Webcam(WebcamIntent),
     /// Player of the YouTube videos of one's voice channel (F530 to F534).
     Playback(PlaybackIntent),
+    /// What plays in this voice channel, for everyone (F523, F528).
+    PlaybackOrder(ServerId, ChannelId, PlaybackOrder),
     /// Launcher: what to share, seen before it goes out (F448 to F455).
     Launcher(LauncherIntent),
     /// Click on an entry of "Talking about you": displays this room of this

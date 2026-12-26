@@ -1,7 +1,12 @@
 //! The player of the videos, from the clicks to a fake web component (F530 to
 //! F536), without a network and on a false clock.
 
+mod answers;
+mod banner;
+mod commands;
+mod offers;
 mod opening;
+mod queue;
 mod server;
 mod visibility;
 

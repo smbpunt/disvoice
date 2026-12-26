@@ -312,6 +312,7 @@ pub(super) fn suggestions(
         .enumerate()
         .map(|(index, entry)| SuggestionView {
             label: format!("{} :{}:", entry.emoji.as_str(), entry.name),
+            help: None,
             selected: index == proposed.selected,
             intent: Intent::PickSuggestion(index),
         })

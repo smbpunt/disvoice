@@ -220,6 +220,8 @@ pub struct ChannelItem {
     pub in_voice: bool,
     /// Screen shares in progress in a voice channel (F120).
     pub shares: Vec<ShareItemView>,
+    /// What a voice channel plays (F527): not one of its participants.
+    pub playing: Option<super::PlayingView>,
     /// Webcams on in a voice channel, for an admin alone (F477).
     pub webcams: Vec<WebcamItemView>,
     /// "Watch all" (F461), offered under several shares.

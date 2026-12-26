@@ -1,6 +1,8 @@
 //! Root view: receives the screens published by the engine, draws them, and
 //! holds the input fields and the message thread list.
 
+mod keyboard;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -8,18 +10,15 @@ use disvoice_client_core::app::{
     AppHandle, AppView, Field, FocusArrival, Intent, MainView, ModalView, SelectIntent,
     TitleBarView,
 };
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ModifiersChangedEvent, ParentElement as _, Render, Styled as _,
-    Subscription, Task, Window, div,
+    AppContext as _, Context, Entity, FocusHandle, Focusable as _, IntoElement, ParentElement as _,
+    Render, Styled as _, Subscription, Task, Window, div,
 };
 
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
-use crate::keys::{Cancel, FocusNext, FocusPrevious};
-use crate::text_input::{InputEvent, TextInput};
+use crate::text_input::TextInput;
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
@@ -127,7 +126,7 @@ impl Root {
     ) -> Vec<Subscription> {
         let mut subscriptions: Vec<Subscription> = inputs
             .iter()
-            .map(|input| cx.subscribe(input, Self::input_event))
+            .map(|input| cx.subscribe_in(input, window, Self::input_event))
             .collect();
         // The focus leaving a field (Tab, a click, the field no longer
         // drawn): a field of the profile saves (F376). Not when the window
@@ -165,27 +164,6 @@ impl Root {
         if self.view.previews_theme() {
             cx.notify();
         }
-    }
-
-    /// Passes to the engine what the user types.
-    fn input_event(
-        &mut self,
-        input: Entity<TextInput>,
-        event: &InputEvent,
-        cx: &mut Context<Self>,
-    ) {
-        let field = input.read(cx).field();
-        let intent = match event {
-            InputEvent::Changed(text) => Intent::Edit(field, text.clone()),
-            InputEvent::Submit => Intent::Submit(field),
-            InputEvent::FocusNext => Intent::FocusNext(field),
-            InputEvent::FocusPrevious => Intent::FocusPrevious(field),
-            InputEvent::ArrowUp => Intent::ArrowUp(field),
-            InputEvent::ArrowDown => Intent::ArrowDown(field),
-            InputEvent::Caret(caret) => Intent::Caret(field, *caret),
-            InputEvent::Format(button, selection) => Intent::Format(*button, selection.clone()),
-        };
-        self.intents.send(intent);
     }
 
     /// New screen published by the engine.
@@ -293,39 +271,6 @@ impl Render for Root {
             .text_color(theme.color.text)
             .text_size(theme.text.md)
             .children(screen(&view, &ctx, window, cx))
-    }
-}
-
-impl Root {
-    /// The root element and the keys it takes: Esc, the push-to-talk key
-    /// capture (F100), ← and → in the image viewer (F242).
-    fn keys(&self, view: &AppView, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        div()
-            .id("root")
-            .key_context("Root")
-            .track_focus(&self.focus)
-            .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
-            // From the window itself, Tab goes to the videos of the call view.
-            .when(view.mosaic().is_some() && !view.covered(), |root| {
-                root.on_action(|_: &FocusNext, window, _| window.focus_next())
-                    .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
-            })
-            // Push-to-talk key capture (F100): the root has the
-            // focus, it receives the keyboard.
-            .when(view.captures_input(), |root| {
-                root.on_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    root.intents.send(views::settings::key_press(event));
-                }))
-                .on_modifiers_changed(cx.listener(
-                    |root, event: &ModifiersChangedEvent, _, _| {
-                        root.intents.send(views::settings::held_modifiers(event));
-                    },
-                ))
-            })
-            .when(view.viewer_takes_keys(), |root| {
-                root.on_key_down(views::image_viewer::on_key(self.intents.clone()))
-            })
     }
 }
 

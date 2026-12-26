@@ -158,6 +158,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         },
         Intent::Webcam(_) | Intent::Launcher(_) => false,
         Intent::Playback(action) => action.is_report(),
+        Intent::PlaybackOrder(..) | Intent::StepSlider(..) => false,
         // Typing and forms.
         Intent::Edit(..) | Intent::Submit(_) | Intent::Cancel | Intent::DismissOutside => false,
         Intent::FocusNext(_) | Intent::FocusPrevious(_) | Intent::ArrowUp(_) => false,

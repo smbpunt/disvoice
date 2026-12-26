@@ -7,9 +7,11 @@ use disvoice_protocol::{ChannelId, SelfVoice, Status};
 use super::super::intent::CardTarget;
 use super::super::model::AppModel;
 use super::super::monogram::Monogram;
+use super::super::states::ServerStates;
 use super::voice::PriorityMark;
 use super::{
-    CallStatus, CallView, MemberView, MembersView, MosaicView, SpeakingView, WebcamsView, voice,
+    CallStatus, CallView, MemberView, MembersView, MosaicView, SpeakingView, WebcamsView, banner,
+    voice,
 };
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::ServerId;
@@ -55,10 +57,10 @@ pub(super) fn status(presence: Presence) -> CallStatus {
 }
 
 /// Call view of the voice room `channel` (F181), with the videos
-/// watched in it (F185, F461) and the webcams (F478).
+/// watched in it (F185, F461), the webcams (F478) and what it plays (F527).
 pub(super) fn view(
     model: &AppModel,
-    state: &ServerState,
+    (state, states): (&ServerState, &dyn ServerStates),
     (server, channel): (ServerId, ChannelId),
     (mosaic, webcams): (Option<MosaicView>, WebcamsView),
 ) -> CallView {
@@ -72,6 +74,8 @@ pub(super) fn view(
         participants,
         mosaic,
         webcams,
+        playing: banner::playing(state, channel, lang),
+        banner: banner::banner(model, states, (server, channel)),
     }
 }
 

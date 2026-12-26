@@ -11,7 +11,7 @@ use disvoice_protocol::{
 };
 
 use super::super::composer::FormatButton;
-use super::super::intent::CardTarget;
+use super::super::intent::{CardTarget, Intent};
 use super::super::model::replies::notifies_me;
 use super::super::model::{AppModel, Place, Slot, candidates};
 use super::super::monogram::Monogram;
@@ -20,9 +20,9 @@ use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
     ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, MessageView,
-    ToolbarButtonView, field_view, marks, mentions, reactions, replies,
+    SuggestionView, ToolbarButtonView, field_view, marks, mentions, reactions, replies,
 };
-use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang};
+use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang, PlaybackText};
 use crate::servers::ServerId;
 use crate::state::shown::{Shown, written};
 use crate::state::{PlaceInfo, ServerState, WindowPlace};
@@ -57,7 +57,7 @@ pub(super) fn view(
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
         pins_open: model.side.shown.pins().is_some(),
-        composer: composer_view(model, slot, placeholder, state, place),
+        composer: composer_view(model, slot, placeholder, state, place, voice),
         closed: super::direct::entry_closed(slot, state, channel_id, model.lang()),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
         viewer: super::image_viewer::viewer(model, state, (slot.id, channel_id)),
@@ -203,6 +203,7 @@ fn composer_view(
     placeholder: String,
     state: &ServerState,
     (_, channel_id, formatting): Place,
+    voice: Option<(ServerId, ChannelId)>,
 ) -> ComposerView {
     let composer = &model.composer;
     let chars = composer.chars();
@@ -230,7 +231,8 @@ fn composer_view(
         reply: replies::band(model, state),
         error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
-        suggestions: reactions::suggestions(model, formatting)
+        suggestions: commands(model, state, (slot.id, channel_id), voice)
+            .or_else(|| reactions::suggestions(model, formatting))
             .unwrap_or_else(|| mentions::suggestions(composer.proposed(&candidates))),
         toolbar: toolbar(model, slot, formatting),
         emoji: reactions::emoji_button(model, slot),
@@ -241,6 +243,28 @@ fn composer_view(
             (slot.id, channel_id),
         ),
     }
+}
+
+/// The commands offered after `!` (F529), each explained; nothing else once a
+/// command is written (F514). `None`: the other lists have their turn.
+fn commands(
+    model: &AppModel,
+    state: &ServerState,
+    place: (ServerId, ChannelId),
+    voice: Option<(ServerId, ChannelId)>,
+) -> Option<Vec<SuggestionView>> {
+    let offered = model.offered_commands(place, state, voice);
+    let Some(list) = model.composer.commands_proposed(&offered) else {
+        return model.writes_command(place).then(Vec::new);
+    };
+    let rows = list.words.iter().enumerate();
+    let rows = rows.map(|(index, word)| SuggestionView {
+        label: word.written().to_owned(),
+        help: Some(PlaybackText::Help(*word).text(model.lang())),
+        selected: index == list.selected,
+        intent: Intent::PickSuggestion(index),
+    });
+    Some(rows.collect())
 }
 
 /// Toolbar of the composer (F195): absent in a channel

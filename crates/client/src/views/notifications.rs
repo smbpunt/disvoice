@@ -10,7 +10,7 @@
 
 use disvoice_client_core::app::{CheckboxView, LevelMenuView, LevelOption, NotificationsView};
 use gpui::{
-    Div, InteractiveElement as _, ParentElement as _, SharedString,
+    Div, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
 };
 
@@ -121,10 +121,9 @@ fn levels(title: &str, id: &str, options: &[LevelOption], ctx: &Ctx) -> Div {
 
 /// « Notifications » menu of the server or of a place, over the channel
 /// list (F342): its title, then the three levels, the one that applies
-/// ticked.
+/// ticked; for a voice channel, the entry of its queue (F528).
 pub(crate) fn level_menu(menu: &LevelMenuView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let hover = t.color.hover;
     raised(t)
         .absolute()
         .top(t.size.header)
@@ -137,26 +136,33 @@ pub(crate) fn level_menu(menu: &LevelMenuView, ctx: &Ctx) -> Div {
         .child(section_label(&menu.title, t).px(t.space.lg).py(t.space.sm))
         .children(menu.options.iter().enumerate().map(|(index, option)| {
             let mark = if option.selected { "\u{2713}" } else { "" };
-            div()
-                .id(SharedString::from(format!("level-menu-{index}")))
-                .flex()
-                .items_center()
-                .gap(t.space.md)
-                .px(t.space.lg)
-                .py(t.space.sm)
-                .rounded(t.radius.md)
-                .text_size(t.text.md)
-                .cursor_pointer()
-                .text_color(t.color.text)
-                .hover(move |style| style.bg(hover))
-                .child(
-                    div()
-                        .flex_1()
-                        .child(SharedString::from(option.label.clone())),
-                )
+            entry(format!("level-menu-{index}"), &option.label, ctx)
                 .child(div().text_color(t.color.accent_text).child(mark))
                 .on_click(ctx.intents.on_click(option.intent.clone()))
         }))
+        .children(menu.queue.as_ref().map(|(label, intent)| {
+            entry("level-menu-queue".to_owned(), label, ctx)
+                .on_click(ctx.intents.on_click(intent.clone()))
+        }))
+}
+
+/// Entry of the menu, whose caller adds the click.
+fn entry(id: String, label: &str, ctx: &Ctx) -> Stateful<Div> {
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    div()
+        .id(SharedString::from(id))
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .rounded(t.radius.md)
+        .text_size(t.text.md)
+        .cursor_pointer()
+        .text_color(t.color.text)
+        .hover(move |style| style.bg(hover))
+        .child(div().flex_1().child(SharedString::from(label.to_owned())))
 }
 
 /// Crossed bell of a place set to « Rien » (F343).

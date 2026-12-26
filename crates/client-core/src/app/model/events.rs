@@ -100,6 +100,7 @@ impl AppModel {
         if self.selected() == Some(server) {
             commands.extend(self.refresh_current(states));
         }
+        commands.extend(self.queue_after_cut(server, states));
         commands
     }
 

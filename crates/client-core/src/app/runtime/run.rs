@@ -118,10 +118,12 @@ impl Engine {
     /// Waits for the next thing to handle; `None` once the interface is
     /// gone.
     async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
-        // `settle` then takes the alert off, or asks for the image.
+        // `settle` then takes the alert off, or asks for the image; the banner
+        // of what plays has only to be drawn again.
         let due = [
             self.model.unheard_changes_in(),
             self.model.theme_image_due_in(),
+            self.model.banner_moves_in(&self.manager),
         ];
         let due = due.into_iter().flatten().min();
         let resized = self.model.videos_settle_in();

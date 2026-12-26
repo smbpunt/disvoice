@@ -96,7 +96,9 @@ pub(super) fn shown(harness: &Harness, id: u64) -> MessageView {
 pub(super) fn list(harness: &Harness) -> PinsView {
     match harness.server_view().side {
         SideView::Pins(pins) => pins,
-        SideView::Members | SideView::Search(_) => panic!("pinned list expected"),
+        SideView::Members | SideView::Search(_) | SideView::Queue(_) => {
+            panic!("pinned list expected")
+        }
     }
 }
 

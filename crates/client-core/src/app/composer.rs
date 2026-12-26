@@ -2,8 +2,10 @@
 //! characters (F30), editing one of one's messages (F33), list of
 //! nicknames offered after `@` (F113), formatting buttons (F195,
 //! F196), inserted emoji and `:name:` completion (F203, F204), message the
-//! draft replies to (F211).
+//! draft replies to (F211), commands for the music and videos (F514).
 
+pub(crate) mod command;
+mod commands;
 mod emoji;
 mod format;
 mod mention;
@@ -14,7 +16,7 @@ use std::ops::Range;
 use disvoice_protocol::{MAX_MESSAGE_CHARS, MessageBody, MessageId};
 
 use super::field_text::{FieldText, Revisions};
-use crate::i18n::{ChatText, Lang};
+use crate::i18n::{ChatText, Lang, Translated};
 pub use format::FormatButton;
 use mention::Suggestions;
 pub(crate) use reply::{ReplyTarget, SentReply};
@@ -65,7 +67,7 @@ pub(crate) struct Composer {
     editing: Option<MessageId>,
     /// Draft set aside during an edit, given back afterwards.
     saved: String,
-    error: Option<ChatText>,
+    error: Option<Translated>,
     suggestions: Suggestions,
     /// Cursor position in the draft, in bytes, reported by
     /// the interface or set by a completion; `None`: at the end of the text.
@@ -91,7 +93,8 @@ impl Composer {
 
     /// Validation error to display, in the interface language.
     pub(crate) fn error_in(&self, lang: Lang) -> Option<String> {
-        self.error.as_ref().map(|error| error.text(lang))
+        let error = self.error.as_ref()?;
+        Some(error.text(lang).to_owned())
     }
 
     /// The same error, in French, as the module's tests
@@ -357,9 +360,7 @@ impl Composer {
 
     /// Gives back to the draft the text of a failed send, if it stayed empty.
     pub(crate) fn restore(&mut self, body: &MessageBody, revisions: &mut Revisions) {
-        if self.editing.is_none() && self.draft.text().is_empty() {
-            self.rewrite(body.as_str(), revisions);
-        }
+        self.give_back_text(body.as_str(), revisions);
     }
 }
 
@@ -372,12 +373,13 @@ pub(crate) fn before(given_back: &str, typed: &str) -> String {
     }
 }
 
-fn invalid_reason(text: &str) -> ChatText {
-    if text.chars().count() > MAX_MESSAGE_CHARS {
+fn invalid_reason(text: &str) -> Translated {
+    let reason = if text.chars().count() > MAX_MESSAGE_CHARS {
         ChatText::TooLong
     } else {
         ChatText::ControlChar
-    }
+    };
+    Translated::new(|lang| reason.text(lang))
 }
 
 #[cfg(test)]

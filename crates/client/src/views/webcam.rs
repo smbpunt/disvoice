@@ -18,7 +18,7 @@ use gpui::{
 
 use super::controls::{chip, square_button};
 use super::widgets::{AvatarSize, Face, avatar, captioned, one_line, speaking_frame};
-use super::{Ctx, call};
+use super::{Ctx, call, playback};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -29,6 +29,8 @@ pub(crate) fn gallery(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let people = call.participants.iter();
     let people = people.map(|one| call::person(one, &call.webcams, ctx));
+    let playing = call.playing.as_ref();
+    let people = people.chain(playing.map(|playing| playback::tile(playing, true, ctx)));
     let people: Vec<Stateful<Div>> = people.collect();
     let noted = call.webcams.seats.iter();
     let noted = noted.map(|seat| &seat.face).any(|face| match face {

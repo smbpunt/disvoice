@@ -65,6 +65,9 @@ pub(crate) enum Purpose {
     PrioritySpeaker,
     /// What my player tells the server (F534): refused, it goes back to what all see.
     Playback,
+    /// What I ask of a playback, for everyone (F523, F524): a refusal is
+    /// said; the number is that of the command written in the chat, if any.
+    PlaybackOrder(Option<u64>),
     /// Admin action, named in the explanation of a refusal.
     Admin(AdminAction),
     /// First-start admin token (F42).
@@ -156,6 +159,7 @@ impl Purpose {
                 | Self::PreviewSettings(_)
                 | Self::VideoLimits
                 | Self::ServerTheme(_)
+                | Self::PlaybackOrder(_)
         )
     }
 
@@ -197,6 +201,9 @@ pub(crate) enum Asked {
     Blocked(u64),
     /// Theme of the server (F509), by its ticket.
     ServerTheme(u64),
+    /// A launch (F514), by the number of its command: `playback_queued` or
+    /// `playback_failed`, long after the `ack`.
+    Launch(u64),
 }
 
 /// Effect on the launch at session start (F355).

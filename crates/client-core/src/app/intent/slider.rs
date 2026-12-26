@@ -1,6 +1,8 @@
 //! Sliders, and the place clicked on their bar.
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::{ChannelId, UserId};
+
+use crate::servers::ServerId;
 
 /// Slider setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,8 +20,20 @@ pub enum Slider {
     VoiceVolume,
     /// My own volume of the music and videos of the voice channels (F526).
     PlaybackVolume,
+    /// One that holds for everyone.
+    Shared(SharedSlider),
     /// Volume of the watched share of this person (F123, F463).
     ShareVolume(UserId),
+}
+
+/// Slider of the playback of a voice channel that holds for everyone: nothing
+/// is applied nor saved here, the value is sent once released (F528).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SharedSlider {
+    /// Common volume (F526).
+    Volume(ServerId, ChannelId),
+    /// Position in what plays (F523).
+    Position(ServerId, ChannelId),
 }
 
 /// Point of a slider bar where one clicks or drags: offset

@@ -53,7 +53,7 @@ fn hides(name: &str, why: PlayerHidden, hide: impl Fn(&mut Rig), back: impl Fn(&
     assert!((90.0..92.0).contains(&there), "{name}: {there}");
 }
 
-fn window(rig: &mut Rig, seen: WindowSeen) {
+pub(super) fn window(rig: &mut Rig, seen: WindowSeen) {
     let look = WindowLook {
         seen,
         fullscreen: false,

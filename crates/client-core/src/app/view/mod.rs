@@ -10,6 +10,7 @@ mod admin_types;
 mod appearance;
 mod attachments;
 mod backdrop;
+mod banner;
 mod bubble;
 mod call;
 mod call_types;
@@ -94,6 +95,11 @@ pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFol
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
 /// Backdrop of the window (F496 to F498, F502).
 pub use backdrop::BackdropView;
+/// What a voice channel plays (F527, F528).
+pub use banner::{
+    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
+    QueueItemView, QueueView, SharedSliderView, SpeedView,
+};
 /// Webcam over the share of the same person (F482).
 pub use bubble::BubbleView;
 pub use call_types::{CallView, MemberMenuView, MemberView, MembersView};

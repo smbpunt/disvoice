@@ -82,8 +82,13 @@ impl Panel {
                 | Intent::Webcam(_)
                 | Intent::Video(_)
                 | Intent::Playback(_)
+                | Intent::PlaybackOrder(..)
+                | Intent::StepSlider(..)
                 | Intent::Slide(
-                    Slider::ShareVolume(_) | Slider::VoiceVolume | Slider::PlaybackVolume,
+                    Slider::ShareVolume(_)
+                        | Slider::VoiceVolume
+                        | Slider::PlaybackVolume
+                        | Slider::Shared(_),
                     _
                 )
         ) || intent.reports_drawing()

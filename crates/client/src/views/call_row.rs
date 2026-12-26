@@ -9,7 +9,7 @@ use gpui::{
 };
 
 use super::widgets::{AvatarSize, Face, avatar, caption, speaking_ring};
-use super::{Ctx, participants, webcam};
+use super::{Ctx, participants, playback, webcam};
 use crate::tooltip::Tooltip;
 
 /// The participants, small, scrolled when they do not all fit.
@@ -28,6 +28,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> impl IntoElement {
             let people = call.participants.iter();
             people.map(|one| small(one, call.webcams.seat(one.user), ctx))
         })
+        .children(call.playing.as_ref().map(|one| playback::small(one, ctx)))
 }
 
 /// A small participant: webcam or avatar, ringed with the accent when speaking (F25),
