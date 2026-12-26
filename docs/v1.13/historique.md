@@ -114,3 +114,11 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : après un remplacement, l'image arrive avec l'attente étalée de T199 ; menu fermé puis rouvert entre-temps, l'aperçu est sans image. Avec « Ignorer les thèmes des serveurs », l'aperçu d'un thème déjà en copie n'a pas son image.
   - **Au passage** : course corrigée dans `an_invisible_reading_goes_out_at_a_visible_connection`, serveur inchangé.
   - **Revue** : `code-review medium`, sept remarques, cinq corrigées.
+
+### Étape 114
+
+- [x] **T201** — Recette V1.13 et version `0.13.0-beta.2` (dev senior).
+  - **Fait le 26/12/2026** : [recette.md](recette.md), F490 à F513 rapprochées de leurs tests ou de leur essai, F493 et F511 phrase par phrase ; aucune exigence non tenue, aucun test exigé manquant ; 52 essais rangés ; version, README, image Docker construite et démarrée (24,8 Mo arm64).
+  - **Au passage** : course corrigée dans l'outil de test de charge (`loadtest/client.rs`), serveur inchangé.
+  - **Passage complet** : 5 350 réussis, 4 bancs ignorés, 1 échec sous charge : `the_server_answers_during_a_decode` (V1.9), dont le décodage dépasse le délai d'attente du test quand la machine compile à côté ; réussi seul au calme.
+  - **Revue** : `code-review medium`, quatre remarques, une corrigée. Quatorze mutations attrapées.
