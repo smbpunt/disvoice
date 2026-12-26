@@ -57,3 +57,9 @@ Dans le vrai client, une fois T213 faite.
 ## Confidentialité (T216)
 
 - **T216.1** — Une fois T213 faite, comparer `CONFIDENTIALITE.md` à l'écran (fenêtre d'accord, retrait dans les réglages, lien vers la page) : chaque phrase est vraie.
+
+## Programme de musique (T219)
+
+- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage.
+- **T219.2** — Après T220 : une recherche, une vidéo, une playlist et une vidéo privée. Résultats ou raison juste, et ni titre cherché ni lien dans le journal.
+- **T219.3** — La même chose avec Deno, puis QuickJS : pas d'arrêt pour mémoire.

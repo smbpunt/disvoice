@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T216, confidentialité, outils et documentation (étape 122).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T214, messages, aperçu et réglages (`v1.14/t214`) ; T219, programme de musique, connexion et recherche (`v1.14/t219`). La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; en attendant, la seconde avance : T220, T221, T223.
+- **En cours** : T214, messages, aperçu et réglages (`v1.14/t214`) ; T220, session du programme et recherche au serveur (`v1.14/t220`). La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; en attendant, la seconde avance : T221, T223, T225.
 
 ### Avant la V1.14
 
@@ -284,9 +284,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Seconde livraison : la musique**
 
 - [ ] **T218** — Prototype : musique dans le relais (après T203). Tableau ci-dessus.
-- [ ] **T219** — Programme de musique : connexion, recherche (sensible, après T203 et T204).
-  - `crates/music` : clé créée au premier lancement, connexion et reconnexion, `Extractor`, arguments fixes, processus bornés et arrêtés de force avec leurs enfants, inactivité après un remplacement, recherche, informations, playlists.
-  - Exigences : F545, F547 (programme). Tests avec un faux `yt-dlp` : arguments reçus, lenteur, blocage, sortie énorme, texte de recherche hostile ; serveur coupé.
 - [ ] **T220** — Serveur : session du programme, recherche (sensible, après T209, T211 et T219).
   - `/music`, preuve de la clé, un seul programme, état, recherche, playlists, refus au lancement, durée connue.
   - Exigences : F517, F519 (playlists), F520, F545 à F547. Tests avec un faux programme : mauvaise clé et version différente refusées avec leur raison sans bloquer l'adresse, clé retirée à chaud, remplacement, onzième recherche de la minute, réponse non demandée ou hors bornes, absent des listes et du nombre de places, rien d'une conversation envoyé.
