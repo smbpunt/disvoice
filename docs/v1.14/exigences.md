@@ -71,6 +71,7 @@ La version sort en deux livraisons : les vidéos par lien (F514 à F543 et F554,
 - **F542** — Un admin peut couper la fonction pour tout le serveur ; tout s'arrête alors, `!` ne propose plus rien, et une commande répond « Fonctionnalité non disponible sur ce serveur », sans être publiée. Ce réglage et le droit de F541 se font dans le client et dans le fichier de configuration, à chaud, avec les effets décrits dans le plan.
 - **F543** — Le titre de la lecture est vu de ceux qui voient le canal vocal ; la file et le volume, de ceux qui y sont et des admins. Le canal texte d'origine ne leur est pas donné.
 - **F554** — Lancer une vidéo dans un canal où rien ne joue y donne un son, « Vidéo lancée », aux autres participants, avec les réglages des autres sons. Les vidéos suivantes de la file n'en donnent pas, la musique non plus.
+- **F555** — Quand l'application ou la fenêtre partagée se ferme, le partage s'arrête en deux secondes au plus, pour le partageur comme pour les spectateurs. Le partageur en lit la raison ; lui et les personnes du canal entendent un son. Une fenêtre réduite, ou d'une autre taille, n'arrête rien. *Test* : règle pure sur l'état de la fenêtre, et fenêtre fermée sous Windows en CI. (Ajoutée le 26/12/2026, T228.)
 
 ### Musique (§ 1, 3 et 6)
 
