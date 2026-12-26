@@ -13,6 +13,7 @@ use super::super::audio_prefs::Disclosure;
 use super::super::command::Command;
 use super::super::intent::{LogLevelFilter, SettingsTab, Slider, TrackPoint};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
+use super::super::playback::ListenVolume;
 use super::super::sliders;
 use super::super::states::ServerStates;
 use super::super::voice_volume::VoiceVolume;
@@ -182,6 +183,7 @@ impl AppModel {
                 let watched = self.share.watched.get(VideoId::share(sharer))?;
                 Some(f32::from(watched.volume.percent()))
             }
+            Slider::PlaybackVolume => Some(f32::from(self.prefs.playback_volume.percent())),
             Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::UserVolume(user) => {
                 let Some(Panel::MemberCard(card)) = &self.panel else {
@@ -266,6 +268,11 @@ impl AppModel {
                     watched.volume = volume;
                     // Where the next share watched starts (F463).
                     self.prefs.audio.share_volume = volume;
+                }
+            }
+            Slider::PlaybackVolume => {
+                if let Ok(volume) = ListenVolume::from_percent(percent(value)) {
+                    self.prefs.playback_volume = volume;
                 }
             }
             Slider::VoiceVolume => {

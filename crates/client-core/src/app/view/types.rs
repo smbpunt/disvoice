@@ -75,6 +75,8 @@ pub struct AppView {
     pub launcher: Option<super::LauncherView>,
     /// One's own webcam, for the launcher and for the channel.
     pub webcam: super::WebcamView,
+    /// Player of the YouTube videos; `None`, not watched here (F530).
+    pub player: Option<super::PlayerStatus>,
     /// Displayed language (F186): the interface views ask the `i18n`
     /// module for their texts in this language.
     pub lang: Lang,

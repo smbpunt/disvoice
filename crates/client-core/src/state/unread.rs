@@ -1,12 +1,18 @@
 //! Counters of unread messages, mentions and replies of the known state (F35,
 //! F115, F152, F215), read from each channel's chat.
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, MessageId};
 
 use super::ServerState;
 use super::chat::ChannelChat;
 
 impl ServerState {
+    /// Notes locally the reading up to `message_id` (to also send to the
+    /// server through `Connection::mark_read`).
+    pub fn mark_read(&mut self, channel_id: ChannelId, message_id: MessageId) {
+        self.chat_mut(channel_id).mark_read(message_id);
+    }
+
     /// Unread messages of a channel (F35).
     pub fn unread(&self, channel_id: ChannelId) -> u64 {
         self.chats.get(&channel_id).map_or(0, ChannelChat::unread)

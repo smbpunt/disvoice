@@ -2,7 +2,8 @@
 //! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
 //! (F301), "Hide link previews" (F396), "Fixed backdrop" (F498), "Ignore server themes" (F510), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
-//! "Start minimized" (F350, F355), settings of the launcher (F454), storage
+//! "Start minimized" (F350, F355), settings of the launcher (F454), agreement to
+//! contact YouTube (F531), storage
 //! alert banners closed by server, and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
@@ -185,6 +186,18 @@ impl ServerThemes {
     }
 }
 
+/// Agreement to contact YouTube (F531), asked once per computer before the
+/// first video: until then, nothing of YouTube is loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum YoutubeAgreement {
+    /// Not asked yet, declined or taken back. Default.
+    #[default]
+    NotGiven,
+    /// Given.
+    Given,
+}
+
 /// "The close button minimizes to the notification area" (F350), checked
 /// by default: closing the window hides it, the client stays connected.
 /// Unchecked, closing the window quits.
@@ -290,6 +303,9 @@ pub(crate) struct InterfacePrefs {
     /// absent: unchecked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) start_minimized: StartMinimized,
+    /// YouTube may be contacted (F531); unreadable or absent: no.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) youtube: YoutubeAgreement,
     /// Settings of the launcher (F454); unreadable or absent: 1080p at 30
     /// images per second with sound, webcam in 720p.
     #[serde(deserialize_with = "lenient")]

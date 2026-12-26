@@ -142,6 +142,8 @@ impl Engine {
             Command::FetchGif(order) => self.fetch_gif(*order),
             Command::CancelGifFetch { server, gif, part } => self.cancel_gif(server, gif, part),
             Command::Photo(change) => self.photo_order(change),
+            // Nobody shows videos any more: the interface is closing.
+            Command::Player(command) => drop(self.player.send(command)),
             Command::Desktop(command) => self.desktop_command(command),
             Command::PrepareTheme { ticket, path } => self.preparations.start_theme(ticket, path),
             Command::SaveTheme(theme) => return self.save_theme(theme).await,

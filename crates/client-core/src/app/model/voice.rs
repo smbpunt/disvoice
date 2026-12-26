@@ -162,7 +162,8 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         self.voice_links.insert(server, status.clone());
-        match status {
+        let fresh = self.playback_link_changed(server, status, states);
+        let mut commands = match status {
             VoiceStatus::Refused(_, code) => {
                 let zone = self.zone;
                 self.notice = Some(Translated::new(|lang| {
@@ -179,7 +180,9 @@ impl AppModel {
             | VoiceStatus::Interrupted(_)
             | VoiceStatus::Unreachable(_)
             | VoiceStatus::Left => Vec::new(),
-        }
+        };
+        commands.extend(fresh);
+        commands
     }
 
     /// Voice activation detects a start or an end of speech (F25).

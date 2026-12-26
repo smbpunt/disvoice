@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, MessageId};
 
 use super::super::command::Command;
 use super::super::intent::{
-    FilesIntent, Intent, MessageMenuIntent, NotifyIntent, PictureIntent, ReactIntent,
+    FilesIntent, Intent, MessageMenuIntent, NotifyIntent, PictureIntent, ReactIntent, VideoIntent,
 };
 use super::super::states::ServerStates;
 use super::{AppModel, share_viewer};
@@ -102,6 +102,31 @@ fn shows(
         .is_some_and(|state| state.loaded_message(channel, id).is_some())
 }
 
+impl AppModel {
+    /// Any other action closes the server menu (F65), the
+    /// "Notifications" menu (F342; a level chosen in it closes it
+    /// itself, once it has read its server), the menu of a participant
+    /// (F380) and the library's;
+    /// the share window or the bubble that moves, what the system says and the reports
+    /// of what the screen drew are not one.
+    pub(super) fn close_menus_for(&mut self, intent: &Intent) {
+        let keeps = matches!(
+            intent,
+            Intent::ToggleServerMenu
+                | Intent::PlaceViewerWindow(..)
+                | Intent::Video(VideoIntent::MoveBubble(..))
+                | Intent::SystemAppearance(_)
+                | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::SetLevel(..))
+        );
+        if !keeps && !intent.reports_drawing() {
+            self.server_menu = None;
+            self.notifications.menu = None;
+            self.direct.participant_menu = None;
+            self.shelf.close_menu_unless(intent);
+        }
+    }
+}
+
 /// Actions that leave an open menu as it is: what is not a gesture of the
 /// user (system, thread position, other windows, the pointer over a
 /// reaction or a picture), and the opening of a menu, which replaces it. Every variant
@@ -132,6 +157,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
             | ReactIntent::Clear(..) => false,
         },
         Intent::Webcam(_) | Intent::Launcher(_) => false,
+        Intent::Playback(action) => action.is_report(),
         // Typing and forms.
         Intent::Edit(..) | Intent::Submit(_) | Intent::Cancel | Intent::DismissOutside => false,
         Intent::FocusNext(_) | Intent::FocusPrevious(_) | Intent::ArrowUp(_) => false,

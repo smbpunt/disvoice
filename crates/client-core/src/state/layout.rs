@@ -1,6 +1,8 @@
 //! Changes of what the session sees: whole view refreshed, or layout
 //! changed; files settings of the server and its channels.
 
+use std::time::Instant;
+
 use disvoice_protocol::{
     CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, GifLibraryState, ServerSnapshot,
     StorageAlert,
@@ -12,7 +14,7 @@ impl ServerState {
     /// What the session sees has changed: the state is replaced, unread messages and
     /// presences included. The role is the one the user list
     /// gives for oneself.
-    pub(super) fn view_refreshed(&mut self, server: &ServerSnapshot) {
+    pub(super) fn view_refreshed(&mut self, server: &ServerSnapshot, now: Instant) {
         let role = server
             .users
             .iter()
@@ -23,12 +25,14 @@ impl ServerState {
         let controls = std::mem::take(&mut self.controls);
         let wanted = std::mem::take(&mut self.wanted);
         let lowered = std::mem::take(&mut self.lowered);
+        let playbacks = std::mem::take(&mut self.playbacks);
         let voice = self.voice.clone();
-        *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server);
+        *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server, now);
         self.renamed = renamed;
         // Not in the snapshot, and not sent again.
         self.wanted = wanted;
         self.lowered = lowered;
+        self.playbacks.keep_queues(playbacks);
         self.voice.keep_priority(&voice);
         // My conversations are not in the layout: they stay, their unread
         // those of the snapshot.
@@ -37,6 +41,8 @@ impl ServerState {
         // are the server's.
         self.keep_controls(controls);
         self.follow_renamed_users();
+        self.forget_playbacks_of_gone_channels();
+        self.follow_queues_told(self.me);
     }
 
     pub(super) fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {
@@ -51,6 +57,7 @@ impl ServerState {
         // with them.
         self.voice.layout_changed(channels);
         self.forget_videos_of_gone_channels();
+        self.forget_playbacks_of_gone_channels();
     }
 
     /// Limits of the files on this server (F234, F259).

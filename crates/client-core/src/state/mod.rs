@@ -38,6 +38,11 @@ mod pins;
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
 mod places;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod playback;
 mod priority;
 mod profile;
 mod reactions;
@@ -53,12 +58,13 @@ mod voice;
 mod window;
 
 use std::collections::HashMap;
+use std::time::Instant;
 
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
-    GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
-    PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
-    ServerName, ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
+    GifLibraryState, LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation,
+    ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -74,6 +80,7 @@ use nicknames::Renamed;
 use peers::{Counted, Peers};
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
+use playback::Playbacks;
 use voice::VoicePresence;
 #[cfg(feature = "share")]
 pub(crate) use {
@@ -129,6 +136,8 @@ pub struct ServerState {
     theme: Option<ThemeId>,
     /// Messages in my direct message with each member (F373).
     peers: Peers,
+    /// Music and videos of the voice channels (F514 to F543).
+    playbacks: Playbacks,
     /// Settings of the link previews, once the server told them (F398).
     link_preview_settings: Option<LinkPreviewSettings>,
 }
@@ -136,8 +145,13 @@ pub struct ServerState {
 impl ServerState {
     /// Initial state, taken from the server's welcome.
     pub fn from_welcome(welcome: &Welcome) -> Self {
+        Self::from_welcome_at(welcome, Instant::now())
+    }
+
+    /// Same, for a welcome that arrived at `now`.
+    pub(crate) fn from_welcome_at(welcome: &Welcome, now: Instant) -> Self {
         let me = (welcome.user_id, welcome.nickname.clone());
-        let mut state = Self::from_snapshot(me, welcome.role, &welcome.server);
+        let mut state = Self::from_snapshot(me, welcome.role, &welcome.server, now);
         state.controls = DirectControls::new(
             welcome.blocked.as_slice(),
             welcome.direct_policy,
@@ -150,6 +164,7 @@ impl ServerState {
         (me, nickname): (UserId, Nickname),
         role: Role,
         server: &ServerSnapshot,
+        now: Instant,
     ) -> Self {
         let (chats, conversations) = places::announced_chats(server);
         Self {
@@ -182,12 +197,18 @@ impl ServerState {
             photo: server.photo.clone(),
             theme: server.theme,
             peers: Peers::new(&server.direct_peers),
+            playbacks: Playbacks::announced(&server.playbacks, now),
             link_preview_settings: None,
         }
     }
 
     /// Updates the state with a server message.
     pub fn apply(&mut self, message: &ServerMessage) {
+        self.apply_at(message, Instant::now());
+    }
+
+    /// Same, for a message that arrived at `now`.
+    pub(crate) fn apply_at(&mut self, message: &ServerMessage, now: Instant) {
         match message {
             ServerMessage::UserConnected { user } => self.user_connected(user),
             ServerMessage::UserDisconnected { user_id } => self.user_left(*user_id),
@@ -195,7 +216,7 @@ impl ServerState {
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
             ServerMessage::DefaultBitrateChanged { bitrate } => self.default_bitrate = *bitrate,
-            ServerMessage::ViewRefreshed { server } => self.view_refreshed(server),
+            ServerMessage::ViewRefreshed { server } => self.view_refreshed(server, now),
             ServerMessage::LayoutChanged {
                 categories,
                 channels,
@@ -231,8 +252,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
-            // Protocol 14 (music and videos): not followed yet (T206).
-            ServerMessage::Playback(_) => {}
+            // Protocol 14 (music and videos): `playback.rs`.
+            ServerMessage::Playback(event) => self.playback_event(event, now),
             // Protocol 13 (theme of the server): `theme.rs`.
             ServerMessage::Theme(event) => self.theme_event(event),
             // Protocol 12 (several videos): `video.rs`.
@@ -254,9 +275,11 @@ impl ServerState {
                 server_mute,
                 self_voice,
                 ..
-            } => self
-                .voice
-                .joined(*user_id, *channel_id, *server_mute, *self_voice),
+            } => {
+                self.voice
+                    .joined(*user_id, *channel_id, *server_mute, *self_voice);
+                self.follow_queues_told(*user_id);
+            }
             ServerMessage::SelfVoiceChanged { user_id, state, .. } => {
                 self.voice.self_voice_changed(*user_id, *state);
             }
@@ -270,7 +293,10 @@ impl ServerState {
             // Signal to the voice transport: the presence follows through
             // `voice_left` and `voice_joined`.
             ServerMessage::VoiceMoved { .. } => {}
-            ServerMessage::VoiceLeft { user_id, .. } => self.voice.left(*user_id),
+            ServerMessage::VoiceLeft { user_id, .. } => {
+                self.voice.left(*user_id);
+                self.follow_queues_told(*user_id);
+            }
             ServerMessage::SpeakingChanged { user_id, state, .. } => {
                 self.voice.speaking_changed(*user_id, *state);
             }
@@ -316,12 +342,6 @@ impl ServerState {
         self.chat_mut(channel_id).add_page(messages, page.older);
     }
 
-    /// Notes locally the reading up to `message_id` (to also send to the
-    /// server through `Connection::mark_read`).
-    pub fn mark_read(&mut self, channel_id: ChannelId, message_id: MessageId) {
-        self.chat_mut(channel_id).mark_read(message_id);
-    }
-
     /// Identifier of the connected user.
     pub fn user_id(&self) -> UserId {
         self.me
@@ -356,12 +376,6 @@ impl ServerState {
         self.chats.entry(channel_id).or_default()
     }
 
-    fn user_left(&mut self, user_id: UserId) {
-        self.users.retain(|known| known.user_id != user_id);
-        self.voice.left(user_id);
-        self.videos_of_left(user_id);
-    }
-
     fn message_created(&mut self, message: &ChatMessage) {
         let me = self.me;
         let mut message = message.clone();
@@ -376,15 +390,6 @@ impl ServerState {
             chat.created(message, me);
         } else {
             chat.shown_only(message);
-        }
-    }
-
-    fn role_changed(&mut self, user_id: UserId, role: Role) {
-        if user_id == self.me {
-            self.role = role;
-        }
-        if let Some(user) = self.users.iter_mut().find(|user| user.user_id == user_id) {
-            user.role = role;
         }
     }
 }

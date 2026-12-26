@@ -250,6 +250,7 @@ impl AppModel {
             quiet @ (Purpose::Share(_)
             | Purpose::Speaking
             | Purpose::PrioritySpeaker
+            | Purpose::Playback
             | Purpose::Typing) => {
                 tracing::debug!("request not acknowledged ({quiet:?}): {error}");
                 return;
