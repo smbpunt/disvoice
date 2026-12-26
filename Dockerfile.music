@@ -1,0 +1,49 @@
+# Image of the music program (disvoice-music, F545), optional and separate from
+# the server image (F553). docs/MUSIQUE.md says what installing it implies.
+#
+#   docker build -f Dockerfile.music -t disvoice-music .
+#   docker compose --profile music up -d
+#
+# `yt-dlp` is NOT in the image: the program downloads it into /data at its
+# first start, checks its signature and keeps it up to date (F550). So /data
+# must allow execution (no `noexec`) and DISVOICE_MUSIC_YT_DLP stays unset.
+#
+# Run it as docker-compose.yml does: read-only system, no capability, bounded
+# memory, and above all `pids_limit`: nothing else bounds the processes that
+# `yt-dlp` starts.
+
+# --- Build -------------------------------------------------------------
+FROM rust:1.100-alpine AS build
+# C compiler and musl headers: ring.
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+# On Alpine, the target is musl: the program then picks the archive of
+# `yt-dlp` made for musl, the only one that runs in this image.
+ENV CARGO_PROFILE_RELEASE_STRIP=true \
+    CARGO_PROFILE_RELEASE_LTO=true \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p disvoice-music \
+    && cp target/release/disvoice-music /disvoice-music
+# Empty data folder, owned by the program's non-root user.
+RUN mkdir /data && chown 10001:10001 /data
+
+# --- Final image ------------------------------------------------------------
+# Alpine, not an empty image: `yt-dlp` needs the C library of the system.
+FROM alpine:3.25
+LABEL org.opencontainers.image.title="Disvoice music program" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/smbpunt/disvoice"
+COPY --from=build /disvoice-music /usr/local/bin/disvoice-music
+COPY --from=build --chown=10001:10001 /data /data
+USER 10001:10001
+ENV DISVOICE_MUSIC_DATA_DIR=/data
+VOLUME ["/data"]
+# No port: the program only makes outgoing connections (Disvoice server,
+# YouTube, GitHub for `yt-dlp`).
+STOPSIGNAL SIGTERM
+# Process 1: it waits for the orphans of `yt-dlp` itself, no `init` needed.
+ENTRYPOINT ["/usr/local/bin/disvoice-music"]

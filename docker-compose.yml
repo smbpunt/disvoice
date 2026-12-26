@@ -61,6 +61,37 @@ services:
       # Bot configuration, read-only.
       - ./disvoice-bot.toml:/config/disvoice-bot.toml:ro
 
+  # Optional: music, search by title and playlists (docs/MUSIQUE.md, to read
+  # first: it goes against the terms of YouTube). Started only with the
+  # `music` profile:
+  #   docker compose --profile music up -d
+  #   docker compose logs music   # key to declare in the server file
+  music:
+    profiles: ["music"]
+    build:
+      context: .
+      dockerfile: Dockerfile.music
+    image: disvoice-music
+    restart: unless-stopped
+    environment:
+      DISVOICE_MUSIC_SERVER: disvoice:7443
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      # Key of the program, yt-dlp (500 MB) and the sounds (2 GB at most).
+      # Programs run from it: not on a disk mounted `noexec`.
+      - disvoice-music:/data
+    # Nothing else can be written, no privilege, no port.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Required: only this bounds the processes and threads that the nine
+    # yt-dlp at most can start.
+    pids_limit: 256
+    mem_limit: 768m
+
 volumes:
   disvoice-data:
   disvoice-bot:
+  disvoice-music:
