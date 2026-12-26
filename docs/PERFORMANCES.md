@@ -181,12 +181,13 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot A — serveur et publication
 
-- [ ] **S4 — Rétention** (S). Utile seulement si une durée de conservation est réglée.
+- [x] **S4 — Rétention** (S). Utile seulement si une durée de conservation est réglée.
   - **Où** : `crates/server/src/cleanup/plan.rs:127-145` ; `storage/sqlite/storage.rs:27-40`, `:100-108`.
   - **Constat** (mesuré, canal de 148 000 messages) : 48 ms par heure quand rien n'est à supprimer ; 1 406 transactions par heure si les fichiers expirent mais pas les messages.
   - **À faire** : `ORDER BY +m.id` pour passer par l'index des dates ; séparer messages expirés et messages dont seuls les fichiers expirent.
   - **Gain** (mesuré) : 48 ms à 17 µs ; 1 406 transactions à une seule.
   - **Attention** : la première purge d'un gros canal retrie à chaque page de 100. Tests : `cleanup/plan/tests.rs`, `storage_cleanup.rs`, `direct_retention.rs`.
+  - **Fait** : rien à supprimer : de 33 à 0,05 ms par passage ; si seuls les fichiers expirent, de 1 794 transactions à aucune quand il n'y a rien à faire (mesuré, canal de 179 000 messages). La première purge d'un gros canal garde sa durée, environ 12 s.
 - [ ] **T4 — Modèle de réduction de bruit en un seul exemplaire** (M).
   - **Où** : `Cargo.toml:39` (`default-model`), `crates/client-core/src/audio/denoise/deepfilter.rs:40`, `release.yml:281` (`lipo`).
   - **Constat** : 7,98 Mo par architecture, donc deux fois dans le binaire universel.
@@ -367,6 +368,7 @@ Le FEC d'Opus n'a jamais été activé. Avec 5 % de pertes à 64 kbit/s, il ram�
 - **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
 - **D1** — La limite vaut aussi pour un admin qui change le mot de passe ; le premier démarrage n'y passe pas. `argon2` est optimisé en profil de test.
 - **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
+- **S4** — `ORDER BY +m.id` trie à chaque page et ralentit la première purge : les messages sont lus par date, dans l'ordre de l'index existant. Une page regarde 5 000 messages au plus.
 - **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
 - **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
 - **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.
