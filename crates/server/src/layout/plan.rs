@@ -4,94 +4,17 @@
 //! sibling group.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelInfo, ChannelKind, ChannelName, ChannelType, FilePolicy, HistoryMode, Position,
-    Retention, SharePolicy,
+    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
+    ChannelName, ChannelType, Position,
 };
 
 use crate::server_info::Layout;
 
+mod edit;
 mod kind;
-use kind::{new_channel_kind, with_bitrate, with_share, with_webcam};
 
-/// Layout change requested by an admin.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum LayoutEdit {
-    /// New category in last position.
-    CreateCategory { name: CategoryName },
-    /// New category name.
-    RenameCategory {
-        category_id: CategoryId,
-        name: CategoryName,
-    },
-    /// New category position, bounded to the number of categories.
-    MoveCategory {
-        category_id: CategoryId,
-        position: Position,
-    },
-    /// Deletion of a category; its channels go outside any category.
-    DeleteCategory { category_id: CategoryId },
-    /// New channel in last position of its category.
-    CreateChannel {
-        category_id: Option<CategoryId>,
-        name: ChannelName,
-        channel_type: ChannelType,
-    },
-    /// New channel name.
-    RenameChannel {
-        channel_id: ChannelId,
-        name: ChannelName,
-    },
-    /// Move of a channel, possibly to another category.
-    MoveChannel {
-        channel_id: ChannelId,
-        category_id: Option<CategoryId>,
-        position: Position,
-    },
-    /// Deletion of a channel (and of its history).
-    DeleteChannel { channel_id: ChannelId },
-    /// New bitrate of a voice channel.
-    SetChannelBitrate {
-        channel_id: ChannelId,
-        bitrate: Bitrate,
-    },
-    /// New history of a channel (F53, F57).
-    SetChannelHistory {
-        channel_id: ChannelId,
-        history: HistoryMode,
-    },
-    /// New access of a channel (F73).
-    SetChannelAudience {
-        channel_id: ChannelId,
-        audience: ChannelAudience,
-    },
-    /// New sharing right of a voice channel (F119).
-    SetChannelShare {
-        channel_id: ChannelId,
-        share: SharePolicy,
-    },
-    /// New right to send a webcam in a voice channel (F469).
-    SetChannelWebcam {
-        channel_id: ChannelId,
-        webcam: SharePolicy,
-    },
-    /// New chat formatting of a channel (F199).
-    SetChannelFormatting {
-        channel_id: ChannelId,
-        formatting: ChannelFormatting,
-    },
-    /// Who sends files in a channel (F236).
-    SetChannelFiles {
-        channel_id: ChannelId,
-        files: FilePolicy,
-    },
-    /// How long a channel keeps its files and its messages (F258).
-    SetChannelRetention {
-        channel_id: ChannelId,
-        keep_files: Retention,
-        keep_messages: Retention,
-    },
-}
+pub(crate) use edit::LayoutEdit;
+use kind::{new_channel_kind, with_bitrate, with_playback, with_share, with_webcam};
 
 /// Refused change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -99,8 +22,8 @@ pub(crate) enum LayoutError {
     /// Unknown channel or category.
     #[error("channel or category not found")]
     NotFound,
-    /// Bitrate, or right to share or to send a webcam, requested for a text
-    /// channel.
+    /// Bitrate, or right to share, to send a webcam or to launch music or a
+    /// video, requested for a text channel.
     #[error("the channel is not a voice channel")]
     NotVoice,
 }
@@ -180,6 +103,10 @@ pub(crate) fn plan(
         LayoutEdit::SetChannelWebcam { channel_id, webcam } => {
             set_kind(layout, channel_id, |kind| with_webcam(kind, webcam))
         }
+        LayoutEdit::SetChannelPlayback {
+            channel_id,
+            playback,
+        } => set_kind(layout, channel_id, |kind| with_playback(kind, playback)),
         LayoutEdit::SetChannelFormatting {
             channel_id,
             formatting,

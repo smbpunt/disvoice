@@ -155,6 +155,7 @@ fn the_file_of_every_setting_leaves_none_out() {
         (word::PROFILE, word::PROFILE_KEYS),
         (word::DIRECT_MESSAGES, word::DIRECT_MESSAGES_KEYS),
         (word::LINK_PREVIEWS, word::LINK_PREVIEWS_KEYS),
+        (word::PLAYBACK, word::PLAYBACK_KEYS),
     ] {
         let table = |root: &Table| root.get(section).and_then(Item::as_table).cloned();
         let new = table(&new).unwrap_or(empty.clone());

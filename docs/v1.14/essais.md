@@ -19,3 +19,8 @@ Partie V1.14 de [ESSAIS.md](../ESSAIS.md).
   3. Suivre : `docker logs --tail 5 disvoice-essai-ytdlp`.
   4. Après 48 h (« ESSAI TERMINÉ ») : `docker cp disvoice-essai-ytdlp:/data/resultat.txt .`, et l'envoyer à la session.
   5. Tout enlever : `docker compose down -v`, puis `docker rmi disvoice-essai-ytdlp:1`.
+
+## Droits et configuration (T205)
+
+- **T205.1** — `[playback] enabled = false` dans le fichier d'un serveur lancé, puis `plan_config` : « désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé) ».
+- **T205.2** — Une `companion_key` tronquée : modification refusée avec la ligne et la raison, le serveur garde ses réglages.

@@ -78,6 +78,8 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetServerPhoto { .. }
             | Change::SetLinkPreviews { .. }
             | Change::SetLinkPreviewDomains { .. }
+            | Change::SetPlayback { .. }
+            | Change::SetCompanionKey { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

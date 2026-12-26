@@ -1,7 +1,7 @@
 //! Admin keys, bans and settings in memory.
 
 use disvoice_protocol::{
-    Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoLimits,
+    Bitrate, FeatureState, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoLimits,
 };
 
 use super::MemoryStore;
@@ -12,6 +12,7 @@ use crate::config::MaxUsers;
 use crate::moderation::{
     AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
 };
+use crate::playback::settings::{CompanionKey, PlaybackSettingsWriter};
 use crate::server_info::ServerSettings;
 use crate::storage::StoreError;
 
@@ -151,6 +152,18 @@ impl LimitsWriter for MemoryStore {
         state: disvoice_protocol::GifLibraryState,
     ) -> Result<(), StoreError> {
         self.settings_mut()?.gif_library = state;
+        Ok(())
+    }
+}
+
+impl PlaybackSettingsWriter for MemoryStore {
+    fn set_playback_state(&mut self, state: FeatureState) -> Result<(), StoreError> {
+        self.settings_mut()?.playback.state = state;
+        Ok(())
+    }
+
+    fn set_companion_key(&mut self, key: Option<CompanionKey>) -> Result<(), StoreError> {
+        self.settings_mut()?.playback.companion_key = key;
         Ok(())
     }
 }

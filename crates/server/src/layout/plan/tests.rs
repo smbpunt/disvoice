@@ -1,5 +1,7 @@
 use super::*;
-use disvoice_protocol::{ChannelFormatting, SharePolicy};
+use disvoice_protocol::{
+    ChannelAudience, ChannelFormatting, HistoryMode, PlaybackPolicy, SharePolicy,
+};
 
 fn category(id: u64, position: u32) -> CategoryInfo {
     CategoryInfo {
@@ -234,6 +236,27 @@ fn share_policy_applies_to_voice_channels_only() {
     assert_eq!(
         with_share(ChannelKind::Text, SharePolicy::Admins),
         Err(LayoutError::NotVoice)
+    );
+}
+
+/// F541: the right to launch music and videos is set on a voice channel only,
+/// without touching its bitrate nor its other rights.
+#[test]
+fn playback_right_applies_to_voice_channels_only() {
+    let edit = LayoutEdit::SetChannelPlayback {
+        channel_id: chan(1),
+        playback: PlaybackPolicy::Nobody,
+    };
+    assert_eq!(run(edit), Err(LayoutError::NotVoice));
+    let voice = |playback| ChannelKind::Voice {
+        bitrate: Bitrate::from_kbps(96).unwrap(),
+        share: SharePolicy::Admins,
+        webcam: SharePolicy::Nobody,
+        playback,
+    };
+    assert_eq!(
+        with_playback(voice(PlaybackPolicy::Everyone), PlaybackPolicy::Admins),
+        Ok(voice(PlaybackPolicy::Admins))
     );
 }
 

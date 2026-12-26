@@ -1,7 +1,8 @@
 //! Plain-language text of the type of a channel, with the settings that
-//! only a voice channel has: bitrate, rights to share and to send a webcam.
+//! only a voice channel has: bitrate, rights to share, to send a webcam and to
+//! launch music or a video.
 
-use disvoice_protocol::{ChannelKind, SharePolicy};
+use disvoice_protocol::{ChannelKind, PlaybackPolicy, SharePolicy};
 
 use super::super::document::ChannelEntry;
 
@@ -15,12 +16,20 @@ pub(super) fn creation_text(channel: &ChannelEntry, place: &str) -> String {
         channel.name
     )];
     match kind {
-        ChannelKind::Voice { share, webcam, .. } => {
+        ChannelKind::Voice {
+            share,
+            webcam,
+            playback,
+            ..
+        } => {
             if share != SharePolicy::default() {
                 parts.push(share_text(share).to_owned());
             }
             if webcam != SharePolicy::default() {
                 parts.push(webcam_text(webcam).to_owned());
+            }
+            if playback != PlaybackPolicy::default() {
+                parts.push(playback_text(playback).to_owned());
             }
         }
         ChannelKind::Text => {}
@@ -35,8 +44,8 @@ fn kind_word(kind: ChannelKind) -> &'static str {
     }
 }
 
-/// What changes in the kind of a channel: bitrate, rights to share and to
-/// send a webcam.
+/// What changes in the kind of a channel: bitrate, rights to share, to send a
+/// webcam and to launch music or a video.
 pub(super) fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
     match (from, to) {
         (ChannelKind::Text, ChannelKind::Text) => Vec::new(),
@@ -45,26 +54,22 @@ pub(super) fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
                 bitrate: old,
                 share: old_share,
                 webcam: old_webcam,
-                // Not in the file yet (T205).
-                playback: _,
+                playback: old_playback,
             },
             ChannelKind::Voice {
                 bitrate,
                 share,
                 webcam,
-                playback: _,
+                playback,
             },
         ) => {
             let mut parts = Vec::new();
             if old != bitrate {
                 parts.push(format!("débit {} → {} kbit/s", old.kbps(), bitrate.kbps()));
             }
-            if old_share != share {
-                parts.push(share_text(share).to_owned());
-            }
-            if old_webcam != webcam {
-                parts.push(webcam_text(webcam).to_owned());
-            }
+            parts.extend(changed(old_share, share, share_text));
+            parts.extend(changed(old_webcam, webcam, webcam_text));
+            parts.extend(changed(old_playback, playback, playback_text));
             parts
         }
         (
@@ -73,17 +78,23 @@ pub(super) fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
                 bitrate,
                 share,
                 webcam,
-                playback: _,
+                playback,
             },
         ) => {
             vec![
                 format!("devient vocal à {} kbit/s", bitrate.kbps()),
                 share_text(share).to_owned(),
                 webcam_text(webcam).to_owned(),
+                playback_text(playback).to_owned(),
             ]
         }
         (ChannelKind::Voice { .. }, ChannelKind::Text) => vec!["devient texte".to_owned()],
     }
+}
+
+/// Text of a right, if it changed.
+fn changed<R: PartialEq + Copy>(from: R, to: R, text: fn(R) -> &'static str) -> Option<String> {
+    (from != to).then(|| text(to).to_owned())
 }
 
 /// Sharing right, in plain language (F119).
@@ -104,10 +115,19 @@ fn webcam_text(webcam: SharePolicy) -> &'static str {
     }
 }
 
+/// Right to launch music or a video, in plain language (F541).
+fn playback_text(playback: PlaybackPolicy) -> &'static str {
+    match playback {
+        PlaybackPolicy::Everyone => "musique et vidéos ouvertes à tous",
+        PlaybackPolicy::Admins => "musique et vidéos réservées aux admins",
+        PlaybackPolicy::Nobody => "musique et vidéos interdites, aux admins aussi",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::{Bitrate, PlaybackPolicy};
+    use disvoice_protocol::Bitrate;
 
     fn voice(share: SharePolicy, webcam: SharePolicy) -> ChannelKind {
         ChannelKind::Voice {
@@ -129,7 +149,8 @@ mod tests {
             [
                 "devient vocal à 64 kbit/s",
                 "partage d'écran interdit",
-                "webcam ouverte à tous"
+                "webcam ouverte à tous",
+                "musique et vidéos ouvertes à tous"
             ]
         );
         let changed = kind_delta(voice(SharePolicy::Everyone), voice(SharePolicy::Admins));
@@ -152,6 +173,40 @@ mod tests {
             let other = match right {
                 SharePolicy::Everyone => SharePolicy::Nobody,
                 SharePolicy::Admins | SharePolicy::Nobody => SharePolicy::Everyone,
+            };
+            assert_eq!(kind_delta(voice(other), voice(right)), [text]);
+            assert!(kind_delta(voice(right), voice(right)).is_empty());
+        }
+    }
+
+    /// F541: the same for the right to launch music and videos.
+    #[test]
+    fn playback_right_is_spelled_out() {
+        let voice = |playback| ChannelKind::Voice {
+            bitrate: Bitrate::DEFAULT,
+            share: SharePolicy::Admins,
+            webcam: SharePolicy::Admins,
+            playback,
+        };
+        for (right, text) in [
+            (
+                PlaybackPolicy::Everyone,
+                "musique et vidéos ouvertes à tous",
+            ),
+            (
+                PlaybackPolicy::Admins,
+                "musique et vidéos réservées aux admins",
+            ),
+            (
+                PlaybackPolicy::Nobody,
+                "musique et vidéos interdites, aux admins aussi",
+            ),
+        ] {
+            let became = kind_delta(ChannelKind::Text, voice(right));
+            assert_eq!(became[3], text);
+            let other = match right {
+                PlaybackPolicy::Everyone => PlaybackPolicy::Nobody,
+                PlaybackPolicy::Admins | PlaybackPolicy::Nobody => PlaybackPolicy::Everyone,
             };
             assert_eq!(kind_delta(voice(other), voice(right)), [text]);
             assert!(kind_delta(voice(right), voice(right)).is_empty());

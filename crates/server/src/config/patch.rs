@@ -9,10 +9,11 @@ use super::NetworkConfig;
 use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
-    Style, admins_value, apply_ban_expiry, apply_direct, apply_direct_keep, apply_gif_library,
-    apply_network, apply_preview_domains, apply_previews, apply_priority_attenuation,
-    apply_profile, apply_server_photo, apply_storage, ban_table, change_video_limits, comments,
-    direct_table, integer, previews_table, profile_table, renumber, set_field, storage_table,
+    Style, admins_value, apply_ban_expiry, apply_companion_key, apply_direct, apply_direct_keep,
+    apply_gif_library, apply_network, apply_playback, apply_preview_domains, apply_previews,
+    apply_priority_attenuation, apply_profile, apply_server_photo, apply_storage, ban_table,
+    change_video_limits, comments, direct_table, integer, playback_table, previews_table,
+    profile_table, renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -87,6 +88,12 @@ fn apply<'a>(
         }),
         Change::SetLinkPreviewDomains { to, .. } => set_previews(root, |table| {
             apply_preview_domains(table, to, Style::Commented);
+        }),
+        Change::SetPlayback { to, .. } => set_playback(root, |table| {
+            apply_playback(table, *to, Style::Commented);
+        }),
+        Change::SetCompanionKey { to, .. } => set_playback(root, |table| {
+            apply_companion_key(table, *to, Style::Commented);
         }),
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
@@ -174,6 +181,16 @@ fn set_previews(root: &mut Table, write: impl FnOnce(&mut Table)) {
         Item::Table(previews_table(state, &domains, Style::Commented))
     };
     let section = root.entry(word::LINK_PREVIEWS).or_insert_with(defaults);
+    if let Some(table) = section.as_table_mut() {
+        write(table);
+    }
+}
+
+/// `[playback]` section, created if absent (music and videos enabled, no
+/// music program: the file had none).
+fn set_playback(root: &mut Table, write: impl FnOnce(&mut Table)) {
+    let defaults = || Item::Table(playback_table(Default::default(), Style::Commented));
+    let section = root.entry(word::PLAYBACK).or_insert_with(defaults);
     if let Some(table) = section.as_table_mut() {
         write(table);
     }

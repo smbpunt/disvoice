@@ -60,8 +60,8 @@ impl ChannelWriter for SqliteStore {
         self.connection.execute(
             "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, history,
                                    audience, share, formatting, files, keep_files,
-                                   keep_messages, webcam)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                   keep_messages, webcam, playback)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 category,
                 draft.name.as_str(),
@@ -75,7 +75,8 @@ impl ChannelWriter for SqliteStore {
                 files_to_sql(draft.files),
                 retention_to_sql(draft.keep_files),
                 retention_to_sql(draft.keep_messages),
-                columns.webcam
+                columns.webcam,
+                columns.playback
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -90,7 +91,7 @@ impl ChannelWriter for SqliteStore {
                 "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
                  bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8, share = ?9,
                  formatting = ?10, files = ?11, keep_files = ?12, keep_messages = ?13,
-                 webcam = ?14
+                 webcam = ?14, playback = ?15
                  WHERE id = ?1",
                 params![
                     id_to_sql(channel.id)?,
@@ -106,7 +107,8 @@ impl ChannelWriter for SqliteStore {
                     files_to_sql(channel.files),
                     retention_to_sql(channel.keep_files),
                     retention_to_sql(channel.keep_messages),
-                    columns.webcam
+                    columns.webcam,
+                    columns.playback
                 ],
             )?;
         }
@@ -139,7 +141,7 @@ mod tests {
             category_id: Some(category),
             name: ChannelName::new("vocal").unwrap(),
             kind: ChannelKind::Voice {
-                playback: disvoice_protocol::PlaybackPolicy::default(),
+                playback: disvoice_protocol::PlaybackPolicy::Nobody,
                 bitrate: Bitrate::DEFAULT,
                 share: disvoice_protocol::SharePolicy::Everyone,
                 webcam: disvoice_protocol::SharePolicy::Nobody,
@@ -158,7 +160,7 @@ mod tests {
         assert_eq!(info.id, channel);
         assert_eq!(info.keep_files, disvoice_protocol::Retention::Days7);
         info.kind = ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
+            playback: disvoice_protocol::PlaybackPolicy::Admins,
             bitrate: Bitrate::from_kbps(128).unwrap(),
             share: disvoice_protocol::SharePolicy::Admins,
             webcam: disvoice_protocol::SharePolicy::Everyone,

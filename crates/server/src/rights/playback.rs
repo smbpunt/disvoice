@@ -1,0 +1,194 @@
+//! Rights on the music and videos of a voice channel: who launches (F541),
+//! who controls an entry (F522), who changes and follows their settings
+//! (F542, F546). The only place that decides; T209 and T211 ask the first
+//! two at each request and after each change of role, right or switch.
+
+use disvoice_protocol::{ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, Role, UserId};
+
+use super::{Action, Denied, authorize};
+
+/// Why a user cannot launch music or a video.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum LaunchRefusal {
+    /// Music and videos are switched off for the whole server (F542).
+    #[error("music and videos are switched off")]
+    Disabled,
+    /// The right of the channel does not name this user (F541).
+    #[error("the channel does not let this user launch")]
+    Forbidden,
+}
+
+impl From<LaunchRefusal> for ErrorCode {
+    fn from(refusal: LaunchRefusal) -> Self {
+        match refusal {
+            LaunchRefusal::Disabled => ErrorCode::InvalidState,
+            LaunchRefusal::Forbidden => ErrorCode::Forbidden,
+        }
+    }
+}
+
+/// May a user of this role launch in a channel of this kind, while music and
+/// videos are in `state` on the server? "Nobody" holds for the admins too; a
+/// text channel plays nothing.
+#[cfg_attr(not(test), expect(dead_code, reason = "asked by T209 and T211"))]
+pub(crate) fn may_launch(
+    role: Role,
+    state: FeatureState,
+    channel: ChannelKind,
+) -> Result<(), LaunchRefusal> {
+    match state {
+        FeatureState::Enabled => {}
+        FeatureState::Disabled => return Err(LaunchRefusal::Disabled),
+    }
+    let policy = match channel {
+        ChannelKind::Voice { playback, .. } => playback,
+        ChannelKind::Text => PlaybackPolicy::Nobody,
+    };
+    let allowed = match policy {
+        PlaybackPolicy::Everyone => true,
+        PlaybackPolicy::Admins => role == Role::Admin,
+        PlaybackPolicy::Nobody => false,
+    };
+    if allowed {
+        Ok(())
+    } else {
+        Err(LaunchRefusal::Forbidden)
+    }
+}
+
+/// May `caller`, of this role, control an entry asked for by `requester`
+/// (pause, position, skip, removal, speed, volume)? An admin always, from
+/// outside the channel too; a member only from inside: what they asked for
+/// themselves, or what someone who left the channel asked for. The requester
+/// who comes back takes it over again. `seated` tells who is in the voice
+/// channel of the entry now.
+#[cfg_attr(not(test), expect(dead_code, reason = "asked by T209"))]
+pub(crate) fn may_control(
+    role: Role,
+    caller: UserId,
+    requester: UserId,
+    seated: impl Fn(UserId) -> bool,
+) -> bool {
+    match role {
+        Role::Admin => true,
+        Role::Member => seated(caller) && (caller == requester || !seated(requester)),
+    }
+}
+
+/// Authorizes a caller of this role to switch music and videos on or off for
+/// the server, and to read their status (F542, F546): admins only.
+pub(crate) fn authorize_playback_settings(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::ManageServer)
+}
+
+/// Does a session of this role receive `playback_status` after each change
+/// (F546)? The admins only.
+pub(crate) fn sees_playback_status(role: Role) -> bool {
+    authorize_playback_settings(role).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_protocol::{Bitrate, SharePolicy};
+
+    use super::*;
+
+    const ON: FeatureState = FeatureState::Enabled;
+    const OFF: FeatureState = FeatureState::Disabled;
+    const POLICIES: [PlaybackPolicy; 3] = [
+        PlaybackPolicy::Everyone,
+        PlaybackPolicy::Admins,
+        PlaybackPolicy::Nobody,
+    ];
+
+    /// A voice channel with this right to launch, and `others` for the
+    /// shares and the webcams.
+    fn voice(playback: PlaybackPolicy, others: SharePolicy) -> ChannelKind {
+        ChannelKind::Voice {
+            bitrate: Bitrate::DEFAULT,
+            share: others,
+            webcam: others,
+            playback,
+        }
+    }
+
+    fn launches(role: Role, state: FeatureState) -> [bool; 3] {
+        POLICIES.map(|policy| may_launch(role, state, voice(policy, SharePolicy::Everyone)).is_ok())
+    }
+
+    /// F541: each value of the right, for each role; "nobody" is for the
+    /// admins too.
+    #[test]
+    fn the_right_of_the_channel_names_who_launches() {
+        assert_eq!(launches(Role::Member, ON), [true, false, false]);
+        assert_eq!(launches(Role::Admin, ON), [true, true, false]);
+        for role in [Role::Member, Role::Admin] {
+            let text = may_launch(role, ON, ChannelKind::Text);
+            assert_eq!(text, Err(LaunchRefusal::Forbidden));
+        }
+    }
+
+    /// F541: apart from the rights to share and to send a webcam.
+    #[test]
+    fn the_rights_of_the_videos_change_nothing() {
+        for others in [
+            SharePolicy::Everyone,
+            SharePolicy::Admins,
+            SharePolicy::Nobody,
+        ] {
+            let member = |policy| may_launch(Role::Member, ON, voice(policy, others)).is_ok();
+            assert_eq!(POLICIES.map(member), [true, false, false], "{others:?}");
+        }
+    }
+
+    /// F542: switched off, nobody launches, whatever the channel; the refusal
+    /// is not that of a missing right.
+    #[test]
+    fn nobody_launches_while_switched_off() {
+        for role in [Role::Member, Role::Admin] {
+            assert_eq!(launches(role, OFF), [false; 3]);
+            let refused = may_launch(
+                role,
+                OFF,
+                voice(PlaybackPolicy::Nobody, SharePolicy::Nobody),
+            );
+            assert_eq!(refused, Err(LaunchRefusal::Disabled));
+        }
+        let code = ErrorCode::from;
+        assert_eq!(code(LaunchRefusal::Disabled), ErrorCode::InvalidState);
+        assert_eq!(code(LaunchRefusal::Forbidden), ErrorCode::Forbidden);
+    }
+
+    /// F522: every case of the caller (requester or not, seated or not) and
+    /// of the requester (seated or gone).
+    #[test]
+    fn an_entry_is_controlled_by_its_requester_an_admin_or_those_left() {
+        let user = |id| UserId::new(id).unwrap();
+        let (alice, bob) = (user(1), user(2));
+        let control = |role, caller, seated: &[UserId]| {
+            may_control(role, caller, alice, |user| seated.contains(&user))
+        };
+        for (caller, seated, member) in [
+            // Alice asked for the entry.
+            (alice, &[alice, bob][..], true),
+            (alice, &[bob], false),
+            (bob, &[alice, bob], false),
+            (bob, &[bob], true),
+            (bob, &[alice], false),
+            (bob, &[], false),
+        ] {
+            assert_eq!(control(Role::Member, caller, seated), member, "{seated:?}");
+            assert!(control(Role::Admin, caller, seated), "{seated:?}");
+        }
+    }
+
+    /// F542, F546: the switch and the status are for the admins.
+    #[test]
+    fn only_admins_change_and_follow_the_settings() {
+        assert_eq!(authorize_playback_settings(Role::Admin), Ok(()));
+        assert!(sees_playback_status(Role::Admin));
+        let denied = authorize_playback_settings(Role::Member).map_err(ErrorCode::from);
+        assert_eq!(denied, Err(ErrorCode::Forbidden));
+        assert!(!sees_playback_status(Role::Member));
+    }
+}

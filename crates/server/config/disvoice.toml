@@ -171,6 +171,24 @@ allowed_domains = []
 blocked_domains = []
 
 # -----------------------------------------------------------------------------
+# Musique et vidéos YouTube lancées dans les canaux vocaux. Avec un lien, les
+# vidéos ne demandent rien de plus : chaque client les affiche dans le lecteur
+# de YouTube. La musique, la recherche et les playlists demandent le programme
+# de musique, facultatif et installé à part. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[playback]
+
+# Musique et vidéos : true (activées) ou false. Désactivées, plus personne ne
+# peut en lancer, admins compris ; le droit de chaque canal (« playback », plus
+# bas) est gardé et revient avec « true ».
+enabled = true
+
+# Clé publique du programme de musique, 64 caractères hexadécimaux : il
+# l'affiche à son premier démarrage. Un seul programme par serveur. Ligne
+# absente : aucun n'est accepté.
+# companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+
+# -----------------------------------------------------------------------------
 # Bannissements : un bloc [[bans]] par clé bannie, par exemple :
 #
 #   [[bans]]
@@ -205,6 +223,9 @@ blocked_domains = []
 #   webcam       qui peut allumer sa webcam, canal "voice" seulement :
 #                "everyone" (tout le monde), "admins" ou "nobody"
 #                (absent : "everyone")
+#   playback     qui peut lancer musique et vidéos, canal "voice" seulement :
+#                "everyone" (tout le monde), "admins" ou "nobody" (personne,
+#                pas même les admins) (absent : "everyone")
 #   history      "since_join" : chacun ne lit que les messages postés depuis
 #                son arrivée ; "full" : tout l'historique est lisible
 #                (absent : "since_join")

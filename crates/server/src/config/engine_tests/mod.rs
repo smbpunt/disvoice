@@ -15,6 +15,7 @@ mod direct;
 mod gifs;
 mod patch;
 mod plan;
+mod playback;
 mod previews;
 mod profile;
 mod roundtrip;

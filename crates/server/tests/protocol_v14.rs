@@ -1,6 +1,6 @@
 //! Protocol 14 (T204), against a real server: a version 13 client is
 //! refused, and so are frames out of bounds; as long as nothing plays yet,
-//! every request of music or video answers `invalid_state`.
+//! every request that launches or controls answers `invalid_state`.
 
 mod common;
 mod files_common;
@@ -80,7 +80,8 @@ async fn frames_out_of_bounds_are_malformed() {
     server.shutdown().await;
 }
 
-/// Every request of version 14, about these channels.
+/// Every request of version 14 not served yet, about these channels; the
+/// settings are served since T205 (`playback_settings.rs`).
 fn requests(text: ChannelId, voice: ChannelId) -> Vec<ClientMessage> {
     use PlaybackRequest::*;
     let entry_id = PlaybackEntryId::new(1).unwrap();
@@ -116,14 +117,6 @@ fn requests(text: ChannelId, voice: ChannelId) -> Vec<ClientMessage> {
             report: PlaybackReport::Blocked,
         },
         FetchPlayback { channel_id: voice },
-        SetChannelPlayback {
-            channel_id: voice,
-            policy: PlaybackPolicy::Nobody,
-        },
-        SetPlaybackEnabled {
-            state: FeatureState::Disabled,
-        },
-        GetPlaybackStatus,
     ]
     .into_iter()
     .map(ClientMessage::Playback)
@@ -131,9 +124,9 @@ fn requests(text: ChannelId, voice: ChannelId) -> Vec<ClientMessage> {
 }
 
 /// Nothing plays yet: the same answer for a member and for an admin, nothing
-/// is announced and nothing changes; `welcome` tells the clients so.
+/// is announced; `welcome` says that the function is on (T205), without music.
 #[tokio::test]
-async fn every_request_answers_invalid_state() {
+async fn every_request_not_served_yet_answers_invalid_state() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
@@ -142,7 +135,7 @@ async fn every_request_answers_invalid_state() {
     let alice = Session::open(address, &Client::new(), "alice").await;
     for mut session in [root, alice] {
         let features = session.server.features;
-        assert_eq!(features.playback, FeatureState::Disabled);
+        assert_eq!(features.playback, FeatureState::Enabled);
         assert_eq!(features.music, FeatureState::Disabled);
         assert_eq!(session.server.playbacks, []);
         let (text, voice) = (session.channel("général"), session.channel("salon"));
