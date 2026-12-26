@@ -28,7 +28,7 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 | 1 (section 1) | R1, D1, D3, S1 et S2, T1 et T5, T2 | V1, V2 et V4, V3, A1, A2 | M1, M3, I3, D4, D2 |
 | 2 (section 2) | S4, T4, R4 | T3, puis A5, A4, A3, V7 | M2, I1, M6 |
 
-**État** : 29 points livrés sur 30. R4 n'est pas livré : l'estimation de débit change. Second et dernier essai de la variante en cours le 26/12/2026.
+**État** (26/12/2026) : terminé, 29 points livrés sur 30. R4 n'est pas livré, après deux essais : l'estimation de débit change, et sa fiche l'interdit.
 
 **Niveaux** (ceux de la « Boucle de travail » de [PLAN.md](PLAN.md)) : R1, D1, D3, S1, S2, S4, R4, A1 à A5 et T3 sont **sensibles** (serveur, base ou audio temps réel). Les autres sont **normaux**.
 
@@ -219,7 +219,7 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
   - **Gain** (mesuré) : 34 % par paquet ; serveur de 204 à 187 % et de 222 à 177 % d'un cœur à pleine charge vidéo.
   - **Attention** : str0m a posé cette barrière exprès. Lancer ses tests, puis `loadtest` avec un spectateur lent et les sondes de débit (T164, T182, F487). Ne rien livrer si l'estimation de débit change.
-  - **Non livré** : ce changement modifie l'estimation de débit. Après un ralentissement, elle remonte 5,6 % plus bas, et 205 connexions sur 3 000 restent bloquées à un faible débit au lieu de 106 (simulé). Une variante garde l'estimation presque intacte et prend 12 % d'instructions en moins au serveur, mais sur 12 paires d'essais elle a jugé une connexion lente à tort, contre aucune à l'origine. Rien n'est changé dans `Cargo.toml`.
+  - **Non livré** : l'estimateur de str0m dépend du nombre de passages, donc en supprimer change l'estimation de débit. Après un ralentissement, elle remonte 5,6 % plus bas, et 205 connexions sur 3 000 restent bloquées à un faible débit au lieu de 106 (simulé). Une variante qui redonne à l'estimateur son passage à chaque paquet ne bloque plus personne, mais l'estimation reste 1,2 % plus basse sur un lien large, hors de la variation normale de 0,8 % (simulé, 24 000 connexions). Gain abandonné : 12 % d'instructions en moins au serveur (mesuré).
 
 ### Lot B — audio et vidéo
 
@@ -374,7 +374,7 @@ Le FEC d'Opus n'a jamais été activé. Avec 5 % de pertes à 64 kbit/s, il ram�
 - **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
 - **S4** — `ORDER BY +m.id` trie à chaque page et ralentit la première purge : les messages sont lus par date, dans l'ordre de l'index existant. Une page regarde 5 000 messages au plus.
 - **T4** — Si `Disvoice.app` est déplacé pendant qu'il tourne, la réduction « Avancée » ne trouve plus son modèle jusqu'au prochain lancement : « Standard » prend le relais. Le script refuse de produire un `.app` sans modèle.
-- **R4** — Le critère était fixé avant les essais : pas une connexion jugée lente à tort de plus que l'origine. La variante sort aussi de `leaky.rs` et obligerait à entretenir une copie de str0m. La copie `smbpunt/str0m` existe, sans changement ; elle peut être supprimée.
+- **R4** — Les critères étaient écrits avant les essais. Au premier, la variante a jugé une connexion lente à tort sur 12 paires, contre aucune à l'origine. Au second, la simulation l'écarte. La copie `smbpunt/str0m` existe, sans changement ; elle peut être supprimée.
 - **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
 - **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
 - **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.
