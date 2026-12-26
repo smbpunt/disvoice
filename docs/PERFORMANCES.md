@@ -259,13 +259,14 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Test** : en test, reconstruire quand même et vérifier l'égalité, pour que toute la suite serve de garde-fou.
   - **Gain** (estimé) : 82 % par réveil à 300 messages, 94 % à 1 000.
   - **Fait** : par réveil, de 0,42 à 0,033 ms avec 300 messages et de 1,3 à 0,04 ms avec 1 000 (mesuré, sans le dessin).
-- [ ] **I1 — Découper la fenêtre en panneaux gardés en cache** (L).
+- [x] **I1 — Découper la fenêtre en panneaux gardés en cache** (L).
   - **Où** : `crates/client/src/root.rs:192-239`, `:249-297`, `:363-393` ; `shell.rs:82` ; `views/main_area.rs:64-94`.
   - **Constat** (mesuré, sans la carte graphique) : molette, GIF, curseur, parole et survol des salons redessinent toute la fenêtre, 2,3 ms avec 20 membres et 4,1 à 4,4 ms avec 100. Le survol d'un message ne coûte presque rien.
   - **À faire** : une entité par panneau (salons, centre, colonne de droite, barre du haut, barre d'appel), chacune avec `.cached()` et une taille fixe. `Root` n'est plus en cache, car des caches imbriqués ne servent à rien dans GPUI 0.2.2. `show()` compare l'ancienne et la nouvelle vue, et ne notifie que les panneaux changés.
   - **Piège principal** : `PictureCache::sweep` libère ce que le dernier dessin n'a pas demandé (`root.rs:264`, `views/attachments/cache.rs:99-116`). Un panneau rejoué depuis son cache perdrait ses photos : il faut un cache d'images ou un balayage par panneau. `near.after_draw` et `video_places.clear()` (`root.rs:265`, `:270`) sont aussi liés au dessin de la racine.
   - **Gain** (mesuré sur prototype, sans photo) : 0,9 à 1,8 ms par dessin.
   - **Tests** : photos encore affichées après 100 dessins d'un autre panneau, menus flottants, focus.
+  - **Fait** : avec 100 membres, molette de 3,32 à 1,13 ms, GIF et curseur de 3,3 à 1,06, parole et survol des salons de 3,3 à 0,8 ; avec 20 membres, de 1,9 à 1,07 et 0,7 (mesuré, sans la carte graphique). Une image de vidéo coûte 0,03 ms de plus.
 - [x] **M6 — Garder les derniers GIF** (S à M).
   - **Où** : `crates/client-core/src/app/model/transfers/thread_gifs.rs:113-118` ; `app/model/gifs/pictures.rs:114`, `:137-146`.
   - **Constat** : un GIF sorti de l'écran est jeté, puis retéléchargé en entier au retour.
@@ -348,7 +349,7 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 - **V1, V3** — Regarder un partage Windows depuis le Mac, puis un partage Mac depuis Windows : couleurs justes.
 - **V7** — Dire si l'aperçu de son propre partage à 15 images par seconde convient.
 - **D4** — Changer de réseau Wi-Fi client ouvert : la coupure est vue en 10 à 20 s ; aucune reconnexion de trop en partage de connexion mobile.
-- **I1** — Défiler, survoler, ouvrir menus et photos dans un serveur chargé : rien ne manque, rien ne clignote.
+- **I1** — Défiler, survoler, ouvrir menus et photos dans un serveur chargé : rien ne manque, rien ne clignote. Sous Windows : déplacer, agrandir et fermer la fenêtre pendant qu'un GIF ou une vidéo tourne.
 - **T1, T2** — Installer le `.dmg` et le zip Windows produits par la CI.
 
 ## 8. Relevé hors sujet
@@ -376,5 +377,6 @@ Le FEC d'Opus n'a jamais été activé. Avec 5 % de pertes à 64 kbit/s, il ram�
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
+- **I1** — Sept panneaux au lieu de cinq : les bandeaux du haut et ce qui couvre la fenêtre (réglages, visionneuse, lanceur) ont le leur. Sous Windows, la barre du haut est redessinée à chaque fois, car GPUI oublie les zones « déplacer, réduire, fermer » d'une vue gardée en cache. Elle fait maintenant 60 points de haut partout ; l'accueil descendait d'un demi-point.
 - **I3** — GPUI oublie le défilement d'une colonne qu'il ne dessine pas : le client le garde maintenant lui-même. Les images du bas du fil arrivées pendant que les réglages sont ouverts ne sont demandées qu'au retour.
 - **Tests du client** — GPUI en mode test (`test-support`) est ajouté en dépendance de test, sur macOS seulement, pour vérifier I3 et I1 avec un vrai dessin. 91 paquets de plus dans `Cargo.lock`, aucun dans les binaires.
