@@ -296,6 +296,7 @@ impl AppModel {
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
             | Purpose::ServerTheme(_)
+            | Purpose::PlaybackOrder(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

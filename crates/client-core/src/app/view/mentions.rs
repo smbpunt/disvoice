@@ -80,6 +80,7 @@ pub(super) fn suggestions(proposed: Option<Proposed<'_>>) -> Vec<SuggestionView>
         .enumerate()
         .map(|(index, name)| SuggestionView {
             label: format!("@{name}"),
+            help: None,
             selected: index == proposed.selected,
             intent: Intent::PickSuggestion(index),
         })

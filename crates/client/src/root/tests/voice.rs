@@ -60,6 +60,8 @@ pub(super) fn in_voice(drawn: &mut Drawn<'_>, speaking: SpeakingView) {
 /// The call view of the thread's channel, where `video` is watched.
 pub(super) fn call(server: &mut ServerView, video: VideoId) -> CallView {
     CallView {
+        banner: None,
+        playing: None,
         channel: chat(server).id,
         title: "voice".into(),
         count: "1".into(),

@@ -1,6 +1,7 @@
 //! Right column of a server (F183): what it shows is a model state,
 //! the online members, the pinned list of the displayed chat
-//! (F218) or the results of a search (F222), only one at a time.
+//! (F218), the results of a search (F222) or the queue of a voice channel
+//! (F528), only one at a time.
 
 use disvoice_protocol::ChannelId;
 
@@ -31,6 +32,8 @@ pub(crate) enum Side {
     Pins(Box<PinsPanel>),
     /// The results of a search in a server (F222).
     Search(Box<SearchPanel>),
+    /// What waits in a voice channel (F528).
+    Queue((ServerId, ChannelId)),
 }
 
 impl Side {
@@ -38,7 +41,15 @@ impl Side {
     pub(crate) fn pins(&self) -> Option<&PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
-            Side::Members | Side::Search(_) => None,
+            Side::Members | Side::Search(_) | Side::Queue(_) => None,
+        }
+    }
+
+    /// The voice channel whose queue is open.
+    pub(crate) fn queue(&self) -> Option<(ServerId, ChannelId)> {
+        match self {
+            Side::Queue(place) => Some(*place),
+            Side::Members | Side::Pins(_) | Side::Search(_) => None,
         }
     }
 
@@ -46,7 +57,7 @@ impl Side {
     pub(super) fn pins_mut(&mut self) -> Option<&mut PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
-            Side::Members | Side::Search(_) => None,
+            Side::Members | Side::Search(_) | Side::Queue(_) => None,
         }
     }
 
@@ -54,7 +65,7 @@ impl Side {
     pub(crate) fn search(&self) -> Option<&SearchPanel> {
         match self {
             Side::Search(panel) => Some(panel),
-            Side::Members | Side::Pins(_) => None,
+            Side::Members | Side::Pins(_) | Side::Queue(_) => None,
         }
     }
 
@@ -62,7 +73,7 @@ impl Side {
     pub(super) fn search_mut(&mut self) -> Option<&mut SearchPanel> {
         match self {
             Side::Search(panel) => Some(panel),
-            Side::Members | Side::Pins(_) => None,
+            Side::Members | Side::Pins(_) | Side::Queue(_) => None,
         }
     }
 }

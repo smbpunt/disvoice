@@ -43,6 +43,8 @@ pub(super) mod notifications;
 #[cfg(feature = "share")]
 pub(super) mod pins;
 #[cfg(feature = "share")]
+pub(super) mod playback;
+#[cfg(feature = "share")]
 pub(super) mod presence;
 #[cfg(feature = "share")]
 pub(super) mod profile;

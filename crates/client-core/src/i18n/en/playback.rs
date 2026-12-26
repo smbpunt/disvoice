@@ -1,0 +1,133 @@
+//! Music and videos of the voice channels, in English.
+
+use disvoice_protocol::PlaybackFailure;
+
+use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
+use crate::i18n::playback::{PlaybackLabel, PlaybackText};
+
+const UNAVAILABLE: &str = "Not available on this server";
+
+pub(crate) fn label(label: PlaybackLabel) -> &'static str {
+    match label {
+        PlaybackLabel::Music => "Music",
+        PlaybackLabel::Video => "Video",
+        PlaybackLabel::Waiting => "Waiting",
+        PlaybackLabel::Loading => "Loading…",
+        PlaybackLabel::Paused => "Paused",
+        PlaybackLabel::Pause => "Pause for everyone",
+        PlaybackLabel::Resume => "Resume for everyone",
+        PlaybackLabel::Next => "Next",
+        PlaybackLabel::Speed => "Speed for everyone",
+        PlaybackLabel::Progress => "Progress",
+        PlaybackLabel::CommonVolume => "Volume for everyone",
+        PlaybackLabel::MyVolume => "My volume",
+        PlaybackLabel::Queue => "Queue",
+        PlaybackLabel::QueueEmpty => "Nothing is waiting in the queue.",
+        PlaybackLabel::Remove => "Remove",
+    }
+}
+
+pub(crate) fn text(text: &PlaybackText) -> String {
+    match text {
+        PlaybackText::RequestedBy(name) => format!("Requested by {name}"),
+        PlaybackText::Help(word) => help(*word).to_owned(),
+        PlaybackText::Fault(fault) => self::fault(*fault),
+        PlaybackText::Refused(refusal) => refused(*refusal),
+        PlaybackText::Queued {
+            place,
+            added,
+            requested,
+        } => queued(*place, *added, *requested),
+        PlaybackText::Failed(failure) => failed(*failure).to_owned(),
+        PlaybackText::LaunchRefused(reason) => format!("Cannot launch: {reason}"),
+        PlaybackText::ActionRefused(reason) => format!("Playback unchanged: {reason}"),
+    }
+}
+
+fn help(word: CommandWord) -> &'static str {
+    match word {
+        CommandWord::Play => "listen to music together: a YouTube link",
+        CommandWord::Watch => "watch a video together: a YouTube link",
+        CommandWord::Pause => "pause for everyone",
+        CommandWord::Resume => "resume for everyone",
+        CommandWord::Seek => "go to a position: 1:30, +30 or -10",
+        CommandWord::Skip => "go to the next one",
+        CommandWord::Remove => "remove from the queue, by its number",
+        CommandWord::Speed => "speed of the video: 1, 1.25, 1.5 or 2",
+        CommandWord::Volume => "volume for everyone, from 0 to 100",
+        CommandWord::Queue => "see the queue",
+        CommandWord::Stop => "stop everything",
+        CommandWord::Clear => "empty the queue; for a member, only what they asked for",
+    }
+}
+
+fn fault(fault: CommandFault) -> String {
+    match fault {
+        CommandFault::NothingToLaunch(word) => {
+            format!("Add a YouTube link after {}", word.written())
+        }
+        CommandFault::OtherSite => "Only YouTube links can be launched".to_owned(),
+        CommandFault::NothingToPlay => {
+            "This YouTube link leads to neither a video nor a playlist".to_owned()
+        }
+        CommandFault::Title => "Title too long, or on several lines".to_owned(),
+        CommandFault::Position => {
+            "Position expected after !seek: 1:30, 1:02:03, 83, +30 or -10".to_owned()
+        }
+        CommandFault::Number => "Number of the queue expected after !remove: 1, 2, 3…".to_owned(),
+        CommandFault::Speed => "Speed expected after !speed: 1, 1.25, 1.5 or 2".to_owned(),
+        CommandFault::Volume => "Volume expected after !volume: from 0 to 100".to_owned(),
+        CommandFault::Alone(word) => format!("{} is written alone", word.written()),
+    }
+}
+
+fn refused(refusal: PlaybackRefusal) -> String {
+    match refusal {
+        PlaybackRefusal::InConversation => {
+            "Playback commands are written in a channel, not in a direct message"
+        }
+        PlaybackRefusal::NotInVoice => "Join a voice channel of this server first",
+        PlaybackRefusal::NotAllowed => {
+            "The right of this voice channel does not let you launch music or a video"
+        }
+        PlaybackRefusal::Disabled | PlaybackRefusal::Unavailable => UNAVAILABLE,
+        PlaybackRefusal::NothingPlays => "Nothing is playing in your voice channel",
+        PlaybackRefusal::NoControl => "Only an admin and the person who requested it can do this",
+        PlaybackRefusal::AdminOnly => "Action reserved for admins",
+        PlaybackRefusal::NothingToClear => "Nothing to remove from the queue",
+        PlaybackRefusal::NoSuchNumber(number) => {
+            return format!("No number {number} in the queue");
+        }
+        PlaybackRefusal::MusicSpeed => "The speed can only be changed for a video",
+    }
+    .to_owned()
+}
+
+fn queued(place: u64, added: u64, requested: u64) -> String {
+    match (requested, place) {
+        (0 | 1, 0) => "Your turn: it is starting".to_owned(),
+        (0 | 1, place) => format!("Added to the queue, in position {place}"),
+        (requested, 0) => format!("{added} added out of {requested}"),
+        (requested, place) => {
+            format!("{added} added out of {requested}, from position {place}")
+        }
+    }
+}
+
+fn failed(failure: PlaybackFailure) -> &'static str {
+    match failure {
+        PlaybackFailure::MusicNotInstalled => UNAVAILABLE,
+        PlaybackFailure::MusicUnavailable => "Music is unavailable for now",
+        PlaybackFailure::NotFound => "Private or unknown video",
+        PlaybackFailure::NotPlayable => "This video only plays on YouTube",
+        PlaybackFailure::Live => "A live stream cannot be launched",
+        PlaybackFailure::AdultsOnly => "This video is restricted to adults",
+        PlaybackFailure::TooLong => "Too long: 6 h at most for music, 12 h for a video",
+        PlaybackFailure::QueueFull => "Queue full: 50 items at most, 25 of them per member",
+        PlaybackFailure::RateLimited => "Too many requests in a minute: wait a little",
+        PlaybackFailure::YoutubeUnavailable => "YouTube does not answer: try again later",
+        PlaybackFailure::NoLongerAllowed => {
+            "Nothing was launched: you left the voice channel, or lost the right to launch there"
+        }
+    }
+}

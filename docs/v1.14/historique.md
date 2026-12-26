@@ -63,6 +63,21 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T214** : envoyer `watch_playback` avant `report_playback` ; pas de `unwatch_playback` après `blocked` ou `live`. **Pour T215 et T214** : « Regarder ensemble » envoie l'identifiant du message et son canal. **Pour T220** : la musique se branche dans `playback/start.rs` (`without_music`), et `MemberRate` sert aussi aux recherches.
   - **Limites connues** : une personne qui regarde seule est crue sur un refus ; direct, vidéo pour adultes et vidéo trop longue ne se voient que dans le lecteur ; si YouTube est lent, la rafale d'un membre peut faire échouer le lancement d'un autre.
   - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 2 défauts corrigés.
+- [x] **T212** — Client : commandes et bandeau (dev senior).
+  - **Fait le 26/12/2026** : commandes `!` lues par une fonction pure (`composer/command.rs`), règles de ce qui est permis (`app/playback/rules.rs`), liste d'aide, tuile dans l'appel, ligne des canaux, bandeau et file dans la colonne de droite, un dessin par seconde au plus.
+  - **Exigences** : F514, F516, F519, F520, F522 à F524, F526 à F529, F546 (client) : `composer/command/tests.rs`, `app/model/tests/playback/{commands,answers,banner,offers,queue}.rs`, `client/src/views/tests/playback.rs`.
+  - **Jamais vu à l'écran** : une fenêtre de mesure a seulement vérifié que rien ne plante et que le bandeau tient dans sa colonne.
+  - **Accroches** : T213, `views/call.rs::render` et `CallView.banner` ; T214, `launch_answered` ; T215, `views/playback.rs::banner(view, place, ctx)` ; T225, `target()` refuse encore les titres, avis `PlaybackStopped` à faire.
+  - **Limites connues** : gpui 0.2.2 n'expose rien aux lecteurs d'écran ; en fenêtre minimale, le bandeau prend environ 120 px de haut.
+  - **Revue** : règles lues par l'orchestrateur ; `code-review medium`, 8 défauts corrigés.
+
+### Étape 122
+
+- [x] **T216** — Confidentialité, outils, documentation (dev junior, relu par un dev senior).
+  - **Fait le 26/12/2026** : `docs/CONFIDENTIALITE.md`, textes de F400 (catalogues, `disvoice.toml`, `read_config`), `docs/SPEC.md`, `docs/MCP.md`, README, et `disvoice-cli playback` (`play`, `queue`, `pause`, `resume`, `seek`, `skip`, `remove`, `speed`, `volume`, `stop`, `clear`).
+  - **Exigences** : F381, F400, F531 (textes) ; `client-cli/tests/playback.rs` avec un vrai serveur et un faux YouTube.
+  - **À relire en T217** : l'accord, « Regarder » et le retrait dans les réglages, décrits avant d'exister (T213) ; les cookies en mémoire sous Windows (T210). **À la seconde livraison** : F400 dit « une vidéo », pas encore la musique.
+  - **Revue** : `code-review medium` par un dev senior ; deux textes inexacts et un canal ambigu corrigés, tests renforcés.
 
 ### Hors plan
 

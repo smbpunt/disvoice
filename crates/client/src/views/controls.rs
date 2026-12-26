@@ -7,12 +7,13 @@ use disvoice_client_core::app::{ControlsView, Intent, SettingToggleView, VoiceIc
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
+    App, ClickEvent, Div, ElementId, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
+    Window, div, svg,
 };
 
 use super::Ctx;
-use super::widgets::{clickable, icon_button, raised};
+use super::widgets::{clickable, icon_button, keep_focus, raised};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -70,6 +71,16 @@ pub(crate) fn chip(
         .font_weight(t.weight.medium)
         .child(label.into());
     clickable(base, on_click, t)
+}
+
+/// Bordered button that takes the keyboard, by Tab only: a press leaves it
+/// where it is. Enter does what a click does.
+pub(crate) fn by_tab(button: Stateful<Div>, t: &Theme) -> Stateful<Div> {
+    let ring = t.color.accent;
+    button
+        .tab_index(0)
+        .focus(move |style| style.border_color(ring))
+        .on_mouse_down(MouseButton::Left, keep_focus)
 }
 
 /// Chip for an action that takes away (delete, ban, turn off).

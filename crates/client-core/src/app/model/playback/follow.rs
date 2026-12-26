@@ -19,6 +19,8 @@ impl AppModel {
     /// and what is on screen.
     pub(crate) fn follow_playback(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.hear_common_volume(states);
+        self.settle_held(states);
+        self.settle_queue(states);
         if self.playback.asked.is_some_and(|asked| {
             states.active_voice() != Some(asked) || video_of(asked, states).is_none()
         }) {

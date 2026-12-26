@@ -54,7 +54,7 @@ impl AppModel {
     }
 
     /// Enter or Tab in the composer validates the chosen nickname (or emoji,
-    /// F204), and Esc closes the list, when it is open
+    /// F204) or command (F529), and Esc closes the list, when it is open
     /// (F113); `true` if the action served the list. The emoji list
     /// goes first.
     pub(super) fn handled_by_suggestions(
@@ -67,6 +67,12 @@ impl AppModel {
             Intent::Submit(Field::Composer) | Intent::FocusNext(Field::Composer)
         );
         let closes = *intent == Intent::Cancel && self.nothing_over_the_chat();
+        if (validates || closes) && self.command_list_key(validates, states) {
+            return true;
+        }
+        if self.commands_only() {
+            return false;
+        }
         if (validates || closes) && self.emoji_list_key(validates, states) {
             return true;
         }
@@ -81,6 +87,24 @@ impl AppModel {
         }
     }
 
+    /// Enter, Tab (`validates`) or Esc in the list of the commands (F529);
+    /// `false` without a list.
+    fn command_list_key(&mut self, validates: bool, states: &dyn ServerStates) -> bool {
+        let offered = self.commands_here(states);
+        if validates {
+            self.composer
+                .command_accept(None, &offered, &mut self.revisions)
+        } else {
+            self.composer.command_dismiss(&offered)
+        }
+    }
+
+    /// A command is written: its `@` and `:` open no list (F514).
+    fn commands_only(&self) -> bool {
+        self.current()
+            .is_some_and(|place| self.writes_command(place))
+    }
+
     /// Up or down arrow in the composer (F113).
     pub(super) fn arrow(
         &mut self,
@@ -88,7 +112,14 @@ impl AppModel {
         arrow: Arrow,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if field == Field::Composer && !self.emoji_list_arrow(arrow, states) {
+        if field != Field::Composer {
+            return Vec::new();
+        }
+        let offered = self.commands_here(states);
+        if self.composer.command_arrow(arrow, &offered) || self.commands_only() {
+            return Vec::new();
+        }
+        if !self.emoji_list_arrow(arrow, states) {
             let candidates = self.mention_candidates(states);
             self.composer.arrow(arrow, &candidates);
         }
@@ -110,7 +141,11 @@ impl AppModel {
         index: usize,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if self.emoji_list_pick(index, states) {
+        let offered = self.commands_here(states);
+        let taken = self
+            .composer
+            .command_accept(Some(index), &offered, &mut self.revisions);
+        if taken || self.commands_only() || self.emoji_list_pick(index, states) {
             return Vec::new();
         }
         let candidates = self.mention_candidates(states);

@@ -3,10 +3,11 @@
 
 use std::future::Future;
 use std::path::Path;
+use std::time::Duration;
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use disvoice_client_core::{ConnectRequest, Connection, KnownServers, connect};
-use disvoice_protocol::{Id, Nickname, ServerPassword};
+use disvoice_protocol::{ClientMessage, Id, Nickname, ServerMessage, ServerPassword};
 
 use crate::{ServerArgs, explain, load_identity};
 
@@ -46,4 +47,35 @@ where
 /// Identifier given on the command line.
 pub(crate) fn id<M>(value: u64) -> anyhow::Result<Id<M>> {
     Id::new(value).context("invalid identifier")
+}
+
+/// Longest wait for the answer to a request.
+pub(crate) const ANSWER_WAIT: Duration = Duration::from_secs(15);
+
+/// Sends a request and reads until its `ack`, at most [`ANSWER_WAIT`]; a
+/// refusal or a silent server is an error. The messages read meanwhile
+/// are returned, in order.
+pub(crate) async fn ask(
+    connection: &mut Connection,
+    message: ClientMessage,
+) -> anyhow::Result<Vec<ServerMessage>> {
+    let id = connection.send(message).await?;
+    let deadline = tokio::time::Instant::now() + ANSWER_WAIT;
+    let mut before = Vec::new();
+    loop {
+        let Ok(message) = tokio::time::timeout_at(deadline, connection.next_message()).await else {
+            bail!(
+                "no answer from the server within {} s",
+                ANSWER_WAIT.as_secs()
+            );
+        };
+        match message.context("connection interrupted")? {
+            ServerMessage::Ack { request_id } if request_id == id => return Ok(before),
+            ServerMessage::Error {
+                request_id: Some(request_id),
+                error,
+            } if request_id == id => bail!("refused by the server: {error:?}"),
+            other => before.push(other),
+        }
+    }
 }

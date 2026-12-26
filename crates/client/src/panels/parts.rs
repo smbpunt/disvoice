@@ -8,7 +8,7 @@ use disvoice_client_core::app::{
     AppView, CallBarView, CallView, CenterView, ChannelGroup, ChatView, ControlsView,
     DirectSectionView, HomeView, ImageViewerView, LauncherView, LevelMenuView, LibraryView,
     MainView, MembersView, ModalView, Monogram, NicknameNoteView, OfflineView, PhotoKey, PinsView,
-    SearchView, ServerMenuItem, ServerView, ShareView, SideView, Status, StatusMenuView,
+    QueueView, SearchView, ServerMenuItem, ServerView, ShareView, SideView, Status, StatusMenuView,
     StorageAlertView, TitleBarView, VideoId, VoiceBarView,
 };
 
@@ -177,6 +177,7 @@ pub(crate) enum Side<'a> {
     Members(&'a MembersView),
     Pins(&'a PinsView),
     Search(&'a SearchView),
+    Queue(&'a QueueView),
 }
 
 impl<'a> Side<'a> {
@@ -187,6 +188,7 @@ impl<'a> Side<'a> {
             SideView::Members => Self::Members(&server.members),
             SideView::Pins(shown) => Self::Pins(shown),
             SideView::Search(shown) => Self::Search(shown),
+            SideView::Queue(shown) => Self::Queue(shown),
         })
     }
 }

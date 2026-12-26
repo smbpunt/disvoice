@@ -25,6 +25,7 @@ mod keys;
 #[cfg(feature = "measure")]
 mod measure;
 mod panels;
+mod playback_icons;
 mod root;
 mod screen;
 mod shell;

@@ -32,6 +32,10 @@ impl AppModel {
             Asked::Members(ticket) => self.members_found(ticket, result),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
             Asked::ServerTheme(ticket) => self.server_theme_answered(server, ticket, result),
+            Asked::Launch(ticket) => {
+                self.launch_answered(server, ticket, &result, states);
+                Vec::new()
+            }
         };
         commands.extend(self.settle_photos(states));
         commands
@@ -69,6 +73,10 @@ impl AppModel {
             (Purpose::Playback, Err(error)) => {
                 tracing::debug!("video player: request refused: {error}");
                 self.playback_refused()
+            }
+            (Purpose::PlaybackOrder(ticket), result) => {
+                self.playback_order_answered(ticket, result);
+                Vec::new()
             }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),

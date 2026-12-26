@@ -9,6 +9,7 @@
 //! converts its values and redraws the windows.
 
 mod backdrop;
+mod banner;
 mod colors;
 mod emoji;
 #[cfg(test)]
@@ -33,6 +34,7 @@ use std::sync::Arc;
 use gpui::{App, Global};
 
 pub(crate) use backdrop::{BackdropPaint, HorizonPaint, StrokePaint};
+pub(crate) use banner::BannerSizes;
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use launcher::LauncherSizes;
@@ -70,6 +72,8 @@ pub(crate) struct Theme {
     pub(crate) search: SearchSizes,
     /// Controls of the watched share in the call view.
     pub(crate) viewer: ViewerSizes,
+    /// Banner of what a voice channel plays (F528).
+    pub(crate) banner: BannerSizes,
     /// Launcher of the shares (F448).
     pub(crate) launcher: LauncherSizes,
     /// Files of a message and image viewer (F240 to F243).
@@ -99,6 +103,7 @@ impl Theme {
             emoji: EmojiSizes::new(),
             search: SearchSizes::new(),
             viewer: ViewerSizes::new(),
+            banner: BannerSizes::new(),
             launcher: LauncherSizes::new(),
             pictures: PictureSizes::new(),
             #[cfg(any(target_os = "macos", target_os = "windows"))]

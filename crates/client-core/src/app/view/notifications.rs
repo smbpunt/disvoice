@@ -1,13 +1,17 @@
 //! "Notifications" tab (F349) and the "Notifications" menu of a server or
 //! a place (F342): what they show, from the model.
 
-use super::super::intent::{Intent, LevelTarget, NotifyIntent, SettingsTab};
+use disvoice_protocol::{ChannelId, ChannelKind, FeatureState};
+
+use super::super::intent::{Intent, LevelTarget, NotifyIntent, PlaybackOrder, SettingsTab};
 use super::super::model::AppModel;
 use super::super::model::notifications::place_kind;
+use super::super::model::playback::sees_queue;
 use super::{CheckboxView, SettingToggleView};
 use crate::desktop::Authorization;
-use crate::i18n::{Lang, NotifyLabel};
+use crate::i18n::{Lang, NotifyLabel, PlaybackLabel};
 use crate::notify::{Level, Preview, ReplyNotice, Switch};
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// A level among the three (F342).
@@ -57,6 +61,8 @@ pub struct LevelMenuView {
     pub target: LevelTarget,
     /// The three levels.
     pub options: Vec<LevelOption>,
+    /// "File d'attente" of a voice channel, for whoever sees it (F528).
+    pub queue: Option<(String, Intent)>,
 }
 
 pub(super) fn view(model: &AppModel) -> NotificationsView {
@@ -153,5 +159,24 @@ pub(super) fn menu(model: &AppModel, state: &ServerState) -> Option<LevelMenuVie
         title: NotifyLabel::Menu.text(lang).to_owned(),
         target,
         options: options(lang, current, |level| NotifyIntent::SetLevel(target, level)),
+        queue: match target {
+            LevelTarget::Server => None,
+            LevelTarget::Place(place) => queue(state, (server, place), lang),
+        },
+    })
+}
+
+/// Entry that opens the queue of a voice channel (F528), one's own or, for an
+/// admin, any; none while music and videos are switched off (F542).
+fn queue(
+    state: &ServerState,
+    (server, channel): (ServerId, ChannelId),
+    lang: Lang,
+) -> Option<(String, Intent)> {
+    let voice = matches!(state.channel(channel)?.kind, ChannelKind::Voice { .. });
+    let on = state.features().playback == FeatureState::Enabled;
+    (voice && on && sees_queue(state, channel)).then(|| {
+        let open = Intent::PlaybackOrder(server, channel, PlaybackOrder::OpenQueue);
+        (PlaybackLabel::Queue.text(lang).to_owned(), open)
     })
 }

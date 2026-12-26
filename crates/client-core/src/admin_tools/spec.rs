@@ -142,7 +142,9 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     un joker (*.exemple.fr) ou une URL sont refusés. Quand les aperçus sont \
     activés, le serveur contacte les sites cités dans les messages, \
     messages privés compris. Ces sites voient l'adresse du serveur, jamais \
-    celle des membres. Aucun outil ne donne le titre, la description, \
+    celle des membres. Le serveur contacte aussi YouTube quand une vidéo est \
+    lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. \
+    Aucun outil ne donne le titre, la description, \
     l'image ni le lien d'un aperçu. \
     priority_attenuation_percent (à la racine, facultatif, entier de 0 à 100 \
     par pas de 10, 70 par défaut, appliqué à chaud) dit de combien les autres \

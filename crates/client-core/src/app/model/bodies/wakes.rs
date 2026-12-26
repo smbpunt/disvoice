@@ -53,6 +53,7 @@ pub(crate) fn after_intent(intent: &Intent) -> Messages {
         Intent::MemberCard(_) | Intent::LinkPreview(_) | Intent::Direct(_) => Redrawn,
         Intent::Desktop(_) | Intent::Notify(_) | Intent::Quit => Redrawn,
         Intent::ToggleServerThemes | Intent::ServerTheme(_) | Intent::Playback(_) => Redrawn,
+        Intent::StepSlider(..) | Intent::PlaybackOrder(..) => Redrawn,
     }
 }
 

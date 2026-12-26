@@ -1,12 +1,13 @@
 //! Right column of a synced server (F183): the online members,
-//! the pins list of the displayed chat (F218) or the results
-//! of a search (F222), depending on what the model says.
+//! the pins list of the displayed chat (F218), the results of a search
+//! (F222) or the queue of a voice channel (F528), depending on what the
+//! model says.
 
 use disvoice_client_core::i18n::PinsLabel;
 use gpui::{AnyElement, Div, IntoElement as _, ParentElement as _, Styled as _};
 
 use super::widgets::{panel, section_label};
-use super::{Ctx, members, pins, search_results};
+use super::{Ctx, members, pins, queue, search_results};
 use crate::panels::parts::Side;
 
 /// Right column: title in capitals, then its content.
@@ -24,6 +25,10 @@ pub(crate) fn render(side: &Side, ctx: &Ctx) -> Div {
         Side::Search(shown) => (
             search_results::title(shown, ctx).into_any_element(),
             search_results::list(shown, ctx).into_any_element(),
+        ),
+        Side::Queue(shown) => (
+            queue::title(shown, ctx).into_any_element(),
+            queue::list(shown, ctx).into_any_element(),
         ),
     };
     panel(t)

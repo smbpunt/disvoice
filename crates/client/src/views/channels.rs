@@ -22,7 +22,7 @@ use super::widgets::{
     Face, caption, floating_menu, link, mention_pill, panel, raised, section_label, server_tile,
     tile_size, unread_pill,
 };
-use super::{Ctx, channel_videos, notifications, participants, top_bar, user_panel};
+use super::{Ctx, channel_videos, notifications, participants, playback, top_bar, user_panel};
 use crate::panels::parts::Channels;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -194,7 +194,7 @@ fn group_view(group: &ChannelGroup, ctx: &Ctx) -> Div {
         )
 }
 
-/// Channel, then the participants of a voice channel.
+/// Channel, then the participants of a voice channel and what it plays.
 fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
     div()
         .child(channel_row(channel, ctx))
@@ -204,6 +204,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .iter()
                 .map(|participant| participants::row(participant, ctx)),
         )
+        .children(playback::row(channel, ctx))
         .children(channel_videos::rows(channel, ctx))
 }
 

@@ -1,0 +1,185 @@
+//! Music and videos of the voice channels (F514 to F529): commands of the
+//! chat, banner, queue, and what a launch becomes.
+
+use disvoice_protocol::PlaybackFailure;
+
+use super::{Lang, en, fr};
+use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
+
+/// Fixed text of the music and videos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackLabel {
+    /// What plays is music (F527).
+    Music,
+    /// What plays is a video (F527).
+    Video,
+    /// Nobody watches yet.
+    Waiting,
+    /// The item is being prepared, or the queue is awaited.
+    Loading,
+    /// Paused for everyone.
+    Paused,
+    /// Button: pause for everyone (F523).
+    Pause,
+    /// Button: play again.
+    Resume,
+    /// Button: next item.
+    Next,
+    /// Speed of a video.
+    Speed,
+    /// Progress bar.
+    Progress,
+    /// Volume set for the whole channel (F526).
+    CommonVolume,
+    /// My own volume of the playbacks (F526).
+    MyVolume,
+    /// Title of the queue, and the button that opens it (F528).
+    Queue,
+    /// Nothing waits.
+    QueueEmpty,
+    /// Button of an item that waits.
+    Remove,
+}
+
+impl PlaybackLabel {
+    /// Text in this language.
+    pub fn text(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => fr::playback::label(self),
+            Lang::En => en::playback::label(self),
+        }
+    }
+}
+
+/// A command as it is written, `!` included (F514): the same in both
+/// languages.
+pub(crate) fn command_word(word: CommandWord) -> &'static str {
+    match word {
+        CommandWord::Play => "!play",
+        CommandWord::Watch => "!watch",
+        CommandWord::Pause => "!pause",
+        CommandWord::Resume => "!resume",
+        CommandWord::Seek => "!seek",
+        CommandWord::Skip => "!skip",
+        CommandWord::Remove => "!remove",
+        CommandWord::Speed => "!speed",
+        CommandWord::Volume => "!volume",
+        CommandWord::Queue => "!queue",
+        CommandWord::Stop => "!stop",
+        CommandWord::Clear => "!clear",
+    }
+}
+
+/// Sentence of the music and videos, with its parameters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlaybackText {
+    /// Who asked for the item.
+    RequestedBy(String),
+    /// What a command does, in the list offered after `!` (F529).
+    Help(CommandWord),
+    /// A command badly written (F514).
+    Fault(CommandFault),
+    /// Not possible here, now or for me: nothing was sent.
+    Refused(PlaybackRefusal),
+    /// Launched (F519): place of the first item added (0: it plays at once),
+    /// how many were added, and out of how many.
+    Queued {
+        /// Place in the queue.
+        place: u64,
+        /// Added.
+        added: u64,
+        /// Asked for.
+        requested: u64,
+    },
+    /// Not launched (F520).
+    Failed(PlaybackFailure),
+    /// The server refused a launch, for this reason.
+    LaunchRefused(String),
+    /// The server refused an action on what plays, for this reason.
+    ActionRefused(String),
+}
+
+impl PlaybackText {
+    /// Text in this language.
+    pub fn text(&self, lang: Lang) -> String {
+        match lang {
+            Lang::Fr => fr::playback::text(self),
+            Lang::En => en::playback::text(self),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    const FAILURES: [PlaybackFailure; 11] = [
+        PlaybackFailure::MusicNotInstalled,
+        PlaybackFailure::MusicUnavailable,
+        PlaybackFailure::NotFound,
+        PlaybackFailure::NotPlayable,
+        PlaybackFailure::Live,
+        PlaybackFailure::AdultsOnly,
+        PlaybackFailure::TooLong,
+        PlaybackFailure::QueueFull,
+        PlaybackFailure::RateLimited,
+        PlaybackFailure::YoutubeUnavailable,
+        PlaybackFailure::NoLongerAllowed,
+    ];
+
+    /// F520: each reason has a sentence of its own, in both languages.
+    #[test]
+    fn each_failure_has_its_sentence() {
+        let mut seen = HashSet::new();
+        for lang in [Lang::Fr, Lang::En] {
+            for failure in FAILURES {
+                let text = PlaybackText::Failed(failure).text(lang);
+                assert!(seen.insert(text), "{failure:?} {lang:?}");
+            }
+        }
+    }
+
+    /// F546: the words of the specification.
+    #[test]
+    fn without_the_music_program_the_function_is_unavailable() {
+        for text in [
+            PlaybackText::Refused(PlaybackRefusal::Unavailable),
+            PlaybackText::Failed(PlaybackFailure::MusicNotInstalled),
+        ] {
+            let text = text.text(Lang::Fr);
+            assert_eq!(text, "Fonctionnalité non disponible sur ce serveur");
+        }
+    }
+
+    /// F519: the place, and how much of a playlist fits.
+    #[test]
+    fn a_launch_says_its_place() {
+        let queued = |place, added, requested| {
+            let text = PlaybackText::Queued {
+                place,
+                added,
+                requested,
+            };
+            text.text(Lang::Fr)
+        };
+        assert_eq!(queued(0, 1, 1), "C'est votre tour : la lecture commence");
+        assert_eq!(queued(3, 1, 1), "Ajouté à la file, en position 3");
+        assert_eq!(
+            queued(3, 25, 80),
+            "25 ajoutés sur 80, à partir de la position 3"
+        );
+        assert_eq!(queued(0, 25, 80), "25 ajoutés sur 80");
+        assert_eq!(queued(0, 4, 4), "4 ajoutés sur 4");
+    }
+
+    /// F529: every command is explained.
+    #[test]
+    fn each_command_is_explained() {
+        for lang in [Lang::Fr, Lang::En] {
+            let texts = CommandWord::ALL.map(|word| PlaybackText::Help(word).text(lang));
+            assert_eq!(HashSet::from(texts).len(), CommandWord::ALL.len());
+        }
+    }
+}

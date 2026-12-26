@@ -316,11 +316,14 @@ pub struct MessageView {
     pub notices: Vec<String>,
 }
 
-/// Nickname proposed under the composer (F113).
+/// Nickname (F113), emoji (F204) or command (F529) proposed above the
+/// composer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SuggestionView {
-    /// "@nickname".
+    /// "@nickname", "!command".
     pub label: String,
+    /// What a command does, beside it.
+    pub help: Option<String>,
     /// Chosen with the arrows: Enter or Tab confirms it.
     pub selected: bool,
     /// Click action.

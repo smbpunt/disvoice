@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{ChannelId, UserId};
 
-use super::{MosaicView, ParticipantView, WebcamsView};
+use super::{MosaicView, ParticipantView, PlaybackBannerView, PlayingView, WebcamsView};
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
@@ -28,6 +28,11 @@ pub struct CallView {
     pub mosaic: Option<MosaicView>,
     /// Webcams at the place of the photos (F478, F481).
     pub webcams: WebcamsView,
+    /// What the room plays, beside the participants and not among them: it is
+    /// not counted (F527).
+    pub playing: Option<PlayingView>,
+    /// Banner of what plays (F528), of its own, never over a video.
+    pub banner: Option<PlaybackBannerView>,
 }
 
 /// Online members column (F183). The protocol does not give the

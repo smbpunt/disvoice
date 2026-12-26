@@ -1,6 +1,8 @@
 //! Actions on the player of the YouTube videos of one's voice channel (F530
-//! to F534), and what the interface reports of it. What holds for everyone
-//! (pause, skip, common volume) is not here.
+//! to F534), and what the interface reports of it; apart, what holds for
+//! everyone ([`PlaybackOrder`]).
+
+use disvoice_protocol::{PlaybackEntryId, PlaybackSpeed};
 
 use crate::app::video_plan::PlayerRoom;
 use crate::player::{PlayerEvent, PlayerId};
@@ -29,6 +31,29 @@ pub enum PlaybackIntent {
     Room(PlayerRoom),
     /// What this player says: a report of the interface.
     Player(PlayerId, PlayerEvent),
+}
+
+/// Button of the banner or of the queue of a voice channel (F523, F528): what
+/// it does holds for everyone. An item is named by its number, that of the
+/// screen: two people who go to the next one skip only one. The positions and
+/// the common volume come from their sliders
+/// ([`SharedSlider`](super::SharedSlider)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackOrder {
+    /// Pauses the item where it is.
+    Pause(PlaybackEntryId),
+    /// Plays it again.
+    Resume(PlaybackEntryId),
+    /// Goes to the next one.
+    Skip(PlaybackEntryId),
+    /// Takes an item that waits out of the queue.
+    Remove(PlaybackEntryId),
+    /// Changes the speed of a video.
+    SetSpeed(PlaybackEntryId, PlaybackSpeed),
+    /// Opens the queue in the right column, for me alone.
+    OpenQueue,
+    /// Closes it.
+    CloseQueue,
 }
 
 impl PlaybackIntent {

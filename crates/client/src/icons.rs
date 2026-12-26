@@ -10,7 +10,7 @@ use gpui::{AssetSource, SharedString};
 
 const MIC: &str = "icons/mic.svg";
 const MIC_OFF: &str = "icons/mic-off.svg";
-const HEADPHONES: &str = "icons/headphones.svg";
+pub(crate) const HEADPHONES: &str = "icons/headphones.svg";
 const HEADPHONE_OFF: &str = "icons/headphone-off.svg";
 /// Priority speaker (F439).
 const MEGAPHONE: &str = "icons/megaphone.svg";
@@ -68,7 +68,7 @@ const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
 /// Sound of a watched share, on and off (F463).
-const VOLUME: &str = "icons/volume-2.svg";
+pub(crate) const VOLUME: &str = "icons/volume-2.svg";
 const VOLUME_OFF: &str = "icons/volume-x.svg";
 /// A video large, or all the same size (F462).
 const ENLARGE: &str = "icons/maximize-2.svg";
@@ -192,6 +192,7 @@ impl AssetSource for Assets {
         Ok(EMBEDDED
             .iter()
             .chain(&crate::site_icons::EMBEDDED)
+            .chain(&crate::playback_icons::EMBEDDED)
             .find(|(embedded, _)| *embedded == path)
             .map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }
@@ -200,6 +201,7 @@ impl AssetSource for Assets {
         Ok(EMBEDDED
             .iter()
             .chain(&crate::site_icons::EMBEDDED)
+            .chain(&crate::playback_icons::EMBEDDED)
             .filter(|(embedded, _)| embedded.starts_with(path))
             .map(|(embedded, _)| SharedString::from(*embedded))
             .collect())

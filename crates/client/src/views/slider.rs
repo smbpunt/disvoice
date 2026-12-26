@@ -6,13 +6,14 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use disvoice_client_core::app::{Intent, LevelView, Slider, SliderView, TrackPoint};
+use disvoice_client_core::app::{Intent, LevelView, Slider, SliderView, Step, TrackPoint};
 use gpui::{
     AppContext as _, Bounds, Context, DefiniteLength, Div, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Pixels, Point, Render, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, relative,
+    KeyDownEvent, Keystroke, MouseButton, ParentElement as _, Pixels, Point, Render, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, relative,
 };
 
+use super::controls::by_tab;
 use super::widgets::caption;
 use crate::intents::Intents;
 use crate::theme::Theme;
@@ -34,6 +35,51 @@ pub(crate) fn slider(view: &SliderView, id: &str, intents: &Intents, t: &Theme) 
                 .child(caption(view.value.clone(), t).flex_none()),
         )
         .child(track(view, id, intents, t))
+}
+
+/// The bar alone, reached by Tab: an arrow moves it one step (F528).
+pub(crate) fn reachable(
+    view: &SliderView,
+    id: &str,
+    intents: &Intents,
+    t: &Theme,
+) -> Stateful<Div> {
+    let (slider, keys) = (view.slider, intents.clone());
+    let bar = track(view, id, intents, t)
+        .border(t.size.border)
+        .border_color(t.color.transparent)
+        .rounded_full()
+        .on_key_down(move |event: &KeyDownEvent, _, cx| {
+            if let Some(step) = step(&event.keystroke) {
+                cx.stop_propagation();
+                keys.send(Intent::StepSlider(slider, step));
+            }
+        });
+    by_tab(bar, t)
+}
+
+/// The bar alone, without a handle: it is read, not moved.
+pub(crate) fn still(view: &SliderView, id: &str, t: &Theme) -> Stateful<Div> {
+    let place = relative(f32::from(view.permille) / 1000.);
+    div()
+        .id(SharedString::from(format!("{id}-still")))
+        .flex()
+        .items_center()
+        .h(t.size.slider_handle)
+        .child(line(place, t))
+}
+
+/// What a key does on a bar.
+fn step(key: &Keystroke) -> Option<Step> {
+    let held = key.modifiers;
+    if held.control || held.alt || held.shift || held.platform {
+        return None;
+    }
+    match key.key.as_str() {
+        "left" | "down" => Some(Step::Down),
+        "right" | "up" => Some(Step::Up),
+        _ => None,
+    }
 }
 
 /// Drag in progress on the bar of a slider: only this slider follows the
@@ -106,7 +152,20 @@ fn bar(permille: u16, placed: &Rc<Cell<Option<Bounds<Pixels>>>>, t: &Theme) -> D
         .absolute()
         .size_full()
     };
-    let line = div()
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .w_full()
+        .h(t.size.slider_handle)
+        .child(marker)
+        .child(line(place, t))
+        .child(handle(place, t))
+}
+
+/// The track and its part filled up to `place`.
+fn line(place: DefiniteLength, t: &Theme) -> Div {
+    div()
         .relative()
         .w_full()
         .h(t.size.slider_track)
@@ -121,16 +180,7 @@ fn bar(permille: u16, placed: &Rc<Cell<Option<Bounds<Pixels>>>>, t: &Theme) -> D
                 .w(place)
                 .rounded_full()
                 .bg(t.color.accent),
-        );
-    div()
-        .relative()
-        .flex()
-        .items_center()
-        .w_full()
-        .h(t.size.slider_handle)
-        .child(marker)
-        .child(line)
-        .child(handle(place, t))
+        )
 }
 
 /// Handle, centered on its place.
@@ -218,5 +268,22 @@ mod tests {
         assert_eq!(at(60.), TrackPoint::new(-40, 200));
         let empty = Bounds::new(point(px(0.), px(0.)), size(px(0.), px(16.)));
         assert_eq!(track_point(point(px(5.), px(5.)), empty), None);
+    }
+
+    /// F528: the arrows move a bar that has the keyboard, a shortcut does not.
+    #[test]
+    fn arrows_move_the_bar() {
+        let key = |keys| step(&Keystroke::parse(keys).expect("key"));
+        for (keys, expected) in [
+            ("left", Some(Step::Down)),
+            ("down", Some(Step::Down)),
+            ("right", Some(Step::Up)),
+            ("up", Some(Step::Up)),
+            ("shift-right", None),
+            ("tab", None),
+            ("a", None),
+        ] {
+            assert_eq!(key(keys), expected, "{keys}");
+        }
     }
 }
