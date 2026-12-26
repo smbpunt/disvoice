@@ -108,6 +108,14 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **À relire en T217** : l'accord, « Regarder » et le retrait dans les réglages, décrits avant d'exister (T213) ; les cookies en mémoire sous Windows (T210). **À la seconde livraison** : F400 dit « une vidéo », pas encore la musique.
   - **Revue** : `code-review medium` par un dev senior ; deux textes inexacts et un canal ambigu corrigés, tests renforcés.
 
+- [x] **T215** — Client : fenêtre à part, plein écran.
+  - **Fait le 26/12/2026** : la vidéo s'ouvre dans une fenêtre à part ou en plein écran, bandeau et boutons au-dessus de l'image ; rappel « Vidéo en pause chez vous. » au-dessus de la barre d'appel, avec « Revenir à l'appel » et « Ouvrir à part » ; « Pas assez de place » propose aussi « Ouvrir à part » ; fenêtre à part de 560 × 440 points au moins, qui garde sa place.
+  - **Passage d'une fenêtre à l'autre** : le lecteur est fermé, puis un autre s'ouvre là où en sont les autres. Jamais deux lecteurs, rien n'est envoyé pour tous.
+  - **Exigences** : F533 (à part et en plein écran, cas par cas) : `client-core/src/app/model/tests/playback/window_rule.rs`, `app/video_plan/player.rs`, `desktop/window.rs` ; F530, F532, F534, F535 : `tests/playback/{windows,window_offers}.rs`, `client/src/views/tests/player.rs` ; F489 : `runtime/tests/awake.rs`.
+  - **Système** : ordre et place de nos propres fenêtres, sans autorisation de macOS ; Échap rendu au client après un clic dans la vidéo, une seule fois même maintenu.
+  - **Revue** : logique du client, partie système et règle F533 relues par l'orchestrateur, rien à renvoyer ; `code-review medium`, six remarques traitées. Cinq points du code cassés un à un, tous vus.
+  - **Limites** : rien vu à l'écran ; la fenêtre à part s'ouvre la première fois au centre, souvent sur la principale : un clic dans la principale la recouvre et met la vidéo en pause, jusqu'à ce qu'on la déplace ; chaque passage recharge le lecteur, avec peut-être une publicité ; la vidéo dans l'appel ne se met pas en pause sous la fenêtre à part d'un partage (règle de T213) ; à 860 points de large, une icône peut être un peu coupée.
+
 ### Étape 124
 
 - [x] **T219** — Programme de musique : connexion, recherche (sensible).

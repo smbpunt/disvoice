@@ -143,3 +143,17 @@ Sous Windows, dans le vrai client, une fois T213 faite.
 - **T228.7** — macOS : réduire la fenêtre, rien ne s'arrête ; puis « Arrêter le partage » du menu système, arrêt sans son.
 - **T228.8** — Windows et macOS : « Changer de source ou de qualité ». La liste s'ouvre avec la source choisie, sans le sélecteur de macOS ; changer la seule qualité ne coupe pas l'image chez l'autre ; un clic sur l'onglet déjà ouvert ramène la liste.
 - **T228.9** — En partageant : changer de canal, se faire déplacer, puis couper le réseau. Aucun « Arrêt du partage impossible ».
+
+## Fenêtre à part et plein écran (T215)
+
+- **T215.1** — Ouvrir à part, puis « Ramener » : la vidéo reprend en quelques secondes où en sont les autres, sans pause chez eux.
+- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : le bandeau est au-dessus de l'image, et le retour se fait au point de départ.
+- **T215.3** — En plein écran, cliquer dans la vidéo puis Échap (macOS et Windows) : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé.
+- **T215.4** — Deux écrans : vidéo à part sur le second, chat sur le premier, elle joue. Son plein écran s'ouvre sur le second.
+- **T215.5** — Passer la fenêtre principale devant la fenêtre à part : pause. La dégager : reprise. Une autre application devant : elle continue.
+- **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue.
+- **T215.7** — Fermer la fenêtre à part : tout s'arrête chez moi. Fermer la principale : tout se ferme, et la vidéo revient dans l'appel à la réouverture.
+- **T215.8** — macOS : quitter le plein écran par le bouton vert ramène au point de départ.
+- **T215.9** — Fenêtre à part à sa taille minimale : la vidéo joue et tout se lit.
+- **T215.10** — Fenêtre principale à 860 points de large : rappel et boutons lisibles.
+- **T215.11** — Fermer puis rouvrir la fenêtre à part, et relancer Disvoice : elle garde sa place.

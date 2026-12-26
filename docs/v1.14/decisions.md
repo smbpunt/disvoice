@@ -325,3 +325,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X70** (T228) — Une fenêtre partagée que son application cache sans la fermer (elle part près de l'horloge) arrête le partage après une seconde. Réduite, déplacée, figée ou sur un autre bureau virtuel, elle reste partagée.
 - **X71** (T228) — Une application qui remplace sa fenêtre par une autre, comme certains jeux en passant en plein écran, arrête le partage : on ne montre jamais une fenêtre que la personne n'a pas choisie.
 - **X72** (T228) — Le son de « Partage arrêté par un admin » sert aussi pour une fenêtre fermée, et s'appelle « Partage interrompu ». Écran débranché ou arrêt depuis le menu de macOS : un message, sans son.
+
+- **X73** (T215) — Fermer la fenêtre à part revient à « Ne plus regarder » : rien ne reste ouvert ni ne joue. « Ramener » sert à revenir à l'appel. Pour un partage, fermer la fenêtre ramène dans l'appel.
+- **X74** (T215) — Fermer la fenêtre principale ferme aussi celles de la vidéo, qui attend en pause dans l'appel et reprend au retour. La réduire ne change rien à la fenêtre à part.
+- **X75** (T215) — La vidéo à part se met en pause dès qu'une autre fenêtre de Disvoice passe devant une partie de sa fenêtre, même à côté de l'image. Une autre application ne l'arrête pas (F533).
+- **X76** (T215) — Pendant une musique de la file, la fenêtre de la vidéo se ferme ; elle se rouvre à la vidéo suivante, jamais directement en plein écran.
