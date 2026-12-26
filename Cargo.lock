@@ -1930,10 +1930,14 @@ dependencies = [
  "disvoice-client-core",
  "disvoice-protocol",
  "disvoice-server",
+ "flate2",
+ "rcgen",
+ "rustls",
  "serde_json",
  "str0m",
  "tempfile",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]

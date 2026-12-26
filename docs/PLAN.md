@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T216, confidentialité, outils et documentation (étape 122).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T214, messages, aperçu et réglages (`v1.14/t214`) ; T216, confidentialité, outils et documentation (`v1.14/t216`). Ensuite, tout attend l'essai T202.1 : T210, T213, T215 et T217.
+- **En cours** : T214, messages, aperçu et réglages (`v1.14/t214`) ; T219, programme de musique, connexion et recherche (`v1.14/t219`). La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; en attendant, la seconde avance : T220, T221, T223.
 
 ### Avant la V1.14
 
@@ -278,9 +278,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T215** — Client : fenêtre à part, plein écran (normale, après T213).
   - Passage du lecteur d'une fenêtre à l'autre, plein écran avec le bandeau hors de l'image, taille minimale, rappel dans le chat.
   - Exigences : F533, F535. Tests : règle de place ; un seul lecteur à la fois. Essais à la main : deux écrans, Échap après un clic dans la vidéo.
-- [ ] **T216** — Confidentialité, outils, documentation (simple, après T211).
-  - `docs/CONFIDENTIALITE.md`, textes de F400, `docs/SPEC.md`, `docs/MCP.md`, README, sous-commande de la CLI pour lancer et contrôler.
-  - Exigences : F381, F400, F531 (textes).
 - [ ] **T217** — Recette des vidéos et version `0.14.0-beta.1` (dev senior).
   - Exigences de la première livraison rattachées à leur test ou à leur essai, essais rangés dans [ESSAIS.md](ESSAIS.md).
 

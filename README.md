@@ -37,7 +37,8 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Notifications du système (messages privés, mentions, réponses), muettes, réglables par serveur, canal et conversation ; sons rangés par catégorie, chacun coupable.
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
-- Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres.
+- Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur contacte aussi YouTube quand une vidéo est lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.
+- Vidéos YouTube regardées ensemble dans un canal vocal (à partir de la 0.14) : une file par canal, pause et position communes, lecteur officiel de YouTube chez chacun, droit de lancer par canal et interrupteur pour tout le serveur. Le lecteur n'existe que sous macOS pour l'instant, Windows à venir ; la musique et la recherche par titre viendront ensuite. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
@@ -116,7 +117,9 @@ docker compose up -d --build
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.
 - La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
-- La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
+- La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur contacte aussi YouTube quand une vidéo est lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
+- Par canal vocal, `playback = "everyone" | "admins" | "nobody"` règle qui peut y lancer une vidéo (`"everyone"` par défaut ; `"nobody"` vaut aussi pour les admins).
+- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative et sans effet utile tant que la musique n'est pas là. Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
 - `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
@@ -234,10 +237,13 @@ $CLI profile $SERVER --nickname alice set-nickname alicia
 $CLI redeem-admin-token $SERVER --nickname alice --token <jeton>
 $CLI channels $SERVER --nickname alice list
 $CLI chat $SERVER --nickname alice send 1 "Salut"
+$CLI playback $SERVER --nickname alice play --channel "Salon vocal" https://youtu.be/<id> --seconds 600
 $CLI admin $SERVER --nickname alice ban 3 --seconds 3600
 ```
 
 Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`. La ligne de commande n'affiche aucun aperçu de lien.
+
+`playback` lance une vidéo par son lien (`play`) et contrôle la lecture d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>`, `volume <0 à 100>`, `stop` (admins) et `clear`, chacune avec `--channel`. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin n'y entre que pour `play`. La ligne de commande prend par défaut l'identité du client de bureau et le déconnecte du serveur, donc du vocal ; `--data-dir` en utilise une autre.
 
 Test de charge (50 clients, 5 canaux, 30 s) :
 
@@ -311,6 +317,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
+- Vidéos YouTube : pas de musique, de recherche ni de playlist pour l'instant ; lecteur sous macOS seulement, Windows à venir. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur.
 - Hors périmètre : client web, client Linux, flou ou image de fond pour la webcam, webcam en message privé, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
