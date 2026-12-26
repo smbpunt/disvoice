@@ -1,5 +1,5 @@
-//! "Advanced" noise reduction (F126): DeepFilterNet 3 through libDF, model
-//! embedded in the binary, inference by `tract` (pure Rust).
+//! "Advanced" noise reduction (F126): DeepFilterNet 3 through libDF, on the
+//! model given by `model`, inference by `tract` (pure Rust).
 //!
 //! The model works in steps of 480 samples at 48 kHz, exactly our
 //! 10 ms blocks: one block in, one block out, no intermediate buffer.
@@ -14,7 +14,7 @@
 use df::tract::{DfParams, DfTract, RuntimeParams};
 use tract_onnx::prelude::tract_ndarray::Array2;
 
-use super::Denoiser;
+use super::{Denoiser, model};
 use crate::audio::{AudioError, BLOCK_SAMPLES, SAMPLE_RATE};
 
 /// DeepFilterNet 3 reducer on 10 ms blocks at 48 kHz.
@@ -32,13 +32,15 @@ pub struct DeepFilter {
 }
 
 impl DeepFilter {
-    /// Loads the embedded model. Slow (several tens of ms): to
+    /// Loads the model of the client. Slow (several tens of ms): to
     /// call off the audio path.
     pub fn new() -> Result<Self, AudioError> {
-        // DeepFilterNet 3 model embedded (libDF `default-model` feature),
-        // one channel, no post-filter, unbounded attenuation.
-        let model = DfTract::new(DfParams::default(), &RuntimeParams::default())
-            .map_err(AudioError::denoise)?;
+        Self::with_model(model::load()?)
+    }
+
+    pub(super) fn with_model(model: DfParams) -> Result<Self, AudioError> {
+        // One channel, no post-filter, unbounded attenuation.
+        let model = DfTract::new(model, &RuntimeParams::default()).map_err(AudioError::denoise)?;
         if model.hop_size != BLOCK_SAMPLES || model.sr != SAMPLE_RATE as usize {
             return Err(AudioError::denoise(format!(
                 "modèle à {} Hz par pas de {} échantillons, attendu {SAMPLE_RATE} Hz par {BLOCK_SAMPLES}",

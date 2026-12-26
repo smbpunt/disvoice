@@ -247,17 +247,24 @@ jobs:
           meson --version
           ninja --version
 
+      # Without the model of the "Advanced" noise reduction (`embedded-model`
+      # feature): the .app ships it once, in its resources. It comes from the
+      # sources of the dependency, only there on this runner.
       - name: Build
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          cargo build --profile dist --locked -p disvoice-client
+          cargo build --profile dist --locked -p disvoice-client \
+            --no-default-features --features deepfilter
           lipo target/dist/disvoice -verify_arch "$ARCH"
+          cp "$(scripts/deepfilter-model.sh)" target/dist/DeepFilterNet3_onnx.tar.gz
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: disvoice-macos-${{ matrix.arch }}
-          path: target/dist/disvoice
+          path: |
+            target/dist/disvoice
+            target/dist/DeepFilterNet3_onnx.tar.gz
           if-no-files-found: error
           # `macos-bundle` can wait for a runner, or be run again, days later.
           retention-days: 7
@@ -302,7 +309,10 @@ jobs:
       # `xcrun stapler staple`) will come after, on the .dmg.
       - name: Disvoice.app et .dmg
         id: bundle
-        run: scripts/bundle-macos.sh --binary "$RUNNER_TEMP/bin/disvoice" --out dist
+        run: >-
+          scripts/bundle-macos.sh --binary "$RUNNER_TEMP/bin/disvoice"
+          --model "$RUNNER_TEMP/bin/disvoice-macos-arm64/DeepFilterNet3_onnx.tar.gz"
+          --out dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -480,7 +490,7 @@ jobs:
         timeout-minutes: 20
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo build --profile dist --locked -p disvoice-client-core --features deepfilter --bin deepfilter_bench
+          cargo build --profile dist --locked -p disvoice-client-core --features embedded-model --bin deepfilter_bench
           $exe = (Resolve-Path target\dist\deepfilter_bench.exe).Path
           $out = Join-Path $env:RUNNER_TEMP "deepfilter_bench-help.txt"
           $p = Start-Process -FilePath $exe -ArgumentList "--help" -PassThru -NoNewWindow -RedirectStandardOutput $out

@@ -44,7 +44,11 @@ test-support = []
 # (default feature of `disvoice-client`); never by the MCP, the
 # bot, `disvoice-client-cli`, `disvoice-platform` or the server (checked by
 # the CI). Without it, the "Advanced" level does not exist (F128).
+# Alone, it reads the model from the resources of `Disvoice.app`: only
+# `scripts/bundle-macos.sh` and `release.yml` build that. Anything else
+# (tests, bench, other systems) enables `embedded-model`.
 deepfilter = ["audio", "dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
+embedded-model = ["deepfilter", "deep_filter/default-model"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
@@ -132,4 +136,4 @@ tokio = { workspace = true, features = ["test-util"] }
 [[bin]]
 name = "deepfilter_bench"
 path = "src/bin/deepfilter_bench.rs"
-required-features = ["deepfilter"]
+required-features = ["embedded-model"]

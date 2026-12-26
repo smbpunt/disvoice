@@ -107,12 +107,12 @@ jobs:
         run: cargo test --doc --workspace --exclude disvoice-client --locked
 
       # Without `disvoice-client`, nobody enables the "Advanced" reduction
-      # (`deepfilter` feature): clippy and its tests apart (noise
+      # (`embedded-model` feature): clippy and its tests apart (noise
       # reduction, settings, microphone test, full engine).
       - name: Clippy and tests of the "Advanced" reduction
         run: |
-          cargo clippy -p disvoice-client-core --features deepfilter --all-targets --locked -- -D warnings
-          cargo nextest run -p disvoice-client-core --features deepfilter --locked -- denoise noise settings mic_test
+          cargo clippy -p disvoice-client-core --features embedded-model --all-targets --locked -- -D warnings
+          cargo nextest run -p disvoice-client-core --features embedded-model --locked -- denoise noise settings mic_test
 
       # Screen sharing and cameras (`share` feature, non-default): on Linux,
       # only the "unavailable" implementation is compiled and tested (with the
@@ -299,7 +299,7 @@ jobs:
   # The screen-sharing test codec (OpenH264, built from source, C++ under
   # MSVC) must build on Windows, where the client-core tests will also run.
   # Same environment as the `windows` job of `release.yml`. nasm is optional:
-  # without it, OpenH264 falls back to its C version. With the `deepfilter`
+  # without it, OpenH264 falls back to its C version. With the `embedded-model`
   # feature: libDF and `tract` built by MSVC on every push, and the
   # "Advanced" reduction exercised.
   client-core-windows:
@@ -342,7 +342,7 @@ jobs:
       - name: Tests of the sharing chain and of the "Advanced" reduction
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo test -p disvoice-client-core --features deepfilter --locked -- media:: denoise thread_priority
+          cargo test -p disvoice-client-core --features embedded-model --locked -- media:: denoise thread_priority
 
   # The full client on Windows on every push (until now built only by the
   # `windows` job of `release.yml`), and its resources: the icon (F163,

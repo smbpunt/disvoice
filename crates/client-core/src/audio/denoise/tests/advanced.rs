@@ -199,6 +199,33 @@ fn a_crashed_advanced_denoiser_falls_back_to_standard() {
     assert_eq!(processed(&mut stage, 0.4), [0.2; N]);
 }
 
+/// The model of `Disvoice.app` missing or damaged: "Standard" is applied and
+/// the state says so, whether libDF returns an error or panics (archive
+/// without the model).
+#[test]
+fn a_missing_or_damaged_model_file_keeps_standard() {
+    let dir = tempfile::tempdir().expect("folder");
+    let damaged = dir.path().join("damaged");
+    std::fs::write(&damaged, [0x5a; 4096]).expect("damaged file");
+    let empty = dir.path().join("empty");
+    let file = std::fs::File::create(&empty).expect("empty archive");
+    let mut archive = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    std::io::Write::write_all(&mut archive, &[0; 1024]).expect("end of a tar");
+    archive.finish().expect("empty archive");
+    for file in [dir.path().join("missing"), damaged, empty] {
+        let fake = FakeBuild::new(move || {
+            let model = model::bundle::read(&file)?;
+            Ok(Box::new(DeepFilter::with_model(model)?))
+        });
+        let mut stage = stage_with(NoiseReduction::Advanced, &fake, PATIENT);
+        let output = run_until(&mut stage, 0.4, |stage| {
+            stage.status() == NoiseStatus::AdvancedUnavailable
+        });
+        assert!(output.iter().all(|sample| *sample == 0.2));
+        assert_eq!(fake.count(), 1);
+    }
+}
+
 /// The real DeepFilterNet, chosen during a call on noise: no invalid
 /// sample, then more than 10 dB less noise.
 #[test]
