@@ -1,8 +1,10 @@
 //! Music and videos of the voice channels (F514 to F549): for now their
-//! rights and their settings (F541, F542, F546). The queues, the clock and
-//! the players are served later.
+//! rights and their settings (F541, F542, F546), and the notes they leave in
+//! the chat (F539, F540). The queues, the clock and the players are served
+//! later.
 
 mod admin;
+pub(crate) mod notes;
 pub(crate) mod settings;
 
 use disvoice_protocol::{ErrorCode, PlaybackRequest};

@@ -2,8 +2,8 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionSpan, MentionSpans, MessageBody, MessageContent,
-    MessageId, Nickname, PinState, QuotedContent, Reply, TextContent, Timestamp, UnreadCount,
-    UserId,
+    MessageId, Nickname, PinState, PlaybackNote, QuotedContent, Reply, TextContent, Timestamp,
+    UnreadCount, UserId,
 };
 use disvoice_text::Query;
 
@@ -13,6 +13,7 @@ use crate::chat::{
     MessageReader, MessageWriter, Notice, ReadStateStore, Resolution, SearchReader, SpanPlace,
     is_unread, notice, searchable_text,
 };
+use crate::playback::notes::{NoteDraft, NoteWriter};
 use crate::rights::direct::Seat;
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
@@ -30,6 +31,8 @@ pub(super) struct StoredMessage {
     mentions: MentionSet,
     spans: Vec<SpanPlace>,
     reply_to: Option<MessageId>,
+    /// Note of a playback: the message has neither text nor file (F539).
+    pub(super) note: Option<PlaybackNote>,
 }
 
 impl MemoryStore {
@@ -70,6 +73,9 @@ impl MemoryStore {
     }
 
     fn content_of(&self, stored: &StoredMessage) -> Result<MessageContent, StoreError> {
+        if let Some(note) = &stored.note {
+            return Ok(MessageContent::Playback(note.clone()));
+        }
         let attachments = self.attachments_of(stored.id);
         let spans = stored
             .spans
@@ -203,8 +209,13 @@ impl MessageReader for MemoryStore {
     }
 }
 
-impl MessageWriter for MemoryStore {
-    fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
+impl MemoryStore {
+    /// Stores a message, or the note of a playback.
+    fn push_message(
+        &mut self,
+        draft: &MessageDraft,
+        note: Option<PlaybackNote>,
+    ) -> Result<MessageId, StoreError> {
         // Identifiers never reused, like AUTOINCREMENT.
         let last = self.messages.last().map_or(0, |message| message.id.get());
         let id = MessageId::new(last.max(self.highest_deleted_message_id) + 1)
@@ -219,8 +230,21 @@ impl MessageWriter for MemoryStore {
             mentions: MentionSet::none(),
             spans: Vec::new(),
             reply_to: draft.reply_to,
+            note,
         });
         Ok(id)
+    }
+}
+
+impl NoteWriter for MemoryStore {
+    fn insert_note(&mut self, draft: &NoteDraft) -> Result<MessageId, StoreError> {
+        self.push_message(&draft.message(), Some(draft.note.clone()))
+    }
+}
+
+impl MessageWriter for MemoryStore {
+    fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
+        self.push_message(draft, None)
     }
 
     fn update_message(
@@ -315,7 +339,8 @@ impl ReadStateStore for MemoryStore {
         let mut counts: Vec<UnreadCount> = Vec::new();
         for message in &self.messages {
             let last_read = self.read_states.get(&(user, message.channel_id)).copied();
-            if !is_unread(message.id, message.author_id, user, last_read, floor) {
+            let note = message.note.as_ref();
+            if !is_unread(message.id, note, message.author_id, user, last_read, floor) {
                 continue;
             }
             // A single counter per message (F152, F215).

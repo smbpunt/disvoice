@@ -1,10 +1,10 @@
 //! Content of a message as stored: the text, `''` for a message made of
-//! files only (F30), its files and its mention spans read as JSON lists
-//! built by SQLite.
+//! files only (F30) or for the note of a playback (F539), its files and its
+//! mention spans read as JSON lists built by SQLite, its note as an object.
 
 use disvoice_protocol::{
-    Attachment, FileName, MentionSpans, MessageBody, MessageContent, QuotedContent, QuotedText,
-    TextContent,
+    Attachment, FileName, MentionSpans, MessageBody, MessageContent, PlaybackNote, QuotedContent,
+    QuotedText, TextContent,
 };
 
 use crate::storage::StoreError;
@@ -52,6 +52,11 @@ pub(super) fn quoted(
     let content = decode(QuotedText::new(body_from_sql(body)?, decode(attachment)?))?;
     let content = decode(content.with_mention_spans(spans_from_sql(spans)?))?;
     Ok(QuotedContent::Text(content))
+}
+
+/// Note of a playback read as a JSON object (F539).
+pub(super) fn note(note: &str) -> Result<PlaybackNote, StoreError> {
+    decode(serde_json::from_str(note))
 }
 
 #[cfg(test)]

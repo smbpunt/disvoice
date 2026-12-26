@@ -26,18 +26,22 @@ pub(crate) fn advance_read(current: Option<MessageId>, read: MessageId) -> Optio
 
 /// Does a message count as unread for `reader`? Their own messages
 /// never count, nor those predating their arrival (under `floor`),
-/// whatever the history setting of the channel (F56). SQLite applies the
-/// same rule in its counting query; both storages pass the
-/// same test scenarios.
+/// whatever the history setting of the channel (F56), nor the note of a
+/// playback (F540). SQLite applies the same rule in its counting query; both
+/// storages pass the same test scenarios.
 #[cfg(test)]
 pub(crate) fn is_unread(
     message: MessageId,
+    note: Option<&disvoice_protocol::PlaybackNote>,
     author: disvoice_protocol::UserId,
     reader: disvoice_protocol::UserId,
     last_read: Option<MessageId>,
     floor: crate::rights::HistoryFloor,
 ) -> bool {
-    author != reader && floor.admits(message) && last_read.is_none_or(|last| message > last)
+    note.is_none()
+        && author != reader
+        && floor.admits(message)
+        && last_read.is_none_or(|last| message > last)
 }
 
 #[cfg(test)]
@@ -94,13 +98,21 @@ mod tests {
         use crate::rights::HistoryFloor;
         let (me, other) = (UserId::new(1).unwrap(), UserId::new(2).unwrap());
         let none = HistoryFloor::default();
-        assert!(is_unread(id(4), other, me, None, none));
-        assert!(is_unread(id(4), other, me, Some(id(3)), none));
-        assert!(!is_unread(id(3), other, me, Some(id(3)), none));
-        assert!(!is_unread(id(9), me, me, None, none));
+        assert!(is_unread(id(4), None, other, me, None, none));
+        assert!(is_unread(id(4), None, other, me, Some(id(3)), none));
+        assert!(!is_unread(id(3), None, other, me, Some(id(3)), none));
+        assert!(!is_unread(id(9), None, me, me, None, none));
         // Predating the arrival: never unread (F56).
         let floor = HistoryFloor::new(4);
-        assert!(!is_unread(id(4), other, me, None, floor));
-        assert!(is_unread(id(5), other, me, None, floor));
+        assert!(!is_unread(id(4), None, other, me, None, floor));
+        assert!(is_unread(id(5), None, other, me, None, floor));
+        // The note of a playback: never unread (F540).
+        let note = disvoice_protocol::PlaybackNote {
+            media: disvoice_protocol::PlaybackMedia::Video,
+            video_id: disvoice_protocol::VideoId::new("dQw4w9WgXcQ").unwrap(),
+            title: disvoice_protocol::PreviewTitle::new("Un titre").unwrap(),
+            outcome: disvoice_protocol::PlaybackOutcome::Played,
+        };
+        assert!(!is_unread(id(4), Some(&note), other, me, None, none));
     }
 }
