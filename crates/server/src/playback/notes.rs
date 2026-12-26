@@ -103,7 +103,7 @@ where
     S: UserDirectory + RoleLookup + BanLookup + ChannelLookup + MessageReader + NoteWriter + Atomic,
 {
     store.atomically(|store| {
-        if !may_write(store, draft)? {
+        if !may_write(store, (draft.author_id, draft.channel_id), draft.created_at)? {
             return Ok(None);
         }
         let id = store.insert_note(draft)?;
@@ -113,21 +113,25 @@ where
     })
 }
 
-/// Can the author of `draft`, connected or not, write in its channel now?
-/// Same right as `send_message`; a banned member no longer writes anywhere. A
-/// conversation never takes a note: nothing is launched from one (F516).
-fn may_write<S>(store: &S, draft: &NoteDraft) -> Result<bool, StoreError>
+/// Can `user`, connected or not, write in this channel at `now`? Same right as
+/// `send_message`; a banned member no longer writes anywhere. A conversation
+/// never takes a note: nothing is launched from one (F516).
+pub(super) fn may_write<S>(
+    store: &S,
+    (user, channel): (UserId, ChannelId),
+    now: Timestamp,
+) -> Result<bool, StoreError>
 where
     S: UserDirectory + RoleLookup + BanLookup + ChannelLookup,
 {
-    let Some(author) = store.user_by_id(draft.author_id)? else {
+    let Some(author) = store.user_by_id(user)? else {
         return Ok(false);
     };
     let ban = store.ban_of(&author.public_key)?;
-    if ban.is_some_and(|expiry| expiry.is_active_at(draft.created_at)) {
+    if ban.is_some_and(|expiry| expiry.is_active_at(now)) {
         return Ok(false);
     }
-    Ok(match store.chat_place(draft.channel_id)? {
+    Ok(match store.chat_place(channel)? {
         Some(ChatPlace::Channel(policy)) => {
             let role = store.role_of_key(&author.public_key)?;
             rights::is_allowed(role, Action::Chat(policy))

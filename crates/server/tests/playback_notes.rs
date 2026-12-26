@@ -7,41 +7,50 @@ mod common;
 mod direct_common;
 mod files_common;
 mod note_common;
+mod play_common;
 mod preview_common;
 mod profile_common;
 mod raw_common;
 mod storage_common;
+mod youtube_common;
 
 use std::time::Duration;
 
 use direct_common::mark_read;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, MessageContent, PlaybackMedia, PlaybackNote, PlaybackOutcome,
-    QuotedContent, Reply, Role, ServerMessage,
+    ClientMessage, ErrorCode, MessageContent, PlaybackDuration, PlaybackNote, PlaybackOutcome,
+    PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
 };
-use note_common::{Bench, delete, is_note, next_note, note, reply, search, unread};
+use note_common::{Bench, delete, is_note, next_note, note, reply, search, skip, unread, video_id};
+use play_common::{at, report, watch};
 use preview_common::received;
 use profile_common::fetch_profile;
 use storage_common::{history, pin};
+use youtube_common::oembed_path;
 
-/// F539: signed by the person who launched, data only; neither a sentence
-/// nor the voice channel, for every media and outcome.
+/// F539, F536: signed by the person who launched, data only; neither a
+/// sentence nor the voice channel, whatever became of the video.
 #[tokio::test]
 async fn a_note_holds_data_only() {
     let mut bench = Bench::start().await;
     let (alice, general) = (bench.alice.user_id, bench.general);
-    for (media, outcome) in [
-        (PlaybackMedia::Video, PlaybackOutcome::Played),
-        (PlaybackMedia::Video, PlaybackOutcome::Blocked),
-        (PlaybackMedia::Video, PlaybackOutcome::Live),
-        (PlaybackMedia::Music, PlaybackOutcome::Failed),
+    let played = PlaybackReport::Playing {
+        duration_ms: PlaybackDuration::new(600_000).unwrap(),
+        position_ms: at(0),
+    };
+    for (said, outcome) in [
+        (played, PlaybackOutcome::Played),
+        (PlaybackReport::Blocked, PlaybackOutcome::Blocked),
+        (PlaybackReport::Live, PlaybackOutcome::Live),
     ] {
         let left = PlaybackNote {
-            media,
             outcome,
             ..note("Un titre")
         };
-        bench.leave(alice, general, left.clone()).await;
+        let entry = bench.launch(general, "Un titre").await;
+        watch(&mut bench.alice, entry).await.unwrap();
+        report(&mut bench.alice, entry, said).await.unwrap();
+        skip(&mut bench.alice, entry).await;
         let read = next_note(&mut bench.bob).await;
         assert_eq!(read.content, MessageContent::Playback(left));
         assert_eq!((read.author_id, read.channel_id), (alice, general));
@@ -206,7 +215,8 @@ async fn a_note_never_asks_a_link_preview() {
             .iter()
             .any(|m| matches!(m, ServerMessage::LinkPreview(_)))
     );
-    assert_eq!(bench.previews.requests(), 0);
+    // The title of the video, asked by its launch, and nothing else.
+    assert_eq!(bench.previews.paths(), [oembed_path(&video_id())]);
     assert_eq!(history(&mut bench.bob, bench.general).await, [left]);
     bench.previews.server.shutdown().await;
 }

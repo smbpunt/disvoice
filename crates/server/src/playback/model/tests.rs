@@ -385,3 +385,5 @@ fn a_new_nickname_reaches_the_entries() {
         .map(|entry| entry.requester.nickname.as_str());
     assert_eq!(names.collect::<Vec<_>>(), ["alicia", "alicia", "alice"]);
 }
+
+mod refused;

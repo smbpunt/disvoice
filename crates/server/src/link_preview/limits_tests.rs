@@ -1,11 +1,7 @@
-//! Tests of the limits of the link previews (F420, F421, F422), on a test
+//! Tests of the limits of the link previews (F421, F422), on a test
 //! instant.
 
 use super::*;
-
-fn user(id: u64) -> UserId {
-    UserId::new(id).unwrap()
-}
 
 fn at(seconds: i64) -> Timestamp {
     Timestamp(1_000_000_000 + seconds * 1000)
@@ -22,34 +18,6 @@ fn the_domain_is_made_of_the_two_last_labels_or_the_address() {
     assert_eq!(Domain::of("93.184.216.34"), Domain("93.184.216.34".into()));
     assert_ne!(Domain::of("93.184.216.34"), Domain::of("94.184.216.34"));
     assert_eq!(Domain::of("[2606:2800::1]"), Domain("2606:2800::1".into()));
-}
-
-/// F420: five loads a minute, then the sixth waits for the oldest to be a
-/// minute old; another member is not touched.
-#[test]
-fn a_member_starts_five_loads_a_minute() {
-    let mut rate = MemberRate::default();
-    for second in 0..5 {
-        assert!(rate.allows(user(1), at(second)));
-        assert!(rate.take(user(1), at(second)));
-    }
-    assert!(!rate.allows(user(1), at(10)));
-    assert!(!rate.take(user(1), at(10)));
-    assert!(rate.take(user(2), at(10)), "another member");
-    assert!(!rate.take(user(1), at(59)));
-    assert!(rate.take(user(1), at(60)), "the first load is a minute old");
-    assert!(!rate.take(user(1), at(60)));
-}
-
-/// The members without a recent load are forgotten.
-#[test]
-fn the_rate_forgets_the_quiet_members() {
-    let mut rate = MemberRate::default();
-    for id in 1..=1000 {
-        rate.take(user(id), at(0));
-    }
-    rate.take(user(1), at(120));
-    assert_eq!(rate.loads.len(), 1);
 }
 
 /// F422: a failed link is left alone 5 minutes, then loaded again.

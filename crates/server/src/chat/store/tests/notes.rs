@@ -137,6 +137,31 @@ fn notes_are_read_like_messages<S: Noting>(mut store: S) {
     assert_eq!(store.message_count(bob).unwrap().get(), 1);
 }
 
+/// F539: whatever was launched and whatever became of it is read back as it
+/// was written.
+fn every_note_is_read_back<S: Noting>(mut store: S) {
+    use PlaybackOutcome::{Blocked, Failed, Live, Played};
+    let (alice, _, channel, _) = prepare(&mut store);
+    for media in [PlaybackMedia::Music, PlaybackMedia::Video] {
+        for outcome in [Played, Blocked, Live, Failed] {
+            let note = PlaybackNote {
+                media,
+                outcome,
+                ..note("Un titre")
+            };
+            let draft = NoteDraft {
+                channel_id: channel,
+                author_id: alice,
+                note: note.clone(),
+                created_at: Timestamp(1_500),
+            };
+            let id = store.insert_note(&draft).unwrap();
+            let read = store.message(id).unwrap().unwrap();
+            assert_eq!(read.content, MessageContent::Playback(note));
+        }
+    }
+}
+
 /// F540: nobody edits a note, its author neither, and a refused edit
 /// changes nothing.
 fn notes_are_never_edited<S: Noting>(mut store: S) {
@@ -226,6 +251,16 @@ fn notes_are_read_like_messages_in_memory() {
 #[test]
 fn notes_are_read_like_messages_in_sqlite() {
     notes_are_read_like_messages(sqlite());
+}
+
+#[test]
+fn every_note_is_read_back_in_memory() {
+    every_note_is_read_back(MemoryStore::default());
+}
+
+#[test]
+fn every_note_is_read_back_in_sqlite() {
+    every_note_is_read_back(sqlite());
 }
 
 #[test]

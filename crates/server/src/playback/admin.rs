@@ -84,7 +84,7 @@ pub(crate) async fn publish(context: &Context, switch: Switch) -> Result<(), Err
 }
 
 /// Settings stored now.
-async fn current(context: &Context) -> Result<PlaybackSettings, ErrorCode> {
+pub(super) async fn current(context: &Context) -> Result<PlaybackSettings, ErrorCode> {
     let settings = context
         .database
         .call(|store| store.server_settings())

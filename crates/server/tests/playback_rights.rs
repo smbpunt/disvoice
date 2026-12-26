@@ -8,16 +8,20 @@ mod files_common;
 mod play_common;
 mod playback_common;
 mod raw_common;
+mod youtube_common;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
-    PlaybackEntryId, PlaybackPolicy, PlaybackState, Role, ServerMessage, UserId,
+    PlaybackEntryId, PlaybackFailure, PlaybackPolicy, PlaybackState, Role, ServerMessage, UserId,
 };
 use files_common::Session;
-use play_common::{Bench, CHANNELS, join, watch};
+use play_common::{Bench, CHANNELS, Launched, Refused, join, watch};
 use playback_common::{OFF, ON, set_right, switch};
 
-const REFUSED: Result<u64, ErrorCode> = Err(ErrorCode::Forbidden);
+const REFUSED: Launched = Err(Refused::Error(ErrorCode::Forbidden));
+
+/// Refused once YouTube answered.
+const TOO_LATE: Launched = Err(Refused::Failed(PlaybackFailure::NoLongerAllowed));
 
 async fn set_role(admin: &mut Session, user_id: UserId, role: Role) {
     let request = ClientMessage::SetRole { user_id, role };
@@ -44,13 +48,13 @@ async fn closing_the_right_stops_what_plays() {
     let mut bench = Bench::start().await;
     let (salon, jeu) = (bench.channel("salon"), bench.channel("jeu"));
     let mut alice = bench.seated("alice", salon).await;
-    let boss = bench.seated("chef", salon).await;
+    let mut boss = bench.seated("chef", salon).await;
     set_role(&mut bench.root, boss.user_id, Role::Admin).await;
     let mut bob = bench.seated("bob", jeu).await;
     bench.play(&mut bob, jeu, ("ailleurs", 600)).await;
     bench.play(&mut alice, salon, ("un", 600)).await;
-    bench.launch(&boss, "du chef").await.unwrap();
-    bench.launch(&alice, "deux").await.unwrap();
+    bench.launch(&mut boss, "du chef").await.unwrap();
+    bench.launch(&mut alice, "deux").await.unwrap();
 
     set_right(&mut bench.root, salon, PlaybackPolicy::Admins)
         .await
@@ -58,14 +62,14 @@ async fn closing_the_right_stops_what_plays() {
     assert_eq!(titles(&mut bench, salon).await, ["du chef"]);
     let shown = bench.state(salon).await;
     assert_eq!(shown.at(), (PlaybackState::Waiting, 0));
-    assert_eq!(bench.launch(&alice, "trois").await, REFUSED);
-    assert_eq!(bench.launch(&boss, "encore").await, Ok(1));
+    assert_eq!(bench.launch(&mut alice, "trois").await, REFUSED);
+    assert_eq!(bench.launch(&mut boss, "encore").await, Ok(1));
 
     set_right(&mut bench.root, salon, PlaybackPolicy::Nobody)
         .await
         .unwrap();
     assert!(titles(&mut bench, salon).await.is_empty());
-    assert_eq!(bench.launch(&boss, "non").await, REFUSED);
+    assert_eq!(bench.launch(&mut boss, "non").await, REFUSED);
     assert_eq!(titles(&mut bench, jeu).await, ["ailleurs"]);
     let jeu = bench.state(jeu).await;
     assert_eq!(jeu.at().0, PlaybackState::Playing);
@@ -78,7 +82,7 @@ async fn closing_the_right_stops_what_plays() {
 async fn a_launch_does_not_slip_past_a_change_of_right() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
-    let alice = bench.seated("alice", salon).await;
+    let mut alice = bench.seated("alice", salon).await;
     let mut boss = bench.member("chef").await;
     set_role(&mut bench.root, boss.user_id, Role::Admin).await;
     for _ in 0..5 {
@@ -87,10 +91,13 @@ async fn a_launch_does_not_slip_past_a_change_of_right() {
             .unwrap();
         let (closed, launched) = tokio::join!(
             set_right(&mut boss, salon, PlaybackPolicy::Nobody),
-            bench.launch(&alice, "un"),
+            bench.launch(&mut alice, "un"),
         );
         closed.unwrap();
-        assert!([Ok(0), REFUSED].contains(&launched), "{launched:?}");
+        assert!(
+            [Ok(0), REFUSED, TOO_LATE].contains(&launched),
+            "{launched:?}"
+        );
         assert!(titles(&mut bench, salon).await.is_empty());
     }
     bench.server.shutdown().await;
@@ -114,16 +121,16 @@ async fn a_demoted_admin_loses_what_they_launched() {
     for admin in [boss.user_id, other.user_id] {
         set_role(&mut bench.root, admin, Role::Admin).await;
     }
-    bench.launch(&boss, "ailleurs").await.unwrap();
+    bench.launch(&mut boss, "ailleurs").await.unwrap();
     join(&mut boss, salon).await.unwrap();
     join(&mut other, salon).await.unwrap();
     bench.play(&mut boss, salon, ("du chef", 600)).await;
-    bench.launch(&other, "de l'adjoint").await.unwrap();
+    bench.launch(&mut other, "de l'adjoint").await.unwrap();
 
     set_role(&mut bench.root, boss.user_id, Role::Member).await;
     assert_eq!(titles(&mut bench, salon).await, ["de l'adjoint"]);
     assert_eq!(titles(&mut bench, jeu).await, ["ailleurs"]);
-    assert_eq!(bench.launch(&boss, "encore").await, REFUSED);
+    assert_eq!(bench.launch(&mut boss, "encore").await, REFUSED);
 
     let gone = other.user_id;
     drop(other);
@@ -148,17 +155,17 @@ async fn switching_off_stops_everything() {
     let mut alice = bench.seated("alice", salon).await;
     let mut bob = bench.seated("bob", jeu).await;
     bench.play(&mut alice, salon, ("un", 600)).await;
-    bench.launch(&alice, "deux").await.unwrap();
+    bench.launch(&mut alice, "deux").await.unwrap();
     bench.play(&mut bob, jeu, ("ailleurs", 600)).await;
     switch(&mut bench.root, OFF).await.unwrap();
     for channel in [salon, jeu] {
         assert!(titles(&mut bench, channel).await.is_empty());
     }
-    let off = Err(ErrorCode::InvalidState);
-    assert_eq!(bench.launch(&alice, "trois").await, off);
+    let off = Err(Refused::Error(ErrorCode::InvalidState));
+    assert_eq!(bench.launch(&mut alice, "trois").await, off);
     switch(&mut bench.root, ON).await.unwrap();
     assert!(titles(&mut bench, salon).await.is_empty());
-    assert_eq!(bench.launch(&alice, "trois").await, Ok(0));
+    assert_eq!(bench.launch(&mut alice, "trois").await, Ok(0));
     bench.server.shutdown().await;
 }
 
@@ -220,7 +227,7 @@ async fn a_deleted_channel_stops_what_it_plays() {
     let mut alice = bench.seated("alice", salon).await;
     let mut bob = bench.seated("bob", jeu).await;
     let first = bench.play(&mut alice, salon, ("un", 600)).await;
-    bench.launch(&alice, "deux").await.unwrap();
+    bench.launch(&mut alice, "deux").await.unwrap();
     let second = bench.state(salon).await.waiting[0].entry_id;
     let elsewhere = bench.play(&mut bob, jeu, ("ailleurs", 600)).await;
     for entry in [first, second, elsewhere] {
@@ -232,7 +239,7 @@ async fn a_deleted_channel_stops_what_it_plays() {
     assert!(!exists(&mut bench, second).await);
     assert!(exists(&mut bench, elsewhere).await);
     // Alice was put out of voice: she launches nothing.
-    let nowhere = Err(ErrorCode::InvalidState);
-    assert_eq!(bench.launch(&alice, "trois").await, nowhere);
+    let nowhere = Err(Refused::Error(ErrorCode::InvalidState));
+    assert_eq!(bench.launch(&mut alice, "trois").await, nowhere);
     bench.server.shutdown().await;
 }

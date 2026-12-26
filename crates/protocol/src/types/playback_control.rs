@@ -160,6 +160,10 @@ pub enum PlaybackFailure {
     RateLimited,
     /// YouTube does not answer, or refuses the server.
     YoutubeUnavailable,
+    /// Allowed when the request was acknowledged, no longer once YouTube
+    /// answered: the requester left the voice channel, lost the right to
+    /// launch there or to write in the text channel, or one of them is gone.
+    NoLongerAllowed,
 }
 
 /// Why a playback stopped by itself (F549). In JSON: `"music_lost"`.

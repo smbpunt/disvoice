@@ -21,6 +21,7 @@ mod gifs;
 mod hub;
 mod layout;
 mod link_preview;
+mod member_rate;
 mod mirror;
 mod moderation;
 mod net;

@@ -236,6 +236,11 @@ impl RangeRule for PlaybackCountRule {
 /// Number of entries added to a queue or removed from it.
 pub type PlaybackCount = BoundedInt<PlaybackCountRule>;
 
+impl PlaybackCount {
+    /// A single entry.
+    pub const ONE: Self = Self::constant(1);
+}
+
 /// Rule of [`QueuePlace`]: 0 to 49.
 #[derive(Debug)]
 pub enum QueuePlaceRule {}

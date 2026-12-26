@@ -213,7 +213,9 @@ pub(crate) async fn dispatch(
         ClientMessage::Theme(request) => {
             server_theme::handle(context, caller, request_id, request).await
         }
-        ClientMessage::Playback(request) => crate::playback::handle(context, caller, request).await,
+        ClientMessage::Playback(request) => {
+            crate::playback::handle(context, caller, request_id, request).await
+        }
     }
 }
 

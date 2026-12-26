@@ -1,6 +1,6 @@
 //! Protocol 14 (T204), against a real server: a version 13 client is
-//! refused, and so are frames out of bounds; what is not served yet answers
-//! `invalid_state`.
+//! refused, and so are frames out of bounds; out of voice, nothing is
+//! launched.
 
 mod common;
 mod files_common;
@@ -11,7 +11,7 @@ use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     ChannelId, ChannelKind, ClientMessage, ErrorCode, FeatureState, MAX_PLAYBACK_MS, MessageId,
     PROTOCOL_VERSION, PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackReport,
-    PlaybackRequest, PlaybackSearch, PlaybackTarget, RequestId, ServerMessage, VideoId,
+    PlaybackRequest, PlaybackTarget, RequestId, ServerMessage, VideoId,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -79,12 +79,10 @@ async fn frames_out_of_bounds_are_malformed() {
     server.shutdown().await;
 }
 
-/// Every request of version 14 not served yet (T211, T220); the others have
-/// their own tests (`playback_*.rs`).
-fn requests(text: ChannelId) -> Vec<ClientMessage> {
-    use PlaybackRequest::*;
-    let entry_id = PlaybackEntryId::new(1).unwrap();
-    let start = |target| StartPlayback {
+/// Launches a video or the one of a message; the other requests of version 14
+/// have their own tests (`playback_*.rs`).
+fn launches(text: ChannelId) -> Vec<ClientMessage> {
+    let start = |target| PlaybackRequest::StartPlayback {
         text_channel_id: text,
         media: PlaybackMedia::Video,
         target,
@@ -96,42 +94,39 @@ fn requests(text: ChannelId) -> Vec<ClientMessage> {
         start(PlaybackTarget::Message {
             message_id: MessageId::new(1).unwrap(),
         }),
-        SearchPlayback {
-            text: PlaybackSearch::new("une chanson").unwrap(),
-        },
-        ReportPlayback {
-            entry_id,
-            report: PlaybackReport::Blocked,
-        },
-        ReportPlayback {
-            entry_id,
-            report: PlaybackReport::Live,
-        },
     ]
     .into_iter()
     .map(ClientMessage::Playback)
     .collect()
 }
 
-/// Nothing plays yet: the same answer for a member and for an admin, nothing
-/// is announced; `welcome` says that the function is on (T205), without music.
+/// Out of voice: the same answer for a member and for an admin, nothing is
+/// announced; what an entry already over is told changes nothing. `welcome`
+/// says that the function is on (T205), without music.
 #[tokio::test]
-async fn every_request_not_served_yet_answers_invalid_state() {
+async fn out_of_voice_nothing_is_launched() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
     let address = server.local_addr();
     let root = Session::open(address, &admin, "root").await;
     let alice = Session::open(address, &Client::new(), "alice").await;
+    let entry_id = PlaybackEntryId::new(1).unwrap();
+    let report =
+        |report| ClientMessage::Playback(PlaybackRequest::ReportPlayback { entry_id, report });
+    let late = [PlaybackReport::Blocked, PlaybackReport::Live].map(report);
     for mut session in [root, alice] {
         let features = session.server.features;
         assert_eq!(features.playback, FeatureState::Enabled);
         assert_eq!(features.music, FeatureState::Disabled);
         assert_eq!(session.server.playbacks, []);
         let text = session.channel("général");
-        for request in requests(text) {
+        let refused = launches(text).into_iter();
+        let refused = refused.map(|request| (request, Err(ErrorCode::InvalidState)));
+        let accepted = late.clone().map(|request| (request, Ok(())));
+        for (request, expected) in refused.chain(accepted) {
             let (answer, before) = session.ask(request.clone()).await;
-            assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
+            assert_eq!(answer, expected, "{request:?}");
             let told = |message: &ServerMessage| matches!(message, ServerMessage::Playback(_));
             assert!(!before.iter().any(told), "{before:?}");
         }

@@ -2,11 +2,14 @@
 //! hand.
 
 use disvoice_protocol::{
-    PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackRequester,
-    PlaybackState, PreviewTitle, Role, VideoId,
+    PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
+    PlaybackPosition, PlaybackRequester, PlaybackState, PlaybackVolume, PreviewTitle, Role,
+    VideoId,
 };
 
 use super::*;
+use crate::playback::handle::{Order, Played};
+use crate::playback::reports::Finding;
 
 const ALICE: u64 = 1;
 const BOB: u64 = 2;
@@ -314,4 +317,49 @@ fn an_older_state_is_followed_by_what_plays_now() {
         unreachable!()
     };
     assert_eq!(current, None);
+}
+
+fn blocked(entry: u64) -> Order {
+    Order::Refuses {
+        entry_id: id(entry),
+        finding: Finding::Blocked,
+    }
+}
+
+/// F536: the requester, or an admin who watches, alone; the others all
+/// together. Whoever is elsewhere, or does not watch, says nothing.
+#[test]
+fn who_passes_a_refused_video() {
+    for asker in [member(ALICE), admin(BOB)] {
+        let mut playbacks = alice_launched();
+        for watcher in [member(ALICE), member(BOB)] {
+            playbacks.run(watcher, watch(1), s(1)).unwrap();
+        }
+        assert_eq!(playbacks.run(admin(CAROL), blocked(1), s(2)), NOT_THERE);
+        assert_eq!(playbacks.run(asker, blocked(1), s(2)), Ok(()));
+        assert_eq!(entries(&playbacks), [], "{asker:?}");
+        let untold = playbacks.take_untold();
+        assert_eq!(untold.notes.len(), 1);
+        assert_eq!(untold.notes[0].1.outcome, PlaybackOutcome::Blocked);
+        // Too late for the other one: nothing to refuse, no second note.
+        assert_eq!(playbacks.run(member(BOB), blocked(1), s(3)), Ok(()));
+        assert!(silent(&mut playbacks));
+    }
+}
+
+/// F536: a member alone among those who watch passes nothing, until the
+/// others leave the channel; they need not say so.
+#[test]
+fn a_departure_leaves_the_word_to_the_others() {
+    let mut playbacks = alice_launched();
+    playbacks.seated(who(CAROL), channel(1), s(0));
+    playbacks.run(member(BOB), watch(1), s(1)).unwrap();
+    assert_eq!(playbacks.run(member(CAROL), blocked(1), s(1)), NOT_THERE);
+    playbacks.run(member(ALICE), watch(1), s(1)).unwrap();
+    playbacks.run(member(BOB), blocked(1), s(2)).unwrap();
+    assert_eq!(entries(&playbacks), [(1, 1)]);
+    playbacks.left(user(ALICE), s(3));
+    assert_eq!(entries(&playbacks), []);
+    let outcome = playbacks.take_untold().notes[0].1.outcome;
+    assert_eq!(outcome, PlaybackOutcome::Blocked);
 }

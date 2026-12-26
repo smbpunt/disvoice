@@ -1,5 +1,6 @@
 //! Rights on the music and videos of a voice channel: who launches (F541),
-//! who controls an entry (F522), who changes and follows their settings
+//! who controls an entry (F522), whose player passes a refused video (F536),
+//! who changes and follows their settings
 //! (F542, F546). The only place that decides: `playback` asks the first at
 //! each launch and after each change of role, right or switch, the others at
 //! each request.
@@ -72,6 +73,13 @@ pub(crate) fn may_control(
         Role::Admin => true,
         Role::Member => seated(caller) && (caller == requester || !seated(requester)),
     }
+}
+
+/// Does the player of `caller`, of this role, decide alone that a video
+/// asked for by `requester` does not play (F536)? The others need everyone who
+/// watches it.
+pub(crate) fn passes_alone(role: Role, caller: UserId, requester: UserId) -> bool {
+    role == Role::Admin || caller == requester
 }
 
 /// Stops everything in a channel, from outside it too (F524).

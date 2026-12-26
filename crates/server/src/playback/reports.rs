@@ -1,12 +1,13 @@
 //! What the players of the viewers say of a video, pure logic: how long it
-//! is, where it starts and when it is over (F534). The server alone decides
-//! of the end; since nobody else knows the length of a video, it believes the
-//! viewers on that. At worst an entry ends too early or too late.
+//! is, where it starts, when it is over (F534) and when it is given up
+//! (F536). The server alone decides of the end; since nobody else knows the
+//! length of a video, it believes the viewers on that. At worst an entry ends
+//! too early or too late.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
-use disvoice_protocol::{PlaybackDuration, PlaybackPosition, UserId};
+use disvoice_protocol::{PlaybackDuration, PlaybackOutcome, PlaybackPosition, UserId};
 
 /// How far from where the entry waits its first player can say it starts: it
 /// has played a second when it says so, a little more on a slow link. Beyond,
@@ -45,6 +46,59 @@ impl Lengths {
             told.get(told.len() / 2).copied()
         })
     }
+}
+
+/// Why the player of a viewer does not play the video (F536).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Finding {
+    /// YouTube refuses to play it there.
+    Blocked,
+    /// It is a live stream.
+    Live,
+}
+
+impl From<Finding> for PlaybackOutcome {
+    fn from(finding: Finding) -> Self {
+        match finding {
+            Finding::Blocked => PlaybackOutcome::Blocked,
+            Finding::Live => PlaybackOutcome::Live,
+        }
+    }
+}
+
+/// How much a finding weighs (F536).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Word {
+    /// That of the requester or of an admin: enough alone.
+    Decides,
+    /// That of someone else: with all those who watch.
+    Counts,
+}
+
+/// Is the entry given up, and why (F536)? `players` holds what the player of
+/// each viewer found, `None` for one that found nothing against the video, or
+/// that played it before it was hidden. A
+/// word that decides is enough; otherwise all of them must agree, so that a
+/// refusal in one country does not cut the others. Without a viewer, nothing
+/// is given up. When they differ, only a unanimous live stream is one.
+pub(super) fn given_up(
+    players: impl IntoIterator<Item = Option<(Finding, Word)>>,
+) -> Option<Finding> {
+    let mut all = None;
+    let mut unanimous = true;
+    for player in players {
+        match player {
+            Some((finding, Word::Decides)) => return Some(finding),
+            Some((finding, Word::Counts)) => {
+                all = match all {
+                    None | Some(Finding::Live) => Some(finding),
+                    Some(Finding::Blocked) => Some(Finding::Blocked),
+                }
+            }
+            None => unanimous = false,
+        }
+    }
+    all.filter(|_| unanimous)
 }
 
 /// Where an entry that waits at `held` starts, its first player being at
@@ -120,6 +174,31 @@ mod tests {
         assert_eq!(at(300, 310), s(310));
         for far in [0, 289, 311, 40_000] {
             assert_eq!(at(300, far), s(300));
+        }
+    }
+
+    /// F536: the requester or an admin alone, or all those who watch; one of
+    /// two or of three passes nothing, and nobody neither.
+    #[test]
+    fn a_video_is_given_up_by_one_who_decides_or_by_all() {
+        use Finding::{Blocked, Live};
+        let counts = |finding| Some((finding, Word::Counts));
+        let decides = |finding| Some((finding, Word::Decides));
+        for (players, expected) in [
+            (vec![], None),
+            (vec![None], None),
+            (vec![counts(Blocked)], Some(Blocked)),
+            (vec![counts(Blocked), None], None),
+            (vec![None, None, counts(Live)], None),
+            (vec![counts(Blocked), counts(Blocked), None], None),
+            (vec![counts(Blocked), counts(Blocked)], Some(Blocked)),
+            (vec![counts(Live), counts(Live)], Some(Live)),
+            (vec![counts(Live), counts(Blocked)], Some(Blocked)),
+            (vec![counts(Blocked), counts(Live)], Some(Blocked)),
+            (vec![None, decides(Live), counts(Blocked)], Some(Live)),
+            (vec![None, None, decides(Blocked)], Some(Blocked)),
+        ] {
+            assert_eq!(given_up(players.clone()), expected, "{players:?}");
         }
     }
 

@@ -6,6 +6,7 @@ mod common;
 mod files_common;
 mod play_common;
 mod raw_common;
+mod youtube_common;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEvent,
@@ -45,7 +46,7 @@ async fn an_invisible_channel_tells_nothing() {
     bench.root.ask(promotion).await.0.unwrap();
     join(&mut root, hidden).await.unwrap();
     let entry = bench.play(&mut root, hidden, ("secret", 600)).await;
-    bench.launch(&root, "autre secret").await.unwrap();
+    bench.launch(&mut root, "autre secret").await.unwrap();
     control(&mut root, entry, PlaybackAction::Skip)
         .await
         .unwrap();
@@ -69,9 +70,14 @@ async fn the_queue_is_told_inside_only() {
     let mut alice = bench.seated("alice", salon).await;
     let mut bob = bench.member("bob").await;
     bench.told(&mut alice).await;
-    bench.launch(&alice, "un").await.unwrap();
-    bench.launch(&alice, "deux").await.unwrap();
-    let (current, queues) = told_channels(&bench.told(&mut alice).await);
+    let mut told = Vec::new();
+    for title in ["un", "deux"] {
+        let (launched, meanwhile) = bench.launch_told(&mut alice, title).await;
+        launched.unwrap();
+        told.extend(meanwhile);
+    }
+    told.extend(bench.told(&mut alice).await);
+    let (current, queues) = told_channels(&told);
     assert_eq!((current, queues), (vec![salon], vec![salon, salon]));
     let (current, queues) = told_channels(&bench.told(&mut bob).await);
     assert_eq!((current, queues), (vec![salon], vec![]));
@@ -98,7 +104,7 @@ async fn the_queue_is_told_inside_only() {
     assert_eq!(entries.as_slice()[0].title.as_str(), "deux");
     // Once out, the queue is no longer theirs.
     leave(&mut dave).await;
-    bench.launch(&alice, "trois").await.unwrap();
+    bench.launch(&mut alice, "trois").await.unwrap();
     let (current, queues) = told_channels(&bench.told(&mut dave).await);
     assert_eq!((current, queues), (vec![], vec![]));
     bench.server.shutdown().await;
@@ -139,7 +145,7 @@ async fn a_guest_of_a_reserved_channel_is_told_what_plays() {
     bench.root.ask(promotion).await.0.unwrap();
     join(&mut boss, hidden).await.unwrap();
     let entry = bench.play(&mut boss, hidden, ("secret", 600)).await;
-    bench.launch(&boss, "ensuite").await.unwrap();
+    bench.launch(&mut boss, "ensuite").await.unwrap();
     let mut alice = bench.seated("alice", salon).await;
     bench.told(&mut alice).await;
     let request = ClientMessage::MoveVoice {

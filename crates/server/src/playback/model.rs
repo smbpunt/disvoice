@@ -1,6 +1,6 @@
 //! What one voice channel plays, pure logic: the current entry, those that
 //! wait, the common volume (F519, F523 to F526), and the life of a video
-//! (F534). The rights are checked before (`channels`); the time is given by
+//! (F534, F536). The rights are checked before (`channels`); the time is given by
 //! the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
@@ -17,7 +17,7 @@ use disvoice_protocol::{
 
 use super::entry::{Current, Entry, Hold, Player};
 use super::notes::NoteOrigin;
-use super::reports;
+use super::reports::{self, Finding, Word};
 
 /// Entries of one person in a channel, the current one included (F519).
 const MAX_ENTRIES_PER_MEMBER: usize = 25;
@@ -56,6 +56,8 @@ pub(super) struct ChannelQueue {
     volume: PlaybackVolume,
     /// Since when nobody is in the channel (F525).
     empty_since: Option<Duration>,
+    /// Note of an entry just given up (F536), until it is taken.
+    given_up: Option<(NoteOrigin, PlaybackNote)>,
 }
 
 impl ChannelQueue {
@@ -66,6 +68,7 @@ impl ChannelQueue {
             waiting: VecDeque::new(),
             volume: PlaybackVolume::default(),
             empty_since: None,
+            given_up: None,
         }
     }
 
@@ -198,10 +201,45 @@ impl ChannelQueue {
         }
     }
 
-    /// The player of `user` is removed.
-    pub(super) fn unwatch(&mut self, user: UserId, now: Duration) -> Outcome {
+    /// `user` left the channel, and what they watched with it.
+    pub(super) fn departed(&mut self, user: UserId, now: Duration) -> Outcome {
+        self.current.played.remove(&user);
         self.current.viewers.remove(&user);
-        changed(self.settle(now), Outcome::Current)
+        self.weigh(now)
+    }
+
+    /// The player of `user` is removed: those who are left may be all of them
+    /// to refuse the video (F536).
+    pub(super) fn unwatch(&mut self, user: UserId, now: Duration) -> Outcome {
+        match self.current.viewers.remove(&user) {
+            Some(_) => self.weigh(now),
+            None => Outcome::Unchanged,
+        }
+    }
+
+    /// The player of `user` does not play the video (F536); `invalid_state` if
+    /// they do not watch.
+    pub(super) fn refused(
+        &mut self,
+        user: UserId,
+        (finding, word): (Finding, Word),
+        now: Duration,
+    ) -> Result<Outcome, ErrorCode> {
+        let player = self.current.viewers.get_mut(&user);
+        *player.ok_or(ErrorCode::InvalidState)? = Player::Refused(finding, word);
+        self.current.played.remove(&user);
+        Ok(self.weigh(now))
+    }
+
+    /// Goes on to the next entry if the viewers give this one up (F536).
+    fn weigh(&mut self, now: Duration) -> Outcome {
+        match self.current.given_up() {
+            Some(finding) => {
+                self.given_up = self.current.take_note(finding.into());
+                self.next(now)
+            }
+            None => changed(self.settle(now), Outcome::Current),
+        }
     }
 
     /// The player of `user` plays, at this position, a video of this length;
@@ -215,6 +253,7 @@ impl ChannelQueue {
         let current = &mut self.current;
         let player = current.viewers.get_mut(&user);
         *player.ok_or(ErrorCode::InvalidState)? = Player::Played;
+        current.played.insert(user);
         current.lengths.tell(user, length);
         let agreed = current.lengths.agreed();
         let corrected = std::mem::replace(&mut current.entry.shown.duration_ms, agreed) != agreed;
@@ -273,20 +312,14 @@ impl ChannelQueue {
         }
     }
 
-    /// The note of the current entry, once, as soon as it plays (F539).
+    /// The note that an entry leaves, once: as soon as it plays (F539), or
+    /// when it is given up (F536). The one that follows an entry given up has
+    /// no viewer yet: it does not play in the same change.
     pub(super) fn take_note(&mut self) -> Option<(NoteOrigin, PlaybackNote)> {
-        if self.current.clock.state() != PlaybackState::Playing {
-            return None;
-        }
-        let origin = self.current.entry.origin.take()?;
-        let shown = self.current();
-        let note = PlaybackNote {
-            media: shown.media,
-            video_id: shown.video_id.clone(),
-            title: shown.title.clone(),
-            outcome: PlaybackOutcome::Played,
-        };
-        Some((origin, note))
+        self.given_up.take().or_else(|| {
+            let plays = self.current.clock.state() == PlaybackState::Playing;
+            plays.then(|| self.current.take_note(PlaybackOutcome::Played))?
+        })
     }
 
     /// `user` has a new nickname: their entries carry it from now on.

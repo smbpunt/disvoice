@@ -137,6 +137,7 @@ fn failures_have_these_names() {
         (PlaybackFailure::QueueFull, "queue_full"),
         (PlaybackFailure::RateLimited, "rate_limited"),
         (PlaybackFailure::YoutubeUnavailable, "youtube_unavailable"),
+        (PlaybackFailure::NoLongerAllowed, "no_longer_allowed"),
     ] {
         assert_json(failure, json!(name));
     }

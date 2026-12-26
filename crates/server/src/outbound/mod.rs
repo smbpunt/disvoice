@@ -1,6 +1,7 @@
-//! Outbound HTTP loads of the link previews (F402 to F409, F426): the only
-//! place where the server opens a connection to a site. It knows nothing of
-//! the chat nor of the previews.
+//! Outbound HTTP loads of the link previews (F402 to F409, F426) and of the
+//! titles of the videos launched (F515): the only place where the server opens
+//! a connection to a site. It knows nothing of the chat, of the previews nor
+//! of the videos.
 //!
 //! A load goes through [`Outbound::open`] (link checked, name resolved once,
 //! every address checked) then [`Opened::send`] (connection on a checked
