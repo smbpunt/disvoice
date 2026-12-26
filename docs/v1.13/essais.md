@@ -1,6 +1,25 @@
 # Disvoice V1.13 — Essais à la main
 
-Partie V1.13 de [ESSAIS.md](../ESSAIS.md), mise en ordre de séance par la recette T201 ([recette.md](recette.md)). **Aucun essai n'est fait** : rien de la V1.13 n'a été vu dans le client à l'écran, ni sous Windows. Les numéros sont ceux de la tâche qui a demandé l'essai ; deux numéros sur une ligne sont deux essais qui se font du même geste.
+Partie V1.13 de [ESSAIS.md](../ESSAIS.md), mise en ordre de séance par la recette T201 ([recette.md](recette.md)). Premier avis de Bastien sous Windows le 26/12/2026 ([retour](#retour-du-26122026-windows)) ; aucun essai ci-dessous n'est fait en entier. Les numéros sont ceux de la tâche qui a demandé l'essai ; deux numéros sur une ligne sont deux essais qui se font du même geste.
+
+## Retour du 26/12/2026 (Windows)
+
+Client `0.13.0-beta.2`. Les trois thèmes sont là, **mais Bastien n'est pas satisfait** : trop proches de « Clair » et « Sombre », trop loin des maquettes. Il attendait des thèmes gaming, plus agressifs.
+
+### À reprendre (relevé le 26/12/2026, pas encore pris en charge)
+
+- [ ] **De vrais thèmes gaming**, plus agressifs et plus proches des maquettes. À cadrer avec Bastien : la spec (§ 1) interdit à un thème de changer la disposition, la taille et la forme des éléments, et prend la maquette comme simple direction. gpui 0.2.2 ne sait pas faire les lettres espacées, le texte lumineux, l'ombre intérieure ni le flou derrière un panneau ([decisions.md](decisions.md)).
+- [ ] **Le fond animé ne se voit pas** : Bastien ne voit aucun mouvement, « Fond fixe » coché ou non ; c'est, avec l'écart aux maquettes, ce qui l'a le plus agacé. « Effets d'animation » était coupé dans Windows, ce qui arrête le fond (F497) ; réactivé, toujours rien de visible. Le réglage est relu dès que Disvoice revient au premier plan, sans redémarrage, et la lecture du code n'a montré aucun blocage. Cause la plus probable, non prouvée : un mouvement trop faible pour être vu (dans « Néon », une seule tache à 14 % d'opacité, déplacée de 40 points au plus en 24 secondes). En plus, le fond passe derrière des panneaux opaques à 82 à 90 % : il ne se voit franchement que dans les espaces entre eux. Seul l'écran d'appel est posé directement dessus ; Bastien l'a regardé là aussi, sur conseil (« Noir et rouge », lueur rouge en bas), sans impression de mouvement ; à l'œil, sans mesure, donc une panne sous Windows reste possible. À vérifier d'abord à la reprise, sous Windows : le fond bouge-t-il vraiment ? Dans les réglages, rien ne bouge de toute façon : la page cache le fond (X17) et l'aperçu est immobile (X24), donc la case n'a aucun effet visible là où on la coche. Attendu : un mouvement qui se remarque.
+- [ ] **Les trois thèmes actuels** : « sympas », peut-être à garder sous d'autres noms, à côté des nouveaux. À décider avec Bastien.
+- [ ] **Halo autour de qui parle** : très apprécié (vu dans « Néon »), force à garder telle quelle. Idée de Bastien : le mettre dans tous les thèmes. Aujourd'hui, « Clair » et « Sombre » n'en ont pas.
+
+### Bon
+
+Thème gardé après relance.
+
+### Pas encore répondu
+
+Lisibilité des textes sur tous les écrans, « Clair » et « Sombre » inchangés.
 
 ## Préparation
 

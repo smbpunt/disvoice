@@ -72,6 +72,8 @@ Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https:/
 | -------------------------- | ----------------------------------------------------------------------------- | --------- |
 | Spoiler sur une image      | Image ou GIF joint masqué jusqu'au clic, marqué par l'auteur à l'envoi (comme Discord) ; le spoiler de texte `\|\|…\|\|` existe déjà (F190) | Plus tard |
 | Sélecteur de sons du partage | Choisir les applications dont on partage le son, chacune avec son volume (comme TeamSpeak) | Plus tard |
+| Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | À décider |
+| Partage de jeu très fluide | Supprimer les petits sauts d'image chez celui qui regarde un jeu ; pistes : bibliothèque de capture et d'envoi, « mode jeu » détecté | Plus tard |
 | Bibliothèque de thèmes     | Un site où trouver et partager les thèmes de la communauté                    | Plus tard |
 | Client web                 | Disvoice depuis un navigateur ; un second client complet, à part             | Plus tard |
 | Soundboard                 | Petits sons joués dans le canal                                               | Plus tard |
