@@ -277,3 +277,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X46** (T221) — Bornes : 2 Go en tout, 512 Mo et 6 h par morceau, 10 minutes sans lecteur, 5 téléchargements à la fois. Elles ne sont pas encore réglables par l'admin.
 - **X47** (T221) — Un téléchargement s'arrête dès que plus personne n'en veut, mais continue une minute si la connexion au serveur est perdue (F549).
 - **X48** (T221) — Un lien refusé par YouTube est redemandé, trois essais au plus, puis le moteur JavaScript s'il est réglé. Précise X33.
+
+- **X49** (T225) — Une seule recherche à la fois ; elle se ferme si le chat affiché ou mon canal vocal change. Les flèches et Entrée ne choisissent un résultat que si la saisie est vide.
+- **X50** (T225) — « Aucun résultat » et un refus du serveur ne rendent pas le texte : il ne revient que si la demande n'est pas partie, comme pour X25. Si le droit est perdu au moment de choisir, la liste reste et la raison est dite.
+- **X51** (T225) — L'avis de musique perdue reste jusqu'à sa fermeture, la sortie du canal ou une nouvelle musique ; une vidéo ne l'efface pas.
+- **X52** (T225) — `!watch` ne propose un titre que si le programme de musique est connecté.
