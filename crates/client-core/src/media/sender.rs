@@ -147,7 +147,7 @@ impl ShareSender {
     /// capture is then released. Same encoders, same tracks: nothing to do for
     /// the viewers. A source that stopped before the click changes nothing.
     pub(crate) fn replace(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
-        if *prepared.ended().borrow() {
+        if prepared.ended().borrow().is_some() {
             return Err(MediaError::Stopped);
         }
         self.adopt(prepared);

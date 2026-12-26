@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientMessage, ServerMessage, ShareDefinition, VideoDefinition, VideoEvent, VideoKind,
-    VideoLimits, VideoRequest, WebcamDefinition,
+    ClientMessage, ServerMessage, ShareDefinition, ShareEnd, VideoDefinition, VideoEvent,
+    VideoKind, VideoLimits, VideoRequest, WebcamDefinition,
 };
 use disvoice_server::RunningServer;
 use tokio::sync::mpsc;
@@ -134,7 +134,12 @@ async fn a_share_and_a_webcam_go_out_together_and_stop_apart() {
     bob.sees(&alice, VideoKind::Webcam, three).await;
     alice.share.stop_sharing().await;
     let user_id = alice.id();
-    alice.request(ClientMessage::StopShare { user_id }).await;
+    alice
+        .request(ClientMessage::StopShare {
+            user_id,
+            reason: ShareEnd::Requested,
+        })
+        .await;
     bob.sees(&alice, VideoKind::Webcam, three).await;
     assert!(alice.share.is_filming() && !alice.share.is_sharing());
 }

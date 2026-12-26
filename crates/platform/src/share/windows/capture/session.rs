@@ -1,6 +1,6 @@
-//! Windows.Graphics.Capture session: capture item (screen or
-//! window), "free-threaded" frame pool, frame handlers
-//! (`frames.rs`) and closing handlers attached then removed.
+//! Windows.Graphics.Capture session on a capture item (`watched.rs`):
+//! "free-threaded" frame pool, frame handler
+//! (`frames.rs`) attached then removed.
 
 use std::sync::mpsc::Sender;
 
@@ -11,17 +11,13 @@ use windows::Graphics::Capture::{
 };
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
-use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::Com::IAgileObject;
 use windows::Win32::System::WinRT::Direct3D11::CreateDirect3D11DeviceFromDXGIDevice;
-use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 use windows::core::{IInspectable, Interface as _};
 
 use super::super::com::failed;
 use super::super::gpu::{Converter, Gpu};
-use super::super::picker::Target;
 use super::super::ticks::frame_ticks;
 use super::StopReason;
 use super::frames::Frames;
@@ -57,45 +53,24 @@ fn agile_device(gpu: &Gpu) -> Result<AgileDevice, MediaError> {
     ))
 }
 
-fn create_item(target: &Target) -> Result<GraphicsCaptureItem, MediaError> {
-    let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
-        .map_err(failed("fabrique GraphicsCaptureItem"))?;
-    // SAFETY: screen handle found at opening, or window verified
-    // at opening; a handle that has become invalid makes the call fail,
-    // nothing more.
-    unsafe {
-        match target {
-            Target::Monitor { handle } => interop
-                .CreateForMonitor(HMONITOR(*handle as *mut _))
-                .map_err(failed("CreateForMonitor")),
-            Target::Window { hwnd, .. } => interop
-                .CreateForWindow(HWND(*hwnd as *mut _))
-                .map_err(failed("CreateForWindow")),
-        }
-    }
-}
-
 /// Started capture session.
 pub(super) struct Capture {
-    item: GraphicsCaptureItem,
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
     frame_token: i64,
-    closed_token: i64,
 }
 
 impl Capture {
-    /// Starts the capture of `target`; the frames go into `sink`. `stop`
-    /// is notified if the pipeline closes its queue or if the window closes.
+    /// Starts the capture of `item`; the frames go into `sink`. `stop`
+    /// is told if the pipeline closes its queue or if the device is lost.
     pub(super) fn start(
-        target: &Target,
+        item: &GraphicsCaptureItem,
         request: CaptureRequest,
         sink: FrameSink,
         stop: Sender<StopReason>,
     ) -> Result<Self, MediaError> {
         let gpu = Gpu::new()?;
         let device = agile_device(&gpu)?;
-        let item = create_item(target)?;
         let size = item.Size().map_err(failed("taille de la source"))?;
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &device.0,
@@ -105,28 +80,20 @@ impl Capture {
         )
         .map_err(failed("Direct3D11CaptureFramePool"))?;
         let session = pool
-            .CreateCaptureSession(&item)
+            .CreateCaptureSession(item)
             .map_err(failed("CreateCaptureSession"))?;
         configure(&session, request);
-        let frames = Frames::new(
-            Converter::new(gpu),
-            device,
-            request,
-            size,
-            (sink, stop.clone()),
-        )?;
-        Self::attach(item, pool, session, frames, stop)
+        let frames = Frames::new(Converter::new(gpu), device, request, size, (sink, stop))?;
+        Self::attach(pool, session, frames)
     }
 
-    /// Attaches the frame and closing handlers, then starts.
+    /// Attaches the frame handler, then starts.
     /// On failure, what was attached is removed and the session
     /// closed: nothing stays hooked to the system.
     fn attach(
-        item: GraphicsCaptureItem,
         pool: Direct3D11CaptureFramePool,
         session: GraphicsCaptureSession,
         frames: Frames,
-        stop: Sender<StopReason>,
     ) -> Result<Self, MediaError> {
         let on_frame =
             TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(move |pool, _| {
@@ -135,28 +102,13 @@ impl Capture {
                 }
                 Ok(())
             });
-        let on_closed = TypedEventHandler::<GraphicsCaptureItem, IInspectable>::new(move |_, _| {
-            let _ = stop.send(StopReason::SourceClosed);
-            Ok(())
-        });
         let frame_token = pool
             .FrameArrived(&on_frame)
             .map_err(failed("FrameArrived"))?;
-        let closed_token = match item.Closed(&on_closed) {
-            Ok(token) => token,
-            Err(error) => {
-                let _ = pool.RemoveFrameArrived(frame_token);
-                let _ = session.Close();
-                let _ = pool.Close();
-                return Err(failed("Closed")(error));
-            }
-        };
         let capture = Self {
-            item,
             pool,
             session,
             frame_token,
-            closed_token,
         };
         if let Err(error) = capture.session.StartCapture() {
             capture.stop();
@@ -168,7 +120,6 @@ impl Capture {
     /// Stops the capture: no more frames are brought afterwards.
     pub(super) fn stop(self) {
         let _ = self.pool.RemoveFrameArrived(self.frame_token);
-        let _ = self.item.RemoveClosed(self.closed_token);
         let _ = self.session.Close();
         let _ = self.pool.Close();
     }

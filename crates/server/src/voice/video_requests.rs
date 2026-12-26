@@ -4,7 +4,8 @@
 //! `webcams`, `views`).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, ShareAudio, ShareSource, ShareStopReason, UserId, VideoKind, VideoRequest,
+    ChannelId, ErrorCode, ShareAudio, ShareEnd, ShareSource, ShareStopReason, VideoKind,
+    VideoRequest,
 };
 
 use super::requests::{current_role, read_layout, voice_channel};
@@ -38,7 +39,8 @@ pub(crate) async fn handle(
             start(context, caller, VideoKind::Webcam, order).await
         }
         VideoRequest::StopWebcam { user_id } => {
-            stop(context, caller, user_id, VideoKind::Webcam).await
+            let video = VideoId::webcam(user_id);
+            stop(context, caller, video, ShareEnd::Requested).await
         }
         VideoRequest::SetChannelWebcam { channel_id, policy } => {
             crate::layout::set_webcam(context, caller, channel_id, policy).await
@@ -94,25 +96,30 @@ async fn start(
 }
 
 /// `stop_share` and `stop_webcam`: their own video, or that of another for an
-/// admin (F124, F477); `not_found` if it is not on.
+/// admin (F124, F477); `not_found` if it is not on. `claimed`: why, according
+/// to the caller.
 pub(crate) async fn stop(
     context: &Context,
     caller: Caller,
-    user: UserId,
-    kind: VideoKind,
+    video: VideoId,
+    claimed: ShareEnd,
 ) -> Result<(), ErrorCode> {
-    let ownership = Ownership::of(caller.user_id, user);
+    let ownership = Ownership::of(caller.user_id, video.user);
     let role = current_role(context, caller).await?;
     authorize(role, Action::StopVideo(ownership))?;
-    let order = VideoOrder::StopOne(VideoId { user, kind }, stop_reason(ownership));
+    let order = VideoOrder::StopOne(video, stop_reason(ownership, claimed));
     context.voice.video(order).await
 }
 
 /// Reason for the stop of a video requested by its sender or by an admin
-/// (F124, F477).
-fn stop_reason(ownership: Ownership) -> ShareStopReason {
-    match ownership {
-        Ownership::Own => ShareStopReason::Stopped,
-        Ownership::Others => ShareStopReason::StoppedByAdmin,
+/// (F124, F477). The client of the sharer alone knows that its window closed
+/// (F555): nobody else is believed, and the stop itself is never refused for it.
+fn stop_reason(ownership: Ownership, claimed: ShareEnd) -> ShareStopReason {
+    match (ownership, claimed) {
+        (Ownership::Own, ShareEnd::Requested) => ShareStopReason::Stopped,
+        (Ownership::Own, ShareEnd::SourceClosed) => ShareStopReason::SourceClosed,
+        (Ownership::Others, ShareEnd::Requested | ShareEnd::SourceClosed) => {
+            ShareStopReason::StoppedByAdmin
+        }
     }
 }

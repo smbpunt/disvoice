@@ -326,7 +326,7 @@ fn a_camera_that_goes_away_ends_and_is_released() {
         runtime().block_on(async {
             let camera = open(&device).await.unwrap();
             let mut ended = camera.ended();
-            let ended = ended.wait_for(|ended| *ended);
+            let ended = ended.wait_for(Option::is_some);
             let ended = tokio::time::timeout(Duration::from_secs(8), ended);
             assert!(ended.await.unwrap().is_ok());
             camera.close().await;

@@ -1,7 +1,7 @@
 //! Announced screen share (F117 to F124): signalling without media. The
 //! share chain (the "screen" session) comes with T27.
 
-use disvoice_protocol::{ClientMessage, ShareAudio, ShareSource, UserId};
+use disvoice_protocol::{ClientMessage, ShareAudio, ShareEnd, ShareSource, UserId};
 
 use crate::connection::{Connection, ConnectionError};
 
@@ -19,6 +19,8 @@ impl Connection {
 
     /// Stops one's own share, or another's for an admin.
     pub async fn stop_share(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::StopShare { user_id }).await
+        let reason = ShareEnd::Requested;
+        self.request(ClientMessage::StopShare { user_id, reason })
+            .await
     }
 }

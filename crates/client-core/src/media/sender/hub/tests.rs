@@ -7,7 +7,7 @@ use disvoice_protocol::{VideoLimits, WantedVersions};
 use super::*;
 use crate::media::fake::pattern;
 use crate::media::traits::audio_queue;
-use crate::media::{FrameKind, FrameSize, ShareQuality};
+use crate::media::{FrameKind, FrameSize, ShareQuality, SourceEnd};
 use crate::voice::screen_transport::fake::{FakeSession, Handed};
 
 const FULL: VideoVersion = VideoVersion::Full;
@@ -56,8 +56,8 @@ fn nothing_of_a_past_source_goes_through() {
     assert_eq!(hub.send(FULL, late, &link), Fate::Stale);
     assert!(session.next().is_none());
     // The end of the old source is not that of the share.
-    hub.end(old);
-    assert!(!*hub.ended().borrow());
+    hub.end(old, SourceEnd::Closed);
+    assert!(hub.ended().borrow().is_none());
 
     let shown = hub.glance().unwrap().image.unwrap();
     assert!(shown.number > 1, "the numbers go on");
@@ -65,8 +65,8 @@ fn nothing_of_a_past_source_goes_through() {
     let sent = encoded(shown.frame.timestamp());
     assert_eq!(hub.send(FULL, sent, &link), Fate::Sent);
     assert!(matches!(session.next(), Some(Handed::Picture(FULL, _))));
-    hub.end(new);
-    assert!(*hub.ended().borrow());
+    hub.end(new, SourceEnd::Closed);
+    assert!(hub.ended().borrow().is_some());
 }
 
 /// F456, F468: the sound changes with its source, unless only the quality

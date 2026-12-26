@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, PriorityAttenuation, ServerMessage, VideoKind, ViewAudio, ViewVersion,
+    ClientMessage, PriorityAttenuation, ServerMessage, ShareEnd, VideoKind, ViewAudio, ViewVersion,
 };
 use disvoice_server::RunningServer;
 use tokio::sync::mpsc;
@@ -136,6 +136,7 @@ async fn three_shares_are_seen_and_heard_together_then_cut_one_by_one() {
 
     let stop = ClientMessage::StopShare {
         user_id: alice.id(),
+        reason: ShareEnd::Requested,
     };
     alice.request(stop).await;
     let mut eve = sharer(&server, "eve", 4, small()).await;

@@ -33,9 +33,17 @@ fn told(stage: &Stage) -> (Vec<(ShareSource, ShareAudio)>, Vec<ClientMessage>) {
 }
 
 impl Stage {
-    /// The launcher at the settings of the share in progress.
+    /// The launcher at the settings of the share in progress, after its list
+    /// (F458).
     async fn change(&mut self) {
         self.launcher(LauncherIntent::Change);
+        self.launcher_is("the shared source chosen", |open| match &open.body {
+            LauncherBodyView::Sources { tiles, .. } => tiles.iter().any(|tile| tile.chosen),
+            LauncherBodyView::System(_) => open.forward.intent.is_some(),
+            LauncherBodyView::Text(_) | LauncherBodyView::Settings(_) => false,
+        })
+        .await;
+        self.launcher(LauncherIntent::Next);
         self.launcher_is("the settings", |open| {
             matches!(open.body, LauncherBodyView::Settings(_))
         })

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::sender::Feed;
-use super::{CaptureRequest, Delivery, MediaError, VideoFrame};
+use super::{CaptureRequest, Delivery, MediaError, SourceEnd, VideoFrame};
 
 /// Stable identifier of a camera, given by the system: the same from one
 /// launch to the next, so that the camera chosen can be kept in the settings.
@@ -79,7 +79,7 @@ impl CameraSink {
     /// The camera went away by itself (unplugged, taken by another
     /// application). Callable from any thread, without waiting.
     pub fn end(&self) {
-        self.feed.end();
+        self.feed.end(SourceEnd::Interrupted);
     }
 
     /// Does nobody want this camera any more? An opening that waits, for the

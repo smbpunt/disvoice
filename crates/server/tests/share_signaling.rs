@@ -10,8 +10,8 @@ mod voice_common;
 use common::Client;
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession, OfferSession,
-    OfferedTracks, Role, ServerMessage, SessionDescription, ShareAudio, SharePolicy, ShareSource,
-    ShareStopReason, UserId,
+    OfferedTracks, Role, ServerMessage, SessionDescription, ShareAudio, ShareEnd, SharePolicy,
+    ShareSource, ShareStopReason, UserId,
 };
 use voice_common::{Member, VoiceServer, full_view, set_views, start_with_admin};
 
@@ -172,7 +172,10 @@ async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     let (alice_id, bob_id) = (alice.user_id, bob.user_id);
 
     alice.request(start_share()).await.unwrap();
-    let stop_alice = ClientMessage::StopShare { user_id: alice_id };
+    let stop_alice = ClientMessage::StopShare {
+        user_id: alice_id,
+        reason: ShareEnd::Requested,
+    };
     assert_eq!(
         bob.request(stop_alice.clone()).await,
         Err(ErrorCode::Forbidden)
@@ -208,6 +211,45 @@ async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     bob.connection.close().await.unwrap();
     let gone = stopped(bob_id, server.other, ShareStopReason::LeftVoice);
     watcher.expect(|message| *message == gone).await;
+}
+
+/// F555: a shared window that closes is told to everyone with its reason. It is
+/// believed from the client of the sharer alone, and for a window alone: the
+/// share stops all the same, with the reason the server knows.
+#[tokio::test]
+async fn a_closed_window_is_told_and_only_its_sharer_is_believed() {
+    let (server, mut admin) = start_with_connected_admin().await;
+    let lobby = server.lobby;
+    let mut watcher = Member::connect(&server, "temoin").await;
+    let mut alice = seated(&server, "alice", lobby).await;
+    let mut bob = seated(&server, "bob", lobby).await;
+    let alice_id = alice.user_id;
+    let window = ClientMessage::StartShare {
+        source: ShareSource::Window,
+        audio: ShareAudio::Silent,
+    };
+    let closed = ClientMessage::StopShare {
+        user_id: alice_id,
+        reason: ShareEnd::SourceClosed,
+    };
+
+    alice.request(window.clone()).await.unwrap();
+    assert_eq!(bob.request(closed.clone()).await, Err(ErrorCode::Forbidden));
+    alice.request(closed.clone()).await.unwrap();
+    let told = stopped(alice_id, lobby, ShareStopReason::SourceClosed);
+    for member in [&mut watcher, &mut bob, &mut alice] {
+        member.expect(|message| *message == told).await;
+    }
+
+    alice.request(window).await.unwrap();
+    admin.request(closed.clone()).await.unwrap();
+    let by_admin = stopped(alice_id, lobby, ShareStopReason::StoppedByAdmin);
+    watcher.expect(|message| *message == by_admin).await;
+
+    alice.request(start_share()).await.unwrap();
+    alice.request(closed).await.unwrap();
+    let screen = stopped(alice_id, lobby, ShareStopReason::Stopped);
+    watcher.expect(|message| *message == screen).await;
 }
 
 /// Offer of a "screen" session without any track.

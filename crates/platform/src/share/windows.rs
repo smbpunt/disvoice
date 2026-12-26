@@ -35,6 +35,7 @@ mod nv12;
 mod pacing;
 mod patient;
 mod picker;
+mod presence;
 mod rates;
 mod sizing;
 mod stable_size;
@@ -58,6 +59,8 @@ pub(crate) mod mf;
 pub(crate) mod mfplat;
 #[cfg(windows)]
 mod share_audio;
+#[cfg(all(test, windows))]
+mod test_window;
 #[cfg(all(test, windows))]
 mod tests;
 

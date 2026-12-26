@@ -44,7 +44,7 @@ fn cue_label(kind: CueKind) -> &'static str {
         CueKind::Demoted => "Rôle admin retiré",
         CueKind::ProfileModerated => "Profil modifié par un admin",
         CueKind::ShareStarted => "Partage démarré",
-        CueKind::ShareStoppedByAdmin => "Partage arrêté par un admin",
+        CueKind::ShareInterrupted => "Partage interrompu",
         CueKind::WebcamStarted => "Webcam allumée",
         CueKind::VideoLaunched => "Vidéo lancée",
     }

@@ -7,8 +7,8 @@ mod video_common;
 mod voice_common;
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, SharePolicy, ShareStopReason, VideoEvent,
-    VideoLimits, WebcamInfo, WebcamsPerChannel,
+    ClientMessage, ErrorCode, Role, ServerMessage, ShareEnd, SharePolicy, ShareStopReason,
+    VideoEvent, VideoLimits, WebcamInfo, WebcamsPerChannel,
 };
 use video_common::{
     received, seated, server_and_admin, share_stopped, start_share, start_webcam, state_seen,
@@ -149,7 +149,10 @@ async fn a_share_and_a_webcam_stop_apart() {
     let mut alice = seated(&server, "alice", lobby).await;
     let mut watcher = Member::connect(&server, "temoin").await;
     let alice_id = alice.user_id;
-    let stop_share = ClientMessage::StopShare { user_id: alice_id };
+    let stop_share = ClientMessage::StopShare {
+        user_id: alice_id,
+        reason: ShareEnd::Requested,
+    };
     alice.request(start_share()).await.unwrap();
     alice.request(start_webcam()).await.unwrap();
     received(&mut watcher).await;

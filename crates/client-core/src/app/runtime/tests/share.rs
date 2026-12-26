@@ -17,8 +17,8 @@ use crate::app::view::{AppView, LauncherBodyView, LauncherPreviewView, ShareItem
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
-    CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceKey, SourceOption,
-    SourceTitle, UnavailableReason, VideoId,
+    CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceEnd, SourceKey,
+    SourceOption, SourceTitle, UnavailableReason, VideoId,
 };
 
 /// What the preview says before any choice.
@@ -256,12 +256,12 @@ async fn two_shares_silent_share_source_end_and_leaving_voice() {
     frame_tagged(&bob, alice_id, 1).await;
 
     // The window shared by Alice closes.
-    alice_system.end_source();
+    alice_system.end_source(SourceEnd::Closed);
     alice
         .wait("share stopped and said", |view| {
             view.share.sending.is_none()
                 && view.notice.as_deref()
-                    == Some("La source partagée s'est fermée : partage arrêté")
+                    == Some("La fenêtre partagée s'est fermée : partage arrêté")
         })
         .await;
     bob.wait("stop announced", |view| {

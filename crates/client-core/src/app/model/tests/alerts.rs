@@ -209,7 +209,7 @@ fn row_share_stopped_by_an_admin() {
             reason: ShareStopReason::StoppedByAdmin,
         },
     );
-    assert_eq!(cues(&commands), [CueKind::ShareStoppedByAdmin]);
+    assert_eq!(cues(&commands), [CueKind::ShareInterrupted]);
     assert_eq!(
         notice(&harness).as_deref(),
         Some("Un admin de « Un » a arrêté votre partage d'écran")

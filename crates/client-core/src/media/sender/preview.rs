@@ -12,7 +12,7 @@ use std::time::Instant;
 use tokio::sync::watch;
 
 use super::hub::{Hub, SourceNumber, Takeover};
-use crate::media::traits::Delivery;
+use crate::media::traits::{Delivery, SourceEnd, SourceEnding};
 use crate::media::{LatestFrame, VideoFrame};
 
 /// Where the images of a source go.
@@ -31,13 +31,22 @@ enum Stage {
     Closed,
 }
 
+/// Says that a source ended, unless a first reason was given.
+pub(super) fn set_once(ended: &watch::Sender<Option<SourceEnd>>, why: SourceEnd) {
+    ended.send_if_modified(|said| {
+        let first = said.is_none();
+        said.get_or_insert(why);
+        first
+    });
+}
+
 /// Images of one source.
 #[derive(Debug)]
 pub(crate) struct Feed {
     stage: Mutex<Stage>,
     /// Last image before "Share".
     preview: watch::Sender<Option<Arc<VideoFrame>>>,
-    ended: watch::Sender<bool>,
+    ended: watch::Sender<Option<SourceEnd>>,
 }
 
 impl Feed {
@@ -46,7 +55,7 @@ impl Feed {
         Self {
             stage: Mutex::new(Stage::Preview),
             preview: watch::channel(None).0,
-            ended: watch::channel(false).0,
+            ended: watch::channel(None).0,
         }
     }
 
@@ -73,11 +82,11 @@ impl Feed {
     }
 
     /// The source stopped by itself.
-    pub(crate) fn end(&self) {
+    pub(crate) fn end(&self, why: SourceEnd) {
         let stage = self.stage();
-        self.ended.send_replace(true);
+        set_once(&self.ended, why);
         if let Stage::Live { hub, source, .. } = &*stage {
-            hub.end(*source);
+            hub.end(*source, why);
         }
     }
 
@@ -107,8 +116,9 @@ impl Feed {
         // The preview closes with the click.
         let first = first(self.preview.send_replace(None));
         let source = hub.take_over(first, takeover);
-        if *self.ended.borrow() {
-            hub.end(source);
+        let ended = *self.ended.borrow();
+        if let Some(why) = ended {
+            hub.end(source, why);
         }
         let hub = Arc::clone(hub);
         *stage = Stage::Live { hub, source, since };
@@ -129,8 +139,8 @@ impl Feed {
         self.preview.subscribe()
     }
 
-    /// Becomes `true` when the source stops by itself.
-    pub(crate) fn ended(&self) -> watch::Receiver<bool> {
+    /// Says when and why the source stops by itself.
+    pub(crate) fn ended(&self) -> SourceEnding {
         self.ended.subscribe()
     }
 

@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use disvoice_protocol::{WEBCAM_FRAME_RATE, WebcamDefinition};
-use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard, watch};
+use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 
 use super::preview::Feed;
 use super::release;
 use crate::media::camera::{CameraKey, CameraSink, CameraSource, CameraSystem, camera_feed};
-use crate::media::{CaptureRequest, FrameSize, LatestFrame, MediaError};
+use crate::media::{CaptureRequest, FrameSize, LatestFrame, MediaError, SourceEnding};
 
 /// Right to open a camera: held until it is released, so that a second opening
 /// waits for the end of the first.
@@ -163,8 +163,8 @@ impl OpenCamera {
         self.feed.preview()
     }
 
-    /// Becomes `true` if the camera goes away by itself.
-    pub fn ended(&self) -> watch::Receiver<bool> {
+    /// Says if the camera goes away by itself.
+    pub fn ended(&self) -> SourceEnding {
         self.feed.ended()
     }
 

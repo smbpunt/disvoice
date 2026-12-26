@@ -18,7 +18,8 @@ use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
 use super::pacing::EncoderTarget;
 use super::source_picture::SourcePicture;
 use super::traits::{
-    CaptureRequest, FrameSink, ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder,
+    CaptureRequest, FrameSink, ScreenSource, ShareAudioSource, SourceEnd, VideoDecoder,
+    VideoEncoder,
 };
 
 /// How the fake picker answers.
@@ -112,9 +113,9 @@ impl FakeShareSystem {
     }
 
     /// The last shared source stops by itself (window closed).
-    pub(crate) fn end_source(&self) {
+    pub(crate) fn end_source(&self, why: SourceEnd) {
         if let Some(sink) = self.last_sink.lock().unwrap().as_ref() {
-            sink.end();
+            sink.end(why);
         }
     }
 }

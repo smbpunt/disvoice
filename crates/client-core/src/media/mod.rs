@@ -61,8 +61,8 @@ pub use sender::{Cameras, OpenCamera, PreparedShare, Retuned, SameSource, SendSt
 pub(crate) use sender::{SharedSound, SoundSwitch};
 pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
-    CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,
-    VideoDecoder, VideoEncoder,
+    CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource, SourceEnd,
+    SourceEnding, VideoDecoder, VideoEncoder,
 };
 pub use views::VideoId;
 

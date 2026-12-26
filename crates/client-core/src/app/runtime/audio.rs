@@ -112,7 +112,7 @@ impl AudioDriver {
                 | CueKind::Kicked
                 | CueKind::Banned
                 | CueKind::ShareStarted
-                | CueKind::ShareStoppedByAdmin
+                | CueKind::ShareInterrupted
                 | CueKind::WebcamStarted
                 | CueKind::VideoLaunched
                 | CueKind::Promoted

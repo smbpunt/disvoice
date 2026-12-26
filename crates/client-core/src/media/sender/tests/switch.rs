@@ -11,7 +11,9 @@ use disvoice_protocol::{VideoLimits, VideoVersion};
 use super::super::ShareSender;
 use super::rig::{FULL, Hand, LIGHT, Notebook, QUIET, Rig, WAIT, prepare, until, versions};
 use crate::media::fake::StereoBeep;
-use crate::media::{Definition, Delivery, MediaError, PreparedShare, ShareQuality, Smoothness};
+use crate::media::{
+    Definition, Delivery, MediaError, PreparedShare, ShareQuality, Smoothness, SourceEnd,
+};
 
 const BOTH: [VideoVersion; 2] = [FULL, LIGHT];
 
@@ -143,13 +145,13 @@ async fn the_old_source_goes_on_when_the_new_one_fails() {
     let closed = Hand::new(3);
     let prepared = prepare(&notebook, &closed, None).await.unwrap();
     closed.push(1);
-    closed.sink().end();
+    closed.sink().end(SourceEnd::Closed);
     assert!(rig.sender.replace(prepared).is_err());
 
     let seen = rig.sent_on(FULL).len();
     rig.wait_sent(1, seen + 3, &BOTH);
     assert!(rig.sent.iter().all(|shot| shot.tag == 1));
-    assert!(!*rig.sender.video.ended().borrow());
+    assert!(rig.sender.video.ended().borrow().is_none());
 }
 
 /// F456: a change of quality only makes sense for the share in progress: once

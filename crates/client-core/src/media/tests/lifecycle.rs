@@ -16,7 +16,7 @@ use super::super::traits::{CaptureRequest, Delivery, FrameSink, ShareAudioSink};
 use super::watching::decoder;
 use super::{FrameSize, PreparedShare, ScreenShare, ShareInputs, TestCodecs, WAIT};
 use crate::media::views::ViewList;
-use crate::media::{Cameras, MediaError, ScreenSource, ShareAudioSource};
+use crate::media::{Cameras, MediaError, ScreenSource, ShareAudioSource, SourceEnd};
 use crate::state::WantedOfMine;
 
 /// Screen source that keeps its entry, to see when the chain closes it.
@@ -271,18 +271,20 @@ async fn a_source_that_ends_by_itself_is_reported() {
         .await
         .unwrap();
     let mut ended = share.source_ended().expect("share in progress");
-    assert!(!*ended.borrow());
+    assert!(ended.borrow().is_none());
     let sink = probe
         .frames
         .lock()
         .unwrap()
         .clone()
         .expect("capture started");
-    sink.end();
-    tokio::time::timeout(WAIT, ended.wait_for(|ended| *ended))
+    sink.end(SourceEnd::Closed);
+    let why = tokio::time::timeout(WAIT, ended.wait_for(Option::is_some))
         .await
         .expect("end of the source signalled")
-        .unwrap();
+        .unwrap()
+        .expect("said why");
+    assert_eq!(why, SourceEnd::Closed);
     share.stop_sharing().await;
     assert!(share.source_ended().is_none());
     probe.wait_closed().await;

@@ -131,3 +131,15 @@ Sous Windows, dans le vrai client, une fois T213 faite.
 - **T213.8** — Couper le micro au niveau du système pendant une vidéo : « On ne vous entend pas » reste lisible.
 - **T213.9** — Windows sans WebView2 : « Regarder » est grisé, avec la raison et « Aide ».
 - **T213.10** — Cliquer à deux endroits de la barre d'avancement de YouTube : tout le monde suit (étape non jouée pendant T202.1).
+
+## Corrections du partage (T228)
+
+- **T228.1** — Windows : partager VLC, puis le Bloc-notes, et fermer la fenêtre. Arrêt en 2 s au plus pour tous, message chez le partageur, son pour lui et le canal.
+- **T228.2** — Windows : réduire, déplacer, agrandir, changer de bureau virtuel. Le partage continue, sans son.
+- **T228.3** — Windows : fermer une application qui reste près de l'horloge. Arrêt en 2 s au plus.
+- **T228.4** — Windows : passer un jeu en plein écran. Il continue si le jeu garde sa fenêtre, sinon il s'arrête avec le message.
+- **T228.5** — Windows : fermer une application du Store (Calculatrice), comme T228.1.
+- **T228.6** — macOS 15.2 ou plus : fermer la fenêtre partagée, puis recommencer en quittant l'application, comme T228.1. Si le message est « La capture s'est arrêtée », noter la ligne « capture stopped by the system » du journal.
+- **T228.7** — macOS : réduire la fenêtre, rien ne s'arrête ; puis « Arrêter le partage » du menu système, arrêt sans son.
+- **T228.8** — Windows et macOS : « Changer de source ou de qualité ». La liste s'ouvre avec la source choisie, sans le sélecteur de macOS ; changer la seule qualité ne coupe pas l'image chez l'autre ; un clic sur l'onglet déjà ouvert ramène la liste.
+- **T228.9** — En partageant : changer de canal, se faire déplacer, puis couper le réseau. Aucun « Arrêt du partage impossible ».

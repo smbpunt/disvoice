@@ -25,7 +25,7 @@ use super::webcam::{CameraWake, WebcamDriver};
 use crate::app::model::{ShareEvent, WebcamEvent};
 use crate::media::{
     CameraSystem, MediaError, PausedVideos, PickError, PreparedShare, ScreenShare, SendState,
-    SoundSwitch, SourcePicker, VideoCodecs, VideoId, ViewDecoder,
+    SoundSwitch, SourceEnd, SourceEnding, SourcePicker, VideoCodecs, VideoId, ViewDecoder,
 };
 use crate::servers::ServerId;
 use crate::voice::IncomingFrame;
@@ -54,7 +54,7 @@ pub(super) enum Wake {
     /// New state of the `screen` session.
     Connection(Link),
     /// The shared source stopped by itself.
-    SourceEnded,
+    SourceEnded(SourceEnd),
     /// What becomes of a camera.
     Camera(CameraWake),
     /// Poll of the send states.
@@ -86,9 +86,9 @@ pub(super) struct Screen {
     connected: watch::Receiver<bool>,
     up: bool,
     /// End of the outgoing share's source, followed as long as it goes out.
-    pub(super) ended: Option<watch::Receiver<bool>>,
+    pub(super) ended: Option<SourceEnding>,
     /// Same for the camera of the webcam.
-    pub(super) camera_ended: Option<watch::Receiver<bool>>,
+    pub(super) camera_ended: Option<SourceEnding>,
     /// Last send state of the share returned to the model.
     pub(super) sent: Option<SendState>,
     /// Same for the webcam.
@@ -133,7 +133,7 @@ pub(super) struct ShareDriver {
     /// Source of the launcher, seen in its preview alone.
     pub(super) prepared: Option<PreparedShare>,
     /// Its end, followed as long as it lasts.
-    pub(super) source_ended: Option<watch::Receiver<bool>>,
+    pub(super) source_ended: Option<SourceEnding>,
     /// Source shared, waiting for the `ack` of `start_share`.
     pub(super) announced: Option<PreparedShare>,
     pub(super) launcher: LauncherDriver,
@@ -218,11 +218,11 @@ impl ShareDriver {
         tokio::select! {
             Some(wake) = self.wakes.recv() => wake,
             state = changed(connected) => Wake::Connection(state),
-            () = followed_end(ended) => Wake::SourceEnded,
-            () = followed_end(self.source_ended.as_mut()) => {
+            why = followed_end(ended) => Wake::SourceEnded(why),
+            _ = followed_end(self.source_ended.as_mut()) => {
                 Wake::Launcher(LauncherWake::SourceEnded)
             }
-            () = followed_end(camera_ended) => Wake::Camera(CameraWake::CameraEnded),
+            _ = followed_end(camera_ended) => Wake::Camera(CameraWake::CameraEnded),
             () = self.webcam.preview_ended() => Wake::Camera(CameraWake::PreviewEnded),
             _ = self.tick.tick(), if sending => Wake::Tick,
         }
@@ -250,9 +250,9 @@ impl ShareDriver {
                 self.lose_screen().await;
                 Some(ShareEvent::SessionLost)
             }
-            Wake::SourceEnded => {
+            Wake::SourceEnded(why) => {
                 self.screen.as_mut()?.ended = None;
-                Some(ShareEvent::SourceEnded)
+                Some(ShareEvent::SourceEnded(why))
             }
             Wake::Camera(wake) => self.camera_wake(wake).await.map(ShareEvent::Webcam),
             Wake::Decoder(available) => Some(ShareEvent::WatchSupport(available)),
@@ -364,12 +364,14 @@ async fn changed(connected: Option<&mut watch::Receiver<bool>>) -> Link {
 }
 
 /// End of a source; waits forever otherwise.
-pub(super) async fn followed_end(ended: Option<&mut watch::Receiver<bool>>) {
+pub(super) async fn followed_end(ended: Option<&mut SourceEnding>) -> SourceEnd {
     let Some(ended) = ended else {
         return std::future::pending().await;
     };
-    if ended.wait_for(|ended| *ended).await.is_err() {
+    let said = ended.wait_for(Option::is_some).await;
+    match said.ok().and_then(|why| *why) {
+        Some(why) => why,
         // Source dropped: nothing left to follow.
-        std::future::pending::<()>().await;
+        None => std::future::pending().await,
     }
 }

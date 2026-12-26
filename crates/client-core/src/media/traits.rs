@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use disvoice_protocol::ShareSource;
 use rtrb::{Producer, RingBuffer};
+use tokio::sync::watch;
 
 use super::MediaError;
 use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
@@ -39,6 +40,19 @@ pub enum Delivery {
     Closed,
 }
 
+/// Why a source stopped by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceEnd {
+    /// The shared window closed, or its application (F555).
+    Closed,
+    /// Anything else: screen or camera unplugged, graphics device lost,
+    /// capture stopped in the controls of the system.
+    Interrupted,
+}
+
+/// Follows a source: `None` as long as it goes on. The first reason stays.
+pub type SourceEnding = watch::Receiver<Option<SourceEnd>>;
+
 /// Where a [`ScreenSource`] pushes its images. Never
 /// waits for the encoders: only the last image is kept, and an encoder that is
 /// late never sees the ones in between. Callable from a capture system
@@ -55,12 +69,12 @@ impl FrameSink {
         self.feed.push(frame)
     }
 
-    /// The source stopped by itself (window closed, screen
-    /// unplugged, stop by the system): the chain then stops the
-    /// share and announces it (F124). Callable from any thread,
-    /// without waiting; no effect after the share ends.
-    pub fn end(&self) {
-        self.feed.end();
+    /// The source stopped by itself: the chain then stops the
+    /// share and announces it (F124), with a sound if its window closed
+    /// (F555). Callable from any thread, without waiting; no effect after the
+    /// share ends.
+    pub fn end(&self, why: SourceEnd) {
+        self.feed.end(why);
     }
 }
 
@@ -244,13 +258,14 @@ mod tests {
         }
         assert_eq!(preview.borrow().as_deref(), Some(&frame(99)));
         let ended = feed.ended();
-        assert!(!*ended.borrow());
-        sink.clone().end();
-        assert!(*ended.borrow());
+        assert_eq!(*ended.borrow(), None);
+        sink.clone().end(SourceEnd::Closed);
+        assert_eq!(*ended.borrow(), Some(SourceEnd::Closed));
         feed.close();
         assert_eq!(sink.push(frame(100)), Delivery::Closed);
-        // No effect once the share is over.
-        sink.end();
+        // Said once: what follows the closing is not another reason.
+        sink.end(SourceEnd::Interrupted);
+        assert_eq!(*ended.borrow(), Some(SourceEnd::Closed));
     }
 
     #[test]

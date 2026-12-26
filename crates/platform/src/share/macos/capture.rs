@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use disvoice_client_core::media::{
     CaptureRequest, Delivery, FrameSink, FrameSize, MAX_DIMENSION, MediaError, ScreenSource,
+    SourceEnd,
 };
 use disvoice_protocol::ShareSource;
 use objc2_core_foundation::CFRetained;
@@ -26,6 +27,7 @@ use screencapturekit::cm::SCFrameStatus;
 use screencapturekit::prelude::*;
 use screencapturekit::stream::delegate_trait::StreamCallbacks;
 
+use super::ending::{end_on_error, ends_when_inactive};
 use super::{cf, pixels};
 
 /// Delay after which a still screen gives its last frame again.
@@ -53,27 +55,27 @@ impl Running {
     /// Creates a stream on the selection and starts it; `outputs` plugs
     /// its callbacks into it. A system error that stops it afterwards
     /// (permission withdrawn, the system's "Stop sharing") or the end of
-    /// the shared window is logged, then `stopped` is called (from a system
-    /// thread, once or more).
+    /// the shared window is logged, then `stopped` is called with which of the
+    /// two it is (from a system thread, once or more).
     pub(crate) fn start(
         selection: &Selection,
         config: &SCStreamConfiguration,
         name: &'static str,
         outputs: impl FnOnce(&mut SCStream) -> Result<(), SCError>,
-        stopped: impl Fn() + Send + Sync + 'static,
+        stopped: impl Fn(SourceEnd) + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
         let stopped = Arc::new(stopped);
         let closed = Arc::clone(&stopped);
-        let ends = ends_when_inactive(selection.kind);
+        let kind = selection.kind;
         let callbacks = StreamCallbacks::new()
             .on_error(move |error| {
                 tracing::warn!("{name} capture stopped by the system: {error}");
-                stopped();
+                stopped(end_on_error(kind, error.stream_error_code()));
             })
             .on_inactive(move || {
-                if ends {
+                if ends_when_inactive(kind) {
                     tracing::info!("{name} capture: the shared window closed");
-                    closed();
+                    closed(SourceEnd::Closed);
                 }
             });
         let mut stream = SCStream::new_with_delegate(&selection.filter, config, callbacks)
@@ -91,16 +93,6 @@ impl Drop for Running {
         if let Err(error) = self.0.stop_capture() {
             tracing::debug!("capture stop: {error}");
         }
-    }
-}
-
-/// Does a stream that became inactive (macOS 15.2) end its source? The
-/// system says so when every window it shows has closed: the end of a
-/// shared window (F452), but not that of a screen left without windows.
-fn ends_when_inactive(kind: ShareSource) -> bool {
-    match kind {
-        ShareSource::Window => true,
-        ShareSource::Screen => false,
     }
 }
 
@@ -255,8 +247,8 @@ impl ScreenSource for MacScreen {
                 .add_output_handler(handler, SCStreamOutputType::Screen)
                 .map(drop)
         };
-        let running = Running::start(&self.selection, &config, "image", outputs, move || {
-            ended.end();
+        let running = Running::start(&self.selection, &config, "image", outputs, move |why| {
+            ended.end(why);
         })?;
         self.stream = Some(running);
         Ok(())
@@ -357,12 +349,6 @@ mod tests {
             pacer.action(Captured::Idle, Duration::from_secs(9)),
             Action::Skip
         );
-    }
-
-    #[test]
-    fn a_closed_window_ends_the_share_an_empty_screen_does_not() {
-        assert!(ends_when_inactive(ShareSource::Window));
-        assert!(!ends_when_inactive(ShareSource::Screen));
     }
 
     #[test]

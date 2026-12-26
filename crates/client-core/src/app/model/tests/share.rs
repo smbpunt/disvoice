@@ -3,7 +3,7 @@
 //! unavailability by system, stop by an admin, voice left.
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareInfo, ShareSource,
+    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareEnd, ShareInfo, ShareSource,
     ShareStopReason,
 };
 
@@ -11,7 +11,7 @@ use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, LauncherIntent, LauncherTab, ShareIntent};
 use crate::app::model::{LauncherEvent, ShareEvent};
-use crate::media::{PickRequest, SendState, ShareSupport, UnavailableReason};
+use crate::media::{PickRequest, SendState, ShareSupport, SourceEnd, UnavailableReason};
 use std::time::Duration;
 
 use crate::servers::{
@@ -154,7 +154,7 @@ fn sharing_goes_from_the_button_to_the_permanent_indicator() {
 
     let commands = harness.intent(Intent::Share(ShareIntent::Stop));
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
-    let stop = ClientMessage::StopShare { user_id: user(ME) };
+    let stop = own_stop(ShareEnd::Requested);
     assert_eq!(share_request(&commands), Some((stop, ShareRequest::Stop)));
     assert!(harness.view().share.sending.is_none());
 }
@@ -219,23 +219,32 @@ fn a_silent_share_is_announced_and_shown() {
     assert_eq!(item.label, "Vous partagez votre écran");
 }
 
-/// F124: the closed source stops the share, announced to the server.
+fn own_stop(reason: ShareEnd) -> ClientMessage {
+    let user_id = user(ME);
+    ClientMessage::StopShare { user_id, reason }
+}
+
+/// F124, F555: the source that ends stops the share, announced to the server
+/// with what the others are to know, and says why in plain words.
 #[test]
 fn a_source_that_ends_stops_and_announces_the_share() {
-    let mut harness = in_voice(Role::Member);
-    go_live(&mut harness, ShareAudio::WithAudio);
-    let commands = harness
-        .model
-        .share_event(ShareEvent::SourceEnded, &harness.states);
-    assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
-    let stop = ClientMessage::StopShare { user_id: user(ME) };
-    assert_eq!(share_request(&commands), Some((stop, ShareRequest::Stop)));
-    let view = harness.view();
-    assert!(view.share.sending.is_none());
-    assert_eq!(
-        view.notice.as_deref(),
-        Some("La source partagée s'est fermée : partage arrêté")
-    );
+    let closed = "La fenêtre partagée s'est fermée : partage arrêté";
+    let gone = "La capture s'est arrêtée : partage arrêté";
+    for (why, told, notice) in [
+        (SourceEnd::Closed, ShareEnd::SourceClosed, closed),
+        (SourceEnd::Interrupted, ShareEnd::Requested, gone),
+    ] {
+        let mut harness = in_voice(Role::Member);
+        go_live(&mut harness, ShareAudio::WithAudio);
+        let ended = ShareEvent::SourceEnded(why);
+        let commands = harness.model.share_event(ended, &harness.states);
+        assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
+        let expected = Some((own_stop(told), ShareRequest::Stop));
+        assert_eq!(share_request(&commands), expected);
+        let view = harness.view();
+        assert!(view.share.sending.is_none());
+        assert_eq!(view.notice.as_deref(), Some(notice));
+    }
 }
 
 /// F117: the chain could not link the announced source; the share is
@@ -247,7 +256,7 @@ fn a_share_that_cannot_begin_is_withdrawn_and_explained() {
     let failed = ShareEvent::BeginFailed("liaison vidéo impossible".into());
     let commands = harness.model.share_event(failed, &harness.states);
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
-    let stop = ClientMessage::StopShare { user_id: user(ME) };
+    let stop = own_stop(ShareEnd::Requested);
     assert_eq!(share_request(&commands), Some((stop, ShareRequest::Stop)));
     let view = harness.view();
     assert!(view.share.sending.is_none());

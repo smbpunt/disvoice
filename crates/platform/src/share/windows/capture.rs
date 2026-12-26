@@ -7,8 +7,8 @@
 //! and waits for the stop order. Frames arrive on a system thread
 //! ("free-threaded" pool) and are converted there. The capture stops
 //! when the source is dropped, when the pipeline closes its queue, when the
-//! shared window closes (or the screen is unplugged), or when the
-//! graphics device is lost.
+//! shared window closes or is hidden for good (or the screen is unplugged), or
+//! when the graphics device is lost.
 //!
 //! These last two endings are told to the pipeline (`FrameSink::end`).
 //! Each source has its own thread, device and session: starting one never
@@ -16,14 +16,18 @@
 
 mod frames;
 mod session;
+#[cfg(test)]
+mod tests;
+mod watched;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use disvoice_client_core::media::{CaptureRequest, FrameSink, MediaError, ScreenSource};
+use disvoice_client_core::media::{CaptureRequest, FrameSink, MediaError, ScreenSource, SourceEnd};
 use disvoice_protocol::ShareSource;
 use windows::Graphics::Capture::GraphicsCaptureSession;
 
 use self::session::Capture;
+use self::watched::Watched;
 use super::com::{ComApartment, ComThread, Ready};
 use super::picker::Target;
 
@@ -43,10 +47,23 @@ enum StopReason {
     Dropped,
     /// The pipeline closed its queue.
     SinkClosed,
-    /// The shared window closed, or the screen was unplugged.
+    /// The shared window is no longer there, or the screen was unplugged.
     SourceClosed,
     /// The graphics device was lost.
     DeviceLost,
+}
+
+impl StopReason {
+    /// What the pipeline is told of it: nothing if it asked for it.
+    fn told(self, target: &Target) -> Option<SourceEnd> {
+        match (self, target) {
+            (Self::Dropped | Self::SinkClosed, _) => None,
+            (Self::SourceClosed, Target::Window { .. }) => Some(SourceEnd::Closed),
+            (Self::SourceClosed, Target::Monitor { .. }) | (Self::DeviceLost, _) => {
+                Some(SourceEnd::Interrupted)
+            }
+        }
+    }
 }
 
 /// Chosen screen or window, captured from `start`.
@@ -112,9 +129,12 @@ fn run(
 ) {
     // Kept to tell the pipeline that the source stopped on its own.
     let ended = sink.clone();
-    let started = ComApartment::multithreaded()
-        .and_then(|com| Ok((com, Capture::start(&target, request, sink, handler_stop)?)));
-    let (_com, capture) = match started {
+    let started = ComApartment::multithreaded().and_then(|com| {
+        let source = Watched::new(&target, handler_stop.clone())?;
+        let capture = Capture::start(&source.item, request, sink, handler_stop)?;
+        Ok((com, source, capture))
+    });
+    let (_com, source, capture) = match started {
         Ok(parts) => parts,
         Err(error) => {
             let _ = ready.send(Err(error));
@@ -125,17 +145,10 @@ fn run(
         capture.stop();
         return;
     }
-    // A message, or all senders gone: end.
-    match stopped.recv().unwrap_or(StopReason::Dropped) {
-        StopReason::SourceClosed => {
-            tracing::warn!("share source closed (window closed or screen unplugged)");
-            ended.end();
-        }
-        StopReason::DeviceLost => {
-            tracing::warn!("share stopped: graphics device lost");
-            ended.end();
-        }
-        StopReason::Dropped | StopReason::SinkClosed => {}
+    let reason = source.wait(stopped);
+    if let Some(why) = reason.told(&target) {
+        tracing::warn!("share stopped by itself: {reason:?}");
+        ended.end(why);
     }
     capture.stop();
 }

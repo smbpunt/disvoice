@@ -54,6 +54,14 @@ fn moderation_and_share_shapes() {
         serde_json::to_value(&stopped).unwrap(),
         json!({"type": "share_stopped", "user_id": 3, "channel_id": 2, "reason": "left_voice"})
     );
+    let stop = ClientMessage::StopShare {
+        user_id: user(3),
+        reason: ShareEnd::SourceClosed,
+    };
+    assert_eq!(
+        serde_json::to_value(&stop).unwrap(),
+        json!({"type": "stop_share", "user_id": 3, "reason": "source_closed"})
+    );
     let limit = ServerMessage::Error {
         request_id: Some(RequestId(4)),
         error: ErrorCode::ShareLimitReached,

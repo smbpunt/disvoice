@@ -44,13 +44,28 @@ pub enum ShareAudio {
     Silent,
 }
 
-/// Why a share stops (F119, F124). In JSON: `"stopped"`,
-/// `"left_voice"`, `"not_allowed"` or `"stopped_by_admin"`.
+/// Why the sharer stops their share, as their client says it (F124, F555). In
+/// JSON: `"requested"` or `"source_closed"`. The server keeps the last word
+/// ([`ShareStopReason`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareEnd {
+    /// Someone wants it, or it can no longer be sent.
+    Requested,
+    /// The shared window closed, or its application.
+    SourceClosed,
+}
+
+/// Why a share stops (F119, F124, F555). In JSON: `"stopped"`,
+/// `"source_closed"`, `"left_voice"`, `"not_allowed"` or `"stopped_by_admin"`.
+/// A webcam never stops by `"source_closed"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShareStopReason {
     /// The sharer stopped it.
     Stopped,
+    /// The shared window closed, or its application (F555).
+    SourceClosed,
     /// The sharer left voice: departure, move, removal or
     /// disconnection.
     LeftVoice,
@@ -142,9 +157,15 @@ mod tests {
             SharePolicy::Nobody,
             ShareAudio::WithAudio,
             ShareStopReason::StoppedByAdmin,
+            ShareStopReason::SourceClosed,
+            ShareEnd::SourceClosed,
         ))
         .unwrap();
-        assert_eq!(words, r#"["nobody","with_audio","stopped_by_admin"]"#);
+        let expected =
+            r#"["nobody","with_audio","stopped_by_admin","source_closed","source_closed"]"#;
+        assert_eq!(words, expected);
+        // Only the server says that an admin did it.
+        assert!(serde_json::from_str::<ShareEnd>(r#""stopped_by_admin""#).is_err());
         assert_eq!(SharePolicy::default(), SharePolicy::Everyone);
     }
 }

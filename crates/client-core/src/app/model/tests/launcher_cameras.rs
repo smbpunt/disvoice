@@ -34,7 +34,7 @@ fn cameras(access: CameraAccess) -> Harness {
     harness
 }
 
-fn list_cameras(harness: &mut Harness, access: CameraAccess) {
+pub(super) fn list_cameras(harness: &mut Harness, access: CameraAccess) {
     let list = vec![camera("front", "Façade"), camera("back", "Dos")];
     assert!(answered(harness, LauncherEvent::Cameras(list, access)).is_empty());
 }

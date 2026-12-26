@@ -17,6 +17,15 @@ use crate::voice::presence::Participant;
 use crate::voice::screen::VoiceEvent;
 use crate::voice::views::{LoweredView, VideoId, ViewsLowered};
 
+/// A whole screen has no window that closes (F555): whatever the client says,
+/// its sharer stopped it.
+fn plausible_reason(source: ShareSource, reason: ShareStopReason) -> ShareStopReason {
+    match (source, reason) {
+        (ShareSource::Screen, ShareStopReason::SourceClosed) => ShareStopReason::Stopped,
+        (ShareSource::Screen | ShareSource::Window, reason) => reason,
+    }
+}
+
 impl Relay {
     /// Voice channel of the session of `who`, if they are in one.
     pub(crate) fn seat_channel(
@@ -105,6 +114,7 @@ impl Relay {
             VideoKind::Share => {
                 let share = self.shares.stop(user_id).ok_or(ErrorCode::NotFound)?;
                 let channel_id = share.channel_id;
+                let reason = plausible_reason(share.source, reason);
                 self.told_watchers.stopped(user_id);
                 let stopped = ServerMessage::ShareStopped {
                     user_id,

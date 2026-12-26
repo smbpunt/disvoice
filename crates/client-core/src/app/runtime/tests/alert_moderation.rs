@@ -85,8 +85,8 @@ async fn share_stopped_by_an_admin_is_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::ShareStarted).await;
 
     carole.send(Intent::Share(ShareIntent::StopOther(alice_id)));
-    heard_once(&mut alice_sound, CueKind::ShareStoppedByAdmin).await;
-    heard_once(&mut bob_sound, CueKind::ShareStoppedByAdmin).await;
+    heard_once(&mut alice_sound, CueKind::ShareInterrupted).await;
+    heard_once(&mut bob_sound, CueKind::ShareInterrupted).await;
     notice_is(
         &mut alice,
         "Un admin de « Chez nous » a arrêté votre partage d'écran",

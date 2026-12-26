@@ -10,8 +10,8 @@ mod voice_common;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, LIGHT_FRAME_RATE, LIGHT_WEBCAM_SIZE, ServerMessage, VideoEvent,
-    VideoKind, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
+    ClientMessage, ErrorCode, LIGHT_FRAME_RATE, LIGHT_WEBCAM_SIZE, ServerMessage, ShareEnd,
+    VideoEvent, VideoKind, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
 };
 use screen_common::gaps::assert_unbroken_from_keyframe;
 use screen_common::scene::{receives, receives_nothing};
@@ -62,7 +62,10 @@ async fn a_share_and_a_webcam_go_together() {
     alice.request(start_webcam()).await.unwrap();
     bob.request(set_views(&views)).await.unwrap();
     receives_on(&viewer, 3).await;
-    let stop_share = ClientMessage::StopShare { user_id: alice_id };
+    let stop_share = ClientMessage::StopShare {
+        user_id: alice_id,
+        reason: ShareEnd::Requested,
+    };
     alice.request(stop_share).await.unwrap();
     receives_on(&viewer, 3).await;
     let stats = viewer.stop().await;

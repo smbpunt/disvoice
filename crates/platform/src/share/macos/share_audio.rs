@@ -94,7 +94,7 @@ impl ShareAudioSource for MacShareAudio {
             Ok(())
         };
         // The source's stop is signalled through the image stream.
-        let running = Running::start(&self.selection, &config, "sound", outputs, || {})?;
+        let running = Running::start(&self.selection, &config, "sound", outputs, |_| {})?;
         self.stream = Some(running);
         Ok(())
     }

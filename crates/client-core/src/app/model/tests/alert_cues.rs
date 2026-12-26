@@ -163,10 +163,7 @@ fn row_share_started() {
 fn row_share_stopped_by_an_admin_witnessed() {
     let mut harness = witness();
     let by_admin = share_stopped(BOB, SALON, ShareStopReason::StoppedByAdmin);
-    assert_eq!(
-        heard(&mut harness, by_admin),
-        [CueKind::ShareStoppedByAdmin]
-    );
+    assert_eq!(heard(&mut harness, by_admin), [CueKind::ShareInterrupted]);
     for reason in [
         ShareStopReason::Stopped,
         ShareStopReason::LeftVoice,
@@ -174,6 +171,19 @@ fn row_share_stopped_by_an_admin_witnessed() {
     ] {
         assert!(heard(&mut harness, share_stopped(BOB, SALON, reason)).is_empty());
     }
+}
+
+/// F555: a shared window that closed: same sound for its sharer and for who is
+/// in the channel, nothing elsewhere.
+#[test]
+fn row_shared_window_closed() {
+    let mut harness = witness();
+    for who in [BOB, ME] {
+        let closed = share_stopped(who, SALON, ShareStopReason::SourceClosed);
+        assert_eq!(heard(&mut harness, closed), [CueKind::ShareInterrupted]);
+    }
+    let elsewhere = share_stopped(CAROL, JEUX, ShareStopReason::SourceClosed);
+    assert!(heard(&mut harness, elsewhere).is_empty());
 }
 
 /// Named admin, admin role removed: nothing for the witness.

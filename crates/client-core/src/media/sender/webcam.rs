@@ -51,7 +51,7 @@ impl WebcamSender {
     /// it is released. A camera that went away before the click changes
     /// nothing (F456).
     pub(crate) fn replace(&mut self, camera: OpenCamera) -> Result<(), MediaError> {
-        if *camera.ended().borrow() {
+        if camera.ended().borrow().is_some() {
             return Err(MediaError::Stopped);
         }
         self.adopt(camera);

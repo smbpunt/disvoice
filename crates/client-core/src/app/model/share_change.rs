@@ -10,7 +10,7 @@ use super::super::intent::LauncherTab;
 use super::super::states::ServerStates;
 use super::super::video_prefs::ShareSound;
 use super::AppModel;
-use super::launcher::{Capture, Chosen, Opened, Step};
+use super::launcher::{Capture, Chosen, Opened};
 use super::share::{Outgoing, SentSound, SharedSource, request};
 use super::share_events::start_refusal;
 use super::webcam::Filming;
@@ -40,18 +40,14 @@ impl AppModel {
         tabs.find(|tab| self.tab_block(*tab, states).is_none())
     }
 
-    /// "Change the source or the quality": the launcher, at the settings of
-    /// what is shared.
+    /// "Change the source or the quality": the launcher, at the list of the tab
+    /// of what is shared, already chosen there. "Next" leads to its settings.
     pub(super) fn change_shared(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let tab = self.change_tab(states);
         let Some(tab) = tab.filter(|_| self.launcher.is_none()) else {
             return Vec::new();
         };
-        let commands = self.open_launcher(tab, states);
-        if let Some(launcher) = &mut self.launcher {
-            launcher.step = Step::Settings;
-        }
-        commands
+        self.open_launcher(tab, states)
     }
 
     /// The settings of what is shared, as long as it is the one shown: those

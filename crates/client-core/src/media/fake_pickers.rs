@@ -16,7 +16,7 @@ use super::backend::{
 use super::fake::{StereoBeep, TestPattern};
 use super::frame::FrameSize;
 use super::source_picture::{SourceImage, SourcePicture};
-use super::traits::{CaptureRequest, FrameSink, ScreenSource};
+use super::traits::{CaptureRequest, FrameSink, ScreenSource, SourceEnd};
 
 /// One source opened by a fake picker, by the label of its pattern.
 struct Opened {
@@ -70,7 +70,7 @@ impl Captures {
     pub(crate) fn end(&self, tag: u8) {
         for source in self.0.lock().unwrap().iter() {
             if let Some(sink) = source.sink.as_ref().filter(|_| source.tag == tag) {
-                sink.end();
+                sink.end(SourceEnd::Closed);
             }
         }
     }
@@ -291,7 +291,7 @@ mod tests {
         let second_feed = start(&mut second);
         assert_eq!(picker.captures.running(), [1, 2]);
         picker.captures.end(2);
-        assert!(*second_feed.ended().borrow() && !*first_feed.ended().borrow());
+        assert!(second_feed.ended().borrow().is_some() && first_feed.ended().borrow().is_none());
         drop(second);
         assert_eq!(picker.captures.running(), [1]);
         assert_eq!(picker.captures.dropped(), [2]);
