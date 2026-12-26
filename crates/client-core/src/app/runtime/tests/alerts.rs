@@ -12,11 +12,11 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
 use super::voice::{Sound, join_salon, next_cue};
-use super::{Client, card_voice, channel, open_card};
+use super::{Client, WAIT, card_voice, channel, open_card};
 use crate::app::intent::{AdminIntent, BanChoice, Intent, Moderation};
 use crate::app::view::{AppView, MainView};
 use crate::audio::fake_device::FakeStream;
-use crate::audio::{CUE_SAMPLES, CueKind, CueVolume, waveform};
+use crate::audio::{CUE_SAMPLES, CueKind, CueVolume, PlaybackSource, waveform};
 
 /// Silence after a sound, the time a second one would have followed.
 const QUIET: Duration = Duration::from_millis(400);
@@ -64,30 +64,57 @@ pub(super) async fn heard_once(sound: &mut Sound, kind: CueKind) {
     let heard = next_cue(sound).await;
     assert_eq!(which_cue(&heard), Some(kind));
     let tail = heard.get(CUE_SAMPLES..).unwrap_or_default();
-    assert!(tail.iter().all(|sample| *sample == 0.0), "{kind:?} suivi");
+    assert!(
+        tail.iter().all(|sample| *sample == 0.0),
+        "{kind:?} followed by a sound"
+    );
     silent(sound).await;
 }
 
 /// Nothing in voice for a while.
 pub(super) async fn silent(sound: &mut Sound) {
-    let deadline = tokio::time::Instant::now() + QUIET;
-    while tokio::time::Instant::now() < deadline {
+    let heard = heard_for(&mut sound.speaker, QUIET).await;
+    assert!(heard.iter().all(|sample| *sample == 0.0), "a sound");
+}
+
+/// What the speaker plays during `length`, read as it comes, catching up
+/// when this test is late: at least that time, and that much sound.
+pub(super) async fn heard_for(speaker: &mut PlaybackSource, length: Duration) -> Vec<f32> {
+    let wanted = length.as_millis() as usize * 48;
+    let start = tokio::time::Instant::now();
+    let mut heard = Vec::new();
+    while start.elapsed() < length || heard.len() < wanted {
+        assert!(start.elapsed() < WAIT, "{} samples played", heard.len());
         let mut block = [0.0; 240];
-        sound.speaker.fill(&mut block, |sample| sample);
-        assert!(block.iter().all(|sample| *sample == 0.0), "a sound");
+        let due = start.elapsed().as_millis() as usize * 48;
+        while heard.len() <= due && speaker.fill_written(&mut block) {
+            heard.extend_from_slice(&block);
+        }
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
+    heard
+}
+
+/// All that an output opened outside voice plays, until it is closed.
+pub(super) async fn played_alone(client: &Client) -> Vec<f32> {
+    let FakeStream::Output { mut source, .. } = client.stream().await else {
+        panic!("output expected for a sound outside voice");
+    };
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while !source.closed() {
+        let now = tokio::time::Instant::now();
+        assert!(now < deadline, "the output stays open");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let mut played = vec![0.0_f32; CUE_SAMPLES * 2];
+    assert!(source.fill_written(&mut played), "output closed");
+    played
 }
 
 /// Sound played alone, outside voice: an output opens for it; no
 /// other follows for the same event.
 pub(super) async fn heard_alone(client: &Client) -> Option<CueKind> {
-    let FakeStream::Output { mut source, .. } = client.stream().await else {
-        panic!("output expected for a sound outside voice");
-    };
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let mut played = vec![0.0_f32; CUE_SAMPLES * 2];
-    source.fill(&mut played, |sample| sample);
+    let played = played_alone(client).await;
     tokio::time::sleep(QUIET).await;
     assert!(
         client.streams.try_recv().is_err(),
@@ -96,7 +123,10 @@ pub(super) async fn heard_alone(client: &Client) -> Option<CueKind> {
     let heard = which_cue(&played);
     let start = played.iter().position(|sample| *sample != 0.0).unwrap_or(0);
     let tail = played.get(start + CUE_SAMPLES..).unwrap_or_default();
-    assert!(tail.iter().all(|sample| *sample == 0.0), "{heard:?} suivi");
+    assert!(
+        tail.iter().all(|sample| *sample == 0.0),
+        "{heard:?} followed by a sound"
+    );
     heard
 }
 

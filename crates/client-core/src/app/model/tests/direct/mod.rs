@@ -6,6 +6,7 @@ mod blocked_list;
 mod blocking;
 mod chat;
 mod closed_entry;
+mod commands;
 mod counts;
 mod features;
 mod group_edges;

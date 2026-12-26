@@ -107,6 +107,14 @@ struct Advanced {
 #[cfg(feature = "deepfilter")]
 const WARMUP_BLOCKS: usize = 3;
 
+/// How long the real "Advanced" reducer is awaited for each block. In tests, a
+/// loaded machine must not make the chain give it up; those of the giving up
+/// pass their own wait to [`NoiseStage::with`].
+#[cfg(all(feature = "deepfilter", not(test)))]
+const ADVANCED_PATIENCE: std::time::Duration = hosted::REPLY_TIMEOUT;
+#[cfg(all(feature = "deepfilter", test))]
+const ADVANCED_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
+
 impl NoiseStage {
     /// RNNoise stage (and DeepFilterNet with the feature) at the given level.
     pub(crate) fn new(level: NoiseReduction) -> Self {
@@ -116,21 +124,7 @@ impl NoiseStage {
             #[cfg(feature = "deepfilter")]
             std::sync::Arc::new(deepfilter::build),
             #[cfg(feature = "deepfilter")]
-            hosted::REPLY_TIMEOUT,
-        )
-    }
-
-    /// Real reducers, "Advanced" being awaited as long as it takes: a loaded
-    /// machine must not make it give up (tests).
-    #[cfg(test)]
-    pub(crate) fn patient(level: NoiseReduction) -> Self {
-        Self::with(
-            level,
-            || Box::new(Rnnoise::new()),
-            #[cfg(feature = "deepfilter")]
-            std::sync::Arc::new(deepfilter::build),
-            #[cfg(feature = "deepfilter")]
-            std::time::Duration::from_secs(10),
+            ADVANCED_PATIENCE,
         )
     }
 

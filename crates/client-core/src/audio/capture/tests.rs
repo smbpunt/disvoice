@@ -227,6 +227,7 @@ fn the_mic_test_records_the_processed_voice_and_sends_nothing() {
             sent += usize::from(output.frame.is_some() || output.speaking.is_some());
         }
         assert_eq!(sent, 0);
+        assert_eq!(capture.applied_level(), level);
         assert_eq!(capture.mic_test(MicTestAction::Stop), None);
         let mut played = Vec::new();
         while capture.mic_test_phase() == MicTestPhase::Playing {

@@ -60,8 +60,9 @@ impl AppModel {
             Intent::LeaveVoice => self.leave_voice(states),
             Intent::ToggleMic => self.toggle_mic(states),
             Intent::ToggleDeafen => self.toggle_deafen(),
-            Intent::Slide(slider, point) => self.slide(slider, point),
-            Intent::ReleaseSlider(slider) => self.release_slider(slider),
+            Intent::Slide(slider, point) => self.slide(slider, point, states),
+            Intent::ReleaseSlider(slider) => self.release_slider(slider, states),
+            Intent::StepSlider(slider, step) => self.step_slider(slider, step, states),
             Intent::PlaceViewerWindow(video, placement) => {
                 self.place_viewer_window(video, placement)
             }
@@ -108,6 +109,9 @@ impl AppModel {
             Intent::Video(action) => self.video_intent(action, states),
             Intent::Webcam(action) => self.webcam_intent(action, states),
             Intent::Playback(action) => self.playback_intent(action, states),
+            Intent::PlaybackOrder(server, channel, order) => {
+                self.playback_order((server, channel), order, states)
+            }
             Intent::Launcher(action) => self.launcher_intent(action, states),
             Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),

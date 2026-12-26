@@ -2,11 +2,11 @@
 //! once by the others in the channel, never by its owner (F483), who is told
 //! and can turn it on again (F477).
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use disvoice_protocol::{ClientMessage, Role};
 
-use super::super::alerts::{heard_once, in_salon, notice_is, silent};
+use super::super::alerts::{heard_for, heard_once, in_salon, notice_is, silent};
 use super::super::share::{participant, sharing_client};
 use super::super::voice::Sound;
 use super::stage::Stage;
@@ -31,11 +31,8 @@ async fn a_webcam_is_heard_once_and_turned_off_by_an_admin() {
     heard_once(&mut carole_sound, CueKind::Promoted).await;
 
     // The arrivals, on Alice's side.
-    let arrivals = Instant::now();
-    while arrivals.elapsed() < Duration::from_millis(600) {
-        alice_sound.tick(None, &mut Vec::new());
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    participant(&mut stage.alice, "carole").await;
+    heard_for(&mut alice_sound.speaker, Duration::from_millis(600)).await;
     silent(&mut alice_sound).await;
 
     stage.film(1).await;

@@ -91,6 +91,26 @@ impl PlaybackSource {
         vec![Buffer::of_ring(consumer.buffer())]
     }
 
+    /// Fills the whole buffer, or reads nothing and returns `false` as long as
+    /// the processing thread has not written that much. For a test that
+    /// compares what is played: on a loaded machine, the holes [`Self::fill`]
+    /// leaves when the thread is late say nothing about the sound. Once the
+    /// stream is closed, silence follows what was written.
+    #[cfg(test)]
+    pub(crate) fn fill_written(&mut self, data: &mut [f32]) -> bool {
+        let ready = self.closed() || self.consumer.slots() * self.channels >= data.len();
+        if ready {
+            self.fill(data, |sample| sample);
+        }
+        ready
+    }
+
+    /// The other end is gone: nothing more will be written.
+    #[cfg(test)]
+    pub(crate) fn closed(&self) -> bool {
+        self.consumer.is_abandoned()
+    }
+
     /// Fills an interleaved buffer: a mono device receives the average
     /// of the two channels, a stereo or larger device receives left and
     /// right on its first two channels and the average on the others;

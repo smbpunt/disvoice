@@ -46,7 +46,7 @@ impl AppModel {
             direct: direct::section(self, slot, state),
             center: self.center(slot, state, states, active_voice, in_call),
             members: self.members(slot, state, states),
-            side: side::view(self, slot, state),
+            side: side::view(self, slot, state, states),
             me_monogram: Monogram::of(&me),
             me_photo: self.photo_key(state, (slot.id, state.user_id()), None),
             me,
@@ -127,7 +127,7 @@ impl AppModel {
             let mosaic = mosaic.map(|(_, mosaic)| mosaic.clone());
             let webcams = webcam_seats::view(self, (state, states), place, in_call.webcams);
             let videos = (mosaic, webcams);
-            return CenterView::Call(Box::new(call::view(self, state, place, videos)));
+            return CenterView::Call(Box::new(call::view(self, (state, states), place, videos)));
         }
         chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {
             CenterView::Chat(Box::new(chat))

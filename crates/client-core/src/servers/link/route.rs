@@ -2,8 +2,8 @@
 //! session, response to a request, WebRTC signalling or event.
 
 use disvoice_protocol::{
-    DirectEvent, DisconnectReason, ErrorCode, MediaSession, ProfileEvent, RequestId, ServerMessage,
-    ThemeEvent, UploadId,
+    DirectEvent, DisconnectReason, ErrorCode, MediaSession, PlaybackEvent, ProfileEvent, RequestId,
+    ServerMessage, ThemeEvent, UploadId,
 };
 
 /// What a server message asks of the connection.
@@ -55,7 +55,13 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             | DirectEvent::BlockedUsers { request_id, .. }
             | DirectEvent::Members { request_id, .. },
         )
-        | ServerMessage::Theme(ThemeEvent::ServerTheme { request_id, .. }) => Route::Reply(*request_id),
+        | ServerMessage::Theme(ThemeEvent::ServerTheme { request_id, .. })
+        // Long after the `ack`, once YouTube answered.
+        | ServerMessage::Playback(
+            PlaybackEvent::PlaybackQueued { request_id, .. }
+            | PlaybackEvent::PlaybackFailed { request_id, .. }
+            | PlaybackEvent::PlaybackSearchResults { request_id, .. },
+        ) => Route::Reply(*request_id),
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -122,9 +128,13 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::Video(_)
         // Protocol 13 broadcast.
         | ServerMessage::Theme(ThemeEvent::ServerThemeChanged { .. })
-        // Protocol 14: broadcasts, and results that name their request long
-        // after its `ack`.
-        | ServerMessage::Playback(_)
+        // Protocol 14 broadcasts.
+        | ServerMessage::Playback(
+            PlaybackEvent::PlaybackChanged { .. }
+            | PlaybackEvent::PlaybackQueueChanged { .. }
+            | PlaybackEvent::PlaybackStopped { .. }
+            | PlaybackEvent::PlaybackStatus { .. },
+        )
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
@@ -134,7 +144,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{SessionDescription, ThemeEvent};
+    use disvoice_protocol::{PlaybackFailure, SessionDescription, ThemeEvent};
 
     use super::*;
 
@@ -148,6 +158,16 @@ mod tests {
         };
         assert!(matches!(route(&answer(MediaSession::Voice)), Route::Signal));
         assert!(matches!(route(&answer(MediaSession::Screen)), Route::Event));
+    }
+
+    /// F519, F520: what a launch became goes back to it.
+    #[test]
+    fn what_a_launch_became_answers_it() {
+        let failed = ServerMessage::Playback(PlaybackEvent::PlaybackFailed {
+            request_id: RequestId(7),
+            reason: PlaybackFailure::Live,
+        });
+        assert!(matches!(route(&failed), Route::Reply(RequestId(7))));
     }
 
     /// F506: the theme asked for goes back to its request, its change to

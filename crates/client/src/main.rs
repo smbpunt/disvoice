@@ -24,6 +24,7 @@ mod intents;
 mod keys;
 #[cfg(feature = "measure")]
 mod measure;
+mod playback_icons;
 mod root;
 mod shell;
 mod site_icons;

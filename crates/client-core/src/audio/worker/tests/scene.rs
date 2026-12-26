@@ -128,7 +128,7 @@ impl Take {
         }
         let mut rig = rig_muted(settings, admin, SAMPLE_RATE, 1);
         let stage = match scene.reducers {
-            Reducers::Real => NoiseStage::patient(scene.level),
+            Reducers::Real => NoiseStage::new(scene.level),
             Reducers::Delaying => delaying_stage(),
         };
         rig.worker.capture.replace_noise_stage(stage);

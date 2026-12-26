@@ -128,7 +128,8 @@ impl AppModel {
             return Vec::new();
         }
         if let Some(commands) = self
-            .send_files((server, channel), states)
+            .send_command((server, channel), states)
+            .or_else(|| self.send_files((server, channel), states))
             .or_else(|| self.send_edit_with_files(server))
         {
             return commands;
@@ -267,6 +268,7 @@ impl AppModel {
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
             | Purpose::ServerTheme(_)
+            | Purpose::PlaybackOrder(_)
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(server, action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),

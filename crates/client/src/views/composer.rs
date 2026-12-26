@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use super::controls::tool_button;
-use super::widgets::{ButtonKind, button, error_text, keep_focus, raised};
+use super::widgets::{ButtonKind, button, error_text, keep_focus, one_line, raised};
 use super::{Ctx, composer_files, emoji_picker, replies};
 use crate::icons;
 use crate::theme::Theme;
@@ -231,8 +231,8 @@ pub(crate) fn suggestion_colors(selected: bool, t: &Theme) -> (Hsla, Hsla, Optio
     }
 }
 
-/// List of proposed nicknames, above the field: the one chosen with the arrows
-/// in accent, a click picks one (F113). Nothing when it is closed.
+/// List of proposed nicknames, or of commands with what they do (F529), above
+/// the field: the one chosen with the arrows in accent, a click picks one (F113). Nothing when it is closed.
 fn suggestions(list: &[SuggestionView], ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     if list.is_empty() {
@@ -250,7 +250,14 @@ fn suggestions(list: &[SuggestionView], ctx: &Ctx) -> Option<Div> {
             .text_color(text)
             .bg(background)
             .when_some(hover, |row, hover| row.hover(move |style| style.bg(hover)))
+            .flex()
+            .gap(t.space.md)
             .child(SharedString::from(item.label.clone()))
+            .children(
+                item.help
+                    .clone()
+                    .map(|help| one_line(help).opacity(t.opacity.hover)),
+            )
             .on_click(ctx.intents.on_click_here(item.intent.clone()))
     });
     Some(

@@ -6,11 +6,19 @@
 //! - [`facts`]: what it depends on.
 //! - [`follow`]: what becomes of it after each action or event.
 //!
+//! What I ask for everyone is in [`commands`] (written in the chat) and
+//! [`orders`] (buttons and sliders); the queue and the banner, in [`queue`].
+//!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
 
+mod commands;
 mod facts;
 mod follow;
+mod orders;
+mod queue;
+
+pub(crate) use queue::sees_queue;
 
 use std::time::{Duration, Instant};
 
@@ -55,6 +63,14 @@ pub(crate) struct PlaybackModel {
     /// Last common volume heard, and of which channel: after a cut, the queue
     /// that carries it comes a moment later than the rest.
     common: Option<(Place, PlaybackVolume)>,
+    /// Commands of the chat whose request is not known to have left.
+    written: Vec<commands::Written>,
+    /// Number of the last one.
+    ticket: u64,
+    /// Slider that holds for everyone, held or on its way.
+    held: Option<orders::Held>,
+    /// Last "Next" or "Remove" pressed.
+    pressed: Option<(orders::Pressed, Instant)>,
 }
 
 /// "Watch", for the whole queue of this channel.
@@ -118,6 +134,7 @@ fn player(command: PlayerCommand) -> Command {
     Command::Player(command)
 }
 
+/// A request of the player itself: refused, it says nothing.
 fn request(server: ServerId, request: PlaybackRequest) -> Command {
     Command::Request {
         server,

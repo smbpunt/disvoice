@@ -3,7 +3,7 @@
 
 use super::{
     AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, ModalView, MosaicView,
-    TileStage, TileView, ViewerFeed,
+    QueueView, SideView, TileStage, TileView, ViewerFeed,
 };
 
 /// Does the root paint something over the main window:
@@ -40,7 +40,36 @@ impl AppView {
         let mine = self.mosaic().is_some_and(|mosaic| mosaic.mine.is_some());
         let call = self.call_view();
         let filmed = call.is_some_and(|call| call.webcams.pictures().any(own));
-        mine || filmed || self.player.is_some() || !self.share.viewers.is_empty()
+        // The banner of what plays is drawn once a second, only if seen (F528).
+        mine || filmed
+            || self.shows_a_banner()
+            || self.player.is_some()
+            || !self.share.viewers.is_empty()
+    }
+
+    /// Is a banner of what plays drawn (F528), in the call view or at the top
+    /// of the queue?
+    pub fn shows_a_banner(&self) -> bool {
+        let in_call = self.call_view().is_some_and(|call| call.banner.is_some());
+        in_call || self.queue().is_some_and(|queue| queue.banner.is_some())
+    }
+
+    /// Something of the page takes the keyboard by Tab: the videos (F461),
+    /// the banner of what plays or its queue (F528).
+    pub fn reached_by_tab(&self) -> bool {
+        self.mosaic().is_some() || self.shows_a_banner() || self.queue().is_some()
+    }
+
+    fn queue(&self) -> Option<&QueueView> {
+        match &self.main {
+            MainView::Server(server) => match &server.side {
+                SideView::Queue(queue) => Some(queue),
+                SideView::Members | SideView::Pins(_) | SideView::Search(_) => None,
+            },
+            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
+                None
+            }
+        }
     }
 
     /// The tiles to paint: none under what covers the main window, the

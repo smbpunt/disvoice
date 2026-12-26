@@ -6,7 +6,7 @@
 //! handle ([`permille_of`]) come from here: the interface does no
 //! calculation of its own.
 
-use super::intent::{Slider, TrackPoint};
+use super::intent::{SharedSlider, Slider, Step, TrackPoint};
 use super::playback::ListenVolume;
 use super::voice_volume::VoiceVolume;
 use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
@@ -50,6 +50,17 @@ fn range(slider: Slider) -> Range {
             max: f32::from(ListenVolume::MAX_PERCENT),
             step: 5.0,
         },
+        Slider::Shared(SharedSlider::Volume(..)) => Range {
+            min: 0.0,
+            max: 100.0,
+            step: 5.0,
+        },
+        // Share of the item, in percent: at most 43 s apart in the longest.
+        Slider::Shared(SharedSlider::Position(..)) => Range {
+            min: 0.0,
+            max: 100.0,
+            step: 0.1,
+        },
         Slider::VoiceVolume => Range {
             min: 0.0,
             max: f32::from(VoiceVolume::MAX_PERCENT),
@@ -67,6 +78,16 @@ pub(crate) fn value_at(slider: Slider, point: TrackPoint) -> f32 {
         range,
         range.min + point.fraction() * (range.max - range.min),
     )
+}
+
+/// Value one step further, within the bounds (F528).
+pub(crate) fn stepped(slider: Slider, value: f32, step: Step) -> f32 {
+    let range = range(slider);
+    let value = match step {
+        Step::Down => value - range.step,
+        Step::Up => value + range.step,
+    };
+    snap(range, value)
 }
 
 /// Place of a value on the travel, in thousandths.
@@ -93,6 +114,7 @@ pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
         | Slider::CueVolume
         | Slider::ShareVolume(_)
         | Slider::PlaybackVolume
+        | Slider::Shared(_)
         | Slider::VoiceVolume => percent(lang, value),
     }
 }

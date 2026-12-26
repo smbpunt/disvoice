@@ -81,6 +81,8 @@ pub use backdrop::{
 pub use buttons_fit::ButtonsFit;
 /// Blinking of the caret of a text field (F275).
 pub use caret_blink::{CaretBlink, CaretFrame, CaretScene};
+/// Commands written in the chat (F514, F529).
+pub use composer::command::{CommandFault, CommandWord};
 /// Toolbar buttons of the writing area (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
 /// The close button and the icon's menu (F350, F352).
@@ -113,6 +115,8 @@ pub use intent::MessageMenuIntent;
 pub use intent::PinIntent;
 /// Player of the YouTube videos (F530 to F536).
 pub use intent::PlaybackIntent;
+/// What plays, for everyone (F523, F528).
+pub use intent::PlaybackOrder;
 /// Profile (F278 to F283).
 pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
@@ -130,7 +134,7 @@ pub use intent::WebcamIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
     Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent,
-    SettingsTab, ShareIntent, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
+    SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
     UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
@@ -171,7 +175,7 @@ pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
 /// Place of the player of the videos (F532).
-pub use playback::{Neighbours, PlayerLayout, PlayerShape, player_layout};
+pub use playback::{Neighbours, PlaybackRefusal, PlayerLayout, PlayerShape, player_layout};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
@@ -293,6 +297,11 @@ pub use view::{LimitGroupView, VideoLimitsView};
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
+/// What a voice channel plays, its banner and its queue (F527, F528).
+pub use view::{
+    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
+    QueueItemView, QueueView, SharedSliderView, SpeedView,
+};
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,

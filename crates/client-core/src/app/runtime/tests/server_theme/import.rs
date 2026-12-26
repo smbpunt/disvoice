@@ -119,6 +119,11 @@ async fn a_refused_file_changes_nothing_at_the_server() {
     let files = tempfile::tempdir().unwrap();
     let first = write(files.path(), "Alpha", None);
     give(&mut admin, &first, "Alpha").await;
+    // Accepted first, then announced and fetched: the refusal of a file, read
+    // on the spot, could come in between.
+    admin
+        .wait("the theme", |view| applies(view, "Alpha", false))
+        .await;
 
     let bad = files.path().join("faux.toml");
     std::fs::write(&bad, BuiltIn::Neon.source().replace("name = ", "nom = ")).unwrap();
