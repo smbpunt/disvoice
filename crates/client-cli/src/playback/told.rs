@@ -114,13 +114,7 @@ fn full(change: &PlaybackQueueChange) -> bool {
 impl Kind {
     /// A queue never told is unknown: a difference with it says nothing.
     fn change(&mut self, change: PlaybackQueueChange) {
-        let known = match change {
-            PlaybackQueueChange::Replaced { .. } => Some(PlaybackQueue::default()),
-            PlaybackQueueChange::Added { .. }
-            | PlaybackQueueChange::Removed { .. }
-            | PlaybackQueueChange::Moved { .. } => self.queue.take(),
-        };
-        self.queue = known.map(|known| known.changed(change));
+        self.queue = PlaybackQueue::followed(self.queue.take(), change);
     }
 }
 

@@ -178,7 +178,7 @@ fn failed(failure: PlaybackFailure) -> String {
         PlaybackFailure::Live => "A live stream cannot be launched",
         PlaybackFailure::AdultsOnly => "This video is restricted to adults",
         PlaybackFailure::TooLong => "Too long: 6 h at most for music, 12 h for a video",
-        PlaybackFailure::QueueFull => "Queue full: 200 items at most, 25 of them per member",
+        PlaybackFailure::QueueFull => "Queue full: 200 items at most, 100 of them per member",
         PlaybackFailure::RateLimited => "Too many requests in a minute: wait a little",
         PlaybackFailure::YoutubeRefuses { retry_in_ms } => {
             return match minutes(retry_in_ms) {

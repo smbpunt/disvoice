@@ -1,25 +1,28 @@
 //! What there is to tell of the queues: what changed, and the messages that
 //! say it, each about the music or the videos of one channel.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, PlaybackEvent, PlaybackNote, ServerMessage, UserId,
+    ChannelId, ChannelPlayback, PlaybackEvent, PlaybackNote, PlaybackQueueChange, ServerMessage,
+    UserId,
 };
 
 use super::Playbacks;
+use crate::playback::changes::Changes;
 use crate::playback::handle::Deck;
 use crate::playback::model::{Outcome, Queue};
 use crate::playback::notes::NoteOrigin;
 
-/// Changes not told yet; each is told as it is when it leaves.
+/// Changes not told yet. What plays is told as it is when it leaves; what
+/// waits, by its differences, none left out.
 #[derive(Debug, Default)]
 pub(in crate::playback) struct Untold {
     /// Queues whose current entry changed.
     pub(in crate::playback) current: BTreeSet<Deck>,
-    /// Queues whose waiting entries changed.
-    pub(in crate::playback) queues: BTreeSet<Deck>,
+    /// What changed in each queue among the entries that wait.
+    pub(in crate::playback) queues: BTreeMap<Deck, Changes>,
     /// People to tell the states and the queues of this channel: they just
     /// arrived there, or asked for it.
     pub(in crate::playback) asked: Vec<(UserId, ChannelId)>,
@@ -31,21 +34,31 @@ pub(in crate::playback) struct Untold {
 }
 
 impl Untold {
-    /// Keeps what this change of a queue is to tell.
+    /// Keeps what this change of a queue is to tell, but for the entries that
+    /// wait: `queue`.
     pub(super) fn note(&mut self, deck: Deck, outcome: Outcome) {
         match outcome {
-            Outcome::Unchanged => {}
-            Outcome::Current => {
+            Outcome::Unchanged | Outcome::Queue => {}
+            Outcome::Current | Outcome::Next => {
                 self.current.insert(deck);
             }
-            Outcome::Queue => {
-                self.queues.insert(deck);
-            }
-            Outcome::Next | Outcome::Over => {
+            Outcome::Over => {
                 self.current.insert(deck);
-                self.queues.insert(deck);
+                self.emptied(deck);
             }
         }
+    }
+
+    /// Keeps what changed in a queue among the entries that wait.
+    pub(super) fn queue(&mut self, deck: Deck, changes: Changes) {
+        if !changes.is_empty() {
+            self.queues.entry(deck).or_default().extend(changes);
+        }
+    }
+
+    /// This queue starts, or is over: nothing waits there.
+    pub(super) fn emptied(&mut self, deck: Deck) {
+        self.queues.entry(deck).or_default().emptied();
     }
 }
 
@@ -77,15 +90,7 @@ impl Playbacks {
     /// This whole queue, in as many `playback_queue_changed` as it takes.
     pub(in crate::playback) fn queue_messages(&self, deck: Deck) -> Vec<ServerMessage> {
         let queue = self.queues.get(&deck).map(Queue::told_queue);
-        let told = |change| {
-            ServerMessage::Playback(PlaybackEvent::PlaybackQueueChanged {
-                channel_id: deck.channel,
-                media: deck.media,
-                change,
-            })
-        };
-        let changes = queue.unwrap_or_default().told_whole();
-        changes.into_iter().map(told).collect()
+        change_messages(deck, queue.unwrap_or_default().told_whole())
     }
 
     /// Everything about this channel at `now`, for whoever is in it.
@@ -99,4 +104,19 @@ impl Playbacks {
         let queues = decks.into_iter().flat_map(|deck| self.queue_messages(deck));
         current.into_iter().chain(queues).collect()
     }
+}
+
+/// `playback_queue_changed` for each of these changes of a queue, in order.
+pub(in crate::playback) fn change_messages(
+    deck: Deck,
+    changes: Vec<PlaybackQueueChange>,
+) -> Vec<ServerMessage> {
+    let told = |change| {
+        ServerMessage::Playback(PlaybackEvent::PlaybackQueueChanged {
+            channel_id: deck.channel,
+            media: deck.media,
+            change,
+        })
+    };
+    changes.into_iter().map(told).collect()
 }

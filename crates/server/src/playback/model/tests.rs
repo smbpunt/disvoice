@@ -1,7 +1,7 @@
 //! Life of one queue of a channel, with a clock moved by hand.
 
 use disvoice_protocol::{
-    ChannelId, EntryNote, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
+    ChannelId, EntryNote, PlaybackDuration, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
 };
 
 use super::*;
@@ -92,18 +92,17 @@ fn waiting(queue: &Queue) -> Vec<u64> {
     entries.map(|entry| entry.entry_id.get()).collect()
 }
 
-/// F519: 200 entries, 25 for each person, the current one included; a place
+/// F519: 200 entries, 100 for each person, the current one included; a place
 /// freed is available again.
 #[test]
 fn the_queue_and_the_share_of_each_are_bounded() {
     let mut queue = videos(entry(1, 1));
-    for id in 2..=25 {
+    for id in 2..=100 {
         assert_eq!(queue.add(entry(id, 1)).unwrap().get(), id - 1);
     }
-    assert_eq!(queue.add(entry(26, 1)), Err(QueueFull));
-    for id in 26..=200 {
-        let requester = (id - 1) / 25 + 1;
-        queue.add(entry(id, requester)).unwrap();
+    assert_eq!(queue.add(entry(101, 1)), Err(QueueFull));
+    for id in 101..=200 {
+        queue.add(entry(id, 2 + id % 2)).unwrap();
     }
     assert_eq!(queue.entries().count(), MAX_PLAYBACK_QUEUE);
     assert_eq!(waiting(&queue).len(), 199);
@@ -112,6 +111,8 @@ fn the_queue_and_the_share_of_each_are_bounded() {
     assert_eq!(skipped, Ok(Outcome::Next));
     assert_eq!(queue.add(entry(201, 9)).unwrap().get(), 199);
     assert_eq!(queue.add(entry(202, 1)), Err(QueueFull));
+    let _ = queue.control(PlaybackAction::Skip, s(2));
+    assert_eq!(queue.add(entry(202, 1)).unwrap().get(), 199, "98 left");
 }
 
 /// F534: `waiting`, `loading`, `playing`, then `waiting` where it was; only

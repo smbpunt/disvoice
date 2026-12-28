@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{ErrorCode, PlaybackNote};
 
-use super::channels::{AddRefusal, Playbacks, Untold};
+use super::channels::{AddRefusal, Playbacks, Untold, change_messages};
 use super::handle::{AddReply, Added, Command, Inbox, Reply};
 use super::notes::{self, NoteOrigin};
 use crate::clock::Timer;
@@ -128,8 +128,10 @@ impl Task {
     }
 
     /// Hands what changed to the registry, each clock read as it leaves
-    /// (F534): the current entries to those who see the channel, the queues
-    /// to those inside and to the admins (F543).
+    /// (F534): the current entries to those who see the channel, what changed
+    /// in the queues to those inside and to the admins (F543). Whoever is to
+    /// be told a whole state gets it after these changes, that it already
+    /// holds, and in one block, that no other can cut in two.
     async fn tell(&mut self, now: Duration) -> Result<(), HubClosed> {
         let Untold {
             current,
@@ -144,9 +146,9 @@ impl Task {
             let scope = Scope::Channel(deck.channel);
             self.hub.broadcast(scope, message).await?;
         }
-        for deck in queues {
+        for (deck, changes) in queues {
             let channel = deck.channel;
-            let messages = playbacks.queue_messages(deck);
+            let messages = change_messages(deck, changes.told());
             let present = playbacks.present(channel);
             self.hub.broadcast_queue(channel, present, messages).await?;
         }

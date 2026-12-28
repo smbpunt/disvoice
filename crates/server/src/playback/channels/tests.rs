@@ -86,6 +86,11 @@ fn control(entry: u64, action: PlaybackAction) -> Order {
     Order::Control { entry_id, action }
 }
 
+fn move_before(entry: u64, before: Option<u64>) -> Order {
+    let (entry_id, before) = (id(entry), before.map(id));
+    Order::Move { entry_id, before }
+}
+
 fn watch(entry: u64) -> Order {
     let entry_id = id(entry);
     Order::Watch { entry_id }
@@ -277,7 +282,7 @@ fn each_channel_has_its_queue_and_its_end() {
     assert_eq!(entries(&playbacks), [(1, 1)]);
     let untold = playbacks.take_untold();
     assert_eq!(untold.current, [videos_of(2)].into());
-    assert_eq!(untold.queues, [videos_of(2)].into());
+    assert!(untold.queues.keys().eq(&[videos_of(2)]));
     assert_eq!(playbacks.deadline(), None);
 }
 
@@ -358,3 +363,5 @@ fn a_departure_leaves_the_word_to_the_others() {
 }
 
 mod apart;
+mod follow;
+mod order;

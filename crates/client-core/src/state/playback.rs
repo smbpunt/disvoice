@@ -12,6 +12,7 @@ use disvoice_protocol::{
 };
 
 use super::ServerState;
+use super::nicknames::Renamed;
 
 /// Shared clock of an item, and when it arrived: the position it carries is
 /// the one of its sending (F534). No time of the wall is compared.
@@ -80,14 +81,27 @@ impl Playbacks {
 
     /// A queue never told is unknown: a difference with it says nothing.
     fn queue_changed(&mut self, queue: Queue, change: &PlaybackQueueChange) {
-        let known = match change {
-            PlaybackQueueChange::Replaced { .. } => Some(PlaybackQueue::default()),
-            PlaybackQueueChange::Added { .. }
-            | PlaybackQueueChange::Removed { .. }
-            | PlaybackQueueChange::Moved { .. } => self.queues.remove(&queue),
-        };
+        let known = PlaybackQueue::followed(self.queues.remove(&queue), change.clone());
         if let Some(known) = known {
-            self.queues.insert(queue, known.changed(change.clone()));
+            self.queues.insert(queue, known);
+        }
+    }
+
+    /// Whoever asked for these entries was renamed since the server sent them:
+    /// it does not send them again (F280).
+    fn follow(&mut self, renamed: &Renamed) {
+        for playing in self.playing.values_mut() {
+            renamed.follow_entry(&mut playing.entry);
+        }
+        let of_former_names = |queue: &&mut PlaybackQueue| {
+            let mut entries = queue.as_slice().iter();
+            entries.any(|entry| renamed.is_former(entry))
+        };
+        for queue in self.queues.values_mut().filter(of_former_names) {
+            let mut entries = std::mem::take(queue).into_inner();
+            let all = entries.iter_mut();
+            all.for_each(|entry| renamed.follow_entry(entry));
+            *queue = PlaybackQueue::new(entries).expect("the same entries in the same order");
         }
     }
 
@@ -157,6 +171,12 @@ impl ServerState {
             | PlaybackEvent::PlaybackFailed { .. }
             | PlaybackEvent::PlaybackSearchResults { .. } => {}
         }
+        self.follow_requesters();
+    }
+
+    /// The entries show the latest nickname of whoever asked for them.
+    pub(super) fn follow_requesters(&mut self) {
+        self.playbacks.follow(&self.renamed);
     }
 
     /// A channel I no longer see says nothing more of what it plays.

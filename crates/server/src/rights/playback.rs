@@ -90,6 +90,14 @@ pub(crate) fn may_stop(role: Role) -> bool {
     }
 }
 
+/// Changes the order of a queue, from outside its channel too (F562).
+pub(crate) fn may_reorder(role: Role) -> bool {
+    match role {
+        Role::Admin => true,
+        Role::Member => false,
+    }
+}
+
 /// Entries that wait and that someone may remove at once (F524).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Clearing {
@@ -225,8 +233,8 @@ mod tests {
         }
     }
 
-    /// F524, F543: from inside the channel, a member sees the queue and clears
-    /// what they asked for; an admin does it all, from outside too.
+    /// F524, F543, F562: from inside the channel, a member sees the queue and
+    /// clears what they asked for; an admin does it all, from outside too.
     #[test]
     fn the_queue_is_for_those_inside_and_the_admins() {
         for (role, seated, sees, clears, stops) in [
@@ -238,6 +246,7 @@ mod tests {
             assert_eq!(sees_queue(role, seated), sees, "{role:?} {seated}");
             assert_eq!(may_clear(role, seated), clears, "{role:?} {seated}");
             assert_eq!(may_stop(role), stops, "{role:?}");
+            assert_eq!(may_reorder(role), stops, "{role:?}");
         }
     }
 

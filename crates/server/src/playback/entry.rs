@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    EntryNote, PlaybackDuration, PlaybackEntry, PlaybackMedia, PlaybackNote, PlaybackOutcome,
-    PlaybackState, UserId,
+    EntryNote, Nickname, PlaybackDuration, PlaybackEntry, PlaybackMedia, PlaybackNote,
+    PlaybackOutcome, PlaybackState, UserId,
 };
 
 use super::clock::EntryClock;
@@ -20,6 +20,16 @@ pub(super) struct Entry {
     pub(super) shown: PlaybackEntry,
     /// Where its note goes, until it leaves (F539).
     pub(super) origin: Option<NoteOrigin>,
+}
+
+impl Entry {
+    /// `user` has a new nickname, which the entry carries if it is theirs.
+    pub(super) fn rename(&mut self, user: UserId, nickname: &Nickname) {
+        let requester = &mut self.shown.requester;
+        if requester.user_id == user {
+            requester.nickname = nickname.clone();
+        }
+    }
 }
 
 /// Paused for everyone, or not.

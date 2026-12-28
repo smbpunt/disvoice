@@ -8,8 +8,8 @@
 //! the texts cleaned.
 //!
 //! - `auth`: who is let in, pure.
-//! - `answer`, `pending`: the requests in progress and what their answers are
-//!   worth, pure.
+//! - `answer`, `listing`, `pending`: the requests in progress and what their
+//!   answers are worth, pure; a playlist comes in several parts.
 //! - `handle`: the only program connected, and the way to ask it something.
 //! - `link`, `entry`, `session`: its connection, from `hello` to its end.
 
@@ -18,9 +18,10 @@ mod auth;
 mod entry;
 mod handle;
 mod link;
+mod listing;
 mod pending;
 mod session;
 
-pub(crate) use answer::Listing;
 pub(crate) use handle::{Kept, Music, MusicError, Presence};
+pub(crate) use listing::Listing;
 pub(crate) use session::run;

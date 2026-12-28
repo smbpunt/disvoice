@@ -11,6 +11,7 @@ use super::answer::Answer;
 use super::entry::{Entered, Turned, enter};
 use super::handle::{Arrival, Dismissal, Serial};
 use super::link::{Heard, Link, Lost};
+use super::listing::Part;
 use super::pending::{Ask, Pending};
 use crate::net::Context;
 use crate::net::transport::Ws;
@@ -183,18 +184,18 @@ impl Session<'_, '_> {
             } => (request_id, Answer::Found(results)),
             FromCompanion::Listed {
                 request_id,
-                // Said by the note of the playlist, later (T238).
-                title: _,
+                title,
                 videos,
                 total,
                 last,
             } => {
-                let listed = Answer::Listed {
+                let part = Part {
+                    title,
                     videos,
                     total,
                     last,
                 };
-                (request_id, listed)
+                (request_id, Answer::Listed(part))
             }
             FromCompanion::Failed { request_id, reason } => (request_id, Answer::Failed(reason)),
             // Already in: once is enough.

@@ -5,7 +5,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::extractor::{SLOW, UNKNOWN, minute, ready, text};
+use common::extractor::{EMPTY, LONGEST, SLOW, UNKNOWN, minute, ready, text};
 use common::program::{program, quick};
 use common::server::{FakeServer, Session, version};
 use common::until;
@@ -14,8 +14,8 @@ use disvoice_protocol::companion::{
     CompanionFailure, CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, ToCompanion,
 };
 use disvoice_protocol::{
-    Challenge, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, RetryDelay,
-    VideoId,
+    Challenge, MAX_FRAME_BYTES, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId,
+    RequestId, RetryDelay, VideoId,
 };
 use tokio_tungstenite::tungstenite::Message;
 
@@ -82,24 +82,73 @@ async fn each_request_has_its_answer() {
         panic!("found expected");
     };
     assert_eq!(results.as_slice()[0].title, text("a song"));
+}
 
+/// Asks for this playlist and reads every part of the answer: its videos, how
+/// many each part has, and the length of the longest message.
+async fn listed(
+    session: &mut Session,
+    playlist: &str,
+    limit: u64,
+) -> (Vec<String>, Vec<usize>, usize) {
+    let request_id = RequestId(4);
     let list = ToCompanion::List {
-        request_id: RequestId(4),
-        playlist_id: PlaylistId::new("PLa").unwrap(),
-        limit: PlaybackCount::new(7).unwrap(),
+        request_id,
+        playlist_id: PlaylistId::new(playlist).unwrap(),
+        limit: PlaybackCount::new(limit).unwrap(),
     };
     session.send(&list).await;
-    let FromCompanion::Listed {
-        request_id: RequestId(4),
-        title: None,
-        videos,
-        total: 80,
-        last: true,
-    } = session.receive().await
-    else {
-        panic!("listed expected");
-    };
-    assert_eq!(videos.as_slice().len(), 7);
+    let (mut all, mut sizes, mut longest) = (Vec::new(), Vec::new(), 0);
+    loop {
+        let message = session.receive().await;
+        longest = longest.max(serde_json::to_string(&message).unwrap().len());
+        let FromCompanion::Listed {
+            request_id: answered,
+            title: Some(title),
+            videos,
+            total: 480,
+            last,
+        } = message
+        else {
+            panic!("listed expected: {message:.200?}");
+        };
+        assert_eq!(answered, request_id);
+        assert!(playlist == LONGEST || title.as_str() == playlist);
+        let videos = videos.into_inner();
+        sizes.push(videos.len());
+        all.extend(videos.iter().map(|video| video.video_id.to_string()));
+        if last {
+            return (all, sizes, longest);
+        }
+    }
+}
+
+/// F519: a playlist comes in parts of 50 videos, in order, each with the name
+/// and the length of the playlist, the last one said to be so; with the longest
+/// titles, each fits in a frame.
+#[tokio::test]
+async fn a_playlist_comes_in_parts() {
+    let server = FakeServer::start().await;
+    let _program = program(&server, quick());
+    let (mut session, _) = server.accepted().await;
+    for (playlist, limit, parts) in [
+        ("PLa", 7, &[7][..]),
+        ("PLa", 50, &[50]),
+        ("PLa", 51, &[50, 1]),
+        (LONGEST, 200, &[50, 50, 50, 50]),
+        (EMPTY, 200, &[0]),
+    ] {
+        let (videos, sizes, longest) = listed(&mut session, playlist, limit).await;
+        assert_eq!(sizes, parts, "{playlist} {limit}");
+        assert!(videos.is_sorted(), "{videos:?}");
+        assert_eq!(videos.len(), sizes.iter().sum::<usize>());
+        assert!(longest <= MAX_FRAME_BYTES, "{longest} bytes");
+        assert!(playlist != LONGEST || longest > MAX_FRAME_BYTES / 2);
+    }
+    // Nothing is left behind the last part.
+    session.send(&search(5)).await;
+    let found = session.receive().await;
+    assert!(matches!(found, FromCompanion::Found { .. }), "{found:?}");
 }
 
 fn search(number: u32) -> ToCompanion {

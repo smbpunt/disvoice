@@ -67,7 +67,7 @@ fn an_empty_channel_ends_both() {
     assert_eq!(entries(&playbacks), []);
     let over = playbacks.take_untold();
     assert_eq!(over.current, [deck(Music), deck(Video)].into());
-    assert_eq!(over.queues, over.current);
+    assert!(over.queues.keys().eq(&over.current));
     assert_eq!(playbacks.deadline(), None);
 }
 

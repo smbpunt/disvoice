@@ -11,7 +11,8 @@ use disvoice_protocol::{
 };
 use tokio::sync::{mpsc, oneshot, watch};
 
-use super::answer::{Description, Listing};
+use super::answer::Description;
+use super::listing::Listing;
 use super::pending::{Ask, Reply};
 use crate::clock::Timer;
 use crate::playback::settings::CompanionKey;

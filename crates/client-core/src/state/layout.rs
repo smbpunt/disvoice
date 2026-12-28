@@ -33,6 +33,7 @@ impl ServerState {
         self.wanted = wanted;
         self.lowered = lowered;
         self.playbacks.keep_told(playbacks);
+        self.follow_requesters();
         self.voice.keep_priority(&voice);
         // My conversations are not in the layout: they stay, their unread
         // those of the snapshot.

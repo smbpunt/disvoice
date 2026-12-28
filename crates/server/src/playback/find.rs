@@ -159,7 +159,12 @@ fn fits(media: PlaybackMedia, duration: PlaybackDuration) -> bool {
 /// those without a duration, private or deleted, are left out, but count in the
 /// length of the playlist.
 fn playlist_items(media: PlaybackMedia, listing: Listing) -> Result<Found, PlaybackFailure> {
-    let Listing { videos, total } = listing;
+    let Listing {
+        // For the note of the playlist (T238).
+        title: _,
+        videos,
+        total,
+    } = listing;
     let mut too_long = false;
     let mut items = Vec::new();
     for (video_id, title, duration) in videos {
@@ -220,8 +225,11 @@ mod tests {
             let duration = ms.map(|ms| PlaybackDuration::new(ms).unwrap());
             (VideoId::new("aaaaaaaaaaa").unwrap(), title, duration)
         });
-        let videos = videos.collect();
-        Listing { videos, total }
+        Listing {
+            title: None,
+            videos: videos.collect(),
+            total,
+        }
     }
 
     /// F519: what cannot be launched is left out and still counted; nothing

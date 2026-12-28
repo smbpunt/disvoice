@@ -213,6 +213,23 @@ impl Owner {
     }
 }
 
+/// F519: a queue never told stays unknown until it is told whole.
+#[test]
+fn a_difference_with_an_unknown_queue_says_nothing() {
+    for change in [added([1]), removed(&[1]), moved(1, None)] {
+        assert_eq!(PlaybackQueue::followed(None, change), None);
+    }
+    let replaced = || PlaybackQueueChange::Replaced {
+        entries: page([1, 2]),
+    };
+    let told = PlaybackQueue::followed(None, replaced());
+    assert_eq!(told, Some(queue([1, 2])));
+    let told = PlaybackQueue::followed(told, added([3]));
+    assert_eq!(told, Some(queue([1, 2, 3])));
+    let again = PlaybackQueue::followed(told, replaced());
+    assert_eq!(again, Some(queue([1, 2])));
+}
+
 /// F519: 2,000 changes at random, told as they travel: the queue is the same
 /// on both sides after each of them, also for whoever arrives in the middle.
 #[test]

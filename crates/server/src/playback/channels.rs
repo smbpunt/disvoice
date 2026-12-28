@@ -17,7 +17,7 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, Nickname, PlaybackCount, PlaybackEntryId, QueuePlace, UserId,
 };
 
-pub(super) use told::Untold;
+pub(super) use told::{Untold, change_messages};
 
 use super::entry::Entry;
 use super::handle::{Added, Asker, Deck, Launched, NewEntry};
@@ -118,13 +118,14 @@ impl Playbacks {
         let place = match self.queues.get_mut(&deck) {
             Some(queue) => {
                 let place = queue.add(entry)?;
-                self.untold.queues.insert(deck);
+                self.untold.queue(deck, queue.take_changes());
                 place
             }
             None => {
                 let first = QueuePlace::new(0).map_err(|_| QueueFull)?;
                 let queue = Queue::starting(deck.media, entry, now);
                 self.queues.insert(deck, queue);
+                self.untold.emptied(deck);
                 self.change(deck, |_| Outcome::Next);
                 first
             }
@@ -277,6 +278,7 @@ impl Playbacks {
         };
         let outcome = change(queue)?;
         self.untold.notes.extend(queue.take_note());
+        self.untold.queue(deck, queue.take_changes());
         self.untold.note(deck, outcome);
         if outcome == Outcome::Over {
             self.queues.remove(&deck);

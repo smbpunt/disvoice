@@ -185,7 +185,7 @@ fn failed(failure: PlaybackFailure) -> String {
         PlaybackFailure::Live => "Un direct ne peut pas être lancé",
         PlaybackFailure::AdultsOnly => "Cette vidéo est réservée aux adultes",
         PlaybackFailure::TooLong => "Trop long : 6 h au plus pour une musique, 12 h pour une vidéo",
-        PlaybackFailure::QueueFull => "File pleine : 200 éléments au plus, dont 25 par membre",
+        PlaybackFailure::QueueFull => "File pleine : 200 éléments au plus, dont 100 par membre",
         PlaybackFailure::RateLimited => "Trop de demandes en une minute : attendez un peu",
         PlaybackFailure::YoutubeRefuses { retry_in_ms } => {
             return match minutes(retry_in_ms) {

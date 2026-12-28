@@ -235,17 +235,19 @@ async fn runs_wait_for_a_place() {
 
 #[tokio::test]
 async fn a_playlist_is_read_in_one_run() {
-    let entries: Vec<_> = (0..80)
-        .map(|n| json!({"id": format!("aaaaaaaaa{n:02}"), "title": "x", "duration": 60}))
+    let entries: Vec<_> = (0..200)
+        .map(|n| json!({"id": format!("aaaaaaaa{n:03}"), "title": "x", "duration": 60}))
         .collect();
-    let playlist = json!({"entries": entries, "playlist_count": 80});
+    let playlist = json!({"title": "My songs", "entries": entries, "playlist_count": 480});
     let fake = FakeYtDlp::new(&says(&playlist));
     let extractor = fake.extractor().await;
     let id = PlaylistId::new("PL-x").unwrap();
-    let limit = PlaybackCount::new(25).unwrap();
+    let limit = PlaybackCount::new(200).unwrap();
     let listing = extractor.list(&id, limit).await.unwrap();
-    assert_eq!(listing.videos.as_slice().len(), 25);
-    assert_eq!(listing.total, 80);
+    assert_eq!(listing.videos.len(), 200);
+    assert_eq!(listing.videos[199].video_id.as_str(), "aaaaaaaa199");
+    assert_eq!(listing.title.unwrap().as_str(), "My songs");
+    assert_eq!(listing.total, 480);
     let runs = fake.runs();
     assert_eq!(runs.len(), 1);
     let target = "https://www.youtube.com/playlist?list=PL-x";

@@ -111,7 +111,7 @@ fn on_current(media: PlaybackMedia, action: PlaybackAction) -> (Asker, Order) {
 }
 
 /// Every action, and the ranks of the entries it leaves.
-const ACTS: [(&str, Act, &[usize]); 8] = [
+const ACTS: [(&str, Act, &[usize]); 9] = [
     (
         "pause",
         |media| {
@@ -148,6 +148,14 @@ const ACTS: [(&str, Act, &[usize]); 8] = [
             (member(ALICE), control(entry, PlaybackAction::Remove))
         },
         &[0, 2],
+    ),
+    (
+        "move",
+        |media| {
+            let [_, second, third] = numbers(media);
+            (admin(CAROL), move_before(third, Some(second)))
+        },
+        &[0, 2, 1],
     ),
     (
         "clear one's own",
@@ -193,7 +201,8 @@ fn every_action_on_one_leaves_the_other_unchanged() {
 /// Something is to be told, of this kind only.
 fn only_told(playbacks: &mut Playbacks, media: PlaybackMedia, name: &str) {
     let untold = playbacks.take_untold();
-    let decks: BTreeSet<Deck> = untold.current.union(&untold.queues).copied().collect();
+    let decks = untold.current.iter().chain(untold.queues.keys());
+    let decks: BTreeSet<Deck> = decks.copied().collect();
     assert_eq!(decks, [deck(media)].into(), "{name} on {media:?}");
 }
 
@@ -291,7 +300,7 @@ fn a_launch_joins_its_own_queue() {
             place += 1;
         };
         assert_eq!(full, AddRefusal::Full(QueueFull));
-        assert_eq!(place, 25, "{media:?}");
+        assert_eq!(place, 100, "{media:?}");
     }
 }
 

@@ -4,7 +4,7 @@
 use std::future::Future;
 
 use disvoice_protocol::companion::{
-    CompanionFailure, CompanionHealth, FoundVideos, ListedVideos, SourceText,
+    CompanionFailure, CompanionHealth, FoundVideos, ListedVideo, SourceText,
 };
 use disvoice_protocol::{PlaybackCount, PlaybackDuration, PlaybackSearch, PlaylistId, VideoId};
 use tokio::sync::{mpsc, watch};
@@ -21,8 +21,10 @@ pub struct Description {
 /// First entries of a playlist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listing {
-    /// Entries, in the order of the playlist.
-    pub videos: ListedVideos,
+    /// Name of the playlist; `None`: not known.
+    pub title: Option<SourceText>,
+    /// Entries, in the order of the playlist, however many they are.
+    pub videos: Vec<ListedVideo>,
     /// Length of the whole playlist.
     pub total: u32,
 }

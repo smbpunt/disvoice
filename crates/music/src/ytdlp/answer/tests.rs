@@ -166,14 +166,13 @@ fn a_playlist_gives_its_first_entries() {
         entry(1, json!({"duration": 43_201})),
         entry(2, json!({"live_status": "is_live"})),
     ];
-    entries.extend((3..100).map(|number| entry(number, json!({}))));
+    entries.extend((3..250).map(|number| entry(number, json!({}))));
     let output = good(json!({"entries": entries, "playlist_count": 480}));
     let read = |limit| list(&output, PlaybackCount::new(limit).unwrap()).unwrap();
     let listing = read(3);
     assert_eq!(listing.total, 480);
     let videos: Vec<_> = listing
         .videos
-        .as_slice()
         .iter()
         .map(|v| (v.video_id.as_str(), v.duration_ms.map(|d| d.get())))
         .collect();
@@ -183,9 +182,28 @@ fn a_playlist_gives_its_first_entries() {
         ("aaaaaaaa004", Some(60_000)),
     ];
     assert_eq!(videos, wanted);
-    assert_eq!(read(50).videos.as_slice().len(), 50);
-    // One answer, whatever is asked for.
-    assert_eq!(read(200).videos.as_slice().len(), 50);
+    for limit in [50, 200] {
+        assert_eq!(read(limit).videos.len(), limit as usize);
+    }
+}
+
+/// F563: the name of a playlist, written by a stranger; one that says nothing
+/// is not known.
+#[test]
+fn a_playlist_gives_its_name() {
+    let limit = PlaybackCount::new(1).unwrap();
+    for (given, kept) in [
+        (json!("My\nsongs\u{202E}"), Some("My songs")),
+        (json!("\u{200B}"), None),
+        (json!(null), None),
+        (json!(["a"]), None),
+    ] {
+        let output = good(json!({"entries": [entry(0, json!({}))], "title": given}));
+        let title = list(&output, limit).unwrap().title;
+        assert_eq!(title.as_ref().map(SourceText::as_str), kept, "{given}");
+    }
+    let unnamed = good(json!({"entries": [entry(0, json!({}))]}));
+    assert_eq!(list(&unnamed, limit).unwrap().title, None);
 }
 
 #[test]
