@@ -172,7 +172,7 @@ async fn a_rename_by_an_admin_is_shown_and_heard_by_its_target() {
     rename(&alice, target, "Bobby");
 
     bob.wait("banner at Bob", |view| {
-        view.notice.as_deref() == Some("Un admin a changé votre pseudo en Bobby.")
+        view.said() == Some("Un admin a changé votre pseudo en Bobby.")
             && member(view, "Bobby").is_some()
     })
     .await;

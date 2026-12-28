@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, ErrorCode, HistoryAnchor, MessageId};
 use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
 use super::{AppModel, Pane};
-use crate::i18n::{ChatText, ConnectionText, Translated};
+use crate::i18n::{ChatText, ConnectionText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::WindowPlace;
 
@@ -198,16 +198,11 @@ impl AppModel {
             self.thread.jump_failed(message);
         }
         let zone = self.zone;
-        self.notice = Some(match error {
-            unread if unreadable(unread) => {
-                Translated::new(|lang| ChatText::JumpUnavailable.text(lang))
-            }
+        self.say(|lang| match error {
+            unread if unreadable(unread) => ChatText::JumpUnavailable,
             other => {
-                let error = other.clone();
-                Translated::new(move |lang| {
-                    let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-                    ChatText::HistoryFailed(reason).text(lang)
-                })
+                let reason = ConnectionText::Request(other.clone(), zone).text(lang);
+                ChatText::HistoryFailed(reason)
             }
         });
         let paged = states

@@ -12,7 +12,7 @@ use super::super::intent::{LauncherTab, WebcamIntent};
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::share::request;
-use crate::i18n::Translated;
+use crate::i18n::Notice;
 use crate::media::CameraKey;
 
 /// Camera seen in the launcher.
@@ -261,14 +261,10 @@ impl AppModel {
     }
 
     /// Same, with what is said to the user.
-    pub(super) fn webcam_cut(
-        &mut self,
-        states: &dyn ServerStates,
-        notice: Translated,
-    ) -> Vec<Command> {
+    pub(super) fn webcam_cut(&mut self, states: &dyn ServerStates, notice: Notice) -> Vec<Command> {
         let commands = self.stop_webcam(states);
         if !commands.is_empty() {
-            self.notice = Some(notice);
+            self.tell(notice);
         }
         commands
     }

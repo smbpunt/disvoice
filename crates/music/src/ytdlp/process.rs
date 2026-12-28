@@ -13,7 +13,7 @@ use rustix::process::{
 use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 
-use super::limits::LAUNCHER_ARGUMENT;
+use super::limits::{KernelLimits, LAUNCHER_ARGUMENT};
 
 /// Name, in the folder of a run, of the information given to `yt-dlp`.
 pub(super) const INFO_FILE: &str = "info.json";
@@ -34,8 +34,8 @@ pub(super) struct Launch {
     pub(super) executable: PathBuf,
     /// Its arguments.
     pub(super) arguments: Vec<OsString>,
-    /// Private memory of each process, in bytes.
-    pub(super) memory: u64,
+    /// Its limits.
+    pub(super) limits: KernelLimits,
     /// Folder in which each run has its own.
     pub(super) work: PathBuf,
     /// Content of [`INFO_FILE`], if the run needs one.
@@ -70,7 +70,7 @@ impl Process {
     fn spawn(launch: &Launch, folder: &Path) -> io::Result<Child> {
         Command::new(&launch.launcher)
             .arg(LAUNCHER_ARGUMENT)
-            .arg(launch.memory.to_string())
+            .args(launch.limits.arguments())
             .arg(&launch.executable)
             .args(&launch.arguments)
             // Neither the settings of the program, nor its secrets, nor

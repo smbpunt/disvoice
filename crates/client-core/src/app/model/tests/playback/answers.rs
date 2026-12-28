@@ -62,6 +62,17 @@ fn a_launch_says_what_it_became() {
     assert_eq!(draft(&rig), "", "the request had left");
 }
 
+/// D7: what starts at once is said by its message in the chat only; a playlist
+/// still says how much of it was added.
+#[test]
+fn what_starts_at_once_says_nothing() {
+    let mut rig = chatting(Role::Member);
+    assert_eq!(launched(&mut rig, Ok(added(0, 1, 1))), None);
+    assert_eq!(draft(&rig), "", "the request had left");
+    let said = launched(&mut rig, Ok(added(0, 4, 4)));
+    assert_eq!(said.as_deref(), Some("4 ajoutés sur 4"));
+}
+
 /// The text comes back only if nothing left.
 #[test]
 fn a_command_that_never_left_gives_its_text_back() {

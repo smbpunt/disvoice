@@ -18,7 +18,7 @@ use super::super::super::panels::storage::{Preview, Removing, Stage};
 use super::super::super::time::TimeZoneChoice;
 use super::super::AppModel;
 use super::{StorageAsk, admin_panel, read};
-use crate::i18n::{ConnectionText, Lang, StorageAction, StorageLabel, StorageText, Translated};
+use crate::i18n::{ConnectionText, Lang, Notice, StorageAction, StorageLabel, StorageText};
 use crate::servers::{RequestError, ServerId};
 
 type Answer = Result<ServerMessage, RequestError>;
@@ -47,7 +47,7 @@ impl AppModel {
             StorageAsk::Cleanup(_) => None,
         };
         if let Some(text) = failed {
-            panel.error = Some(text);
+            panel.error = Some(text.text);
         }
         Vec::new()
     }
@@ -63,8 +63,8 @@ impl AppModel {
     ) {
         let text = failure(action, error, self.zone);
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text),
-            Some(_) | None => self.notice = Some(text),
+            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text.text),
+            Some(_) | None => self.tell(text),
         }
     }
 
@@ -84,13 +84,13 @@ impl AppModel {
         let storage = &mut self.storage;
         let Some(panel) = admin_panel(&mut self.panel).filter(|panel| panel.server == server)
         else {
-            self.notice = Some(text);
+            self.tell(text);
             return Vec::new();
         };
         if panel.storage.applying() {
             panel.storage.removing = None;
         }
-        panel.storage.outcome = Some(text);
+        panel.storage.outcome = Some(text.text);
         read(panel, storage)
     }
 }
@@ -102,7 +102,7 @@ fn figures(
     result: Answer,
     (revisions, lang): (&mut Revisions, Lang),
     zone: TimeZoneChoice,
-) -> Option<Translated> {
+) -> Option<Notice> {
     let storage = &mut panel.storage;
     if storage.reading != Some(asked) {
         return None;
@@ -126,7 +126,7 @@ fn previewed(
     result: Answer,
     now: std::time::Instant,
     zone: TimeZoneChoice,
-) -> Option<Translated> {
+) -> Option<Notice> {
     let storage = &mut panel.storage;
     let Some(Removing {
         removal,
@@ -157,35 +157,35 @@ fn previewed(
 
 /// What a cleanup sent led to: what really left, a refusal, or a result
 /// unknown (cut, or an answer that does not match the request).
-fn cleanup_outcome(target: CleanupTarget, result: Answer, zone: TimeZoneChoice) -> Translated {
+fn cleanup_outcome(target: CleanupTarget, result: Answer, zone: TimeZoneChoice) -> Notice {
     match result {
         Ok(ServerMessage::CleanupApplied(applied)) if applied.target == target => {
-            Translated::new(|lang| StorageText::Outcome(applied.count).text(lang))
+            Notice::new(|_| StorageText::Outcome(applied.count))
         }
-        Ok(_) => Translated::new(|lang| {
+        Ok(_) => Notice::new(|lang| {
             let reason = StorageLabel::Unexpected.text(lang).to_owned();
-            StorageText::Unknown { reason }.text(lang)
+            StorageText::Unknown { reason }
         }),
-        Err(error @ RequestError::Interrupted) => Translated::new(|lang| {
+        Err(error @ RequestError::Interrupted) => Notice::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            StorageText::Unknown { reason }.text(lang)
+            StorageText::Unknown { reason }
         }),
         Err(error) => failure(StorageAction::Cleanup, &error, zone),
     }
 }
 
 /// Refusal of a storage request, in both languages.
-fn failure(action: StorageAction, error: &RequestError, zone: TimeZoneChoice) -> Translated {
-    Translated::new(|lang| {
+fn failure(action: StorageAction, error: &RequestError, zone: TimeZoneChoice) -> Notice {
+    Notice::new(|lang| {
         let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-        StorageText::Failed { action, reason }.text(lang)
+        StorageText::Failed { action, reason }
     })
 }
 
 /// Answer of another kind than the one awaited.
-fn unexpected(action: StorageAction) -> Translated {
-    Translated::new(|lang| {
+fn unexpected(action: StorageAction) -> Notice {
+    Notice::new(|lang| {
         let reason = StorageLabel::Unexpected.text(lang).to_owned();
-        StorageText::Failed { action, reason }.text(lang)
+        StorageText::Failed { action, reason }
     })
 }

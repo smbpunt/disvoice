@@ -281,9 +281,7 @@ impl AppModel {
         match result {
             Ok(()) => self.input_error = None,
             Err(error) => {
-                self.notice = Some(Translated::new(|lang| {
-                    SettingsText::InputProblem(error.clone()).text(lang)
-                }));
+                self.say(|_| SettingsText::InputProblem(error.clone()));
                 self.input_error = Some(error);
             }
         }

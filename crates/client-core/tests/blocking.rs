@@ -132,7 +132,7 @@ async fn a_block_refuses_then_unblocking_lets_through_then_direct_messages_switc
     let mut alice_views = alice.views();
     write(&alice, "tu es là ?");
     wait(&mut alice_views, "refused", |view| {
-        view.notice.as_deref() == Some("MP impossible.")
+        view.said() == Some("MP impossible.")
     })
     .await;
 

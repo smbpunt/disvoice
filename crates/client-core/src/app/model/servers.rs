@@ -3,7 +3,7 @@
 //! removal (F70) and blocking windows (fingerprint, password).
 
 use super::super::command::{Command, Origin};
-use super::super::form::{AddServerForm, FormStage, link_error, parse_password};
+use super::super::form::{AddServerForm, FormStage, parse_password};
 use super::super::modal::{self, FingerprintAlert, Modal};
 use super::super::states::ServerStates;
 use super::{AppModel, Screen, Slot};
@@ -87,15 +87,13 @@ impl AppModel {
         let invite = match text.parse::<Invite>() {
             Ok(invite) => invite,
             Err(error) => {
-                self.notice = Some(Translated::new(|lang| link_error(error, lang)));
+                self.say(|_| ServersText::InviteInvalid(error));
                 return Vec::new();
             }
         };
         let typed = self.form.as_ref().is_some_and(|form| !form.is_blank());
         if self.modals.front().is_some() || typed {
-            self.notice = Some(Translated::new(|lang| {
-                ServersLabel::InviteIgnored.text(lang).to_owned()
-            }));
+            self.say(|_| ServersLabel::InviteIgnored);
             return Vec::new();
         }
         self.close_panel();
@@ -146,9 +144,7 @@ impl AppModel {
 
     /// The invitation link was just copied by the interface (F104).
     pub(super) fn invite_copied(&mut self) -> Vec<Command> {
-        self.notice = Some(Translated::new(|lang| {
-            ServersLabel::InviteCopied.text(lang).to_owned()
-        }));
+        self.say(|_| ServersLabel::InviteCopied);
         Vec::new()
     }
 

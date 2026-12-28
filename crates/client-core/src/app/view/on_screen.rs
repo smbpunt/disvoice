@@ -16,6 +16,20 @@ pub(super) fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>)
 }
 
 impl AppView {
+    /// What the information banner says (F559).
+    pub fn said(&self) -> Option<&str> {
+        self.notice.as_ref().map(|notice| notice.text.as_str())
+    }
+
+    /// The information banner takes the place of the title of the call view
+    /// while a video is watched there: it never takes room from the player,
+    /// which would stop (F532, F559).
+    pub fn notice_over_the_call(&self) -> bool {
+        self.call_view()
+            .and_then(|call| call.watch.as_ref())
+            .is_some_and(|watch| watch.place.is_some())
+    }
+
     /// The videos watched in the call view on screen (F185, F461). Outside
     /// the call view, none: they continue without their image.
     pub fn mosaic(&self) -> Option<&MosaicView> {

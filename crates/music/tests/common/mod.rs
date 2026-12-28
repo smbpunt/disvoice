@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+pub mod clock;
 pub mod extractor;
 pub mod pieces;
 pub mod program;

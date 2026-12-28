@@ -140,9 +140,7 @@ pub(super) async fn in_salon(client: &mut Client) -> Sound {
 }
 
 pub(super) async fn notice_is(client: &mut Client, text: &str) -> std::sync::Arc<AppView> {
-    client
-        .wait(text, |view| view.notice.as_deref() == Some(text))
-        .await
+    client.wait(text, |view| view.said() == Some(text)).await
 }
 
 fn offline_status(view: &AppView) -> Option<&str> {
@@ -340,11 +338,11 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     let demoted = "Un admin de « Chez nous » vous a retiré le rôle admin";
     carol
         .wait("demoted, outside voice", |view| {
-            view.voice.is_none() && view.notice.as_deref() == Some(demoted)
+            view.voice.is_none() && view.said() == Some(demoted)
         })
         .await;
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(carol.views.borrow().notice.as_deref(), Some(demoted));
+    assert_eq!(carol.views.borrow().said(), Some(demoted));
 
     for client in [alice, bob, carol] {
         client.shutdown().await;

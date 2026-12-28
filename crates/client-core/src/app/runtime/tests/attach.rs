@@ -45,7 +45,7 @@ async fn a_photo_is_prepared_and_shown_in_the_composer() {
     let files = attached(&view);
     assert_eq!(files.len(), 1, "the same file once");
     assert_eq!(files[0].name, "vacances.jpg");
-    assert_eq!(view.notice.as_deref(), Some("Ce fichier est déjà joint."));
+    assert_eq!(view.said(), Some("Ce fichier est déjà joint."));
     let thumbnail = files[0].thumbnail.as_deref().unwrap_or_default();
     let sides = image::load_from_memory(thumbnail).map(|image| (image.width(), image.height()));
     assert_eq!(

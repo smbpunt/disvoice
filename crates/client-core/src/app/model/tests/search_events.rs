@@ -132,7 +132,7 @@ fn a_refused_jump_removes_the_result() {
         ErrorCode::NotFound,
     );
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce message n'est plus disponible.")
     );
     assert_eq!(found(&harness), [160]);
@@ -152,7 +152,7 @@ fn a_jump_refused_for_rights_removes_the_result() {
         ErrorCode::Forbidden,
     );
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce message n'est plus disponible.")
     );
     assert_eq!(found(&harness), [160]);

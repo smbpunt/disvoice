@@ -20,7 +20,7 @@ use crate::audio::{
     Activation, AudioError, DeviceChoice, DeviceInfo, Level, MicTestAction, MicTestPhase,
     NoiseReduction, NoiseStatus, Toggle,
 };
-use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
+use crate::i18n::{ErrorText, Lang, Notice, SavedFile, SettingsText, Translated};
 use crate::servers::ServerId;
 pub(super) use sliders::Grip;
 
@@ -214,11 +214,9 @@ impl AppModel {
 
     /// A client file could not be written.
     pub(crate) fn save_failed(&mut self, file: SavedFile, error: &Translated) {
-        let text = Translated::new(|lang| {
-            SettingsText::SaveFailed(file, error.text(lang).to_owned()).text(lang)
-        });
-        tracing::warn!("{}", text.text(Lang::Fr));
-        self.notice = Some(text);
+        let said = Notice::new(|lang| SettingsText::SaveFailed(file, error.text(lang).to_owned()));
+        tracing::warn!("{}", said.text.text(Lang::Fr));
+        self.tell(said);
     }
 
     /// Saving of the settings.

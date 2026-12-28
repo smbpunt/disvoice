@@ -9,8 +9,10 @@
 # must allow execution (no `noexec`) and DISVOICE_MUSIC_YT_DLP stays unset.
 #
 # Run it as docker-compose.yml does: read-only system, no capability, bounded
-# memory, and above all `pids_limit`: nothing else bounds the processes that
-# `yt-dlp` starts.
+# memory. Two limits bound the processes that `yt-dlp` starts: `pids_limit`,
+# which some kernels ignore, and DISVOICE_MUSIC_MAX_PROCESSES, which the
+# program sets itself. The kernel counts the second one by account, on the whole
+# machine: hence an account of its own, 10002, that no other image has.
 
 # --- Build -------------------------------------------------------------
 FROM rust:1.100-alpine AS build
@@ -29,7 +31,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p disvoice-music \
     && cp target/release/disvoice-music /disvoice-music
 # Empty data folder, owned by the program's non-root user.
-RUN mkdir /data && chown 10001:10001 /data
+RUN mkdir /data && chown 10002:10002 /data
 
 # --- Final image ------------------------------------------------------------
 # Alpine, not an empty image: `yt-dlp` needs the C library of the system.
@@ -38,9 +40,10 @@ LABEL org.opencontainers.image.title="Disvoice music program" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/smbpunt/disvoice"
 COPY --from=build /disvoice-music /usr/local/bin/disvoice-music
-COPY --from=build --chown=10001:10001 /data /data
-USER 10001:10001
-ENV DISVOICE_MUSIC_DATA_DIR=/data
+COPY --from=build --chown=10002:10002 /data /data
+USER 10002:10002
+ENV DISVOICE_MUSIC_DATA_DIR=/data \
+    DISVOICE_MUSIC_MAX_PROCESSES=256
 VOLUME ["/data"]
 # No port: the program only makes outgoing connections (Disvoice server,
 # YouTube, GitHub for `yt-dlp`).

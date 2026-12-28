@@ -364,7 +364,7 @@ fn a_refused_shortcut_watch_is_kept_apart_from_the_push_to_talk() {
     assert!(
         harness
             .view()
-            .notice
+            .said()
             .is_some_and(|notice| notice.contains("Push-to-talk"))
     );
     assert_eq!(

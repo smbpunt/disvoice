@@ -8,7 +8,7 @@ use super::super::command::Command;
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::alerts::{Alert, Known, Told, alert, channel_info, moved_banner, stop_alert};
-use crate::i18n::{AlertText, Translated};
+use crate::i18n::{AlertText, Notice};
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
 
@@ -105,11 +105,14 @@ impl AppModel {
         self.raise(found)
     }
 
-    /// Displays the banner (it replaces the previous one) and returns the sound, if it
-    /// is to be played.
+    /// Says the text in the banner, in place of the one it makes false, and
+    /// returns the sound, if it is to be played.
     fn raise(&mut self, found: Alert) -> Vec<Command> {
         if let Some(banner) = found.banner {
-            self.notice = Some(Translated::new(|lang| banner.text(lang)));
+            if let Some(undone) = undone_by(&banner) {
+                self.notices.withdraw(&Notice::new(|_| &undone));
+            }
+            self.say(|_| &banner);
         }
         found
             .cue
@@ -139,5 +142,15 @@ impl AppModel {
         if let Some(name) = name {
             self.alerts.room = Some((server, channel, name));
         }
+    }
+}
+
+/// The important text that `banner` makes false: it must not come back after it
+/// (F559).
+fn undone_by(banner: &AlertText) -> Option<AlertText> {
+    match banner {
+        AlertText::Unmuted(server) => Some(AlertText::Muted(server.clone())),
+        AlertText::Promoted(server) => Some(AlertText::Demoted(server.clone())),
+        _ => None,
     }
 }

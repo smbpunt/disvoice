@@ -19,7 +19,7 @@ use crate::app::model::AppModel;
 use crate::app::model::attach::Place;
 use crate::app::states::ServerStates;
 use crate::files::transfer::Content;
-use crate::i18n::{FilesText, TransferText, TransferWhy, Translated};
+use crate::i18n::{Both, FilesText, TransferText, TransferWhy};
 use crate::servers::{RequestError, ServerId};
 use crate::state::draft_files::{DraftFile, DraftFileStatus};
 
@@ -51,9 +51,7 @@ impl AppModel {
             return None;
         }
         if self.attached.preparing(place) {
-            self.notice = Some(Translated::new(|lang| {
-                TransferText::StillPreparing.text(lang)
-            }));
+            self.say(|_| TransferText::StillPreparing);
             return Some(Vec::new());
         }
         let Some(FilesDraft::New(body, reply)) = self.composer.take_with_files(&mut self.revisions)
@@ -178,15 +176,11 @@ impl AppModel {
         }
         let files: Vec<DraftFile> = send.files.into_iter().map(|file| file.draft).collect();
         let too_many = self.attached.restore(send.place, files) > 0;
-        if reason.is_some() || too_many {
-            self.notice = Some(Translated::new(move |lang| {
-                let mut text = reason.as_ref().map(|reason| reason.text(lang));
-                if too_many {
-                    let more = FilesText::TooMany.text(lang);
-                    text = Some(text.map_or_else(|| more.clone(), |text| format!("{text} {more}")));
-                }
-                text.unwrap_or_default()
-            }));
+        match (reason, too_many) {
+            (Some(reason), true) => self.say(|_| Both(&reason, FilesText::TooMany)),
+            (Some(reason), false) => self.say(|_| &reason),
+            (None, true) => self.say(|_| FilesText::TooMany),
+            (None, false) => {}
         }
         self.give_back_text(send.place, send.body, send.reply);
         vec![stop]

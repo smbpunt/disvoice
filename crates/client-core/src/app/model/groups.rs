@@ -16,7 +16,7 @@ use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::member_picker::{MemberPicker, PickFor};
-use crate::i18n::{GroupLabel, GroupText, Translated};
+use crate::i18n::{GroupLabel, GroupText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -114,9 +114,7 @@ impl AppModel {
         if *error != RequestError::Rejected(ErrorCode::Forbidden) {
             return self.direct_failed(error);
         }
-        self.notice = Some(Translated::new(|lang| {
-            GroupLabel::ManagerOnly.text(lang).to_owned()
-        }));
+        self.say(|_| GroupLabel::ManagerOnly);
     }
 
     /// A group left my list: its question and its windows go (F319).

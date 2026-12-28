@@ -171,3 +171,17 @@ fn the_banner_of_the_window_moves_while_it_is_seen() {
     rig.told(ended(SALON, PlaybackMedia::Video));
     assert_eq!(due(&rig), None);
 }
+
+/// F559: while a video plays in the page, the information banner goes over the
+/// call, where it takes no room from the player; anywhere else, at the top.
+#[test]
+fn a_banner_never_takes_the_room_of_the_player() {
+    let mut rig = Rig::watching(Role::Member);
+    assert!(rig.harness.view().notice_over_the_call());
+    go(&mut rig, OpenWindow);
+    assert!(!rig.harness.view().notice_over_the_call());
+    go(&mut rig, BringBack);
+    assert!(rig.harness.view().notice_over_the_call());
+    rig.harness.intent(Intent::OpenHome);
+    assert!(!rig.harness.view().notice_over_the_call());
+}

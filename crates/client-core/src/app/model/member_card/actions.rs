@@ -12,7 +12,7 @@ use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
 use super::{CardPurpose, CardStep, MemberCard};
-use crate::i18n::{AdminAction, CardRemoval, ProfileText, ServersLabel, Translated};
+use crate::i18n::{AdminAction, CardRemoval, ProfileText, ServersLabel};
 
 impl AppModel {
     /// Is `action` offered by the open card now?
@@ -92,10 +92,10 @@ impl AppModel {
             return Vec::new();
         };
         let Ok(nickname) = Nickname::new(field.text().trim()) else {
-            self.notice = Some(Translated::new(|lang| {
+            self.say(|lang| {
                 let reason = ServersLabel::NicknameInvalid.text(lang).to_owned();
-                ProfileText::NicknameFailed(reason).text(lang)
-            }));
+                ProfileText::NicknameFailed(reason)
+            });
             return Vec::new();
         };
         let (server, user_id) = (card.server, card.user);

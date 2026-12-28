@@ -34,8 +34,9 @@ pub use trust::{ReleaseKey, TrustError};
 pub use version::{ReleaseVersion, VersionError};
 
 use archive::ArchiveLimits;
-use rhythm::Rhythm;
+use rhythm::{Left, Rhythm};
 use site::FileLimits;
+use trial::Refused;
 use versions::Versions;
 
 /// List of the sums of a release, and its signature.
@@ -108,6 +109,10 @@ pub enum UpdateError {
     /// Refused after its trial, less than a day ago: not downloaded again.
     #[error("the release {0} was already refused")]
     AlreadyRefused(ReleaseVersion),
+    /// YouTube refuses this machine (F564), so it cannot be tried. Not a
+    /// failure: nothing is held against the release.
+    #[error("YouTube refuses this machine, the release {0} is tried later")]
+    PutOff(ReleaseVersion),
 }
 
 /// What the updates need.
@@ -189,14 +194,23 @@ impl Updates {
                 tracing::info!("no yt-dlp yet: nothing can be found until it is there");
             }
             let result = self.look().await;
-            if let Err(error) = &result {
-                tracing::error!("yt-dlp not updated: {error}");
+            let put_off = matches!(result, Err(UpdateError::PutOff(_)));
+            match &result {
+                Ok(()) => {}
+                Err(error) if put_off => tracing::info!("yt-dlp not updated yet: {error}"),
+                Err(error) => tracing::error!("yt-dlp not updated: {error}"),
             }
             self.remove_the_rest().await;
-            self.yt_dlp.update_ended(result.is_ok());
-            let missing = self.in_service.is_none();
+            if !put_off {
+                self.yt_dlp.update_ended(result.is_ok());
+            }
+            let left = match self.in_service {
+                None => Left::Missing,
+                Some(_) if put_off => Left::PutOff,
+                Some(_) => Left::Done,
+            };
             let health = self.yt_dlp.health();
-            rhythm.wait(&self.delays, missing, health).await;
+            rhythm.wait(&self.delays, left, health).await;
         }
     }
 
@@ -209,10 +223,16 @@ impl Updates {
         if self.is_refused(&offered) {
             return Err(UpdateError::AlreadyRefused(offered));
         }
+        // Before 50 MB are downloaded for nothing.
+        if self.in_service.is_some() && self.yt_dlp.is_refused() {
+            return Err(UpdateError::PutOff(offered));
+        }
         tracing::info!("yt-dlp {offered}: downloaded, then tried");
         self.fetch(&offered).await?;
-        let works = self.try_new(&offered).await.inspect_err(|_| {
-            self.refused = Some((offered.clone(), Instant::now()));
+        let works = self.try_new(&offered).await.inspect_err(|error| {
+            if !matches!(error, UpdateError::PutOff(_)) {
+                self.refused = Some((offered.clone(), Instant::now()));
+            }
         })?;
         self.put_in_service(offered, works).await
     }
@@ -271,7 +291,10 @@ impl Updates {
     }
 
     /// Runs the new version for the first time, apart from the music. Does it
-    /// give a sound? Refused only if the version in service does better.
+    /// give a sound? Refused only if the version in service does better; put
+    /// off if YouTube refuses this machine in the meantime. Without any version
+    /// in service, there is nothing to compare it with: it is taken, tried or
+    /// not.
     async fn try_new(&self, offered: &ReleaseVersion) -> Result<bool, UpdateError> {
         let new = self.beside();
         let said = new.install(&self.versions.new_executable()).await?;
@@ -281,18 +304,23 @@ impl Updates {
                 said: said.as_str().to_owned(),
             });
         }
-        if trial::hears(&new, &self.witness).await {
+        let heard = trial::hears(&new, &self.witness).await;
+        if heard == Ok(true) {
             return Ok(true);
         }
         if let Some(in_service) = &self.in_service {
+            let put_off = |Refused| UpdateError::PutOff(offered.clone());
+            heard.map_err(put_off)?;
             let old = self.beside();
             let executable = self.versions.executable(in_service);
             // One that no longer runs is not better.
-            if old.install(&executable).await.is_ok() && trial::hears(&old, &self.witness).await {
+            if old.install(&executable).await.is_ok()
+                && trial::hears(&old, &self.witness).await.map_err(put_off)?
+            {
                 return Err(UpdateError::Worse(offered.clone()));
             }
         }
-        tracing::warn!("yt-dlp {offered}: no version has a sound, the last one is kept");
+        tracing::warn!("yt-dlp {offered}: no sound to choose from, the last version is kept");
         Ok(false)
     }
 

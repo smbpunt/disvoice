@@ -9,7 +9,7 @@ use std::time::Duration;
 use super::super::{AppConfig, AppHandle, launch_with};
 use super::WAIT;
 use crate::app::audio_prefs::AUDIO_FILE;
-use crate::app::intent::Intent;
+use crate::app::intent::{DesktopIntent, Intent};
 use crate::app::interface_prefs::{INTERFACE_FILE, InterfacePrefs, ThemeChoice};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::MainView;
@@ -55,7 +55,7 @@ async fn the_launch_notice_uses_the_system_language() {
     let app = launch(dir.path(), "en-US").await;
     let view = app.views().borrow().clone();
     assert_eq!(view.lang, Lang::En);
-    let notice = view.notice.clone().expect("audio settings replaced");
+    let notice = view.said().expect("audio settings replaced");
     assert!(notice.starts_with("invalid audio settings: "), "{notice}");
     assert!(notice.ends_with(": default settings used"), "{notice}");
     app.shutdown().await;
@@ -199,8 +199,25 @@ async fn a_failed_visit_write_keeps_the_launch_notice() {
     std::fs::create_dir(dir.path().join(INTERFACE_FILE)).expect("folder in its place");
     let app = launch(dir.path(), "en-US").await;
     app.closing().record_visit().await;
-    let notice = app.views().borrow().notice.clone();
+    let notice = app.views().borrow().said().map(str::to_owned);
     let notice = notice.expect("audio settings banner");
     assert!(notice.starts_with("invalid audio settings: "), "{notice}");
+    app.shutdown().await;
+}
+
+/// F559: the engine wakes for the end of a short text, in the foreground, and
+/// the text leaves the screen without anything else happening.
+#[tokio::test]
+async fn a_copied_link_leaves_the_banner_by_itself() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let app = launch(dir.path(), "fr-FR").await;
+    let mut views = app.views();
+    let copied = "Lien d'invitation copié. Il ne contient ni mot de passe ni pseudo.";
+    app.send(Intent::InviteCopied);
+    let shown = views.wait_for(|view| view.said() == Some(copied));
+    drop(tokio::time::timeout(WAIT, shown).await.expect("copied"));
+    app.send(Intent::Desktop(DesktopIntent::Foreground(true)));
+    let gone = views.wait_for(|view| view.said().is_none());
+    drop(tokio::time::timeout(WAIT, gone).await.expect("gone"));
     app.shutdown().await;
 }

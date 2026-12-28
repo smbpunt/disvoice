@@ -206,7 +206,7 @@ fn a_jump_to_a_deleted_message_leaves_the_thread_where_it_was() {
     assert_eq!(view.scroll, before.scroll);
     assert_eq!(ids(&view).len(), 49);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce message n'est plus disponible.")
     );
 }
@@ -225,7 +225,7 @@ fn a_jump_refused_for_rights_says_the_message_is_unavailable() {
     );
     harness.apply_local(&commands);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce message n'est plus disponible.")
     );
 }

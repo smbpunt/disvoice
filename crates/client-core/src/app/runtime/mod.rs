@@ -372,7 +372,7 @@ impl Engine {
     /// displayed channel is parsed just before, once (F190, F200).
     fn publish_view(&mut self) {
         self.model.sync_bodies(&self.manager);
-        let view = self.model.view(&self.manager);
+        let view = self.model.next_view(&self.manager);
         self.publish.send_if_modified(|current| {
             let changed = **current != view;
             if changed {

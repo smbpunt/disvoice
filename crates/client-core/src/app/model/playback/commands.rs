@@ -188,17 +188,14 @@ impl AppModel {
             return;
         };
         let zone = self.zone;
-        self.notice = Some(Translated::new(|lang| {
-            let said = match &error {
-                RequestError::Rejected(ErrorCode::Forbidden) => {
-                    PlaybackText::Refused(PlaybackRefusal::NoControl)
-                }
-                error => PlaybackText::ActionRefused(
-                    ConnectionText::Request(error.clone(), zone).text(lang),
-                ),
-            };
-            said.text(lang)
-        }));
+        self.say(|lang| match &error {
+            RequestError::Rejected(ErrorCode::Forbidden) => {
+                PlaybackText::Refused(PlaybackRefusal::NoControl)
+            }
+            error => {
+                PlaybackText::ActionRefused(ConnectionText::Request(error.clone(), zone).text(lang))
+            }
+        });
     }
 }
 

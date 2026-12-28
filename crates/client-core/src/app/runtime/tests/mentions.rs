@@ -181,8 +181,7 @@ async fn voice_moderation_is_done_from_the_app() {
     bob.wait("Bob cut and notified", |view| {
         view.controls.server_muted
             && view
-                .notice
-                .as_deref()
+                .said()
                 .is_some_and(|notice| notice.contains("de « Chez nous » a coupé votre micro"))
     })
     .await;
@@ -200,8 +199,7 @@ async fn voice_moderation_is_done_from_the_app() {
     alice.send(Intent::Moderate(Moderation::Move(bob_id, jeux)));
     bob.wait("Bob moved", |view| {
         bob_voice(view) == Some(jeux)
-            && view.notice.as_deref()
-                == Some("Un admin de « Chez nous » vous a déplacé dans « jeux »")
+            && view.said() == Some("Un admin de « Chez nous » vous a déplacé dans « jeux »")
     })
     .await;
 
@@ -217,7 +215,7 @@ async fn voice_moderation_is_done_from_the_app() {
         ServerMute::Unmuted,
     )));
     bob.wait("Bob restored", |view| {
-        view.notice.as_deref() == Some("Un admin de « Chez nous » a rétabli votre micro")
+        view.said() == Some("Un admin de « Chez nous » a rétabli votre micro")
     })
     .await;
 

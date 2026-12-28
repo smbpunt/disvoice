@@ -24,7 +24,7 @@ impl Banners {
         let kept = Arc::clone(&seen);
         let reading = tokio::spawn(async move {
             loop {
-                let notice = views.borrow_and_update().notice.clone();
+                let notice = views.borrow_and_update().said().map(str::to_owned);
                 if let Some(notice) = notice {
                     let mut seen = kept.lock().unwrap();
                     if seen.last() != Some(&notice) {
@@ -118,7 +118,7 @@ async fn an_order_of_an_admin_is_all_that_is_said() {
         stage.bob_asks(order(stage.alice_id)).await;
         stage.off(1).await;
         assert_eq!(banners.all().await, [banner]);
-        let notice = stage.alice.views.borrow().notice.clone();
+        let notice = stage.alice.views.borrow().said().map(str::to_owned);
         assert_eq!(notice.as_deref(), Some(banner));
         stage.end().await;
     }

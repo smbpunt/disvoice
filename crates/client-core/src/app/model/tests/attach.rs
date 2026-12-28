@@ -72,7 +72,7 @@ pub(super) fn files(harness: &Harness) -> Vec<DraftFileView> {
 }
 
 pub(super) fn notice(harness: &Harness) -> Option<String> {
-    harness.view().notice
+    harness.view().said().map(str::to_owned)
 }
 
 pub(super) fn set_files(harness: &mut Harness, policy: FilePolicy) {

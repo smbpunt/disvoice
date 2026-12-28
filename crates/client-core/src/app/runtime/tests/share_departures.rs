@@ -102,7 +102,10 @@ async fn a_share_ended_by_an_admin_says_only_that() {
     join_salon(&mut alice).await;
     for _ in 0..5 {
         share(&mut alice).await;
-        alice.send(Intent::DismissNotice);
+        let shown = alice.views.borrow().notice.clone();
+        if let Some(notice) = shown {
+            alice.send(notice.dismiss);
+        }
         bob.wait("share seen", |view| !shares(view).is_empty())
             .await;
         bob.send(Intent::Share(ShareIntent::StopOther(alice_id)));
@@ -110,7 +113,7 @@ async fn a_share_ended_by_an_admin_says_only_that() {
         bob.wait("share over", |view| shares(view).is_empty()).await;
         tokio::time::sleep(QUIET).await;
         for client in [&alice, &bob] {
-            let said = client.views.borrow().notice.clone().unwrap_or_default();
+            let said = client.views.borrow().said().unwrap_or_default().to_owned();
             assert!(!said.starts_with("Arrêt du partage impossible"), "{said}");
         }
     }
@@ -125,7 +128,7 @@ async fn only_says(client: &mut Client, banner: &str) {
     notice_is(client, banner).await;
     tokio::time::sleep(QUIET).await;
     let view = client.views.borrow().clone();
-    assert_eq!(view.notice.as_deref(), Some(banner));
+    assert_eq!(view.said(), Some(banner));
     assert!(view.share.sending.is_none());
 }
 
@@ -144,7 +147,7 @@ async fn a_share_lost_with_its_server_is_not_a_failed_stop() {
         .wait("share over", |view| view.share.sending.is_none())
         .await;
     tokio::time::sleep(QUIET).await;
-    let said = alice.views.borrow().notice.clone().unwrap_or_default();
+    let said = alice.views.borrow().said().unwrap_or_default().to_owned();
     assert!(!said.starts_with("Arrêt du partage impossible"), "{said}");
     alice.shutdown().await;
 }

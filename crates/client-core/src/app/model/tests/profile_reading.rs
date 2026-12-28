@@ -16,7 +16,6 @@ use crate::app::focus::{Form, ProfileEntry};
 use crate::app::intent::{Field, Intent, ProfileIntent};
 use crate::app::panels::profile::ProfilePart;
 use crate::app::view::profile::{MyPartsView, PartView, ReadingView};
-use crate::i18n::Lang;
 use crate::servers::RequestError;
 
 fn profile_intent(harness: &mut Harness, intent: ProfileIntent) -> Vec<Command> {
@@ -259,13 +258,8 @@ fn a_refusal_of_a_part_disabled_meanwhile_goes_to_the_banner() {
         harness.message(ALPHA, ServerMessage::Profile(changed));
         let disabled = RequestError::Rejected(ErrorCode::ProfilePartDisabled);
         refuse(&mut harness, part, disabled);
-        let banner = harness
-            .model
-            .notice
-            .as_ref()
-            .map(|notice| notice.text(Lang::Fr).to_owned());
         assert_eq!(
-            banner.as_deref(),
+            harness.view().said(),
             Some("Non enregistré : Cette partie du profil est désactivée sur ce serveur."),
             "{part:?}"
         );

@@ -168,7 +168,6 @@ fn refused(refusal: PlaybackRefusal) -> String {
 
 fn queued(place: u64, added: u64, requested: u64) -> String {
     match (requested, place) {
-        (0 | 1, 0) => "C'est votre tour : la lecture commence".to_owned(),
         (0 | 1, place) => format!("Ajouté à la file, en position {place}"),
         (requested, 0) => format!("{added} ajoutés sur {requested}"),
         (requested, place) => {

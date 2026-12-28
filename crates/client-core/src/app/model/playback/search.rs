@@ -16,7 +16,7 @@ use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot};
 use super::Place;
 use super::commands::channel_of;
-use crate::i18n::{PlaybackText, Translated};
+use crate::i18n::PlaybackText;
 use crate::servers::{RequestError, ServerId};
 
 /// A title searched for.
@@ -116,11 +116,12 @@ impl AppModel {
                 return;
             }
             Err(error) => {
-                self.notice = Some(self.launch_refused(server, error, states));
+                let refused = self.launch_refused(server, error, states);
+                self.tell(refused);
                 return;
             }
         };
-        self.notice = Some(Translated::new(|lang| said.text(lang)));
+        self.say(|_| &said);
     }
 
     /// Launches this result of this search; refused, the list stays and the
@@ -143,7 +144,7 @@ impl AppModel {
         let video_id = chosen.video_id.clone();
         if let Err(refusal) = self.may_pick(chat, media, states) {
             let said = PlaybackText::Refused(refusal);
-            self.notice = Some(Translated::new(|lang| said.text(lang)));
+            self.say(|_| &said);
             return Vec::new();
         }
         let written = search.written.clone();

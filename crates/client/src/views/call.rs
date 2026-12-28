@@ -9,7 +9,7 @@
 //! the avatars ([`super::player`], F530). Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
-    CallView, Intent, ParticipantView, SeatFace, StatusTone, TileView, WebcamsView,
+    CallView, Intent, NoticeView, ParticipantView, SeatFace, StatusTone, TileView, WebcamsView,
 };
 use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
 use gpui::{
@@ -21,17 +21,18 @@ use super::controls::square_button;
 use super::widgets::{
     AvatarSize, Face, avatar, one_line, raised, speaking_halo, speaking_ring, title_text,
 };
-use super::{Ctx, mosaic, participants, playback, player, playing, webcam};
+use super::{Ctx, mosaic, notice, participants, playback, player, playing, webcam};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Call view, in place of the chat: the large avatars, or the watched
-/// videos with the small avatars above (F185).
-pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
+/// videos with the small avatars above (F185). `said`: the information banner,
+/// when it goes here (F559).
+pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
     let watch = call.watch.as_ref();
-    let said = watch.and_then(|watch| watch.place.as_deref());
-    let body = match (said, &call.mosaic) {
+    let place = watch.and_then(|watch| watch.place.as_deref());
+    let body = match (place, &call.mosaic) {
         (Some(said), _) => player::stage(call, said, ctx),
         (None, Some(videos)) => mosaic::render(call, videos, ctx),
         (None, None) if call.webcams.any_picture() => webcam::gallery(call, ctx),
@@ -44,7 +45,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(header(call, ctx))
+        .child(header(call, said, ctx))
         .children(call.banners.iter().map(|view| playback::strip(view, ctx)))
         .children(watch.map(|view| player::strip(view, ctx)))
         .children(lost.map(|view| playback::music_lost(view, ctx)))
@@ -81,19 +82,22 @@ pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
 
 /// Channel name, participant count, the button that opens the chat of the
 /// channel without leaving the call (F184) and "Plus d'options", without action
-/// for now (R3).
-fn header(call: &CallView, ctx: &Ctx) -> Div {
+/// for now (R3). The information banner takes their place, in the same height:
+/// what is under it does not move, nor the player lose its room (F559).
+fn header(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    div()
+    let row = div()
         .flex()
         .items_center()
         .justify_between()
         .gap(t.space.x2l)
         .flex_none()
-        .px(t.space.md)
-        .py(t.space.xl)
-        .child(title(call, t))
-        .child(header_buttons(call, ctx))
+        .h(t.size.call_header)
+        .px(t.space.md);
+    match said {
+        Some(said) => row.child(notice::bar(said, ctx).flex_1().min_w_0()),
+        None => row.child(title(call, t)).child(header_buttons(call, ctx)),
+    }
 }
 
 /// Channel name, truncated if needed, and participant count.

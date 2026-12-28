@@ -15,8 +15,8 @@ use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLab
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::controls::chip;
-use super::widgets::{ButtonKind, LinkGround, button, link, link_on, panel, two_tone};
-use super::{Ctx, call, call_bar, channels, chat, home, servers, side_panel, top_bar};
+use super::widgets::{ButtonKind, button, link, panel, two_tone};
+use super::{Ctx, call, call_bar, channels, chat, home, notice, servers, side_panel, top_bar};
 use crate::theme::Theme;
 
 /// Everything under the top bar, or the whole screen of a server.
@@ -38,6 +38,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
         MainView::Server(server) => server_view(server, view, ctx, cx),
     };
+    let said = view.notice.as_ref();
+    let said = said.filter(|_| !view.notice_over_the_call());
     div()
         .flex()
         .flex_col()
@@ -45,7 +47,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .flex_1()
         .h_full()
         .min_w_0()
-        .children(view.notice.as_ref().map(|notice| notice_bar(notice, ctx)))
+        .children(said.map(|said| notice::bar(said, ctx)))
         .children(
             view.nickname_notes
                 .iter()
@@ -64,7 +66,10 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
 fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let center = match &server.center {
-        CenterView::Call(shown) => call::render(shown, ctx),
+        CenterView::Call(shown) => {
+            let said = view.notice.as_ref();
+            call::render(shown, said.filter(|_| view.notice_over_the_call()), ctx)
+        }
         CenterView::Chat(_) | CenterView::NoChannel => panel(t)
             .flex()
             .flex_1()
@@ -91,30 +96,6 @@ fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div 
                 .children(call_bar::render(view, ctx)),
         )
         .child(side_panel::render(server, ctx))
-}
-
-fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
-    let t = ctx.theme;
-    div()
-        .flex()
-        .flex_none()
-        .justify_between()
-        .items_center()
-        .gap(t.space.md)
-        .px(t.space.x2l)
-        .py(t.space.md)
-        .rounded(t.radius.xl)
-        .bg(t.color.alert)
-        .text_size(t.text.md)
-        .text_color(t.color.on_alert)
-        .child(SharedString::from(notice.to_owned()))
-        .child(link_on(
-            "dismiss-notice",
-            CommonLabel::Close.text(ctx.lang),
-            ctx.intents.on_click(Intent::DismissNotice),
-            LinkGround::Alert,
-            t,
-        ))
 }
 
 /// Neutral line, closed by its link: my nickname changed while I was

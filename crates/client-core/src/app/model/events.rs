@@ -7,7 +7,7 @@ use super::super::command::Command;
 use super::super::states::ServerStates;
 use super::chat::mark_read;
 use super::{AppModel, Slot};
-use crate::i18n::{ChatText, Translated};
+use crate::i18n::ChatText;
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
@@ -230,9 +230,7 @@ impl AppModel {
             && self.composer.editing() == Some(message)
             && self.composer.cancel_edit(&mut self.revisions)
         {
-            self.notice = Some(Translated::new(|lang| {
-                ChatText::EditedMessageDeleted.text(lang)
-            }));
+            self.say(|_| ChatText::EditedMessageDeleted);
         }
     }
 

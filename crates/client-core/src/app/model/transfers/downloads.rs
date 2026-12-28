@@ -13,7 +13,7 @@ use crate::app::model::AppModel;
 use crate::app::states::ServerStates;
 use crate::files::thumbnails::Place;
 use crate::files::transfer::Saved;
-use crate::i18n::{TransferText, TransferWhy, Translated};
+use crate::i18n::{TransferText, TransferWhy};
 use crate::servers::ServerId;
 
 /// A file to download, for the engine.
@@ -127,7 +127,7 @@ impl AppModel {
     /// "Download" on a file of a message of the displayed channel.
     pub(crate) fn download(&mut self, file: FileId, states: &dyn ServerStates) -> Vec<Command> {
         let Some(folder) = self.download_folder() else {
-            self.notice = Some(Translated::new(|lang| TransferText::NoFolder.text(lang)));
+            self.say(|_| TransferText::NoFolder);
             return Vec::new();
         };
         let Some(place) = self.current() else {
@@ -242,6 +242,6 @@ impl AppModel {
     pub(crate) fn download_failed(&mut self, server: ServerId, file: FileId, why: TransferWhy) {
         let name = self.files.downloads.failed(server, file);
         let text = TransferText::DownloadFailed { name, why };
-        self.notice = Some(Translated::new(move |lang| text.text(lang)));
+        self.say(|_| &text);
     }
 }

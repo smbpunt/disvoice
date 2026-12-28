@@ -193,6 +193,7 @@ impl AssetSource for Assets {
             .iter()
             .chain(&crate::site_icons::EMBEDDED)
             .chain(&crate::playback_icons::EMBEDDED)
+            .chain(&crate::notice_icons::EMBEDDED)
             .find(|(embedded, _)| *embedded == path)
             .map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }
@@ -202,6 +203,7 @@ impl AssetSource for Assets {
             .iter()
             .chain(&crate::site_icons::EMBEDDED)
             .chain(&crate::playback_icons::EMBEDDED)
+            .chain(&crate::notice_icons::EMBEDDED)
             .filter(|(embedded, _)| embedded.starts_with(path))
             .map(|(embedded, _)| SharedString::from(*embedded))
             .collect())

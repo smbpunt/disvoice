@@ -14,7 +14,7 @@ use super::launcher::{Capture, Chosen, Opened};
 use super::share::{Outgoing, SentSound, SharedSource, request};
 use super::share_events::start_refusal;
 use super::webcam::Filming;
-use crate::i18n::{ShareLabel, ShareText, Translated};
+use crate::i18n::{Notice, ShareLabel, ShareText, Translated};
 use crate::servers::{RequestError, ServerId};
 
 fn update(shared: &SharedSource) -> ClientMessage {
@@ -24,8 +24,8 @@ fn update(shared: &SharedSource) -> ClientMessage {
     })
 }
 
-fn refused(reason: &Translated) -> Translated {
-    Translated::new(|lang| ShareText::ChangeRefused(reason.text(lang).to_owned()).text(lang))
+fn refused(reason: &Translated) -> Notice {
+    Notice::new(|lang| ShareText::ChangeRefused(reason.text(lang).to_owned()))
 }
 
 impl AppModel {
@@ -108,7 +108,7 @@ impl AppModel {
             return Vec::new();
         }
         let zone = self.zone;
-        self.notice = Some(refused(&Translated::new(|lang| match error {
+        self.tell(refused(&Translated::new(|lang| match error {
             RequestError::Rejected(ErrorCode::NotFound) => ShareLabel::Ended.text(lang).to_owned(),
             other => start_refusal(other, zone, lang),
         })));
@@ -133,7 +133,7 @@ impl AppModel {
         if self.take_change().is_none() {
             return Vec::new();
         }
-        self.notice = Some(refused(reason));
+        self.tell(refused(reason));
         let place = self.share.place;
         let back = place.zip(self.share.outgoing.live());
         let back = back

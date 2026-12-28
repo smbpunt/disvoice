@@ -20,6 +20,7 @@ use crate::settings::Engine;
 
 mod answer;
 mod arguments;
+mod gate;
 mod health;
 mod known;
 pub mod limits;
@@ -29,9 +30,14 @@ mod run;
 mod sound;
 mod stream;
 
+pub(crate) use gate::delay;
+pub use gate::{Gate, RefusalWatch, SystemClock, WallClock};
+
 use arguments::Job;
+use gate::{Heard, Pass};
 use health::{Asked, Tracker};
 use known::{Known, Memory};
+use limits::KernelLimits;
 use process::Launch;
 use reason::Reason;
 use run::Output;
@@ -56,6 +62,10 @@ pub struct RunLimits {
     pub memory: u64,
     /// The same when a JavaScript engine runs, which needs much more.
     pub engine_memory: u64,
+    /// Processes and threads of the account of this program. The kernel counts
+    /// everything this account runs: only for an account that does nothing
+    /// else. `None`: no limit.
+    pub processes: Option<u64>,
 }
 
 impl Default for RunLimits {
@@ -67,6 +77,7 @@ impl Default for RunLimits {
             tries: 3,
             memory: 256 << 20,
             engine_memory: 1 << 30,
+            processes: None,
         }
     }
 }
@@ -82,6 +93,9 @@ pub struct YtDlpSettings {
     pub engine: Option<Engine>,
     /// Bounds.
     pub limits: RunLimits,
+    /// What everything that asks YouTube goes through, trials of a new version
+    /// included.
+    pub gate: Arc<Gate>,
 }
 
 /// Why a `yt-dlp` is not used.
@@ -98,6 +112,16 @@ pub enum InstallError {
 /// Waits for a place. The semaphores are never closed: no error in practice.
 async fn place(places: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, AcquireError> {
     Arc::clone(places).acquire_owned().await
+}
+
+/// What the end of a run says of the address of this machine.
+fn heard(failure: Option<Reason>) -> Heard {
+    match failure {
+        None => Heard::Answer,
+        Some(Reason::AddressRefused) => Heard::Refusal,
+        Some(reason) if reason.is_answer() => Heard::Answer,
+        Some(_) => Heard::Nothing,
+    }
 }
 
 /// Version of `yt-dlp` in use, and how it is doing.
@@ -137,7 +161,7 @@ impl YtDlp {
     /// Another extractor with the same settings but its own bounds, without
     /// `yt-dlp` yet: a version is tried on it without a word to the server,
     /// nor a place taken from the requests. There is still one JavaScript
-    /// engine at a time for both.
+    /// engine at a time for both, and one gate to YouTube.
     pub fn beside(&self, bounds: impl FnOnce(RunLimits) -> RunLimits) -> Self {
         let mut settings = self.settings.clone();
         settings.limits = bounds(settings.limits);
@@ -163,6 +187,24 @@ impl YtDlp {
         self.replace(executable, Tracker::installed_unproved).await
     }
 
+    /// Does YouTube refuse this machine for now? Then nothing is asked.
+    pub(crate) fn is_refused(&self) -> bool {
+        self.settings.gate.refusal().left().is_some()
+    }
+
+    /// Leave to ask YouTube, to be asked for once the run has its place.
+    async fn pass(&self) -> Result<Pass, Reason> {
+        let pass = self.settings.gate.pass().await;
+        pass.map_err(|_closed| Reason::AddressRefused)
+    }
+
+    /// What the server is told of `reason`.
+    fn failure(&self, reason: Reason) -> CompanionFailure {
+        // The wait of a late refusal can be over: ask again at once.
+        let left = self.settings.gate.refusal().left();
+        reason.failure(left.unwrap_or_else(|| delay(1)))
+    }
+
     /// Says to the server whether the last look for a new version succeeded.
     pub fn update_ended(&self, success: bool) {
         self.change(|state| state.tracker.update_ended(success));
@@ -177,9 +219,8 @@ impl YtDlp {
         let launch = self.launch(executable, arguments.map(OsString::from).into(), None);
         let broken = |error: &dyn Display| InstallError::Broken(error.to_string());
         let place = place(&self.places).await.map_err(|error| broken(&error))?;
-        let output = run::run(launch, self.settings.limits.duration, vec![place])
-            .await
-            .map_err(|error| broken(&error))?;
+        let (output, _) = run::run(launch, self.settings.limits.duration, vec![place]).await;
+        let output = output.map_err(|error| broken(&error))?;
         if !output.success {
             // Nothing was received yet: its words are safe to repeat.
             let said = output.stderr.lines().last().unwrap_or("it says nothing");
@@ -206,7 +247,10 @@ impl YtDlp {
             launcher: self.settings.launcher.clone(),
             executable: executable.to_owned(),
             arguments,
-            memory: engine.map_or(limits.memory, |_| limits.engine_memory),
+            limits: KernelLimits {
+                memory: engine.map_or(limits.memory, |_| limits.engine_memory),
+                processes: limits.processes,
+            },
             work: self.settings.work.clone(),
             info: None,
         }
@@ -234,7 +278,7 @@ impl YtDlp {
         }
         let reason = result.as_ref().err().copied();
         self.change(|state| state.tracker.ended(Asked::Answer, reason));
-        result.map_err(Reason::failure)
+        result.map_err(|reason| self.failure(reason))
     }
 
     async fn run_once<T>(
@@ -254,17 +298,26 @@ impl YtDlp {
             permits.push(place(&self.engine_place).await.map_err(internal)?);
         }
         permits.push(place(&self.places).await.map_err(internal)?);
+        let pass = self.pass().await?;
         let name = job.name();
-        let output = run::run(launch, self.settings.limits.duration, permits)
-            .await
-            .map_err(|error| Reason::of_run(&error, job))?;
-        read(&output).inspect_err(|reason| match (reason, job) {
-            // The words of a search come back in its errors.
-            (Reason::Unknown, Job::Describe(_) | Job::List(_)) => {
-                tracing::warn!("{name}: {}", reason::loggable(&output.stderr));
+        let (output, permits) = run::run(launch, self.settings.limits.duration, permits).await;
+        let answer = match output {
+            Ok(mut output) => {
+                output.stderr = reason::without_the_request(&output.stderr, job);
+                read(&output).inspect_err(|reason| match (reason, job) {
+                    // The words of a search come back in its errors.
+                    (Reason::Unknown, Job::Describe(_) | Job::List(_)) => {
+                        tracing::warn!("{name}: {}", reason::loggable(&output.stderr));
+                    }
+                    _ => tracing::info!("{name}: {reason:?}"),
+                })
             }
-            _ => tracing::info!("{name}: {reason:?}"),
-        })
+            Err(error) => Err(Reason::of_run(&error, job)),
+        };
+        pass.heard(heard(answer.as_ref().err().copied())).await;
+        // Only now: what waits for a place must know what was heard.
+        drop(permits);
+        answer
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -312,10 +365,15 @@ impl Extractor for YtDlp {
         video: &VideoId,
         parts: mpsc::Sender<SoundPart>,
     ) -> Result<(), CompanionFailure> {
-        self.download(video, &parts).await.map_err(Reason::failure)
+        let downloaded = self.download(video, &parts).await;
+        downloaded.map_err(|reason| self.failure(reason))
     }
 
     fn health(&self) -> watch::Receiver<CompanionHealth> {
         self.health.subscribe()
+    }
+
+    fn refusal(&self) -> RefusalWatch {
+        self.settings.gate.refusal()
     }
 }

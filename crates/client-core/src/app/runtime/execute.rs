@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use super::Engine;
 use super::bridge::VoiceBridge;
-use crate::i18n::{ErrorText, Lang, SettingsLabel, SettingsText, Translated};
+use crate::i18n::{ErrorText, Lang, Notice, SettingsLabel, SettingsText, Translated};
 use disvoice_protocol::{ChannelId, ClientMessage, HistoryAnchor};
 
 use crate::app::command::{Command, Origin, Purpose};
@@ -235,9 +235,7 @@ impl Engine {
         .await
         .map(|()| Translated::new(|lang| SettingsText::IdentityExported(shown.clone()).text(lang)))
         .map_err(|error| {
-            Translated::new(|lang| {
-                SettingsText::ExportFailed(error.text(lang).to_owned()).text(lang)
-            })
+            Notice::new(|lang| SettingsText::ExportFailed(error.text(lang).to_owned()))
         });
         self.model.identity_finished(outcome);
     }
@@ -278,9 +276,7 @@ impl Engine {
     }
 
     fn import_failed(&mut self, error: Translated) -> Vec<Command> {
-        let text = Translated::new(|lang| {
-            SettingsText::ImportFailed(error.text(lang).to_owned()).text(lang)
-        });
+        let text = Notice::new(|lang| SettingsText::ImportFailed(error.text(lang).to_owned()));
         self.model.identity_finished(Err(text));
         Vec::new()
     }

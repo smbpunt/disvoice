@@ -337,7 +337,7 @@ fn the_key_is_watched_only_in_push_to_talk_and_a_refusal_is_explained() {
     let first = watched(&harness);
     assert_eq!(first.list.push_to_talk, Some(middle.clone()));
     harness.model.input_watched(Err(InputError::Unavailable));
-    let notice = harness.view().notice.expect("bandeau");
+    let notice = harness.view().said().map(str::to_owned).expect("bandeau");
     assert_eq!(notice.matches("indisponible").count(), 1, "{notice}");
     harness.intent(Intent::OpenSettings);
     let hint = settings(&harness).push_to_talk.hint.expect("explication");

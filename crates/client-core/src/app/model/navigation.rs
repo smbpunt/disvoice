@@ -113,11 +113,6 @@ impl AppModel {
         Vec::new()
     }
 
-    pub(super) fn dismiss_notice(&mut self) -> Vec<Command> {
-        self.notice = None;
-        Vec::new()
-    }
-
     /// Click on the call bar's room (F166): the voice's server
     /// is displayed, on the call view of its voice room.
     pub(super) fn open_call(&mut self, states: &dyn ServerStates) -> Vec<Command> {

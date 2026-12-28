@@ -100,7 +100,7 @@ async fn a_failed_save_shows_a_notice() {
         .await
         .map(|view| (*view).clone())
         .expect("engine stopped");
-    let notice = view.notice.as_deref().unwrap_or_default();
+    let notice = view.said().unwrap_or_default();
     assert!(
         notice.starts_with("Rangement des serveurs non enregistré"),
         "{notice}"

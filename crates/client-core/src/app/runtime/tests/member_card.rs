@@ -169,14 +169,15 @@ fn offers(card: &MemberCardView, label: &str) -> bool {
 }
 
 /// Bob reads `banner` and hears "Profile changed by an admin"; Alice's
-/// card satisfies `followed`.
+/// card satisfies `followed`. Bob then closes the banner: an important text
+/// stays before the next one (F559).
 async fn told(
     (alice, bob): (&mut Client, &mut Client),
     banner: &str,
     followed: impl Fn(&MemberCardView) -> bool,
 ) {
-    bob.wait(banner, |view| view.notice.as_deref() == Some(banner))
-        .await;
+    let view = bob.wait(banner, |view| view.said() == Some(banner)).await;
+    bob.send(view.notice.clone().expect("said").dismiss);
     assert_eq!(
         heard_alone(bob).await,
         Some(CueKind::ProfileModerated),

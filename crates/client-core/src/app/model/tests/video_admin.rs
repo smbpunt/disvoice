@@ -275,7 +275,7 @@ fn a_refusal_stays_out_of_the_menu_of_another_server() {
     answered(&mut harness, Err(RequestError::Interrupted));
     assert_eq!(admin_view(&harness).expect("menu").title, "Beta");
     assert_eq!(error(&harness), None);
-    let notice = harness.view().notice.expect("banner");
+    let notice = harness.view().said().map(str::to_owned).expect("banner");
     assert!(notice.starts_with("Limites des vidéos : "), "{notice}");
 }
 

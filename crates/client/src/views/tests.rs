@@ -4,6 +4,7 @@
 mod admin_theme;
 mod bubbles;
 mod launcher;
+mod notices;
 mod outbound;
 mod own_share;
 mod pins;

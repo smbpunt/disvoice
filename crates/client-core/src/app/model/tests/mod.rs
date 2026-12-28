@@ -62,6 +62,7 @@ mod navigation;
 mod nickname;
 mod nickname_views;
 mod notes;
+mod notices;
 mod notifications;
 mod outbox;
 mod own_share;

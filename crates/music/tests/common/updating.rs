@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use disvoice_music::update::Updates;
-use disvoice_music::ytdlp::{RunLimits, YtDlp, YtDlpSettings};
+use disvoice_music::ytdlp::{Gate, RunLimits, YtDlp, YtDlpSettings};
 use disvoice_music::{Extractor, SoundPart};
 use disvoice_protocol::VideoId;
 use disvoice_protocol::companion::{CompanionFault, CompanionHealth, CompanionVersion};
@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use super::PATIENCE;
+use super::clock::Clock;
 use super::releases::{FakeSite, once};
 use super::yt_dlp::{PROGRAM, plays};
 
@@ -57,6 +58,7 @@ impl Program {
             work: work.path().into(),
             engine: None,
             limits: RunLimits::default(),
+            gate: Gate::open(work.path(), Clock::default().shared()),
         };
         Self {
             yt_dlp: Arc::new(YtDlp::new(settings)),

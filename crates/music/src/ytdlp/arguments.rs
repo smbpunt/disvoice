@@ -52,7 +52,7 @@ pub(super) enum Job<'a> {
     List(&'a PlaylistId),
     /// Sound of a video, on the standard output, from the information left in
     /// [`INFO_FILE`] by the program.
-    Sound,
+    Sound(&'a VideoId),
 }
 
 impl Job<'_> {
@@ -62,7 +62,7 @@ impl Job<'_> {
             Job::Describe(_) => "describe",
             Job::Search(_) => "search",
             Job::List(_) => "list",
-            Job::Sound => "sound",
+            Job::Sound(_) => "sound",
         }
     }
 
@@ -83,7 +83,7 @@ impl Job<'_> {
             }
         }
         let target = match self {
-            Job::Sound => {
+            Job::Sound(_) => {
                 arguments.extend([
                     FORMAT.into(),
                     "--output=-".into(),
@@ -174,12 +174,18 @@ mod tests {
     /// no address is given.
     #[test]
     fn a_sound_has_no_target() {
-        let arguments = texts(Job::Sound.arguments(None));
+        let video = VideoId::new("aaaaaaaaaaa").unwrap();
+        let arguments = texts(Job::Sound(&video).arguments(None));
         assert!(arguments.iter().all(|a| a.starts_with("--") && a != "--"));
         for needed in ["--output=-", "--load-info-json=info.json"] {
             assert!(arguments.iter().any(|a| a == needed), "{needed}");
         }
-        for refused in ["https:", "--dump", "--ignore-no-formats-error"] {
+        for refused in [
+            "https:",
+            "aaaaaaaaaaa",
+            "--dump",
+            "--ignore-no-formats-error",
+        ] {
             assert!(!arguments.iter().any(|a| a.contains(refused)), "{refused}");
         }
     }
@@ -189,7 +195,7 @@ mod tests {
         let video = VideoId::new("aaaaaaaaaaa").unwrap();
         let engine: Engine = "deno:/usr/bin/deno".parse().unwrap();
         let describe = |engine| split(Job::Describe(&video).arguments(engine)).0;
-        let sound = texts(Job::Sound.arguments(None));
+        let sound = texts(Job::Sound(&video).arguments(None));
         for options in [describe(None), describe(Some(&engine)), sound] {
             for needed in [
                 "--ignore-config",

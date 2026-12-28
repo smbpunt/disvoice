@@ -10,7 +10,7 @@ use super::super::time::TimeZoneChoice;
 use super::AppModel;
 use super::share::{MAX_RETRIES, Outgoing, ShareEvent, request};
 use super::webcams_seen::Failure;
-use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated, WebcamLabel};
+use crate::i18n::{ConnectionText, Lang, Notice, ShareLabel, ShareText, WebcamLabel};
 use crate::media::{SendState, SourceEnd};
 use crate::servers::{RequestError, ServerId};
 
@@ -88,9 +88,7 @@ impl AppModel {
                     return Vec::new();
                 }
                 self.share.outgoing = Outgoing::Idle;
-                self.notice = Some(Translated::new(|lang| {
-                    ShareText::Refused(start_refusal(error, zone, lang)).text(lang)
-                }));
+                self.say(|lang| ShareText::Refused(start_refusal(error, zone, lang)));
                 vec![Command::Share(ShareCommand::StopSending)]
             }
             ShareRequest::Update => self.change_not_announced(error),
@@ -115,8 +113,7 @@ impl AppModel {
             }
             ShareRequest::Stop | ShareRequest::StopOther => {
                 let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
-                let text = Translated::new(|lang| ShareText::StopFailed(reason(lang)).text(lang));
-                self.notice = Some(text);
+                self.say(|lang| ShareText::StopFailed(reason(lang)));
                 Vec::new()
             }
         }
@@ -145,7 +142,7 @@ impl AppModel {
             self.share.outgoing = Outgoing::Idle;
             commands.push(Command::Share(ShareCommand::StopSending));
             if reason == ShareStopReason::NotAllowed {
-                self.notice = Some(ShareLabel::NoLongerAllowed.translated());
+                self.say(|_| ShareLabel::NoLongerAllowed);
             }
         }
         self.video_changed(server, channel, sharer, states);
@@ -161,9 +158,8 @@ impl AppModel {
         let mut commands = match event {
             ShareEvent::Launcher(event) => self.launcher_event(event),
             ShareEvent::BeginFailed(error) => {
-                let notice = Translated::new(|lang| {
-                    ShareText::Interrupted(error.text(lang).to_owned()).text(lang)
-                });
+                let notice =
+                    Notice::new(|lang| ShareText::Interrupted(error.text(lang).to_owned()));
                 self.sending_stopped(ShareEnd::Requested, states, notice)
             }
             ShareEvent::Changed => self.source_changed(),
@@ -176,7 +172,7 @@ impl AppModel {
                     SourceEnd::Closed => (ShareEnd::SourceClosed, ShareLabel::WindowClosed),
                     SourceEnd::Interrupted => (ShareEnd::Requested, ShareLabel::CaptureEnded),
                 };
-                self.sending_stopped(reason, states, notice.translated())
+                self.sending_stopped(reason, states, Notice::new(|_| notice))
             }
             ShareEvent::ViewFailed(video, error) => {
                 self.view_failed(video, &error);
@@ -209,11 +205,11 @@ impl AppModel {
         &mut self,
         reason: ShareEnd,
         states: &dyn ServerStates,
-        notice: Translated,
+        notice: Notice,
     ) -> Vec<Command> {
         let commands = self.stop_own_share(reason, states);
         if !commands.is_empty() {
-            self.notice = Some(notice);
+            self.tell(notice);
         }
         commands
     }
@@ -237,21 +233,27 @@ impl AppModel {
             self.share.views.send_again();
             return sending.then_some(resume).into_iter().collect();
         }
+        // One text for one cause, that of what counts most.
+        let lost = if sharing {
+            Notice::new(|_| ShareLabel::SendingLinkLost)
+        } else if filming {
+            Notice::new(|_| WebcamLabel::LinkLost)
+        } else {
+            Notice::new(|_| ShareLabel::WatchingLinkLost)
+        };
         let mut commands = Vec::new();
         let watched: Vec<_> = self.share.watched.iter().map(|held| held.video).collect();
         if watched.iter().any(|video| video.kind == VideoKind::Share) {
-            self.notice = Some(ShareLabel::WatchingLinkLost.translated());
+            self.tell(lost.clone());
         }
         // Said in their place, where they can be tried again.
         self.webcams_failed(&watched, &Failure::Link);
         self.share.watched.retain(|_| false);
         if filming {
-            commands.extend(self.webcam_cut(states, WebcamLabel::LinkLost.translated()));
+            commands.extend(self.webcam_cut(states, lost.clone()));
         }
         if sharing {
-            // The one the others were counting on: said rather than the other.
-            let notice = ShareLabel::SendingLinkLost.translated();
-            commands.extend(self.sending_stopped(ShareEnd::Requested, states, notice));
+            commands.extend(self.sending_stopped(ShareEnd::Requested, states, lost));
         }
         commands
     }

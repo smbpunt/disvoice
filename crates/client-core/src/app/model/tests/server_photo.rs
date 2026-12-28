@@ -278,7 +278,7 @@ fn a_refusal_after_the_dialog_closed_goes_to_the_banner() {
         .model
         .request_answered(UN, purpose, refused, &harness.states);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Photo du serveur non enregistrée : Seul un admin change la photo du serveur.")
     );
 }

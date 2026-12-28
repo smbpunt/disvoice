@@ -14,7 +14,9 @@ use super::super::panels::identity::{IdentityPanel, IdentityRequest, Outcome, Re
 use super::super::panels::{Panel, TokenPanel};
 use super::super::states::ServerStates;
 use super::{AppModel, Screen, Slot};
-use crate::i18n::{ConnectionText, ErrorText, Lang, SettingsLabel, SettingsText, Translated};
+use crate::i18n::{
+    ConnectionText, ErrorText, Lang, Notice, SettingsLabel, SettingsText, Translated,
+};
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
@@ -28,11 +30,9 @@ impl AppModel {
     ) {
         self.prefs = prefs;
         self.public_key = public_key;
-        self.notice = prefs_error.map(|error| {
-            Translated::new(|lang| {
-                SettingsText::PrefsReset(ErrorText::AudioPrefs(&error).text(lang)).text(lang)
-            })
-        });
+        if let Some(error) = prefs_error {
+            self.say(|lang| SettingsText::PrefsReset(ErrorText::AudioPrefs(&error).text(lang)));
+        }
     }
 
     pub(super) fn path_chosen(&mut self, path: &Path) -> Vec<Command> {
@@ -74,18 +74,14 @@ impl AppModel {
 
     /// End of an export or an import; tab left in the meantime, a failure
     /// goes to the information banner.
-    pub(crate) fn identity_finished(&mut self, outcome: Result<Translated, Translated>) {
-        let outcome = match outcome {
-            Ok(done) => Outcome::Done(done),
-            Err(error) => Outcome::Failed(Reason::Said(error)),
-        };
-        match identity_page(self.panel.as_mut()) {
-            Some(panel) => panel.finished(outcome),
-            None => {
-                if let Outcome::Failed(Reason::Said(error)) = outcome {
-                    self.notice = Some(error);
-                }
+    pub(crate) fn identity_finished(&mut self, outcome: Result<Translated, Notice>) {
+        match (identity_page(self.panel.as_mut()), outcome) {
+            (Some(panel), Ok(done)) => panel.finished(Outcome::Done(done)),
+            (Some(panel), Err(error)) => {
+                panel.finished(Outcome::Failed(Reason::Said(error.text)));
             }
+            (None, Ok(_)) => {}
+            (None, Err(error)) => self.tell(error),
         }
     }
 
@@ -163,9 +159,7 @@ impl AppModel {
                 panel.sent = false;
             }
             Some(_) | None => {
-                let text =
-                    Translated::new(|lang| SettingsText::TokenFailed(reason(lang)).text(lang));
-                self.notice = Some(text);
+                self.say(|lang| SettingsText::TokenFailed(reason(lang)));
             }
         }
     }

@@ -70,7 +70,7 @@ fn a_refused_send_is_said_and_keeps_the_strip() {
     harness
         .model
         .request_answered(SERVER, Purpose::Gif(why), refused, &harness.states);
-    let notice = harness.view().notice.unwrap_or_default();
+    let notice = harness.view().said().unwrap_or_default().to_owned();
     assert!(notice.starts_with("GIF non envoyé"), "{notice}");
     assert!(chat(&harness).composer.reply.is_some());
     assert!(picker(&harness).gifs.is_some());

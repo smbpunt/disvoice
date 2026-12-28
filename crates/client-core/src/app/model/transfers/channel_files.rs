@@ -7,7 +7,7 @@ use disvoice_protocol::{ChannelId, ClientMessage, FilePolicy, FileRequest};
 use crate::app::command::{Command, Purpose};
 use crate::app::model::AppModel;
 use crate::app::panels::Panel;
-use crate::i18n::{ConnectionText, TransferText, Translated};
+use crate::i18n::{ConnectionText, Notice, TransferText};
 use crate::servers::{RequestError, ServerId};
 
 /// `set_channel_files`.
@@ -23,13 +23,13 @@ impl AppModel {
     /// The server refused the setting: said in the menu.
     pub(crate) fn channel_files_failed(&mut self, error: &RequestError) {
         let (error, zone) = (error.clone(), self.zone);
-        let text = Translated::new(move |lang| {
+        let text = Notice::new(move |lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            TransferText::PolicyFailed(reason).text(lang)
+            TransferText::PolicyFailed(reason)
         });
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) => panel.error = Some(text),
-            Some(_) | None => self.notice = Some(text),
+            Some(Panel::Admin(panel)) => panel.error = Some(text.text),
+            Some(_) | None => self.tell(text),
         }
     }
 }

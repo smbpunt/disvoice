@@ -11,7 +11,7 @@ use disvoice_protocol::{
 use crate::app::command::{Command, Purpose};
 use crate::app::composer::FilesDraft;
 use crate::app::model::AppModel;
-use crate::i18n::{ChatText, ConnectionText, TransferText, Translated};
+use crate::i18n::{ChatText, ConnectionText, TransferText};
 use crate::servers::{RequestError, ServerId};
 
 /// Files of the message being edited, and those removed.
@@ -96,14 +96,14 @@ impl AppModel {
     /// the message without text nor file.
     pub(crate) fn removal_failed(&mut self, last: bool, error: &RequestError) {
         if last && *error == RequestError::Rejected(ErrorCode::InvalidState) {
-            self.notice = Some(Translated::new(|lang| TransferText::LastFile.text(lang)));
+            self.say(|_| TransferText::LastFile);
             return;
         }
         let (error, zone) = (error.clone(), self.zone);
-        self.notice = Some(Translated::new(move |lang| {
+        self.say(move |lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            ChatText::EditFailed(reason).text(lang)
-        }));
+            ChatText::EditFailed(reason)
+        });
     }
 }
 

@@ -11,7 +11,7 @@ use common::{soon, until};
 use disvoice_music::ytdlp::{InstallError, RunLimits, YtDlp};
 use disvoice_music::{Engine, Extractor};
 use disvoice_protocol::companion::{CompanionFailure, CompanionFault, CompanionHealth};
-use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, RetryDelay, VideoId};
+use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, VideoId};
 use futures_util::future::join_all;
 use serde_json::json;
 
@@ -79,16 +79,27 @@ async fn hostile_searches_reach_yt_dlp_as_one_argument() {
 }
 
 /// F547: nothing of the environment of the program, a folder of its own,
-/// and its limits.
+/// and its limits, the number of processes included.
 #[tokio::test]
 async fn yt_dlp_runs_alone_and_limited() {
+    // The shells do not agree on the name of this limit.
+    let processes = if cfg!(target_os = "linux") {
+        "/bin/grep 'Max processes' /proc/self/limits"
+    } else {
+        "ulimit -u"
+    };
     let fake = FakeYtDlp::new(&format!(
         "/usr/bin/env >\"$here/environment\"\npwd >\"$here/folder\"\n\
          /bin/ls -A >\"$here/files\"\nulimit -d >\"$here/memory\"\n\
-         ulimit -c >\"$here/core\"\n{}",
+         ulimit -c >\"$here/core\"\n{processes} >\"$here/processes\"\n{}",
         describes(VIDEO, "A song")
     ));
-    let extractor = fake.extractor().await;
+    // Far above what this account already runs, below what it may.
+    let limits = RunLimits {
+        processes: Some(2_000),
+        ..RunLimits::default()
+    };
+    let extractor = fake.extractor_with(limits, None).await;
     let found = extractor.describe(&video()).await.unwrap();
     assert_eq!(found.title.as_str(), "A song");
     assert_eq!(found.duration_ms.get(), 212_000);
@@ -114,6 +125,10 @@ async fn yt_dlp_runs_alone_and_limited() {
         assert_eq!(fake.noted("memory").trim(), "262144");
     }
     assert_eq!(fake.noted("core").trim(), "0");
+    let processes = fake.noted("processes");
+    let both = processes.split_whitespace().filter(|word| *word == "2000");
+    let expected = if cfg!(target_os = "linux") { 2 } else { 1 };
+    assert_eq!(both.count(), expected, "{processes}");
 }
 
 #[tokio::test]
@@ -254,30 +269,28 @@ async fn a_playlist_is_read_in_one_run() {
     assert_eq!(runs[0].last().unwrap(), target);
 }
 
-/// F520, F546: a private video is an answer, a refusal of the address is a
-/// fault that the admin sees.
+/// F520, F546: a private video is an answer, a refusal of the address is
+/// said with the time to wait.
 #[tokio::test]
-async fn failures_have_their_reason_and_their_fault() {
-    for (error, failure, seen) in [
-        (
-            "[youtube] a: Private video",
-            CompanionFailure::NotFound,
-            None,
-        ),
-        (
-            "[youtube] a: Sign in to confirm you are not a bot",
-            CompanionFailure::YoutubeUnavailable,
-            Some(CompanionFault::YoutubeRefuses {
-                retry_in_ms: RetryDelay::new(600_000).unwrap(),
-            }),
-        ),
-    ] {
-        let fake = FakeYtDlp::new(&fails(error));
-        let extractor = fake.extractor().await;
-        assert_eq!(fault(&extractor), None);
-        assert_eq!(extractor.describe(&video()).await, Err(failure));
-        assert_eq!(fault(&extractor), seen, "{error}");
-    }
+async fn failures_have_their_reason() {
+    let private = FakeYtDlp::new(&fails("[youtube] a: Private video"));
+    let extractor = private.extractor().await;
+    let answer = extractor.describe(&video()).await;
+    assert_eq!(answer, Err(CompanionFailure::NotFound));
+    assert_eq!(fault(&extractor), None);
+    assert_eq!(extractor.refusal().left(), None);
+
+    let bot = "[youtube] a: Sign in to confirm you are not a bot";
+    let refused = FakeYtDlp::new(&fails(bot));
+    let extractor = refused.extractor().await;
+    let answer = extractor.describe(&video()).await;
+    let Err(CompanionFailure::AddressRefused { retry_in_ms }) = answer else {
+        panic!("refused expected: {answer:?}");
+    };
+    assert!((590_000..=600_000).contains(&retry_in_ms.get()));
+    assert!(extractor.refusal().left() <= Some(retry_in_ms));
+    // Nothing is held against `yt-dlp`.
+    assert_eq!(fault(&extractor), None);
 }
 
 /// The engine of the admin is a last resort, for what it can change.
@@ -347,13 +360,7 @@ async fn a_failing_engine_keeps_the_best_reason() {
 #[tokio::test]
 async fn a_yt_dlp_that_does_not_run_is_not_used() {
     let fake = FakeYtDlp::new(&describes(VIDEO, "A song"));
-    let settings = disvoice_music::ytdlp::YtDlpSettings {
-        launcher: common::yt_dlp::PROGRAM.into(),
-        work: fake.work(),
-        engine: None,
-        limits: RunLimits::default(),
-    };
-    let extractor = YtDlp::new(settings);
+    let extractor = fake.nothing_installed(RunLimits::default(), None);
     assert_eq!(fault(&extractor), Some(CompanionFault::ExtractorMissing));
     let answer = extractor.describe(&video()).await;
     assert_eq!(answer, Err(CompanionFailure::Internal));

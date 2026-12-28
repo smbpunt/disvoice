@@ -148,9 +148,7 @@ impl AppModel {
     /// My refusal not saved, the tab closed: said in the banner.
     fn policy_failed(&mut self, error: &RequestError) {
         let why = refusal(error, self.zone);
-        self.notice = Some(Translated::new(move |lang| {
-            ProfileText::NotSaved(why.text(lang).to_owned()).text(lang)
-        }));
+        self.say(move |lang| ProfileText::NotSaved(why.text(lang).to_owned()));
     }
 
     /// Asks the list of my blocked members, if the "Profile" tab shows

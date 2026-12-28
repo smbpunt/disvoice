@@ -15,7 +15,7 @@ use super::{AppModel, Pane};
 use crate::audio::{
     AdminMute, AudioSettings, CueKind, Duck, HeardShares, MuteState, PriorityRight, UnheardSettings,
 };
-use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
+use crate::i18n::{ConnectionText, ErrorText, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
@@ -166,10 +166,10 @@ impl AppModel {
         let mut commands = match status {
             VoiceStatus::Refused(_, code) => {
                 let zone = self.zone;
-                self.notice = Some(Translated::new(|lang| {
+                self.say(|lang| {
                     let reason = ConnectionText::Refusal(code.clone(), zone).text(lang);
-                    VoiceText::Refused(reason).text(lang)
-                }));
+                    VoiceText::Refused(reason)
+                });
                 Vec::new()
             }
             VoiceStatus::Connected(_) if self.speaking == SpeakingState::Speaking => {
@@ -259,10 +259,10 @@ impl AppModel {
     ) -> Vec<Command> {
         self.voice_links.remove(&server);
         let zone = self.zone;
-        self.notice = Some(Translated::new(|lang| {
+        self.say(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            VoiceText::JoinFailed(reason).text(lang)
-        }));
+            VoiceText::JoinFailed(reason)
+        });
         self.follow_voice(states)
     }
 
@@ -276,9 +276,7 @@ impl AppModel {
 
     /// Audio chain failure (device absent, access denied...).
     pub(crate) fn audio_failed(&mut self, error: &crate::audio::AudioError) {
-        self.notice = Some(Translated::new(|lang| {
-            VoiceText::AudioFailed(ErrorText::Audio(error).text(lang)).text(lang)
-        }));
+        self.say(|lang| VoiceText::AudioFailed(ErrorText::Audio(error).text(lang)));
     }
 }
 

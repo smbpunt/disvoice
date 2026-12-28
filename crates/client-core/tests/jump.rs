@@ -195,7 +195,7 @@ async fn refused_jump(
     .await;
     app.send(Intent::JumpToMessage(accueil, doomed));
     wait(views, "jump refused", |view| {
-        view.notice.as_deref() == Some("Ce message n'est plus disponible.")
+        view.said() == Some("Ce message n'est plus disponible.")
     })
     .await
 }

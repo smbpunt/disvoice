@@ -76,10 +76,10 @@ impl AppModel {
             return Vec::new();
         }
         let Ok(nickname) = Nickname::new(typed.trim()) else {
-            self.notice = Some(Translated::new(|lang| {
+            self.say(|lang| {
                 let reason = ServersLabel::NicknameInvalid.text(lang).to_owned();
-                ProfileText::NicknameFailed(reason).text(lang)
-            }));
+                ProfileText::NicknameFailed(reason)
+            });
             return Vec::new();
         };
         vec![Command::Request {
@@ -95,16 +95,13 @@ impl AppModel {
     /// `set_nickname` refused: said in the banner (F278).
     pub(super) fn nickname_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
-        let error = error.clone();
-        self.notice = Some(Translated::new(move |lang| match &error {
-            RequestError::Rejected(ErrorCode::NicknameTaken) => {
-                ProfileText::NicknameTaken.text(lang)
-            }
+        self.say(|lang| match error {
+            RequestError::Rejected(ErrorCode::NicknameTaken) => ProfileText::NicknameTaken,
             other => {
                 let reason = ConnectionText::Request(other.clone(), zone).text(lang);
-                ProfileText::NicknameFailed(reason).text(lang)
+                ProfileText::NicknameFailed(reason)
             }
-        }))
+        });
     }
 
     /// Server event, after the rest of the model (the state already

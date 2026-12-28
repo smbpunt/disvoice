@@ -13,7 +13,7 @@ use crate::app::model::AppModel;
 use crate::app::model::transfers::sending::request_why;
 use crate::app::panels::Panel;
 use crate::app::states::ServerStates;
-use crate::i18n::{GifText, Translated};
+use crate::i18n::{GifText, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
@@ -128,11 +128,11 @@ impl AppModel {
             GifRequest::SetLibrary => GifText::SetFailed(why),
             GifRequest::Import { .. } => return Vec::new(),
         };
-        let text = Translated::new(move |lang| text.text(lang));
+        let text = Notice::new(|_| &text);
         match request {
-            GifRequest::Send { .. } => self.notice = Some(text),
+            GifRequest::Send { .. } => self.tell(text),
             GifRequest::Rename | GifRequest::Remove | GifRequest::SetLibrary => {
-                self.files.gifs.error = Some(text);
+                self.files.gifs.error = Some(text.text);
             }
             GifRequest::Import { .. } => {}
         }

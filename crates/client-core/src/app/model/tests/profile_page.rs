@@ -13,7 +13,6 @@ use crate::app::intent::{Field, Intent, ProfileIntent, SettingsTab};
 use crate::app::panels::profile::ProfilePart;
 use crate::app::view::profile::{MyPartsView, MyProfileView, PartView, ProfileView};
 use crate::app::view::{ModalView, SettingsView};
-use crate::i18n::Lang;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
@@ -322,13 +321,8 @@ fn refusals_are_said_in_the_tab() {
     harness
         .model
         .request_answered(ALPHA, purpose, Err(quota), &harness.states);
-    let banner = harness
-        .model
-        .notice
-        .as_ref()
-        .map(|notice| notice.text(Lang::Fr).to_owned());
     assert_eq!(
-        banner.as_deref(),
+        harness.view().said(),
         Some("Non enregistré : Vous avez atteint votre quota de fichiers sur ce serveur.")
     );
 }

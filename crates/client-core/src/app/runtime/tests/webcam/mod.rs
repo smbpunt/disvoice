@@ -90,7 +90,7 @@ async fn the_launcher_and_the_channel_use_the_same_camera() {
         .alice
         .wait("refusal said", |view| {
             view.webcam.sending == WebcamSendingView::On
-                && view.notice.as_deref().is_some_and(|notice| {
+                && view.said().is_some_and(|notice| {
                     notice.starts_with("Changement impossible, votre webcam continue")
                 })
         })
