@@ -9,8 +9,8 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ErrorCode, MAX_PLAYBACK_QUEUE, Nickname, PlaybackAction, PlaybackEntryId, PlaybackMedia,
-    PlaybackNote, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace,
+    ErrorCode, MAX_PLAYBACK_QUEUE, MessageId, Nickname, PlaybackAction, PlaybackEntryId,
+    PlaybackMedia, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace,
     UserId,
 };
 
@@ -19,7 +19,7 @@ mod told;
 
 use super::changes::Changes;
 use super::entry::{Current, Entry, Hold};
-use super::notes::NoteOrigin;
+use super::notes::NoteOrder;
 use super::reports;
 use super::waiting::Waiting;
 
@@ -64,7 +64,7 @@ pub(super) struct Queue {
     /// Since when nobody is in the channel (F525).
     empty_since: Option<Duration>,
     /// Note of an entry just given up (F536, F549), until it is taken.
-    given_up: Option<(NoteOrigin, PlaybackNote)>,
+    given_up: Option<NoteOrder>,
 }
 
 impl Queue {
@@ -246,21 +246,26 @@ impl Queue {
             Some(_) => Outcome::Over,
             None => {
                 if self.sound_awaited() {
-                    self.given_up = self.current.take_note(PlaybackOutcome::Failed);
+                    self.given_up = self.current.refusal_note(PlaybackOutcome::Failed);
                 }
                 self.next(at)
             }
         }
     }
 
-    /// The note that an entry leaves, once: as soon as it plays (F539), or
-    /// when it is given up (F536, F549). The one that follows an entry given up has
-    /// no viewer yet: it does not play in the same change.
-    pub(super) fn take_note(&mut self) -> Option<(NoteOrigin, PlaybackNote)> {
-        self.given_up.take().or_else(|| {
-            let plays = self.current.clock.state() == PlaybackState::Playing;
-            plays.then(|| self.current.take_note(PlaybackOutcome::Launched))?
-        })
+    /// What there is to write in the chat since the last call, in order: of an
+    /// entry just given up, then of the one whose turn came (F539).
+    pub(super) fn take_notes(&mut self) -> impl Iterator<Item = NoteOrder> {
+        let given_up = self.given_up.take();
+        given_up.into_iter().chain(self.current.turn_note())
+    }
+
+    /// The note of what was launched with the entry `launch` is this message
+    /// (F563): their entries carry it from now on. `true`: so does the current
+    /// one, which is to be told.
+    pub(super) fn noted(&mut self, launch: PlaybackEntryId, message: MessageId) -> bool {
+        self.waiting.noted(launch, message);
+        self.current.entry.noted(launch, message)
     }
 
     /// `user` has a new nickname: their entries carry it from now on.

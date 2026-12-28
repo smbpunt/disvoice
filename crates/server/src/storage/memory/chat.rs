@@ -1,19 +1,20 @@
-//! Messages, mentions, mention spans and unread counts in memory.
+//! Messages, mentions and mention spans in memory.
+
+mod notes;
+mod read_state;
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MentionSet, MentionSpan, MentionSpans, MessageBody, MessageContent,
     MessageId, Nickname, PinState, PlaybackNote, QuotedContent, Reply, TextContent, Timestamp,
-    UnreadCount, UserId,
+    UserId,
 };
 use disvoice_text::Query;
 
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, ChatPlace, ConversationActivity, MentionDirectory, MentionProfile, MessageDraft,
-    MessageReader, MessageWriter, Notice, ReadStateStore, Resolution, SearchReader, SpanPlace,
-    is_unread, notice, searchable_text,
+    MessageReader, MessageWriter, Resolution, SearchReader, SpanPlace, searchable_text,
 };
-use crate::playback::notes::{NoteDraft, NoteWriter};
 use crate::rights::direct::Seat;
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
@@ -236,12 +237,6 @@ impl MemoryStore {
     }
 }
 
-impl NoteWriter for MemoryStore {
-    fn insert_note(&mut self, draft: &NoteDraft) -> Result<MessageId, StoreError> {
-        self.push_message(&draft.message(), Some(draft.note.clone()))
-    }
-}
-
 impl MessageWriter for MemoryStore {
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
         self.push_message(draft, None)
@@ -313,69 +308,5 @@ impl MentionDirectory for MemoryStore {
                 viewer: Viewer::new(self.role_by_key(&user.public_key), user.history_floor),
             })
             .collect())
-    }
-}
-
-impl ReadStateStore for MemoryStore {
-    fn last_read(&self, user: UserId, channel: ChannelId) -> Result<Option<MessageId>, StoreError> {
-        Ok(self.read_states.get(&(user, channel)).copied())
-    }
-
-    fn set_last_read(
-        &mut self,
-        user: UserId,
-        channel: ChannelId,
-        message: MessageId,
-    ) -> Result<(), StoreError> {
-        self.read_states.insert((user, channel), message);
-        Ok(())
-    }
-
-    fn unread_counts(
-        &self,
-        user: UserId,
-        floor: HistoryFloor,
-    ) -> Result<Vec<UnreadCount>, StoreError> {
-        let mut counts: Vec<UnreadCount> = Vec::new();
-        for message in &self.messages {
-            let last_read = self.read_states.get(&(user, message.channel_id)).copied();
-            let note = message.note.as_ref();
-            if !is_unread(message.id, note, message.author_id, user, last_read, floor) {
-                continue;
-            }
-            // A single counter per message (F152, F215).
-            let quoted_author = message
-                .reply_to
-                .and_then(|id| self.stored(id))
-                .filter(|quoted| quoted.channel_id == message.channel_id)
-                .map(|quoted| quoted.author_id);
-            let kind = notice(&message.mentions, user, quoted_author);
-            let (mention, everyone, reply) = match kind {
-                Notice::Mention => (1, 0, 0),
-                Notice::Everyone => (0, 1, 0),
-                Notice::Reply => (0, 0, 1),
-                Notice::Nothing => (0, 0, 0),
-            };
-            match counts
-                .iter_mut()
-                .find(|c| c.channel_id == message.channel_id)
-            {
-                Some(count) => {
-                    count.count += 1;
-                    count.mentions += mention;
-                    count.everyone_mentions += everyone;
-                    count.replies += reply;
-                }
-                None => counts.push(UnreadCount {
-                    channel_id: message.channel_id,
-                    count: 1,
-                    mentions: mention,
-                    everyone_mentions: everyone,
-                    replies: reply,
-                }),
-            }
-        }
-        counts.sort_by_key(|count| count.channel_id);
-        Ok(counts)
     }
 }

@@ -12,10 +12,10 @@ mod raw_common;
 mod youtube_common;
 
 use disvoice_protocol::{
-    ErrorCode, MessageContent, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
-    PlaybackState, ServerMessage,
+    ErrorCode, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackOutcome, PlaybackState,
+    ServerMessage,
 };
-use note_common::is_note;
+use note_common::{Wrote, is_note, next_wrote};
 use play_common::{Bench, at, control, join, leave, plays, unwatch, watch};
 
 const WAITING: PlaybackState = PlaybackState::Waiting;
@@ -190,42 +190,45 @@ async fn a_lost_connection_stops_the_video_of_who_watched_alone() {
     bench.server.shutdown().await;
 }
 
-/// F539: the note of an entry leaves when it really plays, once, to the text
-/// channel where it was asked for; one that never played leaves none.
+/// F539: a video leaves its note as soon as it is its turn, watched or not,
+/// once, in the text channel where it was asked for.
 #[tokio::test]
-async fn the_note_leaves_when_the_entry_really_plays() {
+async fn a_video_leaves_its_note_when_its_turn_comes() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
+    let mut reader = bench.member("bob").await;
     let mut alice = bench.seated("alice", salon).await;
-    bench.launch(&mut alice, "jamais vue").await.unwrap();
-    bench.launch(&mut alice, "vue").await.unwrap();
-    let first = bench.state(salon).await.id();
-    watch(&mut alice, first).await.unwrap();
-    control(&mut alice, first, PlaybackAction::Skip)
-        .await
-        .unwrap();
-    let entry = bench.state(salon).await.id();
-    watch(&mut alice, entry).await.unwrap();
-    plays(&mut alice, entry, 600, 0).await.unwrap();
-    let note = note_common::next_note(&mut alice).await;
-    let MessageContent::Playback(content) = note.content else {
-        unreachable!()
-    };
-    assert_eq!(
-        note_common::left(&content),
-        ("vue", PlaybackOutcome::Launched)
-    );
+    for title in ["jamais vue", "vue"] {
+        bench.launch(&mut alice, title).await.unwrap();
+    }
+    let launched = |title: &str| Wrote::Left(title.to_owned(), PlaybackOutcome::Launched);
+    let (wrote, note) = next_wrote(&mut reader).await;
+    assert_eq!(wrote, launched("jamais vue"));
     assert_eq!(note.author_id, alice.user_id);
     assert_eq!(note.channel_id, bench.channel("général"));
+    assert_eq!(bench.noted(salon).await, note.id);
+    let told = bench.told(&mut reader).await;
+    assert!(!told.iter().any(is_note), "not its turn yet: {told:?}");
 
-    // Watched again, paused, gone on: still the same one.
-    unwatch(&mut alice, entry).await.unwrap();
-    watch(&mut alice, entry).await.unwrap();
-    plays(&mut alice, entry, 601, 0).await.unwrap();
+    let first = bench.state(salon).await.id();
+    let skipped = control(&mut alice, first, PlaybackAction::Skip).await;
+    assert_eq!(skipped, Ok(()));
+    let (wrote, note) = next_wrote(&mut reader).await;
+    assert_eq!(wrote, launched("vue"));
+    assert_eq!(bench.noted(salon).await, note.id);
+
+    // Watched, left, watched again: still the same one.
+    let entry = bench.state(salon).await.id();
+    for length in [600, 601] {
+        watch(&mut alice, entry).await.unwrap();
+        plays(&mut alice, entry, length, 0).await.unwrap();
+        unwatch(&mut alice, entry).await.unwrap();
+    }
     let skipped = control(&mut alice, entry, PlaybackAction::Skip).await;
     assert_eq!(skipped, Ok(()));
     assert_eq!(watch(&mut alice, entry).await, Ok::<(), ErrorCode>(()));
-    let told = bench.told(&mut alice).await;
-    assert!(!told.iter().any(is_note), "{told:?}");
+    // The notes are written in order: nothing came between these two.
+    bench.launch(&mut alice, "repère").await.unwrap();
+    assert_eq!(next_wrote(&mut reader).await.0, launched("repère"));
     bench.server.shutdown().await;
 }

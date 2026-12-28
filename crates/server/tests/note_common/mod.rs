@@ -29,7 +29,7 @@ pub fn video_id() -> VideoId {
     VideoId::new("dQw4w9WgXcQ").unwrap()
 }
 
-/// A video that played.
+/// A video whose turn came.
 pub fn note(title: &str) -> PlaybackNote {
     PlaybackNote::Entry(EntryNote {
         media: PlaybackMedia::Video,
@@ -145,6 +145,35 @@ pub fn left(note: &PlaybackNote) -> (&str, PlaybackOutcome) {
         PlaybackNote::Entry(entry) => (entry.title.as_str(), entry.outcome),
         PlaybackNote::Playlist(_) => panic!("note of an entry expected: {note:?}"),
     }
+}
+
+/// What is written in the chat of an entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wrote {
+    /// A new message: its title, and what became of it.
+    Left(String, PlaybackOutcome),
+    /// The same, in a message already there.
+    Corrected(String, PlaybackOutcome),
+}
+
+/// Next note, or correction of one, received by `session`; its message.
+pub async fn next_wrote(session: &mut Session) -> (Wrote, ChatMessage) {
+    let written = |message: &ServerMessage| match message {
+        ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } => {
+            matches!(message.content, MessageContent::Playback(_))
+        }
+        _ => false,
+    };
+    let (message, wrote): (_, fn(_, _) -> _) = match session.wait_for(written).await {
+        ServerMessage::MessageCreated { message } => (message, Wrote::Left),
+        ServerMessage::MessageEdited { message } => (message, Wrote::Corrected),
+        other => unreachable!("{other:?}"),
+    };
+    let MessageContent::Playback(note) = &message.content else {
+        unreachable!()
+    };
+    let (title, outcome) = left(note);
+    (wrote(title.to_owned(), outcome), message)
 }
 
 /// Is it the creation of a note?

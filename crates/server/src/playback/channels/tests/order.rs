@@ -146,9 +146,9 @@ fn a_long_queue_is_changed_in_a_few_messages() {
         playbacks.seated(who(id), channel(1), s(0));
     }
     let hundred = |requester| vec![new_entry(requester, 1); 100];
-    playbacks.add_all(hundred(ALICE), s(0)).unwrap();
+    playbacks.add_playlist(hundred(ALICE), s(0)).unwrap();
     let _ = playbacks.take_untold();
-    let added = playbacks.add_all(hundred(BOB), s(0)).unwrap();
+    let added = playbacks.add_playlist(hundred(BOB), s(0)).unwrap();
     assert_eq!((added.position.get(), added.count.get()), (100, 100));
     assert_eq!(told(&mut playbacks).len(), 2);
 

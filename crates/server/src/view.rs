@@ -52,6 +52,8 @@ pub(crate) async fn snapshot_for(
     let direct_peers = crate::direct::peers_for(context, user).await?;
     // Read last: the clocks they carry run from this instant.
     let playbacks = context.playback.playing().await.map_err(internal)?;
+    let mut seats = voice.states.iter();
+    let seat = seats.find(|state| state.user_id == user);
     let view = ServerView {
         settings,
         program: context.music.presence(),
@@ -59,6 +61,7 @@ pub(crate) async fn snapshot_for(
         photo,
         theme,
         users,
+        seat: seat.map(|state| state.channel_id),
         voice_states: voice.states,
         shares: voice.shares,
         webcams: voice.webcams,

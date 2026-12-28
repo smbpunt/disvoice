@@ -139,7 +139,7 @@ impl Rig {
                     deck: deck(media),
                     ..new_entry(who, 1)
                 };
-                let _ = self.playbacks.add_all(vec![entry; count], s(self.now));
+                let _ = self.playbacks.add_playlist(vec![entry; count], s(self.now));
             }
             6..=21 => self.ask(admin(ADMIN), move_before(one, two)),
             22 => self.ask(admin(ADMIN), move_before(one, None)),
@@ -227,9 +227,9 @@ fn an_arrival_in_the_middle_of_an_addition_misses_nothing() {
         let playlist = vec![new_entry(ALICE, 1); 99];
         if arrives_first {
             playbacks.seated(who(CAROL), channel(1), s(1));
-            playbacks.add_all(playlist, s(1)).unwrap();
+            playbacks.add_playlist(playlist, s(1)).unwrap();
         } else {
-            playbacks.add_all(playlist, s(1)).unwrap();
+            playbacks.add_playlist(playlist, s(1)).unwrap();
             playbacks.seated(who(CAROL), channel(1), s(1));
         }
         // Told together.
@@ -276,7 +276,7 @@ fn the_longest_queue_fits_in_the_frames() {
         }
     };
     for requester in [ALICE, BOB] {
-        let added = playbacks.add_all(vec![entry(requester); 200], s(0));
+        let added = playbacks.add_playlist(vec![entry(requester); 200], s(0));
         assert_eq!(added.unwrap().count.get(), 100);
         tell(&mut playbacks);
     }

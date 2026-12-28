@@ -5,15 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, PlaybackEvent, PlaybackNote, PlaybackQueueChange, ServerMessage,
-    UserId,
+    ChannelId, ChannelPlayback, PlaybackEvent, PlaybackQueueChange, ServerMessage, UserId,
 };
 
 use super::Playbacks;
 use crate::playback::changes::Changes;
 use crate::playback::handle::Deck;
 use crate::playback::model::{Outcome, Queue};
-use crate::playback::notes::NoteOrigin;
+use crate::playback::notes::NoteOrder;
 
 /// Changes not told yet. What plays is told as it is when it leaves; what
 /// waits, by its differences, none left out.
@@ -29,8 +28,8 @@ pub(in crate::playback) struct Untold {
     /// People to tell what plays there, or that nothing does any more, in the
     /// channels they see.
     pub(in crate::playback) all: Vec<(UserId, BTreeSet<Deck>)>,
-    /// Entries that just began to play for good (F539).
-    pub(in crate::playback) notes: Vec<(NoteOrigin, PlaybackNote)>,
+    /// What there is to write in the chat, in this order (F539, F563).
+    pub(in crate::playback) notes: Vec<(Deck, NoteOrder)>,
 }
 
 impl Untold {

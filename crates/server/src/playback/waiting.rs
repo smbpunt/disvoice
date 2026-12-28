@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 
-use disvoice_protocol::{Nickname, PlaybackEntryId, PlaybackQueue, UserId};
+use disvoice_protocol::{MessageId, Nickname, PlaybackEntryId, PlaybackQueue, UserId};
 
 use super::changes::Changes;
 use super::entry::Entry;
@@ -91,6 +91,14 @@ impl Waiting {
     pub(super) fn rename(&mut self, user: UserId, nickname: &Nickname) {
         for entry in &mut self.entries {
             entry.rename(user, nickname);
+        }
+    }
+
+    /// The note of what was launched with `launch` is this message. Nothing to
+    /// tell: only the entry that plays carries it.
+    pub(super) fn noted(&mut self, launch: PlaybackEntryId, message: MessageId) {
+        for entry in &mut self.entries {
+            entry.noted(launch, message);
         }
     }
 

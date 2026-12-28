@@ -4,9 +4,9 @@
 use std::collections::HashSet;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, ErrorCode, Nickname, PlaybackAction, PlaybackCount,
+    ChannelId, ChannelPlayback, ErrorCode, MessageId, Nickname, PlaybackAction, PlaybackCount,
     PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition,
-    PlaybackRequester, PreviewTitle, QueuePlace, Role, UserId, VideoId,
+    PlaybackRequester, PlaylistId, PreviewTitle, QueuePlace, Role, UserId, VideoId,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -106,6 +106,24 @@ impl NewEntry {
     }
 }
 
+/// Playlist whose entries are launched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Playlist {
+    pub(super) id: PlaylistId,
+    /// Its name, already cleaned; `None`: not known.
+    pub(super) title: Option<PreviewTitle>,
+}
+
+/// Entries to add together, of the same requester and to the same queue.
+#[derive(Debug, Clone)]
+pub(super) struct Addition {
+    /// At least one, in order; a single one without a playlist.
+    pub(super) entries: Vec<NewEntry>,
+    /// The playlist they come from: it leaves a note, and they leave none
+    /// (F563).
+    pub(super) playlist: Option<Playlist>,
+}
+
 /// Entry that plays or waits, and what its right depends on (F541).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Launched {
@@ -137,8 +155,13 @@ pub(super) enum Command {
         reply: Reply,
     },
     Add {
-        entries: Vec<NewEntry>,
+        addition: Addition,
         reply: AddReply,
+    },
+    /// The note of what was launched with this entry is written.
+    Noted {
+        launch: PlaybackEntryId,
+        message: MessageId,
     },
     Launched {
         reply: oneshot::Sender<Vec<Launched>>,
@@ -227,9 +250,19 @@ impl PlaybackHandle {
     /// Adds the first of these entries, as many as the queue takes.
     pub(super) async fn add(
         &self,
-        entries: Vec<NewEntry>,
+        addition: Addition,
     ) -> Result<Result<Added, AddRefusal>, PlaybackClosed> {
-        self.ask(|reply| Command::Add { entries, reply }).await
+        self.ask(|reply| Command::Add { addition, reply }).await
+    }
+
+    /// The note of what was launched with the entry `launch` is this message:
+    /// those who see the channel learn it with what plays (F539).
+    pub(super) fn noted(
+        &self,
+        launch: PlaybackEntryId,
+        message: MessageId,
+    ) -> Result<(), PlaybackClosed> {
+        self.send(Command::Noted { launch, message })
     }
 
     /// Every entry that plays or waits.

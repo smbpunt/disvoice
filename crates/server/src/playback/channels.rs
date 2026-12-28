@@ -1,28 +1,25 @@
 //! What every voice channel plays, and who is seated where, pure logic: each
 //! request is checked (`orders`, by `rights::playback`), then acts on one queue
-//! (`model`). The music and the videos of a channel are apart (F521): only the
-//! seats are common. What there is to tell is gathered in [`Untold`], that the
-//! task sends.
+//! (`model`); what is launched enters by `additions`. The music and the videos
+//! of a channel are apart (F521): only the seats are common. What there is to
+//! tell is gathered in [`Untold`], that the task sends.
 //!
 //! An entry that is over, or no longer the current one, makes a request
 //! succeed without effect: it only came too late.
 
+mod additions;
 mod orders;
 mod told;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
-use disvoice_protocol::{
-    ChannelId, ErrorCode, Nickname, PlaybackCount, PlaybackEntryId, QueuePlace, UserId,
-};
+use disvoice_protocol::{ChannelId, ErrorCode, MessageId, Nickname, PlaybackEntryId, UserId};
 
 pub(super) use told::{Untold, change_messages};
 
-use super::entry::Entry;
-use super::handle::{Added, Asker, Deck, Launched, NewEntry};
+use super::handle::{Asker, Deck, Launched};
 use super::model::{Outcome, Queue, QueueFull};
-use super::notes::NoteOrigin;
 use crate::rights::playback::may_control;
 use crate::voice::Participant;
 
@@ -81,57 +78,6 @@ impl Playbacks {
         let seats = self.seats.iter();
         let there = seats.filter(|(_, seat)| seat.channel == channel);
         there.map(|(user, _)| *user).collect()
-    }
-
-    /// Adds these entries, at least one, until the first that the queue does
-    /// not take (F519); refused if it is the very first.
-    pub(super) fn add_all(
-        &mut self,
-        entries: Vec<NewEntry>,
-        now: Duration,
-    ) -> Result<Added, AddRefusal> {
-        let mut places = Vec::with_capacity(entries.len());
-        for entry in entries {
-            match self.add(entry, now) {
-                Ok(place) => places.push(place),
-                Err(refusal) if places.is_empty() => return Err(refusal),
-                Err(_) => break,
-            }
-        }
-        let position = *places.first().ok_or(QueueFull)?;
-        let count = PlaybackCount::new(places.len() as u64).map_err(|_| QueueFull)?;
-        Ok(Added { position, count })
-    }
-
-    /// Adds an entry already resolved, whose right was checked, at the end of
-    /// its queue; its place there.
-    pub(super) fn add(&mut self, new: NewEntry, now: Duration) -> Result<QueuePlace, AddRefusal> {
-        let deck = new.deck;
-        if !self.is_in(new.requester.user_id, deck.channel) {
-            return Err(AddRefusal::NotInChannel);
-        }
-        let id = PlaybackEntryId::new(self.launched + 1).map_err(|_| QueueFull)?;
-        let entry = Entry {
-            origin: Some(NoteOrigin::new(new.requester.user_id, new.text_channel)),
-            shown: new.shown(id),
-        };
-        let place = match self.queues.get_mut(&deck) {
-            Some(queue) => {
-                let place = queue.add(entry)?;
-                self.untold.queue(deck, queue.take_changes());
-                place
-            }
-            None => {
-                let first = QueuePlace::new(0).map_err(|_| QueueFull)?;
-                let queue = Queue::starting(deck.media, entry, now);
-                self.queues.insert(deck, queue);
-                self.untold.emptied(deck);
-                self.change(deck, |_| Outcome::Next);
-                first
-            }
-        };
-        self.launched += 1;
-        Ok(place)
     }
 
     /// Where this entry is the current one, for someone seated in its channel;
@@ -261,6 +207,16 @@ impl Playbacks {
         }
     }
 
+    /// The note of what was launched with the entry `launch` is this message
+    /// (F539, F563); nothing to tell if it no longer plays.
+    pub(super) fn noted(&mut self, launch: PlaybackEntryId, message: MessageId) {
+        for (deck, queue) in &mut self.queues {
+            if queue.noted(launch, message) {
+                self.untold.current.insert(*deck);
+            }
+        }
+    }
+
     /// Changes this queue, if something plays there, and keeps what there is
     /// to tell.
     fn change(&mut self, deck: Deck, change: impl FnOnce(&mut Queue) -> Outcome) {
@@ -277,7 +233,8 @@ impl Playbacks {
             return Ok(());
         };
         let outcome = change(queue)?;
-        self.untold.notes.extend(queue.take_note());
+        let notes = queue.take_notes().map(|order| (deck, order));
+        self.untold.notes.extend(notes);
         self.untold.queue(deck, queue.take_changes());
         self.untold.note(deck, outcome);
         if outcome == Outcome::Over {

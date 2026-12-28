@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::channels::AddRefusal;
 use super::find::Item;
-use super::handle::{Added, Deck, NewEntry};
+use super::handle::{Added, Addition, Deck, NewEntry, Playlist};
 use super::notes::may_write;
 use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
 use crate::chat::ChannelLookup;
@@ -40,6 +40,8 @@ pub(super) struct Launch {
     pub(super) media: PlaybackMedia,
     /// At least one, in order.
     pub(super) items: Vec<Item>,
+    /// The playlist they come from, if any.
+    pub(super) playlist: Option<Playlist>,
 }
 
 /// Why nothing was launched.
@@ -147,8 +149,11 @@ async fn add(context: &Context, launch: Launch, known: Known) -> Result<Added, L
         title: item.title,
         length: item.duration,
     };
-    let entries = launch.items.into_iter().map(entry).collect();
-    let added = context.playback.add(entries).await;
+    let addition = Addition {
+        entries: launch.items.into_iter().map(entry).collect(),
+        playlist: launch.playlist,
+    };
+    let added = context.playback.add(addition).await;
     let added = added.map_err(|error| {
         internal(error);
         LaunchError::Internal

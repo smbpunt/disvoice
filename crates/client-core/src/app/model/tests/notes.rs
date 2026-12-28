@@ -170,6 +170,41 @@ fn a_refused_item_says_why() {
     }
 }
 
+/// F539, F540: refused after its message came, the item says why in the same
+/// message, wherever it is quoted: not marked as edited, neither unread, nor
+/// heard, nor notified.
+#[test]
+fn a_late_refusal_changes_the_message_quietly() {
+    let mut harness = opened(Role::Member);
+    created(&mut harness, noted(201, BOB));
+    created(&mut harness, reply(202, ME));
+    assert_eq!(drawn(&harness).refusal, None);
+    harness.intent(Intent::Desktop(DesktopIntent::Foreground(false)));
+    harness.model.notifications.prefs.default_level = Level::All;
+    let badge = |harness: &Harness| harness.model.desktop_shown(&harness.states).badge;
+    let before = badge(&harness);
+    let blocked = PlaybackNote::Entry(EntryNote {
+        outcome: PlaybackOutcome::Blocked,
+        ..entry_note()
+    });
+    for (id, place) in [(201, ANNONCES), (301, DISCUSSION)] {
+        let message = with(blocked.clone(), id, place, BOB);
+        let commands = harness.message(SERVER, ServerMessage::MessageEdited { message });
+        assert!(commands.is_empty(), "{commands:?}");
+    }
+    assert_eq!(badge(&harness), before);
+    let view = shown(&harness, 201);
+    assert!(!view.edited);
+    let refusal = view.note.expect("note").refusal;
+    let french = "Non lue : YouTube ne permet pas de la lire ici";
+    assert_eq!(refusal.as_deref(), Some(french));
+    assert!(view.body.ends_with(french), "copied too");
+    let Some(QuoteView::Available { excerpt, .. }) = shown(&harness, 202).quote else {
+        panic!("quote expected");
+    };
+    assert_eq!(text(&excerpt), EXCERPT);
+}
+
 /// F539: the title is a data of YouTube: neither formatted, nor a mention,
 /// in the thread as in the excerpts.
 #[test]

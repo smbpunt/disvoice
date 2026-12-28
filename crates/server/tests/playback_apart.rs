@@ -35,6 +35,7 @@ async fn both_play() -> (Bench, Program, Session) {
             queued.unwrap();
         }
     }
+    bench.noted(salon).await;
     let [music, videos] = bench.both(salon).await;
     let position_ms = at(3);
     let pause = PlaybackAction::Pause { position_ms };

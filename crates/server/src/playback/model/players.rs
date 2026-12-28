@@ -62,7 +62,7 @@ impl Queue {
     fn weigh(&mut self, now: Duration) -> Outcome {
         match self.current.given_up() {
             Some(finding) => {
-                self.given_up = self.current.take_note(finding.into());
+                self.given_up = self.current.refusal_note(finding.into());
                 self.next(now)
             }
             None => changed(self.settle(now), Outcome::Current),
@@ -81,6 +81,7 @@ impl Queue {
         let player = current.viewers.get_mut(&user);
         *player.ok_or(ErrorCode::InvalidState)? = Player::Played;
         current.played.insert(user);
+        current.settle_note();
         current.lengths.tell(user, length);
         let agreed = current.lengths.agreed();
         let corrected = std::mem::replace(&mut current.entry.shown.duration_ms, agreed) != agreed;

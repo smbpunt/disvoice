@@ -1,5 +1,9 @@
 //! A video that the players refuse, and what follows (F536, F539).
 
+use super::notes::{
+    Written::{Corrected, Note},
+    written,
+};
 use super::*;
 use crate::playback::reports::{
     Finding::{Blocked, Live},
@@ -10,27 +14,24 @@ fn refuses(queue: &mut Queue, who: u64, word: Word) -> Result<Outcome, ErrorCode
     queue.refused(user(who), (Blocked, word), s(5))
 }
 
-fn outcome(queue: &mut Queue) -> Option<PlaybackOutcome> {
-    queue.take_note().map(|(_, note)| outcome_of(note))
-}
-
 /// Nobody's word decides: one of two changes nothing; the second one passes
 /// to the next entry, and the note says why, once.
 #[test]
 fn all_those_who_watch_pass_it() {
     let mut queue = queue();
+    let _ = written(&mut queue);
     for who in [2, 3] {
         let _ = queue.watch(user(who), s(1));
     }
     assert_eq!(refuses(&mut queue, 2, Counts), Ok(Outcome::Unchanged));
     assert_eq!(refuses(&mut queue, 2, Counts), Ok(Outcome::Unchanged));
-    assert_eq!((current(&queue), outcome(&mut queue)), (1, None));
+    assert_eq!((current(&queue), written(&mut queue)), (1, vec![]));
     assert_eq!(refuses(&mut queue, 3, Counts), Ok(Outcome::Next));
     assert_eq!(current(&queue), 2);
-    let (origin, note) = queue.take_note().unwrap();
-    assert_eq!(origin, NoteOrigin::new(user(1), ChannelId::new(1).unwrap()));
-    assert_eq!(outcome_of(note), PlaybackOutcome::Blocked);
-    assert_eq!(outcome(&mut queue), None);
+    let next = Note(2, PlaybackOutcome::Launched);
+    let refused = Corrected(1, PlaybackOutcome::Blocked);
+    assert_eq!(written(&mut queue), [refused, next]);
+    assert_eq!(written(&mut queue), []);
     assert_eq!(told(&queue, 9), (PlaybackState::Waiting, 0));
 }
 
@@ -39,13 +40,12 @@ fn all_those_who_watch_pass_it() {
 #[test]
 fn one_who_decides_passes_it_alone() {
     let mut queue = playing();
-    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Launched));
     let refused = refuses(&mut queue, 2, Decides);
     assert_eq!(refused, Err(ErrorCode::InvalidState));
     let _ = queue.watch(user(2), s(3));
     let live = queue.refused(user(2), (Live, Decides), s(4));
     assert_eq!(live, Ok(Outcome::Next));
-    assert_eq!(outcome(&mut queue), None, "it already left its note");
+    assert_eq!(current(&queue), 2);
 }
 
 /// The departure of those who played it leaves only those who cannot; their
@@ -74,14 +74,15 @@ fn a_departure_can_pass_it() {
     assert_eq!((current(&queue), waiting(&queue)), (2, vec![3]));
 }
 
-/// The last of the queue leaves its note before the queue is dropped.
+/// The note of the last of the queue is right before the queue is dropped.
 #[test]
-fn the_last_entry_leaves_its_note_too() {
+fn the_note_of_the_last_entry_is_corrected_too() {
     let mut queue = videos(entry(1, 1));
+    let _ = written(&mut queue);
     let _ = queue.watch(user(1), s(1));
     let live = queue.refused(user(1), (Live, Decides), s(2));
     assert_eq!(live, Ok(Outcome::Over));
-    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Live));
+    assert_eq!(written(&mut queue), [Corrected(1, PlaybackOutcome::Live)]);
 }
 
 /// A player that refuses no longer plays; once it does, its refusal is
@@ -117,7 +118,7 @@ fn music_that_does_not_load_is_given_up() {
     assert_eq!(moved, Ok(Outcome::Current));
     assert_eq!(queue.deadline(), Some(s(30)));
     assert_eq!(queue.expire(s(30)), Outcome::Next);
-    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Failed));
-    assert_eq!(outcome(&mut queue), None);
+    assert_eq!(written(&mut queue), [Note(1, PlaybackOutcome::Failed)]);
+    assert_eq!(written(&mut queue), []);
     assert_eq!((current(&queue), queue.deadline()), (2, Some(s(60))));
 }

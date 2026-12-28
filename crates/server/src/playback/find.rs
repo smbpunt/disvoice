@@ -9,6 +9,7 @@ use disvoice_protocol::{
     PlaybackSearch, PlaylistId, PreviewTitle, VideoId,
 };
 
+use super::handle::Playlist;
 use super::youtube::Youtube;
 use crate::music::{Listing, Music, MusicError};
 
@@ -54,6 +55,8 @@ pub(super) struct Found {
     pub(super) items: Vec<Item>,
     /// How many were asked for: the length of the playlist, or 1.
     pub(super) requested: u32,
+    /// The playlist they come from; `None`: launched alone.
+    pub(super) playlist: Option<Playlist>,
 }
 
 impl Found {
@@ -61,6 +64,7 @@ impl Found {
         Self {
             items: vec![item],
             requested: 1,
+            playlist: None,
         }
     }
 }
@@ -79,8 +83,8 @@ impl Finder {
             Wanted::Video(video) => self.video(video).await.map(Found::one),
             Wanted::Music(video) => self.piece(video).await.map(Found::one),
             Wanted::Playlist(media, playlist) => {
-                let listing = self.music.list(playlist).await.map_err(told)?;
-                playlist_items(media, listing)
+                let listing = self.music.list(playlist.clone()).await.map_err(told)?;
+                playlist_items(media, playlist, listing)
             }
         }
     }
@@ -158,10 +162,13 @@ fn fits(media: PlaybackMedia, duration: PlaybackDuration) -> bool {
 /// The videos of a playlist that can be launched. Those that are too long, and
 /// those without a duration, private or deleted, are left out, but count in the
 /// length of the playlist.
-fn playlist_items(media: PlaybackMedia, listing: Listing) -> Result<Found, PlaybackFailure> {
+fn playlist_items(
+    media: PlaybackMedia,
+    id: PlaylistId,
+    listing: Listing,
+) -> Result<Found, PlaybackFailure> {
     let Listing {
-        // For the note of the playlist (T238).
-        title: _,
+        title,
         videos,
         total,
     } = listing;
@@ -179,8 +186,11 @@ fn playlist_items(media: PlaybackMedia, listing: Listing) -> Result<Found, Playb
         }
     }
     if !items.is_empty() {
-        let requested = total;
-        Ok(Found { items, requested })
+        Ok(Found {
+            items,
+            requested: total,
+            playlist: Some(Playlist { id, title }),
+        })
     } else if too_long {
         Err(PlaybackFailure::TooLong)
     } else {
@@ -237,6 +247,9 @@ mod tests {
     #[test]
     fn a_playlist_gives_what_can_be_launched() {
         use PlaybackMedia::{Music, Video};
+        let playlist_items = |media, listing| {
+            playlist_items(media, PlaylistId::new("PLune-liste").unwrap(), listing)
+        };
         let durations = [None, Some(6 * HOUR), Some(6 * HOUR + 1), Some(12 * HOUR)];
         for (media, kept) in [(Music, vec![6 * HOUR]), (Video, vec![6, 6, 12])] {
             let found = playlist_items(media, listing(&durations, 80)).unwrap();
