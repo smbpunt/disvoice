@@ -138,9 +138,9 @@ pub use member_card::{CardRemoval, MemberCardLabel, MemberCardText};
 mod playback;
 mod watch;
 #[cfg(feature = "share")]
-pub(crate) use playback::command_word;
-#[cfg(feature = "share")]
 pub use playback::{NotPlayed, PlaybackLabel, PlaybackText};
+#[cfg(feature = "share")]
+pub(crate) use playback::{command_word, media_words};
 pub use watch::WatchLabel;
 #[cfg(feature = "share")]
 mod music_program;

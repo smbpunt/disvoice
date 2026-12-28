@@ -56,6 +56,7 @@ mod player;
 pub(crate) mod player_layer;
 mod player_window;
 pub(crate) mod player_windows;
+mod playing;
 pub(crate) mod profile;
 mod queue;
 pub(crate) mod reactions;

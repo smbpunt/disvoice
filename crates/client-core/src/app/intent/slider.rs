@@ -1,6 +1,6 @@
 //! Sliders, and the place clicked on their bar.
 
-use disvoice_protocol::{ChannelId, UserId};
+use disvoice_protocol::{ChannelId, PlaybackMedia, UserId};
 
 use crate::servers::ServerId;
 
@@ -30,8 +30,8 @@ pub enum Slider {
 /// is applied nor saved here, the value is sent once released (F528).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SharedSlider {
-    /// Position in what plays (F523).
-    Position(ServerId, ChannelId),
+    /// Position in the music, or in the video, that plays (F523).
+    Position(ServerId, ChannelId, PlaybackMedia),
 }
 
 /// Point of a slider bar where one clicks or drags: offset

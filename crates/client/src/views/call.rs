@@ -4,7 +4,7 @@
 //! headset and a single state under the name. A click on an avatar
 //! opens the profile (F24). A webcam takes the place of the avatar of its
 //! owner ([`super::webcam`], F478); the watched videos, that of them all
-//! ([`super::mosaic`], F185). What the channel plays is beside them, with its
+//! ([`super::mosaic`], F185). What the channel plays is beside them, each with its
 //! banner above (F527, F528), and the player of who watches takes the place of
 //! the avatars ([`super::player`], F530). Everything is computed by `client-core`.
 
@@ -21,7 +21,7 @@ use super::controls::square_button;
 use super::widgets::{
     AvatarSize, Face, avatar, one_line, raised, speaking_halo, speaking_ring, title_text,
 };
-use super::{Ctx, mosaic, participants, playback, player, webcam};
+use super::{Ctx, mosaic, participants, playback, player, playing, webcam};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -45,7 +45,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .min_w_0()
         .h_full()
         .child(header(call, ctx))
-        .children(call.banner.as_ref().map(|view| playback::strip(view, ctx)))
+        .children(call.banners.iter().map(|view| playback::strip(view, ctx)))
         .children(watch.map(|view| player::strip(view, ctx)))
         .children(lost.map(|view| playback::music_lost(view, ctx)))
         .child(body.flex_1().min_h_0())
@@ -56,8 +56,8 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let people = call.participants.iter();
     let people = people.map(|one| person(one, &call.webcams, ctx));
-    let playing = call.playing.as_ref();
-    let people = people.chain(playing.map(|playing| playback::tile(playing, false, ctx)));
+    let playing = call.playing.iter();
+    let people = people.chain(playing.map(|playing| playing::tile(playing, false, ctx)));
     let people = div()
         .gap(t.space.x5l)
         .p(t.space.x4l)

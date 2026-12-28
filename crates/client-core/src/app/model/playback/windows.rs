@@ -134,7 +134,6 @@ impl AppModel {
     pub(super) fn player_seen_apart(&self, states: &dyn ServerStates) -> bool {
         match self.player_carrier() {
             PlayerCarrier::Call { .. } => false,
-            // Closed while music plays.
             PlayerCarrier::Apart(look) => {
                 look.seen == WindowSeen::Visible && self.watches_a_video(states)
             }

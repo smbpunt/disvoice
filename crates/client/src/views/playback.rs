@@ -1,132 +1,26 @@
-//! What a voice channel plays (F527, F528): its place beside the participants,
-//! its line in the channel list and its banner. What each person may do is
-//! already sorted out by `client-core`: what is absent here is not theirs.
-//! The banner has a strip of its own and never goes over a video.
+//! The banners of what a voice channel plays (F528), that of the music and that
+//! of the video. What each person may do is already sorted out by
+//! `client-core`: what is absent here is not theirs. A banner has a strip of
+//! its own and never goes over a video.
 
 use disvoice_client_core::app::{
-    ChannelItem, Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, PlayingView,
-    QueueButtonView, SliderView, SpeedView,
+    Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, QueueButtonView, SliderView,
+    SpeedView,
 };
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
     Div, InteractiveElement as _, MouseButton, ParentElement as _, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
+    StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
 use super::controls::{by_tab, chip};
+use super::playing::{kind_id, pictogram};
 use super::slider;
 use super::widgets::{caption, card_surface, clickable, keep_focus, link, one_line};
 use super::{Ctx, Pen};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 use crate::{icons, playback_icons};
-
-/// Its pictogram.
-pub(crate) fn pictogram(playing: &PlayingView, t: &Theme) -> Svg {
-    svg()
-        .path(playback_icons::kind(playing.kind))
-        .size(t.size.icon_sm)
-        .flex_none()
-        .text_color(t.color.accent_text)
-}
-
-/// Line of the channel list, under the participants (F527).
-pub(crate) fn row(channel: &ChannelItem, ctx: &Ctx) -> Option<Stateful<Div>> {
-    let t = ctx.theme;
-    let playing = channel.playing.as_ref()?;
-    let row = div()
-        .id(SharedString::from(format!("playing-{}", channel.id)))
-        .flex()
-        .items_center()
-        .gap(t.space.md)
-        .pl(t.size.indent)
-        .py(t.space.hair)
-        .text_size(t.text.sm)
-        .text_color(t.color.body)
-        .child(pictogram(playing, t))
-        .child(one_line(playing.title.clone()).flex_1())
-        .child(caption(playing.label.clone(), t).flex_none())
-        .tooltip(Tooltip::text(playing.title.clone()));
-    Some(row)
-}
-
-/// Among the large participants: neither a photo nor a name, since it is not
-/// one of them, and nothing to click. `sized`: the caller gives the size, as
-/// in the gallery of the webcams.
-pub(crate) fn tile(playing: &PlayingView, sized: bool, ctx: &Ctx) -> Stateful<Div> {
-    let t = ctx.theme;
-    let place = card_surface(t)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(pictogram(playing, t).size(t.size.tile));
-    let place = if sized {
-        place.flex_1().min_h_0().w_full()
-    } else {
-        place.size(t.size.avatar_xl)
-    };
-    let texts = div()
-        .flex()
-        .flex_none()
-        .flex_col()
-        .items_center()
-        .max_w_full()
-        .gap(t.space.hair)
-        .child(
-            one_line(playing.title.clone())
-                .max_w_full()
-                .text_size(t.text.lg)
-                .font_weight(t.weight.semibold)
-                .text_color(t.color.text),
-        )
-        .child(caption(playing.label.clone(), t).text_size(t.text.sm));
-    let tile = div()
-        .id("call-playing")
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(t.space.xl)
-        .child(place)
-        .child(texts)
-        .tooltip(Tooltip::text(playing.title.clone()));
-    if sized {
-        tile
-    } else {
-        // As wide as an avatar and its ring: a long title is cut.
-        tile.w(t.size.avatar_xl + t.space.x5l)
-    }
-}
-
-/// In the small row above the watched videos.
-pub(crate) fn small(playing: &PlayingView, ctx: &Ctx) -> Stateful<Div> {
-    let t = ctx.theme;
-    let place = card_surface(t)
-        .flex()
-        .items_center()
-        .justify_center()
-        .m(t.space.xs)
-        .size(t.size.avatar_lg)
-        .child(pictogram(playing, t).size(t.size.icon_lg));
-    div()
-        .id("call-playing-small")
-        .flex()
-        .flex_none()
-        .flex_col()
-        .items_center()
-        .gap(t.space.xs)
-        .max_w(t.size.avatar_xl)
-        .child(place)
-        .child(
-            caption(playing.title.clone(), t)
-                .max_w_full()
-                .text_color(t.color.text)
-                .truncate(),
-        )
-        .tooltip(Tooltip::text(format!(
-            "{} \u{b7} {}",
-            playing.label, playing.title
-        )))
-}
 
 /// The banner (F528), as wide as its place: the title, the time, then the
 /// buttons and the volume, which go to the next line when room is short.
@@ -139,6 +33,7 @@ pub(crate) fn banner<'a>(
 ) -> Div {
     let ctx = ctx.into();
     let t = ctx.theme;
+    let place = &format!("{place}-{}", kind_id(view.playing.kind));
     let mine = view.my_volume.as_ref();
     let queue = view.queue.as_ref();
     card_surface(t)
@@ -341,7 +236,7 @@ fn queue_button(view: &QueueButtonView, place: &str, ctx: Pen) -> Stateful<Div> 
     by_tab(button, t)
 }
 
-/// The banner between the header of the call view and what is under it.
+/// A banner, that of the music or that of the video, between the header of the call view and what is under it.
 pub(crate) fn strip(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()

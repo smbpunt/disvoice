@@ -10,11 +10,11 @@ use disvoice_protocol::{
 };
 
 use super::super::super::command::{Command, Purpose};
-use super::super::super::composer::command::{ChatCommand, CommandWord, SeekTo, Wanted};
+use super::super::super::composer::command::{Action, ChatCommand, CommandWord, SeekTo, Wanted};
 use super::super::super::playback::{self, ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
-use super::Place;
+use super::{Place, QueueOf};
 use crate::i18n::{ConnectionText, PlaybackText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::{PlaceInfo, ServerState};
@@ -25,7 +25,7 @@ enum Effect {
     Launch(PlaybackRequest),
     /// Search this title, to launch one of its results in this voice channel.
     Search(PlaybackMedia, PlaybackSearch, ChannelId),
-    OpenQueue(Place),
+    OpenQueue(QueueOf),
 }
 
 impl AppModel {
@@ -119,55 +119,58 @@ impl AppModel {
         let state = states.state(server).ok_or(PlaybackRefusal::NotInVoice)?;
         let channel_id = channel_of(place, state, states.active_voice())?;
         let facts = ChannelFacts::of(state, channel_id);
-        facts.check(command.word())?;
-        Ok(Effect::Send(match command {
-            ChatCommand::Launch(media, Wanted::Title(title)) => {
-                facts.music()?;
-                return Ok(Effect::Search(*media, title.clone(), channel_id));
-            }
-            ChatCommand::Launch(media, Wanted::Link(link)) => {
-                return Ok(Effect::Launch(PlaybackRequest::StartPlayback {
+        match command {
+            ChatCommand::Launch(media, wanted) => {
+                facts.may_launch(*media)?;
+                let link = match wanted {
+                    Wanted::Title(title) => {
+                        facts.music_program()?;
+                        return Ok(Effect::Search(*media, title.clone(), channel_id));
+                    }
+                    Wanted::Link(link) => link,
+                };
+                Ok(Effect::Launch(PlaybackRequest::StartPlayback {
                     text_channel_id,
                     media: *media,
                     target: target(link, &facts)?,
-                }));
+                }))
             }
-            ChatCommand::Queue => return Ok(Effect::OpenQueue((server, channel_id))),
-            ChatCommand::Stop => PlaybackRequest::StopPlayback {
-                channel_id,
-                media: facts.media()?,
-            },
-            ChatCommand::Clear => PlaybackRequest::ClearPlaybackQueue {
-                channel_id,
-                media: facts.media()?,
-            },
-            ChatCommand::Remove(number) => PlaybackRequest::ControlPlayback {
-                entry_id: numbered(&facts, *number)?.entry_id,
-                action: PlaybackAction::Remove,
-            },
-            ChatCommand::Pause
-            | ChatCommand::Resume
-            | ChatCommand::Seek(_)
-            | ChatCommand::Skip
-            | ChatCommand::Speed(_) => self.on_current(&facts, command)?,
-        }))
+            ChatCommand::Act(named, action) => {
+                let media = facts.aim(action.word(), *named)?;
+                self.act_on(((server, channel_id), media), *action, &facts)
+            }
+        }
     }
 
-    /// An action on the item that plays, from where it is now.
-    fn on_current(
+    /// An action on the music or on the video of this channel, and on nothing
+    /// of the other (F521).
+    fn act_on(
         &self,
+        ((server, channel_id), media): QueueOf,
+        action: Action,
         facts: &ChannelFacts<'_>,
-        command: &ChatCommand,
-    ) -> Result<PlaybackRequest, PlaybackRefusal> {
-        let playing = facts.controlled()?;
-        let now = self.storage.clock.now();
-        let here = playback::position(&playing.clock, playing.entry.duration_ms, now);
-        // Always there: the position is cut to the bound of its type.
-        let action = action_at(command, here).ok_or(PlaybackRefusal::NothingPlays)?;
-        Ok(PlaybackRequest::ControlPlayback {
-            entry_id: playing.entry.entry_id,
-            action,
-        })
+    ) -> Result<Effect, PlaybackRefusal> {
+        Ok(Effect::Send(match action {
+            Action::Queue => return Ok(Effect::OpenQueue(((server, channel_id), media))),
+            Action::Stop => PlaybackRequest::StopPlayback { channel_id, media },
+            Action::Clear => PlaybackRequest::ClearPlaybackQueue { channel_id, media },
+            Action::Remove(number) => PlaybackRequest::ControlPlayback {
+                entry_id: numbered(facts, media, number)?.entry_id,
+                action: PlaybackAction::Remove,
+            },
+            Action::Pause | Action::Resume | Action::Seek(_) | Action::Skip | Action::Speed(_) => {
+                let playing = facts.controlled(media)?;
+                let now = self.storage.clock.now();
+                let here = playback::position(&playing.clock, playing.entry.duration_ms, now);
+                // Always there: the position is cut to the bound of its type.
+                let action =
+                    action_at(action, here).ok_or(PlaybackRefusal::NothingPlays(Some(media)))?;
+                PlaybackRequest::ControlPlayback {
+                    entry_id: playing.entry.entry_id,
+                    action,
+                }
+            }
+        }))
     }
 
     /// Answer to a request that holds for everyone: a refusal is said, and
@@ -210,28 +213,24 @@ pub(super) fn order(server: ServerId, request: PlaybackRequest, ticket: Option<u
 
 /// What a command does to the item that plays, everybody being at `here`;
 /// `None` for the others.
-fn action_at(command: &ChatCommand, here: Duration) -> Option<PlaybackAction> {
-    Some(match command {
-        ChatCommand::Pause => PlaybackAction::Pause {
+fn action_at(action: Action, here: Duration) -> Option<PlaybackAction> {
+    Some(match action {
+        Action::Pause => PlaybackAction::Pause {
             position_ms: playback::sent(here)?,
         },
-        ChatCommand::Resume => PlaybackAction::Resume {
+        Action::Resume => PlaybackAction::Resume {
             position_ms: playback::sent(here)?,
         },
-        ChatCommand::Seek(to) => PlaybackAction::Seek {
+        Action::Seek(to) => PlaybackAction::Seek {
             position_ms: playback::sent(match to {
-                SeekTo::At(there) => *there,
-                SeekTo::Forward(by) => here.saturating_add(*by),
-                SeekTo::Back(by) => here.saturating_sub(*by),
+                SeekTo::At(there) => there,
+                SeekTo::Forward(by) => here.saturating_add(by),
+                SeekTo::Back(by) => here.saturating_sub(by),
             })?,
         },
-        ChatCommand::Skip => PlaybackAction::Skip,
-        ChatCommand::Speed(speed) => PlaybackAction::SetSpeed { speed: *speed },
-        ChatCommand::Launch(..)
-        | ChatCommand::Remove(_)
-        | ChatCommand::Queue
-        | ChatCommand::Stop
-        | ChatCommand::Clear => return None,
+        Action::Skip => PlaybackAction::Skip,
+        Action::Speed(speed) => PlaybackAction::SetSpeed { speed },
+        Action::Remove(_) | Action::Queue | Action::Stop | Action::Clear => return None,
     })
 }
 
@@ -259,19 +258,24 @@ fn target(link: &YoutubeLink, facts: &ChannelFacts<'_>) -> Result<PlaybackTarget
         YoutubeLink::Video(video_id) => Ok(PlaybackTarget::Video {
             video_id: video_id.clone(),
         }),
-        YoutubeLink::Playlist(playlist_id) => facts.music().map(|()| PlaybackTarget::Playlist {
-            playlist_id: playlist_id.clone(),
-        }),
+        YoutubeLink::Playlist(playlist_id) => {
+            facts.music_program().map(|()| PlaybackTarget::Playlist {
+                playlist_id: playlist_id.clone(),
+            })
+        }
     }
 }
 
-/// The item of this number in the queue, from 1, if I control it.
+/// The item of this number in this queue, from 1, if I control it.
 fn numbered<'a>(
     facts: &ChannelFacts<'a>,
+    media: PlaybackMedia,
     number: usize,
 ) -> Result<&'a PlaybackEntry, PlaybackRefusal> {
-    let waiting = number.checked_sub(1).and_then(|at| facts.queue.get(at));
-    let entry = waiting.ok_or(PlaybackRefusal::NoSuchNumber(number))?.entry;
+    let waiting = number
+        .checked_sub(1)
+        .and_then(|at| facts.queue(media).get(at));
+    let entry = waiting.ok_or(PlaybackRefusal::NoSuchNumber(number))?;
     if facts.controls(entry) {
         Ok(entry)
     } else {

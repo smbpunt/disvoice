@@ -2,7 +2,7 @@
 //! to F534), and what the interface reports of it; apart, what holds for
 //! everyone ([`PlaybackOrder`]).
 
-use disvoice_protocol::{PlaybackEntryId, PlaybackSpeed};
+use disvoice_protocol::{PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
 
 use crate::app::model::share_viewer::ViewerMove;
 use crate::app::video_plan::PlayerRoom;
@@ -47,8 +47,8 @@ pub enum PlaybackIntent {
     DismissMusicLost,
 }
 
-/// Button of the banner or of the queue of a voice channel (F523, F528): what
-/// it does holds for everyone. An item is named by its number, that of the
+/// Button of a banner or of a queue of a voice channel (F523, F528): what it
+/// does holds for everyone, and for the music or the videos alone (F521). An item is named by its number, that of the
 /// screen: two people who go to the next one skip only one. The
 /// positions come from their slider ([`SharedSlider`](super::SharedSlider)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,14 +57,14 @@ pub enum PlaybackOrder {
     Pause(PlaybackEntryId),
     /// Plays it again.
     Resume(PlaybackEntryId),
-    /// Goes to the next one.
-    Skip(PlaybackEntryId),
-    /// Takes an item that waits out of the queue.
-    Remove(PlaybackEntryId),
+    /// Goes to the next one of its queue.
+    Skip(PlaybackMedia, PlaybackEntryId),
+    /// Takes an item that waits out of its queue.
+    Remove(PlaybackMedia, PlaybackEntryId),
     /// Changes the speed of a video.
     SetSpeed(PlaybackEntryId, PlaybackSpeed),
-    /// Opens the queue in the right column, for me alone.
-    OpenQueue,
+    /// Opens this queue in the right column, for me alone.
+    OpenQueue(PlaybackMedia),
     /// Closes it.
     CloseQueue,
 }

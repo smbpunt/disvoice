@@ -60,6 +60,7 @@ mod presence;
 mod preview_settings;
 mod priority_settings;
 pub(crate) mod profile;
+mod queue;
 mod reactions;
 mod replies;
 mod rich;
@@ -103,8 +104,7 @@ pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, Thu
 pub use backdrop::BackdropView;
 /// What a voice channel plays (F527, F528).
 pub use banner::{
-    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
-    QueueItemView, QueueView, SharedSliderView, SpeedView,
+    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, SharedSliderView, SpeedView,
 };
 /// Webcam over the share of the same person (F482).
 pub use bubble::BubbleView;
@@ -161,6 +161,8 @@ pub use playback_admin::MusicProgramView;
 pub use player_window::PlayerWindowView;
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
+/// The queues of a voice channel (F528).
+pub use queue::{QueueButtonView, QueueItemView, QueueView};
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,

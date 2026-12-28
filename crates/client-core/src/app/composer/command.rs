@@ -4,12 +4,15 @@
 //!
 //! A command starts at the very first character of the message. An unknown
 //! word after the `!` makes an ordinary message ("!!!", "!bonjour").
+//!
+//! What acts on what plays may say which one, music or video, right after its
+//! word: `!seek video +30`.
 
 use std::time::Duration;
 
 use disvoice_protocol::{LinkRefusal, PlaybackMedia, PlaybackSearch, PlaybackSpeed, YoutubeLink};
 
-use crate::i18n::command_word;
+use crate::i18n::{command_word, media_words};
 
 /// A word known after the `!`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -59,7 +62,7 @@ impl CommandWord {
         command_word(self)
     }
 
-    /// Is something to be written after it?
+    /// Is a value to be written after it?
     pub(crate) fn takes_a_value(self) -> bool {
         match self {
             Self::Play | Self::Watch | Self::Seek | Self::Remove | Self::Speed => true,
@@ -94,6 +97,13 @@ pub(crate) enum SeekTo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ChatCommand {
     Launch(PlaybackMedia, Wanted),
+    /// On the music or on the video, if it says which one.
+    Act(Option<PlaybackMedia>, Action),
+}
+
+/// What a command does to what plays, or to its queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Action {
     Pause,
     Resume,
     Seek(SeekTo),
@@ -123,16 +133,15 @@ pub enum CommandFault {
     Number,
     /// Not one of the four speeds.
     Speed,
-    /// Something follows a word that stands alone.
+    /// Something else than "music" or "video" follows a word that takes no
+    /// value.
     Alone(CommandWord),
 }
 
-impl ChatCommand {
-    /// The word it starts with.
-    pub(crate) fn word(&self) -> CommandWord {
+impl Action {
+    /// The word it is written with.
+    pub(crate) fn word(self) -> CommandWord {
         match self {
-            Self::Launch(PlaybackMedia::Music, _) => CommandWord::Play,
-            Self::Launch(PlaybackMedia::Video, _) => CommandWord::Watch,
             Self::Pause => CommandWord::Pause,
             Self::Resume => CommandWord::Resume,
             Self::Seek(_) => CommandWord::Seek,
@@ -156,26 +165,51 @@ pub(crate) fn read(draft: &str) -> Option<Result<ChatCommand, CommandFault>> {
 }
 
 fn command(word: CommandWord, value: &str) -> Result<ChatCommand, CommandFault> {
-    if !word.takes_a_value() && !value.is_empty() {
-        return Err(CommandFault::Alone(word));
-    }
-    Ok(match word {
-        CommandWord::Play => ChatCommand::Launch(PlaybackMedia::Music, wanted(word, value)?),
-        CommandWord::Watch => ChatCommand::Launch(PlaybackMedia::Video, wanted(word, value)?),
-        CommandWord::Pause => ChatCommand::Pause,
-        CommandWord::Resume => ChatCommand::Resume,
-        CommandWord::Seek => ChatCommand::Seek(destination(value).ok_or(CommandFault::Position)?),
-        CommandWord::Skip => ChatCommand::Skip,
-        CommandWord::Remove => {
-            let number = number(value).and_then(|number| usize::try_from(number).ok());
-            let number = number.filter(|number| *number > 0);
-            ChatCommand::Remove(number.ok_or(CommandFault::Number)?)
+    let (named, rest) = named(value);
+    let action = match word {
+        // What follows is a title, whatever its first word.
+        CommandWord::Play => {
+            return wanted(word, value).map(|what| ChatCommand::Launch(PlaybackMedia::Music, what));
         }
-        CommandWord::Speed => ChatCommand::Speed(speed(value).ok_or(CommandFault::Speed)?),
-        CommandWord::Queue => ChatCommand::Queue,
-        CommandWord::Stop => ChatCommand::Stop,
-        CommandWord::Clear => ChatCommand::Clear,
-    })
+        CommandWord::Watch => {
+            return wanted(word, value).map(|what| ChatCommand::Launch(PlaybackMedia::Video, what));
+        }
+        CommandWord::Seek => Action::Seek(destination(rest).ok_or(CommandFault::Position)?),
+        CommandWord::Remove => {
+            let number = number(rest).and_then(|number| usize::try_from(number).ok());
+            let number = number.filter(|number| *number > 0);
+            Action::Remove(number.ok_or(CommandFault::Number)?)
+        }
+        CommandWord::Speed => Action::Speed(speed(rest).ok_or(CommandFault::Speed)?),
+        CommandWord::Pause => alone(Action::Pause, rest)?,
+        CommandWord::Resume => alone(Action::Resume, rest)?,
+        CommandWord::Skip => alone(Action::Skip, rest)?,
+        CommandWord::Queue => alone(Action::Queue, rest)?,
+        CommandWord::Stop => alone(Action::Stop, rest)?,
+        CommandWord::Clear => alone(Action::Clear, rest)?,
+    };
+    Ok(ChatCommand::Act(named, action))
+}
+
+/// "music" or "video" at the start, in either language, and what follows it.
+fn named(value: &str) -> (Option<PlaybackMedia>, &str) {
+    let end = value.find(char::is_whitespace).unwrap_or(value.len());
+    let (first, rest) = value.split_at(end);
+    let first = first.to_lowercase();
+    let mut kinds = PlaybackMedia::ALL.into_iter();
+    match kinds.find(|media| media_words(*media).contains(&first.as_str())) {
+        Some(media) => (Some(media), rest.trim_start()),
+        None => (None, value),
+    }
+}
+
+/// An action that takes no value.
+fn alone(action: Action, rest: &str) -> Result<Action, CommandFault> {
+    if rest.is_empty() {
+        Ok(action)
+    } else {
+        Err(CommandFault::Alone(action.word()))
+    }
 }
 
 fn wanted(word: CommandWord, value: &str) -> Result<Wanted, CommandFault> {

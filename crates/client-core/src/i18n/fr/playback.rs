@@ -20,7 +20,8 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::Speed => "Vitesse pour tous",
         PlaybackLabel::Progress => "Avancement",
         PlaybackLabel::MyVolume => "Mon volume",
-        PlaybackLabel::Queue => "File d'attente",
+        PlaybackLabel::Queue(PlaybackMedia::Music) => "File de la musique",
+        PlaybackLabel::Queue(PlaybackMedia::Video) => "File des vidéos",
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
         PlaybackLabel::Remove => "Retirer",
         PlaybackLabel::WatchTogether => "Regarder ensemble",
@@ -119,7 +120,12 @@ fn fault(fault: CommandFault, music: FeatureState) -> String {
         }
         CommandFault::Number => "Numéro de la file attendu après !remove : 1, 2, 3…".to_owned(),
         CommandFault::Speed => "Vitesse attendue après !speed : 1, 1,25, 1,5 ou 2".to_owned(),
-        CommandFault::Alone(word) => format!("{} s'écrit seul", word.written()),
+        CommandFault::Alone(word) => {
+            format!(
+                "{} s'écrit seul, ou suivi de musique ou vidéo",
+                word.written()
+            )
+        }
     }
 }
 
@@ -134,7 +140,19 @@ fn refused(refusal: PlaybackRefusal) -> String {
             "Le droit de ce canal vocal ne vous permet pas de lancer une musique ou une vidéo"
         }
         PlaybackRefusal::Disabled | PlaybackRefusal::Unavailable => UNAVAILABLE,
-        PlaybackRefusal::NothingPlays => "Rien n'est lancé dans votre canal vocal",
+        PlaybackRefusal::NothingPlays(None) => "Rien n'est lancé dans votre canal vocal",
+        PlaybackRefusal::NothingPlays(Some(PlaybackMedia::Music)) => {
+            "Aucune musique n'est lancée dans votre canal vocal"
+        }
+        PlaybackRefusal::NothingPlays(Some(PlaybackMedia::Video)) => {
+            "Aucune vidéo n'est lancée dans votre canal vocal"
+        }
+        PlaybackRefusal::WhichOne(word) => {
+            let word = word.written();
+            return format!(
+                "Une musique et une vidéo sont en cours : précisez {word} musique ou {word} vidéo"
+            );
+        }
         PlaybackRefusal::NoControl => {
             "Seuls un admin et la personne qui l'a demandé peuvent agir dessus"
         }

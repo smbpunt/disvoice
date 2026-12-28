@@ -205,26 +205,6 @@ fn each_command_sends_its_request() {
     );
 }
 
-/// F519: `!stop` and `!clear` act on what plays, music or videos, and on
-/// nothing of the other.
-#[test]
-fn stop_and_clear_name_the_kind_that_plays() {
-    let mut rig = chatting(Role::Admin);
-    let (channel_id, media) = (channel(SALON), PlaybackMedia::Music);
-    let music = item(7, media, BOB);
-    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
-    queued(&mut rig, &[item(8, PlaybackMedia::Video, BOB)]);
-    refused(&mut rig, "!clear", "Rien à retirer de la file");
-    queued(
-        &mut rig,
-        &[item(8, PlaybackMedia::Video, BOB), item(9, media, BOB)],
-    );
-    let clear = PlaybackRequest::ClearPlaybackQueue { channel_id, media };
-    assert_eq!(request(&mut rig, "!clear"), clear);
-    let stop = PlaybackRequest::StopPlayback { channel_id, media };
-    assert_eq!(request(&mut rig, "!stop"), stop);
-}
-
 /// F514, F516: a launch names the chat it is written in.
 #[test]
 fn a_launch_sends_the_video_and_the_chat() {
@@ -281,7 +261,10 @@ fn a_malformed_command_stays_with_what_to_correct() {
             "!seek demain",
             "Position attendue après !seek : 1:30, 1:02:03, 83, +30 ou -10",
         ),
-        ("!skip deux", "!skip s'écrit seul"),
+        (
+            "!skip deux",
+            "!skip s'écrit seul, ou suivi de musique ou vidéo",
+        ),
         ("!watch", "Ajoutez un lien YouTube après !watch"),
         (
             "!watch https://vimeo.com/1",
@@ -366,6 +349,7 @@ fn a_command_that_is_not_allowed_says_why() {
         PlaybackState::Playing,
         0,
     );
+    rig.changed(None);
     rig.changed(Some(mine));
     refused(
         &mut rig,

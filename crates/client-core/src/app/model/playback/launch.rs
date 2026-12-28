@@ -1,11 +1,12 @@
 //! What a launch became (F519, F520), and the text of the commands until
 //! their request is known to have left.
 
-use disvoice_protocol::{ClientMessage, ErrorCode, PlaybackEvent, PlaybackRequest, ServerMessage};
+use disvoice_protocol::{
+    ClientMessage, ErrorCode, PlaybackEvent, PlaybackMedia, PlaybackRequest, ServerMessage,
+};
 
 use super::super::super::command::{Asked, Command};
 use super::super::super::composer::before;
-use super::super::super::composer::command::CommandWord;
 use super::super::super::playback::{ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
@@ -112,7 +113,7 @@ impl AppModel {
         let voice = states.active_voice().filter(|(at, _)| *at == server);
         let known = states.state(server).zip(voice);
         let now = known.map_or(Err(PlaybackRefusal::NotInVoice), |(state, (_, channel))| {
-            ChannelFacts::of(state, channel).check(CommandWord::Watch)
+            ChannelFacts::of(state, channel).may_launch(PlaybackMedia::Video)
         });
         let refusal = match (error, now) {
             (RequestError::Rejected(_), Err(refusal)) => Some(refusal),

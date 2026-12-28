@@ -1,6 +1,6 @@
 //! Video launched in my voice channel (F554): heard by the others there, only
-//! where nothing played. The videos that follow in the queue, the music, and
-//! what already played when I came make no sound.
+//! where no video played, whatever the music does. The videos that follow in
+//! the queue, the music, and what already played when I came make no sound.
 
 use disvoice_protocol::{ChannelId, CurrentPlayback, PlaybackEvent, PlaybackMedia};
 
@@ -8,16 +8,16 @@ use super::{Alert, Known};
 use crate::audio::CueKind;
 use crate::servers::ServerId;
 
-/// What a voice channel was last said to play.
+/// What a voice channel was last said to play of the videos.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Told {
     /// Nothing was said since I came or since I am connected again: what
     /// comes first is what was already there.
     #[default]
     Unknown,
-    /// Nothing plays.
+    /// No video plays.
     Silence,
-    /// Something plays, or waits to.
+    /// A video plays, or waits to.
     Playing,
 }
 
@@ -30,12 +30,11 @@ impl Told {
     }
 }
 
-/// What my voice channel was last said to play, since I am in it: nothing
-/// said of the music says nothing of the videos.
+/// The videos of my voice channel, as told since I am in it: what is said of
+/// the music says nothing of them.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct HeardPlayback {
     room: Option<(ServerId, ChannelId)>,
-    music: Told,
     video: Told,
 }
 
@@ -55,37 +54,24 @@ impl HeardPlayback {
     /// are the first ones.
     pub(crate) fn forget(&mut self, server: ServerId) {
         if self.room.is_some_and(|(at, _)| at == server) {
-            (self.music, self.video) = (Told::Unknown, Told::Unknown);
+            self.video = Told::Unknown;
         }
     }
 
-    /// Takes what this event of `server` says of my channel; what was known
-    /// before it.
+    /// Takes what this event of `server` says of the videos of my channel; what
+    /// was known before it.
     pub(crate) fn hear(&mut self, server: ServerId, event: &PlaybackEvent) -> Told {
-        let before = self.told();
+        let before = self.video;
         if let PlaybackEvent::PlaybackChanged {
             channel_id,
-            media,
+            media: PlaybackMedia::Video,
             current,
         } = event
             && self.room == Some((server, *channel_id))
         {
-            let told = match media {
-                PlaybackMedia::Music => &mut self.music,
-                PlaybackMedia::Video => &mut self.video,
-            };
-            *told = Told::by(current.as_ref());
+            self.video = Told::by(current.as_ref());
         }
         before
-    }
-
-    /// Music and videos together.
-    fn told(&self) -> Told {
-        match (self.music, self.video) {
-            (Told::Playing, _) | (_, Told::Playing) => Told::Playing,
-            (Told::Unknown, _) | (_, Told::Unknown) => Told::Unknown,
-            (Told::Silence, Told::Silence) => Told::Silence,
-        }
     }
 }
 

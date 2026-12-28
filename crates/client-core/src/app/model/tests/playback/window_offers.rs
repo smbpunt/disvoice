@@ -158,10 +158,16 @@ fn the_banner_of_the_window_moves_while_it_is_seen() {
     };
     looks(&mut rig, WindowOf::PlayerSeparate, reduced);
     assert_eq!(due(&rig), None);
-    // Closed during music: nothing to draw either.
+    // It has no banner for the music, and nothing to draw once the video is over.
     let mut rig = apart(Role::Member);
-    let music = item(9, PlaybackMedia::Music, BOB);
-    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
     window(&mut rig, WindowSeen::Reduced);
+    rig.changed(Some(current(
+        item(7, PlaybackMedia::Video, BOB),
+        PlaybackState::Paused,
+        60,
+    )));
+    rig.music(9, PlaybackState::Playing);
+    assert_eq!(due(&rig), None, "the music is not drawn there");
+    rig.told(ended(SALON, PlaybackMedia::Video));
     assert_eq!(due(&rig), None);
 }

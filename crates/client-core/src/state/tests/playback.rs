@@ -75,13 +75,10 @@ fn queued(state: &mut ServerState, videos: &[u64]) {
     state.apply(&replaced(VIDEO, videos));
 }
 
-/// What waits, in order.
-fn waiting(state: &ServerState) -> Option<Vec<(PlaybackMedia, u64)>> {
-    let queue = state.playback_queue(id(3))?;
-    let shown = queue
-        .iter()
-        .map(|waiting| (waiting.media, waiting.entry.entry_id.get()));
-    Some(shown.collect())
+/// What waits in this queue, in order.
+fn waiting(state: &ServerState, media: PlaybackMedia) -> Option<Vec<u64>> {
+    let queue = state.playback_queue(id(3), media)?;
+    Some(queue.iter().map(|entry| entry.entry_id.get()).collect())
 }
 
 /// F519: music and videos are told apart: that nothing more plays or waits of
@@ -100,13 +97,16 @@ fn a_null_of_one_kind_does_not_erase_the_other() {
         state.apply(&replaced(VIDEO, &[10]));
         state.apply(&says(gone, None));
         state.apply(&replaced(gone, &[]));
-        let playing = state.playing(id(3)).unwrap();
+        let playing = state.playing(id(3), stays).unwrap();
         let (number, waits) = if stays == MUSIC { (7, 9) } else { (8, 10) };
         assert_eq!((playing.media, playing.entry.entry_id), (stays, id(number)));
-        assert_eq!(waiting(&state), Some(vec![(stays, waits)]));
+        assert_eq!(state.playing(id(3), gone), None);
+        assert_eq!(state.all_playing(id(3)).count(), 1);
+        assert_eq!(waiting(&state, stays), Some(vec![waits]));
+        assert_eq!(waiting(&state, gone), Some(vec![]));
     }
     state.apply(&says(MUSIC, None));
-    assert_eq!(state.playing(id(3)), None);
+    assert_eq!(state.all_playing(id(3)).count(), 0);
     // The two of a snapshot, each in its place.
     let mut welcome = voice_welcome();
     welcome.server.playbacks = [(MUSIC, 7), (VIDEO, 8)]
@@ -118,7 +118,8 @@ fn a_null_of_one_kind_does_not_erase_the_other() {
         .to_vec();
     let mut state = ServerState::from_welcome(&welcome);
     state.apply(&says(VIDEO, None));
-    assert_eq!(state.playing(id(3)).unwrap().entry.entry_id, id(7));
+    assert_eq!(state.playing(id(3), VIDEO), None);
+    assert_eq!(state.playing(id(3), MUSIC).unwrap().entry.entry_id, id(7));
 }
 
 /// F519: the four changes of a queue; one that I never received whole is
@@ -139,11 +140,11 @@ fn the_changes_of_a_queue_are_applied() {
     };
     for change in [added(&[1]), moved(1, None), removed.clone()] {
         state.apply(&queue_says(VIDEO, change));
-        assert_eq!(waiting(&state), None, "never received");
+        assert_eq!(waiting(&state, VIDEO), None, "never received");
     }
-    let shown = |numbers: &[u64]| Some(numbers.iter().map(|one| (VIDEO, *one)).collect());
-    state.apply(&replaced(MUSIC, &[]));
-    assert_eq!(waiting(&state), None, "one alone is not all that waits");
+    let shown = |numbers: &[u64]| Some(numbers.to_vec());
+    state.apply(&replaced(MUSIC, &[5]));
+    assert_eq!(waiting(&state, VIDEO), None, "the other one was received");
     state.apply(&replaced(VIDEO, &[1, 2]));
     for (change, expected) in [
         (added(&[3, 4]), &[1, 2, 3, 4][..]),
@@ -152,22 +153,11 @@ fn the_changes_of_a_queue_are_applied() {
         (removed, &[4, 3, 1]),
     ] {
         state.apply(&queue_says(VIDEO, change));
-        assert_eq!(waiting(&state), shown(expected));
+        assert_eq!(waiting(&state, VIDEO), shown(expected));
     }
     state.apply(&replaced(VIDEO, &[6]));
-    assert_eq!(waiting(&state), shown(&[6]));
-}
-
-/// The two queues are shown as one: the first launched first, each in its own
-/// order.
-#[test]
-fn both_queues_are_shown_together() {
-    let mut state = ServerState::from_welcome(&voice_welcome());
-    state.apply(&joined(1, 3));
-    state.apply(&replaced(MUSIC, &[2, 5]));
-    state.apply(&replaced(VIDEO, &[4, 3, 6]));
-    let shown = [(MUSIC, 2), (VIDEO, 4), (VIDEO, 3), (MUSIC, 5), (VIDEO, 6)];
-    assert_eq!(waiting(&state), Some(shown.to_vec()));
+    assert_eq!(waiting(&state, VIDEO), shown(&[6]));
+    assert_eq!(waiting(&state, MUSIC), shown(&[5]), "never touched");
 }
 
 fn left(user: u64) -> ServerMessage {
@@ -190,22 +180,22 @@ fn a_clock_is_tied_to_its_arrival() {
         current: current(7, 61_000),
     }];
     let mut state = ServerState::from_welcome_at(&welcome, start);
-    let playing = state.playing(id(3)).unwrap();
+    let playing = state.playing(id(3), VIDEO).unwrap();
     assert_eq!(playing.entry.entry_id, id(7));
     assert_eq!(playing.clock.heard_at, start);
     assert_eq!(playing.clock.clock.position_ms.get(), 61_000);
 
     let later = start + Duration::from_secs(9);
     state.apply_at(&changed(Some(current(8, 0))), later);
-    let playing = state.playing(id(3)).unwrap();
+    let playing = state.playing(id(3), VIDEO).unwrap();
     assert_eq!(
         (playing.entry.entry_id, playing.clock.heard_at),
         (id(8), later)
     );
-    assert_eq!(state.playing(id(2)), None);
+    assert_eq!(state.playing(id(2), VIDEO), None);
 
     state.apply_at(&changed(None), later);
-    assert_eq!(state.playing(id(3)), None);
+    assert_eq!(state.playing(id(3), VIDEO), None);
 }
 
 /// F543: a refreshed view brings the playbacks, not the queues, which stay.
@@ -226,8 +216,8 @@ fn a_refreshed_view_keeps_the_queue() {
         current: current(7, 0),
     }];
     state.apply(&ServerMessage::ViewRefreshed { server });
-    assert!(state.playing(id(3)).is_some());
-    assert_eq!(waiting(&state), Some(vec![(VIDEO, 8), (VIDEO, 9)]));
+    assert!(state.playing(id(3), VIDEO).is_some());
+    assert_eq!(waiting(&state, VIDEO), Some(vec![8, 9]));
 }
 
 /// F543: the queue is no longer told to a member who left the channel; an
@@ -239,22 +229,22 @@ fn a_queue_no_longer_told_is_forgotten() {
     queued(&mut state, &[8]);
     // Someone else leaves: nothing changes for me.
     state.apply(&left(5));
-    assert!(state.playback_queue(id(3)).is_some());
+    assert!(state.playback_queue(id(3), VIDEO).is_some());
     state.apply(&left(1));
-    assert_eq!(state.playback_queue(id(3)), None);
+    assert_eq!(state.playback_queue(id(3), VIDEO), None);
 
     let mut admin = voice_welcome();
     admin.role = Role::Admin;
     let mut state = ServerState::from_welcome(&admin);
     queued(&mut state, &[8]);
     state.apply(&left(1));
-    assert!(state.playback_queue(id(3)).is_some());
+    assert!(state.playback_queue(id(3), VIDEO).is_some());
     // Demoted, outside the channel: no longer told.
     state.apply(&ServerMessage::RoleChanged {
         user_id: id(1),
         role: Role::Member,
     });
-    assert_eq!(state.playback_queue(id(3)), None);
+    assert_eq!(state.playback_queue(id(3), VIDEO), None);
 }
 
 /// A deleted channel takes what it played with it.
@@ -268,8 +258,8 @@ fn a_gone_channel_plays_nothing() {
         categories: Vec::new(),
         channels: vec![channel(1)],
     });
-    assert_eq!(state.playing(id(3)), None);
-    assert_eq!(state.playback_queue(id(3)), None);
+    assert_eq!(state.playing(id(3), VIDEO), None);
+    assert_eq!(state.playback_queue(id(3), VIDEO), None);
 }
 
 /// F546: the state of the music program is told to the admins only: a member

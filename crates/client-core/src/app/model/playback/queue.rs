@@ -1,4 +1,4 @@
-//! The queue in the right column (F528), when the banners move, and the
+//! The queues in the right column (F528), when the banners move, and the
 //! notice of the music lost (F549).
 
 use std::time::Duration;
@@ -13,23 +13,25 @@ use super::super::super::playback;
 use super::super::super::states::ServerStates;
 use super::super::super::window_follow::WindowOf;
 use super::super::AppModel;
+use super::super::share_viewer::ViewerPlace;
 use super::super::side::Side;
-use super::{Place, request};
+use super::{QueueOf, playing, request};
 use crate::desktop::WindowSeen;
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
-/// Do I see the queue of this voice channel (F543)? From inside, or as an
+/// Do I see the queues of this voice channel (F543)? From inside, or as an
 /// admin.
 pub(crate) fn sees_queue(state: &ServerState, channel: ChannelId) -> bool {
     state.role() == Role::Admin || state.active_voice_channel() == Some(channel)
 }
 
 impl AppModel {
-    /// Opens the queue of a channel in the right column. It is asked for:
-    /// that of another channel may not have been told to me.
-    pub(super) fn open_queue(&mut self, place: Place, states: &dyn ServerStates) -> Vec<Command> {
-        let (server, channel_id) = place;
+    /// Opens a queue of a channel in the right column, in the place of the
+    /// other. It is asked for: that of another channel may not have been told
+    /// to me.
+    pub(super) fn open_queue(&mut self, of: QueueOf, states: &dyn ServerStates) -> Vec<Command> {
+        let ((server, channel_id), _) = of;
         if self.selected() != Some(server)
             || !states
                 .state(server)
@@ -37,7 +39,7 @@ impl AppModel {
         {
             return Vec::new();
         }
-        self.show_side(Side::Queue(place));
+        self.show_side(Side::Queue(of));
         let fetch = PlaybackRequest::FetchPlayback { channel_id };
         vec![request(server, fetch)]
     }
@@ -51,7 +53,7 @@ impl AppModel {
     /// After each action or event: the queue closes with its channel, with
     /// the right to see it, and when another server is shown.
     pub(super) fn settle_queue(&mut self, states: &dyn ServerStates) {
-        let Some((server, channel)) = self.side.shown.queue() else {
+        let Some(((server, channel), _)) = self.side.shown.queue() else {
             return;
         };
         let elsewhere = self.selected().is_some_and(|shown| shown != server);
@@ -110,11 +112,11 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let queue = self.side.shown.queue();
-        let Some(place) = queue.filter(|place| place.0 == server) else {
+        let Some(of) = queue.filter(|((at, _), _)| *at == server) else {
             return Vec::new();
         };
         if self.selected() == Some(server) {
-            return self.open_queue(place, states);
+            return self.open_queue(of, states);
         }
         self.close_queue();
         Vec::new()
@@ -128,25 +130,48 @@ impl AppModel {
             && self.launcher.is_none()
             && windows.seen(WindowOf::Main) == WindowSeen::Visible;
         let now = self.storage.clock.now();
-        let places = self.banner_places(states).into_iter().filter(|_| main);
-        // The windows of the player have theirs too (F535).
-        let apart = states
-            .active_voice()
-            .filter(|_| self.player_seen_apart(states));
-        let places = places.chain([apart]).flatten();
-        let due = places.filter_map(|(server, channel)| {
-            let playing = states.state(server)?.playing(channel)?;
+        let banners = if main {
+            self.banners(states)
+        } else {
+            Vec::new()
+        };
+        let apart = self.banner_apart(states);
+        let due = banners.into_iter().chain(apart).filter_map(|of| {
+            let playing = playing(of, states)?;
             playback::moves_in(&playing.clock, playing.entry.duration_ms, now)
         });
         due.min()
     }
 
-    /// The channels whose banner has a place on screen: that of the call view,
-    /// then that of the open queue, unless it is the same.
-    pub(crate) fn banner_places(&self, states: &dyn ServerStates) -> [Option<Place>; 2] {
-        let call = states.active_voice().filter(|_| self.call_shown(states));
+    /// The banners of the call view, if it is on screen. While I watch there,
+    /// the music has none: it would take the room of the player, which would
+    /// pause and close (F521, F532). It is then in its queue.
+    pub(crate) fn banners_in_call(&self, states: &dyn ServerStates) -> Vec<QueueOf> {
+        let Some(place) = states.active_voice().filter(|_| self.call_shown(states)) else {
+            return Vec::new();
+        };
+        let watching = self.playback.watch.is_some() && self.playback.place() == ViewerPlace::Call;
+        let kinds = PlaybackMedia::ALL.into_iter();
+        kinds
+            .filter(|media| !watching || *media == PlaybackMedia::Video)
+            .map(|media| (place, media))
+            .collect()
+    }
+
+    /// The banners that have a place in the main window: those of the call
+    /// view, then that of the open queue, unless it is already there.
+    pub(super) fn banners(&self, states: &dyn ServerStates) -> Vec<QueueOf> {
+        let mut banners = self.banners_in_call(states);
         let queue = self.side.shown.queue();
-        let queue = queue.filter(|place| self.selected() == Some(place.0) && call != Some(*place));
-        [call, queue]
+        let shown = queue.filter(|(place, _)| self.selected() == Some(place.0));
+        banners.extend(shown.filter(|of| !banners.contains(of)));
+        banners
+    }
+
+    /// That of the windows of the player, while one is seen (F535).
+    pub(super) fn banner_apart(&self, states: &dyn ServerStates) -> Option<QueueOf> {
+        let voice = states.active_voice();
+        let seen = voice.filter(|_| self.player_seen_apart(states));
+        seen.map(|place| (place, PlaybackMedia::Video))
     }
 }

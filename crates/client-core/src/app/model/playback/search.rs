@@ -11,7 +11,6 @@ use disvoice_protocol::{
 
 use super::super::super::command::{Asked, Command};
 use super::super::super::composer::Arrow;
-use super::super::super::composer::command::CommandWord;
 use super::super::super::playback::{ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot};
@@ -168,10 +167,7 @@ impl AppModel {
         let online = self.slot(chat.0).is_some_and(Slot::is_online);
         let state = state.filter(|_| online).ok_or(PlaybackRefusal::Offline)?;
         let channel = channel_of(chat, state, states.active_voice())?;
-        ChannelFacts::of(state, channel).check(match media {
-            PlaybackMedia::Music => CommandWord::Play,
-            PlaybackMedia::Video => CommandWord::Watch,
-        })
+        ChannelFacts::of(state, channel).may_launch(media)
     }
 
     /// Do the arrows and Enter go to the results over this chat? Only while

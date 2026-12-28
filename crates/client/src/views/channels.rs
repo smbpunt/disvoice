@@ -22,7 +22,7 @@ use super::widgets::{
     Face, caption, floating_menu, link, mention_pill, panel, raised, section_label, server_tile,
     tile_size, unread_pill,
 };
-use super::{Ctx, channel_videos, notifications, participants, playback, top_bar, user_panel};
+use super::{Ctx, channel_videos, notifications, participants, playing, top_bar, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -205,7 +205,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .iter()
                 .map(|participant| participants::row(participant, ctx)),
         )
-        .children(playback::row(channel, ctx))
+        .children(playing::rows(channel, ctx))
         .children(channel_videos::rows(channel, ctx))
 }
 

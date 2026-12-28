@@ -15,7 +15,7 @@ use super::visibility::window;
 use super::*;
 use crate::app::command::Purpose;
 use crate::app::intent::{PlaybackOrder, SharedSlider, Slider, Step};
-use crate::app::view::{CenterView, PlaybackBannerView, PlayingKind};
+use crate::app::view::{CenterView, PlaybackBannerView, PlayingKind, PlayingView};
 use crate::desktop::WindowSeen;
 use crate::servers::RequestError;
 
@@ -26,8 +26,15 @@ fn call(rig: &Rig) -> crate::app::view::CallView {
     }
 }
 
+fn is_video(banner: &PlaybackBannerView) -> bool {
+    banner.playing.kind == PlayingKind::Video
+}
+
+/// That of the video.
 fn banner(rig: &Rig) -> PlaybackBannerView {
-    call(rig).banner.expect("a banner")
+    let banners = call(rig).banners;
+    let mut videos = banners.into_iter().filter(is_video);
+    videos.next().expect("a banner")
 }
 
 /// Item 7, of `requester`, 200 s long, at 60 s.
@@ -69,25 +76,34 @@ fn what_plays_is_shown_but_not_counted() {
         channels.find(|shown| shown.id == channel(SALON)).unwrap()
     };
     let (people, count) = (call(&rig).participants, item_of(&rig).participants.len());
-    assert_eq!((call(&rig).playing, call(&rig).banner), (None, None));
+    assert_eq!((call(&rig).playing, call(&rig).banners), (vec![], vec![]));
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let playing = call(&rig).playing.unwrap();
+    let shown = call(&rig).playing;
+    let [playing] = shown.as_slice() else {
+        panic!("the video alone expected, got {shown:?}");
+    };
     assert_eq!(
         (playing.kind, playing.label.as_str()),
         (PlayingKind::Video, "Vidéo")
     );
     assert_eq!(playing.title, "Un titre");
-    assert_eq!(item_of(&rig).playing, Some(playing));
+    assert_eq!(item_of(&rig).playing, shown);
     assert_eq!(call(&rig).participants, people);
     assert_eq!(item_of(&rig).participants.len(), count);
-    rig.changed(Some(current(
-        item(8, PlaybackMedia::Music, BOB),
-        PlaybackState::Playing,
-        0,
-    )));
-    assert_eq!(call(&rig).playing.unwrap().label, "Musique");
+    // Two lines with a music, neither of them counted.
+    rig.music(8, PlaybackState::Playing);
+    let labels = |shown: &[PlayingView]| -> Vec<_> {
+        shown.iter().map(|playing| playing.label.clone()).collect()
+    };
+    assert_eq!(labels(&call(&rig).playing), ["Musique", "Vidéo"]);
+    assert_eq!(item_of(&rig).playing, call(&rig).playing);
+    assert_eq!(call(&rig).participants, people);
+    assert_eq!(item_of(&rig).participants.len(), count);
     rig.changed(None);
-    assert_eq!((call(&rig).playing, item_of(&rig).playing), (None, None));
+    assert_eq!(
+        (call(&rig).playing, item_of(&rig).playing),
+        (vec![], vec![])
+    );
 }
 
 /// F528: without the control, no button, and a bar that does not move.
@@ -150,7 +166,10 @@ fn a_double_click_on_next_skips_one_item() {
     advance(&mut rig.harness, Duration::from_millis(400));
     rig.intent(next);
     assert_eq!(rig.sent.len(), 2, "a later click counts");
-    order(&mut rig, PlaybackOrder::Remove(entry_id(9)));
+    order(
+        &mut rig,
+        PlaybackOrder::Remove(PlaybackMedia::Video, entry_id(9)),
+    );
     assert_eq!(rig.sent.len(), 3, "another button is not a double click");
 }
 
@@ -160,7 +179,11 @@ fn a_double_click_on_next_skips_one_item() {
 fn the_bar_sends_its_position_when_released() {
     let mut rig = Rig::new(Role::Admin);
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    let bar = Slider::Shared(SharedSlider::Position(
+        A,
+        channel(SALON),
+        PlaybackMedia::Video,
+    ));
     for permille in [400, 450, 500] {
         rig.intent(slide(bar, permille));
     }
@@ -184,7 +207,11 @@ fn the_bar_sends_its_position_when_released() {
 fn a_position_held_dies_with_its_item() {
     let mut rig = Rig::new(Role::Admin);
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    let bar = Slider::Shared(SharedSlider::Position(
+        A,
+        channel(SALON),
+        PlaybackMedia::Video,
+    ));
     rig.intent(slide(bar, 500));
     let mut next = item(8, PlaybackMedia::Video, BOB);
     next.entry.duration_ms = PlaybackDuration::new(100_000).ok();
@@ -206,7 +233,11 @@ fn a_position_held_dies_with_its_item() {
 fn a_slider_no_longer_mine_is_let_go() {
     let mut rig = Rig::new(Role::Member);
     plays(&mut rig, ME, PlaybackState::Playing);
-    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    let bar = Slider::Shared(SharedSlider::Position(
+        A,
+        channel(SALON),
+        PlaybackMedia::Video,
+    ));
     rig.intent(slide(bar, 800));
     assert_eq!(banner(&rig).progress.unwrap().slider.permille, 800);
     plays(&mut rig, BOB, PlaybackState::Playing);
@@ -220,7 +251,11 @@ fn a_slider_no_longer_mine_is_let_go() {
 fn a_refused_position_goes_back() {
     let mut rig = Rig::new(Role::Admin);
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    let bar = Slider::Shared(SharedSlider::Position(
+        A,
+        channel(SALON),
+        PlaybackMedia::Video,
+    ));
     let drawn = |rig: &Rig| banner(rig).progress.unwrap().slider.permille;
     rig.intent(slide(bar, 500));
     rig.intent(Intent::ReleaseSlider(bar));
@@ -290,6 +325,6 @@ fn nothing_wakes_for_a_banner_still_or_out_of_sight() {
     );
     // The queue brings its own banner beside the chat.
     chat(&mut rig);
-    order(&mut rig, PlaybackOrder::OpenQueue);
+    order(&mut rig, PlaybackOrder::OpenQueue(PlaybackMedia::Video));
     assert!(moves_in(&rig).is_some());
 }

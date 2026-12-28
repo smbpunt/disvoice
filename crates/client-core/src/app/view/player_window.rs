@@ -2,6 +2,8 @@
 //! fills a screen. Both show the same: the banner, the buttons, then the
 //! player, never one over another.
 
+use disvoice_protocol::PlaybackMedia;
+
 use super::super::model::AppModel;
 use super::super::model::playback::video_of;
 use super::super::model::share_viewer::ViewerPlace;
@@ -30,8 +32,8 @@ pub struct PlayerWindowView {
     pub kept: Option<WindowPlacement>,
 }
 
-/// `None`: no window of the player is open. Not for music, which has nothing
-/// to show: the choice stays for the next video.
+/// `None`: no window of the player is open. The music has nothing to show there
+/// and changes nothing of it.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<PlayerWindowView> {
     let place = model.playback.place();
     if place == ViewerPlace::Call {
@@ -46,7 +48,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Player
         title: playing.entry.title.to_string(),
         banner: PlaybackBannerView {
             queue: None,
-            ..banner::banner(model, states, channel)?
+            ..banner::banner(model, states, (channel, PlaybackMedia::Video))?
         },
         watch: watch::watched(status, place, lang),
         behind: ViewerLabel::ShownFullscreen.text(lang).to_owned(),

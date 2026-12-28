@@ -1,7 +1,7 @@
 //! "Notifications" tab (F349) and the "Notifications" menu of a server or
 //! a place (F342): what they show, from the model.
 
-use disvoice_protocol::{ChannelId, ChannelKind, FeatureState};
+use disvoice_protocol::{ChannelId, ChannelKind, FeatureState, PlaybackMedia};
 
 use super::super::intent::{Intent, LevelTarget, NotifyIntent, PlaybackOrder, SettingsTab};
 use super::super::model::AppModel;
@@ -61,8 +61,9 @@ pub struct LevelMenuView {
     pub target: LevelTarget,
     /// The three levels.
     pub options: Vec<LevelOption>,
-    /// "File d'attente" of a voice channel, for whoever sees it (F528).
-    pub queue: Option<(String, Intent)>,
+    /// The queues of a voice channel that have an item, music then videos, for
+    /// whoever sees them (F528).
+    pub queues: Vec<(String, Intent)>,
 }
 
 pub(super) fn view(model: &AppModel) -> NotificationsView {
@@ -159,24 +160,34 @@ pub(super) fn menu(model: &AppModel, state: &ServerState) -> Option<LevelMenuVie
         title: NotifyLabel::Menu.text(lang).to_owned(),
         target,
         options: options(lang, current, |level| NotifyIntent::SetLevel(target, level)),
-        queue: match target {
-            LevelTarget::Server => None,
-            LevelTarget::Place(place) => queue(state, (server, place), lang),
+        queues: match target {
+            LevelTarget::Server => Vec::new(),
+            LevelTarget::Place(place) => queues(state, (server, place), lang),
         },
     })
 }
 
-/// Entry that opens the queue of a voice channel (F528), one's own or, for an
-/// admin, any; none while music and videos are switched off (F542).
-fn queue(
+/// Entries that open the queues of a voice channel, one for each that has an
+/// item, playing or not (F528); one's own channel or, for an admin, any; none while music and videos are switched off (F542).
+fn queues(
     state: &ServerState,
     (server, channel): (ServerId, ChannelId),
     lang: Lang,
-) -> Option<(String, Intent)> {
-    let voice = matches!(state.channel(channel)?.kind, ChannelKind::Voice { .. });
+) -> Vec<(String, Intent)> {
+    let known = state.channel(channel);
+    let voice = known.is_some_and(|known| matches!(known.kind, ChannelKind::Voice { .. }));
     let on = state.features().playback == FeatureState::Enabled;
-    (voice && on && sees_queue(state, channel)).then(|| {
-        let open = Intent::PlaybackOrder(server, channel, PlaybackOrder::OpenQueue);
-        (PlaybackLabel::Queue.text(lang).to_owned(), open)
-    })
+    if !voice || !on || !sees_queue(state, channel) {
+        return Vec::new();
+    }
+    let used = |media: &PlaybackMedia| {
+        let waits = state.playback_queue(channel, *media);
+        state.playing(channel, *media).is_some() || waits.is_some_and(|queue| !queue.is_empty())
+    };
+    let entry = |media| {
+        let open = Intent::PlaybackOrder(server, channel, PlaybackOrder::OpenQueue(media));
+        (PlaybackLabel::Queue(media).text(lang).to_owned(), open)
+    };
+    let kinds = PlaybackMedia::ALL.into_iter();
+    kinds.filter(used).map(entry).collect()
 }

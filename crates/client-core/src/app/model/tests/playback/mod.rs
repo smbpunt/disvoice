@@ -3,6 +3,7 @@
 
 mod answers;
 mod banner;
+mod both;
 mod commands;
 mod launched;
 mod leaving;
@@ -16,6 +17,7 @@ mod share_sound;
 mod together;
 mod visibility;
 mod watch;
+mod which_one;
 mod window_offers;
 mod window_rule;
 mod windows;
@@ -195,20 +197,24 @@ impl Rig {
         self.changed(Some(current(video, PlaybackState::Playing, 60)));
     }
 
-    /// What plays now in the room, told as the server does: what starts, then
-    /// the end of the other kind.
+    /// The music, or the video, that plays now in the room; `None`: nothing
+    /// plays any more, of either.
     fn changed(&mut self, current: Option<ChannelPlayback>) {
-        let state = self.harness.states.servers.get(&A).unwrap();
-        let before = state.playing(channel(SALON)).map(|playing| playing.media);
-        let now = current.as_ref().map(|playback| playback.media);
         if let Some(playback) = current {
-            self.told(started(playback));
+            return self.told(started(playback));
         }
-        if let Some(media) = before
-            && before != now
-        {
+        let state = self.harness.states.servers.get(&A).unwrap();
+        let playing = state.all_playing(channel(SALON));
+        let over: Vec<_> = playing.map(|playing| playing.media).collect();
+        for media in over {
             self.told(ended(SALON, media));
         }
+    }
+
+    /// Bob's music `id` in the room.
+    fn music(&mut self, id: u64, state: PlaybackState) {
+        let music = item(id, PlaybackMedia::Music, BOB);
+        self.changed(Some(current(music, state, 30)));
     }
 
     fn told(&mut self, event: PlaybackEvent) {

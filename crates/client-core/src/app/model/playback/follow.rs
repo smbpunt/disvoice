@@ -8,7 +8,6 @@ use super::super::super::command::Command;
 use super::super::super::playback::{Control, Viewer};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
-use super::super::share_viewer::ViewerMove;
 use super::{Player, player, video_of};
 use crate::player::{
     PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerSetup, PlayerShown, PlayerVolume,
@@ -40,15 +39,14 @@ impl AppModel {
             return Vec::new();
         };
         let place = watch.place;
-        // Cut from the server, the player goes on with what it knows.
-        let over = states
-            .state(place.0)
-            .is_some_and(|state| state.playing(place.1).is_none());
+        let playing = video_of(place, states);
+        // Cut from the server, the player goes on with what it knows. The music
+        // says nothing of the videos.
+        let over = playing.is_none() && states.state(place.0).is_some();
         if over || states.active_voice() != Some(place) {
             return self.stop_watching();
         }
         let mut commands = Vec::new();
-        let playing = video_of(place, states);
         let entry = playing.map(|playing| playing.entry.entry_id);
         let window = PlayerWindow::from(watch.shown_in);
         let kept = |open: &Player| Some(open.entry) == entry && open.window == window;
@@ -59,10 +57,6 @@ impl AppModel {
         if let Some(watch) = &mut self.playback.watch {
             watch.failed = watch.failed.filter(|(failed, _)| Some(*failed) == entry);
             watch.told = watch.told.filter(|told| Some(*told) == entry);
-            // Nothing to see in fullscreen while music plays.
-            if playing.is_none() {
-                watch.shown_in = watch.shown_in.after(ViewerMove::ExitFullscreen, false);
-            }
         }
         if let Some(playing) = playing {
             commands.extend(self.follow_video(playing, states));
