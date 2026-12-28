@@ -59,7 +59,7 @@ where
             None => *roles.entry(requester).or_insert(role_of(store, requester)?),
         };
         let mut channels = layout.channels.iter();
-        let channel = channels.find(|channel| channel.id == entry.channel);
+        let channel = channels.find(|channel| channel.id == entry.deck.channel);
         let allowed = channel.is_some_and(|channel| may_launch(role, state, channel.kind).is_ok());
         if !allowed {
             unallowed.insert(entry.entry_id);

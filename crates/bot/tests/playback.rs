@@ -71,6 +71,7 @@ async fn play(admin: &mut Connection, text: ChannelId, video_id: VideoId) {
     ask(admin, request).await;
     let entry_id: PlaybackEntryId = wait_for(admin, |message| match message {
         ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
+            media: PlaybackMedia::Video,
             current: Some(current),
             ..
         }) => Some(current.entry.entry_id),

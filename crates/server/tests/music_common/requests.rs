@@ -9,7 +9,7 @@ use disvoice_protocol::{
 
 use super::{Program, lasts, text};
 use crate::files_common::Session;
-use crate::play_common::{acked, send};
+use crate::play_common::{Bench, acked, send};
 
 /// What a launch became: place of the first entry, how many were added, how
 /// many were asked for.
@@ -72,6 +72,24 @@ pub async fn queued(session: &mut Session, id: u32) -> Queued {
             _ => {}
         }
     }
+}
+
+/// Launches the music, or the video, of this title from "général"; what became
+/// of it. The program says that it lasts ten minutes. Long enough after the one
+/// before for the rate of a member never to stop it.
+pub async fn launched(
+    bench: &Bench,
+    program: &mut Program,
+    session: &mut Session,
+    (media, title): (PlaybackMedia, &str),
+) -> Queued {
+    bench.clock.advance_seconds(7);
+    let video_id = bench.youtube.video(title);
+    let target = PlaybackTarget::Video { video_id };
+    let request = start(bench.channel("général"), media, target);
+    let id = accepted(session, request).await;
+    program.describe(title, 600).await;
+    queued(session, id).await
 }
 
 /// What the search `id` found.

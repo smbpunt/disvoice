@@ -52,7 +52,6 @@ async fn a_video_is_launched_by_its_identifier() {
     }
     let shown = bench.state(salon).await;
     assert_eq!(shown.titles(), ["Première", "Deuxième"]);
-    assert_eq!(shown.media(), Some(PlaybackMedia::Video));
     let entry = shown.current.unwrap().entry;
     assert_eq!(entry.requester.user_id, alice.user_id);
     assert_eq!(entry.duration_ms, None);

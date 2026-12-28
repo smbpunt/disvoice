@@ -24,8 +24,7 @@ pub(super) async fn start(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
-    text_channel: ChannelId,
-    (media, target): (PlaybackMedia, PlaybackTarget),
+    (text_channel, media, target): (ChannelId, PlaybackMedia, PlaybackTarget),
 ) -> Result<(), ErrorCode> {
     require_writable(context, caller, text_channel).await?;
     let seat = context.voice.seat_of(caller.participant()).await?;

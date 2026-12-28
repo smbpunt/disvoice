@@ -1,7 +1,8 @@
 //! What every voice channel plays, and who is seated where, pure logic: each
-//! request is checked (`orders`, by `rights::playback`), then acts on the
-//! queue of its channel (`model`). What there is to tell is gathered in [`Untold`],
-//! that the task sends.
+//! request is checked (`orders`, by `rights::playback`), then acts on one queue
+//! (`model`). The music and the videos of a channel are apart (F521): only the
+//! seats are common. What there is to tell is gathered in [`Untold`], that the
+//! task sends.
 //!
 //! An entry that is over, or no longer the current one, makes a request
 //! succeed without effect: it only came too late.
@@ -16,12 +17,11 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, Nickname, PlaybackCount, PlaybackEntryId, QueuePlace, UserId,
 };
 
-use told::Seen;
 pub(super) use told::Untold;
 
 use super::entry::Entry;
-use super::handle::{Added, Asker, Launched, NewEntry};
-use super::model::{ChannelQueue, Outcome, QueueFull};
+use super::handle::{Added, Asker, Deck, Launched, NewEntry};
+use super::model::{Outcome, Queue, QueueFull};
 use super::notes::NoteOrigin;
 use crate::rights::playback::may_control;
 use crate::voice::Participant;
@@ -44,11 +44,11 @@ struct Seat {
     serial: u64,
 }
 
-/// Queues of the voice channels, owned by the task.
+/// Seats and queues of the voice channels, owned by the task.
 #[derive(Debug, Default)]
 pub(super) struct Playbacks {
     seats: HashMap<UserId, Seat>,
-    queues: BTreeMap<ChannelId, ChannelQueue>,
+    queues: BTreeMap<Deck, Queue>,
     /// Entries launched since the start of the server.
     launched: u64,
     untold: Untold,
@@ -56,12 +56,12 @@ pub(super) struct Playbacks {
 
 impl Playbacks {
     /// This session is seated in this channel: it learns what plays there
-    /// (F543), and a queue left alone goes on (F525).
+    /// (F543), and the queues left alone go on (F525).
     pub(super) fn seated(&mut self, who: Participant, channel: ChannelId, now: Duration) {
         let Participant { user, serial } = who;
         self.left(user, now);
         self.seats.insert(user, Seat { channel, serial });
-        self.change(channel, |queue| queue.joined(now));
+        self.change_both(channel, |queue| queue.joined(now));
         self.untold.asked.push((user, channel));
     }
 
@@ -70,9 +70,9 @@ impl Playbacks {
         let Some(Seat { channel, .. }) = self.seats.remove(&user) else {
             return;
         };
-        self.change(channel, |queue| queue.departed(user, now));
+        self.change_both(channel, |queue| queue.departed(user, now));
         if self.present(channel).is_empty() {
-            self.change(channel, |queue| queue.emptied(now));
+            self.change_both(channel, |queue| queue.emptied(now));
         }
     }
 
@@ -104,29 +104,28 @@ impl Playbacks {
     }
 
     /// Adds an entry already resolved, whose right was checked, at the end of
-    /// the queue of its channel; its place there.
+    /// its queue; its place there.
     pub(super) fn add(&mut self, new: NewEntry, now: Duration) -> Result<QueuePlace, AddRefusal> {
-        let NewEntry { channel, media, .. } = new;
-        if !self.is_in(new.requester.user_id, channel) {
+        let deck = new.deck;
+        if !self.is_in(new.requester.user_id, deck.channel) {
             return Err(AddRefusal::NotInChannel);
         }
         let id = PlaybackEntryId::new(self.launched + 1).map_err(|_| QueueFull)?;
         let entry = Entry {
-            media,
             origin: Some(NoteOrigin::new(new.requester.user_id, new.text_channel)),
             shown: new.shown(id),
         };
-        let place = match self.queues.get_mut(&channel) {
+        let place = match self.queues.get_mut(&deck) {
             Some(queue) => {
                 let place = queue.add(entry)?;
-                self.untold.queues.insert((channel, media));
+                self.untold.queues.insert(deck);
                 place
             }
             None => {
                 let first = QueuePlace::new(0).map_err(|_| QueueFull)?;
-                let queue = ChannelQueue::starting(entry, now);
-                self.queues.insert(channel, queue);
-                self.change(channel, |_| Outcome::Next);
+                let queue = Queue::starting(deck.media, entry, now);
+                self.queues.insert(deck, queue);
+                self.change(deck, |_| Outcome::Next);
                 first
             }
         };
@@ -134,38 +133,38 @@ impl Playbacks {
         Ok(place)
     }
 
-    /// The channel where this entry is the current one, for someone seated
-    /// there; `None` if the entry is over or waits, `invalid_state` for
+    /// Where this entry is the current one, for someone seated in its channel;
+    /// `None` if the entry is over or waits, `invalid_state` for
     /// someone who is not in its channel.
-    fn current_channel(
+    fn current_deck(
         &self,
         asker: Asker,
         entry_id: PlaybackEntryId,
-    ) -> Result<Option<ChannelId>, ErrorCode> {
-        let Some((channel, _)) = self.find(entry_id) else {
+    ) -> Result<Option<Deck>, ErrorCode> {
+        let Some((deck, _)) = self.find(entry_id) else {
             return Ok(None);
         };
-        if !self.sits(asker, channel) {
+        if !self.sits(asker, deck.channel) {
             return Err(ErrorCode::InvalidState);
         }
-        let queue = self.queues.get(&channel);
+        let queue = self.queues.get(&deck);
         let current = queue.is_some_and(|queue| queue.is_current(entry_id));
-        Ok(current.then_some(channel))
+        Ok(current.then_some(deck))
     }
 
-    /// Channel and requester of an entry that plays or waits.
-    fn find(&self, entry_id: PlaybackEntryId) -> Option<(ChannelId, UserId)> {
+    /// Place and requester of an entry that plays or waits.
+    fn find(&self, entry_id: PlaybackEntryId) -> Option<(Deck, UserId)> {
         let found = |launched: &Launched| launched.entry_id == entry_id;
         let launched = self.launched().find(found)?;
-        Some((launched.channel, launched.requester))
+        Some((launched.deck, launched.requester))
     }
 
     /// Every entry that plays or waits, in every channel.
     pub(super) fn launched(&self) -> impl Iterator<Item = Launched> {
-        self.queues.iter().flat_map(|(channel, queue)| {
+        self.queues.iter().flat_map(|(deck, queue)| {
             queue.entries().map(|entry| Launched {
                 entry_id: entry.shown.entry_id,
-                channel: *channel,
+                deck: *deck,
                 requester: entry.shown.requester.user_id,
             })
         })
@@ -208,19 +207,23 @@ impl Playbacks {
     /// Removes these entries, the current ones included: they are no longer
     /// allowed (F541), or their channel is gone (F525).
     pub(super) fn remove(&mut self, gone: &HashSet<PlaybackEntryId>, now: Duration) {
-        let channels: Vec<ChannelId> = self.queues.keys().copied().collect();
-        for channel in channels {
-            self.change(channel, |queue| {
+        for deck in self.decks() {
+            self.change(deck, |queue| {
                 queue.remove(|entry| gone.contains(&entry.shown.entry_id), now)
             });
         }
     }
 
-    /// `user` is to be told what plays everywhere, and that nothing plays any
-    /// more in those of the `held` channels that stopped.
-    pub(super) fn tell_all(&mut self, user: UserId, held: Vec<ChannelId>) {
-        let playing = self.queues.keys().copied();
+    /// `user` is to be told everything that plays, and the end of what is
+    /// `held` but plays no more.
+    pub(super) fn tell_all(&mut self, user: UserId, held: Vec<Deck>) {
+        let playing = self.decks().into_iter();
         self.untold.all.push((user, playing.chain(held).collect()));
+    }
+
+    /// Where something plays.
+    fn decks(&self) -> Vec<Deck> {
+        self.queues.keys().copied().collect()
     }
 
     /// `user` has a new nickname.
@@ -232,50 +235,51 @@ impl Playbacks {
 
     /// When something happens by itself, in any channel.
     pub(super) fn deadline(&self) -> Option<Duration> {
-        self.queues
-            .values()
-            .filter_map(ChannelQueue::deadline)
-            .min()
+        self.queues.values().filter_map(Queue::deadline).min()
     }
 
     /// Everything that had to happen by itself until `now`, each at its own
     /// time: a late wake-up shifts nothing.
     pub(super) fn expire(&mut self, now: Duration) {
-        let channels: Vec<ChannelId> = self.queues.keys().copied().collect();
-        for channel in channels {
-            while let Some(at) = self.due(channel, now) {
-                self.change(channel, |queue| queue.expire(at));
+        for deck in self.decks() {
+            while let Some(at) = self.due(deck, now) {
+                self.change(deck, |queue| queue.expire(at));
             }
         }
     }
 
-    fn due(&self, channel: ChannelId, now: Duration) -> Option<Duration> {
-        let deadline = self.queues.get(&channel)?.deadline()?;
+    fn due(&self, deck: Deck, now: Duration) -> Option<Duration> {
+        let deadline = self.queues.get(&deck)?.deadline()?;
         (deadline <= now).then_some(deadline)
     }
 
-    /// Changes the queue of this channel, if it plays something, and keeps
-    /// what there is to tell.
-    fn change(&mut self, channel: ChannelId, change: impl FnOnce(&mut ChannelQueue) -> Outcome) {
+    /// What happens to the channel itself happens to both its queues.
+    fn change_both(&mut self, channel: ChannelId, change: impl Fn(&mut Queue) -> Outcome) {
+        for deck in Deck::both(channel) {
+            self.change(deck, &change);
+        }
+    }
+
+    /// Changes this queue, if something plays there, and keeps what there is
+    /// to tell.
+    fn change(&mut self, deck: Deck, change: impl FnOnce(&mut Queue) -> Outcome) {
         // Without a refusal to give, there is nothing to return.
-        let _ = self.try_change(channel, |queue| Ok(change(queue)));
+        let _ = self.try_change(deck, |queue| Ok(change(queue)));
     }
 
     fn try_change(
         &mut self,
-        channel: ChannelId,
-        change: impl FnOnce(&mut ChannelQueue) -> Result<Outcome, ErrorCode>,
+        deck: Deck,
+        change: impl FnOnce(&mut Queue) -> Result<Outcome, ErrorCode>,
     ) -> Result<(), ErrorCode> {
-        let Some(queue) = self.queues.get_mut(&channel) else {
+        let Some(queue) = self.queues.get_mut(&deck) else {
             return Ok(());
         };
-        let before = Seen::of(queue);
         let outcome = change(queue)?;
         self.untold.notes.extend(queue.take_note());
-        self.untold
-            .note((channel, outcome), before, Seen::of(queue));
+        self.untold.note(deck, outcome);
         if outcome == Outcome::Over {
-            self.queues.remove(&channel);
+            self.queues.remove(&deck);
         }
         Ok(())
     }

@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::channels::AddRefusal;
 use super::find::Item;
-use super::handle::{Added, NewEntry};
+use super::handle::{Added, Deck, NewEntry};
 use super::notes::may_write;
 use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
 use crate::chat::ChannelLookup;
@@ -111,7 +111,7 @@ pub(super) async fn check(
 }
 
 /// Launches entries: those that the queue still takes, at least one. The place
-/// of the first is 0 if nothing was playing.
+/// of the first is 0 if nothing of its kind was playing.
 ///
 /// What it depends on is read in the turn of the announcements, held until the
 /// entries are in the queue: a change of right or of nickname finds them there,
@@ -135,11 +135,14 @@ async fn read(context: &Context, user: UserId, text: ChannelId) -> Result<Known,
 async fn add(context: &Context, launch: Launch, known: Known) -> Result<Added, LaunchError> {
     let channel = launch.place.voice_channel;
     known.allows(channel)?;
+    let deck = Deck {
+        channel,
+        media: launch.media,
+    };
     let entry = |item: Item| NewEntry {
         requester: known.requester.clone(),
-        channel,
+        deck,
         text_channel: launch.place.text_channel,
-        media: launch.media,
         video_id: item.video_id,
         title: item.title,
         length: item.duration,

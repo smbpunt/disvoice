@@ -1,4 +1,4 @@
-//! Life of the queue of a channel, with a clock moved by hand.
+//! Life of one queue of a channel, with a clock moved by hand.
 
 use disvoice_protocol::{
     ChannelId, EntryNote, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
@@ -24,9 +24,8 @@ fn length(seconds: u64) -> PlaybackDuration {
 }
 
 /// Entry `id` of `requester`; its note is not left yet.
-fn entry(media: PlaybackMedia, id: u64, requester: u64) -> Entry {
+fn entry(id: u64, requester: u64) -> Entry {
     Entry {
-        media,
         shown: PlaybackEntry {
             entry_id: PlaybackEntryId::new(id).unwrap(),
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
@@ -41,20 +40,26 @@ fn entry(media: PlaybackMedia, id: u64, requester: u64) -> Entry {
     }
 }
 
-fn video(id: u64, requester: u64) -> Entry {
-    entry(PlaybackMedia::Video, id, requester)
+/// A queue of videos started at 0 with this one.
+fn videos(first: Entry) -> Queue {
+    Queue::starting(PlaybackMedia::Video, first, s(0))
+}
+
+/// The same, of music.
+fn music(first: Entry) -> Queue {
+    Queue::starting(PlaybackMedia::Music, first, s(0))
 }
 
 /// A queue started at 0, whose videos are 1, 2 and 3.
-fn queue() -> ChannelQueue {
-    let mut queue = ChannelQueue::starting(video(1, 1), s(0));
-    queue.add(video(2, 1)).unwrap();
-    queue.add(video(3, 2)).unwrap();
+fn queue() -> Queue {
+    let mut queue = videos(entry(1, 1));
+    queue.add(entry(2, 1)).unwrap();
+    queue.add(entry(3, 2)).unwrap();
     queue
 }
 
 /// The same, whose first video, of 100 s, plays from 0 for this viewer.
-fn playing() -> ChannelQueue {
+fn playing() -> Queue {
     let mut queue = queue();
     assert_eq!(queue.watch(user(1), s(0)), Ok(Outcome::Current));
     assert_eq!(plays(&mut queue, 1, 100, 0, 0), Ok(Outcome::Current));
@@ -62,7 +67,7 @@ fn playing() -> ChannelQueue {
 }
 
 fn plays(
-    queue: &mut ChannelQueue,
+    queue: &mut Queue,
     who: u64,
     long: u64,
     position: u64,
@@ -72,18 +77,17 @@ fn plays(
 }
 
 /// State and position, in seconds.
-fn told(queue: &ChannelQueue, now: u64) -> (PlaybackState, u64) {
-    let media = queue.current().media;
-    let clock = queue.told(media, s(now)).unwrap().clock;
+fn told(queue: &Queue, now: u64) -> (PlaybackState, u64) {
+    let clock = queue.told(s(now)).clock;
     (clock.state, clock.position_ms.get() / 1000)
 }
 
-fn current(queue: &ChannelQueue) -> u64 {
+fn current(queue: &Queue) -> u64 {
     queue.current().shown.entry_id.get()
 }
 
-fn waiting(queue: &ChannelQueue) -> Vec<u64> {
-    let entries = queue.told_queue(PlaybackMedia::Video);
+fn waiting(queue: &Queue) -> Vec<u64> {
+    let entries = queue.told_queue();
     let entries = entries.as_slice().iter();
     entries.map(|entry| entry.entry_id.get()).collect()
 }
@@ -92,22 +96,22 @@ fn waiting(queue: &ChannelQueue) -> Vec<u64> {
 /// freed is available again.
 #[test]
 fn the_queue_and_the_share_of_each_are_bounded() {
-    let mut queue = ChannelQueue::starting(video(1, 1), s(0));
+    let mut queue = videos(entry(1, 1));
     for id in 2..=25 {
-        assert_eq!(queue.add(video(id, 1)).unwrap().get(), id - 1);
+        assert_eq!(queue.add(entry(id, 1)).unwrap().get(), id - 1);
     }
-    assert_eq!(queue.add(video(26, 1)), Err(QueueFull));
+    assert_eq!(queue.add(entry(26, 1)), Err(QueueFull));
     for id in 26..=200 {
         let requester = (id - 1) / 25 + 1;
-        queue.add(video(id, requester)).unwrap();
+        queue.add(entry(id, requester)).unwrap();
     }
     assert_eq!(queue.entries().count(), MAX_PLAYBACK_QUEUE);
     assert_eq!(waiting(&queue).len(), 199);
-    assert_eq!(queue.add(video(201, 9)), Err(QueueFull));
+    assert_eq!(queue.add(entry(201, 9)), Err(QueueFull));
     let skipped = queue.control(PlaybackAction::Skip, s(1));
     assert_eq!(skipped, Ok(Outcome::Next));
-    assert_eq!(queue.add(video(201, 9)).unwrap().get(), 199);
-    assert_eq!(queue.add(video(202, 1)), Err(QueueFull));
+    assert_eq!(queue.add(entry(201, 9)).unwrap().get(), 199);
+    assert_eq!(queue.add(entry(202, 1)), Err(QueueFull));
 }
 
 /// F534: `waiting`, `loading`, `playing`, then `waiting` where it was; only
@@ -271,7 +275,7 @@ fn a_wrong_length_is_corrected() {
     assert_eq!(queue.deadline(), Some(s(15)));
     assert_eq!(plays(&mut queue, 1, 200, 0, 10), Ok(Outcome::Current));
     assert_eq!(queue.deadline(), Some(s(200)));
-    let told = queue.told(PlaybackMedia::Video, s(10)).unwrap();
+    let told = queue.told(s(10));
     assert_eq!(told.entry.duration_ms, Some(length(200)));
     assert_eq!(plays(&mut queue, 1, 5, 0, 20), Ok(Outcome::Current));
     assert!(queue.deadline().is_some_and(|at| at <= s(20)));

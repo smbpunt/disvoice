@@ -1,12 +1,12 @@
 //! The requests of the sessions on the queues, pure logic: each is checked by
-//! `rights::playback`, then acts on the queue of its channel.
+//! `rights::playback`, then acts on one queue.
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia};
+use disvoice_protocol::{ErrorCode, PlaybackAction, PlaybackEntryId};
 
 use super::Playbacks;
-use crate::playback::handle::{Asker, Order, Played};
+use crate::playback::handle::{Asker, Deck, Order, Played};
 use crate::playback::model::Outcome;
 use crate::playback::reports::{Finding, Word};
 use crate::rights::playback::{Clearing, may_clear, may_stop, passes_alone, sees_queue};
@@ -21,14 +21,12 @@ impl Playbacks {
     ) -> Result<(), ErrorCode> {
         match order {
             Order::Control { entry_id, action } => self.control(asker, entry_id, action, now),
-            Order::Clear { channel, media } => self.clear(asker, channel, media),
-            Order::Stop { channel, media } => {
+            Order::Clear(deck) => self.clear(asker, deck),
+            Order::Stop(deck) => {
                 if !may_stop(asker.role) {
                     return Err(ErrorCode::Forbidden);
                 }
-                self.change(channel, |queue| {
-                    queue.remove(|entry| entry.media == media, now)
-                });
+                self.change(deck, |_| Outcome::Over);
                 Ok(())
             }
             Order::Watch { entry_id } => self.watch(asker, entry_id, now),
@@ -56,11 +54,11 @@ impl Playbacks {
         action: PlaybackAction,
         now: Duration,
     ) -> Result<(), ErrorCode> {
-        let Some((channel, requester)) = self.find(entry_id) else {
+        let Some((deck, requester)) = self.find(entry_id) else {
             return Ok(());
         };
-        self.check_control(asker, channel, requester)?;
-        self.try_change(channel, |queue| {
+        self.check_control(asker, deck.channel, requester)?;
+        self.try_change(deck, |queue| {
             if queue.is_current(entry_id) {
                 return queue.control(action, now);
             }
@@ -77,23 +75,14 @@ impl Playbacks {
         })
     }
 
-    /// F524: the current entry goes on, and what waits of the other kind
-    /// stays.
-    fn clear(
-        &mut self,
-        asker: Asker,
-        channel: ChannelId,
-        media: PlaybackMedia,
-    ) -> Result<(), ErrorCode> {
-        let clearing = may_clear(asker.role, self.sits(asker, channel));
+    /// F524: the current entry goes on.
+    fn clear(&mut self, asker: Asker, deck: Deck) -> Result<(), ErrorCode> {
+        let clearing = may_clear(asker.role, self.sits(asker, deck.channel));
         let clearing = clearing.ok_or(ErrorCode::Forbidden)?;
-        self.change(channel, |queue| {
-            queue.remove_waiting(|entry| {
-                entry.media == media
-                    && match clearing {
-                        Clearing::All => true,
-                        Clearing::Own => entry.shown.requester.user_id == asker.who.user,
-                    }
+        self.change(deck, |queue| {
+            queue.remove_waiting(|entry| match clearing {
+                Clearing::All => true,
+                Clearing::Own => entry.shown.requester.user_id == asker.who.user,
             })
         });
         Ok(())
@@ -106,16 +95,16 @@ impl Playbacks {
         entry_id: PlaybackEntryId,
         now: Duration,
     ) -> Result<(), ErrorCode> {
-        let Some(channel) = self.current_channel(asker, entry_id)? else {
+        let Some(deck) = self.current_deck(asker, entry_id)? else {
             return Ok(());
         };
-        self.try_change(channel, |queue| queue.watch(asker.who.user, now))
+        self.try_change(deck, |queue| queue.watch(asker.who.user, now))
     }
 
     /// Nothing to refuse: whoever does not watch changes nothing.
     fn unwatch(&mut self, asker: Asker, entry_id: PlaybackEntryId, now: Duration) {
-        if let Ok(Some(channel)) = self.current_channel(asker, entry_id) {
-            self.change(channel, |queue| queue.unwatch(asker.who.user, now));
+        if let Ok(Some(deck)) = self.current_deck(asker, entry_id) {
+            self.change(deck, |queue| queue.unwatch(asker.who.user, now));
         }
     }
 
@@ -127,11 +116,11 @@ impl Playbacks {
         played: Played,
         now: Duration,
     ) -> Result<(), ErrorCode> {
-        let Some(channel) = self.current_channel(asker, entry_id)? else {
+        let Some(deck) = self.current_deck(asker, entry_id)? else {
             return Ok(());
         };
         let seen = (played.length, played.position);
-        self.try_change(channel, |queue| queue.plays(asker.who.user, seen, now))
+        self.try_change(deck, |queue| queue.plays(asker.who.user, seen, now))
     }
 
     /// F536: only from someone who watches the entry; the word of its
@@ -143,11 +132,11 @@ impl Playbacks {
         finding: Finding,
         now: Duration,
     ) -> Result<(), ErrorCode> {
-        let Some(channel) = self.current_channel(asker, entry_id)? else {
+        let Some(deck) = self.current_deck(asker, entry_id)? else {
             return Ok(());
         };
         let user = asker.who.user;
-        self.try_change(channel, |queue| {
+        self.try_change(deck, |queue| {
             let requester = queue.current().shown.requester.user_id;
             let word = match passes_alone(asker.role, user, requester) {
                 true => Word::Decides,

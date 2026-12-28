@@ -14,6 +14,21 @@ use super::channels::AddRefusal;
 use super::reports::Finding;
 use crate::voice::{Participant, VoiceEvent};
 
+/// The music, or the videos, of a voice channel: each has its queue and its
+/// clock, and does without the other (F521).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct Deck {
+    pub(crate) channel: ChannelId,
+    pub(crate) media: PlaybackMedia,
+}
+
+impl Deck {
+    /// Those of this channel, in the order they are told.
+    pub(super) fn both(channel: ChannelId) -> [Self; 2] {
+        PlaybackMedia::ALL.map(|media| Self { channel, media })
+    }
+}
+
 /// Who asks: this session, whose user has this role now.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Asker {
@@ -30,16 +45,10 @@ pub(super) enum Order {
         entry_id: PlaybackEntryId,
         action: PlaybackAction,
     },
-    /// Removes the entries of this kind that wait (F524).
-    Clear {
-        channel: ChannelId,
-        media: PlaybackMedia,
-    },
-    /// Stops everything of this kind (F524).
-    Stop {
-        channel: ChannelId,
-        media: PlaybackMedia,
-    },
+    /// Removes the entries that wait there (F524).
+    Clear(Deck),
+    /// Stops everything there (F524).
+    Stop(Deck),
     /// The player of the session shows this entry (F534).
     Watch { entry_id: PlaybackEntryId },
     /// It no longer does.
@@ -54,7 +63,7 @@ pub(super) enum Order {
         entry_id: PlaybackEntryId,
         finding: Finding,
     },
-    /// Asks for the state and the queue.
+    /// Asks for the states and the queues.
     Fetch { channel: ChannelId },
 }
 
@@ -69,11 +78,10 @@ pub(super) struct Played {
 #[derive(Debug, Clone)]
 pub(super) struct NewEntry {
     pub(super) requester: PlaybackRequester,
-    /// Voice channel, where the requester must still be.
-    pub(super) channel: ChannelId,
+    /// In a voice channel where the requester must still be.
+    pub(super) deck: Deck,
     /// Text channel of its note (F539), told to nobody.
     pub(super) text_channel: ChannelId,
-    pub(super) media: PlaybackMedia,
     pub(super) video_id: VideoId,
     pub(super) title: PreviewTitle,
     /// `None`: the viewers will tell.
@@ -97,7 +105,7 @@ impl NewEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Launched {
     pub(super) entry_id: PlaybackEntryId,
-    pub(super) channel: ChannelId,
+    pub(super) deck: Deck,
     pub(super) requester: UserId,
 }
 
@@ -139,7 +147,7 @@ pub(super) enum Command {
     },
     TellAll {
         user: UserId,
-        held: Vec<ChannelId>,
+        held: Vec<Deck>,
     },
     Rename {
         user: UserId,
@@ -181,21 +189,16 @@ impl PlaybackHandle {
         let _ = self.commands.send(Command::Voice(event));
     }
 
-    /// Everything that plays in every channel, each with its clock at this instant, for
-    /// `welcome` and `view_refreshed`.
+    /// Everything that plays, music and videos, each with its clock at this
+    /// instant, for `welcome` and `view_refreshed`.
     pub(crate) async fn playing(&self) -> Result<Vec<ChannelPlayback>, PlaybackClosed> {
         self.ask(|reply| Command::Playing { reply }).await
     }
 
     /// Tells `user` what plays in every channel they see, after a state that
     /// may be older than what they already know, or that does not hold it all.
-    /// `held`: the channels that play in this state, some of which may have
-    /// stopped since.
-    pub(crate) fn tell_all(
-        &self,
-        user: UserId,
-        held: Vec<ChannelId>,
-    ) -> Result<(), PlaybackClosed> {
+    /// `held`: what plays in this state, and may have stopped since.
+    pub(crate) fn tell_all(&self, user: UserId, held: Vec<Deck>) -> Result<(), PlaybackClosed> {
         self.send(Command::TellAll { user, held })
     }
 

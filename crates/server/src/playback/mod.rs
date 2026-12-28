@@ -1,11 +1,11 @@
-//! Music and videos of the voice channels (F514 to F549): one queue per
-//! channel, its clock held by the server, who controls it, the rights and the
+//! Music and videos of the voice channels (F514 to F549): one queue
+//! of each per channel, apart, its clock held by the server, who controls it, the rights and the
 //! settings (F541, F542, F546), and the notes left in the chat (F539, F540).
 //! A video is launched by its link (F515); music, searches and playlists go
 //! through the music program (`crate::music`, F545). Its sound comes later
 //! (T222): until then, a piece of music never plays, and is given up.
 //!
-//! - `model`, `entry`, `clock` and `reports`: rules of the queue of a channel, pure.
+//! - `model`, `entry`, `clock` and `reports`: rules of one queue, pure.
 //! - `channels`: the queues of all of them and the seats, pure.
 //! - `task`: owns them, tells what changes; `handle`: the way to it.
 //! - `requests`, `launch`, `allowed`: what reaches it.
@@ -33,7 +33,7 @@ use disvoice_protocol::{ErrorCode, PlaybackRequest, RequestId};
 
 pub(crate) use admin::{ProgramChange, Switch, declared_key, publish, publish_program};
 pub(crate) use allowed::stop_unallowed;
-pub(crate) use handle::PlaybackHandle;
+pub(crate) use handle::{Deck, PlaybackHandle};
 pub(crate) use launch::renamed;
 pub(crate) use launches::{Launches, spawn as spawn_launches};
 pub(crate) use task::spawn;
@@ -90,8 +90,7 @@ pub(crate) async fn handle(
                 context,
                 caller,
                 request_id,
-                text_channel_id,
-                (media, target),
+                (text_channel_id, media, target),
             )
             .await
         }

@@ -1,6 +1,6 @@
 //! Who is told what of the music and the videos (F543), against a real
-//! server: the title to those who see the voice channel, the queue and the
-//! volume to those inside and to the admins, nothing to the others.
+//! server: the title to those who see the voice channel, the queue
+//! to those inside and to the admins, nothing to the others.
 
 mod common;
 mod files_common;
@@ -100,13 +100,13 @@ async fn the_queue_is_told_inside_only() {
     let events = playback_events(&told);
     let [
         PlaybackEvent::PlaybackChanged {
-            media: Video,
-            current: Some(current),
+            media: Music,
+            current: None,
             ..
         },
         PlaybackEvent::PlaybackChanged {
-            media: Music,
-            current: None,
+            media: Video,
+            current: Some(current),
             ..
         },
         PlaybackEvent::PlaybackQueueChanged {

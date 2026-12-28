@@ -16,8 +16,6 @@ use super::reports::{self, Finding, Lengths, Word};
 /// Entry of a queue.
 #[derive(Debug)]
 pub(super) struct Entry {
-    /// Music, or a video.
-    pub(super) media: PlaybackMedia,
     /// What is told of it.
     pub(super) shown: PlaybackEntry,
     /// Where its note goes, until it leaves (F539).
@@ -45,6 +43,8 @@ pub(super) enum Player {
 /// The entry that plays, or would.
 #[derive(Debug)]
 pub(super) struct Current {
+    /// That of its queue.
+    pub(super) media: PlaybackMedia,
     pub(super) entry: Entry,
     pub(super) clock: EntryClock,
     pub(super) hold: Hold,
@@ -59,12 +59,13 @@ pub(super) struct Current {
 
 impl Current {
     /// Becomes the current one: nobody watches it yet.
-    pub(super) fn new(entry: Entry, now: Duration) -> Self {
-        let state = match entry.media {
+    pub(super) fn new(media: PlaybackMedia, entry: Entry, now: Duration) -> Self {
+        let state = match media {
             PlaybackMedia::Video => PlaybackState::Waiting,
             PlaybackMedia::Music => PlaybackState::Loading,
         };
         Self {
+            media,
             clock: EntryClock::starting(state, now),
             hold: Hold::Running,
             viewers: HashMap::new(),
@@ -76,7 +77,7 @@ impl Current {
 
     /// What the entry does when it is not paused.
     pub(super) fn ready(&self) -> PlaybackState {
-        match self.entry.media {
+        match self.media {
             // Its sound is not played yet (T222).
             PlaybackMedia::Music => PlaybackState::Loading,
             PlaybackMedia::Video => {
@@ -110,7 +111,7 @@ impl Current {
         let origin = self.entry.origin.take()?;
         let shown = &self.entry.shown;
         let note = PlaybackNote::Entry(EntryNote {
-            media: self.entry.media,
+            media: self.media,
             video_id: shown.video_id.clone(),
             title: shown.title.clone(),
             outcome,

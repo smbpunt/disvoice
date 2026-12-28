@@ -11,7 +11,9 @@ mod youtube_common;
 use disvoice_protocol::PlaybackFailure::{self, NotFound, TooLong};
 use disvoice_protocol::PlaybackMedia;
 use disvoice_protocol::companion::{CompanionFailure, FromCompanion, ToCompanion};
-use music_common::{accepted, connected, failed, lasts, music, pass, playlist, queued, start};
+use music_common::{
+    accepted, connected, failed, lasts, launched, music, pass, playlist, queued, start,
+};
 
 const HOUR: u64 = 3600;
 
@@ -31,11 +33,13 @@ async fn a_playlist_adds_what_can_be_launched() {
         program.list(&durations, 80).await;
         let added = kept.len() as u64;
         assert_eq!(queued(&mut alice, id).await, Ok((0, added, 80)));
-        let shown = bench.state(salon).await;
+        let shown = match media {
+            PlaybackMedia::Music => bench.music(salon).await,
+            PlaybackMedia::Video => bench.state(salon).await,
+        };
         assert_eq!(shown.titles(), kept);
         let entry = &shown.current.as_ref().unwrap().entry;
         assert_eq!(entry.duration_ms, Some(lasts(60)));
-        assert_eq!(shown.apart[&media].titles(), kept, "all of this kind");
         // Neither the titles nor anything else is asked of YouTube.
         assert_eq!(bench.youtube.paths(), Vec::<String>::new());
         bench.server.shutdown().await;
@@ -65,7 +69,7 @@ async fn a_playlist_without_anything_to_launch_is_refused() {
         .send(&failed(number, CompanionFailure::NotFound))
         .await;
     assert_eq!(queued(&mut alice, id).await, Err(NotFound));
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     bench.server.shutdown().await;
 }
 
@@ -98,18 +102,19 @@ async fn a_playlist_fills_the_queue_up_to_its_bounds() {
     let id = accepted(&mut carol, request()).await;
     program.list(&[Some(60); 50], 50).await;
     assert_eq!(queued(&mut carol, id).await, full);
-    assert_eq!(bench.state(salon).await.titles().len(), 200);
+    assert_eq!(bench.music(salon).await.titles().len(), 200);
     bench.server.shutdown().await;
 }
 
-/// F519: what was asked for first goes first, however long its answer takes.
+/// F519: in a queue, what was asked for first goes first, however long its
+/// answer takes.
 #[tokio::test]
 async fn a_slow_playlist_keeps_its_turn() {
     let (mut bench, mut program) = connected().await;
     let (salon, text) = (bench.channel("salon"), bench.channel("général"));
     let mut alice = bench.seated("alice", salon).await;
     let mut bob = bench.seated("bob", salon).await;
-    let slow = accepted(&mut alice, start(text, PlaybackMedia::Video, playlist())).await;
+    let slow = accepted(&mut alice, start(text, PlaybackMedia::Music, playlist())).await;
     let list = program.next_text().await.unwrap();
     assert_eq!(
         list,
@@ -118,7 +123,7 @@ async fn a_slow_playlist_keeps_its_turn() {
     let quick = accepted(&mut bob, music(text, "aaaaaaaaaaa")).await;
     program.describe("Une chanson", 60).await;
     program.alive().await;
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     let videos = music_common::listed(&[Some(60), Some(60)]);
     program
         .send(&FromCompanion::Listed {
@@ -131,9 +136,51 @@ async fn a_slow_playlist_keeps_its_turn() {
         .await;
     assert_eq!(queued(&mut alice, slow).await, Ok((0, 2, 2)));
     assert_eq!(queued(&mut bob, quick).await, Ok((2, 1, 1)));
-    let shown = bench.state(salon).await;
+    let shown = bench.music(salon).await;
     assert_eq!(shown.titles(), ["Titre 1", "Titre 2", "Une chanson"]);
     bench.server.shutdown().await;
+}
+
+/// F521: a slow playlist of music delays no video, nor the other way round:
+/// only the launches of its own queue wait for it.
+#[tokio::test]
+async fn a_slow_playlist_does_not_hold_the_other_kind() {
+    for slow in PlaybackMedia::ALL {
+        let quick = match slow {
+            PlaybackMedia::Music => PlaybackMedia::Video,
+            PlaybackMedia::Video => PlaybackMedia::Music,
+        };
+        let (mut bench, mut program) = connected().await;
+        let (salon, text) = (bench.channel("salon"), bench.channel("général"));
+        let mut alice = bench.seated("alice", salon).await;
+        let mut bob = bench.seated("bob", salon).await;
+        let asked = accepted(&mut alice, start(text, slow, playlist())).await;
+        let ToCompanion::List { request_id, .. } = program.next().await else {
+            panic!("list expected");
+        };
+        // No time passes: the turn of the playlist is still its own.
+        for (place, title) in ["Une", "Deux"].into_iter().enumerate() {
+            let queued = launched(&bench, &mut program, &mut bob, (quick, title)).await;
+            assert_eq!(queued, Ok((place as u64, 1, 1)), "{slow:?} is slow");
+        }
+        let [music, videos] = bench.both(salon).await;
+        let (waited, launched) = match slow {
+            PlaybackMedia::Music => (music, videos),
+            PlaybackMedia::Video => (videos, music),
+        };
+        assert_eq!(launched.titles(), ["Une", "Deux"]);
+        assert_eq!(waited.current, None);
+        let listed = FromCompanion::Listed {
+            request_id,
+            title: None,
+            videos: music_common::listed(&[Some(60), Some(60)]),
+            total: 2,
+            last: true,
+        };
+        program.send(&listed).await;
+        assert_eq!(queued(&mut alice, asked).await, Ok((0, 2, 2)));
+        bench.server.shutdown().await;
+    }
 }
 
 /// F545: a program stuck on a playlist does not hold back what the others
@@ -153,7 +200,7 @@ async fn a_stuck_playlist_loses_its_turn() {
     program.describe("Une chanson", 60).await;
     program.alive().await;
     pass(&mut bench, &mut program, 14).await;
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     pass(&mut bench, &mut program, 1).await;
     assert_eq!(queued(&mut bob, quick).await, Ok((0, 1, 1)));
     let videos = music_common::listed(&[Some(60)]);

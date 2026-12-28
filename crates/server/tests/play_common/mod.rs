@@ -17,8 +17,8 @@ use std::time::Duration;
 use disvoice_protocol::{
     ChannelId, ClientMessage, CurrentPlayback, ErrorCode, MessageBody, OutgoingContent,
     PlaybackAction, PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackEvent, PlaybackMedia,
-    PlaybackPosition, PlaybackQueue, PlaybackReport, PlaybackRequest, PlaybackState,
-    PlaybackTarget, SelfVoice, ServerMessage, Timestamp,
+    PlaybackPosition, PlaybackQueue, PlaybackQueueChange, PlaybackReport, PlaybackRequest,
+    PlaybackState, PlaybackTarget, SelfVoice, ServerMessage, Timestamp,
 };
 use disvoice_server::{ManualClock, ManualTimer, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
@@ -48,52 +48,18 @@ pub struct Bench {
     marks: u32,
 }
 
-/// What a channel plays, as an admin sees it: music and videos together, in
-/// the order they were launched.
+/// The music or the videos of a channel, as an admin sees them.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Shown {
     pub current: Option<CurrentPlayback>,
     pub waiting: Vec<PlaybackEntry>,
-    /// The same, as it is told: each kind apart.
-    pub apart: BTreeMap<PlaybackMedia, Kind>,
-}
-
-/// One of the two queues of a channel.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Kind {
-    pub current: Option<CurrentPlayback>,
-    pub waiting: PlaybackQueue,
-}
-
-impl Kind {
-    /// Every title, the current one first.
-    pub fn titles(&self) -> Vec<&str> {
-        let current = self.current.iter().map(|current| &current.entry);
-        let all = current.chain(self.waiting.as_slice());
-        all.map(|entry| entry.title.as_str()).collect()
-    }
 }
 
 impl Shown {
-    fn of(apart: BTreeMap<PlaybackMedia, Kind>) -> Self {
-        let current = apart.values().filter_map(|kind| kind.current.clone());
-        let current: Vec<_> = current.collect();
-        assert!(current.len() <= 1, "one queue for both: {current:?}");
-        let waiting = apart.values().flat_map(|kind| kind.waiting.as_slice());
-        let mut waiting: Vec<_> = waiting.cloned().collect();
-        waiting.sort_by_key(|entry| entry.entry_id);
-        Self {
-            current: current.into_iter().next(),
-            waiting,
-            apart,
-        }
-    }
-
-    /// Kind of the current entry.
-    pub fn media(&self) -> Option<PlaybackMedia> {
-        let mut kinds = self.apart.iter();
-        let playing = kinds.find(|(_, kind)| kind.current.is_some());
-        playing.map(|(media, _)| *media)
+    /// Its queue once this change is applied.
+    fn change(&mut self, change: PlaybackQueueChange) {
+        let queue = PlaybackQueue::new(std::mem::take(&mut self.waiting)).unwrap();
+        self.waiting = queue.changed(change).into_inner();
     }
 
     /// State and position in seconds of the current entry.
@@ -197,8 +163,22 @@ impl Bench {
         entry
     }
 
-    /// What this channel plays now, read by the admin.
+    /// The videos of this channel now, read by the admin; it has no music.
     pub async fn state(&mut self, channel: ChannelId) -> Shown {
+        let [music, videos] = self.both(channel).await;
+        assert_eq!(music, Shown::default(), "read both");
+        videos
+    }
+
+    /// The music of this channel now, read by the admin; it has no video.
+    pub async fn music(&mut self, channel: ChannelId) -> Shown {
+        let [music, videos] = self.both(channel).await;
+        assert_eq!(videos, Shown::default(), "read both");
+        music
+    }
+
+    /// The music, then the videos of this channel now, read by the admin.
+    pub async fn both(&mut self, channel: ChannelId) -> [Shown; 2] {
         let mark = self.channel("repère");
         for channel_id in [channel, mark] {
             let request = PlaybackRequest::FetchPlayback { channel_id };
@@ -207,25 +187,25 @@ impl Bench {
             // Its answer comes before or after what it asks for.
             self.root.raw.send(1_000_000 + self.marks, request).await;
         }
-        let mut apart: BTreeMap<PlaybackMedia, Kind> = BTreeMap::new();
+        let mut both: BTreeMap<PlaybackMedia, Shown> = BTreeMap::new();
         loop {
             match self.root.next().await {
                 ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
                     channel_id,
                     media,
                     current,
-                }) if channel_id == channel => apart.entry(media).or_default().current = current,
+                }) if channel_id == channel => both.entry(media).or_default().current = current,
                 ServerMessage::Playback(PlaybackEvent::PlaybackQueueChanged {
                     channel_id,
                     media,
                     change,
                 }) => {
                     if (channel_id, media) == (mark, PlaybackMedia::Video) {
-                        return Shown::of(apart);
+                        return PlaybackMedia::ALL
+                            .map(|media| both.remove(&media).unwrap_or_default());
                     }
                     if channel_id == channel {
-                        let kind = apart.entry(media).or_default();
-                        kind.waiting = std::mem::take(&mut kind.waiting).changed(change);
+                        both.entry(media).or_default().change(change);
                     }
                 }
                 _ => {}

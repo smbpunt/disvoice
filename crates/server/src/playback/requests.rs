@@ -1,12 +1,11 @@
-//! Requests of a session on what a voice channel plays (F522 to F526, F534,
-//! F536):
-//! read here, checked and run by the task.
+//! Requests of a session on what a voice channel plays (F522 to F525, F534,
+//! F536): read here, checked and run by the task.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackReport, Role,
 };
 
-use super::handle::{Asker, Order, Played};
+use super::handle::{Asker, Deck, Order, Played};
 use super::reports::Finding;
 use crate::net::Context;
 use crate::net::dispatch::Caller;
@@ -28,7 +27,13 @@ pub(super) async fn clear(
     caller: Caller,
     (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(context, caller, channel, Order::Clear { channel, media }).await
+    in_channel(
+        context,
+        caller,
+        channel,
+        Order::Clear(Deck { channel, media }),
+    )
+    .await
 }
 
 /// `stop_playback` (F524).
@@ -37,7 +42,13 @@ pub(super) async fn stop(
     caller: Caller,
     (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(context, caller, channel, Order::Stop { channel, media }).await
+    in_channel(
+        context,
+        caller,
+        channel,
+        Order::Stop(Deck { channel, media }),
+    )
+    .await
 }
 
 /// `fetch_playback`.

@@ -1,20 +1,22 @@
 //! The launches and the searches that wait for YouTube or for the music
 //! program, one task: it counts them (F519), runs each in a task of its own,
-//! and adds the entries to a channel in the order they were asked for, whatever
-//! the order of the answers, unless one is too long to come. Neither the playback task nor the turn of the
-//! announcements ever waits for a call.
+//! and adds the entries to a queue in the order they were asked for, whatever
+//! the order of the answers, unless one is too long to come. The music and the
+//! videos of a channel do not wait for each other (F521). Neither the playback
+//! task nor the turn of the announcements ever waits for a call.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, PlaybackEvent, PlaybackFailure, PlaybackSearch, RequestId, ServerMessage,
+    ErrorCode, PlaybackEvent, PlaybackFailure, PlaybackSearch, RequestId, ServerMessage,
 };
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
 
 use super::find::{Finder, Wanted};
+use super::handle::Deck;
 use super::launch::{Launch, Place, launch};
 use super::youtube::Youtube;
 use crate::clock::Timer;
@@ -29,7 +31,7 @@ const LAUNCHES_PER_MINUTE: usize = 10;
 const SEARCHES_PER_MINUTE: usize = 10;
 
 /// How long a launch already found waits for those asked for before it in the
-/// channel: a music program that is stuck does not hold the others back.
+/// queue: a music program that is stuck does not hold the others back.
 const TURN_LIMIT: Duration = Duration::from_secs(15);
 
 /// Demands waiting to be read by the task, which only hands them out.
@@ -107,7 +109,7 @@ pub(crate) fn spawn(
     });
 }
 
-/// Turn of a launch in its channel: over once the sender is dropped.
+/// Turn of a launch in its queue: over once the sender is dropped.
 type Turn = oneshot::Receiver<()>;
 
 struct Service {
@@ -116,8 +118,8 @@ struct Service {
     timer: Arc<dyn Timer>,
     launches: MemberRate,
     searches: MemberRate,
-    /// Turn of the last launch of each channel.
-    last: HashMap<ChannelId, Turn>,
+    /// Turn of the last launch of each queue.
+    last: HashMap<Deck, Turn>,
     calls: JoinSet<()>,
 }
 
@@ -151,7 +153,11 @@ impl Service {
         };
         match what {
             What::Launch(place, wanted) => {
-                let (before, done) = self.turn(place.voice_channel);
+                let deck = Deck {
+                    channel: place.voice_channel,
+                    media: wanted.media(),
+                };
+                let (before, done) = self.turn(deck);
                 self.calls.spawn(async move {
                     work.launch(place, wanted, before).await;
                     drop(done);
@@ -163,12 +169,12 @@ impl Service {
         }
     }
 
-    /// The turn before this one in the channel, and the end of this one.
-    fn turn(&mut self, channel: ChannelId) -> (Option<Turn>, oneshot::Sender<()>) {
+    /// The turn before this one in the queue, and the end of this one.
+    fn turn(&mut self, deck: Deck) -> (Option<Turn>, oneshot::Sender<()>) {
         let over = |turn: &mut Turn| turn.try_recv() != Err(oneshot::error::TryRecvError::Empty);
         self.last.retain(|_, turn| !over(turn));
         let (done, turn) = oneshot::channel();
-        (self.last.insert(channel, turn), done)
+        (self.last.insert(deck, turn), done)
     }
 }
 
