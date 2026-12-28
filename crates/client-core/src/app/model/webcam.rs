@@ -245,7 +245,7 @@ impl AppModel {
             return Vec::new();
         }
         let stop = ClientMessage::Video(VideoRequest::StopWebcam { user_id });
-        vec![request(server, stop, ShareRequest::StopWebcam)]
+        vec![request(server, stop, ShareRequest::StopOtherWebcam)]
     }
 
     /// Same as [`Self::stop_webcam`], the server already knowing it.

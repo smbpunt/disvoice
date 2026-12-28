@@ -25,15 +25,18 @@ pub(super) fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: La
     label.text(lang).to_owned()
 }
 
-/// Is the share to stop over all the same? Nothing is then to be said (F124).
+/// Is the video to stop, share or webcam, over all the same? Nothing is then to
+/// be said (F124, F561).
 fn already_over(stop: &ShareRequest, error: &RequestError) -> bool {
     match error {
-        // Stopped by an admin, or with the voice of its sharer (another channel
+        // Stopped by an admin, or with the voice of its owner (another channel
         // joined, voice left), before this request came.
         RequestError::Rejected(ErrorCode::NotFound) => true,
         // My own ends with my session, which the server closes with its voice:
         // the connection is said to be lost, that is the one thing to know.
-        RequestError::NotConnected | RequestError::Interrupted => *stop == ShareRequest::Stop,
+        RequestError::NotConnected | RequestError::Interrupted => {
+            matches!(stop, ShareRequest::Stop | ShareRequest::StopWebcam)
+        }
         _ => false,
     }
 }
@@ -69,7 +72,8 @@ impl AppModel {
                 | ShareRequest::UpdateBack
                 | ShareRequest::Stop
                 | ShareRequest::StopOther
-                | ShareRequest::StopWebcam,
+                | ShareRequest::StopWebcam
+                | ShareRequest::StopOtherWebcam,
                 _,
             ) => Vec::new(),
         }
@@ -93,15 +97,22 @@ impl AppModel {
             // The share is over, or its session: the server knows better.
             ShareRequest::UpdateBack => Vec::new(),
             ShareRequest::StartWebcam(turn) => self.webcam_refused(turn, error),
-            ShareRequest::StopWebcam => {
-                self.webcam_stop_failed(error);
-                Vec::new()
-            }
             ShareRequest::Views(number) => {
                 self.views_refused(number, error);
                 Vec::new()
             }
-            ShareRequest::Stop | ShareRequest::StopOther if already_over(&why, error) => Vec::new(),
+            ShareRequest::Stop
+            | ShareRequest::StopOther
+            | ShareRequest::StopWebcam
+            | ShareRequest::StopOtherWebcam
+                if already_over(&why, error) =>
+            {
+                Vec::new()
+            }
+            ShareRequest::StopWebcam | ShareRequest::StopOtherWebcam => {
+                self.webcam_stop_failed(error);
+                Vec::new()
+            }
             ShareRequest::Stop | ShareRequest::StopOther => {
                 let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
                 let text = Translated::new(|lang| ShareText::StopFailed(reason(lang)).text(lang));

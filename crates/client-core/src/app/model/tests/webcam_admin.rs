@@ -8,7 +8,7 @@ use disvoice_protocol::{
 use super::alerts::{A, JEUX, cues, in_salon, notice, with_voice_channel};
 use super::share::{in_voice, share_request};
 use super::share_watch::CAROLE;
-use super::webcam::filming;
+use super::webcam::{filming, previewed, share};
 use super::webcams::on;
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::{Purpose, ShareRequest, WebcamCommand};
@@ -124,16 +124,70 @@ fn an_admin_turns_off_the_webcam_of_another() {
     assert_eq!(salon(&harness).webcams, [row], "not mine");
     let commands = harness.intent(turn_off);
     let stop = VideoRequest::StopWebcam { user_id: user(BOB) };
-    let request = (ClientMessage::Video(stop), ShareRequest::StopWebcam);
+    let request = (ClientMessage::Video(stop), ShareRequest::StopOtherWebcam);
     assert_eq!(share_request(&commands), Some(request));
     let refused = Err(RequestError::Rejected(ErrorCode::Forbidden));
-    let purpose = Purpose::Share(ShareRequest::StopWebcam);
+    let purpose = Purpose::Share(ShareRequest::StopOtherWebcam);
     let model = &mut harness.model;
     model.request_answered(A, purpose, refused, &harness.states);
     let said = notice(&harness).expect("refusal said");
     assert!(said.starts_with("Arrêt de la webcam impossible"), "{said}");
     harness.message(A, off_for(BOB, ShareStopReason::StoppedByAdmin));
     assert!(salon(&harness).webcams.is_empty());
+}
+
+/// The banner once the server answered `error` to a webcam turned off, an
+/// earlier banner being shown.
+fn after_a_failed_stop(why: ShareRequest, error: RequestError) -> Option<String> {
+    let mut harness = in_voice(Role::Admin);
+    harness.model.notice = Some("avant".into());
+    let model = &mut harness.model;
+    model.request_answered(A, Purpose::Share(why), Err(error), &harness.states);
+    notice(&harness)
+}
+
+/// F561: mine ends with my session, and one that is already off is what was
+/// wanted: nothing is said, and the banner shown stays. That of another may
+/// still be on: its admin is told, whatever the failure.
+#[test]
+fn only_a_webcam_that_may_still_be_on_is_said() {
+    let before = Some("avant".to_owned());
+    let (mine, other) = (ShareRequest::StopWebcam, ShareRequest::StopOtherWebcam);
+    for why in [mine, other] {
+        let over = RequestError::Rejected(ErrorCode::NotFound);
+        assert_eq!(after_a_failed_stop(why, over), before);
+        let refused = RequestError::Rejected(ErrorCode::Internal);
+        let said = after_a_failed_stop(why, refused).expect("said");
+        assert!(said.starts_with("Arrêt de la webcam impossible"), "{said}");
+    }
+    for (error, reason) in [
+        (RequestError::NotConnected, "Pas connecté au serveur"),
+        (
+            RequestError::Interrupted,
+            "Connexion coupée avant la réponse",
+        ),
+    ] {
+        assert_eq!(after_a_failed_stop(mine, error.clone()), before);
+        let said = format!("Arrêt de la webcam impossible : {reason}");
+        assert_eq!(after_a_failed_stop(other, error), Some(said));
+    }
+}
+
+/// F561: the server lost while the webcam is being turned on: the camera is
+/// released, and the banner shown stays.
+#[test]
+fn a_server_lost_during_the_turning_on_is_not_a_refusal() {
+    for error in [RequestError::NotConnected, RequestError::Interrupted] {
+        let mut harness = in_voice(Role::Member);
+        previewed(&mut harness);
+        share(&mut harness);
+        harness.model.notice = Some("avant".into());
+        let turn = ShareRequest::StartWebcam(harness.model.webcam.turn);
+        let model = &mut harness.model;
+        let commands = model.request_answered(A, Purpose::Share(turn), Err(error), &harness.states);
+        assert_eq!(super::webcam::effects(&commands), [WebcamCommand::Stop]);
+        assert_eq!(notice(&harness).as_deref(), Some("avant"));
+    }
 }
 
 /// F477: turning off that of another leaves mine on; turned off by an admin,

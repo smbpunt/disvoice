@@ -149,6 +149,9 @@ async fn a_webcam_releases_its_camera_however_it_ends() {
     stage.cameras.unplug();
     stage.announced_off().await;
     stage.off(1).await;
+    let notice = stage.alice.views.borrow().notice.clone();
+    let gone = "La caméra n'est plus disponible : webcam éteinte";
+    assert_eq!(notice.as_deref(), Some(gone));
 
     stage.film(1).await;
     let openings = stage.openings();

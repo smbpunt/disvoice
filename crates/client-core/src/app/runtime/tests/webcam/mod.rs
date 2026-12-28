@@ -1,7 +1,7 @@
 //! One's own webcam end to end, from the application, against a real server and
 //! with fake cameras: nothing before "Share" (F486), one capture for the
 //! launcher and the channel, changes while it is on (F456, F471), and the video
-//! link lost under it (F476). What turns it off is in [`ends`], the launcher with
+//! link lost under it (F476). What turns it off is in [`ends`], what is said of it in [`lost`], the launcher with
 //! every kind of source in [`launcher`].
 
 mod admin;
@@ -9,6 +9,7 @@ mod call;
 mod change;
 mod ends;
 mod launcher;
+mod lost;
 mod stage;
 mod watched;
 

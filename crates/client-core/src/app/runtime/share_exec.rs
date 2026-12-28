@@ -16,7 +16,7 @@ use crate::media::{
     MediaError, PickError, PickRequest, PickedShare, PreparedShare, ScreenShare, ShareInputs,
     ShareQuality, SourcePicker, VideoId,
 };
-use crate::servers::{ServerEvent, ServerEventKind, ServerId};
+use crate::servers::{RequestError, ServerEvent, ServerEventKind, ServerId};
 use crate::state::WantedOfMine;
 
 impl Engine {
@@ -303,6 +303,12 @@ impl Engine {
         match self.manager.screen_offer(server, offer).await {
             Ok(request) => {
                 self.share.screen.as_mut()?.share.offer_sent(request);
+                None
+            }
+            // The server is lost with the session: that is said on its own, and
+            // everything then closes. Not a video link to try again (F561).
+            Err(RequestError::NotConnected) => {
+                self.share.lose_screen().await;
                 None
             }
             Err(error) => {
