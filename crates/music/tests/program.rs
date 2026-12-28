@@ -9,11 +9,11 @@ use std::path::Path;
 use std::process::Stdio;
 
 use common::server::{FakeServer, Said};
-use common::yt_dlp::{FakeYtDlp, PROGRAM, alive, plays, says};
+use common::yt_dlp::{FakeYtDlp, PROGRAM, alive, fails, plays, says};
 use common::{soon, until, webm};
 use disvoice_protocol::companion::{
-    BlockLength, CompanionFault, CompanionHealth, FromCompanion, MusicFrameIndex, StreamId,
-    ToCompanion,
+    BlockLength, CompanionFailure, CompanionFault, CompanionHealth, FromCompanion, MusicFrameIndex,
+    StreamId, ToCompanion,
 };
 use disvoice_protocol::{PlaybackSearch, RequestId, VideoId};
 use rustix::process::{Pid, Signal, kill_process};
@@ -25,6 +25,10 @@ const VIDEO: &str = "-1B2c3D4e5F";
 
 /// Starts the program with the most detailed logs.
 fn start(server: &FakeServer, data: &Path, yt_dlp: Option<&FakeYtDlp>) -> Child {
+    command(server, data, yt_dlp).spawn().unwrap()
+}
+
+fn command(server: &FakeServer, data: &Path, yt_dlp: Option<&FakeYtDlp>) -> Command {
     let mut command = Command::new(PROGRAM);
     command
         .env("DISVOICE_MUSIC_SERVER", server.address())
@@ -37,7 +41,7 @@ fn start(server: &FakeServer, data: &Path, yt_dlp: Option<&FakeYtDlp>) -> Child 
     // test contacts Internet.
     let executable = yt_dlp.map_or_else(|| data.join("none"), FakeYtDlp::executable);
     command.env("DISVOICE_MUSIC_YT_DLP", executable);
-    command.spawn().unwrap()
+    command
 }
 
 /// Stops the program like Docker does; everything it wrote.
@@ -145,6 +149,124 @@ async fn a_piece_of_music_from_end_to_end() {
     assert!(logs.contains("LinkRefused"), "{logs}");
     for hidden in ["Private title", "secretlink", "192.0.2.7", VIDEO] {
         assert!(!logs.contains(hidden), "{hidden} in {logs}");
+    }
+}
+
+/// What is left of the wait, if this says that YouTube refuses the machine.
+fn left(message: &FromCompanion) -> Option<u64> {
+    let retry_in_ms = match message {
+        FromCompanion::Failed {
+            reason: CompanionFailure::AddressRefused { retry_in_ms },
+            ..
+        }
+        | FromCompanion::StreamFailed {
+            reason: CompanionFailure::AddressRefused { retry_in_ms },
+            ..
+        }
+        | FromCompanion::Status(CompanionHealth::Degraded {
+            reason: CompanionFault::YoutubeRefuses { retry_in_ms },
+            ..
+        }) => retry_in_ms,
+        _ => return None,
+    };
+    Some(retry_in_ms.get())
+}
+
+/// F564, F546: a refused search says for how long, to who asked and to the
+/// admin; nothing more is asked, even after a restart; the piece already
+/// there is still read.
+#[tokio::test]
+async fn a_refusal_from_end_to_end() {
+    let answer = json!({"id": VIDEO, "title": "x", "duration": 60, "format_id": "251"});
+    let refused = fails("[youtube] a: Sign in to confirm you are not a bot");
+    let searches = format!("case \"$*\" in *ytsearch*)\n{refused};;\nesac\n");
+    let others = format!("{searches}{}", says(&answer));
+    let fake = FakeYtDlp::new(&plays("/bin/cat \"$here/sound\"", &others));
+    fake.put("sound", &webm::file(75));
+    let folder = TempDir::new().unwrap();
+    let server = FakeServer::start().await;
+    let program = start(&server, folder.path(), Some(&fake));
+    let (mut session, _) = server.accepted().await;
+    let stream = StreamId(1);
+    let open = |stream, video| ToCompanion::Open {
+        stream,
+        video_id: VideoId::new(video).unwrap(),
+    };
+    session.send(&open(stream, VIDEO)).await;
+    let opened = session.receive().await;
+    assert!(matches!(opened, FromCompanion::Opened { .. }), "{opened:?}");
+
+    session.send(&search("a song")).await;
+    let said = [session.receive().await, session.receive().await];
+    for message in &said {
+        let left = left(message).unwrap_or_else(|| panic!("{message:?}"));
+        assert!((570_000..=600_000).contains(&left), "{left}");
+    }
+    let status = |message: &&FromCompanion| matches!(message, FromCompanion::Status(_));
+    assert_eq!(said.iter().filter(status).count(), 1);
+    let runs = fake.runs().len();
+    session.send(&open(StreamId(2), "aaaaaaaaaaa")).await;
+    assert!(left(&session.receive().await).is_some());
+    let read = ToCompanion::Read {
+        stream,
+        from: MusicFrameIndex::new(0).unwrap(),
+        count: BlockLength::new(50).unwrap(),
+    };
+    session.send(&read).await;
+    assert!(matches!(session.said().await, Some(Said::Block(_))));
+    let logs = stop(program).await;
+    assert!(logs.contains("YouTube refuses the address"), "{logs}");
+
+    let program = start(&server, folder.path(), Some(&fake));
+    let (mut session, health) = server.accepted().await;
+    let left_now = left(&FromCompanion::Status(health)).unwrap();
+    assert!(left_now < 600_000, "{left_now}");
+    session.send(&search("a song")).await;
+    assert!(left(&session.receive().await).is_some());
+    assert_eq!(fake.runs().len(), runs);
+    stop(program).await;
+}
+
+/// F547: the limit the image gives reaches `yt-dlp`.
+#[tokio::test]
+async fn the_number_of_processes_is_that_of_the_admin() {
+    let noted = if cfg!(target_os = "linux") {
+        "/bin/grep 'Max processes' /proc/self/limits"
+    } else {
+        "ulimit -u"
+    };
+    let answer = says(&json!({"entries": []}));
+    let fake = FakeYtDlp::new(&format!("{noted} >\"$here/processes\"\n{answer}"));
+    let folder = TempDir::new().unwrap();
+    let server = FakeServer::start().await;
+    let mut command = command(&server, folder.path(), Some(&fake));
+    let program = command.env("DISVOICE_MUSIC_MAX_PROCESSES", "2000").spawn();
+    let (mut session, _) = server.accepted().await;
+    session.send(&search("a song")).await;
+    session.receive().await;
+    let processes = fake.noted("processes");
+    assert!(processes.contains("2000"), "{processes}");
+    stop(program.unwrap()).await;
+}
+
+/// A volume or a folder of another account: the program says whose it is, and
+/// what it runs as.
+#[tokio::test]
+async fn a_data_folder_it_cannot_use_is_explained() {
+    let folder = TempDir::new().unwrap();
+    let server = FakeServer::start().await;
+    fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o500)).unwrap();
+    let program = start(&server, folder.path(), None);
+    let ended = soon("it stops", program.wait_with_output()).await.unwrap();
+    assert!(!ended.status.success());
+    let logs = String::from_utf8(ended.stderr).unwrap();
+    let account = rustix::process::geteuid().as_raw();
+    for expected in [
+        format!("belongs to account {account}"),
+        format!("runs as account {account}"),
+        "docs/MUSIQUE.md".to_owned(),
+    ] {
+        assert!(logs.contains(&expected), "{expected} not in {logs}");
     }
 }
 

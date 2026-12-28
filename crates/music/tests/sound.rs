@@ -120,6 +120,8 @@ async fn a_link_always_refused_is_given_up() {
     extractor.describe(&video()).await.unwrap();
     let (files, end) = download(&extractor).await;
     assert_eq!(end, Err(CompanionFailure::YoutubeUnavailable));
+    // F564: refused links are not a refused address.
+    assert_eq!(extractor.refusal().left(), None);
     assert_eq!(files.len(), 3);
     assert_eq!(fake.descriptions_and_sounds(), (3, 3));
 

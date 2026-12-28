@@ -13,6 +13,7 @@ use super::file::SoundFile;
 use super::index::FrameIndex;
 use super::shelf::{Leave, SoundId};
 use crate::extractor::Extractor;
+use crate::ytdlp::delay;
 
 /// How far a download is. What it says is already in the file.
 #[derive(Default)]
@@ -86,8 +87,26 @@ impl<E: Extractor> Reading<E> {
             .map_err(|_| CompanionFailure::Internal)?;
         match (progress.duration, progress.end) {
             (Some(duration), _) if progress.index.frames() > 0 => Ok(duration),
-            (_, Some(Err(reason))) => Err(reason),
+            (_, Some(Err(reason))) => Err(self.told_now(reason)),
             (_, Some(Ok(())) | None) => Err(CompanionFailure::Internal),
+        }
+    }
+
+    /// Why the piece is broken, as it is true now: the reader can come to what
+    /// is missing long after YouTube refused it.
+    fn told_now(&self, reason: CompanionFailure) -> CompanionFailure {
+        match reason {
+            CompanionFailure::AddressRefused { .. } => CompanionFailure::AddressRefused {
+                retry_in_ms: self.sounds.extractor.refusal().left().unwrap_or(delay(1)),
+            },
+            CompanionFailure::NotFound
+            | CompanionFailure::NotPlayable
+            | CompanionFailure::Live
+            | CompanionFailure::AdultsOnly
+            | CompanionFailure::TooLong
+            | CompanionFailure::UnsupportedAudio
+            | CompanionFailure::YoutubeUnavailable
+            | CompanionFailure::Internal => reason,
         }
     }
 
@@ -121,7 +140,7 @@ impl<E: Extractor> Reading<E> {
             let next = match now.end {
                 _ if frames > wanted.end => Next::More,
                 Some(Ok(())) => Next::End(MusicFrameIndex::new(frames).map_err(|_| INTERNAL)?),
-                Some(Err(reason)) => Next::Broken(reason),
+                Some(Err(reason)) => Next::Broken(self.told_now(reason)),
                 None => return Err(INTERNAL),
             };
             (now.file.clone(), now.index.span(wanted), next)

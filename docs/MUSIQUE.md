@@ -48,7 +48,7 @@ Le programme de musique (`disvoice-music`) est facultatif et à part du serveur.
      disvoice-music:
    ```
 
-   Gardez toutes ces lignes : elles enferment `yt-dlp`, et `pids_limit` est la seule limite au nombre de processus qu'il lance.
+   Gardez toutes ces lignes : elles enferment `yt-dlp`. N'ajoutez pas de ligne `user:` : le programme a son propre compte, 10002, pour limiter lui-même le nombre de processus.
 
 2. Démarrez-le et lisez sa clé :
 
@@ -83,6 +83,33 @@ Utile si le serveur est loué et que la musique doit passer par votre connexion.
 
 La suite est la même. Il n'y a aucun port à ouvrir sur cette machine ; elle doit seulement joindre le port TCP du serveur (7443).
 
+## NAS dont les conteneurs n'ont pas Internet
+
+Sur certains NAS, un conteneur joint le serveur Disvoice, mais pas Internet. `yt-dlp` n'est alors jamais téléchargé. Pour le vérifier :
+
+```bash
+docker compose exec music wget -q -T 10 --spider https://github.com && echo "Internet : oui"
+```
+
+Si rien ne s'affiche, cherchez d'abord du côté du pare-feu du NAS. En dernier recours, donnez au service `music` le réseau de la machine, et l'adresse du serveur vue de là :
+
+```yaml
+    network_mode: host
+    environment:
+      DISVOICE_MUSIC_SERVER: 127.0.0.1:7443
+```
+
+Puis `docker compose up -d`. Le programme est alors moins isolé : il voit tout le réseau de la machine. Ne le faites que dans ce cas.
+
+## Quand YouTube refuse
+
+YouTube peut refuser l'adresse de la machine pendant un moment. Le programme arrête alors de le solliciter :
+
+- 10 minutes la première fois, puis 30 minutes à chaque nouveau refus ; une demande qui aboutit remet à 10 ;
+- cela vaut pour la musique, la recherche, les playlists et l'essai d'une nouvelle version de `yt-dlp`, reporté d'au moins une heure ;
+- les morceaux déjà récupérés continuent, et les vidéos lancées avec un lien marchent toujours ;
+- redémarrer le programme ne raccourcit pas l'attente.
+
 ## Débit
 
 Le son mesuré sur 100 vidéos fait environ 133 kbit/s, en-têtes réseau non compris.
@@ -115,17 +142,22 @@ L'état est dans Administration › Serveur, « Programme de musique ». Le dét
 | --- | --- |
 | « Non installé » | Le serveur n'a pas de `companion_key` : refaites l'étape 3. Si la ligne est là, les logs du serveur disent pourquoi le fichier est refusé |
 | « Déclaré, mais pas connecté » | Lisez le journal : voir le tableau suivant |
-| « yt-dlp n'est pas là » | Normal pendant le premier téléchargement. Si cela dure : GitHub injoignable, disque plein, ou volume sur un disque monté en `noexec` |
+| « yt-dlp n'est pas là » | Normal pendant le premier téléchargement. Si cela dure : GitHub injoignable (voir « NAS dont les conteneurs n'ont pas Internet »), disque plein, ou volume sur un disque monté en `noexec` |
 | « yt-dlp n'arrive plus à lire YouTube » | YouTube a changé. Le programme cherche une nouvelle version après une heure, puis de moins en moins souvent ; il n'y a souvent qu'à attendre |
-| « YouTube refuse les demandes de la machine » | L'adresse est bloquée. Attendez, ou installez le programme sur une autre connexion. Une mise à jour n'y change rien |
+| « YouTube refuse les demandes de la machine » | Il attend de lui-même 10 à 30 minutes : voir « Quand YouTube refuse ». Si cela revient sans cesse, installez le programme sur une autre connexion. Une mise à jour n'y change rien |
 | « La dernière mise à jour de yt-dlp a échoué » | La musique marche encore. Le programme réessaie seul |
 | « Plus de place pour les sons » | Libérez de la place sur le disque du volume |
+
+Au démarrage, Docker peut dire que le noyau ne connaît pas la limite de processus (« pids limit ») et l'ignore, comme sur certains NAS. Rien à faire : le programme pose aussi la sienne.
 
 | Dans le journal | Que faire |
 | --- | --- |
 | `key not declared` | La clé du fichier du serveur n'est pas celle affichée au démarrage : recopiez-la |
 | `not the version of the server` | Mettez les deux images à la même version |
 | `server not reached` | Vérifiez `DISVOICE_MUSIC_SERVER`, le port TCP et le pare-feu |
+| `YouTube refuses the address of this machine` | Rien : voir « Quand YouTube refuse » |
+| `data folder /data: it belongs to account …` | Le volume vient d'une ancienne image ou d'un autre compte. Le plus simple est de repartir d'un volume neuf : « Retirer la musique », puis refaites l'installation, avec la nouvelle clé. Pour un dossier de la machine, donnez-le au compte du programme : `chown -R 10002:10002 <dossier>` |
+| `yt-dlp does not run`, ou des échecs sans raison claire quand plusieurs personnes s'en servent | Peut-être trop de processus. Ajoutez `DISVOICE_MUSIC_MAX_PROCESSES: 512` sous `environment:` et mettez `pids_limit: 512` |
 | `wrong signature` | Un proxy s'intercale dans la connexion chiffrée entre le programme et le serveur : retirez-le |
 | `replaced by another program with the same key` | Deux programmes ont la même clé : gardez-en un, puis redémarrez-le |
 

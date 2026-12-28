@@ -9,6 +9,8 @@ use disvoice_protocol::companion::{
 use disvoice_protocol::{PlaybackCount, PlaybackDuration, PlaybackSearch, PlaylistId, VideoId};
 use tokio::sync::{mpsc, watch};
 
+use crate::ytdlp::RefusalWatch;
+
 /// Title and duration of a video.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Description {
@@ -70,6 +72,13 @@ pub trait Extractor: Send + Sync + 'static {
         parts: mpsc::Sender<SoundPart>,
     ) -> impl Future<Output = Result<(), CompanionFailure>> + Send;
 
-    /// State announced to the server, and its changes (F546).
+    /// State announced to the server, and its changes (F546), without the
+    /// refusals of YouTube.
     fn health(&self) -> watch::Receiver<CompanionHealth>;
+
+    /// Does YouTube refuse this machine, and for how long (F564)? Never, for a
+    /// source that does not ask it anything.
+    fn refusal(&self) -> RefusalWatch {
+        RefusalWatch::never()
+    }
 }

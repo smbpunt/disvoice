@@ -1295,7 +1295,7 @@ Textes en JSON, typés par `type`, sans `request_id` commun ; trames de 64 Kio a
 | S → P | `accepted` | | la clé est la bonne : le programme envoie `status`, puis attend |
 | S → P | `refused` | `reason: CompanionRefusal` | refusé, ou clé retirée à chaud ; la connexion se ferme |
 | S → P | `replaced` | | un autre programme avec la même clé a pris la place ; la connexion se ferme et celui-ci reste inactif jusqu'à son redémarrage |
-| P → S | `status` | `"state": "ready", "yt_dlp": <CompanionVersion>`, ou `"state": "degraded", "yt_dlp": <CompanionVersion> \| null, "reason": <CompanionFault>` | après `accepted`, puis à chaque changement (F546) |
+| P → S | `status` | `"state": "ready", "yt_dlp": <CompanionVersion>`, ou `"state": "degraded", "yt_dlp": <CompanionVersion> \| null, "reason": <CompanionFault>` | après `accepted`, puis à chaque changement (F546). `youtube_refuses` est dit au début d'une attente, pas pendant qu'elle s'écoule ; sa fin est un changement |
 | S → P | `describe` | `request_id`, `video_id` | titre et durée d'une vidéo ; réponse `described` ou `failed` |
 | S → P | `search` | `request_id`, `text: PlaybackSearch` | réponse `found` ou `failed` |
 | S → P | `list` | `request_id`, `playlist_id`, `limit: PlaybackCount` | les premières vidéos d'une playlist, `limit` au plus ; réponse en un ou plusieurs `listed`, ou `failed` |
@@ -1318,14 +1318,15 @@ Textes en JSON, typés par `type`, sans `request_id` commun ; trames de 64 Kio a
 | `StreamId` | entier | 0 à 2³²−1, choisi par le serveur, jamais réutilisé sur une connexion |
 | `MusicFrameIndex` | entier | rang d'une trame dans son morceau, 0 à 1 080 000 (6 h, 50 par seconde) |
 | `BlockLength` | entier | 1 à 50 trames : une seconde au plus |
-| `CompanionFailure` | objet | `{"kind": …}` : `"not_found"`, `"not_playable"`, `"live"`, `"adults_only"`, `"too_long"`, `"unsupported_audio"` (pas d'Opus en trames de 20 ms), `"address_refused"` avec `"retry_in_ms": <RetryDelay>` (YouTube refuse l'adresse de cette machine, F564 ; donné par T240), `"youtube_unavailable"` ou `"internal"` |
-| `CompanionFault` | objet | `{"kind": …}` : `"extractor_missing"`, `"extractor_broken"`, `"youtube_refuses"` avec `"retry_in_ms": <RetryDelay>` (10 minutes, toujours, jusqu'à T240), `"update_failed"` ou `"disk_full"` : ce qui ne va pas, pour l'admin |
+| `CompanionFailure` | objet | `{"kind": …}` : `"not_found"`, `"not_playable"`, `"live"`, `"adults_only"`, `"too_long"`, `"unsupported_audio"` (pas d'Opus en trames de 20 ms), `"address_refused"` avec `"retry_in_ms": <RetryDelay>` (YouTube refuse l'adresse de cette machine, F564 : aucune demande ne part avant ce délai), `"youtube_unavailable"` ou `"internal"` |
+| `CompanionFault` | objet | `{"kind": …}` : `"extractor_missing"`, `"extractor_broken"`, `"youtube_refuses"` avec `"retry_in_ms": <RetryDelay>` (ce qui reste à attendre quand le message part), `"update_failed"` ou `"disk_full"` : ce qui ne va pas, pour l'admin |
 | `CompanionRefusal` | chaîne | `"unsupported_version"`, `"unknown_key"`, `"invalid_signature"` ou `"too_many_attempts"` |
 
 Un champ qui peut valoir `null` doit être présent.
 
 - **Preuve de la clé** : la signature Ed25519 porte sur `disvoice-music-auth-v1:`, le défi (32 octets), l'empreinte SHA-256 du certificat TLS que le programme a vu (32 octets), la version du protocole (4 octets, gros-boutiste), puis la version du programme. Le serveur y met sa propre empreinte : une connexion interceptée est refusée. Ce préfixe n'est pas celui d'un membre : aucune signature ne sert des deux côtés.
 - **Le serveur demande, le programme répond** : une réponse à un `request_id` ou à un `stream` que le serveur n'a pas demandé est ignorée (F547). Un message illisible ou hors des règles ci-dessus ferme la connexion.
+- **YouTube refuse l'adresse** (F564) : le programme ne lui demande plus rien pendant 10 minutes, puis 30 si le refus suivant arrive sans une réussite entre les deux. Tout ce qui le demanderait échoue aussitôt en `address_refused` ; un morceau déjà récupéré se lit toujours. Le délai est calculé au moment où le message part, et survit à un redémarrage du programme. Un refus appris après la fin de l'attente porte 1 ms : on peut redemander tout de suite.
 - **Entrée** : 10 secondes pour `auth`, puis 10 secondes pour le premier `status`, après lequel le programme prend la place, celle d'un autre comprise. 10 essais par minute et par adresse, réussis compris, puis `too_many_attempts` ; ils sont comptés à part de ceux des membres : un programme mal réglé ne bloque pas son adresse, ni l'inverse. Partir avant `auth` ne compte pas.
 - **Limites** : 64 demandes en cours, un `list` comptant pour une seule quel que soit le nombre de `listed` ; 65 secondes pour y répondre (le programme abandonne à 60) ; 30 secondes sans aucun message, `ping` compris, et la connexion est perdue. Les demandes en cours échouent avec elle (`music_unavailable`).
 - **Clé** : `companion_key` changée ou retirée, le programme reçoit aussitôt `refused` (`unknown_key`). Fonction coupée (F542), il reste connecté et ne reçoit plus de demande. Il n'est dans aucune liste et n'occupe aucune des places du serveur.
@@ -1538,6 +1539,7 @@ Historique des versions :
 - **V1.14, T232** : `speaking_changed` ne part plus qu'aux présents du canal vocal ; le serveur retient qui parle et le dit à qui arrive et après `view_refreshed`. `history.pins` nomme les épinglés lisibles. Le client oublie qui parle dès qu'il quitte le canal ou perd la connexion, et ne montre le bouton des épinglés que s'il y en a. Aucun message ne change de forme, pas de migration.
 - **V1.14, T234** : aucun message ne change. Le serveur garde deux files par canal, une pour la musique et une pour les vidéos, chacune avec son horloge, sa fin et son ordre de lancement : les deux jouent en même temps, et ce qui arrive à l'une ne change rien à l'autre. Il n'annonce que celle qui a changé.
 - **V1.14, T245** : aucun message ne change. Le serveur envoie les quatre changements d'une file, et la file entière seulement à l'arrivée et sur `fetch_playback`. Un membre a 100 éléments par file, `move_playback_entry` est servi aux admins, et une playlist est lue jusqu'à 200 vidéos, en plusieurs `listed`. Le client renomme les éléments sur `nickname_changed`.
+- **V1.14, T240** : aucun message ne change. Le programme de musique tient l'attente après un refus de l'adresse : `address_refused` et `youtube_refuses` portent le temps qui reste vraiment, et la fin de l'attente est annoncée par un `status`. Le serveur ne retient pas encore la musique : c'est T235.
 
 Limites connues de la V1 :
 

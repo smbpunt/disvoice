@@ -1,6 +1,7 @@
 //! Error lines of `yt-dlp` turned into the failures of the protocol
 //! (measures of T203).
 
+use disvoice_protocol::RetryDelay;
 use disvoice_protocol::companion::CompanionFailure;
 
 use super::arguments::Job;
@@ -25,7 +26,8 @@ pub(super) enum Reason {
     AdultsOnly,
     /// Longer than 12 hours.
     TooLong,
-    /// YouTube refuses this address, or slows it down.
+    /// YouTube refuses this address, or slows it down. Also when nothing was
+    /// asked, because it has just refused it (F564).
     AddressRefused,
     /// YouTube refuses the link it has just given (HTTP 403): a new one may
     /// work.
@@ -44,13 +46,17 @@ impl Reason {
         match error {
             // Nobody waits for this reason.
             RunError::Unwanted => return Reason::Internal,
-            RunError::TooLong
+            RunError::TooLong { .. }
             | RunError::NotStarted(_)
             | RunError::TooLarge
             | RunError::Unreadable(_) => tracing::warn!("{}: {error}", job.name()),
         }
         match error {
-            RunError::TooLong => Reason::Unreachable,
+            // YouTube can refuse, then keep silent.
+            RunError::TooLong { stderr } if says_refused(&without_the_request(stderr, job)) => {
+                Reason::AddressRefused
+            }
+            RunError::TooLong { .. } => Reason::Unreachable,
             RunError::NotStarted(_)
             | RunError::TooLarge
             | RunError::Unreadable(_)
@@ -58,18 +64,37 @@ impl Reason {
         }
     }
 
-    /// Failure told to the server.
-    pub(super) fn failure(self) -> CompanionFailure {
+    /// Did YouTube answer, even that this video cannot be played? Then
+    /// everything works.
+    pub(super) fn is_answer(self) -> bool {
+        match self {
+            Reason::NotFound
+            | Reason::NotPlayable
+            | Reason::Live
+            | Reason::AdultsOnly
+            | Reason::TooLong => true,
+            Reason::NoSound
+            | Reason::AddressRefused
+            | Reason::LinkRefused
+            | Reason::Unreachable
+            | Reason::Unknown
+            | Reason::Internal => false,
+        }
+    }
+
+    /// Failure told to the server. `retry_in_ms`: when YouTube can be asked
+    /// again, if it refuses this address.
+    pub(super) fn failure(self, retry_in_ms: RetryDelay) -> CompanionFailure {
         match self {
             Reason::NotFound => CompanionFailure::NotFound,
             Reason::NotPlayable | Reason::NoSound => CompanionFailure::NotPlayable,
             Reason::Live => CompanionFailure::Live,
             Reason::AdultsOnly => CompanionFailure::AdultsOnly,
             Reason::TooLong => CompanionFailure::TooLong,
-            Reason::AddressRefused
-            | Reason::LinkRefused
-            | Reason::Unreachable
-            | Reason::Unknown => CompanionFailure::YoutubeUnavailable,
+            Reason::AddressRefused => CompanionFailure::AddressRefused { retry_in_ms },
+            Reason::LinkRefused | Reason::Unreachable | Reason::Unknown => {
+                CompanionFailure::YoutubeUnavailable
+            }
             Reason::Internal => CompanionFailure::Internal,
         }
     }
@@ -116,7 +141,10 @@ const RULES: &[(&str, Reason)] = &[
     ("captcha", Reason::AddressRefused),
     ("ip is likely being blocked", Reason::AddressRefused),
     ("rate-limited", Reason::AddressRefused),
-    ("try again later", Reason::AddressRefused),
+    (
+        "content isn't available, try again later",
+        Reason::AddressRefused,
+    ),
     ("http error 429", Reason::AddressRefused),
     ("too many requests", Reason::AddressRefused),
     ("confirm your age", Reason::AdultsOnly),
@@ -140,7 +168,7 @@ const RULES: &[(&str, Reason)] = &[
     ("music premium members", Reason::NotPlayable),
     ("requires payment", Reason::NotPlayable),
     ("drm protected", Reason::NotPlayable),
-    ("requested format is not available", Reason::NotPlayable),
+    ("requested format is not available", Reason::NoSound),
     ("unviewable", Reason::NotPlayable),
     ("video unavailable", Reason::NotFound),
     ("video is unavailable", Reason::NotFound),
@@ -151,20 +179,65 @@ const RULES: &[(&str, Reason)] = &[
     ("failed to resolve", Reason::Unreachable),
 ];
 
-/// Meaning of the last error of `yt-dlp`; its warnings never decide.
+/// Meaning of the last error of `yt-dlp`. Its warnings never decide, unless
+/// YouTube refuses the address and the error is only a vague consequence, not
+/// an answer about the video.
 pub(super) fn of_error(stderr: &str) -> Reason {
-    error_line(stderr)
+    let last = error_line(stderr)
         .and_then(of_text)
-        .unwrap_or(Reason::Unknown)
+        .unwrap_or(Reason::Unknown);
+    if !last.is_answer() && says_refused(stderr) {
+        return Reason::AddressRefused;
+    }
+    last
 }
 
-/// Why a video that is known has no sound: only warnings say it then.
+/// Why a video that is known has no sound: only warnings say it then, and
+/// those that answer about the video come first.
 pub(super) fn of_missing_sound(stderr: &str) -> Reason {
-    stderr
+    let mut warnings = stderr
         .lines()
         .filter(|line| line.starts_with("WARNING: [youtube]"))
-        .find_map(of_text)
-        .unwrap_or(Reason::NoSound)
+        .filter_map(of_text);
+    let first = warnings.clone().next();
+    match warnings.find(|reason| reason.is_answer()) {
+        Some(answer) => answer,
+        None if says_refused(stderr) => Reason::AddressRefused,
+        None => first.unwrap_or(Reason::NoSound),
+    }
+}
+
+/// Does a run that failed, or that gave less than expected, say that YouTube
+/// refuses this address? After a success, it would only mean that a second
+/// try went through.
+pub(super) fn says_refused(stderr: &str) -> bool {
+    stderr
+        .lines()
+        .filter(|line| line.starts_with("WARNING:") || line.starts_with("ERROR:"))
+        .any(|line| of_text(line) == Some(Reason::AddressRefused))
+}
+
+/// What `yt-dlp` says, without what it was asked, which it repeats: nobody
+/// must stop the music of everyone by looking for "not a bot", or with a
+/// playlist named "captcha".
+///
+/// It names the request first ("ERROR: [youtube:tab] captcha: …"), then in
+/// addresses at most. The rest stays: a request can be a single letter.
+pub(super) fn without_the_request(stderr: &str, job: Job<'_>) -> String {
+    let request = match job {
+        Job::Describe(video) | Job::Sound(video) => video.as_str(),
+        Job::List(playlist) => playlist.as_str(),
+        Job::Search(text) => text.as_str(),
+    };
+    let in_address = format!("={request}");
+    let clean = |line: &str| match line.split_once("] ") {
+        Some((source, said)) => {
+            let said = said.replacen(request, "", 1).replace(&in_address, "=");
+            format!("{source}] {said}")
+        }
+        None => line.to_owned(),
+    };
+    stderr.split_inclusive('\n').map(clean).collect()
 }
 
 fn of_text(text: &str) -> Option<Reason> {
@@ -205,79 +278,4 @@ pub(super) fn loggable(stderr: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// F520: the messages noted in T203, each with its reason.
-    #[test]
-    fn known_errors_give_their_reason() {
-        for (said, reason) in [
-            (
-                "Private video. Sign in if you've been granted access",
-                Reason::NotFound,
-            ),
-            (
-                "This video has been removed by the uploader",
-                Reason::NotFound,
-            ),
-            (
-                "Video unavailable. This video is unavailable",
-                Reason::NotFound,
-            ),
-            ("This video is not available", Reason::NotFound),
-            ("The playlist does not exist.", Reason::NotFound),
-            (
-                "The uploader has not made this video available in your country",
-                Reason::NotPlayable,
-            ),
-            (
-                "Sign in to confirm your age. This video may be inappropriate for some users.",
-                Reason::AdultsOnly,
-            ),
-            (
-                "Sign in to confirm you\u{2019}re not a bot. Use --cookies",
-                Reason::AddressRefused,
-            ),
-            ("HTTP Error 429: Too Many Requests", Reason::AddressRefused),
-            ("This live stream recording is not available.", Reason::Live),
-            ("This live event will begin in 3 hours.", Reason::Live),
-            (
-                "unable to download video data: HTTP Error 403: Forbidden",
-                Reason::LinkRefused,
-            ),
-            (
-                "Unable to download API page: timed out",
-                Reason::Unreachable,
-            ),
-            ("Something new", Reason::Unknown),
-        ] {
-            let stderr = format!("WARNING: private video\nERROR: [youtube] aaaaaaaaaaa: {said}\n");
-            assert_eq!(of_error(&stderr), reason, "{said}");
-        }
-        assert_eq!(of_error(""), Reason::Unknown);
-        assert_eq!(of_error("WARNING: private video"), Reason::Unknown);
-    }
-
-    #[test]
-    fn a_warning_can_say_why_a_known_video_has_no_sound() {
-        assert_eq!(of_missing_sound(""), Reason::NoSound);
-        let live = "WARNING: [youtube] a: This live event will begin in 2 days.";
-        assert_eq!(of_missing_sound(live), Reason::Live);
-    }
-
-    /// No signed link, no IP address, no identifier in the log.
-    #[test]
-    fn a_logged_error_keeps_plain_words_only() {
-        let stderr = "ERROR: [youtube] a1B2c3D4e5F: refused 192.0.2.20 (2001:db8::5) \
-                      https://r1.googlevideo.com/x?ip=1&sig=abc fe::ab HTTP Error 418: No";
-        assert_eq!(
-            loggable(stderr),
-            "ERROR: [youtube] […] refused […] […] […] […] HTTP Error 418: No"
-        );
-        let letters = "ERROR: [youtube] dQwAbCdEfGh: Something new";
-        assert_eq!(loggable(letters), "ERROR: [youtube] […] Something new");
-        assert_eq!(loggable("anything https://a"), "no error line");
-        let long = format!("ERROR: {}", "word ".repeat(1000));
-        assert_eq!(loggable(&long).chars().count(), LOGGED);
-    }
-}
+mod tests;

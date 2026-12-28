@@ -126,6 +126,20 @@ fn read<T: DeserializeOwned>(output: &Output) -> Result<T, Reason> {
     }
 }
 
+/// A list, empty only if it really is. One that YouTube cut short by refusing
+/// this address is not given: what is missing would be lost.
+fn read_list(output: &Output) -> Result<List, Reason> {
+    let list: List = read(output)?;
+    let empty = list.entries.is_empty();
+    if (empty || !output.success) && reason::says_refused(&output.stderr) {
+        return Err(Reason::AddressRefused);
+    }
+    if empty && !output.success {
+        return Err(reason::of_error(&output.stderr));
+    }
+    Ok(list)
+}
+
 /// Title and duration of the video `asked`.
 pub(super) fn describe(output: &Output, asked: &VideoId) -> Result<Description, Reason> {
     let video: Video = read(output)?;
@@ -147,10 +161,7 @@ pub(super) fn describe(output: &Output, asked: &VideoId) -> Result<Description, 
 
 /// First results of a search that can be launched.
 pub(super) fn search(output: &Output) -> Result<FoundVideos, Reason> {
-    let list: List = read(output)?;
-    if list.entries.is_empty() && !output.success {
-        return Err(reason::of_error(&output.stderr));
-    }
+    let list = read_list(output)?;
     let results = list
         .entries
         .iter()
@@ -179,10 +190,7 @@ fn found(video: &Video) -> Option<FoundVideo> {
 
 /// First entries of a playlist, `limit` at most.
 pub(super) fn list(output: &Output, limit: PlaybackCount) -> Result<Listing, Reason> {
-    let list: List = read(output)?;
-    if list.entries.is_empty() && !output.success {
-        return Err(reason::of_error(&output.stderr));
-    }
+    let list = read_list(output)?;
     let read = list.entries.len() as u64;
     let total = list.playlist_count.unwrap_or(read).max(read);
     let videos = list

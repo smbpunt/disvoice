@@ -120,7 +120,11 @@ impl<E: Extractor> Sounds<E> {
 
     /// State of the program, room for the sounds included.
     pub(crate) fn health(&self) -> HealthWatch {
-        HealthWatch::new(self.extractor.health(), self.full.subscribe())
+        HealthWatch::new(
+            self.extractor.health(),
+            self.extractor.refusal(),
+            self.full.subscribe(),
+        )
     }
 
     /// Prepares the sound of a video, or finds it: its download starts now,

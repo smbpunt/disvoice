@@ -35,8 +35,12 @@ pub(super) fn limits(usual: RunLimits) -> RunLimits {
     }
 }
 
+/// YouTube refuses this machine (F564): the trial says nothing of the version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Refused;
+
 /// Does `extractor` give the sound of the witness?
-pub(super) async fn hears(extractor: &impl Extractor, witness: &VideoId) -> bool {
+pub(super) async fn hears(extractor: &impl Extractor, witness: &VideoId) -> Result<bool, Refused> {
     let (parts, received) = mpsc::channel(4);
     let both = async { tokio::try_join!(extractor.sound(witness, parts), listen(received)) };
     let result = match timeout(TRIAL, both).await {
@@ -46,7 +50,10 @@ pub(super) async fn hears(extractor: &impl Extractor, witness: &VideoId) -> bool
     if let Err(reason) = result {
         tracing::warn!("no sound from the witness video: {reason:?}");
     }
-    result.is_ok()
+    match result {
+        Err(CompanionFailure::AddressRefused { .. }) => Err(Refused),
+        result => Ok(result.is_ok()),
+    }
 }
 
 /// Takes the file apart, to its end.
