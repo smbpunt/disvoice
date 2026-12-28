@@ -172,6 +172,41 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T230.4** — Windows 11 : refaire T228.1 à T228.5, comme avant.
 - **T230.5** — Webcam allumée, redémarrer le serveur, puis se faire expulser : aucun message de webcam, seul celui de l'expulsion.
 
+### Anneau de parole et épinglés (T232)
+
+- **T232.1** — À deux dans le même vocal, l'un parle : anneau dans l'appel, la liste des canaux et l'accueil. D'un autre vocal ou hors vocal, même en admin : aucun anneau, participants toujours affichés.
+- **T232.2** — Rejoindre pendant que quelqu'un parle : l'anneau est là aussitôt. Partir pendant sa phrase : plus aucun anneau de ce vocal.
+- **T232.3** — Canal sans épinglé : pas de bouton. En épingler un : il apparaît chez tous. Liste ouverte, retirer le dernier : elle se ferme et le bouton disparaît. Refaire dans une conversation privée.
+
+### Files longues et playlists (T245)
+
+- **T245.1** — Sur le NAS, une vraie playlist de plus de 200 titres : « 100 ajoutés sur N », en moins de 10 secondes, dans l'ordre de YouTube. Trop lent : baisser à 100 vidéos demandées.
+- **T245.2** — À deux dans le canal, ajouter une playlist, retirer un élément, puis faire entrer une troisième personne : la même file chez les trois.
+- **T245.3** — Changer de pseudo avec des éléments en attente : le nouveau pseudo paraît dans la file des autres sans la rouvrir.
+
+### Refus de YouTube et processus (T240)
+
+- **T240.1** — Sur le NAS, 5 morceaux et 3 recherches en même temps : aucun `yt-dlp` refusé faute de processus. Repli : `DISVOICE_MUSIC_MAX_PROCESSES: 512` et `pids_limit: 512`.
+- **T240.2** — Sur le NAS, sans réseau pour les conteneurs : suivre la section « NAS » de [MUSIQUE.md](../MUSIQUE.md). `accepted by the server`, puis `yt-dlp` téléchargé.
+- **T240.3** — Au premier vrai refus : l'admin voit « YouTube refuse », redémarrer le programme ne raccourcit pas l'attente. Noter si la première demande après 10 minutes aboutit.
+- **T240.4** — Volume créé avec une ancienne image : le journal dit à quel compte il appartient ; un volume neuf marche.
+
+### Messages de lecture (T238)
+
+- **T238.1** — Lancer une vidéo bloquée puis « Regarder » : le message paraît dès son tour, puis le même dit « Non lue : … », sans « modifié », ni son, ni non-lu.
+- **T238.2** — Playlist de vidéos dont certaines privées : un seul message, le bon nombre d'ajouts, aucun autre pendant la lecture.
+- **T238.3** — Supprimer le message d'une vidéo en cours : elle continue, le message ne revient pas.
+
+### Bandeaux d'information (T231)
+
+- **T231.1** — Copier un lien d'invitation : bandeau vert avec une coche, parti après 2 s.
+- **T231.2** — Partager sans être en vocal, puis provoquer un échec : neutre 4 s, puis rouge 5 s, chacun son icône.
+- **T231.3** — Se faire couper le micro par un admin, puis copier un lien : le vert passe devant, le rouge revient jusqu'à « Fermer ». Micro rétabli : le rouge ne revient pas.
+- **T231.4** — Souris sur un bandeau long : il reste, texte entier lisible sans sortir de la fenêtre ; souris retirée, il part.
+- **T231.5** — Un bandeau arrivé pendant un jeu ou sous les réglages est encore là au retour, puis part.
+- **T231.6** — À 860 × 600, vidéo dans l'appel, copier un lien : la vidéo ne bouge pas, le bandeau prend la place du titre de l'appel, puis le titre revient.
+- **T231.7** — Les quatre types en « Clair », « Sombre » et avec un autre thème : tout se lit.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows
