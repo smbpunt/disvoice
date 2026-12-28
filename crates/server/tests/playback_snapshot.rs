@@ -3,18 +3,20 @@
 
 mod common;
 mod files_common;
+mod music_common;
 mod play_common;
 mod raw_common;
 mod youtube_common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use common::Client;
 use disvoice_protocol::{
-    MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent, PlaybackMedia,
-    Status,
+    CurrentPlayback, MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent,
+    PlaybackMedia, Status,
 };
 use files_common::Session;
+use music_common::{Program, declared, key, launched};
 use play_common::{Bench, CHANNELS, join, playback_events};
 
 /// Channels that play at once: with the longest titles and nicknames, more
@@ -64,15 +66,66 @@ async fn a_great_many_playbacks_do_not_overflow_the_welcome() {
     for event in playback_events(&bench.told(&mut bob).await) {
         let PlaybackEvent::PlaybackChanged {
             channel_id,
-            media,
-            current,
+            media: PlaybackMedia::Video,
+            current: Some(_),
         } = event
         else {
             panic!("only what plays: {event:?}")
         };
-        // Told of both kinds: nothing is played as music.
-        assert_eq!(current.is_some(), *media == PlaybackMedia::Video);
         seen.insert(*channel_id);
+    }
+    assert_eq!(seen, expected);
+    bench.server.shutdown().await;
+}
+
+/// F521, F543: more than what a `welcome` holds, music and videos together,
+/// even if it stops between the two of a channel: nothing is missing, nor told
+/// of the wrong kind.
+#[tokio::test]
+async fn a_welcome_too_short_for_both_is_completed() {
+    let mut channels = declared();
+    for n in 0..9 {
+        channels += &format!("[[channels]]\nname = \"v{n}\"\ntype = \"voice\"\n");
+    }
+    let mut bench = Bench::with_channels(&channels).await;
+    let mut program = Program::connect(bench.server.local_addr(), &key()).await;
+    let mut alice = bench.member("alice").await;
+    let mut expected = BTreeMap::new();
+    for n in 0..9 {
+        let channel = bench.channel(&format!("v{n}"));
+        join(&mut alice, channel).await.unwrap();
+        for media in PlaybackMedia::ALL {
+            // The first channel only has a video: the 16th is a music, whose
+            // channel also has a video.
+            if (n, media) != (0, PlaybackMedia::Music) {
+                let title = format!("{media:?} {n}");
+                let launch = (media, title.as_str());
+                let queued = launched(&bench, &mut program, &mut alice, launch).await;
+                assert_eq!(queued, Ok((0, 1, 1)));
+                expected.insert((channel, media), title);
+            }
+        }
+    }
+
+    let mut bob = bench.member("bob").await;
+    let held = bob.server.playbacks.iter();
+    let title = |current: &CurrentPlayback| current.entry.title.as_str().to_owned();
+    let mut seen: BTreeMap<_, _> = held
+        .map(|one| ((one.channel_id, one.media), title(&one.current)))
+        .collect();
+    assert_eq!((expected.len(), seen.len()), (17, 16));
+    let last = bob.server.playbacks.last().unwrap();
+    assert_eq!(last.media, PlaybackMedia::Music, "cut within a channel");
+    for event in playback_events(&bench.told(&mut bob).await) {
+        let PlaybackEvent::PlaybackChanged {
+            channel_id,
+            media,
+            current: Some(current),
+        } = event
+        else {
+            panic!("only what plays: {event:?}")
+        };
+        seen.insert((*channel_id, *media), title(current));
     }
     assert_eq!(seen, expected);
     bench.server.shutdown().await;

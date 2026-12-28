@@ -7,8 +7,6 @@ use disvoice_protocol::{
     ServerMessage, VideoId,
 };
 
-use std::collections::BTreeSet;
-
 use super::*;
 use crate::playback::handle::{Order, Played};
 use crate::playback::reports::Finding;
@@ -27,6 +25,14 @@ fn channel(id: u64) -> ChannelId {
 
 fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
+}
+
+/// The videos of this channel.
+fn videos_of(place: u64) -> Deck {
+    Deck {
+        channel: channel(place),
+        media: PlaybackMedia::Video,
+    }
 }
 
 /// First session of this user.
@@ -51,9 +57,8 @@ fn new_entry(requester: u64, place: u64) -> NewEntry {
             user_id: user(requester),
             nickname: Nickname::new("alice").unwrap(),
         },
-        channel: channel(place),
+        deck: videos_of(place),
         text_channel: channel(9),
-        media: PlaybackMedia::Video,
         video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
         title: PreviewTitle::new("Un titre").unwrap(),
         length: None,
@@ -98,7 +103,7 @@ fn plays(entry: u64) -> Order {
 /// Entries of every channel, with their channel.
 fn entries(playbacks: &Playbacks) -> Vec<(u64, u64)> {
     let launched = playbacks.launched();
-    let pair = |one: Launched| (one.channel.get(), one.entry_id.get());
+    let pair = |one: Launched| (one.deck.channel.get(), one.entry_id.get());
     launched.map(pair).collect()
 }
 
@@ -230,10 +235,11 @@ fn the_players_are_those_of_the_channel() {
 #[test]
 fn the_requests_on_a_channel_check_who_asks() {
     let mut playbacks = alice_launched();
-    let (channel, media) = (channel(1), PlaybackMedia::Video);
-    let clear = || Order::Clear { channel, media };
-    let stop = || Order::Stop { channel, media };
-    let fetch = || Order::Fetch { channel };
+    let clear = || Order::Clear(videos_of(1));
+    let stop = || Order::Stop(videos_of(1));
+    let fetch = || Order::Fetch {
+        channel: channel(1),
+    };
     playbacks.add(new_entry(BOB, 1), s(0)).unwrap();
     playbacks.add(new_entry(ALICE, 1), s(0)).unwrap();
     for order in [clear(), stop(), fetch()] {
@@ -270,9 +276,8 @@ fn each_channel_has_its_queue_and_its_end() {
     playbacks.expire(s(40));
     assert_eq!(entries(&playbacks), [(1, 1)]);
     let untold = playbacks.take_untold();
-    let video_of_2 = (channel(2), PlaybackMedia::Video);
-    assert_eq!(untold.current, [video_of_2].into());
-    assert_eq!(untold.queues, [video_of_2].into());
+    assert_eq!(untold.current, [videos_of(2)].into());
+    assert_eq!(untold.queues, [videos_of(2)].into());
     assert_eq!(playbacks.deadline(), None);
 }
 
@@ -298,20 +303,6 @@ fn the_entries_no_longer_allowed_are_removed() {
     playbacks.remove(&HashSet::from([id(1), id(3), id(88)]), s(1));
     assert_eq!(entries(&playbacks), [(1, 2)]);
     assert_eq!(state(&playbacks, 1, 1), Some(PlaybackState::Waiting));
-}
-
-/// After a state read a moment ago, what plays now is told, and the end of
-/// what this state still held.
-#[test]
-fn an_older_state_is_followed_by_what_plays_now() {
-    let mut playbacks = alice_launched();
-    playbacks.tell_all(user(BOB), vec![channel(1), channel(2)]);
-    let untold = playbacks.take_untold();
-    assert_eq!(untold.all, [(user(BOB), [channel(1), channel(2)].into())]);
-    let told = |place| kinds::plays(&playbacks.current_of(channel(place), s(1)));
-    let (music, video) = (PlaybackMedia::Music, PlaybackMedia::Video);
-    assert_eq!(told(1), [(video, Some(1)), (music, None)]);
-    assert_eq!(told(2), [(music, None), (video, None)]);
 }
 
 fn outcome_of(note: &PlaybackNote) -> PlaybackOutcome {
@@ -366,4 +357,4 @@ fn a_departure_leaves_the_word_to_the_others() {
     assert_eq!(outcome, PlaybackOutcome::Blocked);
 }
 
-mod kinds;
+mod apart;

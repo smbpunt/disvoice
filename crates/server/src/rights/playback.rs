@@ -58,7 +58,7 @@ pub(crate) fn may_launch(
 }
 
 /// May `caller`, of this role, control an entry asked for by `requester`
-/// (pause, position, skip, removal, speed, volume)? An admin always, from
+/// (pause, position, skip, removal, speed)? An admin always, from
 /// outside the channel too; a member only from inside: what they asked for
 /// themselves, or what someone who left the channel asked for. The requester
 /// who comes back takes it over again. `seated` tells who is in the voice
@@ -82,7 +82,7 @@ pub(crate) fn passes_alone(role: Role, caller: UserId, requester: UserId) -> boo
     role == Role::Admin || caller == requester
 }
 
-/// Stops everything in a channel, from outside it too (F524).
+/// Stops the music or the videos of a channel, from outside it too (F524).
 pub(crate) fn may_stop(role: Role) -> bool {
     match role {
         Role::Admin => true,

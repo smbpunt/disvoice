@@ -411,6 +411,16 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | **À trois** | | |
 | T213.5 | Vidéo avec un, puis trois partages et une webcam : rien ne passe sous le lecteur. | |
 
+## 11 decies. V1.14, `0.14.0-beta.2`
+
+Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.14/essais.md).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| **T230.1 à T230.3** (Windows 10, testeur, **en premier**) | Partager un écran, puis une fenêtre réduite et fermée ; changer de source. | |
+| T230.4, T230.5, T237.3 | Windows 11 : partage comme avant ; webcam allumée pendant un redémarrage et une expulsion ; anciens messages de lecture gardés. | |
+| T244.1 à T244.5, T234.1 | Musique et vidéo en même temps : chacune son contrôle, commandes qui demandent laquelle, retour dans le canal. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).

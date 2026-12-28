@@ -334,6 +334,11 @@ fn notes_and_playbacks_are_ignored() {
         },
         ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
             channel_id: channel(OURS),
+            media: PlaybackMedia::Music,
+            current: None,
+        }),
+        ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
+            channel_id: channel(OURS),
             media: PlaybackMedia::Video,
             current: None,
         }),

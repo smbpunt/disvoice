@@ -34,6 +34,13 @@ impl Told {
         }
     }
 
+    fn of(&self, media: PlaybackMedia) -> &Kind {
+        match media {
+            PlaybackMedia::Music => &self.music,
+            PlaybackMedia::Video => &self.video,
+        }
+    }
+
     fn kind(&mut self, media: PlaybackMedia) -> &mut Kind {
         match media {
             PlaybackMedia::Music => &mut self.music,
@@ -79,24 +86,19 @@ impl Told {
         self.goes_on
     }
 
-    /// What plays: the music, then the video.
-    pub(super) fn current(&self) -> impl Iterator<Item = &CurrentPlayback> {
-        let kinds = [&self.music, &self.video].into_iter();
-        kinds.filter_map(|kind| kind.current.as_ref()?.as_ref())
+    pub(super) fn channel(&self) -> ChannelId {
+        self.channel
     }
 
-    /// What waits, music and videos together, numbered as in the application:
-    /// the first launched first, each queue in its own order.
-    pub(super) fn waiting(&self) -> impl Iterator<Item = &PlaybackEntry> {
-        let (mut music, mut video) = (self.music.waiting(), self.video.waiting());
-        std::iter::from_fn(move || {
-            let first = match (music.first(), video.first()) {
-                (Some(one), Some(other)) if other.entry_id < one.entry_id => &mut video,
-                (Some(_), _) => &mut music,
-                (None, _) => &mut video,
-            };
-            first.split_off_first()
-        })
+    /// What plays of this kind.
+    pub(super) fn current(&self, media: PlaybackMedia) -> Option<&CurrentPlayback> {
+        self.of(media).current.as_ref()?.as_ref()
+    }
+
+    /// What waits of this kind, in order.
+    pub(super) fn waiting(&self, media: PlaybackMedia) -> &[PlaybackEntry] {
+        let queue = self.of(media).queue.as_ref();
+        queue.map_or(&[], |queue| queue.as_slice())
     }
 }
 
@@ -110,10 +112,6 @@ fn full(change: &PlaybackQueueChange) -> bool {
 }
 
 impl Kind {
-    fn waiting(&self) -> &[PlaybackEntry] {
-        self.queue.as_ref().map_or(&[], |queue| queue.as_slice())
-    }
-
     /// A queue never told is unknown: a difference with it says nothing.
     fn change(&mut self, change: PlaybackQueueChange) {
         let known = match change {
@@ -126,22 +124,20 @@ impl Kind {
     }
 }
 
+/// What a server would tell, for the tests.
 #[cfg(test)]
-mod tests {
+pub(super) mod fabricated {
     use super::*;
     use disvoice_protocol::{
         Nickname, PlaybackClock, PlaybackEntryId, PlaybackPage, PlaybackPosition,
         PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, UserId, VideoId,
     };
 
-    const MUSIC: PlaybackMedia = PlaybackMedia::Music;
-    const VIDEO: PlaybackMedia = PlaybackMedia::Video;
-
     fn entry(number: u64) -> PlaybackEntry {
         PlaybackEntry {
             entry_id: PlaybackEntryId::new(number).unwrap(),
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
-            title: PreviewTitle::new("Un titre").unwrap(),
+            title: PreviewTitle::new(format!("Titre {number}")).unwrap(),
             requester: PlaybackRequester {
                 user_id: UserId::new(1).unwrap(),
                 nickname: Nickname::new("clio").unwrap(),
@@ -150,7 +146,7 @@ mod tests {
         }
     }
 
-    fn plays(channel: u64, media: PlaybackMedia, number: Option<u64>) -> PlaybackEvent {
+    pub(crate) fn plays(channel: u64, media: PlaybackMedia, number: Option<u64>) -> PlaybackEvent {
         let clock = PlaybackClock {
             state: PlaybackState::Playing,
             position_ms: PlaybackPosition::new(0).unwrap(),
@@ -168,7 +164,8 @@ mod tests {
         }
     }
 
-    fn queue(media: PlaybackMedia, change: PlaybackQueueChange) -> PlaybackEvent {
+    /// In channel 3.
+    pub(crate) fn queue(media: PlaybackMedia, change: PlaybackQueueChange) -> PlaybackEvent {
         PlaybackEvent::PlaybackQueueChanged {
             channel_id: ChannelId::new(3).unwrap(),
             media,
@@ -176,19 +173,29 @@ mod tests {
         }
     }
 
-    fn page(numbers: &[u64]) -> PlaybackPage {
+    pub(crate) fn page(numbers: &[u64]) -> PlaybackPage {
         PlaybackPage::new(numbers.iter().map(|one| entry(*one)).collect()).unwrap()
     }
 
-    fn replaced(media: PlaybackMedia, numbers: &[u64]) -> PlaybackEvent {
+    pub(crate) fn replaced(media: PlaybackMedia, numbers: &[u64]) -> PlaybackEvent {
         let entries = page(numbers);
         queue(media, PlaybackQueueChange::Replaced { entries })
     }
+}
 
-    fn numbers(told: &Told) -> (Vec<u64>, Vec<u64>) {
-        let current = told.current().map(|one| one.entry.entry_id.get());
-        let waiting = told.waiting().map(|one| one.entry_id.get());
-        (current.collect(), waiting.collect())
+#[cfg(test)]
+mod tests {
+    use super::fabricated::{page, plays, queue, replaced};
+    use super::*;
+
+    const MUSIC: PlaybackMedia = PlaybackMedia::Music;
+    const VIDEO: PlaybackMedia = PlaybackMedia::Video;
+
+    /// Current entry and queue of this kind.
+    fn numbers(told: &Told, media: PlaybackMedia) -> (Option<u64>, Vec<u64>) {
+        let current = told.current(media).map(|one| one.entry.entry_id.get());
+        let waiting = told.waiting(media).iter().map(|one| one.entry_id.get());
+        (current, waiting.collect())
     }
 
     /// F519: the end of one kind leaves the other as it was.
@@ -201,23 +208,17 @@ mod tests {
         assert!(!told.whole(), "the queue of music is not told yet");
         told.hear(replaced(MUSIC, &[]));
         assert!(told.whole());
-        assert_eq!(numbers(&told), (vec![7], vec![8, 9]));
+        assert_eq!(numbers(&told, VIDEO), (Some(7), vec![8, 9]));
+        assert_eq!(numbers(&told, MUSIC), (None, vec![]));
         told.hear(plays(3, MUSIC, Some(10)));
         told.hear(replaced(MUSIC, &[11]));
+        assert_eq!(numbers(&told, VIDEO), (Some(7), vec![8, 9]));
         told.hear(plays(3, VIDEO, None));
         told.hear(replaced(VIDEO, &[]));
-        assert_eq!(numbers(&told), (vec![10], vec![11]));
+        assert_eq!(numbers(&told, VIDEO), (None, vec![]));
         told.hear(plays(4, MUSIC, None));
-        assert_eq!(numbers(&told).0, [10], "another channel");
-    }
-
-    /// F519: an entry has the number that the application shows.
-    #[test]
-    fn both_queues_are_numbered_together() {
-        let mut told = Told::nothing(ChannelId::new(3).unwrap());
-        told.hear(replaced(MUSIC, &[2, 5]));
-        told.hear(replaced(VIDEO, &[4, 3, 6]));
-        assert_eq!(numbers(&told).1, [2, 4, 3, 5, 6]);
+        let music = numbers(&told, MUSIC);
+        assert_eq!(music, (Some(10), vec![11]), "another channel");
     }
 
     /// F519: a long queue comes in several messages.
@@ -227,17 +228,18 @@ mod tests {
         let added = |numbers| PlaybackQueueChange::Added {
             entries: page(numbers),
         };
+        let waiting = |told: &Told| numbers(told, VIDEO).1;
         told.hear(queue(VIDEO, added(&[1])));
-        assert_eq!(numbers(&told).1, [0; 0], "never told whole");
+        assert_eq!(waiting(&told), [0; 0], "never told whole");
         told.hear(replaced(VIDEO, &[1, 2]));
         told.hear(queue(VIDEO, added(&[3])));
-        assert_eq!(numbers(&told).1, [1, 2, 3]);
+        assert_eq!(waiting(&told), [1, 2, 3]);
         assert!(!told.goes_on());
         let first: Vec<u64> = (1..=50).collect();
         told.hear(replaced(VIDEO, &first));
         assert!(told.goes_on(), "a full page");
         told.hear(queue(VIDEO, added(&[51])));
         assert!(!told.goes_on());
-        assert_eq!(numbers(&told).1.len(), 51);
+        assert_eq!(waiting(&told).len(), 51);
     }
 }

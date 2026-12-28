@@ -128,8 +128,8 @@ impl Task {
     }
 
     /// Hands what changed to the registry, each clock read as it leaves
-    /// (F534): the current entry to those who see the channel, the queue to
-    /// those inside and to the admins (F543).
+    /// (F534): the current entries to those who see the channel, the queues
+    /// to those inside and to the admins (F543).
     async fn tell(&mut self, now: Duration) -> Result<(), HubClosed> {
         let Untold {
             current,
@@ -139,22 +139,25 @@ impl Task {
             notes,
         } = self.playbacks.take_untold();
         let playbacks = &self.playbacks;
-        for (channel, message) in playbacks.current_messages(current, now) {
-            self.hub.broadcast(Scope::Channel(channel), message).await?;
+        for deck in current {
+            let message = playbacks.current_message(deck, now);
+            let scope = Scope::Channel(deck.channel);
+            self.hub.broadcast(scope, message).await?;
         }
-        for told in queues {
-            let messages = playbacks.queue_messages(told);
-            let present = playbacks.present(told.0);
-            self.hub.broadcast_queue(told.0, present, messages).await?;
+        for deck in queues {
+            let channel = deck.channel;
+            let messages = playbacks.queue_messages(deck);
+            let present = playbacks.present(channel);
+            self.hub.broadcast_queue(channel, present, messages).await?;
         }
         for (user, channel) in asked {
             let messages = playbacks.whole(channel, now);
             self.hub.tell_playback(user, channel, messages).await?;
         }
-        for (user, channels) in all {
-            for channel in channels {
-                let messages = playbacks.current_of(channel, now);
-                self.hub.tell_playback(user, channel, messages).await?;
+        for (user, decks) in all {
+            for deck in decks {
+                let messages = vec![playbacks.current_message(deck, now)];
+                self.hub.tell_playback(user, deck.channel, messages).await?;
             }
         }
         for (origin, note) in notes {

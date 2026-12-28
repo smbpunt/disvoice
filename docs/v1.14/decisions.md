@@ -524,3 +524,12 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X74** (T215) — Fermer la fenêtre principale ferme aussi celles de la vidéo, qui attend en pause dans l'appel et reprend au retour. La réduire ne change rien à la fenêtre à part.
 - **X75** (T215) — La vidéo à part se met en pause dès qu'une autre fenêtre de Disvoice passe devant une partie de sa fenêtre, même à côté de l'image. Une autre application ne l'arrête pas (F533).
 - **X76** (T215, sans objet depuis D31) — Pendant une musique de la file, la fenêtre de la vidéo se ferme ; elle se rouvre à la vidéo suivante, jamais directement en plein écran.
+
+**Choix de la `0.14.0-beta.2`, pris en codant**
+
+- **X92** (T237) — Dans le protocole, les raisons d'un échec deviennent des objets (`{"kind": …}`) : deux d'entre elles portent un temps restant.
+- **X93** (T237) — Une playlist sans nom connu montre son lien à la place du titre.
+- **X94** (T230) — Serveur perdu pendant que la webcam s'allume : rien n'est dit non plus, comme pour une webcam déjà allumée (F561).
+
+- **X95** (T244) — `!speed` ne demande jamais laquelle : seule une vidéo a une vitesse. `!queue` sans rien en cours répond « Rien n'est lancé ».
+- **X96** (T234) — `disvoice-cli` suit la règle de F514 : si les deux jouent, il faut `--media`.

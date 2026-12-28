@@ -4,11 +4,11 @@ use super::*;
 use Finding::{Blocked, Live};
 use Word::{Counts, Decides};
 
-fn refuses(queue: &mut ChannelQueue, who: u64, word: Word) -> Result<Outcome, ErrorCode> {
+fn refuses(queue: &mut Queue, who: u64, word: Word) -> Result<Outcome, ErrorCode> {
     queue.refused(user(who), (Blocked, word), s(5))
 }
 
-fn outcome(queue: &mut ChannelQueue) -> Option<PlaybackOutcome> {
+fn outcome(queue: &mut Queue) -> Option<PlaybackOutcome> {
     queue.take_note().map(|(_, note)| outcome_of(note))
 }
 
@@ -75,7 +75,7 @@ fn a_departure_can_pass_it() {
 /// The last of the queue leaves its note before the queue is dropped.
 #[test]
 fn the_last_entry_leaves_its_note_too() {
-    let mut queue = ChannelQueue::starting(video(1, 1), s(0));
+    let mut queue = videos(entry(1, 1));
     let _ = queue.watch(user(1), s(1));
     let live = queue.refused(user(1), (Live, Decides), s(2));
     assert_eq!(live, Ok(Outcome::Over));
@@ -99,7 +99,7 @@ fn a_player_that_plays_after_all_refuses_no_more() {
 /// Music has no player, so nobody to refuse it.
 #[test]
 fn music_is_never_refused() {
-    let mut queue = ChannelQueue::starting(entry(PlaybackMedia::Music, 1, 1), s(0));
+    let mut queue = music(entry(1, 1));
     let refused = refuses(&mut queue, 1, Decides);
     assert_eq!(refused, Err(ErrorCode::InvalidState));
 }
@@ -108,8 +108,8 @@ fn music_is_never_refused() {
 /// often someone moves in it; it says so once.
 #[test]
 fn music_that_does_not_load_is_given_up() {
-    let mut queue = ChannelQueue::starting(entry(PlaybackMedia::Music, 1, 1), s(0));
-    queue.add(video(2, 1)).unwrap();
+    let mut queue = music(entry(1, 1));
+    queue.add(entry(2, 1)).unwrap();
     let position_ms = at(3);
     let moved = queue.control(PlaybackAction::Seek { position_ms }, s(20));
     assert_eq!(moved, Ok(Outcome::Current));
@@ -117,5 +117,5 @@ fn music_that_does_not_load_is_given_up() {
     assert_eq!(queue.expire(s(30)), Outcome::Next);
     assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Failed));
     assert_eq!(outcome(&mut queue), None);
-    assert_eq!((current(&queue), queue.deadline()), (2, None));
+    assert_eq!((current(&queue), queue.deadline()), (2, Some(s(60))));
 }

@@ -116,6 +116,9 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T244.2** — Pendant les deux, parole prioritaire d'un admin : la musique baisse, la vidéo non. Casque coupé : silence complet, puis chaque volume revient.
 - **T234.1** — Tout le monde sort du canal puis revient avant 30 secondes : les deux reprennent.
 - **T242.1** — Vidéo regardée, clic sur la musique dans la liste des canaux : la carte s'ouvre à droite, la vidéo continue.
+- **T244.3** — Vidéo regardée à 860 × 600, puis `!play <lien>` : la vidéo continue, la musique paraît dans la liste des canaux.
+- **T244.4** — Les deux en cours, `!skip` puis `!skip musique` : un message demande laquelle, puis seule la musique passe.
+- **T244.5** — Vidéo à part, fenêtre principale sur un canal texte, tirer la barre d'avancement : la vidéo se déplace pour tous.
 
 ### Configuration (T205)
 
@@ -156,6 +159,18 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T226.2** — La même chose depuis une autre machine, sans port ouvert.
 - **T226.3** — Sur une machine x86_64, premier démarrage avec le vrai `yt-dlp` : le journal dit `in service`.
 - **T226.4** — Avant le tag de la `0.14.0-beta.2`, lancer `release.yml` à la main : quatre archives d'images, rien de publié.
+
+### Protocole 15 (T237)
+
+- **T237.3** — Mettre à jour un serveur `0.14.0-beta.1` qui a déjà des messages de lecture : ils sont toujours dans le chat.
+
+### Partage sous Windows 10 et webcam (T230)
+
+- **T230.1** — **Windows 10, testeur** : partager un écran. Aperçu visible, « Suivant » actif, image reçue par les autres, sans le son.
+- **T230.2** — Windows 10 : partager une fenêtre, la réduire, la rouvrir, la fermer. Réduite, le partage continue ; fermée, il s'arrête en 2 s au plus, avec message et son.
+- **T230.3** — Windows 10 : changer de source et de qualité pendant un partage, sans erreur.
+- **T230.4** — Windows 11 : refaire T228.1 à T228.5, comme avant.
+- **T230.5** — Webcam allumée, redémarrer le serveur, puis se faire expulser : aucun message de webcam, seul celui de l'expulsion.
 
 ## Retours à corriger dans la `0.14.0-beta.2`
 

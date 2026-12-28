@@ -141,6 +141,12 @@ async fn a_video_is_launched_and_driven_from_the_command_line() {
     assert!(output.contains("« Un » (clio) : en attente"), "{output}");
     assert!(output.contains("1. « Deux » (clio)"), "{output}");
     assert!(output.contains("2. « Trois » (clio)"), "{output}");
+    assert!(!output.contains("Musique"), "{output}");
+    // No music: nothing is asked, nothing changes.
+    let refused = try_as("clio", dir, &server, &["skip", "--media", "music"]).await;
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("nothing plays"), "{stderr}");
+    assert!(!refused.status.success());
 
     playback(dir, &server, &["pause"]).await;
     playback(dir, &server, &["seek", "83"]).await;
@@ -160,7 +166,7 @@ async fn a_video_is_launched_and_driven_from_the_command_line() {
     let output = playback(dir, &server, &["queue"]).await;
     assert!(!output.contains("Trois"), "{output}");
 
-    playback(dir, &server, &["skip"]).await;
+    playback(dir, &server, &["skip", "--media", "vidéo"]).await;
     let output = playback(dir, &server, &["queue"]).await;
     assert!(output.contains("« Deux » (clio)"), "{output}");
     assert!(!output.contains("« Un »"), "{output}");
@@ -253,6 +259,9 @@ async fn nothing_to_act_on_is_an_error() {
     let server = server(&data, &youtube, admin.path()).await;
     for (command, told) in [
         (&["skip"][..], "nothing plays"),
+        (&["stop"], "nothing plays"),
+        (&["clear", "--media", "music"], "nothing plays"),
+        (&["speed", "2"], "no video plays"),
         (&["remove", "1"], "no entry 1"),
         (&["play", "a title"], "not the link"),
         (&["volume", "30"], "unexpected argument 'volume'"),

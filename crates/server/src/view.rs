@@ -14,7 +14,7 @@ use disvoice_protocol::{
 use crate::hub::{LayoutRevision, OnlineSession};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
-use crate::playback;
+use crate::playback::{self, Deck};
 use crate::profile::MemberCounter;
 use crate::rights::{self, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
@@ -90,7 +90,11 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
         let Some(server) = server else {
             return Ok(Vec::new());
         };
-        let playing = server.playbacks.iter().map(|one| one.channel_id).collect();
+        let playing = server.playbacks.iter().map(|one| Deck {
+            channel: one.channel_id,
+            media: one.media,
+        });
+        let playing = playing.collect();
         let message = ServerMessage::ViewRefreshed { server };
         let sent = context.hub.send_to(user, message).await;
         sent.map_err(internal).map(|()| playing)

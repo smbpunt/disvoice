@@ -1,9 +1,9 @@
-//! What one voice channel plays, pure logic: the current entry, those that
-//! wait (F519, F523 to F525), and the life of a video (F534, F536). The rights are checked before (`channels`); the time is given by
-//! the caller.
+//! The music or the videos of one voice channel, pure logic: the current entry,
+//! those that wait (F519, F523 to F525), and the life of a video (F534, F536).
+//! The rights are checked before (`channels`); the time is given by the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
-//! asked for and from what is ready to play ([`ChannelQueue::settle`]).
+//! asked for and from what is ready to play ([`Queue::settle`]).
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -20,7 +20,7 @@ use super::entry::{Current, Entry, Hold, Player};
 use super::notes::NoteOrigin;
 use super::reports::{self, Finding, Word};
 
-/// Entries of one person in a channel, the current one included (F519).
+/// Entries of one person in a queue, the current one included (F519).
 const MAX_ENTRIES_PER_MEMBER: usize = 25;
 
 /// How long an empty channel keeps what it plays (F525).
@@ -51,11 +51,10 @@ pub(super) enum Outcome {
     Over,
 }
 
-/// What a channel plays and what waits there: exists as long as there is a
-/// current entry. Music and videos are still mixed here, in the order they
-/// were launched, but told apart (`told`).
+/// What plays and what waits, of one kind, in a channel: exists as long as
+/// there is a current entry, and knows nothing of the other kind (F521).
 #[derive(Debug)]
-pub(super) struct ChannelQueue {
+pub(super) struct Queue {
     current: Current,
     waiting: VecDeque<Entry>,
     /// Since when nobody is in the channel (F525).
@@ -64,11 +63,11 @@ pub(super) struct ChannelQueue {
     given_up: Option<(NoteOrigin, PlaybackNote)>,
 }
 
-impl ChannelQueue {
-    /// Starts a queue.
-    pub(super) fn starting(entry: Entry, now: Duration) -> Self {
+impl Queue {
+    /// Starts a queue of this kind.
+    pub(super) fn starting(media: PlaybackMedia, entry: Entry, now: Duration) -> Self {
         Self {
-            current: Current::new(entry, now),
+            current: Current::new(media, entry, now),
             waiting: VecDeque::new(),
             empty_since: None,
             given_up: None,
@@ -140,7 +139,7 @@ impl ChannelQueue {
 
     /// Music always plays at its own speed (F523).
     fn set_speed(&mut self, speed: PlaybackSpeed, now: Duration) -> Result<Outcome, ErrorCode> {
-        match self.current().media {
+        match self.current.media {
             PlaybackMedia::Music => Err(ErrorCode::InvalidState),
             PlaybackMedia::Video => Ok(changed(
                 self.current.clock.set_speed(speed, now),
@@ -155,7 +154,7 @@ impl ChannelQueue {
         let Some(entry) = self.waiting.pop_front() else {
             return Outcome::Over;
         };
-        self.current = Current::new(entry, now);
+        self.current = Current::new(self.current.media, entry, now);
         self.settle(now);
         Outcome::Next
     }
@@ -180,7 +179,7 @@ impl ChannelQueue {
     /// The player of `user` shows the current entry (F534). Said twice, it
     /// changes nothing. Music has no player.
     pub(super) fn watch(&mut self, user: UserId, now: Duration) -> Result<Outcome, ErrorCode> {
-        match self.current().media {
+        match self.current.media {
             PlaybackMedia::Music => Err(ErrorCode::InvalidState),
             PlaybackMedia::Video => {
                 let viewers = &mut self.current.viewers;
@@ -296,7 +295,7 @@ impl ChannelQueue {
 
     /// Is the current entry a piece of music that loads?
     fn sound_awaited(&self) -> bool {
-        match self.current().media {
+        match self.current.media {
             PlaybackMedia::Music => self.current.clock.state() == PlaybackState::Loading,
             PlaybackMedia::Video => false,
         }

@@ -20,7 +20,7 @@ use disvoice_protocol::{
     ErrorCode, MessageContent, PlaybackAction, PlaybackMedia, PlaybackNote, PlaybackOutcome,
     PlaybackPolicy, PlaybackState, PlaybackTarget, ServerMessage, VideoId,
 };
-use music_common::{accepted, connected, failed, lasts, music, pass, queued};
+use music_common::{accepted, connected, failed, lasts, launched, music, pass, queued};
 use play_common::{Refused, at, control, join, launch, leave, plays, video, watch};
 use playback_common::{ON, set_right, switch};
 use youtube_common::oembed_path;
@@ -61,9 +61,8 @@ async fn a_piece_of_music_is_launched() {
     program.describe("Un concert", 6 * 3600).await;
     assert_eq!(queued(&mut alice, id).await, Ok((1, 1, 1)));
 
-    let shown = bench.state(salon).await;
+    let shown = bench.music(salon).await;
     assert_eq!(shown.titles(), ["<i>Une</i> chanson", "Un concert"]);
-    assert_eq!(shown.media(), Some(PlaybackMedia::Music));
     let entry = shown.current.unwrap().entry;
     assert_eq!(entry.duration_ms, Some(lasts(60)));
     assert_eq!(entry.requester.user_id, alice.user_id);
@@ -88,7 +87,7 @@ async fn a_piece_that_cannot_play_is_refused_at_once() {
     let id = accepted(&mut alice, music(text, "aaaaaaaaaaa")).await;
     program.describe("Un marathon", 6 * 3600 + 1).await;
     assert_eq!(queued(&mut alice, id).await, Err(TooLong));
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     bench.server.shutdown().await;
 }
 
@@ -154,7 +153,7 @@ async fn a_video_does_not_wait_long_for_the_program() {
     let id = accepted(&mut alice, first).await;
     program.asked_video().await;
     pass(&mut bench, &mut program, 14).await;
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     pass(&mut bench, &mut program, 1).await;
     assert_eq!(queued(&mut alice, id).await, Ok((0, 1, 1)));
     let id = accepted(&mut alice, second).await;
@@ -195,7 +194,7 @@ async fn the_rights_are_those_of_a_video() {
     leave(&mut alice).await;
     program.describe("Une chanson", 60).await;
     assert_eq!(queued(&mut alice, id).await, Err(NoLongerAllowed));
-    assert_eq!(bench.state(salon).await.current, None);
+    assert_eq!(bench.music(salon).await.current, None);
     bench.server.shutdown().await;
 }
 
@@ -219,53 +218,53 @@ async fn the_eleventh_launch_of_the_minute_reaches_no_program() {
         assert_eq!(queued(&mut alice, id).await, Err(RateLimited));
     }
     assert!(program.idle().await);
-    assert_eq!(bench.state(salon).await.titles().len(), 12);
+    assert_eq!(bench.music(salon).await.titles().len(), 12);
     bench.server.shutdown().await;
 }
 
-/// F534, F549, until the sound comes (T222): a piece of music never says that
-/// it plays; it is given up after thirty seconds, with a note, and the queue
-/// goes on.
+/// F521, F549, until the sound comes (T222): a piece of music never says that
+/// it plays; it is given up after thirty seconds, with a note, and its queue
+/// goes on; the video of the channel plays all along.
 #[tokio::test]
 async fn a_piece_without_sound_does_not_block_the_queue() {
     let (mut bench, mut program) = connected().await;
-    let (salon, text) = (bench.channel("salon"), bench.channel("général"));
+    let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
     let mut reader = bench.member("bob").await;
-    for title in ["Une chanson", "Une autre"] {
-        let id = accepted(&mut alice, music(text, "aaaaaaaaaaa")).await;
-        program.describe(title, 20).await;
-        queued(&mut alice, id).await.unwrap();
+    for (media, title, place) in [
+        (PlaybackMedia::Music, "Une chanson", 0),
+        (PlaybackMedia::Music, "Une autre", 1),
+        (PlaybackMedia::Video, "Une vidéo", 0),
+    ] {
+        let queued = launched(&bench, &mut program, &mut alice, (media, title)).await;
+        assert_eq!(queued, Ok((place, 1, 1)));
     }
-    let video_id = bench.youtube.video("Une vidéo");
-    let id = accepted(&mut alice, video(text, PlaybackTarget::Video { video_id })).await;
-    program.describe("Une vidéo", 600).await;
-    assert_eq!(queued(&mut alice, id).await, Ok((2, 1, 1)));
+    let [_, video] = bench.both(salon).await;
+    watch(&mut alice, video.id()).await.unwrap();
+    plays(&mut alice, video.id(), 600, 0).await.unwrap();
 
     pass(&mut bench, &mut program, 29).await;
-    let shown = bench.state(salon).await;
-    assert_eq!(shown.titles()[0], "Une chanson");
-    assert_eq!(shown.at(), (PlaybackState::Loading, 0));
+    let [music, _] = bench.both(salon).await;
+    assert_eq!(music.titles(), ["Une chanson", "Une autre"]);
+    assert_eq!(music.at(), (PlaybackState::Loading, 0));
     pass(&mut bench, &mut program, 1).await;
-    let shown = bench.state(salon).await;
-    assert_eq!(shown.titles(), ["Une autre", "Une vidéo"]);
+    let [music, _] = bench.both(salon).await;
+    assert_eq!(music.titles(), ["Une autre"]);
     // Paused, nobody is waiting for it.
     let position_ms = at(0);
     let pause = PlaybackAction::Pause { position_ms };
-    control(&mut alice, shown.id(), pause).await.unwrap();
+    control(&mut alice, music.id(), pause).await.unwrap();
     pass(&mut bench, &mut program, 100).await;
-    assert_eq!(bench.state(salon).await.id(), shown.id());
+    let [later, _] = bench.both(salon).await;
+    assert_eq!(later.id(), music.id());
     let resume = PlaybackAction::Resume { position_ms };
-    control(&mut alice, shown.id(), resume).await.unwrap();
+    control(&mut alice, music.id(), resume).await.unwrap();
     pass(&mut bench, &mut program, 30).await;
 
-    // The video plays as usual.
-    let shown = bench.state(salon).await;
-    assert_eq!(shown.titles(), ["Une vidéo"]);
-    watch(&mut alice, shown.id()).await.unwrap();
-    plays(&mut alice, shown.id(), 600, 0).await.unwrap();
-    pass(&mut bench, &mut program, 40).await;
-    assert_eq!(bench.state(salon).await.at(), (PlaybackState::Playing, 40));
+    let [music, video] = bench.both(salon).await;
+    assert_eq!(music.current, None);
+    assert_eq!(video.titles(), ["Une vidéo"]);
+    assert_eq!(video.at(), (PlaybackState::Playing, 160));
     let mut left = Vec::new();
     while left.len() < 3 {
         if let ServerMessage::MessageCreated { message } = reader.next().await
@@ -278,9 +277,9 @@ async fn a_piece_without_sound_does_not_block_the_queue() {
         }
     }
     let expected = [
+        ("Une vidéo", PlaybackMedia::Video, PlaybackOutcome::Launched),
         ("Une chanson", PlaybackMedia::Music, PlaybackOutcome::Failed),
         ("Une autre", PlaybackMedia::Music, PlaybackOutcome::Failed),
-        ("Une vidéo", PlaybackMedia::Video, PlaybackOutcome::Launched),
     ];
     assert_eq!(left, expected.map(|(t, m, o)| (t.to_owned(), m, o)));
     bench.server.shutdown().await;
