@@ -20,7 +20,8 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::Speed => "Speed for everyone",
         PlaybackLabel::Progress => "Progress",
         PlaybackLabel::MyVolume => "My volume",
-        PlaybackLabel::Queue => "Queue",
+        PlaybackLabel::Queue(PlaybackMedia::Music) => "Music queue",
+        PlaybackLabel::Queue(PlaybackMedia::Video) => "Video queue",
         PlaybackLabel::QueueEmpty => "Nothing is waiting in the queue.",
         PlaybackLabel::Remove => "Remove",
         PlaybackLabel::WatchTogether => "Watch together",
@@ -116,7 +117,12 @@ fn fault(fault: CommandFault, music: FeatureState) -> String {
         }
         CommandFault::Number => "Number of the queue expected after !remove: 1, 2, 3…".to_owned(),
         CommandFault::Speed => "Speed expected after !speed: 1, 1.25, 1.5 or 2".to_owned(),
-        CommandFault::Alone(word) => format!("{} is written alone", word.written()),
+        CommandFault::Alone(word) => {
+            format!(
+                "{} is written alone, or followed by music or video",
+                word.written()
+            )
+        }
     }
 }
 
@@ -131,7 +137,17 @@ fn refused(refusal: PlaybackRefusal) -> String {
             "The right of this voice channel does not let you launch music or a video"
         }
         PlaybackRefusal::Disabled | PlaybackRefusal::Unavailable => UNAVAILABLE,
-        PlaybackRefusal::NothingPlays => "Nothing is playing in your voice channel",
+        PlaybackRefusal::NothingPlays(None) => "Nothing is playing in your voice channel",
+        PlaybackRefusal::NothingPlays(Some(PlaybackMedia::Music)) => {
+            "No music is playing in your voice channel"
+        }
+        PlaybackRefusal::NothingPlays(Some(PlaybackMedia::Video)) => {
+            "No video is playing in your voice channel"
+        }
+        PlaybackRefusal::WhichOne(word) => {
+            let word = word.written();
+            return format!("Music and a video are playing: write {word} music or {word} video");
+        }
         PlaybackRefusal::NoControl => "Only an admin and the person who requested it can do this",
         PlaybackRefusal::AdminOnly => "Action reserved for admins",
         PlaybackRefusal::NothingToClear => "Nothing to remove from the queue",

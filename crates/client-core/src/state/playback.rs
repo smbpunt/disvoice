@@ -42,13 +42,6 @@ impl PlayingNow {
     }
 }
 
-/// An item that waits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Waiting<'a> {
-    pub(crate) media: PlaybackMedia,
-    pub(crate) entry: &'a PlaybackEntry,
-}
-
 /// The music of a channel, or its videos: one says nothing of the other.
 type Queue = (ChannelId, PlaybackMedia);
 
@@ -56,8 +49,6 @@ type Queue = (ChannelId, PlaybackMedia);
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Playbacks {
     playing: HashMap<Queue, PlayingNow>,
-    /// Kind last said to play in each channel: the one that is shown.
-    shown: HashMap<ChannelId, PlaybackMedia>,
     /// In order, without what plays.
     queues: HashMap<Queue, PlaybackQueue>,
     /// The music program, once told to me as an admin (F546).
@@ -76,12 +67,10 @@ impl Playbacks {
 
     /// `current`: what plays there now, `None` for nothing.
     fn changed(&mut self, queue: Queue, current: Option<&CurrentPlayback>, now: Instant) {
-        let (channel, media) = queue;
         match current {
             Some(current) => {
-                let playing = PlayingNow::heard(media, current, now);
+                let playing = PlayingNow::heard(queue.1, current, now);
                 self.playing.insert(queue, playing);
-                self.shown.insert(channel, media);
             }
             None => {
                 self.playing.remove(&queue);
@@ -111,39 +100,28 @@ impl Playbacks {
 }
 
 impl ServerState {
-    /// What this voice channel plays: the last it was said to, if music and a
-    /// video play at once.
-    pub(crate) fn playing(&self, channel: ChannelId) -> Option<&PlayingNow> {
-        let shown = *self.playbacks.shown.get(&channel)?;
-        let playing = |media| self.playbacks.playing.get(&(channel, media));
-        playing(shown).or_else(|| PlaybackMedia::ALL.into_iter().find_map(playing))
+    /// The music, or the video, that this voice channel plays: one says nothing
+    /// of the other (F521).
+    pub(crate) fn playing(&self, channel: ChannelId, media: PlaybackMedia) -> Option<&PlayingNow> {
+        self.playbacks.playing.get(&(channel, media))
     }
 
-    /// What waits there, music and videos together in the order they were
-    /// launched: known for my voice channel, and for all of them to an admin
-    /// (F543). One of the two alone is not what waits there.
-    pub(crate) fn playback_queue(&self, channel: ChannelId) -> Option<Vec<Waiting<'_>>> {
-        let queue = |media| {
-            let queue = self.playbacks.queues.get(&(channel, media))?;
-            let entries = queue.as_slice().iter();
-            Some(
-                entries
-                    .map(move |entry| Waiting { media, entry })
-                    .peekable(),
-            )
-        };
-        let mut queues = [queue(PlaybackMedia::Music)?, queue(PlaybackMedia::Video)?];
-        let mut merged = Vec::new();
-        // Each queue keeps its order; the numbers say who came first.
-        while let Some(next) = queues
-            .iter_mut()
-            .filter_map(|queue| Some((queue.peek()?.entry.entry_id, queue)))
-            .min_by_key(|(first, _)| *first)
-            .and_then(|(_, queue)| queue.next())
-        {
-            merged.push(next);
-        }
-        Some(merged)
+    /// All that this voice channel plays: the music, then the video.
+    pub(crate) fn all_playing(&self, channel: ChannelId) -> impl Iterator<Item = &PlayingNow> {
+        PlaybackMedia::ALL
+            .into_iter()
+            .filter_map(move |media| self.playing(channel, media))
+    }
+
+    /// What waits there in this queue, in order: known for my voice channel,
+    /// and for all of them to an admin (F543).
+    pub(crate) fn playback_queue(
+        &self,
+        channel: ChannelId,
+        media: PlaybackMedia,
+    ) -> Option<&[PlaybackEntry]> {
+        let queue = self.playbacks.queues.get(&(channel, media))?;
+        Some(queue.as_slice())
     }
 
     /// State of the music program, for an admin who asked for it (F546).
@@ -185,7 +163,6 @@ impl ServerState {
     pub(super) fn forget_playbacks_of_gone_channels(&mut self) {
         let known = |id: &ChannelId| self.channels.iter().any(|channel| channel.id == *id);
         self.playbacks.playing.retain(|(id, _), _| known(id));
-        self.playbacks.shown.retain(|id, _| known(id));
         self.playbacks.queues.retain(|(id, _), _| known(id));
     }
 

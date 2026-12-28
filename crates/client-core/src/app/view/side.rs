@@ -5,8 +5,8 @@
 
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
-use super::banner::{self, QueueView};
 use super::pins::{self, PinsView};
+use super::queue::{self, QueueView};
 use super::search::{self, SearchView};
 use crate::state::ServerState;
 
@@ -20,7 +20,7 @@ pub enum SideView {
     /// The results of a search in this server. Boxed: much larger than
     /// the other variants.
     Search(Box<SearchView>),
-    /// The queue of a voice channel (F528).
+    /// A queue of a voice channel (F528).
     Queue(Box<QueueView>),
 }
 
@@ -34,8 +34,8 @@ pub(super) fn view(
     states: &dyn ServerStates,
 ) -> SideView {
     let queue = model.side.shown.queue();
-    if let Some(place) = queue.filter(|(server, _)| *server == slot.id)
-        && let Some(queue) = banner::queue(model, states, place)
+    if let Some(of) = queue.filter(|((server, _), _)| *server == slot.id)
+        && let Some(queue) = queue::view(model, states, of)
     {
         return SideView::Queue(Box::new(queue));
     }

@@ -77,8 +77,10 @@ fn an_interrupted_music_says_it_waits() {
         (PlaybackMedia::Music, "Interrompue, reprise en attente…"),
         (PlaybackMedia::Video, "En attente"),
     ] {
+        rig.changed(None);
         plays(&mut rig, media, PlaybackState::Waiting);
-        let banner = call(&rig).banner.expect("a banner");
+        let banners = call(&rig).banners;
+        let banner = banners.first().expect("a banner");
         assert_eq!(banner.state.as_deref(), Some(expected));
     }
 }
@@ -91,7 +93,11 @@ fn music_of_an_empty_channel_only_waits() {
     let music = item(7, PlaybackMedia::Music, BOB);
     rig.told(started(current_in(JEUX, music, PlaybackState::Waiting, 60)));
     let of = channel(JEUX);
-    rig.intent(Intent::PlaybackOrder(A, of, PlaybackOrder::OpenQueue));
+    rig.intent(Intent::PlaybackOrder(
+        A,
+        of,
+        PlaybackOrder::OpenQueue(PlaybackMedia::Music),
+    ));
     let said = |rig: &Rig| {
         let SideView::Queue(queue) = rig.harness.server_view().side else {
             panic!("its queue expected");

@@ -1,5 +1,6 @@
-//! What a voice channel plays, on screen: its mark among the participants
-//! (F527), its banner and its queue (F528).
+//! What a voice channel plays, on screen: the mark of the music and of the
+//! video among the participants (F527), and the banner of each (F528). Two
+//! lines and two banners, until each has its own screens.
 
 use std::time::Duration;
 
@@ -7,11 +8,12 @@ use disvoice_protocol::{ChannelId, PlaybackEntry, PlaybackMedia, PlaybackSpeed, 
 
 use super::super::intent::{Intent, PlaybackOrder, SharedSlider, Slider};
 use super::super::model::AppModel;
-use super::super::model::playback::sees_queue;
+use super::super::model::playback::QueueOf;
 use super::super::playback::{ChannelFacts, drawn};
 use super::super::sliders;
 use super::super::states::ServerStates;
 use super::playback::clock;
+use super::queue::{self, QueueButtonView};
 use super::{SliderView, panels};
 use crate::i18n::{Lang, PlaybackLabel, PlaybackText};
 use crate::servers::ServerId;
@@ -49,7 +51,7 @@ pub struct PlayingView {
     pub title: String,
 }
 
-/// Banner of what a voice channel plays (F528). It never goes over a video:
+/// Banner of the music or of the video of a voice channel (F528). It never goes over a video:
 /// whoever draws a player gives it a place of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaybackBannerView {
@@ -67,7 +69,7 @@ pub struct PlaybackBannerView {
     pub controls: Option<PlaybackControlsView>,
     /// My own volume; absent for a channel where I am not.
     pub my_volume: Option<SliderView>,
-    /// Opens or closes the queue: how many wait, and the action. Absent at the
+    /// Opens or closes its queue: how many wait, and the action. Absent at the
     /// top of the queue itself.
     pub queue: Option<QueueButtonView>,
 }
@@ -108,56 +110,15 @@ pub struct SpeedView {
     pub intent: Intent,
 }
 
-/// Button of the queue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueButtonView {
-    /// "File d'attente".
-    pub label: String,
-    /// Items that wait; nothing at zero.
-    pub count: Option<String>,
-    /// The queue is open.
-    pub open: bool,
-    /// Opens or closes it.
-    pub intent: Intent,
+/// What this channel plays, the music then the video, for the list of the
+/// channels and the call view.
+pub(super) fn playing(state: &ServerState, channel: ChannelId, lang: Lang) -> Vec<PlayingView> {
+    let playing = state.all_playing(channel);
+    let shown = playing.map(|playing| item((playing.media, &playing.entry), lang));
+    shown.collect()
 }
 
-/// The queue of a voice channel, in the right column (F528).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueView {
-    /// "File d'attente".
-    pub title: String,
-    /// Name of the voice channel.
-    pub channel: String,
-    /// Closes the queue.
-    pub close: Intent,
-    /// What plays, unless the call view already shows it.
-    pub banner: Option<Box<PlaybackBannerView>>,
-    /// What waits, in order.
-    pub items: Vec<QueueItemView>,
-    /// Said in place of the items: nothing waits, or the queue is awaited.
-    pub note: Option<String>,
-}
-
-/// An item that waits.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueItemView {
-    /// Its number, the one of `!remove`, from 1.
-    pub number: usize,
-    /// Title and kind.
-    pub playing: PlayingView,
-    /// Who asked for it, and its length once known.
-    pub details: String,
-    /// "Retirer", for whoever controls it.
-    pub remove: Option<(String, Intent)>,
-}
-
-/// What this channel plays, for the list of the channels and the call view.
-pub(super) fn playing(state: &ServerState, channel: ChannelId, lang: Lang) -> Option<PlayingView> {
-    let playing = state.playing(channel)?;
-    Some(item((playing.media, &playing.entry), lang))
-}
-
-fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) -> PlayingView {
+pub(super) fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) -> PlayingView {
     let label = match media {
         PlaybackMedia::Music => PlaybackLabel::Music,
         PlaybackMedia::Video => PlaybackLabel::Video,
@@ -169,27 +130,38 @@ fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) -> PlayingV
     }
 }
 
-/// Banner of this channel; `None` when nothing plays.
+/// The banners of the call view: that of its music, then that of its video.
+pub(super) fn banners(model: &AppModel, states: &dyn ServerStates) -> Vec<PlaybackBannerView> {
+    let shown = model.banners_in_call(states).into_iter();
+    shown.filter_map(|of| banner(model, states, of)).collect()
+}
+
+/// Banner of the music, or of the video, of a channel; `None` when it plays
+/// none.
 pub(super) fn banner(
     model: &AppModel,
     states: &dyn ServerStates,
-    (server, channel): (ServerId, ChannelId),
+    (place, media): QueueOf,
 ) -> Option<PlaybackBannerView> {
+    let (server, channel) = place;
     let state = states.state(server)?;
-    let playing = state.playing(channel)?;
+    let playing = state.playing(channel, media)?;
     let lang = model.lang();
     let entry = &playing.entry;
     let mine = ChannelFacts::of(state, channel).controls(entry);
-    let place = (server, channel);
     let requester = PlaybackText::RequestedBy(entry.requester.nickname.to_string());
-    let progress = shared(model, states, SharedSlider::Position(server, channel));
+    let progress = shared(
+        model,
+        states,
+        SharedSlider::Position(server, channel, media),
+    );
     let time = time(model, playing, progress.as_ref());
     Some(PlaybackBannerView {
-        playing: item((playing.media, entry), lang),
+        playing: item((media, entry), lang),
         requester: requester.text(lang),
         state: state_label(
             playing.clock.clock.state,
-            playing.media,
+            media,
             state.voice_participants(channel).is_empty(),
         )
         .map(|label| label.text(lang).to_owned()),
@@ -206,7 +178,7 @@ pub(super) fn banner(
             let label = PlaybackLabel::MyVolume.text(lang);
             panels::slider(model, Slider::PlaybackVolume, label)
         }),
-        queue: queue_button(model, state, place),
+        queue: queue::button(model, state, (place, media)),
     })
 }
 
@@ -279,7 +251,7 @@ fn controls(
         toggle: (label.text(lang).to_owned(), order(toggle)),
         next: (
             PlaybackLabel::Next.text(lang).to_owned(),
-            order(PlaybackOrder::Skip(entry)),
+            order(PlaybackOrder::Skip(playing.media, entry)),
         ),
         speeds: match playing.media {
             PlaybackMedia::Video => PlaybackSpeed::ALL
@@ -304,84 +276,4 @@ fn speed_label(speed: PlaybackSpeed, lang: Lang) -> String {
         Lang::En => number.to_string(),
     };
     format!("\u{d7}{number}")
-}
-
-fn queue_button(
-    model: &AppModel,
-    state: &ServerState,
-    (server, channel): (ServerId, ChannelId),
-) -> Option<QueueButtonView> {
-    if !sees_queue(state, channel) {
-        return None;
-    }
-    let open = model.side.shown.queue() == Some((server, channel));
-    let order = if open {
-        PlaybackOrder::CloseQueue
-    } else {
-        PlaybackOrder::OpenQueue
-    };
-    let waiting = state.playback_queue(channel).map_or(0, |queue| queue.len());
-    Some(QueueButtonView {
-        label: PlaybackLabel::Queue.text(model.lang()).to_owned(),
-        count: (waiting > 0).then(|| waiting.to_string()),
-        open,
-        intent: Intent::PlaybackOrder(server, channel, order),
-    })
-}
-
-/// The queue open in the right column of this server.
-pub(super) fn queue(
-    model: &AppModel,
-    states: &dyn ServerStates,
-    (server, channel): (ServerId, ChannelId),
-) -> Option<QueueView> {
-    let state = states.state(server)?;
-    let info = state.channel(channel)?;
-    let lang = model.lang();
-    let facts = ChannelFacts::of(state, channel);
-    let known = state.playback_queue(channel).is_some();
-    let items = facts.queue.iter().zip(1..).map(|(waiting, number)| {
-        let entry = waiting.entry;
-        let remove = Intent::PlaybackOrder(server, channel, PlaybackOrder::Remove(entry.entry_id));
-        QueueItemView {
-            number,
-            playing: item((waiting.media, entry), lang),
-            details: details(entry, lang),
-            remove: facts
-                .controls(entry)
-                .then(|| (PlaybackLabel::Remove.text(lang).to_owned(), remove)),
-        }
-    });
-    // In the call view of this channel, it would be there twice.
-    let place = Some((server, channel));
-    let here = model.banner_places(states)[1] == place;
-    let banner = here
-        .then(|| banner(model, states, (server, channel)))
-        .flatten();
-    Some(QueueView {
-        title: PlaybackLabel::Queue.text(lang).to_owned(),
-        channel: info.name.to_string(),
-        close: Intent::PlaybackOrder(server, channel, PlaybackOrder::CloseQueue),
-        banner: banner.map(|banner| {
-            Box::new(PlaybackBannerView {
-                queue: None,
-                ..banner
-            })
-        }),
-        note: match (known, facts.queue.is_empty()) {
-            (false, _) => Some(PlaybackLabel::Loading.text(lang).to_owned()),
-            (true, true) => Some(PlaybackLabel::QueueEmpty.text(lang).to_owned()),
-            (true, false) => None,
-        },
-        items: items.collect(),
-    })
-}
-
-/// "Demandé par Alice · 3:32".
-fn details(entry: &PlaybackEntry, lang: Lang) -> String {
-    let by = PlaybackText::RequestedBy(entry.requester.nickname.to_string()).text(lang);
-    match entry.duration_ms {
-        Some(length) => format!("{by} · {}", clock(Duration::from_millis(length.get()))),
-        None => by,
-    }
 }

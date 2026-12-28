@@ -8,7 +8,6 @@ use disvoice_protocol::{
 };
 
 use super::super::super::command::Command;
-use super::super::super::composer::command::CommandWord;
 use super::super::super::playback::{ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot};
@@ -42,8 +41,8 @@ impl Together {
             FeatureState::Enabled => {}
         }
         let channel = channel_of(place, state, voice);
-        let allowed =
-            channel.and_then(|channel| ChannelFacts::of(state, channel).check(CommandWord::Watch));
+        let allowed = channel
+            .and_then(|channel| ChannelFacts::of(state, channel).may_launch(PlaybackMedia::Video));
         match allowed {
             Err(PlaybackRefusal::InConversation) => Self::Absent,
             Ok(()) | Err(_) if !online => Self::Refused(PlaybackRefusal::Offline),

@@ -1,12 +1,13 @@
 //! Right column of a server (F183): what it shows is a model state,
 //! the online members, the pinned list of the displayed chat
-//! (F218), the results of a search (F222) or the queue of a voice channel
+//! (F218), the results of a search (F222) or a queue of a voice channel
 //! (F528), only one at a time.
 
 use disvoice_protocol::ChannelId;
 
 use super::AppModel;
 use super::pins::{PinMemory, PinsPanel};
+use super::playback::QueueOf;
 use super::search::{SearchMemory, SearchPanel};
 use crate::servers::ServerId;
 
@@ -32,8 +33,8 @@ pub(crate) enum Side {
     Pins(Box<PinsPanel>),
     /// The results of a search in a server (F222).
     Search(Box<SearchPanel>),
-    /// What waits in a voice channel (F528).
-    Queue((ServerId, ChannelId)),
+    /// The music, or the videos, that wait in a voice channel (F528).
+    Queue(QueueOf),
 }
 
 impl Side {
@@ -45,10 +46,10 @@ impl Side {
         }
     }
 
-    /// The voice channel whose queue is open.
-    pub(crate) fn queue(&self) -> Option<(ServerId, ChannelId)> {
+    /// The queue that is open.
+    pub(crate) fn queue(&self) -> Option<QueueOf> {
         match self {
-            Side::Queue(place) => Some(*place),
+            Side::Queue(of) => Some(*of),
             Side::Members | Side::Pins(_) | Side::Search(_) => None,
         }
     }

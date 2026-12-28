@@ -31,8 +31,9 @@ pub enum PlaybackLabel {
     Progress,
     /// My own volume of the playbacks (F526).
     MyVolume,
-    /// Title of the queue, and the button that opens it (F528).
-    Queue,
+    /// Title of the queue of the music or of the videos, and the button that
+    /// opens it (F528).
+    Queue(PlaybackMedia),
     /// Nothing waits.
     QueueEmpty,
     /// Button of an item that waits.
@@ -75,6 +76,15 @@ pub(crate) fn command_word(word: CommandWord) -> &'static str {
         CommandWord::Queue => "!queue",
         CommandWord::Stop => "!stop",
         CommandWord::Clear => "!clear",
+    }
+}
+
+/// How a command names the music or the video (F514): both languages are read,
+/// whatever the one displayed.
+pub(crate) fn media_words(media: PlaybackMedia) -> &'static [&'static str] {
+    match media {
+        PlaybackMedia::Music => &["musique", "music"],
+        PlaybackMedia::Video => &["vidéo", "video"],
     }
 }
 

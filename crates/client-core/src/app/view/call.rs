@@ -75,7 +75,7 @@ pub(super) fn view(
         mosaic,
         webcams,
         playing: banner::playing(state, channel, lang),
-        banner: banner::banner(model, states, (server, channel)),
+        banners: banner::banners(model, states),
         watch: watch::view(model, states, (server, channel)),
         music_lost: playback::music_lost(model, (server, channel)),
     }

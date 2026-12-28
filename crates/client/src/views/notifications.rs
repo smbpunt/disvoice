@@ -140,10 +140,15 @@ pub(crate) fn level_menu(menu: &LevelMenuView, ctx: &Ctx) -> Div {
                 .child(div().text_color(t.color.accent_text).child(mark))
                 .on_click(ctx.intents.on_click(option.intent.clone()))
         }))
-        .children(menu.queue.as_ref().map(|(label, intent)| {
-            entry("level-menu-queue".to_owned(), label, ctx)
-                .on_click(ctx.intents.on_click(intent.clone()))
-        }))
+        .children(
+            menu.queues
+                .iter()
+                .enumerate()
+                .map(|(index, (label, intent))| {
+                    entry(format!("level-menu-queue-{index}"), label, ctx)
+                        .on_click(ctx.intents.on_click(intent.clone()))
+                }),
+        )
 }
 
 /// Entry of the menu, whose caller adds the click.

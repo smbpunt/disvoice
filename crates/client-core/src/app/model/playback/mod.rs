@@ -5,13 +5,13 @@
 //!
 //! - [`facts`]: what it depends on.
 //! - [`follow`]: what becomes of it after each action or event.
-//!
 //! - [`page`]: what its page says.
+//! - [`watching`]: the choice to watch, and its agreement.
 //!
 //! What I ask for everyone is in [`commands`] (written in the chat), [`search`]
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
-//! (previews of the chat), what a launch became in [`launch`]; the queue, the
-//! banner and the loss of the music, in [`queue`]. [`share_sound`] keeps the
+//! (previews of the chat), what a launch became in [`launch`]; the queues, the
+//! banners and the loss of the music, in [`queue`]. [`share_sound`] keeps the
 //! player out of my own share; [`windows`] says which window carries it.
 //!
 //! [`video_plan`]: crate::app::video_plan
@@ -27,6 +27,7 @@ mod queue;
 mod search;
 mod share_sound;
 mod together;
+mod watching;
 mod windows;
 
 pub(crate) use queue::sees_queue;
@@ -41,9 +42,9 @@ use disvoice_protocol::{
 };
 
 use super::super::command::{Command, Purpose};
-use super::super::intent::PlaybackIntent;
+use super::super::intent::{PlaybackIntent, SharedSlider};
 use super::super::interface_prefs::YoutubeAgreement;
-use super::super::playback::{self, Out, Viewer};
+use super::super::playback::{Out, Viewer};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
 use super::super::viewer_window::WindowPlacement;
@@ -63,6 +64,10 @@ const FREED_AFTER: Duration = Duration::from_secs(60);
 
 /// A voice channel, and its server.
 type Place = (ServerId, ChannelId);
+
+/// The music of a voice channel, or its videos: each has its queue, its banner
+/// and its buttons (F521).
+pub(crate) type QueueOf = (Place, PlaybackMedia);
 
 /// The web component of this system, as far as it is known (F538).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -107,19 +112,19 @@ pub(crate) struct PlaybackModel {
     /// The music of this channel is lost, and how many items went with it
     /// (F549).
     pub(crate) lost: Option<(Place, PlaybackCount)>,
-    /// Slider that holds for everyone, held or on its way.
-    held: Option<orders::Held>,
+    /// Sliders that hold for everyone, held or on their way.
+    held: HashMap<SharedSlider, orders::Held>,
     /// Last "Next" or "Remove" pressed.
     pressed: Option<(orders::Pressed, Instant)>,
     /// The sound of my share while the player is heard.
     silence: share_sound::ShareSilence,
 }
 
-/// "Watch", for the whole queue of this channel.
+/// "Watch", for all the videos of this channel.
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
     place: Place,
-    /// Call view, window or fullscreen (F535), for the whole queue too.
+    /// Call view, window or fullscreen (F535), for all of them too.
     shown_in: ViewerPlace,
     pub(crate) player: Option<Player>,
     /// The item that would not play here: not tried again by itself.
@@ -243,80 +248,6 @@ impl AppModel {
         };
     }
 
-    /// F530: nothing opens without this click; F531: nor without the
-    /// agreement.
-    fn watch_playback(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(place) = self.voice_place(states) else {
-            return Vec::new();
-        };
-        let usable = match self.playback.component {
-            Component::Usable | Component::Faltering => true,
-            Component::Missing | Component::NotStarting => false,
-        };
-        if !usable || video_of(place, states).is_none() {
-            return Vec::new();
-        }
-        match self.interface.youtube {
-            YoutubeAgreement::NotGiven => {
-                self.playback.asked = Some(place);
-                Vec::new()
-            }
-            YoutubeAgreement::Given => {
-                let watched = self.playback.watch.as_mut();
-                match watched.filter(|watch| watch.place == place) {
-                    // Clicked again after a failure: tried again.
-                    Some(watch) => watch.failed = None,
-                    None => {
-                        self.playback.watch = Some(Watch {
-                            place,
-                            shown_in: ViewerPlace::Call,
-                            player: None,
-                            failed: None,
-                            alone: None,
-                            told: None,
-                        });
-                    }
-                }
-                self.follow_playback(states)
-            }
-        }
-    }
-
-    fn agree(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(asked) = self.playback.asked.take() else {
-            return Vec::new();
-        };
-        self.interface.youtube = YoutubeAgreement::Given;
-        let mut commands = vec![Command::SaveInterface(self.interface.clone())];
-        // The channel may have been left with the question open.
-        if self.voice_place(states) == Some(asked) {
-            commands.extend(self.watch_playback(states));
-        }
-        commands
-    }
-
-    fn stop_watching(&mut self) -> Vec<Command> {
-        let mut commands = self.close_player();
-        if let Some(mut watch) = self.playback.watch.take() {
-            commands.extend(watch.tell(None));
-        }
-        commands
-    }
-
-    /// Frees the component; the choice to watch stays.
-    fn close_player(&mut self) -> Vec<Command> {
-        let watch = self.playback.watch.as_mut();
-        let Some(closed) = watch.and_then(|watch| watch.player.take()) else {
-            return Vec::new();
-        };
-        self.playback.lead = Some(closed.viewer.lead());
-        if let Some(watch) = &mut self.playback.watch {
-            let alone = closed.viewer.following() == playback::Following::Alone;
-            watch.alone = alone.then_some(closed.entry);
-        }
-        vec![player(PlayerCommand::Close(closed.id))]
-    }
-
     /// Gives what the rules answer to the player and to the server.
     fn with_viewer(&mut self, act: impl FnOnce(&mut Viewer) -> Vec<Out>) -> Vec<Command> {
         let Some(watch) = &mut self.playback.watch else {
@@ -355,7 +286,7 @@ impl AppModel {
             VoiceStatus::Joining(_) => {}
             VoiceStatus::Connected(channel) => {
                 let was_cut = std::mem::take(&mut self.playback.cut);
-                let playing = states.state(server)?.playing(*channel).is_some();
+                let playing = states.state(server)?.all_playing(*channel).next().is_some();
                 let channel_id = *channel;
                 return (was_cut && playing)
                     .then(|| request(server, PlaybackRequest::FetchPlayback { channel_id }));
@@ -365,26 +296,12 @@ impl AppModel {
     }
 }
 
-impl Watch {
-    /// The item the server is to know I watch: what to send, if it changed.
-    fn tell(&mut self, entry: Option<PlaybackEntryId>) -> Option<Command> {
-        if self.told == entry {
-            return None;
-        }
-        let (server, _) = self.place;
-        let before = std::mem::replace(&mut self.told, entry);
-        let message = match (entry, before) {
-            // It also ends the one before.
-            (Some(entry_id), _) => PlaybackRequest::WatchPlayback { entry_id },
-            (None, Some(entry_id)) => PlaybackRequest::UnwatchPlayback { entry_id },
-            (None, None) => return None,
-        };
-        Some(request(server, message))
-    }
+/// What this queue plays.
+fn playing(((server, channel), media): QueueOf, states: &dyn ServerStates) -> Option<&PlayingNow> {
+    states.state(server)?.playing(channel, media)
 }
 
-/// The video this channel plays; music needs no player.
-pub(crate) fn video_of((server, channel): Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
-    let playing = states.state(server)?.playing(channel)?;
-    (playing.media == PlaybackMedia::Video).then_some(playing)
+/// The video this channel plays: the player follows nothing else.
+pub(crate) fn video_of(place: Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
+    playing((place, PlaybackMedia::Video), states)
 }

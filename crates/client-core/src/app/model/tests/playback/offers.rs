@@ -26,13 +26,30 @@ fn a_command_cuts_the_other_lists() {
     );
 }
 
+/// F529: with music and a video, what is possible on one of them is offered,
+/// whichever it is.
+#[test]
+fn the_list_offers_what_is_allowed_on_either() {
+    let mut rig = chatting(Role::Member);
+    let of_bob = |state| Some(current(item(7, PlaybackMedia::Video, BOB), state, 0));
+    let mine = |state| Some(current(item(8, PlaybackMedia::Music, ME), state, 0));
+    rig.changed(of_bob(PlaybackState::Paused));
+    rig.changed(mine(PlaybackState::Playing));
+    typed(&mut rig, "!");
+    // Neither the pause of bob's video, nor the speed of a music.
+    let list = ["!watch", "!pause", "!seek", "!skip", "!queue"];
+    assert_eq!(offered(&rig), list);
+    rig.told(ended(SALON, PlaybackMedia::Music));
+    assert_eq!(offered(&rig), ["!watch", "!queue"]);
+}
+
 /// F529: `!` offers what I may do now, each explained, handled with the
 /// keyboard as the nicknames are.
 #[test]
 fn the_list_offers_what_is_allowed() {
     let mut rig = chatting(Role::Member);
     typed(&mut rig, "!");
-    assert_eq!(offered(&rig), ["!watch", "!queue"]);
+    assert_eq!(offered(&rig), ["!watch"]);
     let first = composer(&rig).suggestions.swap_remove(0);
     let help = "regarder une vidéo ensemble : un lien YouTube";
     assert_eq!((first.help.as_deref(), first.selected), (Some(help), true));

@@ -10,7 +10,7 @@ pub(crate) const PLAY: &str = "playback/play.svg";
 pub(crate) const PAUSE: &str = "playback/pause.svg";
 /// "Suivant".
 pub(crate) const NEXT: &str = "playback/skip-forward.svg";
-/// "File d'attente".
+/// A queue.
 pub(crate) const QUEUE: &str = "playback/list-music.svg";
 const MUSIC: &str = "playback/music.svg";
 /// "Ramener", out of the window of the video (F535).

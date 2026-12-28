@@ -69,7 +69,7 @@ pub(crate) struct AlertMemory {
     /// My known role on each server, before the current message: the
     /// server also announces an unchanged role.
     pub(crate) roles: HashMap<ServerId, Role>,
-    /// What my voice channel plays, as told since I came (F554).
+    /// The videos of my voice channel, as told since I came (F554).
     pub(crate) playback: HeardPlayback,
 }
 
@@ -109,7 +109,7 @@ pub(crate) struct Known<'a> {
     pub(crate) redeeming: bool,
     /// My role before this message, if known.
     pub(crate) previous_role: Option<Role>,
-    /// What my voice channel played before this message (F554).
+    /// What my voice channel played of the videos before this message (F554).
     pub(crate) played: Told,
 }
 

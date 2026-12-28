@@ -1,4 +1,4 @@
-//! Buttons and sliders of the banner and the queue (F523, F528): what I
+//! Buttons and sliders of the banners and the queues (F523, F528): what I
 //! ask for everyone. The server decides; nothing changes here before it says
 //! so.
 
@@ -14,7 +14,7 @@ use super::super::super::playback::{self, ChannelFacts};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::commands::order;
-use super::{Place, PlaybackModel};
+use super::{Place, PlaybackModel, QueueOf, playing};
 use crate::state::playback::PlayingNow;
 
 /// A second press on "Next", "Remove" or "Watch together" within this time
@@ -25,20 +25,20 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 /// One arrow on the progress bar.
 const POSITION_STEP: Duration = Duration::from_secs(10);
 
-/// A button with this guard, and the channel it is in or acts on.
+/// A button with this guard, and the queue or the channel it is in or acts on:
+/// "Next" on the music then on the video are two presses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Pressed {
-    Next(Place),
-    Remove(Place),
+    Next(QueueOf),
+    Remove(QueueOf),
     /// "Watch together" under this message (F518).
     Together(Place, MessageId),
 }
 
 /// Slider that holds for everyone, held or just released: it is drawn there,
-/// and not where the server says.
+/// and not where the server says. The music and the video each have theirs.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Held {
-    slider: SharedSlider,
     value: f32,
     /// The item of a position.
     entry: Option<PlaybackEntryId>,
@@ -59,7 +59,7 @@ enum Phase {
 impl PlaybackModel {
     /// Where this slider is held.
     pub(crate) fn held_value(&self, slider: SharedSlider) -> Option<f32> {
-        let held = self.held.filter(|held| held.slider == slider)?;
+        let held = self.held.get(&slider)?;
         (held.phase != Phase::Over).then_some(held.value)
     }
 }
@@ -72,18 +72,22 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let (entry_id, action) = match asked {
-            PlaybackOrder::OpenQueue => return self.open_queue(place, states),
+            PlaybackOrder::OpenQueue(media) => return self.open_queue((place, media), states),
             PlaybackOrder::CloseQueue => {
                 self.close_queue();
                 return Vec::new();
             }
-            PlaybackOrder::Skip(entry) if self.first_press(Pressed::Next(place)) => {
+            PlaybackOrder::Skip(media, entry)
+                if self.first_press(Pressed::Next((place, media))) =>
+            {
                 (entry, PlaybackAction::Skip)
             }
-            PlaybackOrder::Remove(entry) if self.first_press(Pressed::Remove(place)) => {
+            PlaybackOrder::Remove(media, entry)
+                if self.first_press(Pressed::Remove((place, media))) =>
+            {
                 (entry, PlaybackAction::Remove)
             }
-            PlaybackOrder::Skip(_) | PlaybackOrder::Remove(_) => return Vec::new(),
+            PlaybackOrder::Skip(..) | PlaybackOrder::Remove(..) => return Vec::new(),
             PlaybackOrder::SetSpeed(entry, speed) => (entry, PlaybackAction::SetSpeed { speed }),
             PlaybackOrder::Pause(entry) => match self.place_in(place, entry, states) {
                 Some(position_ms) => (entry, PlaybackAction::Pause { position_ms }),
@@ -101,12 +105,12 @@ impl AppModel {
     /// Position to send with an action on this item; `None` once it is over.
     fn place_in(
         &self,
-        place: Place,
+        (server, channel): Place,
         entry: PlaybackEntryId,
         states: &dyn ServerStates,
     ) -> Option<PlaybackPosition> {
-        let playing = playing(place, states);
-        let playing = playing.filter(|playing| playing.entry.entry_id == entry)?;
+        let mut playing = states.state(server)?.all_playing(channel);
+        let playing = playing.find(|playing| playing.entry.entry_id == entry)?;
         playback::sent(self.reached(playing))
     }
 
@@ -134,16 +138,16 @@ impl AppModel {
         value: f32,
         states: &dyn ServerStates,
     ) {
-        let held = self.playback.held.filter(|held| held.slider == slider);
+        let held = self.playback.held.get(&slider);
         if held.is_some_and(|held| held.phase == Phase::Over) {
             return;
         }
-        self.playback.held = Some(Held {
-            slider,
+        let held = Held {
             value,
             entry: entry_under(slider, states),
             phase: Phase::Held,
-        });
+        };
+        self.playback.held.insert(slider, held);
     }
 
     /// Released: the value goes to everyone, once.
@@ -152,28 +156,25 @@ impl AppModel {
         slider: SharedSlider,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let held = self.playback.held.filter(|held| held.slider == slider);
-        let Some(held) = held else {
+        let Some(held) = self.playback.held.get(&slider).copied() else {
             return Vec::new();
         };
         let request = match held.phase {
             Phase::Sent(_) => return Vec::new(),
             Phase::Over => None,
             Phase::Held => {
-                let playing = playing(place_of(slider), states);
+                let playing = playing(queue_of(slider), states);
                 playing.and_then(|now| position_in(now, held.value))
             }
         };
-        self.playback.held = None;
+        self.playback.held.remove(&slider);
         let Some(request) = request else {
             return Vec::new();
         };
         let ticket = self.next_ticket();
-        self.playback.held = Some(Held {
-            phase: Phase::Sent(ticket),
-            ..held
-        });
-        vec![order(place_of(slider).0, request, Some(ticket))]
+        let phase = Phase::Sent(ticket);
+        self.playback.held.insert(slider, Held { phase, ..held });
+        vec![order(queue_of(slider).0.0, request, Some(ticket))]
     }
 
     /// Arrow on such a slider: sent at once. Several in a row add up: each
@@ -184,7 +185,7 @@ impl AppModel {
         step: Step,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let playing = playing(place_of(slider), states);
+        let playing = playing(queue_of(slider), states);
         let Some(value) = playing.and_then(|now| self.step_in(slider, now, step)) else {
             return Vec::new();
         };
@@ -213,7 +214,7 @@ impl AppModel {
         if let Some(value) = self.playback.held_value(slider) {
             return Some(value);
         }
-        let PlayingNow { entry, clock, .. } = playing(place_of(slider), states)?;
+        let PlayingNow { entry, clock, .. } = playing(queue_of(slider), states)?;
         let now = self.storage.clock.now();
         let length = Duration::from_millis(entry.duration_ms?.get());
         let here = playback::drawn(clock, entry.duration_ms, now);
@@ -224,45 +225,44 @@ impl AppModel {
     /// true.
     pub(super) fn forget_released(&mut self, ticket: u64) {
         let held = &mut self.playback.held;
-        held.take_if(|held| held.phase == Phase::Sent(ticket));
+        held.retain(|_, held| held.phase != Phase::Sent(ticket));
     }
 
     /// After each action or event: a position leaves an item that is over, and
     /// what can no longer be moved is let go; its release would never come.
     pub(super) fn settle_held(&mut self, states: &dyn ServerStates) {
-        let Some(held) = self.playback.held else {
-            return;
-        };
-        let place = place_of(held.slider);
-        let (server, channel) = place;
-        let shown = self.banner_places(states).contains(&Some(place));
-        let state = states.state(server);
-        let mine = state.is_some_and(|state| ChannelFacts::of(state, channel).controlled().is_ok());
-        let same = entry_under(held.slider, states) == held.entry;
-        self.playback.held = match held.phase {
-            _ if !(shown && mine) => None,
-            Phase::Held if !same => Some(Held {
-                phase: Phase::Over,
-                ..held
-            }),
-            Phase::Sent(_) if !same => None,
-            Phase::Held | Phase::Over | Phase::Sent(_) => Some(held),
-        };
+        let held = std::mem::take(&mut self.playback.held).into_iter();
+        let kept = held.filter_map(|(slider, held)| {
+            let of = queue_of(slider);
+            let ((server, channel), media) = of;
+            let shown = self.banners(states).contains(&of) || self.banner_apart(states) == Some(of);
+            let state = states.state(server);
+            let mine = state.is_some_and(|state| {
+                let facts = ChannelFacts::of(state, channel);
+                facts.controlled(media).is_ok()
+            });
+            let same = entry_under(slider, states) == held.entry;
+            let phase = match held.phase {
+                _ if !(shown && mine) => return None,
+                Phase::Held if !same => Phase::Over,
+                Phase::Sent(_) if !same => return None,
+                Phase::Held | Phase::Over | Phase::Sent(_) => held.phase,
+            };
+            Some((slider, Held { phase, ..held }))
+        });
+        self.playback.held = kept.collect();
     }
-}
-
-fn playing((server, channel): Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
-    states.state(server)?.playing(channel)
 }
 
 /// The item whose position this slider sets.
 fn entry_under(slider: SharedSlider, states: &dyn ServerStates) -> Option<PlaybackEntryId> {
-    playing(place_of(slider), states).map(|playing| playing.entry.entry_id)
+    playing(queue_of(slider), states).map(|playing| playing.entry.entry_id)
 }
 
-fn place_of(slider: SharedSlider) -> Place {
+/// The music or the videos this slider acts on.
+fn queue_of(slider: SharedSlider) -> QueueOf {
     match slider {
-        SharedSlider::Position(server, channel) => (server, channel),
+        SharedSlider::Position(server, channel, media) => ((server, channel), media),
     }
 }
 

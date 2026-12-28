@@ -1,5 +1,5 @@
 //! F554: the sound « Vidéo lancée », to the others of the channel, only where
-//! nothing played.
+//! no video played, whatever the music does.
 
 use disvoice_protocol::{ChannelAudience, Status, VoiceLeaveReason};
 
@@ -59,13 +59,33 @@ fn three_videos_in_a_row_make_one_sound() {
 }
 
 #[test]
-fn neither_mine_nor_music_makes_a_sound() {
+fn neither_mine_nor_the_music_makes_a_sound() {
     let mut harness = quiet();
     assert!(says(&mut harness, video(1, ME)).is_empty(), "mine");
     assert!(says(&mut harness, video(2, BOB)).is_empty(), "after mine");
     let mut harness = quiet();
     assert!(says(&mut harness, music(1)).is_empty(), "music");
-    assert!(says(&mut harness, video(2, BOB)).is_empty(), "after music");
+}
+
+/// F554: a music that plays does not silence the video launched, and what
+/// becomes of it afterwards is not heard.
+#[test]
+fn a_video_is_heard_even_while_a_music_plays() {
+    let mut harness = quiet();
+    assert!(says(&mut harness, music(1)).is_empty());
+    assert_eq!(says(&mut harness, video(2, BOB)), RINGS);
+    assert!(says(&mut harness, music(3)).is_empty(), "the next music");
+    assert!(
+        says(&mut harness, video(4, BOB)).is_empty(),
+        "the next video"
+    );
+    // The music told on arrival says nothing of the videos, still unknown.
+    let mut harness = in_salon(Role::Member);
+    assert!(says(&mut harness, music(1)).is_empty());
+    assert!(
+        says(&mut harness, video(2, BOB)).is_empty(),
+        "already there"
+    );
 }
 
 /// F519: the end of a music, said once the video plays, is not the end of the

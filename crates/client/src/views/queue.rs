@@ -1,4 +1,4 @@
-//! The queue of a voice channel in the right column (F528): what plays, when
+//! A queue of a voice channel in the right column (F528): what plays, when
 //! the call view does not already show it, then what waits, with "Retirer"
 //! for whoever may. Clicks in the column leave the focus where it is.
 
@@ -11,11 +11,12 @@ use gpui::{
 
 use super::Ctx;
 use super::controls::{by_tab, chip};
-use super::playback::{banner, pictogram};
+use super::playback::banner;
+use super::playing::pictogram;
 use super::widgets::{caption, keep_focus, link, one_line, section_label};
 use crate::tooltip::Tooltip;
 
-/// Column title: "File d'attente" and the button that closes it.
+/// Column title: which queue it is, and the button that closes it.
 pub(crate) fn title(queue: &QueueView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let close = link(

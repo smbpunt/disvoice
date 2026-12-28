@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use disvoice_protocol::{PlaybackMedia, PlaybackSpeed, YoutubeLink};
 
-use super::{ChatCommand, CommandFault, CommandWord, SeekTo, Wanted, complete, proposed, read};
+use super::{
+    Action, ChatCommand, CommandFault, CommandWord, SeekTo, Wanted, complete, proposed, read,
+};
 
 const LINK: &str = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -15,26 +17,73 @@ fn fault(draft: &str) -> CommandFault {
 }
 
 fn at(seconds: u64) -> ChatCommand {
-    ChatCommand::Seek(SeekTo::At(Duration::from_secs(seconds)))
+    act(Action::Seek(SeekTo::At(Duration::from_secs(seconds))))
+}
+
+/// On what plays, without saying which one.
+fn act(action: Action) -> ChatCommand {
+    ChatCommand::Act(None, action)
 }
 
 #[test]
 fn f514_each_word_alone_is_read() {
-    for (draft, command) in [
-        ("!pause", ChatCommand::Pause),
-        ("!resume", ChatCommand::Resume),
-        ("!skip", ChatCommand::Skip),
-        ("!queue", ChatCommand::Queue),
-        ("!stop", ChatCommand::Stop),
-        ("!clear", ChatCommand::Clear),
+    for (draft, action) in [
+        ("!pause", Action::Pause),
+        ("!resume", Action::Resume),
+        ("!skip", Action::Skip),
+        ("!queue", Action::Queue),
+        ("!stop", Action::Stop),
+        ("!clear", Action::Clear),
     ] {
-        assert_eq!(well(draft), command);
-        assert_eq!(command.word().written(), draft);
-        assert_eq!(
-            fault(&format!("{draft} now")),
-            CommandFault::Alone(command.word())
-        );
+        assert_eq!(well(draft), act(action));
+        assert_eq!(action.word().written(), draft);
+        for more in ["now", "music now", "musiques"] {
+            let alone = CommandFault::Alone(action.word());
+            assert_eq!(fault(&format!("{draft} {more}")), alone);
+        }
     }
+}
+
+/// F514: which one, right after the word and before the rest, in either
+/// language and any case.
+#[test]
+fn f514_a_command_names_the_music_or_the_video() {
+    let (music, video) = (PlaybackMedia::Music, PlaybackMedia::Video);
+    for (written, media) in [
+        ("musique", music),
+        ("music", music),
+        ("MUSIQUE", music),
+        ("vidéo", video),
+        ("video", video),
+        ("VIDÉO", video),
+    ] {
+        let ten = SeekTo::Forward(Duration::from_secs(10));
+        for (word, value, action) in [
+            ("!pause", "", Action::Pause),
+            ("!resume", "", Action::Resume),
+            ("!skip", "", Action::Skip),
+            ("!queue", "", Action::Queue),
+            ("!stop", "", Action::Stop),
+            ("!clear", "", Action::Clear),
+            ("!seek", "+10", Action::Seek(ten)),
+            ("!remove", "3", Action::Remove(3)),
+            ("!speed", "2", Action::Speed(PlaybackSpeed::Double)),
+        ] {
+            let draft = format!("{word} {written}  {value}");
+            assert_eq!(well(&draft), ChatCommand::Act(Some(media), action));
+        }
+    }
+    // After the value, it is not read; alone, the value is missing.
+    assert_eq!(fault("!seek +10 video"), CommandFault::Position);
+    assert_eq!(fault("!seek video"), CommandFault::Position);
+    assert_eq!(fault("!remove musique"), CommandFault::Number);
+    assert_eq!(fault("!speed vidéo"), CommandFault::Speed);
+    // A title may start with it.
+    assert!(matches!(
+        well("!play video killed the radio star"),
+        ChatCommand::Launch(PlaybackMedia::Music, Wanted::Title(title))
+            if title.as_str() == "video killed the radio star"
+    ));
 }
 
 #[test]
@@ -94,8 +143,8 @@ fn f514_a_position_is_absolute_or_relative() {
     assert_eq!(well("!seek 1:02:03"), at(3723));
     assert_eq!(well("!seek 83"), at(83));
     let ten = Duration::from_secs(10);
-    assert_eq!(well("!seek +10"), ChatCommand::Seek(SeekTo::Forward(ten)));
-    assert_eq!(well("!seek -10"), ChatCommand::Seek(SeekTo::Back(ten)));
+    assert_eq!(well("!seek +10"), act(Action::Seek(SeekTo::Forward(ten))));
+    assert_eq!(well("!seek -10"), act(Action::Seek(SeekTo::Back(ten))));
     let huge = format!("!seek {}", u64::MAX);
     assert!(read(&huge).unwrap().is_ok());
     for wrong in [
@@ -124,7 +173,7 @@ fn f514_a_position_is_absolute_or_relative() {
 
 #[test]
 fn f514_a_number_and_a_speed_are_bounded() {
-    assert_eq!(well("!remove 3"), ChatCommand::Remove(3));
+    assert_eq!(well("!remove 3"), act(Action::Remove(3)));
     for wrong in ["", "0", "-1", "deux", "1 2"] {
         assert_eq!(
             fault(&format!("!remove {wrong}")),
@@ -141,7 +190,7 @@ fn f514_a_number_and_a_speed_are_bounded() {
     ] {
         assert_eq!(
             well(&format!("!speed {written}")),
-            ChatCommand::Speed(speed)
+            act(Action::Speed(speed))
         );
     }
     for wrong in ["", "0", "1.75", "3", "x2"] {
@@ -155,7 +204,7 @@ fn f514_a_number_and_a_speed_are_bounded() {
 
 #[test]
 fn f514_the_case_does_not_matter() {
-    assert_eq!(well("!PAUSE"), ChatCommand::Pause);
+    assert_eq!(well("!PAUSE"), act(Action::Pause));
     assert_eq!(well("!Speed 2"), well("!speed 2"));
 }
 

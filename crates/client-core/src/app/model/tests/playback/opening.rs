@@ -130,15 +130,15 @@ fn nothing_is_opened_without_the_click() {
     rig.play(8);
     rig.run(5);
     assert_eq!(rig.host.opened(), 0);
-    let music = item(9, PlaybackMedia::Music, BOB);
-    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
+    rig.changed(None);
+    rig.music(9, PlaybackState::Playing);
     rig.act(PlaybackIntent::Watch);
     assert_eq!((rig.host.opened(), rig.status()), (0, None));
     assert_eq!(rig.sent, []);
 }
 
-/// F530: the choice holds for the next videos, one component at a time, past
-/// a piece of music, until the end of the queue.
+/// F530: the choice holds for the next videos, one component at a time, until
+/// the end of their queue, whatever the music does.
 #[test]
 fn the_next_videos_open_alone_until_the_queue_ends() {
     let mut rig = Rig::watching(Role::Member);
@@ -147,16 +147,15 @@ fn the_next_videos_open_alone_until_the_queue_ends() {
     rig.ready();
     let entry_id = entry_id(8);
     assert_eq!(rig.sent, [PlaybackRequest::WatchPlayback { entry_id }]);
-    let music = item(9, PlaybackMedia::Music, BOB);
-    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
-    assert_eq!((rig.host.open_now(), rig.status()), (0, None));
+    rig.music(9, PlaybackState::Playing);
+    assert_eq!((rig.host.opened(), rig.host.open_now()), (2, 1));
     rig.play(10);
     assert_eq!((rig.host.opened(), rig.host.open_now()), (3, 1));
     assert_eq!(rig.host.most_at_once(), 1);
 
-    rig.changed(None);
+    rig.told(ended(SALON, PlaybackMedia::Video));
     assert_eq!((rig.host.open_now(), rig.status()), (0, None));
-    // The queue is over: the next one waits for a click.
+    // Their queue is over, the music goes on: the next one waits for a click.
     rig.play(11);
     assert_eq!(rig.host.open_now(), 0);
 }

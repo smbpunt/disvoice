@@ -12,6 +12,8 @@ use super::*;
 use crate::app::intent::{LevelTarget, NotifyIntent, PlaybackOrder};
 use crate::app::view::{QueueView, SideView};
 
+const VIDEO: PlaybackMedia = PlaybackMedia::Video;
+
 fn order(rig: &mut Rig, of: u64, order: PlaybackOrder) {
     rig.intent(Intent::PlaybackOrder(A, channel(of), order));
 }
@@ -23,19 +25,41 @@ fn queue(rig: &Rig) -> Option<QueueView> {
     }
 }
 
-/// "File d'attente" in the menu of this channel.
-fn entry(rig: &mut Rig, of: u64) -> Option<Intent> {
+/// The queues offered in the menu of this channel.
+fn entries(rig: &mut Rig, of: u64) -> Vec<(String, Intent)> {
     let target = LevelTarget::Place(channel(of));
     rig.intent(Intent::Notify(NotifyIntent::OpenMenu(target)));
     let menu = rig.harness.server_view().level_menu.expect("a menu");
-    menu.queue.map(|(_, intent)| intent)
+    menu.queues
+}
+
+/// F528: the menu offers each queue that has an item, even its only one that
+/// plays, and nothing for the other.
+#[test]
+fn the_menu_offers_the_queues_that_have_an_item() {
+    let mut rig = Rig::new(Role::Member);
+    assert_eq!(entries(&mut rig, SALON), []);
+    let labels = |rig: &mut Rig| -> Vec<_> {
+        let entries = entries(rig, SALON).into_iter();
+        entries.map(|(label, _)| label).collect()
+    };
+    rig.music(7, PlaybackState::Playing);
+    assert_eq!(labels(&mut rig), ["File de la musique"]);
+    rig.play(8);
+    assert_eq!(labels(&mut rig), ["File de la musique", "File des vidéos"]);
+    rig.told(ended(SALON, PlaybackMedia::Music));
+    assert_eq!(labels(&mut rig), ["File des vidéos"]);
+    let open = entries(&mut rig, SALON).remove(0).1;
+    rig.intent(open);
+    let shown = rig.harness.model.side.shown.queue();
+    assert_eq!(shown, Some(((A, channel(SALON)), VIDEO)));
 }
 
 #[test]
 fn the_queue_lists_what_waits_and_removes_mine() {
     let mut rig = Rig::new(Role::Member);
     rig.play(7);
-    order(&mut rig, SALON, PlaybackOrder::OpenQueue);
+    order(&mut rig, SALON, PlaybackOrder::OpenQueue(VIDEO));
     let channel_id = channel(SALON);
     assert_eq!(rig.sent, [PlaybackRequest::FetchPlayback { channel_id }]);
     assert!(queue(&rig).unwrap().note.is_some(), "awaited");
@@ -46,7 +70,7 @@ fn the_queue_lists_what_waits_and_removes_mine() {
         &mut rig,
         &[
             item(8, PlaybackMedia::Video, BOB),
-            item(9, PlaybackMedia::Music, ME),
+            item(9, PlaybackMedia::Video, ME),
         ],
     );
     let shown = queue(&rig).unwrap();
@@ -79,20 +103,25 @@ fn the_queue_lists_what_waits_and_removes_mine() {
 fn an_admin_opens_the_queue_of_another_channel() {
     let mut rig = Rig::new(Role::Member);
     with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
-    assert_eq!(entry(&mut rig, JEUX), None);
-    assert_eq!(entry(&mut rig, DISCUSSION), None);
-    assert!(entry(&mut rig, SALON).is_some());
-    order(&mut rig, JEUX, PlaybackOrder::OpenQueue);
+    let plays = |rig: &mut Rig, room| {
+        let video = item(7, VIDEO, BOB);
+        rig.told(started(current_in(room, video, PlaybackState::Playing, 0)));
+    };
+    plays(&mut rig, JEUX);
+    plays(&mut rig, SALON);
+    assert_eq!(entries(&mut rig, JEUX), []);
+    assert_eq!(entries(&mut rig, DISCUSSION), []);
+    assert_eq!(entries(&mut rig, SALON).len(), 1);
+    order(&mut rig, JEUX, PlaybackOrder::OpenQueue(VIDEO));
     assert_eq!((queue(&rig), rig.sent.len()), (None, 0));
 
     let mut rig = Rig::new(Role::Admin);
     with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
-    let open = entry(&mut rig, JEUX).unwrap();
+    plays(&mut rig, JEUX);
+    let open = entries(&mut rig, JEUX).remove(0).1;
     rig.intent(open);
     let channel_id = channel(JEUX);
     assert_eq!(rig.sent, [PlaybackRequest::FetchPlayback { channel_id }]);
-    let video = item(7, PlaybackMedia::Video, BOB);
-    rig.told(started(current_in(JEUX, video, PlaybackState::Playing, 0)));
     for event in queues(JEUX, &[]) {
         rig.told(event);
     }
@@ -105,7 +134,7 @@ fn an_admin_opens_the_queue_of_another_channel() {
 #[test]
 fn leaving_the_channel_closes_its_queue() {
     let mut rig = Rig::new(Role::Member);
-    order(&mut rig, SALON, PlaybackOrder::OpenQueue);
+    order(&mut rig, SALON, PlaybackOrder::OpenQueue(VIDEO));
     assert!(queue(&rig).is_some());
     rig.intent(Intent::LeaveVoice);
     rig.message(voice_left(ME, SALON, VoiceLeaveReason::Left));
@@ -118,7 +147,7 @@ fn leaving_the_channel_closes_its_queue() {
 fn a_cut_asks_the_queue_again_or_closes_it() {
     let mut rig = Rig::new(Role::Admin);
     with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
-    order(&mut rig, JEUX, PlaybackOrder::OpenQueue);
+    order(&mut rig, JEUX, PlaybackOrder::OpenQueue(VIDEO));
     rig.sent.clear();
     rig.event(ServerEventKind::Synchronized);
     let channel_id = channel(JEUX);

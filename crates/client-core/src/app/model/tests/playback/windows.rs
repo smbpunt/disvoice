@@ -148,26 +148,23 @@ fn a_pause_for_myself_goes_with_the_video() {
     );
 }
 
-/// F535: the next video of the queue opens where the one before was; music has
-/// nothing to show there, and does not take it back to the call.
+/// F535: the next video of the queue opens where the one before was, and a
+/// music changes nothing there.
 #[test]
 fn the_whole_queue_stays_in_its_window() {
     let mut rig = apart(Role::Member);
     rig.play(8);
     assert_eq!((place(&rig), rig.host.open_now()), (APART, 1));
     go(&mut rig, ToggleFullscreen);
-    let music = item(9, PlaybackMedia::Music, BOB);
-    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
-    assert_eq!((page(&rig), rig.host.open_now()), (None, 0));
-    let unknown = |window| PlaybackIntent::Room(window, PlayerRoom::Unknown);
-    rig.act(unknown(PlayerWindow::Fullscreen));
-    rig.play(10);
-    assert_eq!(place(&rig), APART, "not in fullscreen by itself");
-    assert_eq!(rig.host.open_now(), 0);
     rig.act(PlaybackIntent::Room(
-        PlayerWindow::Separate,
+        PlayerWindow::Fullscreen,
         PlayerRoom::Enough,
     ));
+    let before = page(&rig);
+    rig.music(9, PlaybackState::Playing);
+    assert_eq!((page(&rig), rig.host.open_now()), (before, 1));
+    rig.play(10);
+    assert_eq!(place(&rig), FULL_APART);
     assert_eq!((rig.host.open_now(), rig.host.most_at_once()), (1, 1));
 }
 

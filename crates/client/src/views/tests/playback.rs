@@ -5,6 +5,7 @@ use super::section;
 
 const CALL: &str = include_str!("../call.rs");
 const PLAYBACK: &str = include_str!("../playback.rs");
+const PLAYING: &str = include_str!("../playing.rs");
 const QUEUE: &str = include_str!("../queue.rs");
 const LOOKUP: &str = include_str!("../lookup.rs");
 const COMPOSER: &str = include_str!("../composer.rs");
@@ -23,7 +24,7 @@ fn the_banner_never_goes_over_a_video() {
     ] {
         assert!(!source.contains("banner"));
     }
-    for source in [PLAYBACK, QUEUE] {
+    for source in [PLAYBACK, PLAYING, QUEUE] {
         assert!(!source.contains(".absolute()") && !source.contains("deferred"));
     }
 }
@@ -32,27 +33,41 @@ fn the_banner_never_goes_over_a_video() {
 #[test]
 fn what_plays_is_beside_the_participants_and_not_clickable() {
     for (source, drawn) in [
-        (CALL, "playback::tile(playing, false, ctx)"),
+        (CALL, "playing::tile(playing, false, ctx)"),
         (
             include_str!("../webcam.rs"),
-            "playback::tile(playing, true, ctx)",
+            "playing::tile(playing, true, ctx)",
         ),
-        (include_str!("../call_row.rs"), "playback::small(one, ctx)"),
+        (include_str!("../call_row.rs"), "playing::small(one, ctx)"),
         (
             include_str!("../channels.rs"),
-            "playback::row(channel, ctx)",
+            "playing::rows(channel, ctx)",
         ),
     ] {
         assert!(source.contains(drawn), "{drawn}");
     }
     for name in ["fn row(", "fn tile(", "fn small("] {
-        let drawn = section(PLAYBACK, name, "\n}");
+        let drawn = section(PLAYING, name, "\n}");
         assert!(
             !drawn.contains("on_click") && !drawn.contains("cursor_pointer"),
             "{name}"
         );
         assert!(drawn.contains("playing.title.clone()"), "{name}");
     }
+}
+
+/// F521: the music and the video are both drawn, and told apart by GPUI: two
+/// elements of the same name would share their state.
+#[test]
+fn the_music_and_the_video_are_both_drawn() {
+    let render = section(CALL, "fn render(", "\n}");
+    assert!(render.contains("call.banners.iter()"));
+    for name in ["fn rows(", "fn tile(", "fn small("] {
+        let drawn = section(PLAYING, name, "\n}");
+        assert!(drawn.contains("kind_id(playing.kind)"), "{name}");
+    }
+    let banner = section(PLAYBACK, "fn banner<'a>(", "\n}");
+    assert!(banner.contains("kind_id(view.playing.kind)"));
 }
 
 /// F528: every button and every bar that can be moved takes the keyboard.

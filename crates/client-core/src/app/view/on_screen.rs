@@ -50,7 +50,9 @@ impl AppView {
     /// Is a banner of what plays drawn (F528), in the call view or at the top
     /// of the queue?
     pub fn shows_a_banner(&self) -> bool {
-        let in_call = self.call_view().is_some_and(|call| call.banner.is_some());
+        let in_call = self
+            .call_view()
+            .is_some_and(|call| !call.banners.is_empty());
         in_call || self.queue().is_some_and(|queue| queue.banner.is_some())
     }
 

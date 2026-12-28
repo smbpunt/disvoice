@@ -31,11 +31,12 @@ pub struct CallView {
     pub mosaic: Option<MosaicView>,
     /// Webcams at the place of the photos (F478, F481).
     pub webcams: WebcamsView,
-    /// What the room plays, beside the participants and not among them: it is
-    /// not counted (F527).
-    pub playing: Option<PlayingView>,
-    /// Banner of what plays (F528), of its own, never over a video.
-    pub banner: Option<PlaybackBannerView>,
+    /// What the room plays, music then video, beside the participants and not
+    /// among them: it is not counted (F527).
+    pub playing: Vec<PlayingView>,
+    /// Banner of each (F528), of its own, never over a video; the video alone
+    /// while it is watched here.
+    pub banners: Vec<PlaybackBannerView>,
     /// Its video, for me: "Watch", or the player (F530 to F538).
     pub watch: Option<WatchView>,
     /// The music of the room was lost (F549), in a strip of its own too.
