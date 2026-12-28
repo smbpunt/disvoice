@@ -192,6 +192,20 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Relevé à la lecture, ni reproduit ni corrigé** (T223, `music/src/update/rhythm.rs`) : si `yt-dlp` se répare puis recasse pendant une longue attente, la recherche d'une nouvelle version peut tarder jusqu'à un jour.
   - **Pour T227** : le README et `SPEC.md` disent encore « pas de musique pour l'instant » ; vérifier que le jeton Docker Hub peut créer `disvoice-music` et que ce dépôt est public. Une version posée entre `0.14.0-beta.1` et T222 doit être ajoutée à la condition de `release.yml`, sinon l'image de musique est publiée.
 
+### Étape 129
+
+- [x] **T237** — Protocole 15 (sensible).
+  - **Fait le 28/12/2026** : tout « Protocole 15 », programme de musique compris, [PROTOCOL.md](../PROTOCOL.md), migration `0027`. Volume commun retiré partout, volume personnel gardé. Le serveur garde une file mêlée mais l'annonce par genre ; client et `disvoice-cli` rangent par canal et par genre.
+  - **Exigences** : F514, F519, F526 (`protocol/src/messages/tests_v15`, dont `largest.rs` pour les plus grandes trames ; `a_null_of_one_kind_does_not_erase_the_other` ; `both_sides_have_the_same_queue_after_any_changes`, 2 000 changements ; `the_notes_already_left_are_kept`).
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur six ; protocole, migration et file du serveur relus, rien à renvoyer.
+  - **Provisoire** : 25 éléments par personne, 50 vidéos par playlist et file entière renvoyée (T245) ; attente fixée à 10 minutes (T240) ; `pins` toujours vide (T232).
+- [x] **T230** — Partage sous Windows 10 et fausse erreur de webcam (normale).
+  - **Fait le 28/12/2026** : la source partagée est créée, lue, démarrée et libérée par le seul fil de capture, qui a sa propre file de messages ; le compilateur refuse qu'elle en sorte. À la coupure, plus d'erreur de webcam ; celle de l'admin qui éteint la webcam d'un autre reste dite.
+  - **Seconde cause trouvée** : « liaison vidéo perdue » pouvait s'afficher juste avant une expulsion. Corrigée, pour le partage aussi.
+  - **Exigences** : F558, F555 (`platform/src/share/windows/capture/tests/one_thread.rs`, vraie fenêtre en CI Windows), F561 (`client-core/src/app/runtime/tests/webcam/lost.rs`, `model/tests/webcam_admin.rs`).
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur six ; `unsafe` relu, rien à renvoyer. PR [#26](https://github.com/smbpunt/disvoice/pull/26), CI verte du premier coup.
+  - **Limites** : **rien ne prouve encore que le partage marche sous Windows 10**, seul le testeur le dira (T230.1) ; en CI, pas de vraie carte graphique, la conversion d'image n'est pas exercée.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
