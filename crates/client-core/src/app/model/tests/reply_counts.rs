@@ -5,7 +5,8 @@
 //! checkbox that removes them, highlight and sound included.
 
 use disvoice_protocol::{
-    ChatMessage, MentionSet, MentionedUsers, MessageBody, Role, ServerMessage, UnreadCount,
+    ChatMessage, History, MentionSet, MentionedUsers, MessageBody, PinnedMessages, Role,
+    ServerMessage, UnreadCount,
 };
 
 use super::home::{busy, figures, home, set_unread, unread};
@@ -215,13 +216,14 @@ fn reading_the_channel_clears_the_replies() {
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     harness.message(
         ServerId(1),
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(DISCUSSION),
             messages: vec![message(20, DISCUSSION, BOB)],
             older: disvoice_protocol::HistoryState::Complete,
             newer: disvoice_protocol::HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     assert_eq!(discussion_badge(&harness), None);
 }

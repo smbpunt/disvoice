@@ -9,8 +9,8 @@ mod voice_common;
 
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, FileId, HistoryAnchor, SearchQuery, SearchScope,
-    ServerMessage,
+    ChannelId, ChatMessage, ClientMessage, FileId, History, HistoryAnchor, SearchQuery,
+    SearchScope, ServerMessage,
 };
 use files_common::{Response, Session, get, image, put};
 
@@ -204,9 +204,9 @@ async fn page(
     };
     assert_eq!(session.ask(fetch).await.0, Ok(()));
     let page = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = page else {
+    let ServerMessage::History(History { messages, .. }) = page else {
         unreachable!()
     };
     messages

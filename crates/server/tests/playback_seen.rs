@@ -8,17 +8,22 @@ mod play_common;
 mod raw_common;
 mod youtube_common;
 
+use PlaybackMedia::{Music, Video};
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEvent,
-    PlaybackRequest, PlaybackState, Role, ServerMessage, ServerSnapshot,
+    PlaybackMedia, PlaybackPage, PlaybackQueue, PlaybackQueueChange, PlaybackRequest,
+    PlaybackState, Role, ServerMessage, ServerSnapshot,
 };
 use play_common::{Bench, ask, control, join, leave, playback_events, plays, watch};
 
-/// Channels whose current entry, and whose queue, were told.
+/// Channels whose current video, and whose queue of videos, were told: nobody
+/// plays music here, and what is said of it is left aside.
 fn told_channels(messages: &[ServerMessage]) -> (Vec<ChannelId>, Vec<ChannelId>) {
     let (mut current, mut queues) = (Vec::new(), Vec::new());
     for event in playback_events(messages) {
         match event {
+            PlaybackEvent::PlaybackChanged { media: Music, .. }
+            | PlaybackEvent::PlaybackQueueChanged { media: Music, .. } => {}
             PlaybackEvent::PlaybackChanged { channel_id, .. } => current.push(*channel_id),
             PlaybackEvent::PlaybackQueueChanged { channel_id, .. } => queues.push(*channel_id),
             other => panic!("unexpected {other:?}"),
@@ -62,7 +67,7 @@ async fn an_invisible_channel_tells_nothing() {
 }
 
 /// F543: outside a channel they see, a member is told what plays, not what
-/// waits nor the volume; inside, all of it.
+/// waits; inside, all of it.
 #[tokio::test]
 async fn the_queue_is_told_inside_only() {
     let mut bench = Bench::start().await;
@@ -94,20 +99,47 @@ async fn the_queue_is_told_inside_only() {
     let told = bench.told(&mut dave).await;
     let events = playback_events(&told);
     let [
-        PlaybackEvent::PlaybackChanged { current, .. },
-        PlaybackEvent::PlaybackQueueChanged { entries, .. },
+        PlaybackEvent::PlaybackChanged {
+            media: Video,
+            current: Some(current),
+            ..
+        },
+        PlaybackEvent::PlaybackChanged {
+            media: Music,
+            current: None,
+            ..
+        },
+        PlaybackEvent::PlaybackQueueChanged {
+            media: Music,
+            change: no_music,
+            ..
+        },
+        PlaybackEvent::PlaybackQueueChanged {
+            media: Video,
+            change: videos,
+            ..
+        },
     ] = events[..]
     else {
-        panic!("state, then queue: {events:?}")
+        panic!("both states, then both queues: {events:?}")
     };
-    assert_eq!(current.as_ref().unwrap().entry.title.as_str(), "un");
-    assert_eq!(entries.as_slice()[0].title.as_str(), "deux");
+    assert_eq!(current.entry.title.as_str(), "un");
+    assert_eq!(*no_music, empty());
+    let videos = PlaybackQueue::default().changed(videos.clone());
+    assert_eq!(videos.as_slice()[0].title.as_str(), "deux");
     // Once out, the queue is no longer theirs.
     leave(&mut dave).await;
     bench.launch(&mut alice, "trois").await.unwrap();
     let (current, queues) = told_channels(&bench.told(&mut dave).await);
     assert_eq!((current, queues), (vec![], vec![]));
     bench.server.shutdown().await;
+}
+
+/// A queue where nothing waits.
+fn empty() -> PlaybackQueueChange {
+    PlaybackQueueChange::Replaced {
+        entries: PlaybackPage::default(),
+    }
 }
 
 /// On arrival, both are told even if nothing plays: what the client held of a
@@ -120,15 +152,31 @@ async fn an_arrival_is_told_that_nothing_plays() {
     let told = bench.told(&mut alice).await;
     let events = playback_events(&told);
     let [
-        PlaybackEvent::PlaybackChanged { current: None, .. },
+        PlaybackEvent::PlaybackChanged {
+            media: Music,
+            current: None,
+            ..
+        },
+        PlaybackEvent::PlaybackChanged {
+            media: Video,
+            current: None,
+            ..
+        },
         PlaybackEvent::PlaybackQueueChanged {
-            volume, entries, ..
+            media: Music,
+            change: music,
+            ..
+        },
+        PlaybackEvent::PlaybackQueueChanged {
+            media: Video,
+            change: videos,
+            ..
         },
     ] = events[..]
     else {
-        panic!("state, then queue: {events:?}")
+        panic!("both states, then both queues: {events:?}")
     };
-    assert_eq!((volume.get(), entries.as_slice().len()), (100, 0));
+    assert_eq!((music, videos), (&empty(), &empty()));
     bench.server.shutdown().await;
 }
 

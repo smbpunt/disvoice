@@ -17,7 +17,8 @@ use disvoice_protocol::companion::{
     CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, ToCompanion,
 };
 use disvoice_protocol::{
-    CompanionState, DirectEvent, FeatureState, PlaybackFailure, PublicKey, ServerMessage,
+    CompanionState, DirectEvent, FeatureState, PlaybackFailure, PublicKey, RetryDelay,
+    ServerMessage,
 };
 use files_common::Session;
 use mirror_common::{Paths, mirror_file, start_mirrored};
@@ -63,14 +64,16 @@ async fn its_state_goes_to_the_admins_and_its_presence_to_everyone() {
     let mut program = Program::connect(server, &key()).await;
     assert_eq!(next_status(&mut bench.root).await, (ON, working()));
 
+    let retry_in_ms = RetryDelay::new(600_000).unwrap();
+    let reason = CompanionFault::YoutubeRefuses { retry_in_ms };
     let ill = CompanionHealth::Degraded {
         yt_dlp: Some(version("2026.12.22")),
-        reason: CompanionFault::YoutubeRefuses,
+        reason,
     };
     let degraded = CompanionState::Degraded {
         version: version("0.14.0"),
         yt_dlp: Some(version("2026.12.22")),
-        reason: CompanionFault::YoutubeRefuses,
+        reason,
     };
     // Said twice, told once.
     for health in [ready(), ill.clone(), ill, ready()] {

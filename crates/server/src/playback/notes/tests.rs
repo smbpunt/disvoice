@@ -2,7 +2,7 @@
 //! memory and in SQLite.
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FilePolicy,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, EntryNote, FilePolicy,
     HistoryMode, MessageContent, Nickname, PlaybackMedia, PlaybackOutcome, Position, PreviewTitle,
     PublicKey, Retention, VideoId,
 };
@@ -80,12 +80,12 @@ fn draft(author_id: UserId, channel_id: ChannelId) -> NoteDraft {
     NoteDraft {
         channel_id,
         author_id,
-        note: PlaybackNote {
+        note: PlaybackNote::Entry(EntryNote {
             media: PlaybackMedia::Music,
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
             title: PreviewTitle::new("Un titre").unwrap(),
             outcome: PlaybackOutcome::Failed,
-        },
+        }),
         created_at: NOW,
     }
 }

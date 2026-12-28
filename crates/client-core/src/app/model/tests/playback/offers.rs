@@ -38,9 +38,7 @@ fn the_list_offers_what_is_allowed() {
     assert_eq!((first.help.as_deref(), first.selected), (Some(help), true));
     let mine = current(item(7, PlaybackMedia::Video, ME), PlaybackState::Paused, 0);
     rig.changed(Some(mine));
-    let list = [
-        "!watch", "!resume", "!seek", "!skip", "!queue", "!speed", "!volume",
-    ];
+    let list = ["!watch", "!resume", "!seek", "!skip", "!queue", "!speed"];
     assert_eq!(offered(&rig), list);
     rig.intent(Intent::ArrowDown(Field::Composer));
     assert!(
@@ -49,9 +47,9 @@ fn the_list_offers_what_is_allowed() {
             .is_empty()
     );
     assert_eq!(draft(&rig), "!resume");
-    typed(&mut rig, "!v");
+    typed(&mut rig, "!sp");
     rig.intent(Intent::PickSuggestion(0));
-    assert_eq!(draft(&rig), "!volume ");
+    assert_eq!(draft(&rig), "!speed ");
     typed(&mut rig, "!s");
     rig.intent(Intent::Cancel);
     assert_eq!(offered(&rig), Vec::<String>::new(), "closed by Escape");

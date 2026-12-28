@@ -1,8 +1,8 @@
 //! Chat requests (F30–F35).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, FileIds, HistoryAnchor, HistoryState, MessageBody,
-    MessageId, OutgoingContent, ServerMessage,
+    ChannelId, ChatMessage, ClientMessage, FileIds, History, HistoryAnchor, HistoryState,
+    MessageBody, MessageId, OutgoingContent, ServerMessage,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -85,13 +85,13 @@ impl Connection {
             .await?;
         // Filter: another message is returned intact for `next_message`.
         self.take_message(|message| match message {
-            ServerMessage::History {
+            ServerMessage::History(History {
                 channel_id: id,
                 messages,
                 older,
                 newer,
                 ..
-            } if id == channel_id => Ok(HistoryPage {
+            }) if id == channel_id => Ok(HistoryPage {
                 messages,
                 older,
                 newer,

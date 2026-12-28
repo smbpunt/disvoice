@@ -15,9 +15,9 @@ use direct_common::{
     add, chat_events, group_with, leave, listed, mark_read, received, remove, updates,
 };
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, DirectEvent, Emoji, ErrorCode, FileId, HistoryAnchor,
-    MessageBody, MessageId, OutgoingContent, Reply, SearchQuery, SearchScope, ServerMessage,
-    UploadIds,
+    ChannelId, ChatMessage, ClientMessage, DirectEvent, Emoji, ErrorCode, FileId, History,
+    HistoryAnchor, MessageBody, MessageId, OutgoingContent, Reply, SearchQuery, SearchScope,
+    ServerMessage, UploadIds,
 };
 use files_common::{Session, get, image, put};
 use storage_common::start_server;
@@ -46,9 +46,9 @@ async fn page(
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     session.ask(request).await.0?;
     let answer = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = answer else {
+    let ServerMessage::History(History { messages, .. }) = answer else {
         unreachable!()
     };
     Ok(messages.into_iter().map(|m| m.id).collect())

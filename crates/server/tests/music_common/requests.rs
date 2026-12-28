@@ -168,11 +168,13 @@ impl Program {
         else {
             panic!("list expected");
         };
-        assert_eq!(limit.get(), 50, "a whole queue");
+        assert_eq!(limit.get(), 50, "one answer");
         self.send(&FromCompanion::Listed {
             request_id,
+            title: None,
             videos: listed(durations),
             total,
+            last: true,
         })
         .await;
     }

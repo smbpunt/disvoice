@@ -11,7 +11,7 @@ use anyhow::{Context, bail};
 use clap::Subcommand;
 use disvoice_client_core::{Connection, ServerState, UtcDateTime};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageContent, ServerMessage, Timestamp,
+    ChannelId, ChatMessage, MessageBody, MessageContent, PlaybackNote, ServerMessage, Timestamp,
 };
 
 use crate::ServerArgs;
@@ -182,7 +182,7 @@ fn describe(message: &ChatMessage, state: &ServerState) -> String {
         MessageContent::Text(content) => {
             state.shown_text(content.body_text(), content.mention_spans())
         }
-        MessageContent::Playback(note) => note.title.as_str().into(),
+        MessageContent::Playback(note) => note_title(note).into(),
     };
     format!(
         "[canal {}] #{} {} {} : {}{edited}",
@@ -192,6 +192,17 @@ fn describe(message: &ChatMessage, state: &ServerState) -> String {
         state.author_nickname(message),
         shown
     )
+}
+
+/// Title of what was launched; a playlist may have none.
+fn note_title(note: &PlaybackNote) -> &str {
+    match note {
+        PlaybackNote::Entry(note) => note.title.as_str(),
+        PlaybackNote::Playlist(note) => {
+            let title = note.title.as_ref();
+            title.map_or(note.playlist_id.as_str(), |title| title.as_str())
+        }
+    }
 }
 
 /// Readable UTC date and time, `YYYY-MM-DD hh:mm`.

@@ -4,8 +4,8 @@
 //! search sees of a message.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, FileId, FileName, MessageBody, MessageContent, MessageId, Timestamp,
-    UploadId, UserId,
+    ChannelId, ChatMessage, FileId, FileName, MessageBody, MessageContent, MessageId, PreviewTitle,
+    Timestamp, UploadId, UserId,
 };
 
 use super::store::ChatError;
@@ -201,7 +201,10 @@ pub(super) fn check_change(message: &ChatMessage, change: &MessageChange) -> Res
 pub(crate) fn searchable_text(content: &MessageContent) -> String {
     let content = match content {
         MessageContent::Text(content) => content,
-        MessageContent::Playback(note) => return note.title.as_str().to_owned(),
+        MessageContent::Playback(note) => {
+            let title = note.title().map(PreviewTitle::as_str);
+            return title.unwrap_or_default().to_owned();
+        }
     };
     let names = content.attachments().iter().map(|file| file.name.as_str());
     let body = content.body().map(MessageBody::as_str);
@@ -287,14 +290,14 @@ mod tests {
     #[test]
     fn the_search_sees_the_title_of_a_note() {
         use disvoice_protocol::{
-            PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle, VideoId,
+            EntryNote, PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle, VideoId,
         };
-        let note = MessageContent::Playback(PlaybackNote {
+        let note = MessageContent::Playback(PlaybackNote::Entry(EntryNote {
             media: PlaybackMedia::Video,
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
             title: PreviewTitle::new("Un titre").unwrap(),
-            outcome: PlaybackOutcome::Played,
-        });
+            outcome: PlaybackOutcome::Launched,
+        }));
         assert_eq!(searchable_text(&note), "Un titre");
     }
 }

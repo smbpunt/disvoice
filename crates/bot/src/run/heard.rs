@@ -68,7 +68,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::IceCandidate { .. }
         | ServerMessage::VoiceTrack { .. }
         | ServerMessage::SpeakingChanged { .. }
-        | ServerMessage::History { .. }
+        | ServerMessage::History(_)
         // The bot reads only messages, as plain text: reactions,
         // pins and search do not concern it.
         | ServerMessage::ReactionChanged { .. }

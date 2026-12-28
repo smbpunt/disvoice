@@ -33,7 +33,7 @@ async fn titles(admin: &mut Session, channel: ChannelId) -> Vec<String> {
             let disvoice_protocol::MessageContent::Playback(note) = &m.content else {
                 panic!("note expected, got {m:?}")
             };
-            note.title.as_str().to_owned()
+            note_common::left(note).0.to_owned()
         })
         .collect()
 }
@@ -74,7 +74,11 @@ async fn no_note_where_the_requester_no_longer_writes() {
     let disvoice_protocol::MessageContent::Playback(first) = seen.content else {
         unreachable!()
     };
-    assert_eq!(first.title.as_str(), "rouvert", "nothing told before");
+    assert_eq!(
+        note_common::left(&first).0,
+        "rouvert",
+        "nothing told before"
+    );
     let left = titles(&mut bench.admin, general).await;
     assert_eq!(left, ["admin", "rouvert"]);
     bench.previews.server.shutdown().await;

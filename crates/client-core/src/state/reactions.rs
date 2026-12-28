@@ -15,8 +15,8 @@ use std::collections::{HashMap, HashSet};
 #[cfg(any(feature = "share", test))]
 use disvoice_protocol::ChannelId;
 use disvoice_protocol::{
-    Emoji, MessageId, MessageReaction, OwnReaction, ReactionChange, ReactionCount, ServerMessage,
-    UserId,
+    Emoji, History, MessageId, MessageReaction, OwnReaction, ReactionChange, ReactionCount,
+    ServerMessage, UserId,
 };
 
 /// Pastille : un emoji sous un message.
@@ -190,11 +190,11 @@ impl super::ServerState {
     /// After each message: `history` whose page has just been taken
     /// gives its reactions.
     pub(super) fn page_reactions(&mut self, message: &ServerMessage) {
-        if let ServerMessage::History {
+        if let ServerMessage::History(History {
             channel_id,
             reactions,
             ..
-        } = message
+        }) = message
             && let Some(chat) = self.chats.get_mut(channel_id)
         {
             chat.page_reactions(reactions);

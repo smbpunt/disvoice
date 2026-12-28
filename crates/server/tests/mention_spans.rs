@@ -10,8 +10,8 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, HistoryAnchor, MentionSet, MentionSpans, MentionedUsers, Reply,
-    ServerMessage, UserId,
+    ChatMessage, ClientMessage, History, HistoryAnchor, MentionSet, MentionSpans, MentionedUsers,
+    Reply, ServerMessage, UserId,
 };
 use files_common::Session;
 use profile_common::{GENERAL, is_renamed, post_reply, rename_self};
@@ -46,9 +46,9 @@ async fn latest(session: &mut Session) -> Vec<ChatMessage> {
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     session.ask(request).await.0.unwrap();
     let page = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = page else {
+    let ServerMessage::History(History { messages, .. }) = page else {
         unreachable!()
     };
     messages

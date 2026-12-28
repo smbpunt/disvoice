@@ -1,6 +1,5 @@
 //! What one voice channel plays, pure logic: the current entry, those that
-//! wait, the common volume (F519, F523 to F526), and the life of a video
-//! (F534, F536). The rights are checked before (`channels`); the time is given by
+//! wait (F519, F523 to F525), and the life of a video (F534, F536). The rights are checked before (`channels`); the time is given by
 //! the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
@@ -10,10 +9,12 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    CurrentPlayback, ErrorCode, MAX_PLAYBACK_QUEUE, Nickname, PlaybackAction, PlaybackDuration,
-    PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaybackPosition,
-    PlaybackQueue, PlaybackSpeed, PlaybackState, PlaybackVolume, QueuePlace, UserId,
+    ErrorCode, MAX_PLAYBACK_QUEUE, Nickname, PlaybackAction, PlaybackDuration, PlaybackEntryId,
+    PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState,
+    QueuePlace, UserId,
 };
+
+mod told;
 
 use super::entry::{Current, Entry, Hold, Player};
 use super::notes::NoteOrigin;
@@ -42,22 +43,21 @@ pub(super) enum Outcome {
     Unchanged,
     /// The current entry: its clock or its length.
     Current,
-    /// The volume, or the entries that wait.
+    /// The entries that wait.
     Queue,
     /// Another entry is the current one.
     Next,
-    /// Nothing is left to play: the queue is to be dropped, and its volume
-    /// with it (F526).
+    /// Nothing is left to play: the queue is to be dropped.
     Over,
 }
 
 /// What a channel plays and what waits there: exists as long as there is a
-/// current entry.
+/// current entry. Music and videos are still mixed here, in the order they
+/// were launched, but told apart (`told`).
 #[derive(Debug)]
 pub(super) struct ChannelQueue {
     current: Current,
     waiting: VecDeque<Entry>,
-    volume: PlaybackVolume,
     /// Since when nobody is in the channel (F525).
     empty_since: Option<Duration>,
     /// Note of an entry just given up (F536, F549), until it is taken.
@@ -65,12 +65,11 @@ pub(super) struct ChannelQueue {
 }
 
 impl ChannelQueue {
-    /// Starts a queue, at full volume (F526).
+    /// Starts a queue.
     pub(super) fn starting(entry: Entry, now: Duration) -> Self {
         Self {
             current: Current::new(entry, now),
             waiting: VecDeque::new(),
-            volume: PlaybackVolume::default(),
             empty_since: None,
             given_up: None,
         }
@@ -79,7 +78,7 @@ impl ChannelQueue {
     /// Adds an entry at the end, within the bounds of F519.
     pub(super) fn add(&mut self, entry: Entry) -> Result<QueuePlace, QueueFull> {
         let requester = entry.shown.requester.user_id;
-        let theirs = |entry: &&PlaybackEntry| entry.requester.user_id == requester;
+        let theirs = |entry: &&Entry| entry.shown.requester.user_id == requester;
         if self.waiting.len() + 1 >= MAX_PLAYBACK_QUEUE
             || self.entries().filter(theirs).count() >= MAX_ENTRIES_PER_MEMBER
         {
@@ -91,15 +90,13 @@ impl ChannelQueue {
     }
 
     /// Every entry, the current one first.
-    pub(super) fn entries(&self) -> impl Iterator<Item = &PlaybackEntry> {
-        std::iter::once(&self.current.entry)
-            .chain(&self.waiting)
-            .map(|entry| &entry.shown)
+    pub(super) fn entries(&self) -> impl Iterator<Item = &Entry> {
+        std::iter::once(&self.current.entry).chain(&self.waiting)
     }
 
     /// The current entry.
-    pub(super) fn current(&self) -> &PlaybackEntry {
-        &self.current.entry.shown
+    pub(super) fn current(&self) -> &Entry {
+        &self.current.entry
     }
 
     /// Acts on the current entry (F523), for someone who controls it. The
@@ -152,14 +149,6 @@ impl ChannelQueue {
         }
     }
 
-    /// Sets the common volume (F526).
-    pub(super) fn set_volume(&mut self, volume: PlaybackVolume) -> Outcome {
-        changed(
-            std::mem::replace(&mut self.volume, volume) != volume,
-            Outcome::Queue,
-        )
-    }
-
     /// The next entry becomes the current one. Nobody watches it yet: each
     /// player says so again.
     fn next(&mut self, now: Duration) -> Outcome {
@@ -172,18 +161,14 @@ impl ChannelQueue {
     }
 
     /// Removes the entries that wait and that `gone` names.
-    pub(super) fn remove_waiting(&mut self, gone: impl Fn(&PlaybackEntry) -> bool) -> Outcome {
+    pub(super) fn remove_waiting(&mut self, gone: impl Fn(&Entry) -> bool) -> Outcome {
         let before = self.waiting.len();
-        self.waiting.retain(|entry| !gone(&entry.shown));
+        self.waiting.retain(|entry| !gone(entry));
         changed(self.waiting.len() != before, Outcome::Queue)
     }
 
     /// Removes every entry that `gone` names, the current one included.
-    pub(super) fn remove(
-        &mut self,
-        gone: impl Fn(&PlaybackEntry) -> bool,
-        now: Duration,
-    ) -> Outcome {
+    pub(super) fn remove(&mut self, gone: impl Fn(&Entry) -> bool, now: Duration) -> Outcome {
         let removed = self.remove_waiting(&gone);
         if gone(self.current()) {
             self.next(now)
@@ -337,7 +322,7 @@ impl ChannelQueue {
     pub(super) fn take_note(&mut self) -> Option<(NoteOrigin, PlaybackNote)> {
         self.given_up.take().or_else(|| {
             let plays = self.current.clock.state() == PlaybackState::Playing;
-            plays.then(|| self.current.take_note(PlaybackOutcome::Played))?
+            plays.then(|| self.current.take_note(PlaybackOutcome::Launched))?
         })
     }
 
@@ -352,25 +337,9 @@ impl ChannelQueue {
         }
     }
 
-    /// The current entry as it is told at `now`.
-    pub(super) fn told(&self, now: Duration) -> CurrentPlayback {
-        CurrentPlayback {
-            entry: self.current().clone(),
-            clock: self.current.clock.told(now),
-        }
-    }
-
-    /// The common volume and the entries that wait, as they are told.
-    pub(super) fn told_queue(&self) -> (PlaybackVolume, PlaybackQueue) {
-        let waiting = self.waiting.iter().map(|entry| entry.shown.clone());
-        let entries = PlaybackQueue::new(waiting.collect());
-        // Bounded by `add`, and each identifier is given once.
-        (self.volume, entries.expect("a queue within its bounds"))
-    }
-
     /// Is this the current entry?
     pub(super) fn is_current(&self, id: PlaybackEntryId) -> bool {
-        self.current().entry_id == id
+        self.current().shown.entry_id == id
     }
 }
 

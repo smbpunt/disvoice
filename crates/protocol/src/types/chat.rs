@@ -3,9 +3,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::constants::MAX_PINS_PER_CHANNEL;
+use crate::error::ValidationError;
 use crate::types::content::QuotedContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{ChannelId, MessageId, UserId};
+use crate::types::lists::{BoundedList, ListRule, unique_by};
 use crate::types::text::Nickname;
 
 /// Message quoted by a reply, as seen by its recipient (F211 to F213). In
@@ -147,3 +150,19 @@ pub enum SearchScope {
     /// Everything the session can read on the server.
     Server,
 }
+
+/// Rule of [`PinnedMessages`]: at most 50 messages, each once.
+#[derive(Debug)]
+pub enum PinnedMessagesRule {}
+impl ListRule for PinnedMessagesRule {
+    type Item = MessageId;
+    const FIELD: &'static str = "pins";
+    const MIN: usize = 0;
+    const MAX: usize = MAX_PINS_PER_CHANNEL;
+    fn check(items: &[MessageId]) -> Result<(), ValidationError> {
+        unique_by(items, |id| *id, Self::FIELD)
+    }
+}
+
+/// Pinned messages of a channel or of a conversation (F217, F218).
+pub type PinnedMessages = BoundedList<PinnedMessagesRule>;

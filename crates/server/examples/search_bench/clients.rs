@@ -11,7 +11,7 @@ use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect,
 };
 use disvoice_protocol::{
-    ChannelId, ClientMessage, Emoji, ErrorCode, HistoryAnchor, HistoryState, MessageBody,
+    ChannelId, ClientMessage, Emoji, ErrorCode, History, HistoryAnchor, HistoryState, MessageBody,
     MessageId, Nickname, RequestId, SearchQuery, SearchScope, ServerMessage,
 };
 
@@ -85,9 +85,9 @@ fn seen(message: ServerMessage) -> Seen {
         ServerMessage::Ack { request_id } => Seen::Ack(request_id),
         ServerMessage::Error { request_id, error } => Seen::Refused(request_id, error),
         ServerMessage::SearchResults { messages, state } => Seen::Page(Page::of(&messages, state)),
-        ServerMessage::History {
+        ServerMessage::History(History {
             messages, older, ..
-        } => Seen::Page(Page::of(&messages, older)),
+        }) => Seen::Page(Page::of(&messages, older)),
         ServerMessage::Hello { .. }
         | ServerMessage::Welcome { .. }
         | ServerMessage::Disconnected { .. }

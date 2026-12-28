@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ErrorCode, PlaybackAction, PlaybackDuration, PlaybackMedia, PlaybackRequest, PlaybackSpeed,
-    PlaybackState, PlaybackVolume, Role,
+    PlaybackState, Role,
 };
 
 use super::super::alerts::notice;
@@ -33,7 +33,7 @@ fn banner(rig: &Rig) -> PlaybackBannerView {
 /// Item 7, of `requester`, 200 s long, at 60 s.
 fn plays(rig: &mut Rig, requester: u64, state: PlaybackState) {
     let mut entry = item(7, PlaybackMedia::Video, requester);
-    entry.duration_ms = PlaybackDuration::new(200_000).ok();
+    entry.entry.duration_ms = PlaybackDuration::new(200_000).ok();
     rig.changed(Some(current(entry, state, 60)));
 }
 
@@ -94,7 +94,6 @@ fn what_plays_is_shown_but_not_counted() {
 #[test]
 fn the_banner_shows_only_what_i_may_do() {
     let mut rig = Rig::new(Role::Member);
-    rig.volume(80);
     plays(&mut rig, BOB, PlaybackState::Playing);
     let shown = banner(&rig);
     assert_eq!(shown.requester, "Demandé par bob");
@@ -102,7 +101,6 @@ fn the_banner_shows_only_what_i_may_do() {
     let progress = shown.progress.unwrap();
     assert_eq!((progress.slider.permille, progress.movable), (300, false));
     assert_eq!(shown.controls, None);
-    assert!(!shown.common_volume.unwrap().movable);
     assert!(shown.my_volume.is_some() && shown.queue.is_some());
 
     plays(&mut rig, ME, PlaybackState::Paused);
@@ -115,7 +113,6 @@ fn the_banner_shows_only_what_i_may_do() {
     let labels = ["\u{d7}1", "\u{d7}1,25", "\u{d7}1,5", "\u{d7}2"];
     assert_eq!(speeds.collect::<Vec<_>>(), labels);
     assert!(controls.speeds[0].chosen);
-    assert!(shown.common_volume.unwrap().movable);
 }
 
 #[test]
@@ -190,7 +187,7 @@ fn a_position_held_dies_with_its_item() {
     let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
     rig.intent(slide(bar, 500));
     let mut next = item(8, PlaybackMedia::Video, BOB);
-    next.duration_ms = PlaybackDuration::new(100_000).ok();
+    next.entry.duration_ms = PlaybackDuration::new(100_000).ok();
     rig.changed(Some(current(next, PlaybackState::Playing, 0)));
     assert_eq!(banner(&rig).time, "0:00 / 1:40");
     // The drag goes on, over the bar of the next item.
@@ -208,35 +205,26 @@ fn a_position_held_dies_with_its_item() {
 #[test]
 fn a_slider_no_longer_mine_is_let_go() {
     let mut rig = Rig::new(Role::Member);
-    rig.volume(80);
     plays(&mut rig, ME, PlaybackState::Playing);
-    let slider = Slider::Shared(SharedSlider::Volume(A, channel(SALON)));
-    rig.intent(slide(slider, 200));
+    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    rig.intent(slide(bar, 800));
+    assert_eq!(banner(&rig).progress.unwrap().slider.permille, 800);
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let volume = banner(&rig).common_volume.unwrap();
-    assert_eq!((volume.movable, volume.slider.permille), (false, 800));
+    let progress = banner(&rig).progress.unwrap();
+    assert_eq!((progress.movable, progress.slider.permille), (false, 300));
 }
 
-/// F526: the common volume, sent when released; refused, the slider goes back
+/// The answer to something else does not move the bar; refused, it goes back
 /// to what is true.
 #[test]
-fn the_common_volume_is_for_everyone() {
+fn a_refused_position_goes_back() {
     let mut rig = Rig::new(Role::Admin);
-    rig.volume(80);
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let slider = Slider::Shared(SharedSlider::Volume(A, channel(SALON)));
-    let drawn = |rig: &Rig| banner(rig).common_volume.unwrap().slider.permille;
-    rig.intent(slide(slider, 300));
-    assert_eq!(rig.sent, []);
-    rig.intent(Intent::ReleaseSlider(slider));
-    let volume = PlaybackVolume::new(30).unwrap();
-    let channel_id = channel(SALON);
-    assert_eq!(
-        rig.sent,
-        [PlaybackRequest::SetPlaybackVolume { channel_id, volume }]
-    );
-    assert_eq!(drawn(&rig), 300);
-    // The answer to something else does not move it.
+    let bar = Slider::Shared(SharedSlider::Position(A, channel(SALON)));
+    let drawn = |rig: &Rig| banner(rig).progress.unwrap().slider.permille;
+    rig.intent(slide(bar, 500));
+    rig.intent(Intent::ReleaseSlider(bar));
+    assert_eq!(rig.sent, [seek(100)]);
     let mut answered = |ticket, answer| {
         let purpose = Purpose::PlaybackOrder(ticket);
         let states = &rig.harness.states;
@@ -244,9 +232,9 @@ fn the_common_volume_is_for_everyone() {
         model.request_answered(A, purpose, answer, states);
         drawn(&rig)
     };
-    assert_eq!(answered(None, Ok(())), 300);
+    assert_eq!(answered(None, Ok(())), 500);
     let refusal = Err(RequestError::Rejected(ErrorCode::Forbidden));
-    assert_eq!(answered(Some(1), refusal), 800);
+    assert_eq!(answered(Some(1), refusal), 300);
     assert!(notice(&rig.harness).is_some());
 }
 

@@ -1,6 +1,8 @@
 //! Life of the queue of a channel, with a clock moved by hand.
 
-use disvoice_protocol::{ChannelId, PlaybackRequester, PreviewTitle, VideoId};
+use disvoice_protocol::{
+    ChannelId, EntryNote, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
+};
 
 use super::*;
 
@@ -24,9 +26,9 @@ fn length(seconds: u64) -> PlaybackDuration {
 /// Entry `id` of `requester`; its note is not left yet.
 fn entry(media: PlaybackMedia, id: u64, requester: u64) -> Entry {
     Entry {
+        media,
         shown: PlaybackEntry {
             entry_id: PlaybackEntryId::new(id).unwrap(),
-            media,
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
             title: PreviewTitle::new("Un titre").unwrap(),
             requester: PlaybackRequester {
@@ -71,21 +73,22 @@ fn plays(
 
 /// State and position, in seconds.
 fn told(queue: &ChannelQueue, now: u64) -> (PlaybackState, u64) {
-    let clock = queue.told(s(now)).clock;
+    let media = queue.current().media;
+    let clock = queue.told(media, s(now)).unwrap().clock;
     (clock.state, clock.position_ms.get() / 1000)
 }
 
 fn current(queue: &ChannelQueue) -> u64 {
-    queue.current().entry_id.get()
+    queue.current().shown.entry_id.get()
 }
 
 fn waiting(queue: &ChannelQueue) -> Vec<u64> {
-    let (_, entries) = queue.told_queue();
+    let entries = queue.told_queue(PlaybackMedia::Video);
     let entries = entries.as_slice().iter();
     entries.map(|entry| entry.entry_id.get()).collect()
 }
 
-/// F519: 50 entries, 25 for each person, the current one included; a place
+/// F519: 200 entries, 25 for each person, the current one included; a place
 /// freed is available again.
 #[test]
 fn the_queue_and_the_share_of_each_are_bounded() {
@@ -94,15 +97,17 @@ fn the_queue_and_the_share_of_each_are_bounded() {
         assert_eq!(queue.add(video(id, 1)).unwrap().get(), id - 1);
     }
     assert_eq!(queue.add(video(26, 1)), Err(QueueFull));
-    for id in 26..=50 {
-        queue.add(video(id, 2)).unwrap();
+    for id in 26..=200 {
+        let requester = (id - 1) / 25 + 1;
+        queue.add(video(id, requester)).unwrap();
     }
     assert_eq!(queue.entries().count(), MAX_PLAYBACK_QUEUE);
-    assert_eq!(queue.add(video(51, 3)), Err(QueueFull));
+    assert_eq!(waiting(&queue).len(), 199);
+    assert_eq!(queue.add(video(201, 9)), Err(QueueFull));
     let skipped = queue.control(PlaybackAction::Skip, s(1));
     assert_eq!(skipped, Ok(Outcome::Next));
-    assert_eq!(queue.add(video(51, 3)).unwrap().get(), 49);
-    assert_eq!(queue.add(video(52, 1)), Err(QueueFull));
+    assert_eq!(queue.add(video(201, 9)).unwrap().get(), 199);
+    assert_eq!(queue.add(video(202, 1)), Err(QueueFull));
 }
 
 /// F534: `waiting`, `loading`, `playing`, then `waiting` where it was; only
@@ -266,7 +271,8 @@ fn a_wrong_length_is_corrected() {
     assert_eq!(queue.deadline(), Some(s(15)));
     assert_eq!(plays(&mut queue, 1, 200, 0, 10), Ok(Outcome::Current));
     assert_eq!(queue.deadline(), Some(s(200)));
-    assert_eq!(queue.told(s(10)).entry.duration_ms, Some(length(200)));
+    let told = queue.told(PlaybackMedia::Video, s(10)).unwrap();
+    assert_eq!(told.entry.duration_ms, Some(length(200)));
     assert_eq!(plays(&mut queue, 1, 5, 0, 20), Ok(Outcome::Current));
     assert!(queue.deadline().is_some_and(|at| at <= s(20)));
     assert!(queue.take_note().is_some());
@@ -292,7 +298,6 @@ fn a_report_does_not_move_the_entry() {
 #[test]
 fn an_empty_channel_keeps_its_queue_for_a_while() {
     let mut queue = playing();
-    let _ = queue.set_volume(PlaybackVolume::new(40).unwrap());
     let _ = queue.unwatch(user(1), s(10));
     assert_eq!(queue.emptied(s(10)), Outcome::Unchanged);
     assert_eq!(queue.deadline(), Some(s(40)));
@@ -301,18 +306,17 @@ fn an_empty_channel_keeps_its_queue_for_a_while() {
     let _ = queue.watch(user(1), s(39));
     let _ = plays(&mut queue, 1, 100, 10, 39);
     assert_eq!(told(&queue, 40), (PlaybackState::Playing, 11));
-    assert_eq!(queue.told_queue().0.get(), 40);
     assert_eq!(waiting(&queue), [2, 3]);
     let _ = queue.emptied(s(50));
     assert_eq!(told(&queue, 79), (PlaybackState::Waiting, 21));
     assert_eq!(queue.expire(s(80)), Outcome::Over);
 }
 
-/// F524, F526, F541: what is removed, from the waiting ones or from all.
+/// F524, F541: what is removed, from the waiting ones or from all.
 #[test]
 fn entries_are_removed_by_name() {
     let mut queue = playing();
-    let of = |id| move |entry: &PlaybackEntry| entry.requester.user_id == user(id);
+    let of = |id| move |entry: &Entry| entry.shown.requester.user_id == user(id);
     assert_eq!(queue.remove_waiting(of(1)), Outcome::Queue);
     assert_eq!((current(&queue), waiting(&queue)), (1, vec![3]));
     assert_eq!(queue.remove_waiting(of(1)), Outcome::Unchanged);
@@ -326,6 +330,14 @@ fn entries_are_removed_by_name() {
     assert_eq!((current(&queue), waiting(&queue)), (3, vec![]));
 }
 
+/// What the note of an entry says became of it.
+fn outcome_of(note: PlaybackNote) -> PlaybackOutcome {
+    match note {
+        PlaybackNote::Entry(EntryNote { outcome, .. }) => outcome,
+        PlaybackNote::Playlist(_) => panic!("note of an entry expected"),
+    }
+}
+
 /// F539: the note leaves once, when the entry really plays; never for one
 /// that is skipped before.
 #[test]
@@ -336,43 +348,13 @@ fn the_note_leaves_once_when_it_really_plays() {
     let _ = plays(&mut queue, 1, 100, 0, 1);
     let (origin, note) = queue.take_note().unwrap();
     assert_eq!(origin, NoteOrigin::new(user(1), ChannelId::new(1).unwrap()));
-    assert_eq!(note.outcome, PlaybackOutcome::Played);
+    assert_eq!(outcome_of(note), PlaybackOutcome::Launched);
     let position_ms = at(3);
     let _ = queue.control(PlaybackAction::Pause { position_ms }, s(3));
     let _ = queue.control(PlaybackAction::Resume { position_ms }, s(4));
     assert!(queue.take_note().is_none());
     let _ = queue.control(PlaybackAction::Skip, s(5));
     assert!(queue.take_note().is_none());
-}
-
-/// F526: the volume is that of the queue, told once.
-#[test]
-fn the_volume_is_that_of_the_queue() {
-    let mut queue = queue();
-    let quiet = PlaybackVolume::new(0).unwrap();
-    assert_eq!(queue.told_queue().0, PlaybackVolume::default());
-    assert_eq!(queue.set_volume(quiet), Outcome::Queue);
-    assert_eq!(queue.set_volume(quiet), Outcome::Unchanged);
-    let _ = queue.control(PlaybackAction::Skip, s(1));
-    assert_eq!(queue.told_queue().0, quiet);
-}
-
-/// F523: music shares the queue and its controls; it has no player to watch
-/// and no other speed. Its sound comes later (T222).
-#[test]
-fn music_shares_the_queue_but_not_the_viewers() {
-    let mut queue = ChannelQueue::starting(entry(PlaybackMedia::Music, 1, 1), s(0));
-    queue.add(video(2, 1)).unwrap();
-    assert_eq!(told(&queue, 10), (PlaybackState::Loading, 0));
-    assert_eq!(queue.watch(user(1), s(1)), Err(ErrorCode::InvalidState));
-    let speed = PlaybackSpeed::Double;
-    let faster = queue.control(PlaybackAction::SetSpeed { speed }, s(1));
-    assert_eq!(faster, Err(ErrorCode::InvalidState));
-    let position_ms = at(3);
-    let paused = queue.control(PlaybackAction::Pause { position_ms }, s(2));
-    assert_eq!(paused, Ok(Outcome::Current));
-    assert_eq!(told(&queue, 10), (PlaybackState::Paused, 3));
-    assert_eq!(queue.control(PlaybackAction::Skip, s(3)), Ok(Outcome::Next));
 }
 
 /// A new nickname is carried by the entries of the person.
@@ -382,8 +364,9 @@ fn a_new_nickname_reaches_the_entries() {
     queue.rename(user(1), &Nickname::new("alicia").unwrap());
     let names = queue
         .entries()
-        .map(|entry| entry.requester.nickname.as_str());
+        .map(|entry| entry.shown.requester.nickname.as_str());
     assert_eq!(names.collect::<Vec<_>>(), ["alicia", "alicia", "alice"]);
 }
 
+mod kinds;
 mod refused;

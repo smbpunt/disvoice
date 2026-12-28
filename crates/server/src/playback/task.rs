@@ -6,7 +6,7 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, PlaybackNote, ServerMessage};
+use disvoice_protocol::{ErrorCode, PlaybackNote};
 
 use super::channels::{AddRefusal, Playbacks, Untold};
 use super::handle::{AddReply, Added, Command, Inbox, Reply};
@@ -139,30 +139,22 @@ impl Task {
             notes,
         } = self.playbacks.take_untold();
         let playbacks = &self.playbacks;
-        for channel in current {
-            let message = ServerMessage::Playback(playbacks.current_event(channel, now));
+        for (channel, message) in playbacks.current_messages(current, now) {
             self.hub.broadcast(Scope::Channel(channel), message).await?;
         }
-        for channel in queues {
-            let message = ServerMessage::Playback(playbacks.queue_event(channel));
-            let present = playbacks.present(channel);
-            self.hub.broadcast_queue(channel, present, message).await?;
+        for told in queues {
+            let messages = playbacks.queue_messages(told);
+            let present = playbacks.present(told.0);
+            self.hub.broadcast_queue(told.0, present, messages).await?;
         }
         for (user, channel) in asked {
-            let scope = Scope::Present { channel, user };
-            for event in [
-                playbacks.current_event(channel, now),
-                playbacks.queue_event(channel),
-            ] {
-                let message = ServerMessage::Playback(event);
-                self.hub.broadcast(scope, message).await?;
-            }
+            let messages = playbacks.whole(channel, now);
+            self.hub.tell_playback(user, channel, messages).await?;
         }
         for (user, channels) in all {
             for channel in channels {
-                let message = ServerMessage::Playback(playbacks.current_event(channel, now));
-                let scope = Scope::Present { channel, user };
-                self.hub.broadcast(scope, message).await?;
+                let messages = playbacks.current_of(channel, now);
+                self.hub.tell_playback(user, channel, messages).await?;
             }
         }
         for (origin, note) in notes {

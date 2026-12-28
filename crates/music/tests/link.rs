@@ -14,7 +14,8 @@ use disvoice_protocol::companion::{
     CompanionFailure, CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, ToCompanion,
 };
 use disvoice_protocol::{
-    Challenge, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, VideoId,
+    Challenge, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, RetryDelay,
+    VideoId,
 };
 use tokio_tungstenite::tungstenite::Message;
 
@@ -44,7 +45,9 @@ async fn the_program_proves_its_key_then_says_its_state() {
 
     let degraded = CompanionHealth::Degraded {
         yt_dlp: Some(version("2026.12.22")),
-        reason: CompanionFault::YoutubeRefuses,
+        reason: CompanionFault::YoutubeRefuses {
+            retry_in_ms: RetryDelay::new(600_000).unwrap(),
+        },
     };
     program.extractor.announce(degraded.clone());
     assert_eq!(session.receive().await, FromCompanion::Status(degraded));
@@ -88,8 +91,10 @@ async fn each_request_has_its_answer() {
     session.send(&list).await;
     let FromCompanion::Listed {
         request_id: RequestId(4),
+        title: None,
         videos,
         total: 80,
+        last: true,
     } = session.receive().await
     else {
         panic!("listed expected");

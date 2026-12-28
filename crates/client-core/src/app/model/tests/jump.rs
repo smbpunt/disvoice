@@ -5,7 +5,9 @@
 mod detached;
 mod follow;
 
-use disvoice_protocol::{ErrorCode, HistoryAnchor, HistoryState, Role, ServerMessage};
+use disvoice_protocol::{
+    ErrorCode, History, HistoryAnchor, HistoryState, PinnedMessages, Role, ServerMessage,
+};
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, history_anchor, message, message_id};
 use crate::app::command::{Command, Purpose};
@@ -33,7 +35,7 @@ fn page(
     older: HistoryState,
     newer: HistoryState,
 ) -> ServerMessage {
-    ServerMessage::History {
+    ServerMessage::History(History {
         channel_id: channel(channel_id),
         messages: (from..=to)
             .rev()
@@ -42,7 +44,8 @@ fn page(
         older,
         newer,
         reactions: Vec::new(),
-    }
+        pins: PinnedMessages::default(),
+    })
 }
 
 fn ids(view: &ChatView) -> Vec<u64> {

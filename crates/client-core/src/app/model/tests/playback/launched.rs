@@ -13,23 +13,28 @@ use crate::state::ServerState;
 const RINGS: [CueKind; 1] = [CueKind::VideoLaunched];
 
 /// The server says what the voice channel `room` plays; the sounds made.
-fn says_in(harness: &mut Harness, room: u64, entry: Option<PlaybackEntry>) -> Vec<CueKind> {
-    let event = PlaybackEvent::PlaybackChanged {
-        channel_id: channel(room),
-        current: entry.map(|entry| current(entry, PlaybackState::Playing, 0)),
+/// `None`: it says it of the videos and of the music.
+fn says_in(harness: &mut Harness, room: u64, item: Option<Item>) -> Vec<CueKind> {
+    let events = match item {
+        Some(item) => vec![started(current_in(room, item, PlaybackState::Playing, 0))],
+        None => PlaybackMedia::ALL.map(|media| ended(room, media)).to_vec(),
     };
-    cues(&harness.message(A, ServerMessage::Playback(event)))
+    let mut heard = Vec::new();
+    for event in events {
+        heard.extend(cues(&harness.message(A, ServerMessage::Playback(event))));
+    }
+    heard
 }
 
-fn says(harness: &mut Harness, entry: Option<PlaybackEntry>) -> Vec<CueKind> {
+fn says(harness: &mut Harness, entry: Option<Item>) -> Vec<CueKind> {
     says_in(harness, SALON, entry)
 }
 
-fn video(id: u64, requester: u64) -> Option<PlaybackEntry> {
+fn video(id: u64, requester: u64) -> Option<Item> {
     Some(item(id, PlaybackMedia::Video, requester))
 }
 
-fn music(id: u64) -> Option<PlaybackEntry> {
+fn music(id: u64) -> Option<Item> {
     Some(item(id, PlaybackMedia::Music, BOB))
 }
 
@@ -61,6 +66,23 @@ fn neither_mine_nor_music_makes_a_sound() {
     let mut harness = quiet();
     assert!(says(&mut harness, music(1)).is_empty(), "music");
     assert!(says(&mut harness, video(2, BOB)).is_empty(), "after music");
+}
+
+/// F519: the end of a music, said once the video plays, is not the end of the
+/// videos: the video said again is not a launch.
+#[test]
+fn the_end_of_the_music_is_not_that_of_the_videos() {
+    let mut harness = quiet();
+    let mut told = |event| cues(&harness.message(A, ServerMessage::Playback(event)));
+    let video = |id| {
+        let video = item(id, PlaybackMedia::Video, BOB);
+        started(current(video, PlaybackState::Playing, 0))
+    };
+    assert_eq!(told(video(1)), RINGS);
+    assert!(told(ended(SALON, PlaybackMedia::Music)).is_empty());
+    assert!(told(video(2)).is_empty(), "a video already played");
+    assert!(told(ended(SALON, PlaybackMedia::Video)).is_empty());
+    assert_eq!(told(video(3)), RINGS);
 }
 
 /// What already played when I come is not heard, by any way of coming.

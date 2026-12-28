@@ -30,11 +30,13 @@ impl Told {
     }
 }
 
-/// What my voice channel was last said to play, since I am in it.
+/// What my voice channel was last said to play, since I am in it: nothing
+/// said of the music says nothing of the videos.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct HeardPlayback {
     room: Option<(ServerId, ChannelId)>,
-    told: Told,
+    music: Told,
+    video: Told,
 }
 
 impl HeardPlayback {
@@ -44,7 +46,7 @@ impl HeardPlayback {
         if self.room != room {
             *self = Self {
                 room,
-                told: Told::Unknown,
+                ..Self::default()
             };
         }
     }
@@ -53,23 +55,37 @@ impl HeardPlayback {
     /// are the first ones.
     pub(crate) fn forget(&mut self, server: ServerId) {
         if self.room.is_some_and(|(at, _)| at == server) {
-            self.told = Told::Unknown;
+            (self.music, self.video) = (Told::Unknown, Told::Unknown);
         }
     }
 
     /// Takes what this event of `server` says of my channel; what was known
     /// before it.
     pub(crate) fn hear(&mut self, server: ServerId, event: &PlaybackEvent) -> Told {
-        let before = self.told;
+        let before = self.told();
         if let PlaybackEvent::PlaybackChanged {
             channel_id,
+            media,
             current,
         } = event
             && self.room == Some((server, *channel_id))
         {
-            self.told = Told::by(current.as_ref());
+            let told = match media {
+                PlaybackMedia::Music => &mut self.music,
+                PlaybackMedia::Video => &mut self.video,
+            };
+            *told = Told::by(current.as_ref());
         }
         before
+    }
+
+    /// Music and videos together.
+    fn told(&self) -> Told {
+        match (self.music, self.video) {
+            (Told::Playing, _) | (_, Told::Playing) => Told::Playing,
+            (Told::Unknown, _) | (_, Told::Unknown) => Told::Unknown,
+            (Told::Silence, Told::Silence) => Told::Silence,
+        }
     }
 }
 
@@ -77,9 +93,9 @@ pub(super) fn alert(event: &PlaybackEvent, known: &Known) -> Alert {
     match event {
         PlaybackEvent::PlaybackChanged {
             channel_id,
+            media: PlaybackMedia::Video,
             current: Some(current),
         } if known.played == Told::Silence
-            && current.entry.media == PlaybackMedia::Video
             && known.witnessed(current.entry.requester.user_id, Some(*channel_id)) =>
         {
             Alert::cue(CueKind::VideoLaunched)

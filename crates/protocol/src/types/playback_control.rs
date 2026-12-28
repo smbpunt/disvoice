@@ -7,7 +7,7 @@ use crate::constants::{MAX_PLAYBACK_SEARCH_CHARS, PLAYBACK_SEARCH_RESULTS};
 use crate::error::ValidationError;
 use crate::types::ids::MessageId;
 use crate::types::lists::{BoundedList, ListRule};
-use crate::types::playback::{PlaybackDuration, PlaybackPosition, PlaybackSpeed};
+use crate::types::playback::{PlaybackDuration, PlaybackPosition, PlaybackSpeed, RetryDelay};
 use crate::types::preview_text::{PreviewLabel, PreviewTitle};
 use crate::types::text::{Alphabet, BoundedText, Edges, Lines, TextRule};
 use crate::types::youtube::{PlaylistId, VideoId};
@@ -136,9 +136,10 @@ impl ListRule for PlaybackResultsRule {
 pub type PlaybackResults = BoundedList<PlaybackResultsRule>;
 
 /// Why a launch or a search failed (F516, F519, F520, F546). Rights and
-/// state have their own error codes. In JSON: the name in `snake_case`.
+/// state have their own error codes. In JSON, tagged by `kind`:
+/// `{"kind":"not_found"}`, `{"kind":"youtube_refuses","retry_in_ms":600000}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlaybackFailure {
     /// This needs the music program, which the server does not have.
     MusicNotInstalled,
@@ -158,7 +159,13 @@ pub enum PlaybackFailure {
     QueueFull,
     /// Too many launches or searches in a minute.
     RateLimited,
-    /// YouTube does not answer, or refuses the server.
+    /// YouTube refuses the address of the music program, which asks it nothing
+    /// more for a while (F564).
+    YoutubeRefuses {
+        /// Time left before it can be asked again.
+        retry_in_ms: RetryDelay,
+    },
+    /// YouTube does not answer, or anything else that is not said above.
     YoutubeUnavailable,
     /// Allowed when the request was acknowledged, no longer once YouTube
     /// answered: the requester left the voice channel, lost the right to
@@ -170,7 +177,7 @@ pub enum PlaybackFailure {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackStopReason {
-    /// The music program has been away for a minute: all the music of the
+    /// The music program has been away for 10 minutes: all the music of the
     /// queue was removed.
     MusicLost,
 }

@@ -109,8 +109,8 @@ pub(crate) fn may_clear(role: Role, seated: bool) -> Option<Clearing> {
 }
 
 /// Does someone of this role, `seated` or not in the voice channel, see its
-/// queue and its common volume (F543)? What plays is seen by whoever sees the
-/// channel (`can_see_voice`).
+/// queues (F543)? What plays is seen by whoever sees the channel
+/// (`can_see_voice`).
 pub(crate) fn sees_queue(role: Role, seated: bool) -> bool {
     match role {
         Role::Admin => true,

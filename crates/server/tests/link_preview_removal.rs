@@ -15,8 +15,8 @@ use std::time::Duration;
 use common::fake_site::Route;
 use direct_common::direct_with;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, FeatureState, HistoryAnchor, LinkPreviewEvent, MessageId,
-    ServerMessage,
+    ChannelId, ClientMessage, ErrorCode, FeatureState, History, HistoryAnchor, LinkPreviewEvent,
+    MessageId, ServerMessage,
 };
 use files_common::{Session, get, stored_files};
 use preview_common::{Previews, page_with_image, picture_ids, png, preview_of, received, remove};
@@ -74,8 +74,8 @@ async fn in_history(
         anchor: HistoryAnchor::Latest,
     };
     session.ask(request).await.0.unwrap();
-    let ServerMessage::History { messages, .. } = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+    let ServerMessage::History(History { messages, .. }) = session
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await
     else {
         unreachable!()

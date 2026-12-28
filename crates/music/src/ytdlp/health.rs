@@ -1,12 +1,17 @@
 //! State of the program for the admin (F546), deduced from what happens to
 //! the requests. No clock, no process.
 
+use disvoice_protocol::RetryDelay;
 use disvoice_protocol::companion::{CompanionFault, CompanionHealth, CompanionVersion};
 
 use super::reason::Reason;
 
 /// Requests in a row without an answer before `yt-dlp` counts as broken.
 const BROKEN_AFTER: u32 = 3;
+
+/// Time announced after a refusal of the address, in milliseconds. The program
+/// does not hold its requests back yet: it says the shortest wait of F564.
+const REFUSED_FOR_MS: u64 = 10 * 60 * 1000;
 
 /// What `yt-dlp` was asked. They break apart: YouTube can refuse every sound
 /// and still describe the videos, which happens before each sound.
@@ -91,7 +96,9 @@ impl Tracker {
     /// What to announce.
     pub(super) fn health(&self) -> CompanionHealth {
         let fault = if self.refused {
-            Some(CompanionFault::YoutubeRefuses)
+            Some(CompanionFault::YoutubeRefuses {
+                retry_in_ms: refused_for(),
+            })
         } else if self.answers_broken.max(self.sounds_broken) >= BROKEN_AFTER {
             Some(CompanionFault::ExtractorBroken)
         } else if self.update_failed {
@@ -109,6 +116,10 @@ impl Tracker {
             (yt_dlp, Some(reason)) => CompanionHealth::Degraded { yt_dlp, reason },
         }
     }
+}
+
+fn refused_for() -> RetryDelay {
+    RetryDelay::new(REFUSED_FOR_MS).expect("10 minutes, within the 30 of the type")
 }
 
 #[cfg(test)]
@@ -140,7 +151,9 @@ mod tests {
         assert_eq!(fault(&tracker), None);
 
         tracker.ended(Asked::Answer, Some(Reason::AddressRefused));
-        assert_eq!(fault(&tracker), Some(CompanionFault::YoutubeRefuses));
+        let retry_in_ms = RetryDelay::new(600_000).unwrap();
+        let refused = CompanionFault::YoutubeRefuses { retry_in_ms };
+        assert_eq!(fault(&tracker), Some(refused));
         tracker.ended(Asked::Answer, None);
         assert_eq!(fault(&tracker), None);
     }

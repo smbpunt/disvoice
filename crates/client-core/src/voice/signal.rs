@@ -75,7 +75,7 @@ impl VoiceSignal {
             | ServerMessage::MessageCreated { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::MessageDeleted { .. }
-            | ServerMessage::History { .. }
+            | ServerMessage::History(_)
             | ServerMessage::ReactionChanged { .. }
             | ServerMessage::ReactionCleared { .. }
             | ServerMessage::Reactors { .. }

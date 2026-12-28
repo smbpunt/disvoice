@@ -34,8 +34,8 @@ async fn a_playlist_adds_what_can_be_launched() {
         let shown = bench.state(salon).await;
         assert_eq!(shown.titles(), kept);
         let entry = &shown.current.as_ref().unwrap().entry;
-        assert_eq!((entry.media, entry.duration_ms), (media, Some(lasts(60))));
-        assert!(shown.waiting.iter().all(|entry| entry.media == media));
+        assert_eq!(entry.duration_ms, Some(lasts(60)));
+        assert_eq!(shown.apart[&media].titles(), kept, "all of this kind");
         // Neither the titles nor anything else is asked of YouTube.
         assert_eq!(bench.youtube.paths(), Vec::<String>::new());
         bench.server.shutdown().await;
@@ -76,7 +76,6 @@ async fn a_playlist_fills_the_queue_up_to_its_bounds() {
     let (mut bench, mut program) = connected().await;
     let (salon, text) = (bench.channel("salon"), bench.channel("général"));
     let mut alice = bench.seated("alice", salon).await;
-    let mut bob = bench.seated("bob", salon).await;
     let mut carol = bench.seated("carol", salon).await;
     let request = || start(text, PlaybackMedia::Music, playlist());
 
@@ -90,13 +89,16 @@ async fn a_playlist_fills_the_queue_up_to_its_bounds() {
     program.list(&[Some(60)], 1).await;
     let full = Err(PlaybackFailure::QueueFull);
     assert_eq!(queued(&mut alice, id).await, full);
-    let id = accepted(&mut bob, request()).await;
-    program.list(&[Some(60); 50], 50).await;
-    assert_eq!(queued(&mut bob, id).await, Ok((26, 24, 50)));
+    for (place, added) in (26..).step_by(25).zip([25, 25, 25, 25, 25, 25, 24]) {
+        let mut other = bench.seated(&format!("membre{place}"), salon).await;
+        let id = accepted(&mut other, request()).await;
+        program.list(&[Some(60); 50], 50).await;
+        assert_eq!(queued(&mut other, id).await, Ok((place, added, 50)));
+    }
     let id = accepted(&mut carol, request()).await;
     program.list(&[Some(60); 50], 50).await;
     assert_eq!(queued(&mut carol, id).await, full);
-    assert_eq!(bench.state(salon).await.titles().len(), 50);
+    assert_eq!(bench.state(salon).await.titles().len(), 200);
     bench.server.shutdown().await;
 }
 
@@ -121,8 +123,10 @@ async fn a_slow_playlist_keeps_its_turn() {
     program
         .send(&FromCompanion::Listed {
             request_id: disvoice_protocol::RequestId(1),
+            title: None,
             videos,
             total: 2,
+            last: true,
         })
         .await;
     assert_eq!(queued(&mut alice, slow).await, Ok((0, 2, 2)));
@@ -155,8 +159,10 @@ async fn a_stuck_playlist_loses_its_turn() {
     let videos = music_common::listed(&[Some(60)]);
     let listed = FromCompanion::Listed {
         request_id,
+        title: None,
         videos,
         total: 1,
+        last: true,
     };
     program.send(&listed).await;
     assert_eq!(queued(&mut alice, stuck).await, Ok((1, 1, 1)));

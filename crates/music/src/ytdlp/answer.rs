@@ -6,8 +6,8 @@ use disvoice_protocol::companion::{
     FoundVideo, FoundVideos, ListedVideo, ListedVideos, SourceText,
 };
 use disvoice_protocol::{
-    MAX_PLAYBACK_MS, MAX_SOURCE_TEXT_CHARS, PLAYBACK_SEARCH_RESULTS, PlaybackCount,
-    PlaybackDuration, VideoId, is_refused_in_preview,
+    MAX_PLAYBACK_MS, MAX_SOURCE_TEXT_CHARS, PLAYBACK_PAGE_SIZE, PLAYBACK_SEARCH_RESULTS,
+    PlaybackCount, PlaybackDuration, VideoId, is_refused_in_preview,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
@@ -176,7 +176,8 @@ fn found(video: &Video) -> Option<FoundVideo> {
     })
 }
 
-/// First entries of a playlist, `limit` at most.
+/// First entries of a playlist, `limit` at most, and no more than one answer
+/// holds.
 pub(super) fn list(output: &Output, limit: PlaybackCount) -> Result<Listing, Reason> {
     let list: List = read(output)?;
     if list.entries.is_empty() && !output.success {
@@ -189,7 +190,7 @@ pub(super) fn list(output: &Output, limit: PlaybackCount) -> Result<Listing, Rea
         .iter()
         .flatten()
         .filter_map(listed)
-        .take(limit.get() as usize)
+        .take(PLAYBACK_PAGE_SIZE.min(limit.get() as usize))
         .collect();
     Ok(Listing {
         videos: ListedVideos::new(videos).map_err(|_| Reason::Unknown)?,

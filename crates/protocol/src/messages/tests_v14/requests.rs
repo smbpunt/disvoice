@@ -5,7 +5,7 @@ use crate::types::tests_v14::{VIDEO, position, video};
 
 /// The request gives this hand-written frame, and the frame reads back as
 /// the request; each of its fields is required.
-fn assert_request(request: PlaybackRequest, expected: Value) {
+pub(in crate::messages) fn assert_request(request: PlaybackRequest, expected: Value) {
     let message = ClientMessage::Playback(request);
     let mut frame = expected.clone();
     frame["request_id"] = json!(1);
@@ -62,30 +62,24 @@ fn controls() {
         json!({"type": "control_playback", "entry_id": 7,
                "action": {"kind": "pause", "position_ms": 61_000}}),
     );
-    assert_request(
-        PlaybackRequest::SetPlaybackVolume {
-            channel_id: channel(2),
-            volume: PlaybackVolume::new(0).unwrap(),
-        },
-        json!({"type": "set_playback_volume", "channel_id": 2, "volume": 0}),
-    );
     let channel_id = channel(2);
-    for (request, name) in [
-        (
-            PlaybackRequest::ClearPlaybackQueue { channel_id },
-            "clear_playback_queue",
-        ),
-        (
-            PlaybackRequest::StopPlayback { channel_id },
-            "stop_playback",
-        ),
-        (
-            PlaybackRequest::FetchPlayback { channel_id },
-            "fetch_playback",
-        ),
+    for (media, name) in [
+        (PlaybackMedia::Music, "music"),
+        (PlaybackMedia::Video, "video"),
     ] {
-        assert_request(request, json!({"type": name, "channel_id": 2}));
+        assert_request(
+            PlaybackRequest::ClearPlaybackQueue { channel_id, media },
+            json!({"type": "clear_playback_queue", "channel_id": 2, "media": name}),
+        );
+        assert_request(
+            PlaybackRequest::StopPlayback { channel_id, media },
+            json!({"type": "stop_playback", "channel_id": 2, "media": name}),
+        );
     }
+    assert_request(
+        PlaybackRequest::FetchPlayback { channel_id },
+        json!({"type": "fetch_playback", "channel_id": 2}),
+    );
 }
 
 #[test]
@@ -150,8 +144,10 @@ fn hostile_requests_are_refused() {
         start(json!({"kind": "playlist", "playlist_id": "a".repeat(65)})),
         start(json!("dQw4w9WgXcQ")),
         json!({"request_id": 1, "type": "search_playback", "text": "a".repeat(101)}),
-        json!({"request_id": 1, "type": "set_playback_volume", "channel_id": 2, "volume": 101}),
-        json!({"request_id": 1, "type": "stop_playback", "channel_id": 0}),
+        // Version 14: a volume for everyone (F526).
+        json!({"request_id": 1, "type": "set_playback_volume", "channel_id": 2, "volume": 40}),
+        json!({"request_id": 1, "type": "stop_playback", "channel_id": 0, "media": "music"}),
+        json!({"request_id": 1, "type": "stop_playback", "channel_id": 2, "media": "all"}),
         json!({"request_id": 1, "type": "set_playback_enabled", "state": true}),
         json!({"request_id": 1, "type": "play", "text": "/play a"}),
         // A message of the music program is no request of a member.

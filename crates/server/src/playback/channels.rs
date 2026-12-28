@@ -16,6 +16,7 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, Nickname, PlaybackCount, PlaybackEntryId, QueuePlace, UserId,
 };
 
+use told::Seen;
 pub(super) use told::Untold;
 
 use super::entry::Entry;
@@ -105,25 +106,31 @@ impl Playbacks {
     /// Adds an entry already resolved, whose right was checked, at the end of
     /// the queue of its channel; its place there.
     pub(super) fn add(&mut self, new: NewEntry, now: Duration) -> Result<QueuePlace, AddRefusal> {
-        let NewEntry { channel, .. } = new;
+        let NewEntry { channel, media, .. } = new;
         if !self.is_in(new.requester.user_id, channel) {
             return Err(AddRefusal::NotInChannel);
         }
         let id = PlaybackEntryId::new(self.launched + 1).map_err(|_| QueueFull)?;
         let entry = Entry {
+            media,
             origin: Some(NoteOrigin::new(new.requester.user_id, new.text_channel)),
             shown: new.shown(id),
         };
-        let (place, outcome) = match self.queues.get_mut(&channel) {
-            Some(queue) => (queue.add(entry)?, Outcome::Queue),
+        let place = match self.queues.get_mut(&channel) {
+            Some(queue) => {
+                let place = queue.add(entry)?;
+                self.untold.queues.insert((channel, media));
+                place
+            }
             None => {
+                let first = QueuePlace::new(0).map_err(|_| QueueFull)?;
                 let queue = ChannelQueue::starting(entry, now);
                 self.queues.insert(channel, queue);
-                (QueuePlace::new(0).map_err(|_| QueueFull)?, Outcome::Next)
+                self.change(channel, |_| Outcome::Next);
+                first
             }
         };
         self.launched += 1;
-        self.change(channel, |_| outcome);
         Ok(place)
     }
 
@@ -157,9 +164,9 @@ impl Playbacks {
     pub(super) fn launched(&self) -> impl Iterator<Item = Launched> {
         self.queues.iter().flat_map(|(channel, queue)| {
             queue.entries().map(|entry| Launched {
-                entry_id: entry.entry_id,
+                entry_id: entry.shown.entry_id,
                 channel: *channel,
-                requester: entry.requester.user_id,
+                requester: entry.shown.requester.user_id,
             })
         })
     }
@@ -204,7 +211,7 @@ impl Playbacks {
         let channels: Vec<ChannelId> = self.queues.keys().copied().collect();
         for channel in channels {
             self.change(channel, |queue| {
-                queue.remove(|entry| gone.contains(&entry.entry_id), now)
+                queue.remove(|entry| gone.contains(&entry.shown.entry_id), now)
             });
         }
     }
@@ -262,22 +269,11 @@ impl Playbacks {
         let Some(queue) = self.queues.get_mut(&channel) else {
             return Ok(());
         };
+        let before = Seen::of(queue);
         let outcome = change(queue)?;
         self.untold.notes.extend(queue.take_note());
-        let untold = &mut self.untold;
-        match outcome {
-            Outcome::Unchanged => {}
-            Outcome::Current => {
-                untold.current.insert(channel);
-            }
-            Outcome::Queue => {
-                untold.queues.insert(channel);
-            }
-            Outcome::Next | Outcome::Over => {
-                untold.current.insert(channel);
-                untold.queues.insert(channel);
-            }
-        }
+        self.untold
+            .note((channel, outcome), before, Seen::of(queue));
         if outcome == Outcome::Over {
             self.queues.remove(&channel);
         }

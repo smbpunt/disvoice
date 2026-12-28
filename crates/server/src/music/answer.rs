@@ -23,7 +23,11 @@ pub(super) enum Answer {
     /// `found`.
     Found(FoundVideos),
     /// `listed`.
-    Listed { videos: ListedVideos, total: u32 },
+    Listed {
+        videos: ListedVideos,
+        total: u32,
+        last: bool,
+    },
     /// `failed`.
     Failed(CompanionFailure),
 }

@@ -12,7 +12,7 @@ mod support;
 
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, HistoryAnchor, MAX_FRAME_BYTES, MAX_MENTION_SPANS,
+    ChatMessage, ClientMessage, History, HistoryAnchor, MAX_FRAME_BYTES, MAX_MENTION_SPANS,
     MAX_MESSAGE_CHARS, MAX_NICKNAME_CHARS, MAX_PAGE_BYTES, MessageId, Reply, SearchQuery,
     SearchScope, ServerMessage,
 };
@@ -31,7 +31,7 @@ fn heavy_text() -> String {
 fn measured(frame: ServerMessage) -> (usize, Vec<ChatMessage>) {
     let bytes = serde_json::to_vec(&frame).unwrap().len();
     let messages = match frame {
-        ServerMessage::History { messages, .. }
+        ServerMessage::History(History { messages, .. })
         | ServerMessage::Pins { messages, .. }
         | ServerMessage::SearchResults { messages, .. } => messages,
         other => unreachable!("{other:?}"),
@@ -61,10 +61,7 @@ async fn history(session: &mut Session) -> (usize, Vec<ChatMessage>) {
     let channel_id = session.server.channels[0].id;
     let anchor = HistoryAnchor::Latest;
     let request = ClientMessage::FetchHistory { channel_id, anchor };
-    page(session, request, |m| {
-        matches!(m, ServerMessage::History { .. })
-    })
-    .await
+    page(session, request, |m| matches!(m, ServerMessage::History(_))).await
 }
 
 /// Every message of the page carries 100 spans showing `nickname`, its quote

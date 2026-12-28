@@ -3,7 +3,7 @@
 use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
 
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
-use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText};
+use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText, minutes};
 
 const UNAVAILABLE: &str = "Fonctionnalité non disponible sur ce serveur";
 
@@ -19,7 +19,6 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::Next => "Suivant",
         PlaybackLabel::Speed => "Vitesse pour tous",
         PlaybackLabel::Progress => "Avancement",
-        PlaybackLabel::CommonVolume => "Volume pour tous",
         PlaybackLabel::MyVolume => "Mon volume",
         PlaybackLabel::Queue => "File d'attente",
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
@@ -50,7 +49,7 @@ pub(crate) fn text(text: &PlaybackText) -> String {
             added,
             requested,
         } => queued(*place, *added, *requested),
-        PlaybackText::Failed(failure) => failed(*failure).to_owned(),
+        PlaybackText::Failed(failure) => failed(*failure),
         PlaybackText::Searching(title) => format!("Recherche de « {title} »…"),
         PlaybackText::Results(title) => format!("Résultats pour « {title} »"),
         PlaybackText::NothingFound(title) => format!("Aucun résultat pour « {title} »"),
@@ -89,10 +88,11 @@ fn help(word: CommandWord, music: FeatureState) -> &'static str {
         CommandWord::Skip => "passer à la suite",
         CommandWord::Remove => "retirer de la file, par son numéro",
         CommandWord::Speed => "vitesse de la vidéo : 1, 1,25, 1,5 ou 2",
-        CommandWord::Volume => "volume pour tous, de 0 à 100",
         CommandWord::Queue => "voir la file d'attente",
-        CommandWord::Stop => "tout arrêter",
-        CommandWord::Clear => "vider la file ; pour un membre, seulement ses demandes",
+        CommandWord::Stop => "arrêter ce qui joue, avec sa file",
+        CommandWord::Clear => {
+            "vider la file de ce qui joue ; pour un membre, seulement ses demandes"
+        }
     }
 }
 
@@ -119,7 +119,6 @@ fn fault(fault: CommandFault, music: FeatureState) -> String {
         }
         CommandFault::Number => "Numéro de la file attendu après !remove : 1, 2, 3…".to_owned(),
         CommandFault::Speed => "Vitesse attendue après !speed : 1, 1,25, 1,5 ou 2".to_owned(),
-        CommandFault::Volume => "Volume attendu après !volume : de 0 à 100".to_owned(),
         CommandFault::Alone(word) => format!("{} s'écrit seul", word.written()),
     }
 }
@@ -160,7 +159,7 @@ fn queued(place: u64, added: u64, requested: u64) -> String {
     }
 }
 
-fn failed(failure: PlaybackFailure) -> &'static str {
+fn failed(failure: PlaybackFailure) -> String {
     match failure {
         PlaybackFailure::MusicNotInstalled => UNAVAILABLE,
         PlaybackFailure::MusicUnavailable => "La musique est indisponible pour l'instant",
@@ -169,11 +168,21 @@ fn failed(failure: PlaybackFailure) -> &'static str {
         PlaybackFailure::Live => "Un direct ne peut pas être lancé",
         PlaybackFailure::AdultsOnly => "Cette vidéo est réservée aux adultes",
         PlaybackFailure::TooLong => "Trop long : 6 h au plus pour une musique, 12 h pour une vidéo",
-        PlaybackFailure::QueueFull => "File pleine : 50 éléments au plus, dont 25 par membre",
+        PlaybackFailure::QueueFull => "File pleine : 200 éléments au plus, dont 25 par membre",
         PlaybackFailure::RateLimited => "Trop de demandes en une minute : attendez un peu",
+        PlaybackFailure::YoutubeRefuses { retry_in_ms } => {
+            return match minutes(retry_in_ms) {
+                1 => "YouTube refuse les demandes pour le moment. Réessayez dans 1 minute."
+                    .to_owned(),
+                minutes => format!(
+                    "YouTube refuse les demandes pour le moment. Réessayez dans {minutes} minutes."
+                ),
+            };
+        }
         PlaybackFailure::YoutubeUnavailable => "YouTube ne répond pas : réessayez plus tard",
         PlaybackFailure::NoLongerAllowed => {
             "Rien n'est lancé : vous avez quitté le canal vocal, ou perdu le droit d'y lancer"
         }
     }
+    .to_owned()
 }

@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    Attachment, ChannelFormatting, ChatMessage, FileId, FileKind, FileName, FileSize, HistoryState,
-    ImageFormat, MessageBody, PixelSize, Role, ServerMessage, TextContent,
+    Attachment, ChannelFormatting, ChatMessage, FileId, FileKind, FileName, FileSize, History,
+    HistoryState, ImageFormat, MessageBody, PinnedMessages, PixelSize, Role, ServerMessage,
+    TextContent,
 };
 
 use super::pins::{SERVER, chat, opened};
@@ -198,13 +199,14 @@ fn page_with_files() -> ServerMessage {
         plain(3),
         image(4, (1, 32_767), ImageFormat::Png),
     ];
-    ServerMessage::History {
+    ServerMessage::History(History {
         channel_id: channel(ANNONCES),
         messages: vec![with_files(201, None, files)],
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    }
+        pins: PinnedMessages::default(),
+    })
 }
 
 /// A failed thumbnail (a `401` ended the session) is not asked for again

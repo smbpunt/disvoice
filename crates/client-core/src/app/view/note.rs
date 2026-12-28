@@ -2,11 +2,11 @@
 //! link, and why it was not played. Written here, in the language of each
 //! one; the title is a data of YouTube, drawn character for character.
 
-use disvoice_protocol::{ChatMessage, MessageContent, PlaybackOutcome};
+use disvoice_protocol::{ChatMessage, MessageContent, PlaybackNote, PlaybackOutcome};
 
 use super::super::intent::{Intent, LinkPreviewIntent};
 use super::PlayingKind;
-use crate::app::playback::watch_address;
+use crate::app::playback::{note_address, note_title};
 use crate::i18n::{Lang, NotPlayed, PlaybackText};
 
 /// Sentence of a note, in the place of the text of its message.
@@ -16,7 +16,8 @@ pub struct NoteView {
     pub kind: PlayingKind,
     /// « Vidéo demandée par alice : », before the title.
     pub lead: String,
-    /// Title, the one clickable part.
+    /// Title, the one clickable part; the address of a playlist without a
+    /// name.
     pub title: String,
     /// Its address on YouTube, in the tooltip of the title.
     pub address: String,
@@ -45,17 +46,23 @@ pub(super) fn view(message: &ChatMessage, lang: Lang) -> Option<NoteView> {
     };
     let name = message.author_nickname.to_string();
     Some(NoteView {
-        kind: PlayingKind::of(note.media),
-        lead: PlaybackText::NoteLead(note.media, name).text(lang),
-        title: note.title.as_str().to_owned(),
-        address: watch_address(&note.video_id),
+        kind: PlayingKind::of(note.media()),
+        lead: PlaybackText::NoteLead(note.media(), name).text(lang),
+        title: note_title(note),
+        address: note_address(note),
         open: Intent::LinkPreview(LinkPreviewIntent::Ask(message.id)),
-        refusal: match note.outcome {
-            PlaybackOutcome::Played => None,
+        refusal: not_played(note).map(|why| PlaybackText::NotPlayed(why).text(lang)),
+    })
+}
+
+fn not_played(note: &PlaybackNote) -> Option<NotPlayed> {
+    match note {
+        PlaybackNote::Entry(entry) => match entry.outcome {
+            PlaybackOutcome::Launched => None,
             PlaybackOutcome::Blocked => Some(NotPlayed::Blocked),
             PlaybackOutcome::Live => Some(NotPlayed::Live),
             PlaybackOutcome::Failed => Some(NotPlayed::Failed),
-        }
-        .map(|why| PlaybackText::NotPlayed(why).text(lang)),
-    })
+        },
+        PlaybackNote::Playlist(_) => None,
+    }
 }

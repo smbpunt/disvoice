@@ -3,16 +3,16 @@
 use super::*;
 
 fn note() -> PlaybackNote {
-    PlaybackNote {
+    PlaybackNote::Entry(EntryNote {
         media: PlaybackMedia::Music,
         video_id: video(VIDEO),
         title: title("Un titre"),
-        outcome: PlaybackOutcome::Played,
-    }
+        outcome: PlaybackOutcome::Launched,
+    })
 }
 
 fn note_json() -> Value {
-    json!({"media": "music", "video_id": VIDEO, "title": "Un titre", "outcome": "played"})
+    json!({"media": "music", "video_id": VIDEO, "title": "Un titre", "outcome": "launched"})
 }
 
 /// `frame` with this `kind`.
@@ -29,7 +29,7 @@ fn a_note_has_this_shape() {
         assert!(!accepts::<PlaybackNote>(absent), "{field}");
     }
     for (outcome, name) in [
-        (PlaybackOutcome::Played, "played"),
+        (PlaybackOutcome::Launched, "launched"),
         (PlaybackOutcome::Blocked, "blocked"),
         (PlaybackOutcome::Live, "live"),
         (PlaybackOutcome::Failed, "failed"),

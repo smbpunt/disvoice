@@ -1,7 +1,7 @@
 //! What the player and the server tell each other (F522, F526, F534), and
 //! what is left of it after a cut.
 
-use disvoice_protocol::{ChannelPlayback, ErrorCode, PlaybackAction, PriorityEvent, PriorityState};
+use disvoice_protocol::{ErrorCode, PlaybackAction, PriorityEvent, PriorityState};
 
 use super::super::{slide, welcome};
 use super::*;
@@ -55,7 +55,7 @@ fn a_refused_gesture_is_put_back() {
     assert!(rig.playing);
 }
 
-/// F526: common volume, mine, a priority speaker, my headset: each is given
+/// F526: my volume, a priority speaker, my headset: each is given
 /// to the player, and only when it changes.
 #[test]
 fn every_volume_reaches_the_player() {
@@ -68,9 +68,7 @@ fn every_volume_reaches_the_player() {
         });
         volumes.collect::<Vec<_>>()
     };
-    rig.volume(80);
-    assert_eq!(ordered(&mut rig), [40]);
-    rig.intent(slide(Slider::PlaybackVolume, 1000));
+    rig.intent(slide(Slider::PlaybackVolume, 800));
     rig.intent(Intent::ReleaseSlider(Slider::PlaybackVolume));
     assert_eq!(ordered(&mut rig).last(), Some(&80));
     let speaks = |state| {
@@ -89,7 +87,7 @@ fn every_volume_reaches_the_player() {
     assert_eq!(ordered(&mut rig), [0]);
     rig.intent(Intent::ToggleDeafen);
     assert_eq!(ordered(&mut rig), [80]);
-    rig.volume(80);
+    rig.settle();
     rig.intent(Intent::DismissNotice);
     assert!(ordered(&mut rig).is_empty());
 }
@@ -151,8 +149,6 @@ fn a_fresh_position_is_asked_after_a_voice_cut() {
 #[test]
 fn the_server_is_told_again_after_a_cut() {
     let mut rig = Rig::watching(Role::Member);
-    rig.volume(10);
-    rig.calls.clear();
     let cut = ConnectionStatus::Reconnecting {
         attempt: 1,
         retry_in: Duration::from_secs(1),
@@ -163,14 +159,11 @@ fn the_server_is_told_again_after_a_cut() {
     assert_eq!(rig.status(), Some(PlayerStatus::Playing));
 
     let mut welcome = welcome("Alpha", Role::Member);
-    welcome.server.playbacks = vec![ChannelPlayback {
-        channel_id: channel(SALON),
-        current: current(
-            item(7, PlaybackMedia::Video, BOB),
-            PlaybackState::Playing,
-            73,
-        ),
-    }];
+    welcome.server.playbacks = vec![current(
+        item(7, PlaybackMedia::Video, BOB),
+        PlaybackState::Playing,
+        73,
+    )];
     let now = rig.harness.model.storage.clock.now();
     let state = ServerState::from_welcome_at(&welcome, now);
     rig.harness.states.servers.insert(A, state);

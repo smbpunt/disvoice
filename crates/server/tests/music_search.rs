@@ -154,8 +154,10 @@ async fn an_answer_to_nothing_is_ignored() {
     program
         .send(&FromCompanion::Listed {
             request_id: number,
+            title: None,
             videos: listed(&[Some(60)]),
             total: 1,
+            last: true,
         })
         .await;
     assert_eq!(results(&mut alice, first).await, Err(MusicUnavailable));

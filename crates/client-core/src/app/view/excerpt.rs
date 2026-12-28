@@ -6,6 +6,7 @@ use disvoice_text::{Excerpt, Query, SegmentKind};
 
 use super::super::model::bodies::marked::restore;
 use super::rich::mask;
+use crate::app::playback::note_title;
 use crate::i18n::{Lang, PlaybackText};
 use crate::state::ServerState;
 use crate::state::shown::{Shown, written};
@@ -83,13 +84,13 @@ pub(super) fn message_parts(
 /// Excerpt of the note of a playback: music or video, and its title drawn
 /// character for character.
 pub(super) fn note_parts(note: &PlaybackNote, lang: Lang) -> Vec<ExcerptPart> {
-    let title = part(note.title.as_str().to_owned(), ExcerptLook::Text);
+    let title = part(note_title(note), ExcerptLook::Text);
     vec![note_prefix(note, lang), title]
 }
 
 /// « Vidéo : », before a title.
 fn note_prefix(note: &PlaybackNote, lang: Lang) -> ExcerptPart {
-    let prefix = PlaybackText::NotePrefix(note.media).text(lang);
+    let prefix = PlaybackText::NotePrefix(note.media()).text(lang);
     part(prefix, ExcerptLook::Text)
 }
 

@@ -2,7 +2,8 @@
 //! brought by the history, ignored for a message that is not loaded.
 
 use disvoice_protocol::{
-    ChannelId, HistoryAnchor, HistoryState, LinkPreviewEvent, MessageId, ServerMessage,
+    ChannelId, History, HistoryAnchor, HistoryState, LinkPreviewEvent, MessageId, PinnedMessages,
+    ServerMessage,
 };
 
 use super::{id, message, welcome};
@@ -69,13 +70,14 @@ fn the_history_brings_each_message_with_its_preview() {
     let mut carried = message(10, 1, 2);
     carried.link_preview = Some(page("https://exemple.fr/a", "exemple.fr", "Un titre"));
     state.history_requested(id(1), HistoryAnchor::Latest);
-    state.apply(&ServerMessage::History {
+    state.apply(&ServerMessage::History(History {
         channel_id: id(1),
         messages: vec![carried],
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    });
+        pins: PinnedMessages::default(),
+    }));
     assert_eq!(
         preview_of(&state, 1, 10).as_deref(),
         Some("https://exemple.fr/a")

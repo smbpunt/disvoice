@@ -139,8 +139,8 @@ fn failures_have_these_names() {
         (PlaybackFailure::YoutubeUnavailable, "youtube_unavailable"),
         (PlaybackFailure::NoLongerAllowed, "no_longer_allowed"),
     ] {
-        assert_json(failure, json!(name));
+        assert_json(failure, json!({"kind": name}));
     }
     assert_json(PlaybackStopReason::MusicLost, json!("music_lost"));
-    assert!(!accepts::<PlaybackFailure>(json!("forbidden")));
+    assert!(!accepts::<PlaybackFailure>(json!({"kind": "forbidden"})));
 }

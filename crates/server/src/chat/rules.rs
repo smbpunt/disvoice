@@ -107,12 +107,12 @@ mod tests {
         assert!(!is_unread(id(4), None, other, me, None, floor));
         assert!(is_unread(id(5), None, other, me, None, floor));
         // The note of a playback: never unread (F540).
-        let note = disvoice_protocol::PlaybackNote {
+        let note = disvoice_protocol::PlaybackNote::Entry(disvoice_protocol::EntryNote {
             media: disvoice_protocol::PlaybackMedia::Video,
             video_id: disvoice_protocol::VideoId::new("dQw4w9WgXcQ").unwrap(),
             title: disvoice_protocol::PreviewTitle::new("Un titre").unwrap(),
-            outcome: disvoice_protocol::PlaybackOutcome::Played,
-        };
+            outcome: disvoice_protocol::PlaybackOutcome::Launched,
+        });
         assert!(!is_unread(id(4), Some(&note), other, me, None, none));
     }
 }

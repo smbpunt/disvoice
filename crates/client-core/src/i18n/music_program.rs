@@ -57,7 +57,7 @@ fn french(text: &MusicProgramText) -> String {
             "yt-dlp n'est pas là : en cours de téléchargement, ou pas encore réussi"
         }
         T::Fault(CompanionFault::ExtractorBroken) => "yt-dlp n'arrive plus à lire YouTube",
-        T::Fault(CompanionFault::YoutubeRefuses) => {
+        T::Fault(CompanionFault::YoutubeRefuses { .. }) => {
             "YouTube refuse les demandes de la machine où il est installé"
         }
         T::Fault(CompanionFault::UpdateFailed) => {
@@ -88,7 +88,7 @@ fn english(text: &MusicProgramText) -> String {
             "yt-dlp is not there: being downloaded, or not managed yet"
         }
         T::Fault(CompanionFault::ExtractorBroken) => "yt-dlp can no longer read YouTube",
-        T::Fault(CompanionFault::YoutubeRefuses) => {
+        T::Fault(CompanionFault::YoutubeRefuses { .. }) => {
             "YouTube refuses the requests of the machine it is installed on"
         }
         T::Fault(CompanionFault::UpdateFailed) => {

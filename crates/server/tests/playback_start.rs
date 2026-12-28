@@ -52,12 +52,10 @@ async fn a_video_is_launched_by_its_identifier() {
     }
     let shown = bench.state(salon).await;
     assert_eq!(shown.titles(), ["Première", "Deuxième"]);
+    assert_eq!(shown.media(), Some(PlaybackMedia::Video));
     let entry = shown.current.unwrap().entry;
     assert_eq!(entry.requester.user_id, alice.user_id);
-    assert_eq!(
-        (entry.media, entry.duration_ms),
-        (PlaybackMedia::Video, None)
-    );
+    assert_eq!(entry.duration_ms, None);
     assert_eq!(bench.youtube.paths(), asked);
     let requests = bench.youtube.world.site.requests();
     assert_eq!(requests[0].header("host"), Some(youtube_common::HOST));

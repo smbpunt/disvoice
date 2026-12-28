@@ -11,7 +11,8 @@ use std::collections::BTreeSet;
 
 use common::Client;
 use disvoice_protocol::{
-    MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent, Status,
+    MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent, PlaybackMedia,
+    Status,
 };
 use files_common::Session;
 use play_common::{Bench, CHANNELS, join, playback_events};
@@ -63,11 +64,14 @@ async fn a_great_many_playbacks_do_not_overflow_the_welcome() {
     for event in playback_events(&bench.told(&mut bob).await) {
         let PlaybackEvent::PlaybackChanged {
             channel_id,
-            current: Some(_),
+            media,
+            current,
         } = event
         else {
             panic!("only what plays: {event:?}")
         };
+        // Told of both kinds: nothing is played as music.
+        assert_eq!(current.is_some(), *media == PlaybackMedia::Video);
         seen.insert(*channel_id);
     }
     assert_eq!(seen, expected);

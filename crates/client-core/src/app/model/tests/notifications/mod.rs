@@ -7,7 +7,8 @@ mod levels;
 mod tab;
 
 use disvoice_protocol::{
-    MentionSet, MentionedUsers, MessageBody, MessageContent, Role, ServerMessage,
+    History, MentionSet, MentionedUsers, MessageBody, MessageContent, PinnedMessages, Role,
+    ServerMessage,
 };
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, user};
@@ -146,13 +147,14 @@ fn my_message_and_the_history_give_nothing() {
     old.mentions = naming_me();
     let history = harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(DISCUSSION),
             messages: vec![old],
             older: disvoice_protocol::HistoryState::Complete,
             newer: disvoice_protocol::HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     assert!(shown(&history).is_empty());
     assert!(cues(&history).is_empty());

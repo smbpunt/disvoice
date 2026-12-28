@@ -11,7 +11,7 @@ use common::{soon, until};
 use disvoice_music::ytdlp::{InstallError, RunLimits, YtDlp};
 use disvoice_music::{Engine, Extractor};
 use disvoice_protocol::companion::{CompanionFailure, CompanionFault, CompanionHealth};
-use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, VideoId};
+use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, RetryDelay, VideoId};
 use futures_util::future::join_all;
 use serde_json::json;
 
@@ -265,7 +265,9 @@ async fn failures_have_their_reason_and_their_fault() {
         (
             "[youtube] a: Sign in to confirm you are not a bot",
             CompanionFailure::YoutubeUnavailable,
-            Some(CompanionFault::YoutubeRefuses),
+            Some(CompanionFault::YoutubeRefuses {
+                retry_in_ms: RetryDelay::new(600_000).unwrap(),
+            }),
         ),
     ] {
         let fake = FakeYtDlp::new(&fails(error));

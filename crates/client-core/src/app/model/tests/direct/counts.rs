@@ -3,7 +3,8 @@
 //! in the unread and the direct messages.
 
 use disvoice_protocol::{
-    ChannelId, DirectEvent, HistoryState, MentionSet, MentionedUsers, ServerMessage, UserId,
+    ChannelId, DirectEvent, History, HistoryState, MentionSet, MentionedUsers, PinnedMessages,
+    ServerMessage, UserId,
 };
 
 use super::super::home::{busy, figures, home};
@@ -89,13 +90,14 @@ fn the_conversation_is_read_only_shown_in_the_foreground() {
     harness.intent(Intent::OpenHomeCard(SERVER));
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: place(BOB_PLACE),
             messages: vec![said(70, BOB_PLACE, (BOB, "bob"), 3_000)],
             older: HistoryState::Complete,
             newer: HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     let state = harness.states.servers.get(&SERVER).unwrap();
     assert_eq!(state.unread(place(BOB_PLACE)), 1, "background");

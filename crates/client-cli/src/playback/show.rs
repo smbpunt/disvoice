@@ -1,14 +1,21 @@
 //! What `disvoice-cli playback queue` prints.
 
-use disvoice_protocol::{PlaybackEntry, PlaybackState};
+use disvoice_protocol::{CurrentPlayback, PlaybackEntry, PlaybackState};
 
 use super::Told;
 
 pub(super) fn print(told: &Told) {
-    let Some(current) = &told.current else {
+    if told.current().next().is_none() {
         println!("Rien ne joue.");
         return;
-    };
+    }
+    told.current().for_each(print_current);
+    for (number, entry) in (1..).zip(told.waiting()) {
+        println!("  {number}. {}", line(entry));
+    }
+}
+
+fn print_current(current: &CurrentPlayback) {
     let clock = current.clock;
     let state = match clock.state {
         PlaybackState::Waiting => "en attente d'un spectateur",
@@ -24,10 +31,6 @@ pub(super) fn print(told: &Told) {
         line(&current.entry),
         time(clock.position_ms.get())
     );
-    println!("Volume commun : {} %", told.volume.get());
-    for (number, entry) in (1..).zip(&told.waiting) {
-        println!("  {number}. {}", line(entry));
-    }
 }
 
 fn line(entry: &PlaybackEntry) -> String {

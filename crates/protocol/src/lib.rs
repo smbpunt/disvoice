@@ -27,6 +27,7 @@ pub use messages::direct_requests::DirectRequest;
 pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
+pub use messages::history::History;
 pub use messages::link_preview::{LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings};
 pub use messages::playback_events::{CompanionState, PlaybackEvent};
 pub use messages::playback_requests::PlaybackRequest;
@@ -45,8 +46,8 @@ pub use types::avatar::{
 pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature, ThemeId};
 pub use types::bounded::{BoundedInt, RangeRule};
 pub use types::chat::{
-    HistoryAnchor, MessageReaction, OwnReaction, PinState, ReactionChange, ReactionCount, Reactor,
-    Reply, SearchScope,
+    HistoryAnchor, MessageReaction, OwnReaction, PinState, PinnedMessages, PinnedMessagesRule,
+    ReactionChange, ReactionCount, Reactor, Reply, SearchScope,
 };
 pub use types::config::{
     ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
@@ -90,17 +91,21 @@ pub use types::model::{
 };
 pub use types::opus::opus_duration;
 pub use types::playback::{
-    ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackCount, PlaybackCountRule,
-    PlaybackDuration, PlaybackDurationRule, PlaybackEntry, PlaybackEntryId, PlaybackEntryMarker,
-    PlaybackMedia, PlaybackPolicy, PlaybackPosition, PlaybackPositionRule, PlaybackQueue,
-    PlaybackQueueRule, PlaybackRequester, PlaybackSpeed, PlaybackState, PlaybackVolume,
-    PlaybackVolumeRule, QueuePlace, QueuePlaceRule,
+    ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackDuration, PlaybackDurationRule,
+    PlaybackEntry, PlaybackEntryId, PlaybackEntryMarker, PlaybackHold, PlaybackMedia,
+    PlaybackPolicy, PlaybackPosition, PlaybackPositionRule, PlaybackRequester, PlaybackSpeed,
+    PlaybackState, RetryDelay, RetryDelayRule,
 };
 pub use types::playback_control::{
     PlaybackAction, PlaybackFailure, PlaybackReport, PlaybackResult, PlaybackResults,
     PlaybackResultsRule, PlaybackSearch, PlaybackSearchRule, PlaybackStopReason, PlaybackTarget,
 };
-pub use types::playback_note::{PlaybackNote, PlaybackOutcome};
+pub use types::playback_note::{EntryNote, PlaybackNote, PlaybackOutcome, PlaylistNote};
+pub use types::playback_queue::{
+    PlaybackCount, PlaybackCountRule, PlaybackPage, PlaybackPageRule, PlaybackQueue,
+    PlaybackQueueChange, PlaybackQueueRule, QueuePlace, QueuePlaceRule, RemovedEntries,
+    RemovedEntriesRule,
+};
 pub use types::preview_address::{PreviewAddress, PreviewUrl};
 pub use types::preview_host::{PreviewDomain, PreviewDomains, PreviewDomainsRule, PreviewHost};
 pub use types::preview_text::{

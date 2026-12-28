@@ -4,9 +4,9 @@
 //! Who may leave one: `playback::notes`.
 
 use disvoice_protocol::{
-    CleanupTarget, Emoji, ErrorCode, MessageContent, PinState, PlaybackMedia, PlaybackNote,
-    PlaybackOutcome, PreviewTitle, QuotedContent, Reply, Retention, SearchQuery, SearchScope,
-    VideoId,
+    CleanupTarget, Emoji, EntryNote, ErrorCode, MessageContent, PinState, PlaybackCount,
+    PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaylistId, PlaylistNote, PreviewTitle,
+    QuotedContent, Reply, Retention, SearchQuery, SearchScope, VideoId,
 };
 
 use super::*;
@@ -26,19 +26,28 @@ impl<S> Noting for S where
 }
 
 fn note(title: &str) -> PlaybackNote {
-    PlaybackNote {
+    PlaybackNote::Entry(EntryNote {
         media: PlaybackMedia::Video,
         video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
         title: PreviewTitle::new(title).unwrap(),
-        outcome: PlaybackOutcome::Played,
-    }
+        outcome: PlaybackOutcome::Launched,
+    })
 }
 
 fn leave<S: Noting>(store: &mut S, author: UserId, channel: ChannelId, title: &str) -> MessageId {
+    insert(store, author, channel, note(title))
+}
+
+fn insert<S: Noting>(
+    store: &mut S,
+    author_id: UserId,
+    channel_id: ChannelId,
+    note: PlaybackNote,
+) -> MessageId {
     let draft = NoteDraft {
-        channel_id: channel,
-        author_id: author,
-        note: note(title),
+        channel_id,
+        author_id,
+        note,
         created_at: Timestamp(1_500),
     };
     store.insert_note(&draft).unwrap()
@@ -122,14 +131,10 @@ fn notes_are_read_like_messages<S: Noting>(mut store: S) {
     let pinned = pins(&store, member(bob), channel, None).unwrap().messages;
     assert_eq!(pinned[0].content, content);
     assert_eq!(pinned[0].pin, PinState::Pinned);
-    let found = |text: &str| -> Vec<MessageId> {
-        let query = SearchQuery::new(text).unwrap();
-        let page = search(&store, member(bob), SearchScope::Server, &query, None).unwrap();
-        page.messages.iter().map(|message| message.id).collect()
-    };
+    let found = |words: &str| found(&store, bob, words);
     assert_eq!(found("never astl"), [id]);
     // Its title only: neither its video, nor what it is.
-    for elsewhere in ["dQw4w9WgXcQ", "video", "played"] {
+    for elsewhere in ["dQw4w9WgXcQ", "video", "launched"] {
         assert_eq!(found(elsewhere), [], "{elsewhere}");
     }
     // What a member wrote, not what they launched (F307).
@@ -137,29 +142,63 @@ fn notes_are_read_like_messages<S: Noting>(mut store: S) {
     assert_eq!(store.message_count(bob).unwrap().get(), 1);
 }
 
+/// What this member finds with these words, everywhere.
+fn found<S: Noting>(store: &S, who: UserId, words: &str) -> Vec<MessageId> {
+    let query = SearchQuery::new(words).unwrap();
+    let page = search(store, member(who), SearchScope::Server, &query, None).unwrap();
+    page.messages.iter().map(|message| message.id).collect()
+}
+
 /// F539: whatever was launched and whatever became of it is read back as it
 /// was written.
 fn every_note_is_read_back<S: Noting>(mut store: S) {
-    use PlaybackOutcome::{Blocked, Failed, Live, Played};
+    use PlaybackOutcome::{Blocked, Failed, Launched, Live};
     let (alice, _, channel, _) = prepare(&mut store);
     for media in [PlaybackMedia::Music, PlaybackMedia::Video] {
-        for outcome in [Played, Blocked, Live, Failed] {
-            let note = PlaybackNote {
+        for outcome in [Launched, Blocked, Live, Failed] {
+            let note = PlaybackNote::Entry(EntryNote {
                 media,
+                video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
+                title: PreviewTitle::new("Un titre").unwrap(),
                 outcome,
-                ..note("Un titre")
-            };
-            let draft = NoteDraft {
-                channel_id: channel,
-                author_id: alice,
-                note: note.clone(),
-                created_at: Timestamp(1_500),
-            };
-            let id = store.insert_note(&draft).unwrap();
+            });
+            let id = insert(&mut store, alice, channel, note.clone());
             let read = store.message(id).unwrap().unwrap();
             assert_eq!(read.content, MessageContent::Playback(note));
         }
     }
+}
+
+fn playlist(title: Option<&str>) -> PlaybackNote {
+    PlaybackNote::Playlist(PlaylistNote {
+        media: PlaybackMedia::Music,
+        playlist_id: PlaylistId::new("PLqW3eRtY").unwrap(),
+        title: title.map(|title| PreviewTitle::new(title).unwrap()),
+        added: PlaybackCount::new(100).unwrap(),
+    })
+}
+
+/// F540, F563: the note of a playlist is read back as it was written, its name
+/// known or not, quoted by an answer, and found by its name only.
+fn a_playlist_has_its_note<S: Noting>(mut store: S) {
+    let (alice, bob, channel, _) = prepare(&mut store);
+    let mut named = None;
+    for title in [None, Some("Les plus belles chansons")] {
+        let note = playlist(title);
+        let id = insert(&mut store, alice, channel, note.clone());
+        let read = store.message(id).unwrap().unwrap();
+        assert_eq!(read.content, MessageContent::Playback(note.clone()));
+        let answer = reply(&mut store, bob, channel, id);
+        let answer = store.message(answer).unwrap().unwrap();
+        let Some(Reply::Available { content, .. }) = answer.reply else {
+            panic!("quote expected");
+        };
+        assert_eq!(content, QuotedContent::Playback(note));
+        named = Some(id);
+    }
+    let found = |words: &str| found(&store, bob, words);
+    assert_eq!(found("belles chansons"), Vec::from_iter(named));
+    assert_eq!(found("PLqW3eRtY"), []);
 }
 
 /// F540: nobody edits a note, its author neither, and a refused edit
@@ -261,6 +300,16 @@ fn every_note_is_read_back_in_memory() {
 #[test]
 fn every_note_is_read_back_in_sqlite() {
     every_note_is_read_back(sqlite());
+}
+
+#[test]
+fn a_playlist_has_its_note_in_memory() {
+    a_playlist_has_its_note(MemoryStore::default());
+}
+
+#[test]
+fn a_playlist_has_its_note_in_sqlite() {
+    a_playlist_has_its_note(sqlite());
 }
 
 #[test]

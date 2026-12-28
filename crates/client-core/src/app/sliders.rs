@@ -50,11 +50,6 @@ fn range(slider: Slider) -> Range {
             max: f32::from(ListenVolume::MAX_PERCENT),
             step: 5.0,
         },
-        Slider::Shared(SharedSlider::Volume(..)) => Range {
-            min: 0.0,
-            max: 100.0,
-            step: 5.0,
-        },
         // Share of the item, in percent: at most 43 s apart in the longest.
         Slider::Shared(SharedSlider::Position(..)) => Range {
             min: 0.0,

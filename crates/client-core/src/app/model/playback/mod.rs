@@ -38,7 +38,6 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, PlaybackCount, PlaybackEntryId, PlaybackMedia, PlaybackRequest,
-    PlaybackVolume,
 };
 
 use super::super::command::{Command, Purpose};
@@ -97,9 +96,6 @@ pub(crate) struct PlaybackModel {
     lead: Option<f64>,
     /// The voice link was cut: the clock may be late.
     cut: bool,
-    /// Last common volume heard, and of which channel: after a cut, the queue
-    /// that carries it comes a moment later than the rest.
-    common: Option<(Place, PlaybackVolume)>,
     /// Commands of the chat whose request is not known to have left.
     written: Vec<launch::Written>,
     /// Number of the last one.
@@ -390,5 +386,5 @@ impl Watch {
 /// The video this channel plays; music needs no player.
 pub(crate) fn video_of((server, channel): Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
     let playing = states.state(server)?.playing(channel)?;
-    (playing.entry.media == PlaybackMedia::Video).then_some(playing)
+    (playing.media == PlaybackMedia::Video).then_some(playing)
 }

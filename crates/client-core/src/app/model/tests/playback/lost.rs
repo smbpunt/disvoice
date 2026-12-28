@@ -89,10 +89,7 @@ fn music_of_an_empty_channel_only_waits() {
     let mut rig = Rig::new(Role::Admin);
     with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
     let music = item(7, PlaybackMedia::Music, BOB);
-    rig.told(PlaybackEvent::PlaybackChanged {
-        channel_id: channel(JEUX),
-        current: Some(current(music, PlaybackState::Waiting, 60)),
-    });
+    rig.told(started(current_in(JEUX, music, PlaybackState::Waiting, 60)));
     let of = channel(JEUX);
     rig.intent(Intent::PlaybackOrder(A, of, PlaybackOrder::OpenQueue));
     let said = |rig: &Rig| {

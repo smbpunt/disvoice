@@ -1,45 +1,48 @@
-//! Messages of the server added by protocol 14: music and YouTube videos in
-//! a voice channel (F514 to F546).
+//! Messages of the server on the music and the YouTube videos of a voice
+//! channel (F514 to F546), added by protocol 14 and reshaped by protocol 15:
+//! a channel plays both at once, each with its queue.
 
 use serde::{Deserialize, Serialize};
 
 use crate::companion::{CompanionFault, CompanionVersion};
 use crate::types::ids::ChannelId;
-use crate::types::playback::{
-    CurrentPlayback, PlaybackCount, PlaybackQueue, PlaybackVolume, QueuePlace,
-};
+use crate::types::playback::{CurrentPlayback, PlaybackMedia};
 use crate::types::playback_control::{PlaybackFailure, PlaybackResults, PlaybackStopReason};
+use crate::types::playback_queue::{PlaybackCount, PlaybackQueueChange, QueuePlace};
 use crate::types::profile::FeatureState;
 use crate::types::values::RequestId;
 
-/// Message of the server of protocol 14, tagged by the `type` field;
+/// Message on music and videos, tagged by the `type` field;
 /// carried by `ServerMessage::Playback`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PlaybackEvent {
-    /// What a voice channel plays changed, sent to those who see the
-    /// channel (F543), to whoever joins it, and to answer `fetch_playback`.
+    /// The music or the video of a voice channel changed, sent to those who
+    /// see the channel (F543); one message of each to whoever joins it, and to
+    /// answer `fetch_playback`.
     PlaybackChanged {
         /// Voice channel.
         channel_id: ChannelId,
-        /// Current entry; `null`: nothing plays any more. The field is
-        /// required.
+        /// Which of the two; the other one is not concerned.
+        media: PlaybackMedia,
+        /// Current entry; `null`: none any more. The field is required.
         #[serde(deserialize_with = "Option::deserialize")]
         current: Option<CurrentPlayback>,
     },
-    /// The queue or the volume of a voice channel changed, sent to its
-    /// participants and to the admins (F543), to whoever joins it, and to
-    /// answer `fetch_playback`.
+    /// What waits in a queue of a voice channel changed, sent to its
+    /// participants and to the admins (F543). Whoever joins it, or asks with
+    /// `fetch_playback`, gets both queues whole: `replaced`, then `added`. A
+    /// change of a queue never received whole is to be ignored.
     PlaybackQueueChanged {
         /// Voice channel.
         channel_id: ChannelId,
-        /// Common volume.
-        volume: PlaybackVolume,
-        /// Entries that wait after the current one.
-        entries: PlaybackQueue,
+        /// Queue of the music, or of the videos.
+        media: PlaybackMedia,
+        /// What changed.
+        change: PlaybackQueueChange,
     },
     /// Entries were removed without anyone asking for it, sent once to the
-    /// participants of the channel (F549).
+    /// participants of the channel (F549). Only its music stops that way.
     PlaybackStopped {
         /// Voice channel.
         channel_id: ChannelId,

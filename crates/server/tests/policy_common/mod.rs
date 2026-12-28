@@ -6,8 +6,9 @@
 
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, LinkPreviewEvent, MessageBody,
-    MessageId, PlaybackEvent, PriorityEvent, ServerMessage, ServerSnapshot, VideoEvent, Welcome,
+    ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, History, LinkPreviewEvent,
+    MessageBody, MessageId, PlaybackEvent, PriorityEvent, ServerMessage, ServerSnapshot,
+    VideoEvent, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -123,7 +124,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
             message.channel_id == channel
         }
         ServerMessage::MessageDeleted { channel_id, .. }
-        | ServerMessage::History { channel_id, .. }
+        | ServerMessage::History(History { channel_id, .. })
         | ServerMessage::ReactionChanged { channel_id, .. }
         | ServerMessage::ReactionCleared { channel_id, .. }
         | ServerMessage::MessagePinned { channel_id, .. }

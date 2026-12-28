@@ -3,7 +3,8 @@
 //! adds to it, from the menu or otherwise; what removes stays.
 
 use disvoice_protocol::{
-    Conversation, ConversationState, HistoryState, MessageId, PinState, ServerMessage, UserId,
+    Conversation, ConversationState, History, HistoryState, MessageId, PinState, PinnedMessages,
+    ServerMessage, UserId,
 };
 
 use super::super::{BOB, Harness, ME};
@@ -36,13 +37,14 @@ fn shown(state: ConversationState, blocked: bool) -> Harness {
     let mine = said(71, BOB_PLACE, (ME, "alice"), 3_001);
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: place(BOB_PLACE),
             messages: vec![his, mine],
             older: HistoryState::Complete,
             newer: HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     harness
 }

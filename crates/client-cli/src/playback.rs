@@ -1,5 +1,5 @@
 //! `playback` subcommand: launches a YouTube video by its link in a voice
-//! channel and controls what plays there (F515, F522 to F526). The command
+//! channel and controls what plays there (F515, F522 to F525). The command
 //! line shows no video: it never says that it watches, so a video launched
 //! from here waits for somebody to watch it (F534).
 
@@ -9,9 +9,9 @@ use std::time::Duration;
 use anyhow::{Context, anyhow, bail};
 use disvoice_client_core::{Connection, ServerState};
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, CurrentPlayback, PlaybackAction, PlaybackEntry,
-    PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackRequest, PlaybackSpeed, PlaybackTarget,
-    PlaybackVolume, RequestId, Role, SelfVoice, ServerMessage, VideoId, YoutubeLink,
+    ChannelId, ChannelKind, ClientMessage, PlaybackAction, PlaybackEvent, PlaybackMedia,
+    PlaybackPosition, PlaybackRequest, PlaybackSpeed, PlaybackTarget, RequestId, Role, SelfVoice,
+    ServerMessage, VideoId, YoutubeLink,
 };
 use tokio::time::Instant;
 
@@ -21,9 +21,15 @@ use crate::voice::{find_channel, named};
 
 mod args;
 mod show;
+mod told;
 
 pub(crate) use args::PlaybackCommand;
 use args::VoiceChannel;
+use told::Told;
+
+/// Wait for the rest of a queue whose last page was full: its pages leave
+/// together.
+const NEXT_PAGE_WAIT: Duration = Duration::from_millis(500);
 
 /// What is asked about a channel, once its name is known.
 enum Order {
@@ -34,7 +40,6 @@ enum Order {
     Skip,
     Remove(usize),
     Speed(PlaybackSpeed),
-    Volume(PlaybackVolume),
     Stop,
     Clear,
 }
@@ -67,10 +72,6 @@ pub(crate) fn run(dir: &Path, server: &ServerArgs, command: PlaybackCommand) -> 
         PlaybackCommand::Skip(channel) => (channel, Order::Skip),
         PlaybackCommand::Remove { channel, number } => (channel, Order::Remove(number)),
         PlaybackCommand::Speed { channel, speed } => (channel, Order::Speed(speed.into())),
-        PlaybackCommand::Volume { channel, percent } => {
-            let volume = PlaybackVolume::new(percent).context("invalid volume")?;
-            (channel, Order::Volume(volume))
-        }
         PlaybackCommand::Stop(channel) => (channel, Order::Stop),
         PlaybackCommand::Clear(channel) => (channel, Order::Clear),
     };
@@ -179,42 +180,34 @@ async fn stay(connection: &mut Connection, time: Duration) -> anyhow::Result<()>
     }
 }
 
-/// What a channel plays and what waits, as the server answers it.
-struct Told {
-    current: Option<CurrentPlayback>,
-    volume: PlaybackVolume,
-    waiting: Vec<PlaybackEntry>,
-}
-
 async fn fetch(connection: &mut Connection, channel_id: ChannelId) -> anyhow::Result<Told> {
     let request = PlaybackRequest::FetchPlayback { channel_id };
     let id = connection.send(ClientMessage::Playback(request)).await?;
     let deadline = Instant::now() + ANSWER_WAIT;
-    let (mut acked, mut current, mut queue) = (false, None, None);
+    // The answer comes before or after what it is about.
+    let (mut acked, mut told) = (false, Told::nothing(channel_id));
+    let mut pages_end = None;
     loop {
-        match next_before(connection, deadline).await? {
+        let message = if !(acked && told.whole()) {
+            next_before(connection, deadline).await?
+        } else if told.goes_on() {
+            // Fixed once: what else the server says does not put it off.
+            let end = *pages_end.get_or_insert_with(|| Instant::now() + NEXT_PAGE_WAIT);
+            match tokio::time::timeout_at(end, connection.next_message()).await {
+                Ok(message) => message.context("connection interrupted")?,
+                Err(_) => return Ok(told),
+            }
+        } else {
+            return Ok(told);
+        };
+        match message {
             ServerMessage::Ack { request_id } if request_id == id => acked = true,
             ServerMessage::Error {
                 request_id: Some(request_id),
                 error,
             } if request_id == id => bail!("refused by the server: {error:?}"),
-            ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
-                channel_id: told,
-                current: now,
-            }) if told == channel_id => current = Some(now),
-            ServerMessage::Playback(PlaybackEvent::PlaybackQueueChanged {
-                channel_id: told,
-                volume,
-                entries,
-            }) if told == channel_id => queue = Some((volume, entries.into_inner())),
+            ServerMessage::Playback(event) => told.hear(event),
             _ => {}
-        }
-        if acked && let (Some(current), Some((volume, waiting))) = (&current, &queue) {
-            return Ok(Told {
-                current: current.clone(),
-                volume: *volume,
-                waiting: waiting.clone(),
-            });
         }
     }
 }
@@ -236,41 +229,39 @@ async fn control(
         show::print(&fetch(connection, channel_id).await?);
         return Ok(());
     }
-    if let Some(request) = request_of(connection, channel_id, order).await? {
+    for request in requests_of(connection, channel_id, order).await? {
         ask(connection, ClientMessage::Playback(request)).await?;
-        println!("Fait.");
     }
+    println!("Fait.");
     Ok(())
 }
 
-/// The request of an order, read from what plays when it needs it; `None` for
-/// `queue`, which asks for nothing more.
-async fn request_of(
+/// The requests of an order, read from what plays when it needs it: `queue`
+/// asks for nothing more, `stop` and `clear` are about the music and the
+/// videos.
+async fn requests_of(
     connection: &mut Connection,
     channel_id: ChannelId,
     order: Order,
-) -> anyhow::Result<Option<PlaybackRequest>> {
+) -> anyhow::Result<Vec<PlaybackRequest>> {
     let action: Box<dyn FnOnce(PlaybackPosition) -> PlaybackAction> = match order {
-        Order::Show => return Ok(None),
-        Order::Volume(volume) => {
-            // The server accepts it with nothing playing, and keeps nothing.
-            let told = fetch(connection, channel_id).await?;
-            told.current.context("nothing plays in this channel")?;
-            return Ok(Some(PlaybackRequest::SetPlaybackVolume {
-                channel_id,
-                volume,
-            }));
+        Order::Show => return Ok(Vec::new()),
+        Order::Stop => {
+            let stop = |media| PlaybackRequest::StopPlayback { channel_id, media };
+            return Ok(PlaybackMedia::ALL.map(stop).to_vec());
         }
-        Order::Stop => return Ok(Some(PlaybackRequest::StopPlayback { channel_id })),
-        Order::Clear => return Ok(Some(PlaybackRequest::ClearPlaybackQueue { channel_id })),
+        Order::Clear => {
+            let clear = |media| PlaybackRequest::ClearPlaybackQueue { channel_id, media };
+            return Ok(PlaybackMedia::ALL.map(clear).to_vec());
+        }
         Order::Remove(number) => {
             let told = fetch(connection, channel_id).await?;
-            let entry = number.checked_sub(1).and_then(|at| told.waiting.get(at));
+            let entry = number.checked_sub(1).and_then(|at| told.waiting().nth(at));
             let entry = entry.with_context(|| format!("no entry {number} in the queue"))?;
-            return Ok(Some(PlaybackRequest::ControlPlayback {
+            return Ok(vec![PlaybackRequest::ControlPlayback {
                 entry_id: entry.entry_id,
                 action: PlaybackAction::Remove,
-            }));
+            }]);
         }
         Order::Pause => Box::new(|position_ms| PlaybackAction::Pause { position_ms }),
         Order::Resume => Box::new(|position_ms| PlaybackAction::Resume { position_ms }),
@@ -279,11 +270,12 @@ async fn request_of(
         Order::Speed(speed) => Box::new(move |_| PlaybackAction::SetSpeed { speed }),
     };
     let told = fetch(connection, channel_id).await?;
-    let current = told.current.context("nothing plays in this channel")?;
-    Ok(Some(PlaybackRequest::ControlPlayback {
+    let current = told.current().next();
+    let current = current.context("nothing plays in this channel")?;
+    Ok(vec![PlaybackRequest::ControlPlayback {
         entry_id: current.entry.entry_id,
         action: action(current.clock.position_ms),
-    }))
+    }])
 }
 
 #[cfg(test)]

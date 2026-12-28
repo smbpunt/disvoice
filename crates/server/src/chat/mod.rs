@@ -22,8 +22,8 @@ pub(crate) mod search;
 mod store;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageContent,
-    MessageId, OutgoingContent, ServerMessage, UnreadCount, UserId,
+    ChannelId, ChatMessage, ErrorCode, FileIds, History, HistoryAnchor, MessageBody,
+    MessageContent, MessageId, OutgoingContent, PinnedMessages, ServerMessage, UnreadCount, UserId,
 };
 
 pub(crate) use attachments::{
@@ -294,13 +294,14 @@ pub(crate) async fn history(
         history::history(db, requester, channel_id, anchor)
     })
     .await?;
-    let page = ServerMessage::History {
+    let page = ServerMessage::History(History {
         channel_id,
         messages: found.messages,
         older: found.older,
         newer: found.newer,
         reactions: found.reactions,
-    };
+        pins: PinnedMessages::default(),
+    });
     send_to_caller(context, caller, page).await
 }
 

@@ -3,8 +3,9 @@
 //! nothing that counts, rings or notifies.
 
 use disvoice_protocol::{
-    ChatMessage, MessageContent, Nickname, PlaybackMedia, PlaybackNote, PlaybackOutcome,
-    PreviewTitle, QuotedContent, Reply, Role, ServerMessage, VideoId,
+    ChatMessage, EntryNote, MessageContent, Nickname, PlaybackCount, PlaybackMedia, PlaybackNote,
+    PlaybackOutcome, PlaylistId, PlaylistNote, PreviewTitle, QuotedContent, Reply, Role,
+    ServerMessage, VideoId,
 };
 
 use super::alerts::cues;
@@ -28,13 +29,17 @@ const TITLE: &str = "Un été à la mer";
 const EXCERPT: &str = "Vidéo : Un été à la mer";
 const ADDRESS: &str = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-fn note() -> PlaybackNote {
-    PlaybackNote {
+fn entry_note() -> EntryNote {
+    EntryNote {
         media: PlaybackMedia::Video,
         video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
         title: PreviewTitle::new(TITLE).unwrap(),
-        outcome: PlaybackOutcome::Played,
+        outcome: PlaybackOutcome::Launched,
     }
+}
+
+fn note() -> PlaybackNote {
+    PlaybackNote::Entry(entry_note())
 }
 
 fn with(note: PlaybackNote, id: u64, place: u64, author: u64) -> ChatMessage {
@@ -91,12 +96,44 @@ fn a_note_says_what_was_launched_and_by_whom() {
     assert_eq!(drawn(&harness).lead, "Video requested by bob:");
     let mut harness = opened(Role::Member);
     let media = PlaybackMedia::Music;
-    let music = PlaybackNote { media, ..note() };
+    let music = PlaybackNote::Entry(EntryNote {
+        media,
+        ..entry_note()
+    });
     created(&mut harness, with(music, 201, ANNONCES, BOB));
     assert_eq!(drawn(&harness).kind, PlayingKind::Music);
     assert_eq!(drawn(&harness).lead, "Musique demandée par bob :");
     harness.intent(Intent::SetLanguage(LanguageChoice::En));
     assert_eq!(drawn(&harness).lead, "Music requested by bob:");
+}
+
+/// F563: the note of a playlist has its name and its link; without a name, the
+/// link stands for it.
+#[test]
+fn the_note_of_a_playlist_shows_its_name_or_its_link() {
+    let address = "https://www.youtube.com/playlist?list=PLqW3eRtY";
+    for (name, title) in [(Some(TITLE), TITLE), (None, address)] {
+        let mut harness = opened(Role::Member);
+        let playlist = PlaybackNote::Playlist(PlaylistNote {
+            media: PlaybackMedia::Music,
+            playlist_id: PlaylistId::new("PLqW3eRtY").unwrap(),
+            title: name.map(|name| PreviewTitle::new(name).unwrap()),
+            added: PlaybackCount::new(100).unwrap(),
+        });
+        created(&mut harness, with(playlist, 201, ANNONCES, BOB));
+        let note = drawn(&harness);
+        assert_eq!(note.kind, PlayingKind::Music);
+        assert_eq!(
+            (note.title.as_str(), note.address.as_str()),
+            (title, address)
+        );
+        assert_eq!(note.refusal, None);
+        assert!(harness.intent(note.open).is_empty(), "nothing opened");
+        match harness.view().modal {
+            Some(ModalView::OpenLink(warning)) => assert_eq!(warning.address, address),
+            other => panic!("warning expected, got {other:?}"),
+        }
+    }
 }
 
 /// F539: a refused item says why, in both languages.
@@ -121,7 +158,10 @@ fn a_refused_item_says_why() {
     ];
     for (outcome, french, english) in reasons {
         let mut harness = opened(Role::Member);
-        let refused = PlaybackNote { outcome, ..note() };
+        let refused = PlaybackNote::Entry(EntryNote {
+            outcome,
+            ..entry_note()
+        });
         created(&mut harness, with(refused, 201, ANNONCES, BOB));
         assert_eq!(drawn(&harness).refusal.as_deref(), Some(french));
         assert!(shown(&harness, 201).body.ends_with(french), "copied too");
@@ -137,7 +177,10 @@ fn a_title_is_shown_as_it_is() {
     let written = "**gras** ||caché|| @alice @everyone https://exemple.fr";
     let title = PreviewTitle::new(written).unwrap();
     let mut harness = opened(Role::Member);
-    let odd = PlaybackNote { title, ..note() };
+    let odd = PlaybackNote::Entry(EntryNote {
+        title,
+        ..entry_note()
+    });
     let mut pinned = with(odd, 201, ANNONCES, BOB);
     pinned.pin = disvoice_protocol::PinState::Pinned;
     created(&mut harness, pinned.clone());

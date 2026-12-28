@@ -5,47 +5,70 @@
 use disvoice_protocol::{ChannelId, ServerMessage, UserId};
 
 use super::roster::Roster;
-use super::{Command, HubClosed, HubHandle};
+use super::{Command, HubClosed, HubHandle, Scope};
 use crate::rights::SessionKey;
 
 /// Messages of the music and the videos that need more than a scope.
 pub(super) enum PlaybackCommand {
     Queue(QueueBroadcast),
+    Told {
+        scope: Scope,
+        messages: Vec<ServerMessage>,
+    },
     Answer {
         session: SessionKey,
-        message: ServerMessage,
+        message: Box<ServerMessage>,
     },
 }
 
-/// Message on the queue of a channel, and those who are in it.
+/// Messages on a queue of a channel, in order, and those who are in it.
 pub(super) struct QueueBroadcast {
     pub(super) channel: ChannelId,
     pub(super) present: Vec<UserId>,
-    pub(super) message: ServerMessage,
+    pub(super) messages: Vec<ServerMessage>,
 }
 
 pub(super) fn handle(roster: &mut Roster, command: PlaybackCommand) {
     match command {
         PlaybackCommand::Queue(broadcast) => roster.broadcast_queue(&broadcast),
-        PlaybackCommand::Answer { session, message } => roster.answer(session, message),
+        PlaybackCommand::Told { scope, messages } => {
+            for message in &messages {
+                roster.broadcast_to(scope, message);
+            }
+        }
+        PlaybackCommand::Answer { session, message } => roster.answer(session, *message),
     }
 }
 
 impl HubHandle {
-    /// Sends a message on the queue of this voice channel to those of
-    /// `present` who see the channel, and to the admins.
+    /// Sends these messages on a queue of this voice channel, all at once, to
+    /// those of `present` who see the channel, and to the admins.
     pub(crate) async fn broadcast_queue(
         &self,
         channel: ChannelId,
         present: Vec<UserId>,
-        message: ServerMessage,
+        messages: Vec<ServerMessage>,
     ) -> Result<(), HubClosed> {
         let broadcast = QueueBroadcast {
             channel,
             present,
-            message,
+            messages,
         };
         let command = PlaybackCommand::Queue(broadcast);
+        self.send(Command::Playback(command)).await
+    }
+
+    /// Tells `user` what plays or waits in this channel, if they see it: these
+    /// messages are one state, handed over at once, that no change can cut in
+    /// two.
+    pub(crate) async fn tell_playback(
+        &self,
+        user: UserId,
+        channel: ChannelId,
+        messages: Vec<ServerMessage>,
+    ) -> Result<(), HubClosed> {
+        let scope = Scope::Present { channel, user };
+        let command = PlaybackCommand::Told { scope, messages };
         self.send(Command::Playback(command)).await
     }
 
@@ -56,6 +79,7 @@ impl HubHandle {
         session: SessionKey,
         message: ServerMessage,
     ) -> Result<(), HubClosed> {
+        let message = Box::new(message);
         let command = PlaybackCommand::Answer { session, message };
         self.send(Command::Playback(command)).await
     }

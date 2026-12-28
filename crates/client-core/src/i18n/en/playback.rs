@@ -3,7 +3,7 @@
 use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
 
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
-use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText};
+use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText, minutes};
 
 const UNAVAILABLE: &str = "Not available on this server";
 
@@ -19,7 +19,6 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::Next => "Next",
         PlaybackLabel::Speed => "Speed for everyone",
         PlaybackLabel::Progress => "Progress",
-        PlaybackLabel::CommonVolume => "Volume for everyone",
         PlaybackLabel::MyVolume => "My volume",
         PlaybackLabel::Queue => "Queue",
         PlaybackLabel::QueueEmpty => "Nothing is waiting in the queue.",
@@ -50,7 +49,7 @@ pub(crate) fn text(text: &PlaybackText) -> String {
             added,
             requested,
         } => queued(*place, *added, *requested),
-        PlaybackText::Failed(failure) => failed(*failure).to_owned(),
+        PlaybackText::Failed(failure) => failed(*failure),
         PlaybackText::Searching(title) => format!("Searching for “{title}”…"),
         PlaybackText::Results(title) => format!("Results for “{title}”"),
         PlaybackText::NothingFound(title) => format!("No result for “{title}”"),
@@ -89,10 +88,11 @@ fn help(word: CommandWord, music: FeatureState) -> &'static str {
         CommandWord::Skip => "go to the next one",
         CommandWord::Remove => "remove from the queue, by its number",
         CommandWord::Speed => "speed of the video: 1, 1.25, 1.5 or 2",
-        CommandWord::Volume => "volume for everyone, from 0 to 100",
         CommandWord::Queue => "see the queue",
-        CommandWord::Stop => "stop everything",
-        CommandWord::Clear => "empty the queue; for a member, only what they asked for",
+        CommandWord::Stop => "stop what plays, with its queue",
+        CommandWord::Clear => {
+            "empty the queue of what plays; for a member, only what they asked for"
+        }
     }
 }
 
@@ -116,7 +116,6 @@ fn fault(fault: CommandFault, music: FeatureState) -> String {
         }
         CommandFault::Number => "Number of the queue expected after !remove: 1, 2, 3…".to_owned(),
         CommandFault::Speed => "Speed expected after !speed: 1, 1.25, 1.5 or 2".to_owned(),
-        CommandFault::Volume => "Volume expected after !volume: from 0 to 100".to_owned(),
         CommandFault::Alone(word) => format!("{} is written alone", word.written()),
     }
 }
@@ -155,7 +154,7 @@ fn queued(place: u64, added: u64, requested: u64) -> String {
     }
 }
 
-fn failed(failure: PlaybackFailure) -> &'static str {
+fn failed(failure: PlaybackFailure) -> String {
     match failure {
         PlaybackFailure::MusicNotInstalled => UNAVAILABLE,
         PlaybackFailure::MusicUnavailable => "Music is unavailable for now",
@@ -164,11 +163,20 @@ fn failed(failure: PlaybackFailure) -> &'static str {
         PlaybackFailure::Live => "A live stream cannot be launched",
         PlaybackFailure::AdultsOnly => "This video is restricted to adults",
         PlaybackFailure::TooLong => "Too long: 6 h at most for music, 12 h for a video",
-        PlaybackFailure::QueueFull => "Queue full: 50 items at most, 25 of them per member",
+        PlaybackFailure::QueueFull => "Queue full: 200 items at most, 25 of them per member",
         PlaybackFailure::RateLimited => "Too many requests in a minute: wait a little",
+        PlaybackFailure::YoutubeRefuses { retry_in_ms } => {
+            return match minutes(retry_in_ms) {
+                1 => "YouTube is refusing requests for now. Try again in 1 minute.".to_owned(),
+                minutes => {
+                    format!("YouTube is refusing requests for now. Try again in {minutes} minutes.")
+                }
+            };
+        }
         PlaybackFailure::YoutubeUnavailable => "YouTube does not answer: try again later",
         PlaybackFailure::NoLongerAllowed => {
             "Nothing was launched: you left the voice channel, or lost the right to launch there"
         }
     }
+    .to_owned()
 }

@@ -13,7 +13,7 @@ mod stage;
 mod viewer;
 mod volume;
 
-pub(crate) use address::watch_address;
+pub(crate) use address::{note_address, note_title};
 pub(crate) use control::{Control, control};
 pub use layout::Neighbours;
 pub(crate) use position::{drawn, moves_in, position, sent};

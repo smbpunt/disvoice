@@ -7,7 +7,8 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChatMessage, ErrorCode, HistoryState, MessageBody, PinState, Role, ServerMessage,
+    ChatMessage, ErrorCode, History, HistoryState, MessageBody, PinState, PinnedMessages, Role,
+    ServerMessage,
 };
 
 use super::call::in_call;
@@ -365,7 +366,7 @@ fn leaving_the_loaded_window_closes_the_menu() {
     assert!(!open_in_model(&harness, 160));
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages: (10..=30)
                 .rev()
@@ -374,7 +375,8 @@ fn leaving_the_loaded_window_closes_the_menu() {
             older: HistoryState::More,
             newer: HistoryState::More,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     open(&mut harness, 160);
     assert!(!open_in_model(&harness, 160), "160 is no longer loaded");

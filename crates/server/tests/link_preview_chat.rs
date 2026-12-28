@@ -10,7 +10,7 @@ mod raw_common;
 use std::time::Duration;
 
 use common::fake_site::Route;
-use disvoice_protocol::{ClientMessage, HistoryAnchor, PreviewContent, ServerMessage};
+use disvoice_protocol::{ClientMessage, History, HistoryAnchor, PreviewContent, ServerMessage};
 use preview_common::{Previews, no_preview, page, page_with_image, png, preview_of};
 
 /// F391: the message comes at once, without preview; the preview follows,
@@ -51,9 +51,9 @@ async fn the_message_comes_first_then_its_preview_travels_with_it() {
     };
     bob.ask(request).await.0.unwrap();
     let history = bob
-        .wait_for(|message| matches!(message, ServerMessage::History { .. }))
+        .wait_for(|message| matches!(message, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = history else {
+    let ServerMessage::History(History { messages, .. }) = history else {
         unreachable!()
     };
     let found = messages

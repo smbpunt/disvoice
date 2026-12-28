@@ -3,7 +3,7 @@
 //! read here, checked and run by the task.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackReport, PlaybackVolume, Role,
+    ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackReport, Role,
 };
 
 use super::handle::{Asker, Order, Played};
@@ -22,38 +22,22 @@ pub(super) async fn control(
     run(context, caller, Order::Control { entry_id, action }).await
 }
 
-/// `set_playback_volume` (F526).
-pub(super) async fn set_volume(
-    context: &Context,
-    caller: Caller,
-    channel: ChannelId,
-    volume: PlaybackVolume,
-) -> Result<(), ErrorCode> {
-    in_channel(
-        context,
-        caller,
-        channel,
-        Order::SetVolume { channel, volume },
-    )
-    .await
-}
-
 /// `clear_playback_queue` (F524).
 pub(super) async fn clear(
     context: &Context,
     caller: Caller,
-    channel: ChannelId,
+    (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(context, caller, channel, Order::Clear { channel }).await
+    in_channel(context, caller, channel, Order::Clear { channel, media }).await
 }
 
 /// `stop_playback` (F524).
 pub(super) async fn stop(
     context: &Context,
     caller: Caller,
-    channel: ChannelId,
+    (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(context, caller, channel, Order::Stop { channel }).await
+    in_channel(context, caller, channel, Order::Stop { channel, media }).await
 }
 
 /// `fetch_playback`.

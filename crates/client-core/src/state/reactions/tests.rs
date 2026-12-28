@@ -3,9 +3,9 @@
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelName,
-    ChatMessage, HistoryAnchor, HistoryMode, HistoryState, MentionSet, MessageBody, Nickname,
-    PinState, Position, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Timestamp,
-    VideoLimits,
+    ChatMessage, History, HistoryAnchor, HistoryMode, HistoryState, MentionSet, MessageBody,
+    Nickname, PinState, PinnedMessages, Position, Role, ServerAccess, ServerMessage, ServerName,
+    ServerSnapshot, Timestamp, VideoLimits,
 };
 
 use super::super::ServerState;
@@ -103,13 +103,14 @@ fn page(
     reactions: Vec<MessageReaction>,
 ) {
     state.history_requested(id(1), anchor);
-    state.apply(&ServerMessage::History {
+    state.apply(&ServerMessage::History(History {
         channel_id: id(1),
         messages: ids.iter().map(|value| message(*value)).collect(),
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions,
-    });
+        pins: PinnedMessages::default(),
+    }));
 }
 
 /// Thread loaded with three messages, 10, 11 and 12, and these reactions.
@@ -244,13 +245,14 @@ fn an_edited_message_keeps_its_chips() {
 fn a_message_out_of_the_window_waits_for_its_page() {
     let mut state = state();
     state.history_requested(id(1), HistoryAnchor::Around { message_id: id(5) });
-    state.apply(&ServerMessage::History {
+    state.apply(&ServerMessage::History(History {
         channel_id: id(1),
         messages: vec![message(6), message(5), message(4)],
         older: HistoryState::More,
         newer: HistoryState::More,
         reactions: Vec::new(),
-    });
+        pins: PinnedMessages::default(),
+    }));
     state.apply(&ServerMessage::MessageCreated {
         message: message(40),
     });
@@ -284,13 +286,14 @@ fn history_replaces_what_was_known() {
 #[test]
 fn an_ignored_page_changes_nothing() {
     let mut state = loaded(vec![reaction(10, "👍", 1, Not)]);
-    state.apply(&ServerMessage::History {
+    state.apply(&ServerMessage::History(History {
         channel_id: id(1),
         messages: vec![message(10)],
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    });
+        pins: PinnedMessages::default(),
+    }));
     assert_eq!(chips(&state, 10), [("👍", 1, false)]);
 }
 
@@ -310,13 +313,14 @@ fn two_skin_tones_are_two_chips() {
 fn a_page_around_forgets_the_reactions_left_behind() {
     let mut state = loaded(vec![reaction(12, "👍", 1, Not)]);
     state.history_requested(id(1), HistoryAnchor::Around { message_id: id(5) });
-    state.apply(&ServerMessage::History {
+    state.apply(&ServerMessage::History(History {
         channel_id: id(1),
         messages: vec![message(6), message(5), message(4)],
         older: HistoryState::More,
         newer: HistoryState::More,
         reactions: vec![reaction(5, "🎉", 1, Not)],
-    });
+        pins: PinnedMessages::default(),
+    }));
     assert!(chips(&state, 12).is_empty());
     assert_eq!(chips(&state, 5), [("🎉", 1, false)]);
 }

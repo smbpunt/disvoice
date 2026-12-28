@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use common::fake_site::Route;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, DirectEvent, ErrorCode, FeatureState, HistoryAnchor,
+    ChannelId, ClientMessage, DirectEvent, ErrorCode, FeatureState, History, HistoryAnchor,
     LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings, MessageId, PreviewContent,
     ServerMessage,
 };
@@ -60,8 +60,8 @@ async fn history_preview(session: &mut Session, channel: ChannelId, id: MessageI
         anchor: HistoryAnchor::Latest,
     };
     session.ask(request).await.0.unwrap();
-    let ServerMessage::History { messages, .. } = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+    let ServerMessage::History(History { messages, .. }) = session
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await
     else {
         unreachable!()

@@ -2,10 +2,12 @@
 //! hand.
 
 use disvoice_protocol::{
-    PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
-    PlaybackPosition, PlaybackRequester, PlaybackState, PlaybackVolume, PreviewTitle, Role,
-    VideoId,
+    EntryNote, PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackNote,
+    PlaybackOutcome, PlaybackPosition, PlaybackRequester, PlaybackState, PreviewTitle, Role,
+    ServerMessage, VideoId,
 };
+
+use std::collections::BTreeSet;
 
 use super::*;
 use crate::playback::handle::{Order, Played};
@@ -224,28 +226,21 @@ fn the_players_are_those_of_the_channel() {
     assert_eq!(state(&playbacks, 1, 4), Some(PlaybackState::Waiting));
 }
 
-/// F524, F526, F543: `clear`, `stop`, the volume and the reading of a queue.
+/// F524, F543: `clear`, `stop` and the reading of a queue.
 #[test]
 fn the_requests_on_a_channel_check_who_asks() {
     let mut playbacks = alice_launched();
-    let volume = PlaybackVolume::new(30).unwrap();
-    let channel_1 = channel(1);
-    let set = || Order::SetVolume {
-        channel: channel_1,
-        volume,
-    };
-    let clear = || Order::Clear { channel: channel_1 };
-    let stop = || Order::Stop { channel: channel_1 };
-    let fetch = || Order::Fetch { channel: channel_1 };
+    let (channel, media) = (channel(1), PlaybackMedia::Video);
+    let clear = || Order::Clear { channel, media };
+    let stop = || Order::Stop { channel, media };
+    let fetch = || Order::Fetch { channel };
     playbacks.add(new_entry(BOB, 1), s(0)).unwrap();
     playbacks.add(new_entry(ALICE, 1), s(0)).unwrap();
-    for order in [set(), clear(), stop(), fetch()] {
+    for order in [clear(), stop(), fetch()] {
         assert_eq!(playbacks.run(member(CAROL), order, s(1)), FORBIDDEN);
     }
-    assert_eq!(playbacks.run(member(BOB), set(), s(1)), FORBIDDEN);
     assert_eq!(playbacks.run(member(BOB), stop(), s(1)), FORBIDDEN);
     assert_eq!(playbacks.run(member(BOB), fetch(), s(1)), Ok(()));
-    assert_eq!(playbacks.run(member(ALICE), set(), s(1)), Ok(()));
     assert_eq!(playbacks.run(member(ALICE), clear(), s(1)), Ok(()));
     assert_eq!(entries(&playbacks), [(1, 1), (1, 2)], "only their own");
     assert_eq!(playbacks.run(admin(CAROL), clear(), s(1)), Ok(()));
@@ -253,7 +248,7 @@ fn the_requests_on_a_channel_check_who_asks() {
     assert_eq!(playbacks.run(admin(CAROL), stop(), s(1)), Ok(()));
     assert_eq!(entries(&playbacks), []);
     let _ = playbacks.take_untold();
-    for order in [set(), clear(), stop()] {
+    for order in [clear(), stop()] {
         assert_eq!(playbacks.run(admin(CAROL), order, s(2)), Ok(()));
     }
     assert!(silent(&mut playbacks), "nothing plays, nothing changes");
@@ -275,8 +270,9 @@ fn each_channel_has_its_queue_and_its_end() {
     playbacks.expire(s(40));
     assert_eq!(entries(&playbacks), [(1, 1)]);
     let untold = playbacks.take_untold();
-    assert!(untold.current.contains(&channel(2)) && untold.queues.contains(&channel(2)));
-    assert!(!untold.current.contains(&channel(1)));
+    let video_of_2 = (channel(2), PlaybackMedia::Video);
+    assert_eq!(untold.current, [video_of_2].into());
+    assert_eq!(untold.queues, [video_of_2].into());
     assert_eq!(playbacks.deadline(), None);
 }
 
@@ -312,11 +308,17 @@ fn an_older_state_is_followed_by_what_plays_now() {
     playbacks.tell_all(user(BOB), vec![channel(1), channel(2)]);
     let untold = playbacks.take_untold();
     assert_eq!(untold.all, [(user(BOB), [channel(1), channel(2)].into())]);
-    let PlaybackEvent::PlaybackChanged { current, .. } = playbacks.current_event(channel(2), s(1))
-    else {
-        unreachable!()
-    };
-    assert_eq!(current, None);
+    let told = |place| kinds::plays(&playbacks.current_of(channel(place), s(1)));
+    let (music, video) = (PlaybackMedia::Music, PlaybackMedia::Video);
+    assert_eq!(told(1), [(video, Some(1)), (music, None)]);
+    assert_eq!(told(2), [(music, None), (video, None)]);
+}
+
+fn outcome_of(note: &PlaybackNote) -> PlaybackOutcome {
+    match note {
+        PlaybackNote::Entry(EntryNote { outcome, .. }) => *outcome,
+        PlaybackNote::Playlist(_) => panic!("note of an entry expected"),
+    }
 }
 
 fn blocked(entry: u64) -> Order {
@@ -340,7 +342,7 @@ fn who_passes_a_refused_video() {
         assert_eq!(entries(&playbacks), [], "{asker:?}");
         let untold = playbacks.take_untold();
         assert_eq!(untold.notes.len(), 1);
-        assert_eq!(untold.notes[0].1.outcome, PlaybackOutcome::Blocked);
+        assert_eq!(outcome_of(&untold.notes[0].1), PlaybackOutcome::Blocked);
         // Too late for the other one: nothing to refuse, no second note.
         assert_eq!(playbacks.run(member(BOB), blocked(1), s(3)), Ok(()));
         assert!(silent(&mut playbacks));
@@ -360,6 +362,8 @@ fn a_departure_leaves_the_word_to_the_others() {
     assert_eq!(entries(&playbacks), [(1, 1)]);
     playbacks.left(user(ALICE), s(3));
     assert_eq!(entries(&playbacks), []);
-    let outcome = playbacks.take_untold().notes[0].1.outcome;
+    let outcome = outcome_of(&playbacks.take_untold().notes[0].1);
     assert_eq!(outcome, PlaybackOutcome::Blocked);
 }
+
+mod kinds;

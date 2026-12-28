@@ -26,9 +26,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, CurrentPlayback, Nickname, PlaybackClock, PlaybackEntry, PlaybackEntryId,
-    PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackQueue, PlaybackRequest,
-    PlaybackRequester, PlaybackSpeed, PlaybackState, PlaybackVolume, PreviewTitle, Role,
+    ChannelPlayback, ClientMessage, CurrentPlayback, Nickname, PlaybackClock, PlaybackEntry,
+    PlaybackEntryId, PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackQueue,
+    PlaybackRequest, PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, Role,
     ServerMessage, VideoId, VoiceJoinReason,
 };
 
@@ -69,11 +69,17 @@ fn entry_id(id: u64) -> PlaybackEntryId {
     PlaybackEntryId::new(id).unwrap()
 }
 
+/// An item, music or video.
+#[derive(Debug, Clone)]
+struct Item {
+    media: PlaybackMedia,
+    entry: PlaybackEntry,
+}
+
 /// Item `id`, asked for by `requester`.
-fn item(id: u64, media: PlaybackMedia, requester: u64) -> PlaybackEntry {
-    PlaybackEntry {
+fn item(id: u64, media: PlaybackMedia, requester: u64) -> Item {
+    let entry = PlaybackEntry {
         entry_id: entry_id(id),
-        media,
         video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
         title: PreviewTitle::new("Un titre").unwrap(),
         requester: PlaybackRequester {
@@ -81,18 +87,67 @@ fn item(id: u64, media: PlaybackMedia, requester: u64) -> PlaybackEntry {
             nickname: Nickname::new("bob").unwrap(),
         },
         duration_ms: None,
+    };
+    Item { media, entry }
+}
+
+/// `item` plays in the room.
+fn current(item: Item, state: PlaybackState, seconds: u64) -> ChannelPlayback {
+    current_in(SALON, item, state, seconds)
+}
+
+fn current_in(room: u64, item: Item, state: PlaybackState, seconds: u64) -> ChannelPlayback {
+    ChannelPlayback {
+        channel_id: channel(room),
+        media: item.media,
+        current: CurrentPlayback {
+            entry: item.entry,
+            clock: PlaybackClock {
+                state,
+                position_ms: PlaybackPosition::new(seconds * 1000).unwrap(),
+                speed: PlaybackSpeed::Normal,
+            },
+            note: None,
+            hold: None,
+        },
     }
 }
 
-fn current(entry: PlaybackEntry, state: PlaybackState, seconds: u64) -> CurrentPlayback {
-    CurrentPlayback {
-        entry,
-        clock: PlaybackClock {
-            state,
-            position_ms: PlaybackPosition::new(seconds * 1000).unwrap(),
-            speed: PlaybackSpeed::Normal,
-        },
+fn started(playback: ChannelPlayback) -> PlaybackEvent {
+    PlaybackEvent::PlaybackChanged {
+        channel_id: playback.channel_id,
+        media: playback.media,
+        current: Some(playback.current),
     }
+}
+
+/// No more `media` plays in `room`.
+fn ended(room: u64, media: PlaybackMedia) -> PlaybackEvent {
+    PlaybackEvent::PlaybackChanged {
+        channel_id: channel(room),
+        media,
+        current: None,
+    }
+}
+
+/// The queues of `room` hold these items, each in that of its kind.
+fn queues(room: u64, items: &[Item]) -> Vec<PlaybackEvent> {
+    let mut events = Vec::new();
+    for media in PlaybackMedia::ALL {
+        let of_kind = items.iter().filter(|item| item.media == media);
+        let entries = of_kind.map(|item| item.entry.clone()).collect();
+        let changes = PlaybackQueue::new(entries).unwrap().told_whole();
+        events.extend(
+            changes
+                .into_iter()
+                .map(|change| PlaybackEvent::PlaybackQueueChanged {
+                    channel_id: channel(room),
+                    media,
+                    change,
+                }),
+        );
+    }
+    events
 }
 
 impl Rig {
@@ -140,19 +195,20 @@ impl Rig {
         self.changed(Some(current(video, PlaybackState::Playing, 60)));
     }
 
-    fn changed(&mut self, current: Option<CurrentPlayback>) {
-        self.told(PlaybackEvent::PlaybackChanged {
-            channel_id: channel(SALON),
-            current,
-        });
-    }
-
-    fn volume(&mut self, percent: u64) {
-        self.told(PlaybackEvent::PlaybackQueueChanged {
-            channel_id: channel(SALON),
-            volume: PlaybackVolume::new(percent).unwrap(),
-            entries: PlaybackQueue::new(Vec::new()).unwrap(),
-        });
+    /// What plays now in the room, told as the server does: what starts, then
+    /// the end of the other kind.
+    fn changed(&mut self, current: Option<ChannelPlayback>) {
+        let state = self.harness.states.servers.get(&A).unwrap();
+        let before = state.playing(channel(SALON)).map(|playing| playing.media);
+        let now = current.as_ref().map(|playback| playback.media);
+        if let Some(playback) = current {
+            self.told(started(playback));
+        }
+        if let Some(media) = before
+            && before != now
+        {
+            self.told(ended(SALON, media));
+        }
     }
 
     fn told(&mut self, event: PlaybackEvent) {

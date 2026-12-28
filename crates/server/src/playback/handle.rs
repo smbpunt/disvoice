@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use disvoice_protocol::{
     ChannelId, ChannelPlayback, ErrorCode, Nickname, PlaybackAction, PlaybackCount,
     PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition,
-    PlaybackRequester, PlaybackVolume, PreviewTitle, QueuePlace, Role, UserId, VideoId,
+    PlaybackRequester, PreviewTitle, QueuePlace, Role, UserId, VideoId,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -30,15 +30,16 @@ pub(super) enum Order {
         entry_id: PlaybackEntryId,
         action: PlaybackAction,
     },
-    /// Sets the common volume (F526).
-    SetVolume {
+    /// Removes the entries of this kind that wait (F524).
+    Clear {
         channel: ChannelId,
-        volume: PlaybackVolume,
+        media: PlaybackMedia,
     },
-    /// Removes the entries that wait (F524).
-    Clear { channel: ChannelId },
-    /// Stops everything (F524).
-    Stop { channel: ChannelId },
+    /// Stops everything of this kind (F524).
+    Stop {
+        channel: ChannelId,
+        media: PlaybackMedia,
+    },
     /// The player of the session shows this entry (F534).
     Watch { entry_id: PlaybackEntryId },
     /// It no longer does.
@@ -84,7 +85,6 @@ impl NewEntry {
     pub(super) fn shown(self, entry_id: PlaybackEntryId) -> PlaybackEntry {
         PlaybackEntry {
             entry_id,
-            media: self.media,
             video_id: self.video_id,
             title: self.title,
             requester: self.requester,
@@ -181,7 +181,7 @@ impl PlaybackHandle {
         let _ = self.commands.send(Command::Voice(event));
     }
 
-    /// Every channel that plays, each with its clock at this instant, for
+    /// Everything that plays in every channel, each with its clock at this instant, for
     /// `welcome` and `view_refreshed`.
     pub(crate) async fn playing(&self) -> Result<Vec<ChannelPlayback>, PlaybackClosed> {
         self.ask(|reply| Command::Playing { reply }).await

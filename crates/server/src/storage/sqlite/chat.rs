@@ -63,10 +63,18 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
          'picture_size', (SELECT b.size FROM blobs b WHERE b.hash = lp.picture_hash),
          'picture_width', lp.picture_width, 'picture_height', lp.picture_height)
          FROM link_previews lp WHERE lp.message_id = m.id AND lp.state = 'shown'),
-     (SELECT json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
-         'outcome', n.outcome) FROM playback_notes n WHERE n.message_id = m.id),
-     (SELECT json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
-         'outcome', n.outcome) FROM playback_notes n WHERE n.message_id = q.id)
+     (SELECT CASE WHEN n.playlist_id IS NULL
+         THEN json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
+                          'outcome', n.outcome)
+         ELSE json_object('media', n.media, 'playlist_id', n.playlist_id, 'title', n.title,
+                          'added', n.added) END
+         FROM playback_notes n WHERE n.message_id = m.id),
+     (SELECT CASE WHEN n.playlist_id IS NULL
+         THEN json_object('media', n.media, 'video_id', n.video_id, 'title', n.title,
+                          'outcome', n.outcome)
+         ELSE json_object('media', n.media, 'playlist_id', n.playlist_id, 'title', n.title,
+                          'added', n.added) END
+         FROM playback_notes n WHERE n.message_id = q.id)
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";

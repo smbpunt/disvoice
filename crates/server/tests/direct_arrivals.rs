@@ -13,7 +13,7 @@ mod storage_common;
 use common::{Client, config_with_admin};
 use direct_common::{add, chat_events, group_with, listed, received};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, Emoji, HistoryAnchor, MessageBody, MessageId,
+    ChannelId, ChatMessage, ClientMessage, Emoji, History, HistoryAnchor, MessageBody, MessageId,
     OutgoingContent, Reply, SearchQuery, SearchScope, ServerMessage, UploadIds,
 };
 use files_common::Session;
@@ -38,9 +38,9 @@ async fn latest(session: &mut Session, channel_id: ChannelId) -> Vec<ChatMessage
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     session.ask(request).await.0.unwrap();
     let page = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = page else {
+    let ServerMessage::History(History { messages, .. }) = page else {
         unreachable!()
     };
     messages

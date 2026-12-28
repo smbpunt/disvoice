@@ -25,7 +25,7 @@ use super::super::command::{Command, Purpose};
 use super::super::intent::LinkPreviewIntent;
 use super::super::interface_prefs::LinkPreviews;
 use super::super::modal::{Modal, PendingLink};
-use super::super::playback::watch_address;
+use super::super::playback::note_address;
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::bodies::{Kept, Place, spoilers};
@@ -135,7 +135,7 @@ impl AppModel {
         let loaded = states.state(server)?.loaded_message(channel, message)?;
         match &loaded.content {
             MessageContent::Playback(note) => {
-                let address = PreviewAddress::new(watch_address(&note.video_id)).ok()?;
+                let address = PreviewAddress::new(note_address(note)).ok()?;
                 Some((server, address))
             }
             MessageContent::Text(_) => None,

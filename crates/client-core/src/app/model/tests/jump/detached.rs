@@ -1,7 +1,9 @@
 //! Detached thread (F214, F35, F32): received messages, reading at the bottom of the thread,
 //! pages in both directions, send, channel left, edits.
 
-use disvoice_protocol::{ClientMessage, HistoryAnchor, MessageBody, ServerMessage};
+use disvoice_protocol::{
+    ClientMessage, History, HistoryAnchor, MessageBody, PinnedMessages, ServerMessage,
+};
 
 use super::super::{ANNONCES, BOB, DISCUSSION, ME, channel, history_anchor, message, message_id};
 use super::{
@@ -165,19 +167,22 @@ fn sending_while_detached_returns_to_the_latest_messages() {
     // The window only changes on the page's arrival, sent after the
     // message: it contains it.
     assert_eq!(ids(&chat(&harness)).first(), Some(&15));
-    let ServerMessage::History { mut messages, .. } = page(ANNONCES, (152, 200), MORE, DONE) else {
+    let ServerMessage::History(History { mut messages, .. }) =
+        page(ANNONCES, (152, 200), MORE, DONE)
+    else {
         unreachable!("history page");
     };
     messages.insert(0, own);
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages,
             older: MORE,
             newer: DONE,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     let view = chat(&harness);
     assert_eq!(ids(&view).len(), 50);

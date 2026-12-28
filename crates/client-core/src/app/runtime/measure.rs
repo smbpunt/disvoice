@@ -17,10 +17,10 @@ use std::sync::Arc;
 use disvoice_protocol::{
     Attachment, Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FilePolicy, FileSize,
-    FileToken, GifLibraryState, HistoryMode, HistoryState, ImageFormat, MemberCount, MentionSet,
-    MessageId, Nickname, OnlineUser, PinState, PixelSize, Position, ProfileFeatures, Retention,
-    Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Status, StorageAlert,
-    TextContent, Timestamp, UserId, VideoLimits,
+    FileToken, GifLibraryState, History, HistoryMode, HistoryState, ImageFormat, MemberCount,
+    MentionSet, MessageId, Nickname, OnlineUser, PinState, PinnedMessages, PixelSize, Position,
+    ProfileFeatures, Retention, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    Status, StorageAlert, TextContent, Timestamp, UserId, VideoLimits,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -262,13 +262,14 @@ impl Bench {
             .filter_map(|(index, file)| message(self.case, (channel, index), *file, gif))
             .collect();
         messages.reverse();
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel,
             messages,
             older: HistoryState::Complete,
             newer: HistoryState::Complete,
             reactions: Vec::new(),
-        }
+            pins: PinnedMessages::default(),
+        })
     }
 }
 

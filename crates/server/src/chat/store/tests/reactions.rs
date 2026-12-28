@@ -3,7 +3,8 @@
 //! scenarios in memory and in SQLite.
 
 use disvoice_protocol::{
-    Emoji, MAX_PAGE_BYTES, MAX_REACTORS, OwnReaction, ReactionChange, ReactionCount, ServerMessage,
+    Emoji, History, MAX_PAGE_BYTES, MAX_REACTORS, OwnReaction, PinnedMessages, ReactionChange,
+    ReactionCount, ServerMessage,
 };
 
 use super::*;
@@ -203,13 +204,14 @@ fn reactions_count_in_the_page_size<S: Setup>(mut store: S) {
     assert!(found.messages.len() < 50, "{}", found.messages.len());
     assert_eq!(found.older, HistoryState::More);
     assert_eq!(found.reactions.len(), found.messages.len() * 5);
-    let frame = ServerMessage::History {
+    let frame = ServerMessage::History(History {
         channel_id: channel,
         messages: found.messages,
         older: found.older,
         newer: found.newer,
         reactions: found.reactions,
-    };
+        pins: PinnedMessages::default(),
+    });
     let bytes = serde_json::to_vec(&frame).unwrap().len();
     assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
 }

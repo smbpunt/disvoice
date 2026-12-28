@@ -5,7 +5,7 @@
 
 use disvoice_client_core::app::{
     ChannelItem, Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, PlayingView,
-    QueueButtonView, SharedSliderView, SliderView, SpeedView,
+    QueueButtonView, SliderView, SpeedView,
 };
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
@@ -129,7 +129,7 @@ pub(crate) fn small(playing: &PlayingView, ctx: &Ctx) -> Stateful<Div> {
 }
 
 /// The banner (F528), as wide as its place: the title, the time, then the
-/// buttons and the volumes, which go to the next line when room is short.
+/// buttons and the volume, which go to the next line when room is short.
 /// `place` tells apart that of the call view, that of the queue and that of
 /// the windows of the player.
 pub(crate) fn banner<'a>(
@@ -139,15 +139,7 @@ pub(crate) fn banner<'a>(
 ) -> Div {
     let ctx = ctx.into();
     let t = ctx.theme;
-    let volume = |what, icon, volume: &SharedSliderView| {
-        let id = format!("playback-{place}-{what}");
-        self::volume(id, icon, volume, ctx)
-    };
-    let common = view.common_volume.as_ref();
-    let mine = view.my_volume.clone().map(|slider| SharedSliderView {
-        slider,
-        movable: true,
-    });
+    let mine = view.my_volume.as_ref();
     let queue = view.queue.as_ref();
     card_surface(t)
         .rounded(t.radius.lg)
@@ -171,8 +163,7 @@ pub(crate) fn banner<'a>(
                         .map(|view| controls(view, place, ctx)),
                 )
                 .children(queue.map(|button| queue_button(button, place, ctx)))
-                .children(common.map(|view| volume("common", icons::VOLUME, view)))
-                .children(mine.map(|view| volume("mine", icons::HEADPHONES, &view))),
+                .children(mine.map(|slider| volume(slider, place, ctx))),
         )
 }
 
@@ -232,36 +223,30 @@ fn progress(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Div {
         .child(caption(view.time.clone(), t).flex_none())
 }
 
-/// A volume: its icon, its bar if it can be set, its value.
-fn volume(id: String, icon: &'static str, view: &SharedSliderView, ctx: Pen) -> Stateful<Div> {
+/// My volume: its icon, its bar, its value.
+fn volume(view: &SliderView, place: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
-    let SliderView { label, value, .. } = &view.slider;
-    let track = view
-        .movable
-        .then(|| slider::reachable(&view.slider, &id, ctx.intents, t).flex_1());
-    let volume = div()
+    let id = format!("playback-{place}-mine");
+    let SliderView { label, value, .. } = view;
+    let track = slider::reachable(view, &id, ctx.intents, t).flex_1();
+    div()
         .id(SharedString::from(id))
         .flex()
         .items_center()
         .gap(t.space.xs)
         .child(
             svg()
-                .path(icon)
+                .path(icons::HEADPHONES)
                 .size(t.size.icon_sm)
                 .flex_none()
                 .text_color(t.color.secondary),
         )
-        .children(track)
+        .child(track)
         .child(caption(value.clone(), t).flex_none().w(t.banner.value))
-        .tooltip(Tooltip::text(format!("{label} \u{b7} {value}")));
-    if view.movable {
-        volume
-            .flex_1()
-            .flex_basis(t.banner.volume)
-            .max_w(t.size.call_volume)
-    } else {
-        volume.flex_none()
-    }
+        .tooltip(Tooltip::text(format!("{label} \u{b7} {value}")))
+        .flex_1()
+        .flex_basis(t.banner.volume)
+        .max_w(t.size.call_volume)
 }
 
 /// Pause or play again, next, and the speeds of a video.

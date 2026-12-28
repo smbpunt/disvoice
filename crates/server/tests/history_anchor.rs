@@ -10,7 +10,7 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::{Connection, HistoryPage};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, ErrorCode, HistoryAnchor, HistoryState,
+    ChannelId, ChatMessage, ClientMessage, ErrorCode, History, HistoryAnchor, HistoryState,
     MAX_MESSAGE_CHARS, MAX_PAGE_BYTES, MessageId, PinState, ServerMessage,
 };
 use policy_common::{ask, channel_named, post};
@@ -50,18 +50,18 @@ async fn raw_page(
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     connection.send(request).await.unwrap();
     let page = wait_for(connection, |message| {
-        matches!(message, ServerMessage::History { .. })
+        matches!(message, ServerMessage::History(_))
     })
     .await;
     let bytes = serde_json::to_string(&page).unwrap().len();
     assert!(bytes <= MAX_PAGE_BYTES, "{bytes} bytes");
-    let ServerMessage::History {
+    let ServerMessage::History(History {
         messages,
         older,
         newer,
         reactions,
         ..
-    } = page
+    }) = page
     else {
         unreachable!()
     };

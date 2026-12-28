@@ -313,16 +313,16 @@ fn theme_events_are_ignored() {
 #[test]
 fn notes_and_playbacks_are_ignored() {
     use disvoice_protocol::{
-        MessageContent, PlaybackEvent, PlaybackMedia, PlaybackNote, PlaybackOutcome, PreviewTitle,
-        VideoId,
+        EntryNote, MessageContent, PlaybackEvent, PlaybackMedia, PlaybackNote, PlaybackOutcome,
+        PreviewTitle, VideoId,
     };
     let note = ChatMessage {
-        content: MessageContent::Playback(PlaybackNote {
+        content: MessageContent::Playback(PlaybackNote::Entry(EntryNote {
             media: PlaybackMedia::Video,
             video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
             title: PreviewTitle::new("confirme").unwrap(),
-            outcome: PlaybackOutcome::Played,
-        }),
+            outcome: PlaybackOutcome::Launched,
+        })),
         ..message(OURS, 2)
     };
     for event in [
@@ -334,6 +334,7 @@ fn notes_and_playbacks_are_ignored() {
         },
         ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
             channel_id: channel(OURS),
+            media: PlaybackMedia::Video,
             current: None,
         }),
     ] {

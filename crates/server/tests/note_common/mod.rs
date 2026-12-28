@@ -8,10 +8,10 @@
 use std::path::Path;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageBody, MessageContent, MessageId,
-    OutgoingContent, PlaybackAction, PlaybackEntry, PlaybackEntryId, PlaybackEvent, PlaybackMedia,
-    PlaybackNote, PlaybackOutcome, PlaybackTarget, PreviewTitle, SearchQuery, SearchScope,
-    ServerMessage, UnreadCount, VideoId,
+    ChannelId, ChatMessage, ClientMessage, EntryNote, ErrorCode, MessageBody, MessageContent,
+    MessageId, OutgoingContent, PlaybackAction, PlaybackEntry, PlaybackEntryId, PlaybackEvent,
+    PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaybackQueueChange, PlaybackTarget,
+    PreviewTitle, SearchQuery, SearchScope, ServerMessage, UnreadCount, VideoId,
 };
 
 use crate::common::Client;
@@ -31,12 +31,12 @@ pub fn video_id() -> VideoId {
 
 /// A video that played.
 pub fn note(title: &str) -> PlaybackNote {
-    PlaybackNote {
+    PlaybackNote::Entry(EntryNote {
         media: PlaybackMedia::Video,
         video_id: video_id(),
         title: PreviewTitle::new(title).unwrap(),
-        outcome: PlaybackOutcome::Played,
-    }
+        outcome: PlaybackOutcome::Launched,
+    })
 }
 
 /// A server, its admin "root" and two members: alice, in the voice channel,
@@ -117,7 +117,12 @@ fn entries(event: &PlaybackEvent) -> Vec<&PlaybackEntry> {
         PlaybackEvent::PlaybackChanged { current, .. } => {
             current.iter().map(|current| &current.entry).collect()
         }
-        PlaybackEvent::PlaybackQueueChanged { entries, .. } => entries.as_slice().iter().collect(),
+        PlaybackEvent::PlaybackQueueChanged { change, .. } => match change {
+            PlaybackQueueChange::Replaced { entries } | PlaybackQueueChange::Added { entries } => {
+                entries.as_slice().iter().collect()
+            }
+            PlaybackQueueChange::Removed { .. } | PlaybackQueueChange::Moved { .. } => Vec::new(),
+        },
         _ => Vec::new(),
     }
 }
@@ -132,6 +137,14 @@ pub async fn play(session: &mut Session, entry: PlaybackEntryId) {
 pub async fn skip(session: &mut Session, entry: PlaybackEntryId) {
     let skipped = control(session, entry, PlaybackAction::Skip).await;
     skipped.unwrap();
+}
+
+/// Title and outcome of the note of an entry.
+pub fn left(note: &PlaybackNote) -> (&str, PlaybackOutcome) {
+    match note {
+        PlaybackNote::Entry(entry) => (entry.title.as_str(), entry.outcome),
+        PlaybackNote::Playlist(_) => panic!("note of an entry expected: {note:?}"),
+    }
 }
 
 /// Is it the creation of a note?

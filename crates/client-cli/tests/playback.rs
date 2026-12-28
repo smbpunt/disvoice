@@ -1,5 +1,5 @@
 //! `disvoice-cli playback` against a real server whose YouTube is a fake one
-//! (F515, F522 to F526): the real one is never contacted.
+//! (F515, F522 to F525): the real one is never contacted.
 
 mod support;
 
@@ -114,7 +114,7 @@ async fn playback(dir: &Path, server: &RunningServer, command: &[&str]) -> Strin
     playback_as("clio", dir, server, command).await
 }
 
-/// F515, F522, F523, F526: a member launches videos by their link and drives
+/// F515, F522, F523: a member launches videos by their link and drives
 /// what plays with each subcommand.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_video_is_launched_and_driven_from_the_command_line() {
@@ -145,13 +145,12 @@ async fn a_video_is_launched_and_driven_from_the_command_line() {
     playback(dir, &server, &["pause"]).await;
     playback(dir, &server, &["seek", "83"]).await;
     playback(dir, &server, &["speed", "1,5"]).await;
-    playback(dir, &server, &["volume", "30"]).await;
     let output = playback(dir, &server, &["queue"]).await;
     assert!(
         output.contains("en pause à 1:23 / ?, vitesse 1.5"),
         "{output}"
     );
-    assert!(output.contains("Volume commun : 30 %"), "{output}");
+    assert!(!output.contains("Volume"), "{output}");
 
     playback(dir, &server, &["resume"]).await;
     let output = playback(dir, &server, &["queue"]).await;
@@ -255,9 +254,8 @@ async fn nothing_to_act_on_is_an_error() {
     for (command, told) in [
         (&["skip"][..], "nothing plays"),
         (&["remove", "1"], "no entry 1"),
-        (&["volume", "30"], "nothing plays"),
         (&["play", "a title"], "not the link"),
-        (&["volume", "101"], "invalid volume"),
+        (&["volume", "30"], "unexpected argument 'volume'"),
     ] {
         let output = try_as("root", admin.path(), &server, command).await;
         let stderr = String::from_utf8_lossy(&output.stderr);

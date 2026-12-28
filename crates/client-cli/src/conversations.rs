@@ -6,8 +6,8 @@
 //! dropped, as is the start or end of a priority speaker.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ChatMessage, DirectEvent, DirectPeers, LinkPreviewEvent, PriorityEvent,
-    ServerMessage, ServerSnapshot,
+    ChannelId, ChannelInfo, ChatMessage, DirectEvent, DirectPeers, History, LinkPreviewEvent,
+    PriorityEvent, ServerMessage, ServerSnapshot,
 };
 
 /// Is `channel` among the channels of `layout`?
@@ -44,11 +44,11 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
             without_preview(message);
             in_layout(layout, message.channel_id)
         }
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id,
             messages,
             ..
-        }
+        })
         | ServerMessage::Pins {
             channel_id,
             messages,

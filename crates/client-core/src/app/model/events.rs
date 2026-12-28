@@ -1,7 +1,7 @@
 //! Server events: connection state, synchronization and
 //! real-time messages (F35).
 
-use disvoice_protocol::{MessageId, Role, ServerMessage, UserId};
+use disvoice_protocol::{History, MessageId, Role, ServerMessage, UserId};
 
 use super::super::command::Command;
 use super::super::states::ServerStates;
@@ -113,7 +113,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         match message {
-            ServerMessage::History { channel_id, .. } => {
+            ServerMessage::History(History { channel_id, .. }) => {
                 self.history_arrived(server, *channel_id, states)
             }
             server_message @ ServerMessage::MessageCreated { message } => {

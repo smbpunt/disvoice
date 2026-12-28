@@ -5,8 +5,8 @@
 
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, Emoji, HistoryAnchor, MessageId, MessageReaction,
-    ReactionChange, ReactionCount, Reactor, ServerMessage, UserId,
+    ChannelId, ChatMessage, ClientMessage, Emoji, History, HistoryAnchor, MessageId,
+    MessageReaction, ReactionChange, ReactionCount, Reactor, ServerMessage, UserId,
 };
 
 use crate::support::wait_for;
@@ -76,15 +76,15 @@ pub async fn latest_page(
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     connection.send(request).await.unwrap();
     let page = wait_for(connection, |message| {
-        matches!(message, ServerMessage::History { channel_id: id, .. } if *id == channel_id)
+        matches!(message, ServerMessage::History(History { channel_id: id, .. }) if *id == channel_id)
     })
     .await;
     match page {
-        ServerMessage::History {
+        ServerMessage::History(History {
             messages,
             reactions,
             ..
-        } => (messages, reactions),
+        }) => (messages, reactions),
         other => unreachable!("{other:?}"),
     }
 }

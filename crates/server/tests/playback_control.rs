@@ -1,5 +1,5 @@
 //! Who controls what a voice channel plays, and what the hostile or late
-//! requests get, against a real server (F519, F521 to F524, F526).
+//! requests get, against a real server (F519, F521 to F524).
 
 mod common;
 mod files_common;
@@ -9,7 +9,7 @@ mod youtube_common;
 
 use disvoice_protocol::{
     ClientMessage, ErrorCode, Nickname, PlaybackAction, PlaybackEntryId, PlaybackEvent,
-    PlaybackFailure, PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState, PlaybackVolume,
+    PlaybackFailure, PlaybackMedia, PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState,
     ProfileRequest,
 };
 use play_common::{
@@ -39,7 +39,7 @@ async fn two_skips_at_once_pass_a_single_entry() {
     bench.server.shutdown().await;
 }
 
-/// F522, F523, F524, F526: an admin does everything from outside the channel;
+/// F522, F523, F524: an admin does everything from outside the channel;
 /// a member who is only in it, nothing of what is not theirs.
 #[tokio::test]
 async fn an_admin_controls_from_outside_the_channel() {
@@ -52,13 +52,9 @@ async fn an_admin_controls_from_outside_the_channel() {
         bench.launch(&mut alice, title).await.unwrap();
     }
     let position_ms = at(300);
-    let volume = PlaybackVolume::new(20).unwrap();
-    let set_volume = PlaybackRequest::SetPlaybackVolume {
-        channel_id: salon,
-        volume,
-    };
-    let clear = PlaybackRequest::ClearPlaybackQueue { channel_id: salon };
-    let stop = PlaybackRequest::StopPlayback { channel_id: salon };
+    let (channel_id, media) = (salon, PlaybackMedia::Video);
+    let clear = PlaybackRequest::ClearPlaybackQueue { channel_id, media };
+    let stop = PlaybackRequest::StopPlayback { channel_id, media };
     let speed = PlaybackSpeed::Double;
     let actions = [
         PlaybackAction::Seek { position_ms },
@@ -71,7 +67,6 @@ async fn an_admin_controls_from_outside_the_channel() {
     for action in actions {
         assert_eq!(control(&mut bob, entry, action).await, FORBIDDEN);
     }
-    assert_eq!(ask(&mut bob, set_volume.clone()).await, FORBIDDEN);
     assert_eq!(ask(&mut bob, stop.clone()).await, FORBIDDEN);
     // His own ones only: there is none.
     assert_eq!(ask(&mut bob, clear.clone()).await, Ok(()));
@@ -80,11 +75,9 @@ async fn an_admin_controls_from_outside_the_channel() {
     for action in &actions[..2] {
         control(&mut bench.root, entry, *action).await.unwrap();
     }
-    ask(&mut bench.root, set_volume).await.unwrap();
     bench.advance(10).await;
     let shown = bench.state(salon).await;
     assert_eq!(shown.at(), (PlaybackState::Playing, 320));
-    assert_eq!(shown.volume, 20);
     control(&mut bench.root, entry, actions[2]).await.unwrap();
     bench.advance(10).await;
     let shown = bench.state(salon).await;
@@ -119,8 +112,8 @@ async fn the_requester_who_comes_back_takes_over_again() {
     bench.server.shutdown().await;
 }
 
-/// F521: two channels play apart: neither the clock, the end nor the volume of
-/// one touches the other; going from one to the other changes viewers.
+/// F521: two channels play apart: neither the clock nor the end of one touches
+/// the other; going from one to the other changes viewers.
 #[tokio::test]
 async fn two_channels_play_apart() {
     let mut bench = Bench::start().await;
@@ -130,14 +123,8 @@ async fn two_channels_play_apart() {
     bench.play(&mut alice, salon, ("un", 100)).await;
     bench.advance(50).await;
     let entry = bench.play(&mut bob, jeu, ("deux", 100)).await;
-    let request = PlaybackRequest::SetPlaybackVolume {
-        channel_id: jeu,
-        volume: PlaybackVolume::new(5).unwrap(),
-    };
-    ask(&mut bob, request).await.unwrap();
     bench.advance(49).await;
     assert_eq!(bench.state(salon).await.at(), (PlaybackState::Playing, 99));
-    assert_eq!(bench.state(salon).await.volume, 100);
     assert_eq!(bench.state(jeu).await.at(), (PlaybackState::Playing, 49));
     bench.advance(1).await;
     assert_eq!(bench.state(salon).await.current, None);
@@ -182,22 +169,30 @@ async fn hostile_requests_change_nothing() {
         control(&mut eve, entry, PlaybackAction::Skip).await,
         FORBIDDEN
     );
+    let media = PlaybackMedia::Video;
     for channel_id in [salon, text, disvoice_protocol::ChannelId::new(99).unwrap()] {
         for request in [
             PlaybackRequest::FetchPlayback { channel_id },
-            PlaybackRequest::ClearPlaybackQueue { channel_id },
-            PlaybackRequest::StopPlayback { channel_id },
-            PlaybackRequest::SetPlaybackVolume {
-                channel_id,
-                volume: PlaybackVolume::new(1).unwrap(),
-            },
+            PlaybackRequest::ClearPlaybackQueue { channel_id, media },
+            PlaybackRequest::StopPlayback { channel_id, media },
         ] {
             // The same answer, whether the channel exists or not.
             assert_eq!(ask(&mut eve, request).await, FORBIDDEN);
         }
     }
-    let on_text = PlaybackRequest::StopPlayback { channel_id: text };
+    let on_text = PlaybackRequest::StopPlayback {
+        channel_id: text,
+        media,
+    };
     assert_eq!(ask(&mut bench.root, on_text).await, INVALID);
+    // Not served yet, for an admin neither.
+    let to_the_end = PlaybackRequest::MovePlaybackEntry {
+        entry_id: entry,
+        before: None,
+    };
+    for session in [&mut alice, &mut bench.root] {
+        assert_eq!(ask(session, to_the_end.clone()).await, INVALID);
+    }
     // He watches: his word on the position does not move the entry, nor does
     // his refusal pass it while alice watches it (F536).
     watch(&mut bob, entry).await.unwrap();
@@ -221,25 +216,34 @@ async fn hostile_requests_change_nothing() {
     bench.server.shutdown().await;
 }
 
-/// F519: 25 entries for a person, 50 for a channel; the others are refused
-/// and nothing else changes. The full queue reaches those inside.
+/// F519: 25 entries for a person, 200 for a channel; the others are refused
+/// and nothing else changes. The full queue reaches those inside, in as many
+/// messages as it takes.
 #[tokio::test]
 async fn the_bounds_of_the_queue_hold() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
-    let mut bob = bench.seated("bob", salon).await;
-    let mut carol = bench.seated("carol", salon).await;
     for place in 0..25 {
         assert_eq!(bench.launch(&mut alice, "à alice").await, Ok(place));
     }
     let refused = Err(Refused::Failed(PlaybackFailure::QueueFull));
     assert_eq!(bench.launch(&mut alice, "à alice").await, refused);
-    for place in 25..50 {
-        assert_eq!(bench.launch(&mut bob, "à bob").await, Ok(place));
+    for person in 1..8_u8 {
+        let mut other = bench.seated(&format!("membre{person}"), salon).await;
+        for place in 0..25 {
+            let launched = bench.launch(&mut other, "à un autre").await;
+            assert_eq!(launched, Ok(u64::from(person) * 25 + place));
+        }
+        // The admin reads what it is told: it stays connected.
+        assert_eq!(
+            bench.state(salon).await.titles().len(),
+            usize::from(person) * 25 + 25
+        );
     }
-    assert_eq!(bench.launch(&mut carol, "à carol").await, refused);
-    assert_eq!(bench.state(salon).await.titles().len(), 50);
+    let mut last = bench.seated("carol", salon).await;
+    assert_eq!(bench.launch(&mut last, "à carol").await, refused);
+    assert_eq!(bench.state(salon).await.titles().len(), 200);
     bench.server.shutdown().await;
 }
 

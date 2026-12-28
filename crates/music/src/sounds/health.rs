@@ -50,7 +50,7 @@ fn combine(extractor: CompanionHealth, full: bool) -> CompanionHealth {
             CompanionFault::UpdateFailed => full(yt_dlp.clone()),
             CompanionFault::ExtractorMissing
             | CompanionFault::ExtractorBroken
-            | CompanionFault::YoutubeRefuses
+            | CompanionFault::YoutubeRefuses { .. }
             | CompanionFault::DiskFull => None,
         },
     };
@@ -59,6 +59,7 @@ fn combine(extractor: CompanionHealth, full: bool) -> CompanionHealth {
 
 #[cfg(test)]
 mod tests {
+    use disvoice_protocol::RetryDelay;
     use disvoice_protocol::companion::CompanionVersion;
 
     use super::*;
@@ -78,7 +79,9 @@ mod tests {
         let failed = degraded(CompanionFault::UpdateFailed);
         assert_eq!(combine(failed.clone(), false), failed);
         assert_eq!(combine(failed, true), degraded(CompanionFault::DiskFull));
-        let refused = degraded(CompanionFault::YoutubeRefuses);
+        let refused = degraded(CompanionFault::YoutubeRefuses {
+            retry_in_ms: RetryDelay::new(1).unwrap(),
+        });
         assert_eq!(combine(refused.clone(), true), refused);
     }
 }

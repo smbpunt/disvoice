@@ -11,7 +11,7 @@ mod raw_common;
 use common::{Client, config_with_admin, start_server};
 use direct_common::{chat_events, direct_with, hide, list, list_after, open_direct, places};
 use disvoice_protocol::{
-    ClientMessage, ConversationCursor, ConversationKind, DirectEvent, Emoji, ErrorCode,
+    ClientMessage, ConversationCursor, ConversationKind, DirectEvent, Emoji, ErrorCode, History,
     HistoryState, MessageBody, ServerMessage, UserId,
 };
 use files_common::Session;
@@ -119,9 +119,9 @@ async fn an_offline_member_finds_messages_and_unread_at_login() {
     };
     bob.ask(request).await.0.unwrap();
     let page = bob
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = page else {
+    let ServerMessage::History(History { messages, .. }) = page else {
         unreachable!()
     };
     let texts: Vec<&str> = messages

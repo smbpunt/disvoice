@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use common::fake_site::Route;
 use direct_common::direct_with;
-use disvoice_protocol::{ClientMessage, FeatureState, HistoryAnchor, ServerMessage};
+use disvoice_protocol::{ClientMessage, FeatureState, History, HistoryAnchor, ServerMessage};
 use files_common::{Session, get};
 use preview_common::{
     Previews, eventually, no_preview, page_with_image, picture_ids, png, preview_of,
@@ -135,8 +135,8 @@ async fn a_preview_obtained_after_disabling_is_not_written() {
         anchor: HistoryAnchor::Latest,
     };
     alice.ask(request).await.0.unwrap();
-    let ServerMessage::History { messages, .. } = alice
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+    let ServerMessage::History(History { messages, .. }) = alice
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await
     else {
         unreachable!()

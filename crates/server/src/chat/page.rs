@@ -4,7 +4,9 @@
 
 use std::ops::Range;
 
-use disvoice_protocol::{ChannelId, ChatMessage, HistoryState, MessageReaction, ServerMessage};
+use disvoice_protocol::{
+    ChannelId, ChatMessage, History, HistoryState, MessageReaction, PinnedMessages, ServerMessage,
+};
 
 /// Message to keep first when the page does not fit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,13 +48,14 @@ pub(crate) fn message_with_reactions_bytes(
 /// Bytes of a `history` frame without message or reaction: what remains
 /// of `MAX_PAGE_BYTES` for the messages.
 pub(crate) fn history_envelope_bytes(channel_id: ChannelId) -> usize {
-    let empty = ServerMessage::History {
+    let empty = ServerMessage::History(History {
         channel_id,
         messages: Vec::new(),
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    };
+        pins: PinnedMessages::default(),
+    });
     serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
 }
 

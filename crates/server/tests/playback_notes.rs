@@ -18,8 +18,8 @@ use std::time::Duration;
 
 use direct_common::mark_read;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, MessageContent, PlaybackDuration, PlaybackNote, PlaybackOutcome,
-    PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
+    ClientMessage, EntryNote, ErrorCode, MessageContent, PlaybackDuration, PlaybackNote,
+    PlaybackOutcome, PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
 };
 use note_common::{Bench, delete, is_note, next_note, note, reply, search, skip, unread, video_id};
 use play_common::{at, report, watch};
@@ -39,14 +39,17 @@ async fn a_note_holds_data_only() {
         position_ms: at(0),
     };
     for (said, outcome) in [
-        (played, PlaybackOutcome::Played),
+        (played, PlaybackOutcome::Launched),
         (PlaybackReport::Blocked, PlaybackOutcome::Blocked),
         (PlaybackReport::Live, PlaybackOutcome::Live),
     ] {
-        let left = PlaybackNote {
-            outcome,
-            ..note("Un titre")
+        let PlaybackNote::Entry(launched) = note("Un titre") else {
+            unreachable!()
         };
+        let left = PlaybackNote::Entry(EntryNote {
+            outcome,
+            ..launched
+        });
         let entry = bench.launch(general, "Un titre").await;
         watch(&mut bench.alice, entry).await.unwrap();
         report(&mut bench.alice, entry, said).await.unwrap();

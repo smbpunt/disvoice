@@ -24,12 +24,13 @@ const SERVER: &str = "INSERT INTO settings (id, name, created_at, max_users)
      INSERT INTO messages (id, channel_id, author_id, body, created_at)
      VALUES (1, 1, 1, 'un', 10), (2, 2, 1, '', 20);";
 
-fn latest() -> Connection {
+/// The schema of this version, before the notes of the next one.
+fn version_26() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
     connection
         .pragma_update(None, "foreign_keys", true)
         .unwrap();
-    super::migrate(&mut connection).unwrap();
+    migrate_to(&mut connection, 26).unwrap();
     connection.execute_batch(SERVER).unwrap();
     connection
 }
@@ -60,7 +61,7 @@ fn an_existing_database_reads_with_the_default_values() {
 
 #[test]
 fn only_the_values_of_the_requirements_are_stored() {
-    let connection = latest();
+    let connection = version_26();
     let set = |table: &str, column: &str, value: &str| {
         let update = format!("UPDATE {table} SET {column} = {value}");
         connection.execute(&update, []).is_ok()
@@ -103,7 +104,7 @@ fn takes_note(connection: &Connection, [media, video, title, outcome]: [&str; 4]
 
 #[test]
 fn a_note_holds_the_values_of_the_protocol_only() {
-    let connection = latest();
+    let connection = version_26();
     let longest = "é".repeat(MAX_PREVIEW_TITLE_CHARS);
     let too_long = "é".repeat(MAX_PREVIEW_TITLE_CHARS + 1);
     let id = "dQw4w9Wg-_Q";
@@ -133,7 +134,7 @@ fn a_note_holds_the_values_of_the_protocol_only() {
 /// message, and a message has one note at most.
 #[test]
 fn a_note_leaves_with_its_message() {
-    let connection = latest();
+    let connection = version_26();
     let note = |message: u32| {
         let insert = format!(
             "INSERT INTO playback_notes (message_id, media, video_id, title, outcome)

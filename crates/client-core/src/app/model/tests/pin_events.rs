@@ -5,7 +5,9 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChatMessage, HistoryMode, MessageBody, Role, ServerMessage, Timestamp};
+use disvoice_protocol::{
+    ChatMessage, History, HistoryMode, MessageBody, PinnedMessages, Role, ServerMessage, Timestamp,
+};
 
 use super::pins::{
     DONE, MORE, SERVER, chat, items, listed, opened, page, pinned, pins, pins_request, shown,
@@ -185,7 +187,7 @@ fn a_detached_thread_gets_no_notice() {
     harness.intent(Intent::JumpToMessage(channel(ANNONCES), message_id(40)));
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages: (30..=50)
                 .rev()
@@ -194,7 +196,8 @@ fn a_detached_thread_gets_no_notice() {
             older: MORE,
             newer: MORE,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     harness.message(SERVER, pin(40, ANNONCES));
     harness.message(SERVER, pin(190, ANNONCES));

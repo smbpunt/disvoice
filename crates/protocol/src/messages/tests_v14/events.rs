@@ -8,7 +8,7 @@ use crate::types::tests_v14::{
 
 /// The message gives this hand-written frame, which reads back as the
 /// message; each of its fields is required.
-fn assert_event(event: PlaybackEvent, expected: Value) {
+pub(in crate::messages) fn assert_event(event: PlaybackEvent, expected: Value) {
     assert_json(ServerMessage::Playback(event), expected.clone());
     for field in expected.as_object().unwrap().keys() {
         assert!(read_server(without(&expected, field)).is_err(), "{field}");
@@ -21,19 +21,23 @@ fn what_a_channel_plays() {
         assert_event(
             PlaybackEvent::PlaybackChanged {
                 channel_id: channel(2),
+                media: PlaybackMedia::Video,
                 current,
             },
-            json!({"type": "playback_changed", "channel_id": 2, "current": written}),
+            json!({"type": "playback_changed", "channel_id": 2, "media": "video",
+                   "current": written}),
         );
     }
     assert_event(
         PlaybackEvent::PlaybackQueueChanged {
             channel_id: channel(2),
-            volume: PlaybackVolume::new(40).unwrap(),
-            entries: PlaybackQueue::new(vec![entry(8), entry(9)]).unwrap(),
+            media: PlaybackMedia::Video,
+            change: PlaybackQueueChange::Replaced {
+                entries: PlaybackPage::new(vec![entry(8), entry(9)]).unwrap(),
+            },
         },
-        json!({"type": "playback_queue_changed", "channel_id": 2, "volume": 40,
-               "entries": [entry_json(8), entry_json(9)]}),
+        json!({"type": "playback_queue_changed", "channel_id": 2, "media": "video",
+               "change": {"kind": "replaced", "entries": [entry_json(8), entry_json(9)]}}),
     );
     assert_event(
         PlaybackEvent::PlaybackStopped {
@@ -64,7 +68,7 @@ fn answers_to_the_requester() {
             request_id,
             reason: PlaybackFailure::MusicNotInstalled,
         },
-        json!({"type": "playback_failed", "request_id": 4, "reason": "music_not_installed"}),
+        json!({"type": "playback_failed", "request_id": 4, "reason": {"kind": "music_not_installed"}}),
     );
     let result = PlaybackResult {
         video_id: video(VIDEO),
@@ -97,7 +101,7 @@ fn the_state_of_the_music() {
     let ready = json!({"state": "ready", "version": "0.14.0", "yt_dlp": "2026.12.20"});
     let degraded = |yt_dlp: Value| {
         json!({"state": "degraded", "version": "0.14.0", "yt_dlp": yt_dlp,
-               "reason": "extractor_broken"})
+               "reason": {"kind": "extractor_broken"}})
     };
     for (companion, written) in [
         (

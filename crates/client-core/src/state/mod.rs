@@ -62,9 +62,9 @@ use std::time::Instant;
 
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
-    GifLibraryState, LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation,
-    ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
-    ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
+    GifLibraryState, History, LinkPreviewSettings, MemberCount, Nickname, OnlineUser,
+    PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
+    ServerName, ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -232,13 +232,13 @@ impl ServerState {
                 self.count_peer(*channel_id, Counted::Deleted);
             }
             // Taken only if it is the expected page (F214).
-            ServerMessage::History {
+            ServerMessage::History(History {
                 channel_id,
                 messages,
                 older,
                 newer,
                 ..
-            } => self.history_page(*channel_id, messages, (*older, *newer)),
+            }) => self.history_page(*channel_id, messages, (*older, *newer)),
             // Connection and responses: handled by `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }

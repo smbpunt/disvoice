@@ -5,12 +5,12 @@ use crate::messages::tests::server_messages::all_server_messages;
 use crate::types::tests_v14::{VIDEO, accepts, current, current_json, title, video};
 
 fn note() -> PlaybackNote {
-    PlaybackNote {
+    PlaybackNote::Entry(EntryNote {
         media: PlaybackMedia::Video,
         video_id: video(VIDEO),
         title: title("Un titre"),
-        outcome: PlaybackOutcome::Played,
-    }
+        outcome: PlaybackOutcome::Launched,
+    })
 }
 
 /// F539: a note is a message like any other, with an author, a date and
@@ -41,9 +41,9 @@ fn a_note_travels_as_a_message() {
     assert_eq!(written["media"], "video");
     assert_eq!(written["video_id"], VIDEO);
     assert_eq!(written["title"], "Un titre");
-    assert_eq!(written["outcome"], "played");
+    assert_eq!(written["outcome"], "launched");
     assert_eq!(written["reply"]["kind"], "playback");
-    assert_eq!(written["reply"]["outcome"], "played");
+    assert_eq!(written["reply"]["outcome"], "launched");
     for of_a_text in ["body", "attachments", "mention_spans"] {
         assert!(written.get(of_a_text).is_none(), "{of_a_text}");
     }
@@ -120,13 +120,14 @@ fn the_snapshot_says_what_plays() {
     };
     server.playbacks = vec![ChannelPlayback {
         channel_id: channel(2),
+        media: PlaybackMedia::Video,
         current: current(),
     }];
     let frame = serde_json::to_value(ServerMessage::ViewRefreshed {
         server: server.clone(),
     })
     .unwrap();
-    let written = json!([{"channel_id": 2, "current": current_json()}]);
+    let written = json!([{"channel_id": 2, "media": "video", "current": current_json()}]);
     assert_eq!(frame["server"]["playbacks"], written);
     let read = read_server(frame.clone()).unwrap();
     assert_eq!(read, ServerMessage::ViewRefreshed { server });

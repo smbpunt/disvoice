@@ -82,7 +82,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::MessageCreated { .. }
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }
-        | ServerMessage::History { .. }
+        | ServerMessage::History(_)
         // Protocol 5 broadcasts, like `message_edited`.
         | ServerMessage::ReactionChanged { .. }
         | ServerMessage::ReactionCleared { .. }

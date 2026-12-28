@@ -212,7 +212,7 @@ fn playback_request_touches_config(request: &PlaybackRequest) -> bool {
         PlaybackRequest::StartPlayback { .. }
         | PlaybackRequest::SearchPlayback { .. }
         | PlaybackRequest::ControlPlayback { .. }
-        | PlaybackRequest::SetPlaybackVolume { .. }
+        | PlaybackRequest::MovePlaybackEntry { .. }
         | PlaybackRequest::ClearPlaybackQueue { .. }
         | PlaybackRequest::StopPlayback { .. }
         | PlaybackRequest::WatchPlayback { .. }

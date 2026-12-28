@@ -2,8 +2,8 @@
 //! that jumps, actions by role and server refusal.
 
 use disvoice_protocol::{
-    ChannelFormatting, ChatMessage, ClientMessage, ErrorCode, HistoryState, MessageBody, PinState,
-    Role, ServerMessage,
+    ChannelFormatting, ChatMessage, ClientMessage, ErrorCode, History, HistoryState, MessageBody,
+    PinState, PinnedMessages, Role, ServerMessage,
 };
 
 use super::message_menu::{menu, offered};
@@ -23,7 +23,7 @@ pub(super) const DONE: HistoryState = HistoryState::Complete;
 /// History page of messages `from..=to` from bob, from most recent to
 /// oldest.
 pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState) -> ServerMessage {
-    ServerMessage::History {
+    ServerMessage::History(History {
         channel_id: channel(channel_id),
         messages: (from..=to)
             .rev()
@@ -32,7 +32,8 @@ pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState)
         older,
         newer: DONE,
         reactions: Vec::new(),
-    }
+        pins: PinnedMessages::default(),
+    })
 }
 
 /// Message `id` from bob, pinned.

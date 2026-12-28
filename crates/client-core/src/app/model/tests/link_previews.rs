@@ -12,8 +12,8 @@ mod spoilers;
 mod warning;
 
 use disvoice_protocol::{
-    ChatMessage, LinkPreview, LinkPreviewEvent, MessageBody, MessageContent, PreviewContent,
-    PreviewLabel, PreviewTitle, Role, ServerMessage,
+    ChatMessage, History, LinkPreview, LinkPreviewEvent, MessageBody, MessageContent,
+    PinnedMessages, PreviewContent, PreviewLabel, PreviewTitle, Role, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, Harness, channel, message, message_id};
@@ -275,13 +275,14 @@ fn a_message_of_the_history_comes_with_its_preview() {
     carried.link_preview = Some(page(URL, "exemple.fr", "Un titre"));
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages: vec![carried],
             older: disvoice_protocol::HistoryState::Complete,
             newer: disvoice_protocol::HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     assert_eq!(
         card(&harness, 10).map(|card| card.title).as_deref(),

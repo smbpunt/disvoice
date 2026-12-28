@@ -47,18 +47,6 @@ impl AppModel {
         }
     }
 
-    /// Keeps the common volume of my channel, as long as its queue is known.
-    pub(super) fn hear_common_volume(&mut self, states: &dyn ServerStates) {
-        let Some(place) = states.active_voice() else {
-            self.playback.common = None;
-            return;
-        };
-        let state = states.state(place.0);
-        if let Some(queue) = state.and_then(|state| state.playback_queue(place.1)) {
-            self.playback.common = Some((place, queue.volume));
-        }
-    }
-
     /// Does the channel I watch play a video now?
     pub(crate) fn watches_a_video(&self, states: &dyn ServerStates) -> bool {
         let watch = self.playback.watch.as_ref();
@@ -68,11 +56,7 @@ impl AppModel {
     /// Level of the playback of my channel (F526), from 0 to 1: that of the
     /// player, and of the music.
     pub(crate) fn playback_level(&self, states: &dyn ServerStates) -> f32 {
-        let place = states.active_voice();
-        let common = self.playback.common;
-        let common = common.filter(|(of, _)| Some(*of) == place);
         playback::heard_level(Heard {
-            common: common.map(|(_, volume)| volume).unwrap_or_default(),
             mine: self.prefs.playback_volume,
             priority: duck(states).share_level(),
             headset: self.prefs.audio.mute,

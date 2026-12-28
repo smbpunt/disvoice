@@ -1,7 +1,10 @@
 //! Anchored history (F214) and pages bounded in bytes (F32): same
 //! scenarios in memory and in SQLite.
 
-use disvoice_protocol::{ErrorCode, HistoryAnchor, MAX_FRAME_BYTES, MAX_PAGE_BYTES, ServerMessage};
+use disvoice_protocol::{
+    ErrorCode, History, HistoryAnchor, MAX_FRAME_BYTES, MAX_PAGE_BYTES, PinnedMessages,
+    ServerMessage,
+};
 
 use super::*;
 use crate::chat::history::{HistoryPage, history as anchored};
@@ -193,13 +196,14 @@ fn pages_are_bounded_in_bytes<S: Setup>(mut store: S) {
         .collect();
     let reader = member(alice).viewer;
     let frame = |page: &HistoryPage| {
-        let message = ServerMessage::History {
+        let message = ServerMessage::History(History {
             channel_id: channel,
             messages: page.messages.clone(),
             older: page.older,
             newer: page.newer,
             reactions: Vec::new(),
-        };
+            pins: PinnedMessages::default(),
+        });
         serde_json::to_vec(&message).unwrap().len()
     };
     let latest = page(&store, reader, channel, HistoryAnchor::Latest);

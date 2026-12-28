@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelFormatting, ChatMessage, MessageContent, MessageId};
+use disvoice_protocol::{ChannelFormatting, ChatMessage, MessageContent, MessageId, PreviewTitle};
 use disvoice_text::{Excerpt, Query, search_excerpt};
 
 use super::super::bodies::analyse;
@@ -76,7 +76,8 @@ fn source(
             (marked(body, spans), formatting)
         }
         MessageContent::Playback(note) => {
-            let title = marked(note.title.as_str(), &NO_SPANS);
+            let title = note.title().map_or("", PreviewTitle::as_str);
+            let title = marked(title, &NO_SPANS);
             (title, ChannelFormatting::Disabled)
         }
     }

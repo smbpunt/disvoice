@@ -10,7 +10,7 @@ use disvoice_protocol::{
 use super::{Control, control};
 use crate::app::composer::command::CommandWord;
 use crate::state::ServerState;
-use crate::state::playback::PlayingNow;
+use crate::state::playback::{PlayingNow, Waiting};
 
 /// Why nothing is sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,14 +50,13 @@ pub(crate) struct ChannelFacts<'a> {
     policy: PlaybackPolicy,
     pub(crate) playing: Option<&'a PlayingNow>,
     /// What waits, in order.
-    pub(crate) queue: &'a [PlaybackEntry],
+    pub(crate) queue: Vec<Waiting<'a>>,
 }
 
 impl<'a> ChannelFacts<'a> {
     pub(crate) fn of(state: &'a ServerState, channel: ChannelId) -> Self {
         let me = (state.user_id(), state.role());
         let info = state.channel(channel);
-        let queue = state.playback_queue(channel);
         Self {
             me,
             present: state.voice_participants(channel),
@@ -74,7 +73,7 @@ impl<'a> ChannelFacts<'a> {
                 ChannelKind::Text => PlaybackPolicy::Nobody,
             }),
             playing: state.playing(channel),
-            queue: queue.map_or(&[], |queue| &queue.entries),
+            queue: state.playback_queue(channel).unwrap_or_default(),
         }
     }
 
@@ -91,6 +90,12 @@ impl<'a> ChannelFacts<'a> {
         } else {
             Err(PlaybackRefusal::NoControl)
         }
+    }
+
+    /// Music or video: the kind that plays, on which `!stop` and `!clear` act.
+    pub(crate) fn media(&self) -> Result<PlaybackMedia, PlaybackRefusal> {
+        let playing = self.playing.ok_or(PlaybackRefusal::NothingPlays)?;
+        Ok(playing.media)
     }
 
     /// Is the music program there? Without it, neither music, nor a title,
@@ -111,12 +116,10 @@ impl<'a> ChannelFacts<'a> {
         match word {
             CommandWord::Watch => self.may_launch(),
             CommandWord::Play => self.may_launch().and_then(|()| self.music()),
-            CommandWord::Pause
-            | CommandWord::Resume
-            | CommandWord::Seek
-            | CommandWord::Skip
-            | CommandWord::Volume => self.controlled().map(|_| ()),
-            CommandWord::Speed => match self.controlled()?.entry.media {
+            CommandWord::Pause | CommandWord::Resume | CommandWord::Seek | CommandWord::Skip => {
+                self.controlled().map(|_| ())
+            }
+            CommandWord::Speed => match self.controlled()?.media {
                 PlaybackMedia::Video => Ok(()),
                 PlaybackMedia::Music => Err(PlaybackRefusal::MusicSpeed),
             },
@@ -145,7 +148,6 @@ impl<'a> ChannelFacts<'a> {
             | CommandWord::Skip
             | CommandWord::Remove
             | CommandWord::Speed
-            | CommandWord::Volume
             | CommandWord::Queue
             | CommandWord::Stop
             | CommandWord::Clear => true,
@@ -168,7 +170,11 @@ impl<'a> ChannelFacts<'a> {
     fn may_remove(&self) -> Result<(), PlaybackRefusal> {
         if self.queue.is_empty() {
             Err(PlaybackRefusal::NothingToClear)
-        } else if self.queue.iter().any(|entry| self.controls(entry)) {
+        } else if self
+            .queue
+            .iter()
+            .any(|waiting| self.controls(waiting.entry))
+        {
             Ok(())
         } else {
             Err(PlaybackRefusal::NoControl)
@@ -177,11 +183,15 @@ impl<'a> ChannelFacts<'a> {
 
     fn may_clear(&self) -> Result<(), PlaybackRefusal> {
         let (me, role) = self.me;
-        let mine = |entry: &PlaybackEntry| entry.requester.user_id == me;
-        let clears = match role {
-            Role::Admin => !self.queue.is_empty(),
-            Role::Member => self.queue.iter().any(mine),
+        let media = self.media()?;
+        let goes = |waiting: &Waiting<'_>| {
+            waiting.media == media
+                && match role {
+                    Role::Admin => true,
+                    Role::Member => waiting.entry.requester.user_id == me,
+                }
         };
+        let clears = self.queue.iter().any(goes);
         clears.then_some(()).ok_or(PlaybackRefusal::NothingToClear)
     }
 }

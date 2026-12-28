@@ -1,13 +1,12 @@
-//! What a voice channel plays (F514 to F543): a piece of music or a YouTube
-//! video, its clock and the queue that follows.
+//! What a voice channel plays (F514 to F543): a piece of music, a YouTube
+//! video, or one of each, and their clocks. The queues are in
+//! `playback_queue`.
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{MAX_PLAYBACK_MS, MAX_PLAYBACK_QUEUE, MAX_PLAYBACK_VOLUME};
-use crate::error::ValidationError;
+use crate::constants::{MAX_PLAYBACK_MS, MAX_YOUTUBE_WAIT_MS};
 use crate::types::bounded::{BoundedInt, RangeRule};
-use crate::types::ids::{ChannelId, Id, UserId};
-use crate::types::lists::{BoundedList, ListRule, unique_by};
+use crate::types::ids::{ChannelId, Id, MessageId, UserId};
 use crate::types::preview_text::PreviewTitle;
 use crate::types::text::Nickname;
 use crate::types::youtube::VideoId;
@@ -21,14 +20,20 @@ pub enum PlaybackEntryMarker {}
 /// nothing else. Never used twice until the server restarts.
 pub type PlaybackEntryId = Id<PlaybackEntryMarker>;
 
-/// How an entry is played. In JSON: `"music"` or `"video"`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// How an entry is played: a voice channel has a queue of each, apart (F519,
+/// F521). In JSON: `"music"` or `"video"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackMedia {
     /// Sound alone, sent by the server like a voice (F544).
     Music,
     /// Official YouTube player, in each client (F530).
     Video,
+}
+
+impl PlaybackMedia {
+    /// Both, in the order a channel is told of them.
+    pub const ALL: [Self; 2] = [Self::Music, Self::Video];
 }
 
 /// Who can launch music or a video in a voice channel (F541), apart from the
@@ -79,26 +84,6 @@ impl PlaybackSpeed {
     }
 }
 
-/// Rule of [`PlaybackVolume`]: 0 to 100 percent.
-#[derive(Debug)]
-pub enum PlaybackVolumeRule {}
-impl RangeRule for PlaybackVolumeRule {
-    const FIELD: &'static str = "volume";
-    const MIN: u64 = 0;
-    const MAX: u64 = MAX_PLAYBACK_VOLUME;
-}
-
-/// Volume of the playback for the whole channel (F526), in percent; each
-/// person has their own on top, which stays in their client.
-pub type PlaybackVolume = BoundedInt<PlaybackVolumeRule>;
-
-/// 100 %, the volume of a queue that starts (F526).
-impl Default for BoundedInt<PlaybackVolumeRule> {
-    fn default() -> Self {
-        Self::constant(MAX_PLAYBACK_VOLUME)
-    }
-}
-
 /// Rule of [`PlaybackPosition`]: 0 to 12 h.
 #[derive(Debug)]
 pub enum PlaybackPositionRule {}
@@ -129,8 +114,8 @@ pub type PlaybackDuration = BoundedInt<PlaybackDurationRule>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackState {
-    /// A video nobody watches (F534), or music whose program is lost
-    /// (F549): it stays where it is, without time limit for a video.
+    /// A video nobody watches (F534): it stays where it is, without time
+    /// limit. Also the music of a channel that has just emptied (F525).
     Waiting,
     /// Someone opened the player, or the music is being fetched; nothing
     /// plays yet.
@@ -168,14 +153,13 @@ pub struct PlaybackRequester {
     pub nickname: Nickname,
 }
 
-/// Entry of a queue. The text channel where it was launched is not told
-/// (F543).
+/// Entry of a queue. The message that carries it says whether it is music or
+/// a video, once for all its entries: a queue never mixes them (F519). The
+/// text channel where it was launched is not told (F543).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaybackEntry {
     /// Identifier.
     pub entry_id: PlaybackEntryId,
-    /// Music or video.
-    pub media: PlaybackMedia,
     /// What is played.
     pub video_id: VideoId,
     /// Its title, cleaned by the server.
@@ -187,8 +171,39 @@ pub struct PlaybackEntry {
     pub duration_ms: Option<PlaybackDuration>,
 }
 
+/// Rule of [`RetryDelay`]: 1 ms to 30 minutes.
+#[derive(Debug)]
+pub enum RetryDelayRule {}
+impl RangeRule for RetryDelayRule {
+    const FIELD: &'static str = "retry_in_ms";
+    const MIN: u64 = 1;
+    const MAX: u64 = MAX_YOUTUBE_WAIT_MS;
+}
+
+/// Time left before YouTube can be asked again (F564), in milliseconds, when
+/// the message leaves.
+pub type RetryDelay = BoundedInt<RetryDelayRule>;
+
+/// Why a piece of music is held back (F549, F564), apart from the pause that
+/// a person asks for; its clock is then `paused`. In JSON:
+/// `{"kind":"refused","retry_in_ms":600000}`, `{"kind":"lost"}` or
+/// `{"kind":"ready"}`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlaybackHold {
+    /// YouTube refuses the address of the music program.
+    Refused {
+        /// Time left before it can be asked again.
+        retry_in_ms: RetryDelay,
+    },
+    /// The music program is away.
+    Lost,
+    /// Nothing prevents it any more: someone has to resume it.
+    Ready,
+}
+
 /// Entry being played, or about to be. In JSON, the fields of
-/// [`PlaybackEntry`] and `clock`.
+/// [`PlaybackEntry`], `clock`, `note` and `hold`, the last two required.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CurrentPlayback {
     /// The entry.
@@ -196,59 +211,23 @@ pub struct CurrentPlayback {
     pub entry: PlaybackEntry,
     /// Where it is.
     pub clock: PlaybackClock,
+    /// Message of the chat about this entry, or about its playlist (F539,
+    /// F563); `null`: none.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub note: Option<MessageId>,
+    /// Why this music is held back; `null`: it is not, and never for a video.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub hold: Option<PlaybackHold>,
 }
 
-/// Current entry of a voice channel, in the snapshot of the server.
+/// Current entry of a voice channel, in the snapshot of the server: a channel
+/// has two when it plays music and a video.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelPlayback {
     /// Voice channel.
     pub channel_id: ChannelId,
+    /// Music or video.
+    pub media: PlaybackMedia,
     /// Its current entry.
     pub current: CurrentPlayback,
 }
-
-/// Rule of [`PlaybackQueue`]: at most 49 entries, each once.
-#[derive(Debug)]
-pub enum PlaybackQueueRule {}
-impl ListRule for PlaybackQueueRule {
-    type Item = PlaybackEntry;
-    const FIELD: &'static str = "entries";
-    const MIN: usize = 0;
-    const MAX: usize = MAX_PLAYBACK_QUEUE - 1;
-    fn check(items: &[PlaybackEntry]) -> Result<(), ValidationError> {
-        unique_by(items, |entry| entry.entry_id, Self::FIELD)
-    }
-}
-
-/// Entries that wait, in the order they will play: the current one is not
-/// among them (F519).
-pub type PlaybackQueue = BoundedList<PlaybackQueueRule>;
-
-/// Rule of [`PlaybackCount`]: 1 to 50.
-#[derive(Debug)]
-pub enum PlaybackCountRule {}
-impl RangeRule for PlaybackCountRule {
-    const FIELD: &'static str = "count";
-    const MIN: u64 = 1;
-    const MAX: u64 = MAX_PLAYBACK_QUEUE as u64;
-}
-
-/// Number of entries added to a queue or removed from it.
-pub type PlaybackCount = BoundedInt<PlaybackCountRule>;
-
-impl PlaybackCount {
-    /// A single entry.
-    pub const ONE: Self = Self::constant(1);
-}
-
-/// Rule of [`QueuePlace`]: 0 to 49.
-#[derive(Debug)]
-pub enum QueuePlaceRule {}
-impl RangeRule for QueuePlaceRule {
-    const FIELD: &'static str = "position";
-    const MIN: u64 = 0;
-    const MAX: u64 = MAX_PLAYBACK_QUEUE as u64 - 1;
-}
-
-/// Place of a new entry (F519): 0, it is the current one; 1, the next one.
-pub type QueuePlace = BoundedInt<QueuePlaceRule>;

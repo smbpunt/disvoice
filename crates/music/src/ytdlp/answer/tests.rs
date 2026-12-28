@@ -184,6 +184,8 @@ fn a_playlist_gives_its_first_entries() {
     ];
     assert_eq!(videos, wanted);
     assert_eq!(read(50).videos.as_slice().len(), 50);
+    // One answer, whatever is asked for.
+    assert_eq!(read(200).videos.as_slice().len(), 50);
 }
 
 #[test]

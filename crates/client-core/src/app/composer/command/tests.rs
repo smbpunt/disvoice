@@ -123,7 +123,7 @@ fn f514_a_position_is_absolute_or_relative() {
 }
 
 #[test]
-fn f514_a_number_a_speed_and_a_volume_are_bounded() {
+fn f514_a_number_and_a_speed_are_bounded() {
     assert_eq!(well("!remove 3"), ChatCommand::Remove(3));
     for wrong in ["", "0", "-1", "deux", "1 2"] {
         assert_eq!(
@@ -151,31 +151,12 @@ fn f514_a_number_a_speed_and_a_volume_are_bounded() {
             "{wrong}"
         );
     }
-    for (written, percent) in [
-        ("0", 0),
-        ("40", 40),
-        ("100", 100),
-        ("40%", 40),
-        ("40 %", 40),
-    ] {
-        let ChatCommand::Volume(volume) = well(&format!("!volume {written}")) else {
-            panic!("a volume expected");
-        };
-        assert_eq!(volume.get(), percent);
-    }
-    for wrong in ["", "101", "-5", "fort", "%"] {
-        assert_eq!(
-            fault(&format!("!volume {wrong}")),
-            CommandFault::Volume,
-            "{wrong}"
-        );
-    }
 }
 
 #[test]
 fn f514_the_case_does_not_matter() {
     assert_eq!(well("!PAUSE"), ChatCommand::Pause);
-    assert_eq!(well("!Volume 40"), well("!volume 40"));
+    assert_eq!(well("!Speed 2"), well("!speed 2"));
 }
 
 #[test]
@@ -186,6 +167,7 @@ fn f514_an_unknown_word_is_an_ordinary_message() {
         "!!!",
         "!bonjour",
         "!playlist",
+        "!volume 40",
         "! play",
         "!pause!",
         "pause",
@@ -227,7 +209,7 @@ fn f529_a_chosen_command_is_written_ready_for_its_value() {
     );
     assert_eq!(complete("!p", CommandWord::Pause), ("!pause".to_owned(), 6));
     assert_eq!(
-        complete("!v  40", CommandWord::Volume),
-        ("!volume 40".to_owned(), 8)
+        complete("!r  40", CommandWord::Remove),
+        ("!remove 40".to_owned(), 8)
     );
 }

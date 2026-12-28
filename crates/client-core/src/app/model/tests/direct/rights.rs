@@ -3,7 +3,8 @@
 //! another's reaction, an admin included.
 
 use disvoice_protocol::{
-    HistoryState, MessageReaction, OwnReaction, ReactionCount, Role, ServerMessage,
+    History, HistoryState, MessageReaction, OwnReaction, PinnedMessages, ReactionCount, Role,
+    ServerMessage,
 };
 
 use super::super::message_id;
@@ -20,7 +21,7 @@ fn shown_as(role: Role) -> super::super::Harness {
     open(&mut harness, BOB_PLACE);
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: place(BOB_PLACE),
             messages: vec![
                 said(70, BOB_PLACE, (BOB, "bob"), 2_000),
@@ -34,7 +35,8 @@ fn shown_as(role: Role) -> super::super::Harness {
                 count: ReactionCount(1),
                 own: OwnReaction::None,
             }],
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     harness
 }

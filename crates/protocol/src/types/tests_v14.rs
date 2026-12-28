@@ -33,7 +33,6 @@ pub(crate) fn position(ms: u64) -> PlaybackPosition {
 pub(crate) fn entry(id: u64) -> PlaybackEntry {
     PlaybackEntry {
         entry_id: PlaybackEntryId::new(id).unwrap(),
-        media: PlaybackMedia::Video,
         video_id: video(VIDEO),
         title: title("Un titre"),
         requester: PlaybackRequester {
@@ -46,7 +45,7 @@ pub(crate) fn entry(id: u64) -> PlaybackEntry {
 
 /// The frame of `entry`.
 pub(crate) fn entry_json(id: u64) -> Value {
-    json!({"entry_id": id, "media": "video", "video_id": VIDEO, "title": "Un titre",
+    json!({"entry_id": id, "video_id": VIDEO, "title": "Un titre",
            "requester": {"user_id": 1, "nickname": "alice"}, "duration_ms": null})
 }
 
@@ -62,6 +61,8 @@ pub(crate) fn current() -> CurrentPlayback {
             position_ms: position(61_000),
             speed: PlaybackSpeed::Faster,
         },
+        note: None,
+        hold: None,
     }
 }
 
@@ -70,6 +71,8 @@ pub(crate) fn current_json() -> Value {
     let mut frame = entry_json(7);
     frame["duration_ms"] = json!(212_000);
     frame["clock"] = json!({"state": "playing", "position_ms": 61_000, "speed": "1.25"});
+    frame["note"] = Value::Null;
+    frame["hold"] = Value::Null;
     frame
 }
 
@@ -116,12 +119,11 @@ fn assert_range<R: RangeRule>(min: u64, max: u64) {
 #[test]
 fn numbers_are_bounded() {
     let twelve_hours = 12 * 60 * 60 * 1000;
-    assert_range::<PlaybackVolumeRule>(0, 100);
     assert_range::<PlaybackPositionRule>(0, twelve_hours);
     assert_range::<PlaybackDurationRule>(1, twelve_hours);
-    assert_range::<PlaybackCountRule>(1, 50);
-    assert_range::<QueuePlaceRule>(0, 49);
-    assert_eq!(PlaybackVolume::default().get(), 100, "F526");
+    assert_range::<PlaybackCountRule>(1, 200);
+    assert_range::<QueuePlaceRule>(0, 199);
+    assert_range::<RetryDelayRule>(1, 30 * 60 * 1000);
     assert!(accepts::<PlaybackEntryId>(json!(1)));
     assert!(!accepts::<PlaybackEntryId>(json!(0)));
 }
@@ -195,9 +197,10 @@ fn entries_have_this_shape() {
     assert_json(
         ChannelPlayback {
             channel_id: ChannelId::new(2).unwrap(),
+            media: PlaybackMedia::Video,
             current: current(),
         },
-        json!({"channel_id": 2, "current": current_json()}),
+        json!({"channel_id": 2, "media": "video", "current": current_json()}),
     );
     // Even `duration_ms`, which can be `null`, must be there.
     let frame = entry_json(7);
@@ -226,16 +229,16 @@ fn hostile_entries_are_refused() {
     }
 }
 
-/// F519: 50 entries with the current one, so 49 that wait, each once.
+/// F519: 200 entries with the current one, so 199 that wait, each once.
 #[test]
 fn a_queue_is_bounded() {
     let queue = |count: u64| PlaybackQueue::new((1..=count).map(entry).collect());
-    assert!(queue(0).is_ok() && queue(49).is_ok());
-    assert!(queue(50).is_err());
+    assert!(queue(0).is_ok() && queue(199).is_ok());
+    assert!(queue(200).is_err());
     assert!(PlaybackQueue::new(vec![entry(1), entry(2), entry(1)]).is_err());
     let written = |count: u64| json!((1..=count).map(entry_json).collect::<Vec<_>>());
     assert_json(queue(3).unwrap(), written(3));
-    assert!(!accepts::<PlaybackQueue>(written(50)));
+    assert!(!accepts::<PlaybackQueue>(written(200)));
     assert!(!accepts::<PlaybackQueue>(json!([
         entry_json(1),
         entry_json(1)

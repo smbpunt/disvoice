@@ -17,8 +17,8 @@ use disvoice_protocol::PlaybackFailure::{
 };
 use disvoice_protocol::companion::CompanionFailure;
 use disvoice_protocol::{
-    ErrorCode, MessageContent, PlaybackAction, PlaybackMedia, PlaybackOutcome, PlaybackPolicy,
-    PlaybackState, PlaybackTarget, ServerMessage, VideoId,
+    ErrorCode, MessageContent, PlaybackAction, PlaybackMedia, PlaybackNote, PlaybackOutcome,
+    PlaybackPolicy, PlaybackState, PlaybackTarget, ServerMessage, VideoId,
 };
 use music_common::{accepted, connected, failed, lasts, music, pass, queued};
 use play_common::{Refused, at, control, join, launch, leave, plays, video, watch};
@@ -63,11 +63,9 @@ async fn a_piece_of_music_is_launched() {
 
     let shown = bench.state(salon).await;
     assert_eq!(shown.titles(), ["<i>Une</i> chanson", "Un concert"]);
+    assert_eq!(shown.media(), Some(PlaybackMedia::Music));
     let entry = shown.current.unwrap().entry;
-    assert_eq!(
-        (entry.media, entry.duration_ms),
-        (PlaybackMedia::Music, Some(lasts(60)))
-    );
+    assert_eq!(entry.duration_ms, Some(lasts(60)));
     assert_eq!(entry.requester.user_id, alice.user_id);
     assert_eq!(bench.youtube.paths(), Vec::<String>::new());
     bench.server.shutdown().await;
@@ -273,13 +271,16 @@ async fn a_piece_without_sound_does_not_block_the_queue() {
         if let ServerMessage::MessageCreated { message } = reader.next().await
             && let MessageContent::Playback(note) = message.content
         {
+            let PlaybackNote::Entry(note) = note else {
+                panic!("note of an entry expected: {note:?}")
+            };
             left.push((note.title.as_str().to_owned(), note.media, note.outcome));
         }
     }
     let expected = [
         ("Une chanson", PlaybackMedia::Music, PlaybackOutcome::Failed),
         ("Une autre", PlaybackMedia::Music, PlaybackOutcome::Failed),
-        ("Une vidéo", PlaybackMedia::Video, PlaybackOutcome::Played),
+        ("Une vidéo", PlaybackMedia::Video, PlaybackOutcome::Launched),
     ];
     assert_eq!(left, expected.map(|(t, m, o)| (t.to_owned(), m, o)));
     bench.server.shutdown().await;

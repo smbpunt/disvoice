@@ -2,7 +2,7 @@
 //! of the user. It closes no menu, passes every panel, belongs to its
 //! channel, and puts a visible author before the column.
 
-use disvoice_protocol::{HistoryState, ServerMessage, Status};
+use disvoice_protocol::{History, HistoryState, ServerMessage, Status};
 
 use super::member_card::open_card;
 use super::photo_budget::{FIRST, LAST, arrive_all, crowded, crowding, heavy, rows};
@@ -45,7 +45,7 @@ fn rows_of_another_channel_are_ignored() {
     let (mut harness, _) = crowded();
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     let mut history = page(DISCUSSION, (101, 160), HistoryState::Complete);
-    if let ServerMessage::History { messages, .. } = &mut history {
+    if let ServerMessage::History(History { messages, .. }) = &mut history {
         let oldest = messages
             .iter_mut()
             .find(|m| m.id == message_id(101))

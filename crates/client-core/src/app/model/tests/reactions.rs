@@ -3,8 +3,8 @@
 //! picker and server refusal (F209), an admin's "Remove" (F210).
 
 use disvoice_protocol::{
-    ClientMessage, Emoji, ErrorCode, HistoryState, MessageReaction, OwnReaction, ReactionChange,
-    ReactionCount, Role, ServerMessage,
+    ClientMessage, Emoji, ErrorCode, History, HistoryState, MessageReaction, OwnReaction,
+    PinnedMessages, ReactionChange, ReactionCount, Role, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, Harness, ME, channel, message, message_id, user};
@@ -39,7 +39,7 @@ pub(super) fn harness(role: Role, reactions: Vec<MessageReaction>) -> Harness {
     harness.connect(1, "Un", role);
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages: vec![
                 message(POST + 1, ANNONCES, ME),
@@ -48,7 +48,8 @@ pub(super) fn harness(role: Role, reactions: Vec<MessageReaction>) -> Harness {
             older: HistoryState::Complete,
             newer: HistoryState::Complete,
             reactions,
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     harness
 }

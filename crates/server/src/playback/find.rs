@@ -123,6 +123,7 @@ impl Finder {
                 MusicError::Failed(
                     CompanionFailure::NotPlayable
                     | CompanionFailure::UnsupportedAudio
+                    | CompanionFailure::AddressRefused { .. }
                     | CompanionFailure::YoutubeUnavailable
                     | CompanionFailure::Internal,
                 )
@@ -198,6 +199,9 @@ fn told(error: MusicError) -> PlaybackFailure {
             CompanionFailure::Live => PlaybackFailure::Live,
             CompanionFailure::AdultsOnly => PlaybackFailure::AdultsOnly,
             CompanionFailure::TooLong => PlaybackFailure::TooLong,
+            CompanionFailure::AddressRefused { retry_in_ms } => {
+                PlaybackFailure::YoutubeRefuses { retry_in_ms }
+            }
             CompanionFailure::YoutubeUnavailable => PlaybackFailure::YoutubeUnavailable,
             CompanionFailure::Internal => PlaybackFailure::MusicUnavailable,
         },

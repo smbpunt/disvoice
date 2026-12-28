@@ -3,7 +3,7 @@
 //! the next page, list emptied, jump refused, pin line and
 //! replaced window, list closed by the call view.
 
-use disvoice_protocol::{ErrorCode, HistoryState, Role, ServerMessage};
+use disvoice_protocol::{ErrorCode, History, HistoryState, PinnedMessages, Role, ServerMessage};
 
 use super::pins::{
     DONE, MORE, SERVER, chat, list, listed, opened, pins, pins_request, refuse, shown, toggle,
@@ -174,7 +174,7 @@ fn a_jump_takes_the_notices_away() {
     harness.intent(Intent::JumpToMessage(channel(ANNONCES), message_id(40)));
     harness.message(
         SERVER,
-        ServerMessage::History {
+        ServerMessage::History(History {
             channel_id: channel(ANNONCES),
             messages: (30..=50)
                 .rev()
@@ -183,7 +183,8 @@ fn a_jump_takes_the_notices_away() {
             older: HistoryState::More,
             newer: HistoryState::More,
             reactions: Vec::new(),
-        },
+            pins: PinnedMessages::default(),
+        }),
     );
     assert!(
         chat(&harness)

@@ -87,8 +87,9 @@ impl AppModel {
             }
             PlaybackEvent::PlaybackChanged {
                 channel_id,
-                current: Some(current),
-            } if current.entry.media == PlaybackMedia::Music => {
+                media: PlaybackMedia::Music,
+                current: Some(_),
+            } => {
                 let lost = &mut self.playback.lost;
                 lost.take_if(|(place, _)| *place == (server, *channel_id));
             }

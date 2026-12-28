@@ -183,9 +183,19 @@ impl Session<'_, '_> {
             } => (request_id, Answer::Found(results)),
             FromCompanion::Listed {
                 request_id,
+                // Said by the note of the playlist, later (T238).
+                title: _,
                 videos,
                 total,
-            } => (request_id, Answer::Listed { videos, total }),
+                last,
+            } => {
+                let listed = Answer::Listed {
+                    videos,
+                    total,
+                    last,
+                };
+                (request_id, listed)
+            }
             FromCompanion::Failed { request_id, reason } => (request_id, Answer::Failed(reason)),
             // Already in: once is enough.
             FromCompanion::Auth(_) => return Err(End::Unreadable),

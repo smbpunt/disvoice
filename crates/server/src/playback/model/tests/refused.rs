@@ -9,7 +9,7 @@ fn refuses(queue: &mut ChannelQueue, who: u64, word: Word) -> Result<Outcome, Er
 }
 
 fn outcome(queue: &mut ChannelQueue) -> Option<PlaybackOutcome> {
-    queue.take_note().map(|(_, note)| note.outcome)
+    queue.take_note().map(|(_, note)| outcome_of(note))
 }
 
 /// Nobody's word decides: one of two changes nothing; the second one passes
@@ -27,7 +27,7 @@ fn all_those_who_watch_pass_it() {
     assert_eq!(current(&queue), 2);
     let (origin, note) = queue.take_note().unwrap();
     assert_eq!(origin, NoteOrigin::new(user(1), ChannelId::new(1).unwrap()));
-    assert_eq!(note.outcome, PlaybackOutcome::Blocked);
+    assert_eq!(outcome_of(note), PlaybackOutcome::Blocked);
     assert_eq!(outcome(&mut queue), None);
     assert_eq!(told(&queue, 9), (PlaybackState::Waiting, 0));
 }
@@ -37,7 +37,7 @@ fn all_those_who_watch_pass_it() {
 #[test]
 fn one_who_decides_passes_it_alone() {
     let mut queue = playing();
-    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Played));
+    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Launched));
     let refused = refuses(&mut queue, 2, Decides);
     assert_eq!(refused, Err(ErrorCode::InvalidState));
     let _ = queue.watch(user(2), s(3));

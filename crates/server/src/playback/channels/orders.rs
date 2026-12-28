@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackVolume};
+use disvoice_protocol::{ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia};
 
 use super::Playbacks;
 use crate::playback::handle::{Asker, Order, Played};
@@ -21,13 +21,14 @@ impl Playbacks {
     ) -> Result<(), ErrorCode> {
         match order {
             Order::Control { entry_id, action } => self.control(asker, entry_id, action, now),
-            Order::SetVolume { channel, volume } => self.set_volume(asker, channel, volume),
-            Order::Clear { channel } => self.clear(asker, channel),
-            Order::Stop { channel } => {
+            Order::Clear { channel, media } => self.clear(asker, channel, media),
+            Order::Stop { channel, media } => {
                 if !may_stop(asker.role) {
                     return Err(ErrorCode::Forbidden);
                 }
-                self.change(channel, |_| Outcome::Over);
+                self.change(channel, |queue| {
+                    queue.remove(|entry| entry.media == media, now)
+                });
                 Ok(())
             }
             Order::Watch { entry_id } => self.watch(asker, entry_id, now),
@@ -64,7 +65,9 @@ impl Playbacks {
                 return queue.control(action, now);
             }
             Ok(match action {
-                PlaybackAction::Remove => queue.remove_waiting(|entry| entry.entry_id == entry_id),
+                PlaybackAction::Remove => {
+                    queue.remove_waiting(|entry| entry.shown.entry_id == entry_id)
+                }
                 PlaybackAction::Pause { .. }
                 | PlaybackAction::Resume { .. }
                 | PlaybackAction::Seek { .. }
@@ -74,34 +77,23 @@ impl Playbacks {
         })
     }
 
-    /// F526: set by who controls the current entry; nothing to set while
-    /// nothing plays.
-    fn set_volume(
+    /// F524: the current entry goes on, and what waits of the other kind
+    /// stays.
+    fn clear(
         &mut self,
         asker: Asker,
         channel: ChannelId,
-        volume: PlaybackVolume,
+        media: PlaybackMedia,
     ) -> Result<(), ErrorCode> {
-        match self.queues.get(&channel) {
-            Some(queue) => {
-                let requester = queue.current().requester.user_id;
-                self.check_control(asker, channel, requester)?;
-            }
-            None if sees_queue(asker.role, self.sits(asker, channel)) => {}
-            None => return Err(ErrorCode::Forbidden),
-        }
-        self.change(channel, |queue| queue.set_volume(volume));
-        Ok(())
-    }
-
-    /// F524: the current entry goes on.
-    fn clear(&mut self, asker: Asker, channel: ChannelId) -> Result<(), ErrorCode> {
         let clearing = may_clear(asker.role, self.sits(asker, channel));
         let clearing = clearing.ok_or(ErrorCode::Forbidden)?;
         self.change(channel, |queue| {
-            queue.remove_waiting(|entry| match clearing {
-                Clearing::All => true,
-                Clearing::Own => entry.requester.user_id == asker.who.user,
+            queue.remove_waiting(|entry| {
+                entry.media == media
+                    && match clearing {
+                        Clearing::All => true,
+                        Clearing::Own => entry.shown.requester.user_id == asker.who.user,
+                    }
             })
         });
         Ok(())
@@ -156,7 +148,7 @@ impl Playbacks {
         };
         let user = asker.who.user;
         self.try_change(channel, |queue| {
-            let requester = queue.current().requester.user_id;
+            let requester = queue.current().shown.requester.user_id;
             let word = match passes_alone(asker.role, user, requester) {
                 true => Word::Decides,
                 false => Word::Counts,

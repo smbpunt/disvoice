@@ -9,8 +9,9 @@ use crate::companion::values::{
     MusicFrameIndex, SourceText, StreamId,
 };
 use crate::types::binary::Challenge;
-use crate::types::playback::{PlaybackCount, PlaybackDuration};
+use crate::types::playback::PlaybackDuration;
 use crate::types::playback_control::PlaybackSearch;
+use crate::types::playback_queue::PlaybackCount;
 use crate::types::values::RequestId;
 use crate::types::youtube::{PlaylistId, VideoId};
 
@@ -55,8 +56,8 @@ pub enum ToCompanion {
         /// Searched title.
         text: PlaybackSearch,
     },
-    /// Asks for the first entries of a playlist; answer `listed` or
-    /// `failed`.
+    /// Asks for the first entries of a playlist; answer one or several
+    /// `listed`, or `failed`.
     List {
         /// Number chosen by the server.
         request_id: RequestId,
@@ -118,15 +119,21 @@ pub enum FromCompanion {
         /// Results.
         results: FoundVideos,
     },
-    /// Answer to `list`.
+    /// Answer to `list`, or a part of it: the parts come in order, each with
+    /// the same `title` and `total`, and make one request only.
     Listed {
         /// Answered request.
         request_id: RequestId,
-        /// First entries.
+        /// Name of the playlist; `null`: not known. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        title: Option<SourceText>,
+        /// Next entries.
         videos: ListedVideos,
         /// Length of the whole playlist, private, deleted and too long
         /// videos included.
         total: u32,
+        /// Is the answer over with this part?
+        last: bool,
     },
     /// `describe`, `search` or `list` failed.
     Failed {

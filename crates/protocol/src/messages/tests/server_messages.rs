@@ -199,13 +199,14 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
             channel_id: channel(2),
             message_id: message_id(9),
         },
-        History {
+        History(crate::History {
             channel_id: channel(2),
             messages: vec![chat_message()],
             older: HistoryState::Complete,
             newer: HistoryState::Complete,
             reactions: Vec::new(),
-        },
+            pins: crate::PinnedMessages::default(),
+        }),
         Config(ConfigEvent::Config {
             toml: config_text(),
             revision: ConfigRevision::from_bytes([4; 32]),

@@ -52,7 +52,8 @@ async fn left(session: &mut Session) -> (String, PlaybackOutcome) {
     let MessageContent::Playback(note) = next_note(session).await.content else {
         unreachable!()
     };
-    (note.title.as_str().to_owned(), note.outcome)
+    let (title, outcome) = note_common::left(&note);
+    (title.to_owned(), outcome)
 }
 
 /// F536: refused for one of three, then for two, it goes on for the last one;
@@ -85,7 +86,7 @@ async fn it_passes_once_all_those_who_watch_refuse_it() {
     assert_eq!(bench.state(salon).await.at().0, PlaybackState::Playing);
     assert_eq!(
         left(&mut alice).await,
-        ("un".into(), PlaybackOutcome::Played)
+        ("un".into(), PlaybackOutcome::Launched)
     );
 
     report(carol, entry, BLOCKED).await.unwrap();

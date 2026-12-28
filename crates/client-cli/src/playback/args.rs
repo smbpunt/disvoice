@@ -20,7 +20,7 @@ pub(crate) enum PlaybackCommand {
         #[arg(long, default_value_t = 0)]
         seconds: u64,
     },
-    /// Affiche la lecture en cours, le volume commun et la file.
+    /// Affiche la lecture en cours et la file.
     Queue(VoiceChannel),
     /// Met en pause pour tous.
     Pause(VoiceChannel),
@@ -48,13 +48,6 @@ pub(crate) enum PlaybackCommand {
         channel: VoiceChannel,
         /// Vitesse.
         speed: SpeedArg,
-    },
-    /// Règle le volume commun.
-    Volume {
-        #[command(flatten)]
-        channel: VoiceChannel,
-        /// De 0 à 100.
-        percent: u64,
     },
     /// Arrête tout, file comprise (admins).
     Stop(VoiceChannel),

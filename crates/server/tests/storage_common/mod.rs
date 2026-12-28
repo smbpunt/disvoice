@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, ChatMessage, CleanupAction, CleanupCount, CleanupTarget,
-    ClientMessage, DeletionPolicy, ErrorCode, FileRequest, MaxFileSize, MessageId, QuotaBytes,
-    Retention, ServerMessage, StorageLimits, StorageReport, Timestamp, UserId,
+    ClientMessage, DeletionPolicy, ErrorCode, FileRequest, History, MaxFileSize, MessageId,
+    QuotaBytes, Retention, ServerMessage, StorageLimits, StorageReport, Timestamp, UserId,
 };
 use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 
@@ -192,9 +192,9 @@ pub async fn history(session: &mut Session, channel_id: ChannelId) -> Vec<ChatMe
     let request = ClientMessage::FetchHistory { channel_id, anchor };
     session.ask(request).await.0.unwrap();
     let page = session
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await;
-    let ServerMessage::History { messages, .. } = page else {
+    let ServerMessage::History(History { messages, .. }) = page else {
         unreachable!()
     };
     messages

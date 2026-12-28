@@ -26,7 +26,6 @@ impl AppModel {
     }
 
     fn follow_player(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        self.hear_common_volume(states);
         self.settle_held(states);
         self.settle_queue(states);
         self.settle_search(states);

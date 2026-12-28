@@ -42,7 +42,7 @@ pub(crate) use youtube::Youtube;
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 
-/// Handles a request of protocol 14. Exhaustive and without wildcard: a new
+/// Handles a request on the playbacks. Exhaustive and without wildcard: a new
 /// request forces a decision here.
 pub(crate) async fn handle(
     context: &Context,
@@ -54,14 +54,13 @@ pub(crate) async fn handle(
         PlaybackRequest::ControlPlayback { entry_id, action } => {
             requests::control(context, caller, entry_id, action).await
         }
-        PlaybackRequest::SetPlaybackVolume { channel_id, volume } => {
-            requests::set_volume(context, caller, channel_id, volume).await
+        // The order of a queue cannot be changed yet (T245, F562).
+        PlaybackRequest::MovePlaybackEntry { .. } => Err(ErrorCode::InvalidState),
+        PlaybackRequest::ClearPlaybackQueue { channel_id, media } => {
+            requests::clear(context, caller, (channel_id, media)).await
         }
-        PlaybackRequest::ClearPlaybackQueue { channel_id } => {
-            requests::clear(context, caller, channel_id).await
-        }
-        PlaybackRequest::StopPlayback { channel_id } => {
-            requests::stop(context, caller, channel_id).await
+        PlaybackRequest::StopPlayback { channel_id, media } => {
+            requests::stop(context, caller, (channel_id, media)).await
         }
         PlaybackRequest::WatchPlayback { entry_id } => {
             requests::watch(context, caller, entry_id).await

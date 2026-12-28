@@ -2,8 +2,7 @@
 //! channel, what it shows and when it closes.
 
 use disvoice_protocol::{
-    ChannelAudience, PlaybackAction, PlaybackMedia, PlaybackQueue, PlaybackRequest, PlaybackVolume,
-    Role, VoiceLeaveReason,
+    ChannelAudience, PlaybackAction, PlaybackMedia, PlaybackRequest, Role, VoiceLeaveReason,
 };
 
 use super::super::DISCUSSION;
@@ -40,12 +39,12 @@ fn the_queue_lists_what_waits_and_removes_mine() {
     let channel_id = channel(SALON);
     assert_eq!(rig.sent, [PlaybackRequest::FetchPlayback { channel_id }]);
     assert!(queue(&rig).unwrap().note.is_some(), "awaited");
-    queued(&mut rig, Vec::new());
+    queued(&mut rig, &[]);
     let note = queue(&rig).unwrap().note;
     assert_eq!(note.as_deref(), Some("Rien n'attend dans la file."));
     queued(
         &mut rig,
-        vec![
+        &[
             item(8, PlaybackMedia::Video, BOB),
             item(9, PlaybackMedia::Music, ME),
         ],
@@ -93,17 +92,12 @@ fn an_admin_opens_the_queue_of_another_channel() {
     let channel_id = channel(JEUX);
     assert_eq!(rig.sent, [PlaybackRequest::FetchPlayback { channel_id }]);
     let video = item(7, PlaybackMedia::Video, BOB);
-    rig.told(PlaybackEvent::PlaybackChanged {
-        channel_id,
-        current: Some(current(video, PlaybackState::Playing, 0)),
-    });
-    rig.told(PlaybackEvent::PlaybackQueueChanged {
-        channel_id,
-        volume: PlaybackVolume::new(80).unwrap(),
-        entries: PlaybackQueue::new(Vec::new()).unwrap(),
-    });
+    rig.told(started(current_in(JEUX, video, PlaybackState::Playing, 0)));
+    for event in queues(JEUX, &[]) {
+        rig.told(event);
+    }
     let banner = queue(&rig).unwrap().banner.unwrap();
-    assert!(banner.controls.is_some() && banner.common_volume.is_some());
+    assert!(banner.controls.is_some());
     assert_eq!((banner.my_volume, banner.queue), (None, None));
 }
 

@@ -1,42 +1,22 @@
-//! Protocol 14 (T204), against a real server: a version 13 client is
-//! refused, and so are frames out of bounds; out of voice, nothing is
-//! launched.
+//! Protocol 14 (T204), against a real server: frames out of bounds are
+//! refused; out of voice, nothing is launched.
 
 mod common;
 mod files_common;
 mod raw_common;
 mod support;
 
-use common::{Client, config, config_with_admin, start_server};
+use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
     ChannelId, ChannelKind, ClientMessage, ErrorCode, FeatureState, MAX_PLAYBACK_MS, MessageId,
-    PROTOCOL_VERSION, PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackReport,
-    PlaybackRequest, PlaybackTarget, RequestId, ServerMessage, VideoId,
+    PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackReport, PlaybackRequest,
+    PlaybackTarget, ServerMessage, VideoId,
 };
 use files_common::Session;
-use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"salon\"\ntype = \"voice\"";
-
-/// A client speaking version 13 (0.13.0) receives `unsupported_version` with
-/// version 14, then the connection closes.
-#[tokio::test]
-async fn version_thirteen_clients_are_refused() {
-    assert_eq!(PROTOCOL_VERSION, 14);
-    let data = tempfile::tempdir().unwrap();
-    let server = start_server(config(""), data.path()).await;
-    let mut raw = Raw::open(server.local_addr()).await;
-    raw.auth(&Client::new().identity, "ancien", 13).await;
-    let ServerMessage::Error { request_id, error } = raw.error().await else {
-        unreachable!()
-    };
-    assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 14 });
-    assert!(matches!(raw.receive().await, Received::Closed));
-    server.shutdown().await;
-}
 
 /// Out of the bounds of their types, the requests of version 14 are
 /// `malformed_message`, even for an admin.
@@ -64,7 +44,6 @@ async fn frames_out_of_bounds_are_malformed() {
         )),
         control(r#"{"kind":"pause"}"#),
         control(r#"{"kind":"set_speed","speed":"8"}"#),
-        r#""type":"set_playback_volume","channel_id":2,"volume":101"#.to_owned(),
         r#""type":"search_playback","text":"""#.to_owned(),
         // A message of the music program.
         r#""type":"opened","stream":1,"duration_ms":1000"#.to_owned(),

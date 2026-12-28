@@ -3,8 +3,8 @@
 //! time and unreads (F35), chat of a voice channel without joining it (F06).
 
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, HistoryState, MAX_MESSAGE_CHARS, MessageBody, Role, ServerMessage,
-    Timestamp,
+    ChatMessage, ClientMessage, History, HistoryState, MAX_MESSAGE_CHARS, MessageBody,
+    PinnedMessages, Role, ServerMessage, Timestamp,
 };
 
 use super::message_menu::offered;
@@ -30,7 +30,7 @@ fn chat(harness: &Harness) -> ChatView {
 /// History page of `count` messages from bob, from most recent to
 /// oldest, under `below`.
 fn page(channel_id: u64, below: u64, count: u64, state: HistoryState) -> ServerMessage {
-    ServerMessage::History {
+    ServerMessage::History(History {
         channel_id: channel(channel_id),
         messages: (below - count..below)
             .rev()
@@ -39,7 +39,8 @@ fn page(channel_id: u64, below: u64, count: u64, state: HistoryState) -> ServerM
         older: state,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    }
+        pins: PinnedMessages::default(),
+    })
 }
 
 fn created(harness: &mut Harness, message: ChatMessage) -> Vec<Command> {

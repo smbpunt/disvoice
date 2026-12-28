@@ -6,7 +6,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    AvatarId, HistoryState, MentionSet, MentionedUsers, ProfileEvent, Role, ServerMessage,
+    AvatarId, History, HistoryState, MentionSet, MentionedUsers, ProfileEvent, Role, ServerMessage,
 };
 use image::{DynamicImage, ImageFormat, RgbImage};
 
@@ -107,7 +107,7 @@ pub(super) fn pictured() -> (Harness, Vec<String>) {
     asked.extend(fetches(&set_avatar(&mut harness, ME, Some("pa"))));
     asked.extend(fetches(&set_avatar(&mut harness, BOB, Some("pb"))));
     let mut history = page(ANNONCES, (1, 1), HistoryState::Complete);
-    if let ServerMessage::History { messages, .. } = &mut history {
+    if let ServerMessage::History(History { messages, .. }) = &mut history {
         let mut written = message(1, ANNONCES, CAROL);
         written.author_avatar = Some(avatar("pc"));
         *messages = vec![written];

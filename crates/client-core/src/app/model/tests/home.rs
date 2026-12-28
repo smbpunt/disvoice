@@ -2,7 +2,7 @@
 //! "← Home", figures of connected servers only, cards and click
 //! on a card, "Join".
 
-use disvoice_protocol::{HistoryState, Role, ServerMessage, UnreadCount};
+use disvoice_protocol::{History, HistoryState, PinnedMessages, Role, ServerMessage, UnreadCount};
 
 use super::{
     ANNONCES, BOB, DISCUSSION, Harness, SALON, channel, history_request, message, saved, welcome,
@@ -240,13 +240,14 @@ fn a_card_opens_the_most_active_channel() {
     let commands = harness.intent(Intent::OpenHomeCard(ServerId(2)));
     assert_eq!(harness.server_view().id, ServerId(2));
     assert_eq!(opened(&commands), Some(SALON));
-    let page = ServerMessage::History {
+    let page = ServerMessage::History(History {
         channel_id: channel(SALON),
         messages: vec![message(40, SALON, BOB)],
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-    };
+        pins: PinnedMessages::default(),
+    });
     assert!(marked_read(&harness.message(ServerId(2), page)));
     harness.intent(Intent::OpenHome);
     let deux = busy(&harness)

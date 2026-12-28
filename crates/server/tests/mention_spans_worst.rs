@@ -153,10 +153,7 @@ async fn reading_frames(session: &mut Session, newest: MessageId) -> Vec<(&'stat
             message_id: id,
         });
         let request = ClientMessage::FetchHistory { channel_id, anchor };
-        let size = page_bytes(session, request, |m| {
-            matches!(m, ServerMessage::History { .. })
-        })
-        .await;
+        let size = page_bytes(session, request, |m| matches!(m, ServerMessage::History(_))).await;
         sizes.push((label, size));
         let request = ClientMessage::FetchPins { channel_id, before };
         let size = page_bytes(session, request, |m| {

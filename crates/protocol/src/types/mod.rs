@@ -20,6 +20,7 @@ pub(crate) mod opus;
 pub(crate) mod playback;
 pub(crate) mod playback_control;
 pub(crate) mod playback_note;
+pub(crate) mod playback_queue;
 pub(crate) mod preview_address;
 pub(crate) mod preview_host;
 pub(crate) mod preview_text;
@@ -59,3 +60,6 @@ mod tests_v13;
 
 #[cfg(test)]
 pub(crate) mod tests_v14;
+
+#[cfg(test)]
+mod tests_v15;

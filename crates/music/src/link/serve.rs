@@ -159,7 +159,9 @@ async fn list<E: Extractor>(
     let listing = extractor.list(&playlist, limit).await?;
     Ok(FromCompanion::Listed {
         request_id,
+        title: None,
         videos: listing.videos,
         total: listing.total,
+        last: true,
     })
 }

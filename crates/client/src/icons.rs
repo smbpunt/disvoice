@@ -68,7 +68,7 @@ const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
 /// Sound of a watched share, on and off (F463).
-pub(crate) const VOLUME: &str = "icons/volume-2.svg";
+const VOLUME: &str = "icons/volume-2.svg";
 const VOLUME_OFF: &str = "icons/volume-x.svg";
 /// A video large, or all the same size (F462).
 const ENLARGE: &str = "icons/maximize-2.svg";

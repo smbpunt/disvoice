@@ -65,8 +65,6 @@ pub struct PlaybackBannerView {
     pub progress: Option<SharedSliderView>,
     /// Buttons of whoever controls the item (F522); absent for the others.
     pub controls: Option<PlaybackControlsView>,
-    /// Common volume.
-    pub common_volume: Option<SharedSliderView>,
     /// My own volume; absent for a channel where I am not.
     pub my_volume: Option<SliderView>,
     /// Opens or closes the queue: how many wait, and the action. Absent at the
@@ -74,7 +72,7 @@ pub struct PlaybackBannerView {
     pub queue: Option<QueueButtonView>,
 }
 
-/// A slider that holds for everyone: the progress bar, the common volume.
+/// A slider that holds for everyone: the progress bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SharedSliderView {
     /// Place and text; what a click or a drag sends.
@@ -156,16 +154,16 @@ pub struct QueueItemView {
 /// What this channel plays, for the list of the channels and the call view.
 pub(super) fn playing(state: &ServerState, channel: ChannelId, lang: Lang) -> Option<PlayingView> {
     let playing = state.playing(channel)?;
-    Some(item(&playing.entry, lang))
+    Some(item((playing.media, &playing.entry), lang))
 }
 
-fn item(entry: &PlaybackEntry, lang: Lang) -> PlayingView {
-    let label = match entry.media {
+fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) -> PlayingView {
+    let label = match media {
         PlaybackMedia::Music => PlaybackLabel::Music,
         PlaybackMedia::Video => PlaybackLabel::Video,
     };
     PlayingView {
-        kind: PlayingKind::of(entry.media),
+        kind: PlayingKind::of(media),
         label: label.text(lang).to_owned(),
         title: entry.title.to_string(),
     }
@@ -187,11 +185,11 @@ pub(super) fn banner(
     let progress = shared(model, states, SharedSlider::Position(server, channel));
     let time = time(model, playing, progress.as_ref());
     Some(PlaybackBannerView {
-        playing: item(entry, lang),
+        playing: item((playing.media, entry), lang),
         requester: requester.text(lang),
         state: state_label(
             playing.clock.clock.state,
-            entry.media,
+            playing.media,
             state.voice_participants(channel).is_empty(),
         )
         .map(|label| label.text(lang).to_owned()),
@@ -204,12 +202,6 @@ pub(super) fn banner(
         }),
         time,
         controls: mine.then(|| controls(model, playing, place)),
-        common_volume: shared(model, states, SharedSlider::Volume(server, channel)).map(|slider| {
-            SharedSliderView {
-                slider,
-                movable: mine,
-            }
-        }),
         my_volume: (states.active_voice() == Some(place)).then(|| {
             let label = PlaybackLabel::MyVolume.text(lang);
             panels::slider(model, Slider::PlaybackVolume, label)
@@ -224,7 +216,6 @@ fn shared(model: &AppModel, states: &dyn ServerStates, shared: SharedSlider) -> 
     let value = model.shared_value(shared, states)?;
     let slider = Slider::Shared(shared);
     let label = match shared {
-        SharedSlider::Volume(..) => PlaybackLabel::CommonVolume,
         SharedSlider::Position(..) => PlaybackLabel::Progress,
     };
     Some(SliderView {
@@ -290,7 +281,7 @@ fn controls(
             PlaybackLabel::Next.text(lang).to_owned(),
             order(PlaybackOrder::Skip(entry)),
         ),
-        speeds: match playing.entry.media {
+        speeds: match playing.media {
             PlaybackMedia::Video => PlaybackSpeed::ALL
                 .into_iter()
                 .map(|speed| SpeedView {
@@ -329,9 +320,7 @@ fn queue_button(
     } else {
         PlaybackOrder::OpenQueue
     };
-    let waiting = state
-        .playback_queue(channel)
-        .map_or(0, |queue| queue.entries.len());
+    let waiting = state.playback_queue(channel).map_or(0, |queue| queue.len());
     Some(QueueButtonView {
         label: PlaybackLabel::Queue.text(model.lang()).to_owned(),
         count: (waiting > 0).then(|| waiting.to_string()),
@@ -351,11 +340,12 @@ pub(super) fn queue(
     let lang = model.lang();
     let facts = ChannelFacts::of(state, channel);
     let known = state.playback_queue(channel).is_some();
-    let items = facts.queue.iter().zip(1..).map(|(entry, number)| {
+    let items = facts.queue.iter().zip(1..).map(|(waiting, number)| {
+        let entry = waiting.entry;
         let remove = Intent::PlaybackOrder(server, channel, PlaybackOrder::Remove(entry.entry_id));
         QueueItemView {
             number,
-            playing: item(entry, lang),
+            playing: item((waiting.media, entry), lang),
             details: details(entry, lang),
             remove: facts
                 .controls(entry)

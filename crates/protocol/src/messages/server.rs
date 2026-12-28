@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::ErrorCode;
 use crate::messages::config_events::ConfigEvent;
 use crate::messages::direct_events::DirectEvent;
+use crate::messages::history::History;
 use crate::messages::link_preview::LinkPreviewEvent;
 use crate::messages::playback_events::PlaybackEvent;
 use crate::messages::priority::PriorityEvent;
@@ -13,7 +14,7 @@ use crate::messages::theme::ThemeEvent;
 use crate::messages::video::VideoEvent;
 use crate::messages::{gifs::GifPage, profile_events::ProfileEvent, welcome::Welcome};
 use crate::types::binary::Challenge;
-use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
+use crate::types::chat::{ReactionChange, ReactionCount, Reactor};
 use crate::types::emoji::Emoji;
 use crate::types::files::FileLimits;
 use crate::types::gifs::GifLibraryState;
@@ -181,7 +182,10 @@ pub enum ServerMessage {
         /// Media identifier of the track in the WebRTC session.
         mid: MediaId,
     },
-    /// A user starts or stops speaking (F25), to those who see the channel.
+    /// A user starts or stops speaking (F25), to those who are in the channel
+    /// only (F171); whoever arrives there learns who already speaks, and so
+    /// does whoever is there after `view_refreshed`. Until T232, the server
+    /// tells it to whoever sees the channel, and does not repeat it.
     SpeakingChanged {
         /// User.
         user_id: UserId,
@@ -243,19 +247,7 @@ pub enum ServerMessage {
     },
     /// History page in answer to `fetch_history` (F32, F214), to the
     /// requester only.
-    History {
-        /// Channel concerned.
-        channel_id: ChannelId,
-        /// At most 50, newest first, and fewer beyond `MAX_PAGE_BYTES`.
-        messages: Vec<ChatMessage>,
-        /// Are there older messages left?
-        older: HistoryState,
-        /// Are there more recent messages left?
-        newer: HistoryState,
-        /// Reactions of the messages of the page, as seen by the requester;
-        /// for a message, by the oldest reaction still present.
-        reactions: Vec<MessageReaction>,
-    },
+    History(History),
     /// A reaction was added or removed (F206), sent to those who can read
     /// the message.
     ReactionChanged {
@@ -384,7 +376,7 @@ pub enum ServerMessage {
     /// Messages of protocol 13 (F506, F507); in JSON, tagged by `type`.
     #[serde(untagged)]
     Theme(ThemeEvent),
-    /// Messages of protocol 14 (F514 to F546); in JSON, tagged by `type`.
+    /// Music and videos (F514 to F564); in JSON, tagged by `type`.
     #[serde(untagged)]
     Playback(PlaybackEvent),
 }

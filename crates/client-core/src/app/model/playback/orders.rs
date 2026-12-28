@@ -1,23 +1,20 @@
-//! Buttons and sliders of the banner and the queue (F523, F526, F528): what I
+//! Buttons and sliders of the banner and the queue (F523, F528): what I
 //! ask for everyone. The server decides; nothing changes here before it says
 //! so.
 
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, MessageId, PlaybackAction, PlaybackEntryId, PlaybackPosition, PlaybackRequest,
-    PlaybackVolume,
+    MessageId, PlaybackAction, PlaybackEntryId, PlaybackPosition, PlaybackRequest,
 };
 
 use super::super::super::command::Command;
-use super::super::super::intent::{PlaybackOrder, SharedSlider, Slider, Step};
+use super::super::super::intent::{PlaybackOrder, SharedSlider, Step};
 use super::super::super::playback::{self, ChannelFacts};
-use super::super::super::sliders;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::commands::order;
 use super::{Place, PlaybackModel};
-use crate::servers::ServerId;
 use crate::state::playback::PlayingNow;
 
 /// A second press on "Next", "Remove" or "Watch together" within this time
@@ -162,12 +159,10 @@ impl AppModel {
         let request = match held.phase {
             Phase::Sent(_) => return Vec::new(),
             Phase::Over => None,
-            Phase::Held => match slider {
-                SharedSlider::Volume(_, channel) => common_volume(channel, held.value),
-                SharedSlider::Position(server, channel) => {
-                    playing((server, channel), states).and_then(|now| position_in(now, held.value))
-                }
-            },
+            Phase::Held => {
+                let playing = playing(place_of(slider), states);
+                playing.and_then(|now| position_in(now, held.value))
+            }
         };
         self.playback.held = None;
         let Some(request) = request else {
@@ -178,7 +173,7 @@ impl AppModel {
             phase: Phase::Sent(ticket),
             ..held
         });
-        vec![order(server_of(slider), request, Some(ticket))]
+        vec![order(place_of(slider).0, request, Some(ticket))]
     }
 
     /// Arrow on such a slider: sent at once. Several in a row add up: each
@@ -189,15 +184,8 @@ impl AppModel {
         step: Step,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let value = match slider {
-            SharedSlider::Volume(..) => self
-                .shared_value(slider, states)
-                .map(|value| sliders::stepped(Slider::Shared(slider), value, step)),
-            SharedSlider::Position(server, channel) => {
-                playing((server, channel), states).and_then(|now| self.step_in(slider, now, step))
-            }
-        };
-        let Some(value) = value else {
+        let playing = playing(place_of(slider), states);
+        let Some(value) = playing.and_then(|now| self.step_in(slider, now, step)) else {
             return Vec::new();
         };
         self.hold_shared(slider, value, states);
@@ -225,20 +213,11 @@ impl AppModel {
         if let Some(value) = self.playback.held_value(slider) {
             return Some(value);
         }
-        match slider {
-            SharedSlider::Volume(server, channel) => {
-                let queue = states.state(server)?.playback_queue(channel)?;
-                // At most 100.
-                Some(queue.volume.get() as f32)
-            }
-            SharedSlider::Position(server, channel) => {
-                let PlayingNow { entry, clock } = playing((server, channel), states)?;
-                let now = self.storage.clock.now();
-                let length = Duration::from_millis(entry.duration_ms?.get());
-                let here = playback::drawn(clock, entry.duration_ms, now);
-                Some(percent_of(length, here).min(100.0))
-            }
-        }
+        let PlayingNow { entry, clock, .. } = playing(place_of(slider), states)?;
+        let now = self.storage.clock.now();
+        let length = Duration::from_millis(entry.duration_ms?.get());
+        let here = playback::drawn(clock, entry.duration_ms, now);
+        Some(percent_of(length, here).min(100.0))
     }
 
     /// The server answered this request: the slider that sent it shows what is
@@ -254,9 +233,8 @@ impl AppModel {
         let Some(held) = self.playback.held else {
             return;
         };
-        let (SharedSlider::Volume(server, channel) | SharedSlider::Position(server, channel)) =
-            held.slider;
-        let place = (server, channel);
+        let place = place_of(held.slider);
+        let (server, channel) = place;
         let shown = self.banner_places(states).contains(&Some(place));
         let state = states.state(server);
         let mine = state.is_some_and(|state| ChannelFacts::of(state, channel).controlled().is_ok());
@@ -279,17 +257,12 @@ fn playing((server, channel): Place, states: &dyn ServerStates) -> Option<&Playi
 
 /// The item whose position this slider sets.
 fn entry_under(slider: SharedSlider, states: &dyn ServerStates) -> Option<PlaybackEntryId> {
-    match slider {
-        SharedSlider::Position(server, channel) => {
-            playing((server, channel), states).map(|playing| playing.entry.entry_id)
-        }
-        SharedSlider::Volume(..) => None,
-    }
+    playing(place_of(slider), states).map(|playing| playing.entry.entry_id)
 }
 
-fn server_of(slider: SharedSlider) -> ServerId {
+fn place_of(slider: SharedSlider) -> Place {
     match slider {
-        SharedSlider::Volume(server, _) | SharedSlider::Position(server, _) => server,
+        SharedSlider::Position(server, channel) => (server, channel),
     }
 }
 
@@ -300,12 +273,6 @@ fn part(length: Duration, percent: f32) -> Duration {
 
 fn percent_of(length: Duration, here: Duration) -> f32 {
     here.as_secs_f32() / length.as_secs_f32().max(1.0) * 100.0
-}
-
-fn common_volume(channel_id: ChannelId, value: f32) -> Option<PlaybackRequest> {
-    // A percentage already bounded by the slider.
-    let volume = PlaybackVolume::new(value.round() as u64).ok()?;
-    Some(PlaybackRequest::SetPlaybackVolume { channel_id, volume })
 }
 
 fn position_in(PlayingNow { entry, .. }: &PlayingNow, value: f32) -> Option<PlaybackRequest> {

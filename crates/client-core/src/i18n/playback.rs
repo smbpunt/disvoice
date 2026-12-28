@@ -1,7 +1,7 @@
 //! Music and videos of the voice channels (F514 to F529): commands of the
 //! chat, banner, queue, and what a launch becomes.
 
-use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
+use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia, RetryDelay};
 
 use super::{Lang, en, fr};
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
@@ -29,8 +29,6 @@ pub enum PlaybackLabel {
     Speed,
     /// Progress bar.
     Progress,
-    /// Volume set for the whole channel (F526).
-    CommonVolume,
     /// My own volume of the playbacks (F526).
     MyVolume,
     /// Title of the queue, and the button that opens it (F528).
@@ -57,6 +55,11 @@ impl PlaybackLabel {
     }
 }
 
+/// Whole minutes left before YouTube can be asked again (F564), never too few.
+pub(super) fn minutes(wait: RetryDelay) -> u64 {
+    wait.get().div_ceil(60_000)
+}
+
 /// A command as it is written, `!` included (F514): the same in both
 /// languages.
 pub(crate) fn command_word(word: CommandWord) -> &'static str {
@@ -69,7 +72,6 @@ pub(crate) fn command_word(word: CommandWord) -> &'static str {
         CommandWord::Skip => "!skip",
         CommandWord::Remove => "!remove",
         CommandWord::Speed => "!speed",
-        CommandWord::Volume => "!volume",
         CommandWord::Queue => "!queue",
         CommandWord::Stop => "!stop",
         CommandWord::Clear => "!clear",
@@ -146,31 +148,54 @@ impl PlaybackText {
 mod tests {
     use std::collections::HashSet;
 
+    use disvoice_protocol::RetryDelay;
+
     use super::*;
 
-    const FAILURES: [PlaybackFailure; 11] = [
-        PlaybackFailure::MusicNotInstalled,
-        PlaybackFailure::MusicUnavailable,
-        PlaybackFailure::NotFound,
-        PlaybackFailure::NotPlayable,
-        PlaybackFailure::Live,
-        PlaybackFailure::AdultsOnly,
-        PlaybackFailure::TooLong,
-        PlaybackFailure::QueueFull,
-        PlaybackFailure::RateLimited,
-        PlaybackFailure::YoutubeUnavailable,
-        PlaybackFailure::NoLongerAllowed,
-    ];
+    fn failures() -> [PlaybackFailure; 12] {
+        let retry_in_ms = RetryDelay::new(600_000).unwrap();
+        [
+            PlaybackFailure::MusicNotInstalled,
+            PlaybackFailure::MusicUnavailable,
+            PlaybackFailure::NotFound,
+            PlaybackFailure::NotPlayable,
+            PlaybackFailure::Live,
+            PlaybackFailure::AdultsOnly,
+            PlaybackFailure::TooLong,
+            PlaybackFailure::QueueFull,
+            PlaybackFailure::RateLimited,
+            PlaybackFailure::YoutubeRefuses { retry_in_ms },
+            PlaybackFailure::YoutubeUnavailable,
+            PlaybackFailure::NoLongerAllowed,
+        ]
+    }
 
     /// F520: each reason has a sentence of its own, in both languages.
     #[test]
     fn each_failure_has_its_sentence() {
         let mut seen = HashSet::new();
         for lang in [Lang::Fr, Lang::En] {
-            for failure in FAILURES {
+            for failure in failures() {
                 let text = PlaybackText::Failed(failure).text(lang);
                 assert!(seen.insert(text), "{failure:?} {lang:?}");
             }
+        }
+    }
+
+    /// F564: in whole minutes, never too few.
+    #[test]
+    fn a_refusal_of_youtube_says_how_long_to_wait() {
+        for (ms, expected) in [
+            (600_000, "Réessayez dans 10 minutes."),
+            (540_001, "Réessayez dans 10 minutes."),
+            (60_000, "Réessayez dans 1 minute."),
+            (1, "Réessayez dans 1 minute."),
+        ] {
+            let retry_in_ms = RetryDelay::new(ms).unwrap();
+            let failure = PlaybackFailure::YoutubeRefuses { retry_in_ms };
+            let text = PlaybackText::Failed(failure).text(Lang::Fr);
+            let said = format!("YouTube refuse les demandes pour le moment. {expected}");
+            assert_eq!(text, said, "{ms}");
         }
     }
 

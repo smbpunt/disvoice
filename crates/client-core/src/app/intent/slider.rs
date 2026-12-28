@@ -30,8 +30,6 @@ pub enum Slider {
 /// is applied nor saved here, the value is sent once released (F528).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SharedSlider {
-    /// Common volume (F526).
-    Volume(ServerId, ChannelId),
     /// Position in what plays (F523).
     Position(ServerId, ChannelId),
 }

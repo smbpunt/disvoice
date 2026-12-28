@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{HistoryState, Nickname, OnlineUser, Role, ServerMessage, Status};
+use disvoice_protocol::{History, HistoryState, Nickname, OnlineUser, Role, ServerMessage, Status};
 
 use super::member_card::{card, open_card};
 use super::photos::{SERVER, arrive, avatar, fetches, key, picture};
@@ -67,7 +67,7 @@ pub(super) fn crowding() -> (Harness, Vec<String>) {
         ));
     }
     let mut history = page(ANNONCES, (1, 60), HistoryState::Complete);
-    if let ServerMessage::History { messages, .. } = &mut history {
+    if let ServerMessage::History(History { messages, .. }) = &mut history {
         let oldest = messages.iter_mut().find(|m| m.id == message_id(1)).unwrap();
         *oldest = message(1, ANNONCES, LAST);
         oldest.author_avatar = Some(avatar(&format!("a{LAST}")));

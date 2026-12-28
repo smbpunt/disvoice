@@ -1,17 +1,17 @@
-//! Requests added by protocol 14: music and YouTube videos in a voice
-//! channel (F514 to F546). The client reads the commands and sends typed
+//! Requests on the music and the YouTube videos of a voice channel (F514 to
+//! F546, F562). The client reads the commands and sends typed
 //! requests: the server interprets no text of a message.
 
 use serde::{Deserialize, Serialize};
 
 use crate::types::ids::ChannelId;
-use crate::types::playback::{PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackVolume};
+use crate::types::playback::{PlaybackEntryId, PlaybackMedia, PlaybackPolicy};
 use crate::types::playback_control::{
     PlaybackAction, PlaybackReport, PlaybackSearch, PlaybackTarget,
 };
 use crate::types::profile::FeatureState;
 
-/// Request of protocol 14, tagged by the `type` field; carried by
+/// Request on music and videos, tagged by the `type` field; carried by
 /// `ClientMessage::Playback`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -35,7 +35,7 @@ pub enum PlaybackRequest {
         text: PlaybackSearch,
     },
 
-    // --- Control (F522 to F526) ---
+    // --- Control (F522 to F524, F562) ---
     /// Acts on an entry; without effect if it is over or, but for `remove`,
     /// not the current one.
     ControlPlayback {
@@ -44,23 +44,32 @@ pub enum PlaybackRequest {
         /// What to do.
         action: PlaybackAction,
     },
-    /// Sets the common volume (F526).
-    SetPlaybackVolume {
-        /// Voice channel.
-        channel_id: ChannelId,
-        /// New volume.
-        volume: PlaybackVolume,
+    /// Makes an entry that waits play right before another one of its queue
+    /// (admins, F562). Without effect if either is over or the current one, or
+    /// if they are not in the same queue: a rank would name another entry as
+    /// soon as one ends.
+    MovePlaybackEntry {
+        /// Entry to move.
+        entry_id: PlaybackEntryId,
+        /// The one it is to play right before; `null`: at the end. The field
+        /// is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        before: Option<PlaybackEntryId>,
     },
-    /// Removes the entries that wait: all of them for an admin, one's own
-    /// for a member (F524).
+    /// Removes the entries that wait in a queue: all of them for an admin,
+    /// one's own for a member (F524).
     ClearPlaybackQueue {
         /// Voice channel.
         channel_id: ChannelId,
+        /// Queue of the music, or of the videos.
+        media: PlaybackMedia,
     },
-    /// Stops everything, queue included (admins, F524).
+    /// Stops the music or the video, its queue included (admins, F524).
     StopPlayback {
         /// Voice channel.
         channel_id: ChannelId,
+        /// Which of the two.
+        media: PlaybackMedia,
     },
 
     // --- Player of a video (F530 to F536) ---
@@ -85,7 +94,7 @@ pub enum PlaybackRequest {
     // --- State and settings ---
     /// Asks for the state and the queue of a channel where one is, or of any
     /// for an admin; answered by `playback_changed` and
-    /// `playback_queue_changed`.
+    /// `playback_queue_changed`, for the music and for the video.
     FetchPlayback {
         /// Voice channel.
         channel_id: ChannelId,

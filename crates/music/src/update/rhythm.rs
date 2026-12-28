@@ -89,13 +89,14 @@ fn calls_for_an_update(health: &CompanionHealth) -> bool {
             CompanionFault::ExtractorMissing
             | CompanionFault::ExtractorBroken
             | CompanionFault::UpdateFailed => true,
-            CompanionFault::YoutubeRefuses | CompanionFault::DiskFull => false,
+            CompanionFault::YoutubeRefuses { .. } | CompanionFault::DiskFull => false,
         },
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use disvoice_protocol::RetryDelay;
     use disvoice_protocol::companion::CompanionVersion;
 
     use super::*;
@@ -137,10 +138,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_broken_version_does_not_wait_for_the_next_day() {
         let delays = UpdateDelays::default();
+        let retry_in_ms = RetryDelay::new(1).unwrap();
         let hours = |from: tokio::time::Instant| from.elapsed().as_secs() / 3600;
         for (reason, expected) in [
             (None, 24),
-            (Some(CompanionFault::YoutubeRefuses), 24),
+            (Some(CompanionFault::YoutubeRefuses { retry_in_ms }), 24),
             (Some(CompanionFault::DiskFull), 24),
             (Some(CompanionFault::ExtractorBroken), 1),
             (Some(CompanionFault::UpdateFailed), 1),

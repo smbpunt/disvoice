@@ -133,11 +133,13 @@ impl AppModel {
                 }));
             }
             ChatCommand::Queue => return Ok(Effect::OpenQueue((server, channel_id))),
-            ChatCommand::Stop => PlaybackRequest::StopPlayback { channel_id },
-            ChatCommand::Clear => PlaybackRequest::ClearPlaybackQueue { channel_id },
-            ChatCommand::Volume(volume) => PlaybackRequest::SetPlaybackVolume {
+            ChatCommand::Stop => PlaybackRequest::StopPlayback {
                 channel_id,
-                volume: *volume,
+                media: facts.media()?,
+            },
+            ChatCommand::Clear => PlaybackRequest::ClearPlaybackQueue {
+                channel_id,
+                media: facts.media()?,
             },
             ChatCommand::Remove(number) => PlaybackRequest::ControlPlayback {
                 entry_id: numbered(&facts, *number)?.entry_id,
@@ -227,7 +229,6 @@ fn action_at(command: &ChatCommand, here: Duration) -> Option<PlaybackAction> {
         ChatCommand::Speed(speed) => PlaybackAction::SetSpeed { speed: *speed },
         ChatCommand::Launch(..)
         | ChatCommand::Remove(_)
-        | ChatCommand::Volume(_)
         | ChatCommand::Queue
         | ChatCommand::Stop
         | ChatCommand::Clear => return None,
@@ -269,8 +270,8 @@ fn numbered<'a>(
     facts: &ChannelFacts<'a>,
     number: usize,
 ) -> Result<&'a PlaybackEntry, PlaybackRefusal> {
-    let entry = number.checked_sub(1).and_then(|at| facts.queue.get(at));
-    let entry = entry.ok_or(PlaybackRefusal::NoSuchNumber(number))?;
+    let waiting = number.checked_sub(1).and_then(|at| facts.queue.get(at));
+    let entry = waiting.ok_or(PlaybackRefusal::NoSuchNumber(number))?.entry;
     if facts.controls(entry) {
         Ok(entry)
     } else {

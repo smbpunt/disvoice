@@ -3,13 +3,13 @@
 use serde::{Deserialize, Serialize};
 
 use crate::constants::{
-    MAX_COMPANION_VERSION_CHARS, MAX_MUSIC_FRAMES, MAX_PLAYBACK_QUEUE, MAX_SOURCE_TEXT_CHARS,
-    MUSIC_BLOCK_FRAMES, PLAYBACK_SEARCH_RESULTS,
+    MAX_COMPANION_VERSION_CHARS, MAX_MUSIC_FRAMES, MAX_SOURCE_TEXT_CHARS, MUSIC_BLOCK_FRAMES,
+    PLAYBACK_PAGE_SIZE, PLAYBACK_SEARCH_RESULTS,
 };
 use crate::error::ValidationError;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::lists::{BoundedList, ListRule};
-use crate::types::playback::PlaybackDuration;
+use crate::types::playback::{PlaybackDuration, RetryDelay};
 use crate::types::text::{Alphabet, BoundedText, Edges, Lines, TextRule};
 use crate::types::youtube::VideoId;
 
@@ -128,21 +128,21 @@ impl ListRule for ListedVideosRule {
     type Item = ListedVideo;
     const FIELD: &'static str = "videos";
     const MIN: usize = 0;
-    const MAX: usize = MAX_PLAYBACK_QUEUE;
+    const MAX: usize = PLAYBACK_PAGE_SIZE;
     fn check(_: &[ListedVideo]) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-/// First entries of a playlist, in its order, private and deleted ones
-/// included. Live streams and those longer than `MAX_PLAYBACK_MS` are left
-/// out.
+/// Entries of a playlist, in its order, private and deleted ones included, as
+/// one message holds them. Live streams and those longer than
+/// `MAX_PLAYBACK_MS` are left out.
 pub type ListedVideos = BoundedList<ListedVideosRule>;
 
-/// Why the program could not answer a request. In JSON: the name in
-/// `snake_case`.
+/// Why the program could not answer a request. In JSON, tagged by `kind`:
+/// `{"kind":"not_found"}`, `{"kind":"address_refused","retry_in_ms":600000}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CompanionFailure {
     /// Private or unknown video or playlist.
     NotFound,
@@ -156,23 +156,33 @@ pub enum CompanionFailure {
     TooLong,
     /// No Opus sound in frames of 20 ms.
     UnsupportedAudio,
-    /// YouTube refuses this machine, or does not answer.
+    /// YouTube refuses the address of this machine: nothing more is asked of
+    /// it for a while (F564).
+    AddressRefused {
+        /// Time left before it can be asked again.
+        retry_in_ms: RetryDelay,
+    },
+    /// YouTube does not answer, or refuses the link of a sound.
     YoutubeUnavailable,
     /// Anything else, `yt-dlp` stopped by its limits included.
     Internal,
 }
 
-/// What is wrong with the program, for the admin (F546). In JSON: the name
-/// in `snake_case`.
+/// What is wrong with the program, for the admin (F546). In JSON, tagged by
+/// `kind`: `{"kind":"disk_full"}`,
+/// `{"kind":"youtube_refuses","retry_in_ms":600000}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CompanionFault {
     /// No `yt-dlp` yet: it could not be downloaded.
     ExtractorMissing,
     /// `yt-dlp` does not manage to read YouTube any more.
     ExtractorBroken,
-    /// YouTube refuses this machine.
-    YoutubeRefuses,
+    /// YouTube refuses the address of this machine (F564).
+    YoutubeRefuses {
+        /// Time left before it can be asked again.
+        retry_in_ms: RetryDelay,
+    },
     /// The last update of `yt-dlp` failed; the previous one still runs.
     UpdateFailed,
     /// No room left for the sounds.

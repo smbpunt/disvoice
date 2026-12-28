@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use disvoice_protocol::companion::{CompanionFailure, ToCompanion};
 use disvoice_protocol::{
-    MAX_PLAYBACK_QUEUE, PlaybackCount, PlaybackResults, PlaybackSearch, PlaylistId, RequestId,
+    PLAYBACK_PAGE_SIZE, PlaybackCount, PlaybackResults, PlaybackSearch, PlaylistId, RequestId,
     VideoId,
 };
 use tokio::sync::oneshot;
@@ -56,8 +56,18 @@ impl Expected {
             (Expected::Results(reply), Answer::Found(found)) => {
                 let _ = reply.send(answer::results(found).ok_or(broken));
             }
-            (Expected::Listing(reply), Answer::Listed { videos, total }) => {
-                let _ = reply.send(answer::listing(videos, total).ok_or(broken));
+            (
+                Expected::Listing(reply),
+                Answer::Listed {
+                    videos,
+                    total,
+                    last,
+                },
+            ) => {
+                // Less than one message was asked for: more of them is not
+                // the answer.
+                let listing = last.then(|| answer::listing(videos, total)).flatten();
+                let _ = reply.send(listing.ok_or(broken));
             }
             (expected, Answer::Described { .. } | Answer::Found(_) | Answer::Listed { .. }) => {
                 expected.fail(broken)
@@ -120,7 +130,7 @@ impl Pending {
                 ToCompanion::List {
                     request_id,
                     playlist_id,
-                    limit: whole_queue(),
+                    limit: one_page(),
                 },
                 Expected::Listing(reply),
             ),
@@ -163,10 +173,10 @@ impl Pending {
     }
 }
 
-/// As many videos as a queue holds: those that cannot be launched are left out
-/// afterwards, without leaving places empty.
-fn whole_queue() -> PlaybackCount {
-    PlaybackCount::new(MAX_PLAYBACK_QUEUE as u64).expect("the bound of the type itself")
+/// As many videos as one answer holds: the rest of a longer playlist is not
+/// asked for yet (T245).
+fn one_page() -> PlaybackCount {
+    PlaybackCount::new(PLAYBACK_PAGE_SIZE as u64).expect("within the bound of a queue")
 }
 
 #[cfg(test)]
@@ -240,25 +250,37 @@ mod tests {
             Answer::Listed {
                 videos: ListedVideos::default(),
                 total: 0,
+                last: true,
             },
         ] {
             let (id, mut answered) = describe(&mut pending, 0);
             assert!(pending.settle(id.unwrap(), answer));
             assert_eq!(answered.try_recv(), Ok(Err(BROKEN)));
         }
-        let (reply, mut answered) = oneshot::channel();
-        let list = Ask::List(PlaylistId::new("PLa").unwrap(), reply);
-        let Some(ToCompanion::List { request_id, .. }) = pending.ask(list, s(0)) else {
-            panic!("list expected");
-        };
         let one = ListedVideo {
             video_id: video(),
             title: SourceText::new("Un titre").unwrap(),
             duration_ms: None,
         };
-        let videos = ListedVideos::new(vec![one]).unwrap();
-        pending.settle(request_id, Answer::Listed { videos, total: 0 });
-        assert_eq!(answered.try_recv(), Ok(Err(BROKEN)));
+        // Shorter than what it gives, or unfinished though all was asked for
+        // at once.
+        for (total, last, accepted) in [(0, true, false), (1, false, false), (1, true, true)] {
+            let (reply, mut answered) = oneshot::channel();
+            let list = Ask::List(PlaylistId::new("PLa").unwrap(), reply);
+            let Some(ToCompanion::List { request_id, .. }) = pending.ask(list, s(0)) else {
+                panic!("list expected");
+            };
+            let videos = ListedVideos::new(vec![one.clone()]).unwrap();
+            let listed = Answer::Listed {
+                videos,
+                total,
+                last,
+            };
+            assert!(pending.settle(request_id, listed));
+            let answered = answered.try_recv().unwrap();
+            assert_eq!(answered.is_ok(), accepted, "{total}, {last}");
+            assert!(accepted || answered == Err(BROKEN));
+        }
     }
 
     #[test]

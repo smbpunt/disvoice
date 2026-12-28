@@ -13,7 +13,8 @@ use std::path::Path;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, HistoryAnchor, MentionSet, MentionedUsers, ServerMessage, UserId,
+    ChatMessage, ClientMessage, History, HistoryAnchor, MentionSet, MentionedUsers, ServerMessage,
+    UserId,
 };
 use files_common::Session;
 use profile_common::GENERAL;
@@ -173,8 +174,8 @@ async fn kept_mentions_get_spans_and_nothing_else() {
         anchor: HistoryAnchor::Latest,
     };
     alice.ask(request).await.0.unwrap();
-    let ServerMessage::History { mut messages, .. } = alice
-        .wait_for(|m| matches!(m, ServerMessage::History { .. }))
+    let ServerMessage::History(History { mut messages, .. }) = alice
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
         .await
     else {
         unreachable!()

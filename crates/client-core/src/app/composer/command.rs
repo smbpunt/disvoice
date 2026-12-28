@@ -7,9 +7,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{
-    LinkRefusal, PlaybackMedia, PlaybackSearch, PlaybackSpeed, PlaybackVolume, YoutubeLink,
-};
+use disvoice_protocol::{LinkRefusal, PlaybackMedia, PlaybackSearch, PlaybackSpeed, YoutubeLink};
 
 use crate::i18n::command_word;
 
@@ -32,8 +30,6 @@ pub enum CommandWord {
     Remove,
     /// Speed of a video.
     Speed,
-    /// Volume for everyone.
-    Volume,
     /// Opens the queue.
     Queue,
     /// Stops everything.
@@ -44,7 +40,7 @@ pub enum CommandWord {
 
 impl CommandWord {
     /// All of them, as they are offered.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Watch,
         Self::Play,
         Self::Pause,
@@ -54,7 +50,6 @@ impl CommandWord {
         Self::Queue,
         Self::Remove,
         Self::Speed,
-        Self::Volume,
         Self::Clear,
         Self::Stop,
     ];
@@ -67,9 +62,7 @@ impl CommandWord {
     /// Is something to be written after it?
     pub(crate) fn takes_a_value(self) -> bool {
         match self {
-            Self::Play | Self::Watch | Self::Seek | Self::Remove | Self::Speed | Self::Volume => {
-                true
-            }
+            Self::Play | Self::Watch | Self::Seek | Self::Remove | Self::Speed => true,
             Self::Pause | Self::Resume | Self::Skip | Self::Queue | Self::Stop | Self::Clear => {
                 false
             }
@@ -108,7 +101,6 @@ pub(crate) enum ChatCommand {
     /// By its number in the queue, from 1.
     Remove(usize),
     Speed(PlaybackSpeed),
-    Volume(PlaybackVolume),
     Queue,
     Stop,
     Clear,
@@ -131,8 +123,6 @@ pub enum CommandFault {
     Number,
     /// Not one of the four speeds.
     Speed,
-    /// Not a volume from 0 to 100.
-    Volume,
     /// Something follows a word that stands alone.
     Alone(CommandWord),
 }
@@ -149,7 +139,6 @@ impl ChatCommand {
             Self::Skip => CommandWord::Skip,
             Self::Remove(_) => CommandWord::Remove,
             Self::Speed(_) => CommandWord::Speed,
-            Self::Volume(_) => CommandWord::Volume,
             Self::Queue => CommandWord::Queue,
             Self::Stop => CommandWord::Stop,
             Self::Clear => CommandWord::Clear,
@@ -183,11 +172,6 @@ fn command(word: CommandWord, value: &str) -> Result<ChatCommand, CommandFault> 
             ChatCommand::Remove(number.ok_or(CommandFault::Number)?)
         }
         CommandWord::Speed => ChatCommand::Speed(speed(value).ok_or(CommandFault::Speed)?),
-        CommandWord::Volume => {
-            let percent = value.strip_suffix('%').map_or(value, str::trim_end);
-            let volume = number(percent).and_then(|percent| PlaybackVolume::new(percent).ok());
-            ChatCommand::Volume(volume.ok_or(CommandFault::Volume)?)
-        }
         CommandWord::Queue => ChatCommand::Queue,
         CommandWord::Stop => ChatCommand::Stop,
         CommandWord::Clear => ChatCommand::Clear,

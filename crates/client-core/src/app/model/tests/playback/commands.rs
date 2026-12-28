@@ -4,9 +4,9 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, DirectEvent, FeatureState, PlaybackAction, PlaybackEvent, PlaybackMedia,
-    PlaybackQueue, PlaybackRequest, PlaybackSpeed, PlaybackState, PlaybackTarget, PlaybackVolume,
-    Role, ServerFeatures, ServerMessage, VoiceLeaveReason,
+    ClientMessage, DirectEvent, FeatureState, PlaybackAction, PlaybackMedia, PlaybackRequest,
+    PlaybackSpeed, PlaybackState, PlaybackTarget, Role, ServerFeatures, ServerMessage,
+    VoiceLeaveReason,
 };
 
 use super::super::alerts::voice_left;
@@ -117,12 +117,10 @@ pub(super) fn features(rig: &mut Rig, playback: FeatureState, music: FeatureStat
     }));
 }
 
-pub(super) fn queued(rig: &mut Rig, entries: Vec<PlaybackEntry>) {
-    rig.told(PlaybackEvent::PlaybackQueueChanged {
-        channel_id: channel(SALON),
-        volume: PlaybackVolume::new(80).unwrap(),
-        entries: PlaybackQueue::new(entries).unwrap(),
-    });
+pub(super) fn queued(rig: &mut Rig, items: &[Item]) {
+    for event in queues(SALON, items) {
+        rig.told(event);
+    }
 }
 
 pub(super) fn offered(rig: &Rig) -> Vec<String> {
@@ -180,24 +178,20 @@ fn each_command_sends_its_request() {
         assert_eq!(action(&mut rig, text), expected, "{text}");
     }
     let channel_id = channel(SALON);
-    let volume = PlaybackVolume::new(40).unwrap();
-    assert_eq!(
-        request(&mut rig, "!volume 40"),
-        PlaybackRequest::SetPlaybackVolume { channel_id, volume }
-    );
+    let media = PlaybackMedia::Video;
     assert_eq!(
         request(&mut rig, "!stop"),
-        PlaybackRequest::StopPlayback { channel_id }
+        PlaybackRequest::StopPlayback { channel_id, media }
     );
     assert_eq!(
         request(&mut rig, "!queue"),
         PlaybackRequest::FetchPlayback { channel_id }
     );
-    let items = vec![
+    let items = [
         item(8, PlaybackMedia::Video, BOB),
         item(9, PlaybackMedia::Video, ME),
     ];
-    queued(&mut rig, items);
+    queued(&mut rig, &items);
     assert_eq!(
         request(&mut rig, "!remove 2"),
         PlaybackRequest::ControlPlayback {
@@ -207,8 +201,28 @@ fn each_command_sends_its_request() {
     );
     assert_eq!(
         request(&mut rig, "!clear"),
-        PlaybackRequest::ClearPlaybackQueue { channel_id }
+        PlaybackRequest::ClearPlaybackQueue { channel_id, media }
     );
+}
+
+/// F519: `!stop` and `!clear` act on what plays, music or videos, and on
+/// nothing of the other.
+#[test]
+fn stop_and_clear_name_the_kind_that_plays() {
+    let mut rig = chatting(Role::Admin);
+    let (channel_id, media) = (channel(SALON), PlaybackMedia::Music);
+    let music = item(7, media, BOB);
+    rig.changed(Some(current(music, PlaybackState::Playing, 0)));
+    queued(&mut rig, &[item(8, PlaybackMedia::Video, BOB)]);
+    refused(&mut rig, "!clear", "Rien à retirer de la file");
+    queued(
+        &mut rig,
+        &[item(8, PlaybackMedia::Video, BOB), item(9, media, BOB)],
+    );
+    let clear = PlaybackRequest::ClearPlaybackQueue { channel_id, media };
+    assert_eq!(request(&mut rig, "!clear"), clear);
+    let stop = PlaybackRequest::StopPlayback { channel_id, media };
+    assert_eq!(request(&mut rig, "!stop"), stop);
 }
 
 /// F514, F516: a launch names the chat it is written in.
@@ -267,7 +281,6 @@ fn a_malformed_command_stays_with_what_to_correct() {
             "!seek demain",
             "Position attendue après !seek : 1:30, 1:02:03, 83, +30 ou -10",
         ),
-        ("!volume 200", "Volume attendu après !volume : de 0 à 100"),
         ("!skip deux", "!skip s'écrit seul"),
         ("!watch", "Ajoutez un lien YouTube après !watch"),
         (
@@ -277,7 +290,7 @@ fn a_malformed_command_stays_with_what_to_correct() {
     ] {
         refused(&mut rig, text, why);
     }
-    typed(&mut rig, "!volume 20");
+    typed(&mut rig, "!watch lien");
     assert_eq!(composer(&rig).error, None);
 }
 
@@ -341,7 +354,7 @@ fn a_command_that_is_not_allowed_says_why() {
     refused(&mut rig, "!clear", "Rien à retirer de la file");
     queued(
         &mut rig,
-        vec![
+        &[
             item(8, PlaybackMedia::Video, ME),
             item(9, PlaybackMedia::Video, BOB),
         ],

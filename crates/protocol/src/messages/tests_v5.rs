@@ -131,7 +131,7 @@ fn history_anchor_shapes() {
 
 #[test]
 fn history_page_shape() {
-    let page = ServerMessage::History {
+    let page = ServerMessage::History(History {
         channel_id: channel(2),
         messages: Vec::new(),
         older: HistoryState::More,
@@ -142,11 +142,12 @@ fn history_page_shape() {
             count: ReactionCount(2),
             own: OwnReaction::Reacted,
         }],
-    };
+        pins: PinnedMessages::default(),
+    });
     assert_eq!(
         serde_json::to_value(&page).unwrap(),
         json!({"type": "history", "channel_id": 2, "messages": [], "older": "more",
-               "newer": "complete",
+               "newer": "complete", "pins": [],
                "reactions": [{"message_id": 9, "emoji": "👍", "count": 2, "own": "reacted"}]})
     );
 }

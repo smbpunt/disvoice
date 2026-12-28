@@ -45,10 +45,10 @@ fn the_connection() {
     let challenge = Challenge::from_bytes([5; 32]);
     assert_to(
         ToCompanion::Hello {
-            protocol_version: 14,
+            protocol_version: 15,
             challenge,
         },
-        json!({"type": "hello", "protocol_version": 14,
+        json!({"type": "hello", "protocol_version": 15,
                "challenge": serde_json::to_value(challenge).unwrap()}),
     );
     assert_to(ToCompanion::Accepted, json!({"type": "accepted"}));
@@ -63,15 +63,15 @@ fn the_connection() {
     let signature = Signature::from_bytes([2; 64]);
     assert_from(
         FromCompanion::Auth(CompanionAuth {
-            protocol_version: 14,
+            protocol_version: 15,
             public_key,
             signature,
-            version: version("0.14.0-beta.1"),
+            version: version("0.14.0-beta.2"),
         }),
-        json!({"type": "auth", "protocol_version": 14,
+        json!({"type": "auth", "protocol_version": 15,
                "public_key": serde_json::to_value(public_key).unwrap(),
                "signature": serde_json::to_value(signature).unwrap(),
-               "version": "0.14.0-beta.1"}),
+               "version": "0.14.0-beta.2"}),
     );
 }
 
@@ -96,9 +96,9 @@ fn requests_of_the_server() {
         ToCompanion::List {
             request_id,
             playlist_id: PlaylistId::new("PLa").unwrap(),
-            limit: PlaybackCount::new(49).unwrap(),
+            limit: PlaybackCount::new(200).unwrap(),
         },
-        json!({"type": "list", "request_id": 9, "playlist_id": "PLa", "limit": 49}),
+        json!({"type": "list", "request_id": 9, "playlist_id": "PLa", "limit": 200}),
     );
     let stream = StreamId(3);
     assert_to(
@@ -139,12 +139,12 @@ fn the_state_of_the_program() {
         (
             degraded(Some(yt_dlp())),
             json!({"type": "status", "state": "degraded", "yt_dlp": "2026.12.20.232815",
-                   "reason": "extractor_missing"}),
+                   "reason": {"kind": "extractor_missing"}}),
         ),
         (
             degraded(None),
             json!({"type": "status", "state": "degraded", "yt_dlp": null,
-                   "reason": "extractor_missing"}),
+                   "reason": {"kind": "extractor_missing"}}),
         ),
     ] {
         assert_from(FromCompanion::Status(health), written);
@@ -186,22 +186,29 @@ fn answers_of_the_program() {
         duration_ms,
     };
     let videos = vec![listed(Some(duration(212_000))), listed(None)];
-    assert_from(
-        FromCompanion::Listed {
-            request_id,
-            videos: ListedVideos::new(videos).unwrap(),
-            total: 5_000,
-        },
-        json!({"type": "listed", "request_id": 9, "total": 5_000, "videos": [
-            {"video_id": VIDEO, "title": "Un titre", "duration_ms": 212_000},
-            {"video_id": VIDEO, "title": "Un titre", "duration_ms": null}]}),
-    );
+    let written = json!([
+        {"video_id": VIDEO, "title": "Un titre", "duration_ms": 212_000},
+        {"video_id": VIDEO, "title": "Un titre", "duration_ms": null}]);
+    // F563: the name of the playlist, when YouTube gives it.
+    for (title, last) in [(Some("Une playlist"), false), (None, true)] {
+        assert_from(
+            FromCompanion::Listed {
+                request_id,
+                title: title.map(text),
+                videos: ListedVideos::new(videos.clone()).unwrap(),
+                total: 5_000,
+                last,
+            },
+            json!({"type": "listed", "request_id": 9, "title": title, "total": 5_000,
+                   "last": last, "videos": written}),
+        );
+    }
     assert_from(
         FromCompanion::Failed {
             request_id,
             reason: CompanionFailure::NotFound,
         },
-        json!({"type": "failed", "request_id": 9, "reason": "not_found"}),
+        json!({"type": "failed", "request_id": 9, "reason": {"kind": "not_found"}}),
     );
 }
 
@@ -227,7 +234,7 @@ fn pieces_of_music() {
             stream,
             reason: CompanionFailure::YoutubeUnavailable,
         },
-        json!({"type": "stream_failed", "stream": 3, "reason": "youtube_unavailable"}),
+        json!({"type": "stream_failed", "stream": 3, "reason": {"kind": "youtube_unavailable"}}),
     );
 }
 
@@ -244,7 +251,7 @@ fn hostile_messages_of_the_program_are_refused() {
         json!({"type": "opened", "stream": 4_294_967_296_u64, "duration_ms": 1}),
         json!({"type": "end", "stream": 3, "frames": 1_080_001}),
         json!({"type": "status", "state": "ready", "yt_dlp": "2026.12.20; rm -rf"}),
-        json!({"type": "failed", "request_id": 9, "reason": "a"}),
+        json!({"type": "failed", "request_id": 9, "reason": {"kind": "a"}}),
         json!({"type": "frames"}),
         json!([]),
         Value::Null,
@@ -262,19 +269,19 @@ fn the_signed_bytes_cover_everything() {
     let payload = |challenge: &Challenge, certificate, protocol, text: &str| {
         companion_auth_payload(challenge, certificate, protocol, &version(text))
     };
-    let signed = payload(&challenge, &[6; 32], 14, "0.14.0");
+    let signed = payload(&challenge, &[6; 32], 15, "0.14.0");
     let mut expected = b"disvoice-music-auth-v1:".to_vec();
     expected.extend([5; 32]);
     expected.extend([6; 32]);
-    expected.extend([0, 0, 0, 14]);
+    expected.extend([0, 0, 0, 15]);
     expected.extend(b"0.14.0");
     assert_eq!(signed, expected);
     let other = Challenge::from_bytes([4; 32]);
     for changed in [
-        payload(&other, &[6; 32], 14, "0.14.0"),
-        payload(&challenge, &[7; 32], 14, "0.14.0"),
-        payload(&challenge, &[6; 32], 15, "0.14.0"),
-        payload(&challenge, &[6; 32], 14, "0.14.1"),
+        payload(&other, &[6; 32], 15, "0.14.0"),
+        payload(&challenge, &[7; 32], 15, "0.14.0"),
+        payload(&challenge, &[6; 32], 16, "0.14.0"),
+        payload(&challenge, &[6; 32], 15, "0.14.1"),
     ] {
         assert_ne!(signed, changed);
     }

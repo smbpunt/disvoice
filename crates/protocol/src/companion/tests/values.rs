@@ -83,17 +83,33 @@ fn reasons_have_these_names() {
         (CompanionFailure::YoutubeUnavailable, "youtube_unavailable"),
         (CompanionFailure::Internal, "internal"),
     ] {
-        assert_json(failure, json!(name));
+        assert_json(failure, json!({"kind": name}));
     }
     for (fault, name) in [
         (CompanionFault::ExtractorMissing, "extractor_missing"),
         (CompanionFault::ExtractorBroken, "extractor_broken"),
-        (CompanionFault::YoutubeRefuses, "youtube_refuses"),
         (CompanionFault::UpdateFailed, "update_failed"),
         (CompanionFault::DiskFull, "disk_full"),
     ] {
-        assert_json(fault, json!(name));
+        assert_json(fault, json!({"kind": name}));
     }
+    // F564: a refusal of the address says how long it lasts.
+    let retry_in_ms = RetryDelay::new(600_000).unwrap();
+    let refused = json!({"kind": "address_refused", "retry_in_ms": 600_000});
+    assert_json(
+        CompanionFailure::AddressRefused { retry_in_ms },
+        refused.clone(),
+    );
+    let refuses = json!({"kind": "youtube_refuses", "retry_in_ms": 600_000});
+    assert_json(
+        CompanionFault::YoutubeRefuses { retry_in_ms },
+        refuses.clone(),
+    );
+    assert!(!accepts::<CompanionFailure>(without(
+        &refused,
+        "retry_in_ms"
+    )));
+    assert!(!accepts::<CompanionFault>(without(&refuses, "retry_in_ms")));
     for (refusal, name) in [
         (CompanionRefusal::UnsupportedVersion, "unsupported_version"),
         (CompanionRefusal::UnknownKey, "unknown_key"),

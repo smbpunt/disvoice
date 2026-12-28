@@ -49,9 +49,8 @@ pub enum PlaybackIntent {
 
 /// Button of the banner or of the queue of a voice channel (F523, F528): what
 /// it does holds for everyone. An item is named by its number, that of the
-/// screen: two people who go to the next one skip only one. The positions and
-/// the common volume come from their sliders
-/// ([`SharedSlider`](super::SharedSlider)).
+/// screen: two people who go to the next one skip only one. The
+/// positions come from their slider ([`SharedSlider`](super::SharedSlider)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlaybackOrder {
     /// Pauses the item where it is.

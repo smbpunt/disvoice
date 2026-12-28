@@ -1,7 +1,7 @@
 //! What closes the player around the call (F530): another channel, the voice
 //! left or lost, the server gone; and what does not.
 
-use disvoice_protocol::{ChannelPlayback, VoiceLeaveReason};
+use disvoice_protocol::VoiceLeaveReason;
 
 use super::super::alerts::{JEUX, voice_left};
 use super::super::welcome;
@@ -32,14 +32,8 @@ fn a_move_to_another_channel_closes_the_player() {
     assert_eq!((rig.host.open_now(), rig.status()), (0, None));
     rig.message(voice_left(ME, SALON, VoiceLeaveReason::Moved));
     rig.message(voice_joined(ME, JEUX, VoiceJoinReason::Moved));
-    rig.told(PlaybackEvent::PlaybackChanged {
-        channel_id: channel(JEUX),
-        current: Some(current(
-            item(9, PlaybackMedia::Video, BOB),
-            PlaybackState::Playing,
-            10,
-        )),
-    });
+    let there = item(9, PlaybackMedia::Video, BOB);
+    rig.told(started(current_in(JEUX, there, PlaybackState::Playing, 10)));
     over(&mut rig, "moved");
 }
 
@@ -70,10 +64,7 @@ fn back_after_a_cut_the_video_of_the_moment_opens() {
     assert_eq!(rig.host.open_now(), 1);
     let mut welcome = welcome("Alpha", Role::Member);
     let next = item(8, PlaybackMedia::Video, BOB);
-    welcome.server.playbacks = vec![ChannelPlayback {
-        channel_id: channel(SALON),
-        current: current(next, PlaybackState::Playing, 20),
-    }];
+    welcome.server.playbacks = vec![current(next, PlaybackState::Playing, 20)];
     let now = rig.harness.model.storage.clock.now();
     let state = ServerState::from_welcome_at(&welcome, now);
     rig.harness.states.servers.insert(A, state);

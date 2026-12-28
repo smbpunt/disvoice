@@ -123,7 +123,10 @@ impl SearchList {
 fn searchable_text(content: &MessageContent) -> String {
     let content = match content {
         MessageContent::Text(content) => content,
-        MessageContent::Playback(note) => return note.title.as_str().to_owned(),
+        MessageContent::Playback(note) => {
+            let title = note.title().map(disvoice_protocol::PreviewTitle::as_str);
+            return title.unwrap_or_default().to_owned();
+        }
     };
     let names = content.attachments().iter().map(|file| file.name.as_str());
     let body = content.body().map(disvoice_protocol::MessageBody::as_str);

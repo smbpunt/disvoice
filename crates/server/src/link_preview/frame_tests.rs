@@ -147,13 +147,14 @@ fn the_envelope_covers_a_history_of_one_message_and_five_reactions() {
         count: ReactionCount(u32::MAX),
         own: OwnReaction::Reacted,
     };
-    let frame = ServerMessage::History {
+    let frame = ServerMessage::History(History {
         channel_id: largest_id(),
         messages: Vec::new(),
         older: HistoryState::More,
         newer: HistoryState::More,
         reactions: vec![reaction; MAX_REACTION_EMOJIS],
-    };
+        pins: PinnedMessages::default(),
+    });
     let bytes = serde_json::to_vec(&frame).unwrap().len();
     assert!(bytes < ENVELOPE_BYTES, "{bytes} B");
 }

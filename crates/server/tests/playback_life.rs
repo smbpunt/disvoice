@@ -12,11 +12,11 @@ mod raw_common;
 mod youtube_common;
 
 use disvoice_protocol::{
-    ErrorCode, MessageContent, PlaybackAction, PlaybackEvent, PlaybackOutcome, PlaybackRequest,
-    PlaybackState, PlaybackVolume, ServerMessage,
+    ErrorCode, MessageContent, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
+    PlaybackState, ServerMessage,
 };
 use note_common::is_note;
-use play_common::{Bench, ask, at, control, join, leave, plays, unwatch, watch};
+use play_common::{Bench, at, control, join, leave, plays, unwatch, watch};
 
 const WAITING: PlaybackState = PlaybackState::Waiting;
 const LOADING: PlaybackState = PlaybackState::Loading;
@@ -98,7 +98,7 @@ async fn a_wrong_length_is_corrected_and_the_end_passes_on() {
     // Told by itself, without any request to wake the server up.
     let over = |message: &_| {
         matches!(message, ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
-            channel_id, current: None }) if *channel_id == salon)
+            channel_id, media: PlaybackMedia::Video, current: None }) if *channel_id == salon)
     };
     bench.root.wait_for(over).await;
     let over = bench.state(salon).await;
@@ -127,7 +127,7 @@ async fn an_endless_loading_neither_advances_nor_skips() {
 }
 
 /// F525: an empty channel keeps everything for 30 seconds; a return in time
-/// finds it, a later one finds nothing, nor the volume (F526).
+/// finds it, a later one finds nothing.
 #[tokio::test]
 async fn an_empty_channel_waits_for_a_return() {
     let mut bench = Bench::start().await;
@@ -135,11 +135,6 @@ async fn an_empty_channel_waits_for_a_return() {
     let mut alice = bench.seated("alice", salon).await;
     let entry = bench.play(&mut alice, salon, ("un", 600)).await;
     bench.launch(&mut alice, "deux").await.unwrap();
-    let request = PlaybackRequest::SetPlaybackVolume {
-        channel_id: salon,
-        volume: PlaybackVolume::new(35).unwrap(),
-    };
-    ask(&mut alice, request).await.unwrap();
     bench.advance(10).await;
     leave(&mut alice).await;
     bench.advance(29).await;
@@ -148,7 +143,7 @@ async fn an_empty_channel_waits_for_a_return() {
     join(&mut alice, salon).await.unwrap();
     bench.advance(100).await;
     let shown = bench.state(salon).await;
-    assert_eq!((shown.at(), shown.volume), ((WAITING, 10), 35));
+    assert_eq!(shown.at(), (WAITING, 10));
     assert_eq!(shown.titles(), ["un", "deux"]);
     watch(&mut alice, entry).await.unwrap();
     plays(&mut alice, entry, 600, 10).await.unwrap();
@@ -167,10 +162,7 @@ async fn an_empty_channel_waits_for_a_return() {
     leave(&mut alice).await;
     bench.advance(30).await;
     let over = bench.state(salon).await;
-    assert_eq!(
-        (over.current, over.waiting, over.volume),
-        (None, vec![], 100)
-    );
+    assert_eq!((over.current, over.waiting), (None, vec![]));
     join(&mut alice, salon).await.unwrap();
     assert_eq!(bench.launch(&mut alice, "trois").await, Ok(0));
     bench.server.shutdown().await;
@@ -219,8 +211,10 @@ async fn the_note_leaves_when_the_entry_really_plays() {
     let MessageContent::Playback(content) = note.content else {
         unreachable!()
     };
-    assert_eq!(content.title.as_str(), "vue");
-    assert_eq!(content.outcome, PlaybackOutcome::Played);
+    assert_eq!(
+        note_common::left(&content),
+        ("vue", PlaybackOutcome::Launched)
+    );
     assert_eq!(note.author_id, alice.user_id);
     assert_eq!(note.channel_id, bench.channel("général"));
 
