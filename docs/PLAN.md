@@ -339,9 +339,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : la musique**
 
-- [ ] **T234** — Serveur : musique et vidéo séparées (sensible, après T237).
-  - Musique et vidéo séparées : files, horloges, fins et ordre des lancements rangés par canal et par genre : `channels.rs`, `channels/orders.rs`, `channels/told.rs` (ce qui reste à annoncer), `requests.rs`, `launches.rs`, `task.rs`, et `held` dans `handle.rs` et `view.rs` (lectures de l'instantané à démentir). Le délai de 30 secondes d'un canal vide vaut pour les deux. `disvoice-cli` et ses tests, tests du bot.
-  - Exigences : F521, F524, F525. Tests : chaque action sur l'une laisse l'autre inchangée ; l'une s'arrête pendant un `view_refreshed`, l'autre reste ; canal vidé puis retrouvé avec les deux ; plus de 16 lectures à la connexion.
 - [ ] **T245** — Serveur : files longues et playlists (sensible, après T234).
   - 200 éléments dont 100 par personne ; différences ; ordre changé par un admin (`rights/playback.rs`) ; playlist de 200, du programme au serveur, par paquets de 50.
   - Exigences : F519, F562. Tests : 1 000 changements au hasard, même file chez le client ; arrivée au milieu d'un ajout ; un membre ne change pas l'ordre ; un voisin de l'autre file, sans effet.
@@ -361,9 +358,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T224** — Client : écouter la musique (sensible, après T222).
   - Voie stéréo à part, tampon plus long, volume de la musique (celui du lecteur est déjà à part, T241), baisse, casque coupé, changement de canal.
   - Exigences : F526, F544. Tests : baisse appliquée une seule fois, casque coupé, trois partages et une musique, deux volumes relus après relance.
-- [ ] **T244** — Client : musique et vidéo séparées (normale, après T237, avec T234).
-  - Par canal et par genre, dans `client-core/app` : `model/playback/` (dont l'anti-double-clic d'`orders.rs` : « Suivant » sur la musique puis sur la vidéo compte deux fois), `playback/rules.rs`, `composer/command.rs`, `intent/slider.rs`, `model/side.rs` (quelle file est ouverte), `model/alerts/playback.rs`, `view/banner.rs`, `view/call_types.rs`, `view/server_types.rs`. Commandes qui demandent `musique` ou `vidéo` quand les deux sont en cours ; le lecteur ne suit que la vidéo, la fenêtre à part ne se ferme plus pour une musique (X76). Affichage provisoire : deux lignes dans la liste des canaux, deux bandeaux dans l'appel ; T236, T242 et T243 font les vrais écrans.
-  - Exigences : F514, F521, F529, F530, F554. Tests : une musique lancée, passée ou finie ne touche pas au lecteur ; le son « Vidéo lancée » part même si une musique joue ; chaque commande avec une lecture, deux ou aucune, avec et sans le mot, et avec une vidéo que personne ne regarde. Les deux à la fois se testent avec des messages fabriqués, sans attendre T234.
 - [ ] **T241** — Lecteur : volume et souris (normale, après T244). Tableau ci-dessus d'abord.
   - `page.html` dit son volume ; volume posé à l'ouverture puis laissé à la personne, plus aucune baisse prioritaire (D32), casque coupé par `mute()` ; règle pure branchée sur le lecteur (`model/playback/follow.rs`, `facts.rs`) ; préférence de volume du lecteur, à part de celle de la musique, enregistrée une seconde après le dernier geste ; position de la souris ; règle pure des 3 secondes. La liste d'`unsafe` de `CLAUDE.md` gagne la position de la souris, dans le même changement.
   - Exigences : F526, F528 (règles). Tests : chaque cas de F526 ; 3 secondes, souris sur la barre, glissé, touche, faux mouvement.

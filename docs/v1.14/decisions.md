@@ -530,3 +530,6 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X92** (T237) — Dans le protocole, les raisons d'un échec deviennent des objets (`{"kind": …}`) : deux d'entre elles portent un temps restant.
 - **X93** (T237) — Une playlist sans nom connu montre son lien à la place du titre.
 - **X94** (T230) — Serveur perdu pendant que la webcam s'allume : rien n'est dit non plus, comme pour une webcam déjà allumée (F561).
+
+- **X95** (T244) — `!speed` ne demande jamais laquelle : seule une vidéo a une vitesse. `!queue` sans rien en cours répond « Rien n'est lancé ».
+- **X96** (T234) — `disvoice-cli` suit la règle de F514 : si les deux jouent, il faut `--media`.

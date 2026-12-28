@@ -419,6 +419,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | --- | --- | --- |
 | **T230.1 à T230.3** (Windows 10, testeur, **en premier**) | Partager un écran, puis une fenêtre réduite et fermée ; changer de source. | |
 | T230.4, T230.5, T237.3 | Windows 11 : partage comme avant ; webcam allumée pendant un redémarrage et une expulsion ; anciens messages de lecture gardés. | |
+| T244.1 à T244.5, T234.1 | Musique et vidéo en même temps : chacune son contrôle, commandes qui demandent laquelle, retour dans le canal. | |
 
 ## 12. Mesures chiffrées
 

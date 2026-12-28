@@ -116,6 +116,9 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T244.2** — Pendant les deux, parole prioritaire d'un admin : la musique baisse, la vidéo non. Casque coupé : silence complet, puis chaque volume revient.
 - **T234.1** — Tout le monde sort du canal puis revient avant 30 secondes : les deux reprennent.
 - **T242.1** — Vidéo regardée, clic sur la musique dans la liste des canaux : la carte s'ouvre à droite, la vidéo continue.
+- **T244.3** — Vidéo regardée à 860 × 600, puis `!play <lien>` : la vidéo continue, la musique paraît dans la liste des canaux.
+- **T244.4** — Les deux en cours, `!skip` puis `!skip musique` : un message demande laquelle, puis seule la musique passe.
+- **T244.5** — Vidéo à part, fenêtre principale sur un canal texte, tirer la barre d'avancement : la vidéo se déplace pour tous.
 
 ### Configuration (T205)
 
