@@ -16,7 +16,7 @@ use crate::app::intent::{Attachable, FilesIntent};
 use crate::app::states::ServerStates;
 use crate::files::attach::{LoadError, Loaded};
 use crate::files::picture::ImageRefusal;
-use crate::i18n::{FilesText, Translated};
+use crate::i18n::FilesText;
 use crate::servers::ServerId;
 use crate::state::ServerState;
 use crate::state::draft_files::{
@@ -284,7 +284,7 @@ impl AppModel {
                 }
             },
         };
-        self.notice = Some(Translated::new(|lang| text.text(lang)));
+        self.say(|_| &text);
     }
 }
 

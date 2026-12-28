@@ -18,7 +18,7 @@ use super::bodies::marked::marked;
 use super::member_card::rights::{CardAction, direct_availability};
 use super::member_picker::PickFor;
 use super::{AppModel, Pane};
-use crate::i18n::{ConnectionText, Translated};
+use crate::i18n::ConnectionText;
 use crate::servers::{RequestError, ServerId};
 use crate::state::shown::written;
 use crate::state::{DirectChoice, ServerState};
@@ -254,9 +254,7 @@ impl AppModel {
     pub(super) fn direct_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
         let error = error.clone();
-        self.notice = Some(Translated::new(move |lang| {
-            ConnectionText::Request(error.clone(), zone).text(lang)
-        }));
+        self.say(move |_| ConnectionText::Request(error.clone(), zone));
     }
 
     /// An event of my conversations, already in the state: a message in a

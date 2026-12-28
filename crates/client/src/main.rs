@@ -3,10 +3,9 @@
 //! Tokio runtime; the interface draws its screens and passes the
 //! user's actions to it, without ever waiting on the network.
 //!
-//! On Windows, in release, the binary opens no console. Downside:
-//! launched from a terminal, `--help`, `--version`, logs and
-//! startup errors are no longer shown there. Logs stay in
-//! the `disvoice.log` file of the client folder.
+//! On Windows, in release, the binary opens no console. Downside: launched from
+//! a terminal, `--help`, `--version`, logs and startup errors are no longer
+//! shown there. Logs stay in the `disvoice.log` file of the client folder.
 //!
 //! A `disvoice://` link arrives through the system (macOS: `on_open_urls`) or
 //! as an argument after `--` (Windows), possibly forwarded by a
@@ -24,6 +23,7 @@ mod intents;
 mod keys;
 #[cfg(feature = "measure")]
 mod measure;
+mod notice_icons;
 mod playback_icons;
 mod root;
 mod shell;

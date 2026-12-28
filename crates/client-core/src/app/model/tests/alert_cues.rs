@@ -286,7 +286,7 @@ fn no_cue_when_interface_sounds_are_off() {
     harness.model.prefs.cues.flip_enabled();
     assert!(cues(&harness.message(A, mute(ME, ServerMute::Muted))).is_empty());
     assert!(notice(&harness).is_some());
-    harness.intent(Intent::DismissNotice);
+    harness.close_notice();
     let joined = voice_joined(CAROL, SALON, VoiceJoinReason::Joined);
     assert!(heard(&mut harness, joined).is_empty());
     assert!(cues(&harness.intent(Intent::ToggleDeafen)).is_empty());
@@ -305,7 +305,7 @@ fn only_the_deafened_cue_when_deafened() {
     );
     assert!(cues(&harness.message(A, mute(ME, ServerMute::Muted))).is_empty());
     assert!(notice(&harness).is_some());
-    harness.intent(Intent::DismissNotice);
+    harness.close_notice();
     let left = voice_left(BOB, SALON, VoiceLeaveReason::Kicked);
     assert!(heard(&mut harness, left).is_empty());
     let status = ServerEventKind::Status(ConnectionStatus::Stopped(StopReason::Kicked));

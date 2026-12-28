@@ -65,6 +65,7 @@ impl super::Intent {
             self,
             Self::ThreadScrolled(_)
                 | Self::FieldLeft(_)
+                | Self::HoverNotice(_)
                 | Self::Desktop(
                     super::DesktopIntent::Foreground(_) | super::DesktopIntent::TrayAvailable(_)
                 )

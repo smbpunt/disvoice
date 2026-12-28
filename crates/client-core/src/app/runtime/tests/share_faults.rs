@@ -78,7 +78,7 @@ async fn a_decoder_failure_is_explained() {
     bob.send(Intent::Video(VideoIntent::Watch(VideoId::share(alice_id))));
     bob.wait("failure said", |view| {
         view.share.viewers.is_empty()
-            && view.notice.as_deref()
+            && view.said()
                 == Some(
                     "Impossible d'afficher le partage : codec vidéo : décodeur de test en panne",
                 )
@@ -160,7 +160,7 @@ async fn a_fourth_share_in_a_channel_is_refused_by_the_server() {
     share_shown(dave).await;
     dave.wait("refus dit", |view| {
         view.share.sending.is_none()
-            && view.notice.as_deref()
+            && view.said()
                 == Some("Partage refusé : trois partages sont déjà en cours dans ce canal")
     })
     .await;

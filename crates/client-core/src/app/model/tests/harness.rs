@@ -8,6 +8,7 @@ use crate::app::command::{Command, Origin};
 use crate::app::intent::{Intent, SelectIntent, Slider};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, SelectView, ServerView};
+use crate::i18n::{Notice, NoticeKind};
 use crate::server_list::ServerList;
 use crate::servers::{ConnectionStatus, Jitter, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
@@ -137,6 +138,20 @@ impl Harness {
         let place = view.options.iter().position(|option| option.label == label);
         let place = place.unwrap_or_else(|| panic!("{label} not offered: {view:?}"));
         self.intent(Intent::Select(SelectIntent::Choose(place)))
+    }
+
+    /// "Close" on the information banner.
+    pub(super) fn close_notice(&mut self) {
+        let shown = self.view().notice.expect("a banner to close");
+        self.intent(shown.dismiss);
+    }
+
+    /// The information banner says this, before what is tested.
+    pub(super) fn already_said(&mut self, text: &str) {
+        self.model.tell(Notice {
+            kind: NoticeKind::Failure,
+            text: text.into(),
+        });
     }
 
     pub(super) fn view(&self) -> AppView {

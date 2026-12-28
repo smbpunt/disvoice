@@ -11,7 +11,7 @@ use super::super::composer::{Outgoing, SentReply};
 use super::super::states::ServerStates;
 use super::jump::fetch;
 use super::{AppModel, Pane, Slot};
-use crate::i18n::{ChatText, ConnectionText, Translated};
+use crate::i18n::{ChatText, ConnectionText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -127,7 +127,7 @@ impl AppModel {
         }
         let connected = self.slot(server).is_some_and(Slot::is_online);
         if !connected || states.state(server).is_none() {
-            self.notice = Some(Translated::new(|lang| ChatText::NotConnected.text(lang)));
+            self.say(|_| ChatText::NotConnected);
             return Vec::new();
         }
         if let Some(commands) = self
@@ -306,9 +306,7 @@ impl AppModel {
     /// The banner of a failed request of the chat.
     pub(super) fn chat_failed(&mut self, failed: fn(String) -> ChatText, error: &RequestError) {
         let zone = self.zone;
-        self.notice = Some(Translated::new(|lang| {
-            failed(ConnectionText::Request(error.clone(), zone).text(lang)).text(lang)
-        }));
+        self.say(|lang| failed(ConnectionText::Request(error.clone(), zone).text(lang)));
     }
 }
 

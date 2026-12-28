@@ -12,7 +12,7 @@ use super::super::composer::{ReplyTarget, SentReply};
 use super::super::intent::ReplyIntent;
 use super::super::states::ServerStates;
 use super::{AppModel, Slot, mentions_me};
-use crate::i18n::{ReplyLabel, Translated};
+use crate::i18n::ReplyLabel;
 use crate::notify::ReplyNotice;
 use crate::servers::{RequestError, ServerId};
 use crate::state::{PlaceInfo, ServerState};
@@ -134,9 +134,7 @@ impl AppModel {
         if target_gone(error) {
             self.composer
                 .restore_reply(&sent.body, None, &mut self.revisions);
-            self.notice = Some(Translated::new(|lang| {
-                ReplyLabel::TargetGone.text(lang).to_owned()
-            }));
+            self.say(|_| ReplyLabel::TargetGone);
             return;
         }
         let shown = self.current() == Some((server, sent.channel))

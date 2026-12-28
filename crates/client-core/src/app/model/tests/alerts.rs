@@ -31,7 +31,7 @@ pub(super) fn cues(commands: &[Command]) -> Vec<CueKind> {
 }
 
 pub(super) fn notice(harness: &Harness) -> Option<String> {
-    harness.view().notice
+    harness.view().said().map(str::to_owned)
 }
 
 pub(super) fn voice_joined(who: u64, channel_id: u64, reason: VoiceJoinReason) -> ServerMessage {
@@ -388,6 +388,6 @@ fn one_banner_at_a_time_whatever_the_shown_server() {
         notice(&harness).as_deref(),
         Some("Un admin de « Un » vous a nommé admin")
     );
-    harness.intent(Intent::DismissNotice);
+    harness.close_notice();
     assert_eq!(notice(&harness), None);
 }

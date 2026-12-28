@@ -179,7 +179,7 @@ fn failed_send_gives_the_draft_back() {
     );
     let view = harness.view();
     assert_eq!(chat(&harness).composer.draft.text, "perdu ?");
-    assert!(view.notice.unwrap().starts_with("Message non envoyé"));
+    assert!(view.said().unwrap().starts_with("Message non envoyé"));
 }
 
 #[test]

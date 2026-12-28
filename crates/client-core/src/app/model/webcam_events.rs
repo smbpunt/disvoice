@@ -9,7 +9,7 @@ use super::super::time::TimeZoneChoice;
 use super::AppModel;
 use super::launcher::{CameraTrouble, Problem};
 use super::webcam::{Filming, Preview};
-use crate::i18n::{ConnectionText, Lang, Translated, WebcamLabel, WebcamText};
+use crate::i18n::{ConnectionText, Lang, Notice, Translated, WebcamLabel, WebcamText};
 use crate::media::{CameraAccess, SendState};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
@@ -46,8 +46,8 @@ fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> Stri
     label.text(lang).to_owned()
 }
 
-fn with_reason(text: fn(String) -> WebcamText, reason: &Translated) -> Translated {
-    Translated::new(|lang| text(reason.text(lang).to_owned()).text(lang))
+fn with_reason(text: fn(String) -> WebcamText, reason: &Translated) -> Notice {
+    Notice::new(|lang| text(reason.text(lang).to_owned()))
 }
 
 impl AppModel {
@@ -80,9 +80,7 @@ impl AppModel {
             return self.release_webcam();
         }
         let zone = self.zone;
-        self.notice = Some(Translated::new(|lang| {
-            WebcamText::Refused(start_refusal(error, zone, lang)).text(lang)
-        }));
+        self.say(|lang| WebcamText::Refused(start_refusal(error, zone, lang)));
         self.release_webcam()
     }
 
@@ -90,9 +88,7 @@ impl AppModel {
     pub(super) fn webcam_stop_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
         let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
-        self.notice = Some(Translated::new(|lang| {
-            WebcamText::StopFailed(reason(lang)).text(lang)
-        }));
+        self.say(|lang| WebcamText::StopFailed(reason(lang)));
     }
 
     /// `webcam_started`: mine is now known of the server.
@@ -132,10 +128,10 @@ impl AppModel {
         if !commands.is_empty() {
             match reason {
                 ShareStopReason::StoppedByAdmin => {
-                    self.notice = Some(WebcamLabel::StoppedByAdmin.translated());
+                    self.say(|_| WebcamLabel::StoppedByAdmin);
                 }
                 ShareStopReason::NotAllowed => {
-                    self.notice = Some(WebcamLabel::NoLongerAllowed.translated());
+                    self.say(|_| WebcamLabel::NoLongerAllowed);
                 }
                 ShareStopReason::Stopped
                 | ShareStopReason::SourceClosed
@@ -167,7 +163,7 @@ impl AppModel {
                 self.webcam_cut(states, with_reason(WebcamText::Interrupted, &reason))
             }
             WebcamEvent::CameraEnded => {
-                self.webcam_cut(states, WebcamLabel::CameraGone.translated())
+                self.webcam_cut(states, Notice::new(|_| WebcamLabel::CameraGone))
             }
             WebcamEvent::SendState(state) => {
                 self.webcam.too_large = state == SendState::TooLargeForCap;
@@ -185,7 +181,7 @@ impl AppModel {
                 if let Filming::Live { change, .. } = &mut self.webcam.filming {
                     *change = None;
                 }
-                self.notice = Some(with_reason(WebcamText::ChangeRefused, &reason));
+                self.tell(with_reason(WebcamText::ChangeRefused, &reason));
                 Vec::new()
             }
         }

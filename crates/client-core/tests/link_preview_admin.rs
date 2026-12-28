@@ -86,7 +86,7 @@ async fn the_author_and_an_admin_remove_a_preview() {
         })
         .await;
     assert_eq!(
-        view.notice.as_deref(),
+        view.said(),
         Some("Un admin a retiré l'aperçu d'un de vos messages.")
     );
     alice.app.shutdown().await;

@@ -164,9 +164,9 @@ fn a_camera_is_announced_at_share_only() {
 fn a_camera_without_a_channel_to_film_for_is_not_opened() {
     let mut harness = Harness::new();
     assert!(choose(&mut harness, front()).is_empty());
-    let notice = harness.view().notice;
+    let view = harness.view();
     let join = "Rejoignez un canal vocal pour partager";
-    assert_eq!(notice.as_deref(), Some(join));
+    assert_eq!(view.said(), Some(join));
     assert!(harness.view().launcher.is_none());
 }
 
@@ -189,7 +189,7 @@ fn a_refused_webcam_releases_its_camera() {
         let commands = answer(&mut harness, 1, Err(code));
         assert_eq!(effects(&commands), [WebcamCommand::Stop]);
         assert_eq!(share_request(&commands), None, "the server knows");
-        assert_eq!(harness.view().notice.as_deref(), Some(notice));
+        assert_eq!(harness.view().said(), Some(notice));
         assert_eq!(state(&harness).1, WebcamSendingView::Off);
     }
 }
@@ -228,7 +228,7 @@ fn another_camera_replaces_the_one_that_films_at_share_only() {
     let refused = WebcamEvent::ChangeRefused("caméra débranchée".into());
     assert!(engine(&mut harness, refused).is_empty());
     let notice = "Changement impossible, votre webcam continue comme avant : caméra débranchée";
-    assert_eq!(harness.view().notice.as_deref(), Some(notice));
+    assert_eq!(harness.view().said(), Some(notice));
     assert_eq!(state(&harness).1, WebcamSendingView::On);
 
     // The first camera is still the one that films: chosen, it is shared.

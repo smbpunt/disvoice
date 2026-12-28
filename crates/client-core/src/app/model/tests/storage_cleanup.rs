@@ -136,7 +136,7 @@ fn a_cleanup_result_reaches_a_closed_menu() {
         StorageAsk::Cleanup(n),
         applied(files_target()),
     );
-    assert_eq!(harness.view().notice.as_deref(), Some(DONE));
+    assert_eq!(harness.view().said(), Some(DONE));
 }
 
 /// A refused cleanup is said as refused, a cut one as unknown; the

@@ -328,5 +328,12 @@ fn refusals_are_readable() {
         Purpose::Admin(AdminAction::Kick),
         &RequestError::Rejected(ErrorCode::Forbidden),
     );
-    assert!(harness.view().notice.unwrap().starts_with("Expulsion"));
+    assert!(
+        harness
+            .view()
+            .said()
+            .map(str::to_owned)
+            .unwrap()
+            .starts_with("Expulsion")
+    );
 }

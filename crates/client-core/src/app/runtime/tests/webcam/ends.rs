@@ -142,14 +142,16 @@ async fn a_webcam_releases_its_camera_however_it_ends() {
     let stop = VideoRequest::StopWebcam { user_id: alice };
     stage.bob_asks(ClientMessage::Video(stop)).await;
     stage.off(1).await;
-    let notice = stage.alice.views.borrow().notice.clone();
-    assert_eq!(notice.as_deref(), Some("Un admin a éteint votre webcam"));
+    let notice = stage.alice.views.borrow().notice.clone().expect("said");
+    assert_eq!(notice.text, "Un admin a éteint votre webcam");
+    // It stays before the next important text until it is closed (F559).
+    stage.alice.send(notice.dismiss);
 
     stage.film(1).await;
     stage.cameras.unplug();
     stage.announced_off().await;
     stage.off(1).await;
-    let notice = stage.alice.views.borrow().notice.clone();
+    let notice = stage.alice.views.borrow().said().map(str::to_owned);
     let gone = "La caméra n'est plus disponible : webcam éteinte";
     assert_eq!(notice.as_deref(), Some(gone));
 
@@ -239,9 +241,7 @@ async fn a_refused_webcam_releases_its_camera() {
     let refused = "Webcam refusée : ce canal a déjà toutes ses webcams";
     stage
         .alice
-        .wait("the refusal said", |view| {
-            view.notice.as_deref() == Some(refused)
-        })
+        .wait("the refusal said", |view| view.said() == Some(refused))
         .await;
     stage.off(1).await;
     assert!(stage.codecs.shots().is_empty());

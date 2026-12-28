@@ -140,7 +140,7 @@ fn an_admin_turns_off_the_webcam_of_another() {
 /// earlier banner being shown.
 fn after_a_failed_stop(why: ShareRequest, error: RequestError) -> Option<String> {
     let mut harness = in_voice(Role::Admin);
-    harness.model.notice = Some("avant".into());
+    harness.already_said("avant");
     let model = &mut harness.model;
     model.request_answered(A, Purpose::Share(why), Err(error), &harness.states);
     notice(&harness)
@@ -181,7 +181,7 @@ fn a_server_lost_during_the_turning_on_is_not_a_refusal() {
         let mut harness = in_voice(Role::Member);
         previewed(&mut harness);
         share(&mut harness);
-        harness.model.notice = Some("avant".into());
+        harness.already_said("avant");
         let turn = ShareRequest::StartWebcam(harness.model.webcam.turn);
         let model = &mut harness.model;
         let commands = model.request_answered(A, Purpose::Share(turn), Err(error), &harness.states);

@@ -88,7 +88,7 @@ fn every_volume_reaches_the_player() {
     rig.intent(Intent::ToggleDeafen);
     assert_eq!(ordered(&mut rig), [80]);
     rig.settle();
-    rig.intent(Intent::DismissNotice);
+    rig.intent(Intent::HoverNotice(false));
     assert!(ordered(&mut rig).is_empty());
 }
 

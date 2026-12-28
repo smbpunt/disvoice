@@ -18,7 +18,7 @@ use super::bodies::excerpts::Excerpts;
 use super::bodies::marked::marked;
 use super::side::Side;
 use super::{AppModel, Slot};
-use crate::i18n::{ConnectionText, PinsLabel, PinsText, Translated};
+use crate::i18n::{ConnectionText, Notice, PinsLabel, PinsText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::shown::written;
 use crate::state::{PinCursor, PinList, PinRequests, PlaceInfo};
@@ -184,16 +184,15 @@ impl AppModel {
         let zone = self.zone;
         let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
         let (notice, commands) = match (purpose, error) {
-            (Purpose::Pin(_), RequestError::Rejected(ErrorCode::PinLimitReached)) => (
-                Translated::new(|lang| PinsLabel::LimitReached.text(lang).to_owned()),
-                Vec::new(),
-            ),
+            (Purpose::Pin(_), RequestError::Rejected(ErrorCode::PinLimitReached)) => {
+                (Notice::new(|_| PinsLabel::LimitReached), Vec::new())
+            }
             (Purpose::Pin(PinState::Pinned), _) => (
-                Translated::new(|lang| PinsText::PinFailed(reason(lang)).text(lang)),
+                Notice::new(|lang| PinsText::PinFailed(reason(lang))),
                 Vec::new(),
             ),
             (Purpose::Pin(PinState::Unpinned), _) => (
-                Translated::new(|lang| PinsText::UnpinFailed(reason(lang)).text(lang)),
+                Notice::new(|lang| PinsText::UnpinFailed(reason(lang))),
                 Vec::new(),
             ),
             (Purpose::Pins(channel, cursor), _) => {
@@ -202,12 +201,12 @@ impl AppModel {
                 if shown != Some((server, *channel)) {
                     return commands;
                 }
-                let notice = Translated::new(|lang| PinsText::ListFailed(reason(lang)).text(lang));
+                let notice = Notice::new(|lang| PinsText::ListFailed(reason(lang)));
                 (notice, commands)
             }
             (_, _) => return Vec::new(),
         };
-        self.notice = Some(notice);
+        self.tell(notice);
         commands
     }
 

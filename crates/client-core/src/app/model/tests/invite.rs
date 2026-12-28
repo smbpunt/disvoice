@@ -63,7 +63,7 @@ fn the_server_menu_copies_the_invite_link() {
     assert!(
         harness
             .view()
-            .notice
+            .said()
             .is_some_and(|notice| notice.contains("copié"))
     );
     assert_eq!(harness.server_view().menu, None);
@@ -129,7 +129,7 @@ fn an_invalid_link_is_refused_clearly() {
         let commands = harness.intent(Intent::OpenInvite(bad));
         nothing_contacted(&commands);
         assert!(harness.view().modal.is_none());
-        let notice = harness.view().notice.unwrap_or_default();
+        let notice = harness.view().said().unwrap_or_default().to_owned();
         assert!(notice.starts_with("Lien d'invitation invalide"), "{notice}");
     }
 }
@@ -202,7 +202,7 @@ fn a_link_does_not_replace_a_pending_addition() {
     assert!(
         harness
             .view()
-            .notice
+            .said()
             .is_some_and(|notice| notice.contains("ignoré"))
     );
 }
@@ -226,7 +226,7 @@ fn a_link_does_not_overwrite_a_typed_form() {
     assert!(
         harness
             .view()
-            .notice
+            .said()
             .is_some_and(|notice| notice.contains("ignoré"))
     );
 

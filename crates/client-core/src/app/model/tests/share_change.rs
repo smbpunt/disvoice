@@ -237,7 +237,7 @@ fn a_change_refused_by_the_server_leaves_the_old_source() {
     let view = harness.view();
     let notice = "Changement impossible, votre partage continue comme avant : \
                   le droit de partager de ce canal ne vous le permet pas";
-    assert_eq!(view.notice.as_deref(), Some(notice));
+    assert_eq!(view.said(), Some(notice));
     assert!(view.share.sending.expect("goes on").live);
     change(&mut harness);
     assert_eq!(chosen_settings(&harness), ("1080p".into(), true));
@@ -265,7 +265,7 @@ fn a_source_gone_after_the_click_leaves_the_old_one_announced() {
         Some((back, ShareRequest::UpdateBack))
     );
     let notice = "Changement impossible, votre partage continue comme avant : arrêtée";
-    assert_eq!(harness.view().notice.as_deref(), Some(notice));
+    assert_eq!(harness.view().said(), Some(notice));
     change(&mut harness);
     assert_eq!(settings(&harness).name, "Notes");
 }

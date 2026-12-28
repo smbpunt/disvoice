@@ -136,7 +136,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
         // The menu of the server opens the dialog: a window, like the others.
         Intent::ServerPhoto(_) => false,
-        Intent::FieldLeft(_) | Intent::PlacePlayerWindow(_) => true,
+        Intent::FieldLeft(_) | Intent::PlacePlayerWindow(_) | Intent::HoverNotice(_) => true,
         Intent::PlaceViewerWindow(..) | Intent::Share(_) | Intent::Video(_) | Intent::Slide(..) => {
             intent.reports_drawing() || share_viewer::from_viewer_windows(intent)
         }
@@ -172,7 +172,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         Intent::LoadOlder | Intent::JumpToMessage(..) | Intent::LoadNewer => false,
         Intent::BackToLatest | Intent::SendDraft | Intent::StartEdit(_) => false,
         Intent::DeleteMessage(_) | Intent::RevealSpoiler(..) | Intent::TrustCertificate => false,
-        Intent::RejectCertificate | Intent::DismissNotice | Intent::OpenHomeChannel(..) => false,
+        Intent::RejectCertificate | Intent::DismissNotice(_) | Intent::OpenHomeChannel(..) => false,
         Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
         Intent::Friends(_) | Intent::LinkPreview(_) => false,
         Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) | Intent::Direct(_) => false,

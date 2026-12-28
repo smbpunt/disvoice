@@ -19,7 +19,7 @@ use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, SpeakingView, VoiceIcon};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
-use crate::i18n::Lang;
+use crate::i18n::{Lang, NoticeKind};
 use crate::servers::ServerId;
 
 /// Complete screen.
@@ -46,8 +46,8 @@ pub struct AppView {
     pub main: MainView,
     /// Blocking window open on top.
     pub modal: Option<ModalView>,
-    /// Information banner (send failure…).
-    pub notice: Option<String>,
+    /// Information banner (F559).
+    pub notice: Option<NoticeView>,
     /// Neutral lines, one per server: "Your nickname on {server} is now
     /// {nickname}." (F283).
     pub nickname_notes: Vec<NicknameNoteView>,
@@ -345,6 +345,17 @@ impl ComposerView {
         let results = self.lookup.as_ref().is_some_and(|list| list.takes_keys);
         !self.suggestions.is_empty() || results
     }
+}
+
+/// Information banner: one line, which leaves by itself or not (F559).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeView {
+    /// Its color and its icon.
+    pub kind: NoticeKind,
+    /// What it says.
+    pub text: String,
+    /// "Close".
+    pub dismiss: Intent,
 }
 
 /// Neutral line: my nickname changed while I was offline (F283).

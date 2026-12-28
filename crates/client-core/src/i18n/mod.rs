@@ -42,6 +42,8 @@ mod groups;
 mod identity;
 mod input;
 #[cfg(feature = "share")]
+mod notice;
+#[cfg(feature = "share")]
 mod notifications;
 #[cfg(feature = "share")]
 mod servers;
@@ -93,6 +95,10 @@ pub use friends::{FriendsLabel, FriendsText};
 pub use groups::{GroupLabel, GroupText};
 pub use identity::{IdentityLabel, IdentityText};
 pub use input::{InputLabel, InputText, NamedKey};
+#[cfg(feature = "share")]
+pub use notice::NoticeKind;
+#[cfg(feature = "share")]
+pub(crate) use notice::{Both, Notice, NoticeText};
 #[cfg(feature = "share")]
 pub use notifications::{NotifyLabel, NotifyText};
 #[cfg(feature = "share")]

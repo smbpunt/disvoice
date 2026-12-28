@@ -157,7 +157,7 @@ fn voice_link_state_is_visible() {
     assert!(
         harness
             .view()
-            .notice
+            .said()
             .unwrap()
             .contains("Canal vocal refusé")
     );

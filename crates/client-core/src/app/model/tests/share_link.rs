@@ -47,7 +47,7 @@ fn an_outgoing_share_resumes_a_few_times_then_stops() {
     let view = harness.view();
     assert!(view.share.sending.is_none());
     assert_eq!(
-        view.notice.as_deref(),
+        view.said(),
         Some("Partage interrompu : liaison vidéo perdue")
     );
 }
@@ -69,6 +69,11 @@ fn a_share_and_the_one_watched_resume_together() {
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
     let view = harness.view();
     assert!(view.share.viewers.is_empty() && view.share.sending.is_none());
+    // One text for the link lost, not one for each of what it carried.
+    let once = "Partage interrompu : liaison vidéo perdue";
+    assert_eq!(harness.view().said(), Some(once));
+    harness.close_notice();
+    assert_eq!(harness.view().said(), None);
 
     // Stopped while the link was down: nothing left to resume.
     let mut harness = in_voice(Role::Member);

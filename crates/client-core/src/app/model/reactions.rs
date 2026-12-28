@@ -17,7 +17,7 @@ use super::super::intent::{HoverSpot, PointerMove, ReactIntent};
 use super::super::reactions::{Picker, PickerTarget, Reactors, TipKey};
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
-use crate::i18n::{ConnectionText, ReactionText, Translated};
+use crate::i18n::{ConnectionText, ReactionText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::{Chip, ServerState};
 
@@ -252,19 +252,12 @@ impl AppModel {
     /// Reaction refused: the text of F209 for the limit, otherwise the reason.
     pub(super) fn reaction_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
-        let error = error.clone();
-        let limit = matches!(
-            error,
-            RequestError::Rejected(ErrorCode::ReactionLimitReached)
-        );
-        self.notice = Some(Translated::new(move |lang| {
-            let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            if limit {
-                reason
-            } else {
-                ReactionText::Failed(reason).text(lang)
-            }
-        }));
+        let reason = ConnectionText::Request(error.clone(), zone);
+        if *error == RequestError::Rejected(ErrorCode::ReactionLimitReached) {
+            self.say(|_| &reason);
+        } else {
+            self.say(|lang| ReactionText::Failed(reason.text(lang)));
+        }
     }
 
     /// Typing in the picker's search.

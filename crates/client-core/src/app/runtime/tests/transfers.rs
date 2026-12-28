@@ -153,9 +153,7 @@ async fn downloads_never_overwrite(alice: &mut Client, file: &MessageFileView) {
     alice.send(Intent::Files(FilesIntent::Download(file.file)));
     let said = "« notes.txt » n'est pas téléchargé : le dossier de téléchargement n'existe pas.";
     alice
-        .wait("missing folder said", |view| {
-            view.notice.as_deref() == Some(said)
-        })
+        .wait("missing folder said", |view| view.said() == Some(said))
         .await;
     assert!(!missing.exists(), "the folder is never created");
 }
@@ -245,8 +243,7 @@ async fn a_server_cut_during_the_upload_gives_the_draft_back() {
     server.shutdown().await;
     let view = alice
         .wait("draft given back", |view| {
-            view.notice
-                .as_deref()
+            view.said()
                 .is_some_and(|said| said.starts_with("« big.bin » n'est pas parti : "))
                 && composer_files(view).sending.is_empty()
         })
@@ -299,7 +296,7 @@ async fn a_refusal_of_the_server_is_said_with_its_reason() {
                 Le message est revenu dans la saisie.";
     alice
         .wait("right said", |view| {
-            view.notice.as_deref() == Some(said) && draft_ready(view, 1)
+            view.said() == Some(said) && draft_ready(view, 1)
         })
         .await;
     alice.shutdown().await;
@@ -322,10 +319,7 @@ async fn a_dropped_folder_is_refused() {
     let view = alice
         .wait("folder refused", |view| view.notice.is_some())
         .await;
-    assert_eq!(
-        view.notice.as_deref(),
-        Some("Impossible de lire « photos ».")
-    );
+    assert_eq!(view.said(), Some("Impossible de lire « photos »."));
     assert!(composer_files(&view).draft.is_empty());
     alice.shutdown().await;
     server.shutdown().await;

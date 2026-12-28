@@ -14,7 +14,7 @@ use super::super::panels::admin::{AdminPanel, Pending, ban_duration};
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
 use super::{AppModel, playback_admin, priority_settings, transfers::channel_files, video_admin};
-use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
+use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -83,13 +83,13 @@ impl AppModel {
         error: &RequestError,
     ) {
         let zone = self.zone;
-        let text = Translated::new(|lang| {
+        let text = Notice::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            AdminText::Failed { action, reason }.text(lang)
+            AdminText::Failed { action, reason }
         });
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text),
-            Some(_) | None => self.notice = Some(text),
+            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text.text),
+            Some(_) | None => self.tell(text),
         }
     }
 }

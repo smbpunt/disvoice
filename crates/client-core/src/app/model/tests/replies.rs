@@ -165,12 +165,12 @@ fn a_refused_reply_gives_the_text_back_without_the_band() {
     assert_eq!(chat(&harness).composer.draft.text, "trop tard");
     assert_eq!(band(&harness), None);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Réponse non envoyée : le message auquel vous répondiez a été supprimé.")
     );
     refused_reply(&mut harness, ErrorCode::Forbidden);
     assert_eq!(chat(&harness).composer.draft.text, "trop tard");
-    let notice = harness.view().notice.expect("avis");
+    let notice = harness.view().said().map(str::to_owned).expect("avis");
     assert!(notice.starts_with("Message non envoyé : "), "{notice}");
     let band_label = band(&harness).map(|band| band.label);
     assert_eq!(band_label.as_deref(), Some("Réponse à bob"));

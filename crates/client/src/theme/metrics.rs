@@ -114,6 +114,9 @@ pub(crate) struct Sizes {
     pub(crate) pill: Pixels,
     /// Height of a header bar (chat, server).
     pub(crate) header: Pixels,
+    /// Height of the top of the call view: the name of the channel, or the
+    /// information banner (F559).
+    pub(crate) call_header: Pixels,
     /// Logo of the top bar (F163, F164), square.
     pub(crate) logo: Pixels,
     /// Width of the channels column (and of the home panel).
@@ -312,6 +315,7 @@ impl Sizes {
             tile: px(44.),
             pill: px(20.),
             header: px(52.),
+            call_header: px(79.),
             logo: px(30.),
             channels_column: px(248.),
             settings_column: px(220.),

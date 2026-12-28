@@ -11,7 +11,7 @@ use super::super::super::playback::{ChannelFacts, PlaybackRefusal};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::Place;
-use crate::i18n::{ConnectionText, PlaybackText, Translated};
+use crate::i18n::{ConnectionText, Notice, PlaybackText};
 use crate::servers::{RequestError, ServerId};
 
 /// Text of a command whose request may still not leave.
@@ -75,6 +75,12 @@ impl AppModel {
     ) {
         self.playback.launching.retain(|(kept, _)| *kept != ticket);
         let said = match result {
+            // It starts at once: its message in the chat says it (D7).
+            Ok(ServerMessage::Playback(PlaybackEvent::PlaybackQueued {
+                position,
+                requested: 0 | 1,
+                ..
+            })) if position.get() == 0 => return self.settle_written(ticket, None),
             Ok(ServerMessage::Playback(PlaybackEvent::PlaybackQueued {
                 position,
                 added,
@@ -94,12 +100,13 @@ impl AppModel {
             }
             Err(error) => {
                 self.settle_written(ticket, Some(error));
-                self.notice = Some(self.launch_refused(server, error, states));
+                let refused = self.launch_refused(server, error, states);
+                self.tell(refused);
                 return;
             }
         };
         self.settle_written(ticket, None);
-        self.notice = Some(Translated::new(|lang| said.text(lang)));
+        self.say(|_| &said);
     }
 
     /// A launch or a search refused before anything was looked up on YouTube:
@@ -109,7 +116,7 @@ impl AppModel {
         server: ServerId,
         error: &RequestError,
         states: &dyn ServerStates,
-    ) -> Translated {
+    ) -> Notice {
         let voice = states.active_voice().filter(|(at, _)| *at == server);
         let known = states.state(server).zip(voice);
         let now = known.map_or(Err(PlaybackRefusal::NotInVoice), |(state, (_, channel))| {
@@ -123,11 +130,11 @@ impl AppModel {
             (_, Ok(()) | Err(_)) => None,
         };
         let zone = self.zone;
-        Translated::new(|lang| match refusal {
-            Some(refusal) => PlaybackText::Refused(refusal).text(lang),
+        Notice::new(|lang| match refusal {
+            Some(refusal) => PlaybackText::Refused(refusal),
             None => {
                 let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-                PlaybackText::LaunchRefused(reason).text(lang)
+                PlaybackText::LaunchRefused(reason)
             }
         })
     }

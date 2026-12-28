@@ -221,14 +221,14 @@ fn a_share_that_stops_under_the_click_is_said() {
     harness.message(A, stopped(BOB));
     let commands = act(&mut harness, VideoIntent::Watch(share(BOB)));
     assert!(commands.is_empty(), "{commands:?}");
-    assert_eq!(harness.view().notice.as_deref(), ended);
+    assert_eq!(harness.view().said(), ended);
     assert!(harness.view().share.viewers.is_empty());
 
     let mut harness = everything();
     act(&mut harness, VideoIntent::Watch(share(BOB)));
     let commands = harness.message(A, stopped(BOB));
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
-    assert_eq!(harness.view().notice.as_deref(), ended);
+    assert_eq!(harness.view().said(), ended);
     // Accepted or not, the server is told that nothing is watched.
     let commands = watch_answer(&mut harness, &[BOB], Ok(()));
     assert_eq!(sent(&commands), Some(Vec::new()));
@@ -327,7 +327,7 @@ fn a_failure_takes_one_video_away() {
     assert_eq!(wanted(&harness), [(share(BOB), FULL, ON)]);
     accept_lists(&mut harness);
     assert!(harness.view().notice.is_some());
-    harness.model.notice = None;
+    harness.close_notice();
     act(&mut harness, VideoIntent::Watch(webcam(BOB)));
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
     let (number, _) = harness.model.share.views.in_flight().expect("list sent");

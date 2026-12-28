@@ -81,10 +81,10 @@ impl AppModel {
             CardPurpose::Role => self.admin_failed(server, AdminAction::SetRole, error),
             CardPurpose::Removal(removal) => {
                 let (zone, error) = (self.zone, error.clone());
-                self.notice = Some(Translated::new(move |lang| {
+                self.say(move |lang| {
                     let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-                    MemberCardText::Failed { removal, reason }.text(lang)
-                }));
+                    MemberCardText::Failed { removal, reason }
+                });
             }
         }
     }

@@ -185,7 +185,7 @@ pub(super) fn over(overlay: Overlay) -> Option<(Act, Act)> {
             |rig| {
                 let list = SelectOpening {
                     id: SelectId::new("any"),
-                    choices: vec![Some(Intent::DismissNotice)],
+                    choices: vec![Some(Intent::OpenHome)],
                     current: None,
                 };
                 rig.intent(Intent::Select(SelectIntent::Open(list)));

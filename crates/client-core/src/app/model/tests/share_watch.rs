@@ -177,7 +177,7 @@ fn a_refused_watch_leaves_the_other_share_then_a_new_one_works() {
     // Under its first number: its picture goes on.
     assert_eq!(share_commands(&commands), [receive(BOB, 1)]);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Impossible de regarder ce partage : ce partage s'est arrêté")
     );
     assert_eq!(only_viewer(&harness).video, share(BOB));
@@ -197,7 +197,7 @@ fn a_refused_first_watch_shows_nothing() {
     let view = harness.view();
     assert!(view.share.viewers.is_empty());
     assert_eq!(
-        view.notice.as_deref(),
+        view.said(),
         Some("Impossible de regarder ce partage : rejoignez le canal vocal de ce partage")
     );
 }
@@ -235,7 +235,7 @@ fn a_lost_session_is_resumed_a_few_times() {
     let view = harness.view();
     assert!(view.share.viewers.is_empty());
     assert_eq!(
-        view.notice.as_deref(),
+        view.said(),
         Some("Partage regardé interrompu : liaison vidéo perdue")
     );
 }
@@ -289,7 +289,7 @@ fn stop_refused(harness: &mut Harness, why: ShareRequest, error: RequestError) -
     let purpose = Purpose::Share(why);
     let model = &mut harness.model;
     model.request_answered(A, purpose, Err(error), &harness.states);
-    harness.view().notice
+    harness.view().said().map(str::to_owned)
 }
 
 /// F124: a share that is already over, stopped by the server with the voice of

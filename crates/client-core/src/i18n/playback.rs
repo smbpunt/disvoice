@@ -232,7 +232,6 @@ mod tests {
             };
             text.text(Lang::Fr)
         };
-        assert_eq!(queued(0, 1, 1), "C'est votre tour : la lecture commence");
         assert_eq!(queued(3, 1, 1), "Ajouté à la file, en position 3");
         assert_eq!(
             queued(3, 25, 80),

@@ -183,8 +183,7 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     alice
         .wait("Alice notified", |view| {
             view.share.sending.is_none()
-                && view.notice.as_deref()
-                    == Some("Un admin de « Chez nous » a arrêté votre partage d'écran")
+                && view.said() == Some("Un admin de « Chez nous » a arrêté votre partage d'écran")
         })
         .await;
     // Witness: he sees it, without a banner (F136).
@@ -260,8 +259,7 @@ async fn two_shares_silent_share_source_end_and_leaving_voice() {
     alice
         .wait("share stopped and said", |view| {
             view.share.sending.is_none()
-                && view.notice.as_deref()
-                    == Some("La fenêtre partagée s'est fermée : partage arrêté")
+                && view.said() == Some("La fenêtre partagée s'est fermée : partage arrêté")
         })
         .await;
     bob.wait("stop announced", |view| {

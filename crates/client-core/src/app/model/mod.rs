@@ -145,7 +145,7 @@ pub(crate) struct AppModel {
     pub(crate) composer: Composer,
     /// Drafts of the other channels, kept while they are hidden.
     drafts: HashMap<(ServerId, ChannelId), String>,
-    pub(crate) notice: Option<Translated>,
+    pub(crate) notices: super::notice::NoticeBoard,
     /// Neutral lines, one per server: my nickname changed while I was
     /// offline (F283).
     pub(crate) nickname_notes: Vec<(ServerId, Translated)>,
@@ -272,7 +272,7 @@ impl AppModel {
             modals: Modals::default(),
             composer: Composer::default(),
             drafts: HashMap::new(),
-            notice: None,
+            notices: super::notice::NoticeBoard::default(),
             nickname_notes: Vec::new(),
             zone,
             revisions: Revisions::default(),

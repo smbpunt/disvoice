@@ -235,7 +235,7 @@ fn clicking_a_pin_jumps_to_its_message() {
         ErrorCode::NotFound,
     );
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce message n'est plus disponible.")
     );
     assert_eq!(listed(&harness), [160, 40]);
@@ -316,7 +316,7 @@ fn the_server_refuses_the_fifty_first_pin() {
         ErrorCode::PinLimitReached,
     );
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Ce canal a déjà 50 messages épinglés.")
     );
     let commands = harness.intent(Intent::Pins(PinIntent::Unpin(message_id(160))));
@@ -332,7 +332,7 @@ fn the_server_refuses_the_fifty_first_pin() {
         Purpose::Pin(PinState::Unpinned),
         ErrorCode::Forbidden,
     );
-    let notice = harness.view().notice.expect("refus");
+    let notice = harness.view().said().map(str::to_owned).expect("refus");
     assert!(notice.starts_with("Désépinglage impossible : "), "{notice}");
 }
 

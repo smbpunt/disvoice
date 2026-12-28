@@ -166,9 +166,7 @@ impl AppModel {
             }
             (Some(dialog), state) => dialog.state = state,
             (None, PartState::Failed(why)) => {
-                self.notice = Some(Translated::new(move |lang| {
-                    ServerPhotoText::NotSaved(why.text(lang).to_owned()).text(lang)
-                }));
+                self.say(move |lang| ServerPhotoText::NotSaved(why.text(lang).to_owned()));
             }
             (None, PartState::Idle | PartState::Saving | PartState::Saved(_)) => {}
         }

@@ -74,7 +74,7 @@ fn the_refusals_of_the_server_are_said() {
         harness
             .model
             .request_failed(SERVER, Purpose::Group, &RequestError::Rejected(code));
-        harness.view().notice.expect("banner")
+        harness.view().said().map(str::to_owned).expect("banner")
     };
     let full = refused(&mut harness, ErrorCode::ConversationFull);
     assert!(

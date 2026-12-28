@@ -101,7 +101,7 @@ impl AppModel {
             return Vec::new();
         }
         let Some(place) = self.voice_place(states) else {
-            self.notice = Some(ShareLabel::JoinVoiceToShare.translated());
+            self.say(|_| ShareLabel::JoinVoiceToShare);
             return Vec::new();
         };
         if !self.can_share_here() {

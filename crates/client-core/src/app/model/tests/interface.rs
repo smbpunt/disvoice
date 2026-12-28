@@ -191,11 +191,19 @@ fn model_messages_use_the_displayed_language() {
     let mut harness = Harness::new();
     harness.model.system_language("en-GB");
     harness.intent(Intent::OpenInvite("disvoice://tronqué".into()));
-    let notice = harness.view().notice.expect("link refused");
+    let notice = harness
+        .view()
+        .said()
+        .map(str::to_owned)
+        .expect("link refused");
     assert!(notice.starts_with("Invalid invite link: "), "{notice}");
     harness.intent(Intent::SetLanguage(LanguageChoice::Fr));
     harness.intent(Intent::OpenInvite("disvoice://tronqué".into()));
-    let notice = harness.view().notice.expect("link refused");
+    let notice = harness
+        .view()
+        .said()
+        .map(str::to_owned)
+        .expect("link refused");
     assert!(
         notice.starts_with("Lien d'invitation invalide : "),
         "{notice}"

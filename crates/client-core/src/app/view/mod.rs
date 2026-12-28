@@ -201,7 +201,7 @@ pub use transfers::{
 };
 pub use types::{
     AppView, ChatView, ComposerView, ControlsView, FieldView, HistoryView, MainView,
-    NicknameNoteView, OfflineView, ParticipantView, SuggestionView, ToolbarButtonView,
+    NicknameNoteView, NoticeView, OfflineView, ParticipantView, SuggestionView, ToolbarButtonView,
     VoiceBarView, VoiceLinkView,
 };
 pub use unheard::{UnheardSettingsView, UnheardView};
@@ -268,10 +268,7 @@ impl AppModel {
             open_select: self.select.number(),
             main,
             modal,
-            notice: self
-                .notice
-                .as_ref()
-                .map(|notice| notice.text(self.lang()).to_owned()),
+            notice: self.notice_view(),
             nickname_notes: navigation::nickname_notes(self),
             voice: voice::bar(self, states),
             call: navigation::call_bar(self, states),

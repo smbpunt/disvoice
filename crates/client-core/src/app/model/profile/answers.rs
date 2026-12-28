@@ -97,9 +97,7 @@ impl AppModel {
             // part (disabled meanwhile): a refusal goes to the banner.
             None => {
                 if let PartState::Failed(why) = state {
-                    self.notice = Some(Translated::new(move |lang| {
-                        ProfileText::NotSaved(why.text(lang).to_owned()).text(lang)
-                    }));
+                    self.say(move |lang| ProfileText::NotSaved(why.text(lang).to_owned()));
                 }
             }
         }

@@ -32,6 +32,7 @@ mod log_view;
 mod modal;
 mod model;
 mod monogram;
+mod notice;
 mod outside;
 mod overlay;
 mod panels;
@@ -177,6 +178,8 @@ pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerMove, ViewerOrigin, ViewerPlace};
 pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
+/// Text of the information banner, to close it (F559).
+pub use notice::NoticeId;
 /// Pages of the help and of the agreement of the videos (F531, F538).
 pub use outside::OutsidePage;
 /// Place of the player of the videos (F532).
@@ -225,7 +228,7 @@ pub use view::{
     FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelMenuView,
     LevelOption, LevelView, LogsView, MainView, MemberMenuView, MemberView, MembersView,
     MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    NicknameNoteView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
+    NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
     ParticipantView, PasswordView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
     ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView, ShareButtonView,
     ShareItemView, ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView, SliderView,

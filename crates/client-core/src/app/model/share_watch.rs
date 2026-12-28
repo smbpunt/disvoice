@@ -94,7 +94,7 @@ impl AppModel {
     fn watch_place(&mut self, states: &dyn ServerStates) -> Option<Place> {
         let place = self.voice_place(states);
         if place.is_none() {
-            self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
+            self.say(|_| ShareLabel::JoinVoiceToWatch);
         }
         place.filter(|_| self.share.can_watch)
     }
@@ -170,9 +170,7 @@ impl AppModel {
     /// would seem to do nothing.
     fn say_ended(&mut self, video: VideoId) {
         if video.kind == VideoKind::Share {
-            self.notice = Some(Translated::new(|lang| {
-                ShareText::WatchFailed(ShareLabel::Ended.text(lang).to_owned()).text(lang)
-            }));
+            self.say(|lang| ShareText::WatchFailed(ShareLabel::Ended.text(lang).to_owned()));
         }
     }
 
@@ -239,9 +237,7 @@ impl AppModel {
             self.webcams_failed(&refused, &Failure::Webcam(view_refusal(error, zone)));
             return;
         }
-        self.notice = Some(Translated::new(|lang| {
-            ShareText::WatchFailed(watch_refusal(error, zone, lang)).text(lang)
-        }));
+        self.say(|lang| ShareText::WatchFailed(watch_refusal(error, zone, lang)));
     }
 
     /// A video of `user` started or stopped: the list leaves again if it is
@@ -303,9 +299,7 @@ impl AppModel {
         self.share.watched.retain(|watched| watched.video != video);
         match video.kind {
             VideoKind::Share => {
-                self.notice = Some(Translated::new(|lang| {
-                    ShareText::ViewFailed(error.text(lang).to_owned()).text(lang)
-                }));
+                self.say(|lang| ShareText::ViewFailed(error.text(lang).to_owned()));
             }
             VideoKind::Webcam => {
                 tracing::warn!("webcam not displayed: {}", error.text(Lang::En));

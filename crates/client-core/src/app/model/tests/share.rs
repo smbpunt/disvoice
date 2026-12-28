@@ -187,7 +187,7 @@ fn refusals_are_readable() {
         );
         assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
         let view = harness.view();
-        assert_eq!(view.notice.as_deref(), Some(notice));
+        assert_eq!(view.said(), Some(notice));
         assert!(view.share.sending.is_none());
         // It opens the launcher again.
         let open = Intent::Launcher(LauncherIntent::Open(LauncherTab::Screens));
@@ -243,7 +243,7 @@ fn a_source_that_ends_stops_and_announces_the_share() {
         assert_eq!(share_request(&commands), expected);
         let view = harness.view();
         assert!(view.share.sending.is_none());
-        assert_eq!(view.notice.as_deref(), Some(notice));
+        assert_eq!(view.said(), Some(notice));
     }
 }
 
@@ -261,7 +261,7 @@ fn a_share_that_cannot_begin_is_withdrawn_and_explained() {
     let view = harness.view();
     assert!(view.share.sending.is_none());
     let notice = "Partage interrompu : liaison vidéo impossible";
-    assert_eq!(view.notice.as_deref(), Some(notice));
+    assert_eq!(view.said(), Some(notice));
 }
 
 /// F125: image too heavy for the ceiling, said in plain words.
@@ -305,7 +305,7 @@ fn an_admin_stop_is_announced_to_the_sharer() {
     let view = harness.view();
     assert!(view.share.sending.is_none());
     assert_eq!(
-        view.notice.as_deref(),
+        view.said(),
         Some("Un admin de « Alpha » a arrêté votre partage d'écran")
     );
 }
@@ -389,7 +389,7 @@ fn a_stop_before_the_ack_releases_the_source() {
     let commands = harness.message(A, stopped);
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
     assert_eq!(
-        harness.view().notice.as_deref(),
+        harness.view().said(),
         Some("Le partage d'écran n'est plus permis dans ce canal")
     );
     let late = harness.model.request_answered(

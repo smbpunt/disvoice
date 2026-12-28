@@ -248,11 +248,15 @@ fn a_refusal_shows_the_limit_text() {
     let mut harness = harness(Role::Member, four());
     let limit = RequestError::Rejected(ErrorCode::ReactionLimitReached);
     harness.model.request_failed(SERVER, Purpose::React, &limit);
-    assert_eq!(harness.view().notice.as_deref(), Some(LIMIT));
+    assert_eq!(harness.view().said(), Some(LIMIT));
     harness
         .model
         .request_failed(SERVER, Purpose::React, &RequestError::NotConnected);
-    let notice = harness.view().notice.expect("refusal explained");
+    let notice = harness
+        .view()
+        .said()
+        .map(str::to_owned)
+        .expect("refusal explained");
     assert!(notice.starts_with("Réaction refusée : "), "{notice}");
 }
 

@@ -108,7 +108,7 @@ fn the_server_turns_the_webcam_off() {
         let commands = harness.message(A, stopped(reason));
         assert_eq!(effects(&commands), [WebcamCommand::Stop]);
         assert_eq!(share_request(&commands), None);
-        assert_eq!(harness.view().notice.as_deref(), Some(notice));
+        assert_eq!(harness.view().said(), Some(notice));
         assert_eq!(state(&harness), OFF);
 
         let mut harness = with_camera(false);
@@ -141,7 +141,7 @@ fn a_camera_that_goes_away_turns_the_webcam_off() {
     let request = Some((stop(), ShareRequest::StopWebcam));
     assert_eq!(share_request(&commands), request);
     let gone = "La caméra n'est plus disponible : webcam éteinte";
-    assert_eq!(harness.view().notice.as_deref(), Some(gone));
+    assert_eq!(harness.view().said(), Some(gone));
 
     let mut harness = with_camera(false);
     let commands = engine(&mut harness, WebcamEvent::PreviewEnded);
@@ -173,6 +173,11 @@ fn a_webcam_resumes_with_the_share_then_both_stop() {
     let off = ShareCommand::Webcam(WebcamCommand::Stop);
     assert_eq!(share_commands(&commands), [off, ShareCommand::StopSending]);
     assert_eq!(state(&harness), OFF);
+    // One text for the link lost, not one for each of what it carried.
+    let once = "Partage interrompu : liaison vidéo perdue";
+    assert_eq!(harness.view().said(), Some(once));
+    harness.close_notice();
+    assert_eq!(harness.view().said(), None);
 
     // Alone, it resumes too, and says why it stops.
     let mut harness = with_camera(true);
@@ -182,7 +187,7 @@ fn a_webcam_resumes_with_the_share_then_both_stop() {
     }
     lost(&mut harness);
     let notice = "Webcam éteinte : liaison vidéo perdue";
-    assert_eq!(harness.view().notice.as_deref(), Some(notice));
+    assert_eq!(harness.view().said(), Some(notice));
 }
 
 /// F457: the share stopped, the webcam goes on, and the other way round.

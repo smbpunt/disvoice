@@ -32,7 +32,7 @@ const FAILURES: [(&str, &str, &str); 13] = [
     ("widgets.rs", "icon_button", "alert"),
     ("widgets.rs", "link_colors", "on_alert"),
     ("widgets.rs", "badge_color", "alert"),
-    ("main_area.rs", "notice_bar", "alert"),
+    ("notice.rs", "look", "alert"),
     ("admin_storage.rs", "alert_banner", "alert"),
     ("composer.rs", "footer", "alert_text"),
     ("controls.rs", "unheard_text", "alert_text"),

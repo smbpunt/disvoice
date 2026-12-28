@@ -37,6 +37,7 @@ use disvoice_protocol::{ChannelId, MessageId};
 
 use super::composer::FormatButton;
 use super::interface_prefs::{Appearance, ThemeChoice};
+use super::notice::NoticeId;
 use super::thread::ScrollReport;
 use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
@@ -196,8 +197,10 @@ pub enum Intent {
     TrustCertificate,
     /// Fingerprint alert: refuse the new certificate.
     RejectCertificate,
-    /// Closes the information banner.
-    DismissNotice,
+    /// Closes this text of the information banner.
+    DismissNotice(NoticeId),
+    /// The pointer came on the banner, or left it: its time stops (F559).
+    HoverNotice(bool),
     /// Joins a voice channel of the displayed server and displays its chat; the
     /// active voice channel of another server is left (F07).
     JoinVoice(ChannelId),
