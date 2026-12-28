@@ -69,11 +69,15 @@ impl AppModel {
         }
     }
 
-    /// Refusal of `start_webcam`: the camera is released.
+    /// Refusal of `start_webcam`: the camera is released. Nothing is said of it
+    /// when the server itself is lost (F561).
     pub(super) fn webcam_refused(&mut self, turn: u64, error: &RequestError) -> Vec<Command> {
         let announcing = matches!(self.webcam.filming, Filming::Announcing { .. });
         if !announcing || turn != self.webcam.turn {
             return Vec::new();
+        }
+        if let RequestError::NotConnected | RequestError::Interrupted = error {
+            return self.release_webcam();
         }
         let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
@@ -82,11 +86,8 @@ impl AppModel {
         self.release_webcam()
     }
 
-    /// Failure of `stop_webcam`; already off is what was wanted.
+    /// Failure of `stop_webcam`, mine or that of another: it may still be on.
     pub(super) fn webcam_stop_failed(&mut self, error: &RequestError) {
-        if *error == RequestError::Rejected(ErrorCode::NotFound) {
-            return;
-        }
         let zone = self.zone;
         let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
         self.notice = Some(Translated::new(|lang| {

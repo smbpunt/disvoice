@@ -3,8 +3,9 @@
 //! rate, brought to the requested size (proportions kept, never
 //! enlarged), converted to NV12 and pushed into memory.
 //!
-//! One thread per capture: it enters the COM apartment, creates the session
-//! and waits for the stop order. Frames arrive on a system thread
+//! One thread per capture: it enters the COM apartment, creates the source and
+//! its session, waits for the stop order while it handles its messages, then
+//! releases them. No other thread touches the source (F558). Frames arrive on a system thread
 //! ("free-threaded" pool) and are converted there. The capture stops
 //! when the source is dropped, when the pipeline closes its queue, when the
 //! shared window closes or is hidden for good (or the screen is unplugged), or
@@ -15,18 +16,19 @@
 //! touches another (F456).
 
 mod frames;
+mod messages;
 mod session;
+mod stop;
 #[cfg(test)]
 mod tests;
 mod watched;
 
-use std::sync::mpsc::{Receiver, Sender, channel};
-
-use disvoice_client_core::media::{CaptureRequest, FrameSink, MediaError, ScreenSource, SourceEnd};
+use disvoice_client_core::media::{CaptureRequest, FrameSink, MediaError, ScreenSource};
 use disvoice_protocol::ShareSource;
 use windows::Graphics::Capture::GraphicsCaptureSession;
 
 use self::session::Capture;
+use self::stop::{Stop, StopReason, Stopped, stop_order};
 use self::watched::Watched;
 use super::com::{ComApartment, ComThread, Ready};
 use super::picker::Target;
@@ -40,32 +42,6 @@ pub(super) fn is_supported() -> bool {
         .unwrap_or(false)
 }
 
-/// Why a capture stops.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StopReason {
-    /// The source was dropped or restarted.
-    Dropped,
-    /// The pipeline closed its queue.
-    SinkClosed,
-    /// The shared window is no longer there, or the screen was unplugged.
-    SourceClosed,
-    /// The graphics device was lost.
-    DeviceLost,
-}
-
-impl StopReason {
-    /// What the pipeline is told of it: nothing if it asked for it.
-    fn told(self, target: &Target) -> Option<SourceEnd> {
-        match (self, target) {
-            (Self::Dropped | Self::SinkClosed, _) => None,
-            (Self::SourceClosed, Target::Window { .. }) => Some(SourceEnd::Closed),
-            (Self::SourceClosed, Target::Monitor { .. }) | (Self::DeviceLost, _) => {
-                Some(SourceEnd::Interrupted)
-            }
-        }
-    }
-}
-
 /// Chosen screen or window, captured from `start`.
 pub(super) struct WindowsScreen {
     target: Target,
@@ -77,7 +53,7 @@ pub(super) struct WindowsScreen {
 struct Running {
     /// Stop order (the system handlers keep a copy
     /// to stop as well).
-    stop: Sender<StopReason>,
+    stop: Stop,
     _thread: ComThread,
 }
 
@@ -99,7 +75,7 @@ impl ScreenSource for WindowsScreen {
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError> {
         // A capture already running is stopped before the new one.
         self.running = None;
-        let (stop, stopped) = channel::<StopReason>();
+        let (stop, stopped) = stop_order()?;
         let target = self.target.clone();
         let handler_stop = stop.clone();
         // Start too slow: the caller gave up, the thread sees it when
@@ -123,15 +99,15 @@ impl ScreenSource for WindowsScreen {
 fn run(
     target: Target,
     request: CaptureRequest,
-    (sink, handler_stop): (FrameSink, Sender<StopReason>),
-    stopped: &Receiver<StopReason>,
+    (sink, handler_stop): (FrameSink, Stop),
+    stopped: &Stopped,
     ready: &Ready,
 ) {
     // Kept to tell the pipeline that the source stopped on its own.
     let ended = sink.clone();
     let started = ComApartment::multithreaded().and_then(|com| {
         let source = Watched::new(&target, handler_stop.clone())?;
-        let capture = Capture::start(&source.item, request, sink, handler_stop)?;
+        let capture = Capture::start(&source, request, sink, handler_stop)?;
         Ok((com, source, capture))
     });
     let (_com, source, capture) = match started {
@@ -156,6 +132,6 @@ fn run(
 impl Drop for Running {
     fn drop(&mut self) {
         // Stop order; the `_thread` field then waits for the thread to end.
-        let _ = self.stop.send(StopReason::Dropped);
+        self.stop.tell(StopReason::Dropped);
     }
 }

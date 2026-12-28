@@ -1,7 +1,9 @@
 //! End of the shared window (F555), with real windows opened here and no
 //! graphics card: only the capture of the images needs one.
 
-use std::sync::mpsc::{Receiver, Sender, channel};
+mod one_thread;
+
+use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::media::SourceEnd;
@@ -14,7 +16,7 @@ use super::super::com::ComApartment;
 use super::super::picker::Target;
 use super::super::presence::HIDDEN_FOR;
 use super::super::test_window::{Mood, TestWindow};
-use super::StopReason;
+use super::stop::{Stop, StopReason, stop_order};
 use super::watched::Watched;
 
 /// At most, from the end of the window to the stop of the share.
@@ -23,7 +25,7 @@ const AT_MOST: Duration = Duration::from_secs(2);
 /// Longer than what makes a hidden window over.
 const LONG_ENOUGH: Duration = Duration::from_millis(1_600);
 
-fn target(window: &TestWindow) -> Target {
+pub(super) fn target(window: &TestWindow) -> Target {
     Target::Window {
         hwnd: window.hwnd,
         pid: std::process::id(),
@@ -31,10 +33,10 @@ fn target(window: &TestWindow) -> Target {
 }
 
 /// Follows `window` as a capture does, on its own thread. What is returned
-/// says why it ends; dropped, the sender ends it.
-fn follow(window: &TestWindow) -> (Receiver<StopReason>, Sender<StopReason>) {
+/// says why it ends, and ends it.
+fn follow(window: &TestWindow) -> (Receiver<StopReason>, Stop) {
     let target = target(window);
-    let (stop, stopped) = channel();
+    let (stop, stopped) = stop_order().unwrap();
     let (over, ended) = channel();
     let (ready, started) = channel();
     let asked = stop.clone();
@@ -75,12 +77,12 @@ fn a_closed_window_ends_the_share_within_two_seconds() {
 fn the_system_says_by_itself_that_a_window_closed() {
     let _com = ComApartment::multithreaded().unwrap();
     let window = TestWindow::open(Mood::Alive);
-    let (stop, stopped) = channel();
+    let (stop, stopped) = stop_order().unwrap();
     let _source = Watched::new(&target(&window), stop).unwrap();
-    assert!(stopped.try_recv().is_err(), "still open");
+    assert_eq!(stopped.wait(Duration::ZERO), None, "still open");
     drop(window);
     // Nobody looks at the window here.
-    let said = stopped.recv_timeout(AT_MOST).expect("said by the system");
+    let said = stopped.wait(AT_MOST).expect("said by the system");
     assert_eq!(said, StopReason::SourceClosed);
 }
 
@@ -124,6 +126,25 @@ fn a_frozen_window_is_still_shared() {
     let window = TestWindow::open(Mood::Frozen);
     let (ended, _asked) = follow(&window);
     assert!(ended.recv_timeout(Duration::from_secs(9)).is_err());
+}
+
+/// Told from another thread, the capture thread wakes at once: changing the
+/// source waits for it.
+#[test]
+fn a_stop_wakes_the_capture_thread() {
+    let (stop, stopped) = stop_order().unwrap();
+    let start = Instant::now();
+    let teller = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        stop.tell(StopReason::Dropped);
+        // Kept until the end: its loss would stop the capture too.
+        stop
+    });
+    let told = stopped.wait(Duration::from_secs(30));
+    let taken = start.elapsed();
+    assert_eq!(told, Some(StopReason::Dropped));
+    assert!(taken < Duration::from_secs(10), "woken after {taken:?}");
+    drop(teller.join().unwrap());
 }
 
 /// The rest is not a window that closed: nothing is told of a stop that was

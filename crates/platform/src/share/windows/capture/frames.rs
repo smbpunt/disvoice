@@ -6,7 +6,6 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
 
 use disvoice_client_core::media::{CaptureRequest, Delivery, FrameSink, FrameSize, MediaError};
 use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool};
@@ -21,8 +20,8 @@ use super::super::pacing::FramePacer;
 use super::super::sizing::{even_size, output_size, visible_region};
 use super::super::stable_size::StableSize;
 use super::super::ticks::from_ticks;
-use super::StopReason;
 use super::session::{AgileDevice, PIXEL_FORMAT, POOL_BUFFERS};
+use super::stop::{Stop, StopReason};
 
 /// What the frame handler keeps between two frames.
 pub(super) struct Frames {
@@ -30,7 +29,7 @@ pub(super) struct Frames {
     device: AgileDevice,
     sink: FrameSink,
     max_size: FrameSize,
-    stop: Sender<StopReason>,
+    stop: Stop,
     /// An error has already been logged at `warn`.
     warned: AtomicBool,
 }
@@ -54,7 +53,7 @@ impl Frames {
         device: AgileDevice,
         request: CaptureRequest,
         initial: SizeInt32,
-        (sink, stop): (FrameSink, Sender<StopReason>),
+        (sink, stop): (FrameSink, Stop),
     ) -> Result<Self, MediaError> {
         let adopted = even_size(initial.Width, initial.Height);
         converter.prepare(
@@ -88,7 +87,7 @@ impl Frames {
             .map_or(true, |state| state.converter.device_lost());
         if lost {
             tracing::warn!("graphics device lost ({error}): capture stopped");
-            let _ = self.stop.send(StopReason::DeviceLost);
+            self.stop.tell(StopReason::DeviceLost);
         } else if !self.warned.swap(true, Ordering::Relaxed) {
             tracing::warn!("captured frame lost: {error} (the next ones at debug)");
         } else {
@@ -144,7 +143,7 @@ impl Frames {
         drop(state);
         drop(frame);
         if self.sink.push(video) == Delivery::Closed {
-            let _ = self.stop.send(StopReason::SinkClosed);
+            self.stop.tell(StopReason::SinkClosed);
         }
         Ok(())
     }
