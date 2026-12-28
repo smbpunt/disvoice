@@ -97,10 +97,10 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 
 - **C1** — Sans le programme de musique, un direct ou une vidéo pour adultes n'est reconnu qu'à l'ouverture du lecteur ; les playlists y sont impossibles, vidéos comprises (F520, F546). La spec les refuse ou les permet sans cette réserve.
 - **C2 (changé)** — Une vidéo n'avance que si quelqu'un la regarde ; sinon elle attend, sans limite de temps, et rien n'est passé. Un clic sur « Regarder » vaut pour toute la file (F530, F534).
-- **C3** — Le message arrive quand l'élément joue vraiment ou est refusé, pas à l'ajout : une playlist n'envoie pas 25 messages d'un coup (F539).
+- **C3 (changé le 28/12/2026)** — Pour une vidéo, le message arrive dès son tour ; une playlist a un seul message (F539, F563, D14 et D22).
 - **C4 (changé)** — Une pause faite dans le lecteur par qui contrôle vaut pour tous ; par un autre, chez lui seulement (F534).
-- **C5** — Volume commun réglé par qui contrôle ; volume personnel à 50 % au départ (F526).
-- **C6** — Bornes : 50 éléments, 25 par membre, 6 h de musique, 12 h de vidéo (F519).
+- **C5 (changé le 28/12/2026)** — Plus de volume commun ; volume personnel à 50 % au départ (F526, D1).
+- **C6 (changé le 28/12/2026)** — Bornes : 200 éléments, 100 par membre (D21), 6 h de musique, 12 h de vidéo (F519).
 - **C7** — 30 secondes de grâce quand le canal se vide, pour qu'une coupure n'efface pas la file (F525).
 - **C8** — « Personne » vaut aussi pour les admins au lancement ; ils gardent le contrôle (F541).
 - **C9** — Fermer le droit arrête la lecture en cours, comme pour les partages (F541).
@@ -112,18 +112,83 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **C15** — Une version à la fin de chaque livraison : `0.14.0-beta.1`, puis `0.14.0-beta.2`.
 
 - **C16** — Une vidéo bloquée n'est passée que si le demandeur, un admin ou tous les spectateurs le constatent (F536).
-- **C17** — La file et le volume ne sont visibles que des présents et des admins (F543).
-- **C18** — Programme de musique perdu : une minute d'attente, puis toute la musique de la file est retirée ; les vidéos restent (F549).
+- **C17** — La file n'est visible que des présents et des admins (F543).
+- **C18 (changé le 28/12/2026)** — Programme de musique perdu : reprise seule sous une minute, file gardée jusqu'à 10 minutes, puis musique retirée ; les vidéos restent (F549, D26).
 - **C19** — L'instant de départ d'un lien (`t=43`) est ignoré (F515).
 - **C20** — 10 lancements et 10 recherches par minute et par membre (F519).
 - **C21** — Un admin hors du canal contrôle par la file, ouverte depuis le menu du canal (F528).
+
+## V1.14 — écrans de la vidéo et de la musique (28/12/2026)
+
+**[Maquettes validées par Bastien](https://claude.ai/code/artifact/4140aa79-6b82-4e69-82e5-8952ada24789)** : 1. vidéo en cours, 2. vidéo lancée avant « Regarder », 3. musique en cours, 4. volume du bot, 5. réponse dans le chat. Le lien est privé : il s'ouvre avec le compte de Bastien. Export à lire par les agents : [maquettes.html](maquettes.html). À coder dans la `0.14.0-beta.2`.
+
+**Décidé par Bastien**
+
+- **D1** — Plus de « Volume pour tous » : chacun choisit ce qu'il entend. `!volume` disparaît avec lui (F514, F526).
+- **D2** — Pour une vidéo, le volume du lecteur YouTube fait foi ; « Mon volume » disparaît (F526).
+- **D3** — La musique est un participant de plus, un bot, et ne change rien d'autre au salon. Son volume se règle sur sa carte, comme pour un membre ; la carte a aussi « Pause », « Suivant » et « File » (F527).
+- **D4** — La barre de pilotage passe sous la vidéo. Elle garde sa barre d'avancement : celle de YouTube ne déplace les autres que chez qui contrôle (F534), et n'existe pas avant « Regarder » (F528).
+- **D5** — La rangée d'avatars disparaît pendant une vidéo, comme le texte « Casque conseillé » (F528).
+- **D6** — « Ne plus regarder » devient un œil barré, tout à droite. Pas de porte : elle se confondrait avec « Quitter » (F528).
+- **D7** — Plus de bandeau « C'est votre tour : la lecture commence » : le message du chat suffit. Il gagne un bouton « Aller voir la vidéo » (F539).
+- **D8** — Les avatars de l'appel sont centrés en hauteur, avec ou sans lecture.
+
+**Précisé en écrivant, à redire à Bastien**
+
+- **D9** — Le volume choisi dans YouTube est gardé d'un lancement à l'autre, par Disvoice : le lecteur, lui, ne garde rien sur le disque (F537).
+- **D10** — S'il y a des webcams pendant une vidéo, la rangée reste, avec elles seules (F481). Même règle pendant un partage d'écran (D16).
+- **D11** — Le bouton du chat n'est montré qu'à ceux qui voient le canal vocal, et seulement tant que la vidéo est en cours.
+
+**À prévoir en codant**
+
+- La page du lecteur ne dit pas encore son volume : l'ajouter à ce qu'elle envoie (`page.html`), et distinguer un geste de la personne d'une baisse faite par Disvoice.
+- Retirer le volume commun du protocole (`PlaybackVolume`, `set_playback_volume`), du serveur, de `disvoice-cli` et de `PROTOCOL.md`, dans le même changement.
+- Le client doit savoir, pour un message du chat, si sa vidéo est encore en cours, sans apprendre le canal vocal à qui ne le voit pas.
+
+## V1.14 — cadrage de la `0.14.0-beta.2` (28/12/2026)
+
+**Décidé par Bastien**, point par point.
+
+- **D12** — Réduction de bruit : « Standard » montrée active, « Avancée » cliquable pour réessayer, et la cause affichée (F126). « Pas supporté sous Windows 10 » n'est pas écrit : rien ne le prouve. Chercher la vraie cause chez le testeur (#19).
+- **D13** — Bandeaux : 2 s en vert, 4 s neutre, 5 s en rouge, ou jusqu'à « Fermer » ; un message important revient après un message court (F559).
+- **D14** — Le message d'une vidéo arrive dès son tour, avec son bouton, sans attendre un spectateur (F539).
+- **D15** — Un bouton, pas de redirection automatique. Hors du vocal : « Rejoindre et voir la vidéo » (F539).
+- **D16** — La rangée d'avatars disparaît aussi pendant un partage d'écran ; les webcams restent (F481, #23).
+- **D17** — Texte du chat sélectionnable comme sur le web, sur plusieurs messages (F560, #24).
+- **D18** — En plein écran, la barre disparaît après 3 s sans mouvement de la souris (F528).
+- **D19** — « File » est visible de tous ceux du canal sur la carte du bot (F527).
+- **D20** — Boutons dans la file, et ordre changé par un admin (F562).
+- **D21** — 200 éléments, dont 100 par personne (F519) : à 25, relancer une longue playlist redonnait toujours son début.
+- **D22** — Une playlist laisse un seul message, avec son lien (F563).
+- **D23** — Barre d'avancement sur la carte du bot (F527). Elle n'est pas sur la maquette.
+- **D24** — Une vidéo que personne ne regarde retient aussi les morceaux placés derrière. Règle gardée : « Suivant » suffit.
+- **D25** — YouTube refuse l'adresse : 10 minutes sans aucune demande, puis 30 ; file gardée en pause (F564).
+- **D26** — Programme de musique perdu : file gardée 10 minutes au lieu d'une (F549).
+- **D27** — Bouton des épinglés masqué sans épinglé (F218) ; fausse erreur de webcam corrigée (F561).
+- **D28** — Hors de cette version : contrôle ouvert à tous (#22, avec les droits de la 1.15), filtres de recherche (#25), écran d'administration, fond animé et halo dans tous les thèmes.
+
+**Choix pris sans lui, présentés et acceptés le 28/12/2026** : C7 à C9, C11, C19, C20, X5, X46, X49, X50 et X57. Les limites de C6 restantes (6 h, 12 h) aussi.
+
+**Précisé en écrivant, confirmé par Bastien le 28/12/2026**
+
+- **D29** — Un morceau de playlist refusé est sauté sans message : sinon une playlist abîmée remplirait le chat (F563).
+- **D30** — « Vider la file » demande une confirmation, « Tout arrêter » non (F562).
+
+**À prévoir en codant**
+
+- Une file de 200 éléments ne tient sans doute pas dans une trame de 64 Ko : l'envoyer par morceaux. Le serveur demande aujourd'hui 50 vidéos par playlist : passer à 200, et vérifier `yt-dlp` sur le NAS.
+- Le nom de la playlist n'est peut-être pas donné par `yt-dlp` ; le lien suffit sinon.
+- La souris au-dessus du lecteur est reçue par YouTube : vérifier que le client la voit bouger en plein écran. Repli : la barre revient quand la souris touche le bord de l'écran.
+- L'arrêt sur refus ne concerne que « not a bot » et 429, pas un 403 isolé. La vidéo témoin des mises à jour respecte aussi l'attente.
+- Bouton des épinglés : le client ne connaît leur nombre qu'en ouvrant la liste ; le donner dans le protocole.
+- gpui n'offre pas de sélection de texte entre éléments : à vérifier en premier dans la tâche.
 
 ## V1.14 — limites connues d'avance
 
 - **Direct sans le programme de musique** : aucun signe officiel ; un direct peut passer si le lecteur ne le trahit pas.
 - **« Made for Kids »** : non vérifié, faute de clé Google. Obligation de YouTube non tenue, à écrire dans la page de confidentialité.
 - **Serveur loué** : jamais essayé. La mesure de T203 se fait sur le NAS de Bastien ; `docs/MUSIQUE.md` dit que YouTube bloque souvent ces adresses.
-- **Écho** : sur haut-parleurs, le micro renvoie la vidéo aux autres. Casque conseillé, écrit dans le client.
+- **Écho** : sur haut-parleurs, le micro renvoie la vidéo aux autres. Le client ne l'écrit plus depuis le 28/12/2026 (D5).
 - **Sortie audio** : le lecteur suit celle du système, pas celle choisie dans Disvoice.
 - **Niveau** : un morceau peut être plus fort qu'un autre.
 - **`yt-dlp`** peut cesser de marcher du jour au lendemain, le temps d'un correctif.
@@ -205,12 +270,27 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 | 5 téléchargements et 3 recherches | moins de 512 Mo | 458 Mo sans moteur ; avec Deno, 498 Mo et 4 processus tués |
 | Arrêt forcé | rien ne reste | aucun processus ; un fichier temporaire possible, d'où un dossier par lancement |
 
-**Pas mesuré** : les 48 h sur le NAS (T203.1), un processeur faible, amd64, les vrais messages de blocage.
+**Sur le NAS de Bastien, 48 h** (T203.1, 26 au 28/12/2026, x86_64, `yt-dlp` 2026.12.22.232701, 576 demandes)
+
+| Mesure | Attendu | Obtenu |
+| --- | --- | --- |
+| Réussites, sans les essais de moteurs | 95 % | 96,5 % (463 sur 480) |
+| Recherche | 4 s | **dépassé** : p95 8,1 s ; médiane 3,2 s |
+| Lien au premier son, sans moteur JavaScript | 8 s | **dépassé** : p95 12,0 s ; médiane 3,7 s ; 25 sur 92 après plusieurs essais |
+| Idem avec Deno | — | 46 sur 48 ; médiane 11,7 s ; p95 15,5 s |
+| Idem avec QuickJS-NG | — | 2 sur 48, écarté ; surtout « Broken pipe », cause non cherchée |
+| Mémoire d'une demande | — | médiane 57 Mo, maximum 377 Mo |
+
+YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont des demandes non envoyées pendant la pause qui suit un refus. Cause de la lenteur des recherches non établie. Après chaque refus, l'essai a attendu environ 35 minutes et la première demande suivante a abouti ; une attente plus courte, comme les 10 minutes de F564, n'a pas été essayée. Fichiers de l'essai : [bilan](essai-nas/resultat.txt), [journal](essai-nas/journal.txt).
+
+**Décision de Bastien (28/12/2026)** : ces temps sont acceptés et la musique continue, sans moteur JavaScript. Quand YouTube ne répond pas, un message invite à réessayer plus tard ; l'usage réel dira si cela suffit.
+
+**Piste gardée pour plus tard : Deno en secours.** Après trois refus du lien de son, une dernière tentative avec Deno. Sur le NAS, elle a servi 3 fois sur 92 et réussi les 3 fois, en 25 à 27 s au total. Prix : image de 8 à 56 Mo, environ 320 Mo de mémoire, un seul moteur à la fois. À reprendre si les échecs gênent à l'usage ; code d'essai dans la branche `proto/v1.14-ytdlp`.
 
 **Ce qui corrige les choix techniques ci-dessus**
 
 - **Moteur JavaScript** : pas nécessaire pour le chemin principal. Le client `visionos` de `yt-dlp` s'en passe, mais environ un lien de son sur quatre est refusé (403) ; un lien neuf marche. Trois extractions au plus, puis le moteur en dernier recours, un seul à la fois.
-- **Choix du moteur** : rouvert. Alpine a un paquet `deno`. Deno refuse à un script de lancer un programme, QuickJS-NG non ; il prend environ 320 Mo et porte l'image de 8 à 56 Mo. À trancher avec les chiffres du NAS ; sans eux, pas de moteur dans l'image.
+- **Choix du moteur** : rouvert. Alpine a un paquet `deno`. Deno refuse à un script de lancer un programme, QuickJS-NG non ; il prend environ 320 Mo et porte l'image de 8 à 56 Mo. Tranché le 28/12/2026 : pas de moteur pour l'instant, Deno gardé comme piste (ci-dessus).
 - **Clé officielle** : `AC0C BBE6 848D 6A87 3464 AF4E 57CF 6593 3B5A 7581`, publiée dans `public.key` du dépôt `yt-dlp/yt-dlp`. Le fichier signé ne contient pas la version : la comparer à celle que donne le programme, sinon une ancienne version renommée passe.
 
 **Raisons d'un échec** (T219)
@@ -268,7 +348,7 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 
 - **X25** (T212) — Une commande commence au tout premier caractère ; avec une espace devant, c'est un message. Le texte part à l'envoi et ne revient que si la demande n'est pas partie.
 - **X26** (T212) — Les vitesses sont quatre petits boutons, pas une liste : une liste ouverte couvrirait le lecteur et le mettrait en pause (F533).
-- **X27** (T212) — « Tout arrêter » et « vider la file » n'existent qu'en commande, sans bouton.
+- **X27** (T212, changé le 28/12/2026) — « Tout arrêter » et « vider la file » n'existaient qu'en commande ; ils ont des boutons dans la file (F562, D20).
 - **X28** (T212) — Un membre ouvre la file de son canal depuis le menu du canal ; un admin, celle de tous.
 
 - **X29** (T216) — La ligne de commande n'affiche aucune vidéo et ne dit jamais qu'elle regarde : la vidéo lancée attend un spectateur. `seek` y prend des secondes seulement.
@@ -308,7 +388,7 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 
 - **X57** (T226) — Le conteneur de musique a 768 Mo de mémoire au plus, au lieu de 512 : 458 Mo mesurés avec huit `yt-dlp`, et la mise à jour en ajoute un neuvième.
 - **X58** (T226) — L'image de musique n'est pas publiée avec la `0.14.0-beta.1`, dont le serveur ne joue pas encore de musique.
-- **X59** (T226) — Aucun moteur JavaScript dans l'image tant que les mesures du NAS (T203.1) manquent.
+- **X59** (T226) — Aucun moteur JavaScript dans l'image. Confirmé par Bastien le 28/12/2026 après les mesures du NAS ; Deno reste une piste.
 - **X60** (T226) — Chaque image publiée est contrôlée avant de recevoir son étiquette de version, avec un faux `yt-dlp` et sans réseau.
 
 - **X61** (T210) — Les ordres à la page passent par `Runtime.evaluate` : la voie habituelle de WebView2 compte comme un clic de la personne, et une page hostile aurait pu ouvrir des onglets seule.

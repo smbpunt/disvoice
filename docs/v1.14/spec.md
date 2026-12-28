@@ -1,6 +1,6 @@
 # V1.14 — Musique et vidéos YouTube
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026.
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, revus avec lui le 28/12/2026 : musique revalidée sujet par sujet, corrections et interface de la `0.14.0-beta.2` ajoutées (§ 10).
 
 ## 1. Principe
 
@@ -35,6 +35,9 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Il met `yt-dlp` à jour seul, au démarrage et chaque jour.
 - Il fait aussi la **recherche par titre**, pour la musique et pour les vidéos.
 - **Sans ce programme**, les vidéos marchent encore avec un lien. Le reste (`!play`, recherche par titre, playlist) répond « Fonctionnalité non disponible sur ce serveur ».
+- Il s'installe avec Docker, dans la même stack que le serveur, ou sur une autre machine.
+- **Quand YouTube refuse l'adresse**, plus personne ne peut le solliciter pendant 10 minutes, puis 30 minutes si le refus continue. `!play` dit combien de temps attendre. La file est gardée, en pause ; quelqu'un qui contrôle la musique clique sur « Reprendre ».
+- **Quand le programme s'arrête** : revenu en moins d'une minute, la musique reprend seule au même endroit ; entre 1 et 10 minutes, la file est gardée et on clique sur « Reprendre » ; au-delà, ses morceaux sont retirés, avec un seul avis.
 - La documentation dit clairement que cet usage est contraire aux conditions de YouTube, et que YouTube peut bloquer l'adresse du serveur.
 
 ## Consigne pour les agents
@@ -51,6 +54,7 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - L'aperçu d'un lien YouTube dans le chat a un bouton **« Regarder ensemble »**.
 - Musique et vidéos partagent **une seule file par canal**, jouée dans l'ordre des demandes.
 - Une **playlist** ajoute ses morceaux à la file. Les directs sont refusés.
+- La file contient **200 éléments au plus, dont 100 par personne**.
 
 ## 5. Contrôler
 
@@ -59,12 +63,15 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Ces actions valent **pour tout le monde**, faites avec nos boutons ou **directement dans l'image YouTube** : si celui qui a la main met en pause, c'est en pause pour tous.
 - **Un admin a toujours la main** : il fait tout cela sur n'importe quelle lecture, l'arrête ou vide la file.
 - S'il quitte le canal, la lecture continue et **toutes les personnes du canal** peuvent la contrôler.
-- Tout se fait par des commandes et par des **boutons dans l'appel** : lecture en cours, barre d'avancement, file, pause, suivant, vitesse.
+- Tout se fait par des commandes et par des **boutons dans l'appel** : sous la vidéo, une barre avec l'avancement, la file, pause, suivant et vitesse ; pour la musique, la carte du bot. [Maquettes](maquettes.html) du 28/12/2026.
+- La carte du bot a aussi une petite barre d'avancement. Tous ceux du canal y voient le bouton « File ».
+- **Dans la file**, des boutons : « Suivant » pour ce qui joue ; pour un admin, « Vider la file », « Tout arrêter » et l'ordre, changé en faisant glisser une ligne ; pour un membre, « Retirer mes demandes ». Les commandes restent.
+- **En plein écran**, la barre de la vidéo disparaît après 3 secondes sans bouger la souris et revient dès qu'elle bouge. Ailleurs, elle reste visible.
 - La lecture s'arrête quand la file est finie ou que le canal vocal est vide.
 
 ## 6. Regarder et écouter
 
-- La **musique** s'entend dès qu'on est dans le canal.
+- La **musique** s'entend dès qu'on est dans le canal. Elle y est comme un participant de plus, un bot, et le salon ne change pas.
 - Une **vidéo ne s'ouvre jamais seule** : chacun clique sur « Regarder ».
 - Un seul clic suffit pour toute la file, jusqu'à « Ne plus regarder ».
 - **Tant que personne ne regarde, rien n'avance** : la vidéo attend, sans limite de temps, et reste dans la file. Rien n'est passé tout seul. Si tout le monde arrête en cours de route, elle attend là où elle en était.
@@ -72,11 +79,13 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Lancer une vidéo quand rien ne joue fait **un son dans le canal**, comme un partage. Les suivantes de la file n'en font pas.
 - **Chacun a sa propre qualité** : c'est le lecteur YouTube qui la gère.
 - La vidéo **s'ajoute** aux trois partages du canal, elle ne prend pas une de leurs places.
-- **Volume commun**, et chacun règle le sien en plus. La lecture baisse pour la parole prioritaire d'un admin, pas quand un membre parle.
+- **Chacun règle son volume**, personne celui des autres : dans le lecteur YouTube pour une vidéo, sur la carte du bot pour la musique (changé par Bastien le 28/12/2026 ; il y avait aussi un volume commun). La lecture baisse pour la parole prioritaire d'un admin, pas quand un membre parle.
 
 ## 7. Messages dans le chat
 
 - **Un message par morceau ou par vidéo**, avec le titre, le lien et la personne qui l'a demandé. On retrouve ainsi ce qui a été écouté.
+- **Pour une vidéo**, il arrive dès que c'est son tour, tout de suite si rien ne joue, sans attendre que quelqu'un la regarde. Il porte un bouton « Aller voir la vidéo », ou « Rejoindre et voir la vidéo » pour qui n'est pas dans le vocal. On n'est jamais emmené d'office dans l'appel.
+- **Une playlist a un seul message**, avec son lien et le nombre d'éléments ajoutés ; ses morceaux n'en ont pas.
 - Il s'affiche dans la langue de chacun.
 - Une vidéo bloquée donne un message, et la file passe à la suivante. Une vidéo réservée aux adultes est refusée : aucun compte YouTube n'est utilisé.
 
@@ -94,6 +103,20 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Le message d'un morceau arrive dans le canal où la commande a été écrite. Il ne compte pas comme non lu et ne donne pas de notification.
 - Avec le bouton « Regarder ensemble », il arrive dans le canal où se trouve le lien.
 
+## 10. Corrections et interface de la `0.14.0-beta.2`
+
+- **Boutons de la fenêtre (Windows)** : un seul clic suffit toujours, même avec un menu ouvert.
+- **Volume des voix** : le curseur de la barre d'appel marche dans toutes les tailles de fenêtre.
+- **Avatars de l'appel** : centrés en hauteur.
+- **Partage d'écran** : il marche sous Windows 10.
+- **Réduction de bruit** : quand « Avancée » s'arrête, « Standard » est montrée comme active et un message dit la cause, ordinateur trop lent ou démarrage impossible. « Avancée » reste cliquable pour réessayer, et Disvoice réessaie au lancement suivant.
+- **Anneau de parole** : visible seulement si l'on est dans le même vocal. On voit toujours qui est présent dans les autres.
+- **Bandeaux d'information** : réussite en vert, 2 secondes ; information neutre, 4 secondes ; échec en rouge, 5 secondes ; message important en rouge, jusqu'à « Fermer ». Un message court passe devant un message important, qui revient ensuite.
+- **Rangée d'avatars** : absente quand on regarde un partage, comme pour une vidéo ; seules les webcams restent.
+- **Texte du chat** : il se sélectionne et se copie comme sur une page web, y compris sur plusieurs messages.
+- **Messages épinglés** : le bouton n'apparaît que si le canal en a au moins un.
+- **Webcam** : plus de fausse erreur à la déconnexion.
+
 ## Hors de la V1.14
 
-Regarder sans être en vocal, directs YouTube, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube.
+Contrôle de la lecture ouvert à tous (vu avec les droits de la 1.15), filtres de recherche, refonte de l'écran d'administration, fond animé et halo dans tous les thèmes. Regarder sans être en vocal, directs YouTube, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube.

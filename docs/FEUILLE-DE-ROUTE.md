@@ -1,52 +1,42 @@
 # Disvoice — Feuille de route
 
-Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par famille : une version = une famille. Les versions livrées (1.4 à 1.8) n'y figurent plus : voir [HISTORIQUE.md](HISTORIQUE.md) et `docs/v1.x/spec.md`.
+Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées).
 
-Le 24/12/2026, Bastien a repoussé « Rôles et salons » (prévue en 1.11) après la musique et les vidéos YouTube (1.14) : elle devient la 1.15, et « Diffusion » la 1.16. Le numéro 1.11 n'est pas utilisé.
+## Prochaine étape — Musique YouTube, corrections et interface
 
-## 1.9 — Aperçus de liens
+Version `0.14.0-beta.2`, qui termine la 1.14.
 
-| Fonctionnalité        | En bref                                                                                      | Version |
-| --------------------- | -------------------------------------------------------------------------------------------- | ------- |
-| Aperçu de lien        | Sous un message, titre, description et miniature du lien (YouTube, articles…), comme sur les réseaux sociaux ; réglage admin pour les couper | 1.9     |
+### Musique YouTube
 
-## 1.10 — Vocal
+Cadrée, revalidée par Bastien le 28/12/2026 ([v1.14/spec.md](v1.14/spec.md)) et en partie codée. Tâches restantes dans [PLAN.md](PLAN.md) : T218, T222, T224, T227 et T229 à T236.
 
-| Fonctionnalité     | En bref                                                                                          | Version |
-| ------------------ | ------------------------------------------------------------------------------------------------ | ------- |
-| Parole prioritaire | La voix d'un admin baisse celle des autres                                                       | 1.10    |
-| Alerte micro coupé | Micro coupé et voix détectée un moment (pas une toux) : un son prévient qu'on parle dans le vide | 1.10    |
+| Fonctionnalité       | En bref                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| Musique dans un canal | `!play` joue un morceau YouTube pour tout le canal ; tous les canaux peuvent en même temps |
+| Recherche par titre  | Les 5 premiers résultats, à choisir, pour la musique et pour les vidéos                    |
+| Playlists            | Une playlist YouTube ajoute ses morceaux à la file, 100 par personne, avec un seul message dans le chat |
+| File d'attente       | Boutons pour vider et tout arrêter ; un admin change l'ordre                                |
+| YouTube qui bloque   | 10 minutes sans aucune demande, puis 30 ; la file est gardée                               |
 
-## 1.12 — Partage d'écran et vidéo
+### Corrections et améliorations d'interface
 
-| Fonctionnalité          | En bref                                                                                                | Version |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ | ------- |
-| Lanceur de partage revu | Écrans et applications rangés à part, aperçu en direct de la source choisie avant de lancer le partage | 1.12    |
-| Voir son propre partage | Pendant le partage, voir ce que les autres reçoivent                                                   | 1.12    |
-| Mosaïque de partages    | Regarder plusieurs partages d'écran à la fois                                                          | 1.12    |
-| Webcam                  | Dans l'appel, à la place de l'avatar ; en bulle sur le partage de la même personne                     | 1.12    |
-| Menus déroulants        | Partout où un bouton fait défiler des valeurs, un vrai menu                                            | 1.12    |
+Cadrées avec Bastien le 28/12/2026 ([choix](v1.14/spec.md), § 10 ; [détail des défauts](v1.14/essais.md#retours-à-corriger-dans-la-0140-beta2)) :
 
-## 1.13 — Thèmes
-
-Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https://claude.ai/artifact/RbtZPqKYHWgujaxbRdQ2Ag). Elles s'ajoutent à « Système », « Clair » et « Sombre » (F161) et reposent sur le thème unique du client (F156).
-
-| Fonctionnalité          | En bref                                                                                   | Version |
-| ----------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| Thème Néon              | Fond sombre bleuté, jaune discret, traits fins, titres de section en police à chasse fixe | 1.13    |
-| Thème Noir et rouge     | Noir chaud élégant, rouge rare (salon actif, parole, « Quitter »), titres en serif        | 1.13    |
-| Thème Lignes de lumière | Fond nuit, grille discrète, contours fins cyan lumineux, halo autour de qui parle         | 1.13    |
-| Choix du thème          | Menu déroulant dans « Apparence », avec l'aperçu du thème choisi                          | 1.13    |
-| Fond animé              | Fond légèrement animé dans les trois thèmes, désactivable                                 | 1.13    |
-| Thèmes personnalisés    | Créer un thème avec la documentation et l'importer dans son client                        | 1.13    |
-| Thème de serveur        | Un admin choisit un thème pour son serveur ; chaque membre peut le refuser                | 1.13    |
-
-## 1.14 — Musique et vidéos YouTube
-
-| Fonctionnalité          | En bref                                                                                     | Version |
-| ----------------------- | ------------------------------------------------------------------------------------------- | ------- |
-| Musique                 | Une commande joue un morceau YouTube dans le canal ; tous les canaux peuvent en même temps  | 1.14    |
-| Vidéo YouTube en commun | Une commande lance une vidéo dans le canal, regardée par tous en même temps                 | 1.14    |
+| Sujet | En bref | Suivi |
+| --- | --- | --- |
+| Boutons de la fenêtre (Windows) | Réduire, agrandir et fermer répondent au premier clic | — |
+| Volume des voix (barre d'appel) | Le curseur est bloqué | — |
+| Avatars de l'appel | Centrés en hauteur | — |
+| Partage d'écran (Windows 10) | Impossible de partager | [#18](https://github.com/smbpunt/disvoice/issues/18) |
+| Réduction de bruit | Montrer « Standard » et la cause quand « Avancée » s'arrête | [#19](https://github.com/smbpunt/disvoice/issues/19) |
+| Anneau de parole | Visible seulement si l'on est dans le même vocal | [#20](https://github.com/smbpunt/disvoice/issues/20) |
+| Écrans vidéo et musique | Barre sous la vidéo, cachée en plein écran ; un seul volume ; musique en bot : [maquettes](v1.14/maquettes.html), [choix](v1.14/decisions.md#v114--écrans-de-la-vidéo-et-de-la-musique-28122026) | [#21](https://github.com/smbpunt/disvoice/issues/21) |
+| Bouton « Aller voir la vidéo » | Dans le message du chat, dès que la vidéo est lancée | — |
+| Bandeaux d'information | Couleur et durée selon le message | — |
+| Rangée d'avatars | Retirée pendant un partage, sauf les webcams | [#23](https://github.com/smbpunt/disvoice/issues/23) |
+| Texte du chat | Le sélectionner et le copier comme sur le web | [#24](https://github.com/smbpunt/disvoice/issues/24) |
+| Bouton des épinglés | Masqué sans message épinglé | — |
+| Erreur de webcam | Plus de fausse erreur à la déconnexion | — |
 
 ## 1.15 — Rôles et salons
 
@@ -54,6 +44,7 @@ Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https:/
 | -------------------------- | -------------------------------------------------------- | ------- |
 | Rôles personnalisés        | Rôles en plus de membre et admin, avec couleur et droits | 1.15    |
 | Droits par rôle et par canal | Lancer une musique ou une vidéo, partager, allumer sa webcam… ; un nouveau venu n'a que le minimum | 1.15    |
+| Contrôle de la lecture par tous | Avec les droits par canal ; aujourd'hui, le demandeur et les admins ([#22](https://github.com/smbpunt/disvoice/issues/22)) | 1.15    |
 | Journal des admins         | Historique des actions d'admin, consultable dans le client | 1.15    |
 | Limite de places par canal |                                                          | 1.15    |
 | Mot de passe par canal     |                                                          | 1.15    |
@@ -70,6 +61,8 @@ Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https:/
 
 | Fonctionnalité             | En bref                                                                       | Version   |
 | -------------------------- | ----------------------------------------------------------------------------- | --------- |
+| Filtres de recherche       | Auteur, date, pièce jointe, lien, mention ([#25](https://github.com/smbpunt/disvoice/issues/25)) | Plus tard |
+| Écran d'administration     | Trop chargé, surtout l'onglet « Canaux » ([Pistes](PISTES.md)) | Plus tard |
 | Spoiler sur une image      | Image ou GIF joint masqué jusqu'au clic, marqué par l'auteur à l'envoi (comme Discord) ; le spoiler de texte `\|\|…\|\|` existe déjà (F190) | Plus tard |
 | Sélecteur de sons du partage | Choisir les applications dont on partage le son, chacune avec son volume (comme TeamSpeak) | Plus tard |
 | Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | À décider |

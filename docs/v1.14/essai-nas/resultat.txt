@@ -1,0 +1,33 @@
+Disvoice, essai T203.1 : yt-dlp depuis ce NAS
+État : TERMINÉ, 576 demandes sur 576
+Du 26/12 11:47 UTC au 28/12 11:42 UTC, architecture x86_64
+
+Réussites : 96,5 % (463 sur 480), attendu 95 %
+Sans compter les coupures de réseau : 96,5 % (463 sur 480)
+  recherche : 96,9 % (186 sur 192), médiane 3,2 s, p95 8,1 s (attendu 4 s)
+  informations : 96,4 % (185 sur 192), médiane 3,5 s, p95 5,9 s
+  début du son : 95,8 % (92 sur 96), médiane 3,7 s, p95 12,0 s (attendu 8 s)
+Réussies seulement au deuxième essai : 18
+Réussies seulement au troisième essai : 4
+Réussies seulement au quatrième essai, avec Deno : 3
+
+Échecs :
+  YouTube refuse l'adresse (« not a bot ») : 17, dont 15 non envoyées pendant une pause
+
+À part, un seul essai, pour choisir le moteur JavaScript :
+  début du son avec Deno : 95,8 % (46 sur 48), médiane 11,7 s, p95 15,5 s
+  début du son avec QuickJS : 4,2 % (2 sur 48), médiane 3,3 s, p95 3,6 s
+
+Réussites par tranche de 6 heures :
+  1 : 81,7 % (49 sur 60)
+  2 : 100,0 % (60 sur 60)
+  3 : 100,0 % (60 sur 60)
+  4 : 100,0 % (60 sur 60)
+  5 : 90,0 % (54 sur 60)
+  6 : 100,0 % (60 sur 60)
+  7 : 100,0 % (60 sur 60)
+  8 : 100,0 % (60 sur 60)
+
+Mémoire pendant une demande : médiane 57 Mo, maximum 377 Mo
+Démarrages du programme : 1
+yt-dlp 2026.12.22.232701 installé le 26/12 11:47 UTC

@@ -108,16 +108,7 @@ T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause
 
 ## Musique (`0.14.0-beta.2`)
 
-Rien à faire pour la `0.14.0-beta.1`, sauf T203.1 qui tourne. T227 range cette partie.
-
-### Prototype de `yt-dlp` (T203)
-
-- **T203.1** (NAS, 48 h, **en cours depuis le 26/12/2026, attendu avant T218**) — Attendu : 95 % de réussites, recherche sous 4 s et premier son sous 8 s (p95).
-  1. En bas de [cette page](https://github.com/smbpunt/disvoice/actions/runs/51865951225) (gardée jusqu'au 25/03/2027), télécharger `disvoice-essai-ytdlp-amd64` (Intel, AMD) ou `disvoice-essai-ytdlp-arm64`. Décompresser, copier le dossier sur le NAS, s'y placer en SSH.
-  2. `docker load -i image.tar.gz`, puis `docker compose up -d`.
-  3. Suivre : `docker logs --tail 5 disvoice-essai-ytdlp`.
-  4. Après 48 h (« ESSAI TERMINÉ ») : `docker cp disvoice-essai-ytdlp:/data/resultat.txt .`, et l'envoyer à la session.
-  5. Tout enlever : `docker compose down -v`, puis `docker rmi disvoice-essai-ytdlp:1`.
+Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 
 ### Configuration (T205)
 
@@ -158,3 +149,81 @@ Rien à faire pour la `0.14.0-beta.1`, sauf T203.1 qui tourne. T227 range cette 
 - **T226.2** — La même chose depuis une autre machine, sans port ouvert.
 - **T226.3** — Sur une machine x86_64, premier démarrage avec le vrai `yt-dlp` : le journal dit `in service`.
 - **T226.4** — Avant le tag de la `0.14.0-beta.2`, lancer `release.yml` à la main : quatre archives d'images, rien de publié.
+
+## Retours à corriger dans la `0.14.0-beta.2`
+
+### Boutons de la fenêtre sous Windows
+
+Relevé par Bastien le 28/12/2026 : réduire, agrandir et fermer ne répondent pas toujours. Quatre clics pour réduire après un clic droit sur un message, une dizaine en cliquant lentement. Plus fréquent avec les nouveaux thèmes et pendant un partage d'écran. macOS n'est en principe pas touché : ses boutons sont ceux du système.
+
+Deux causes, trouvées en lisant le code, pas encore prouvées par une correction essayée :
+
+1. **Zones perdues** (la principale). `Root` est dessiné en cache (`crates/client/src/shell.rs`). Quand seul le fond animé ou une image de partage se redessine, GPUI 0.2.2 reprend l'ancien dessin (`Window::reuse_paint`) sans recopier `window_control_hitboxes` : Windows ne sait plus où sont les boutons ni la barre du haut, jusqu'au prochain dessin de `Root`. Possible depuis la `0.5.0-beta.2` avec un partage, bien plus fréquent depuis le fond animé de la `0.13.0-beta.1`. Piste : sortir ces zones de la partie en cache, sans redessiner le chat ni les canaux.
+2. **Clic avalé**. Un menu ouvert arrête le premier clic gauche fait en dehors, boutons de la fenêtre compris : `message_actions.rs`, `member_card.rs`, `select.rs`, `call_bar.rs`, `members.rs`. Piste : fermer le menu et laisser passer le clic sur ces boutons.
+
+À essayer sous Windows après correction : un seul clic suffit, lent ou rapide, sur chacun des trois boutons, et la barre du haut déplace la fenêtre ; avec un thème animé, pendant un partage regardé, pendant une vidéo YouTube, et avec un menu ouvert.
+
+### Volume des voix bloqué dans la barre d'appel
+
+Relevé par Bastien le 28/12/2026 : le curseur ne bouge plus. La valeur affiche 100 %, la poignée reste à gauche et la barre ne se voit pas.
+
+**Cause** : la barre est dessinée avec une largeur de 0 point. Chaque clic est alors ignoré (`TrackPoint::new` refuse une longueur nulle), et la poignée reste au bord gauche quelle que soit la valeur. Le moteur de mise en page (`taffy` 0.9.0, celui de GPUI 0.2.2) calcule mal la largeur « 100 % » de la barre (`track` et `bar`, `crates/client/src/views/slider.rs`) quand le bloc du volume prend la largeur de son texte, dans `status` (`call_bar.rs`). Reproduit hors du client avec les mêmes styles : bloc de 149 points et barre à 0, comme sur la capture.
+
+**Confirmé dans le client** par Bastien le 28/12/2026 : en fenêtre étroite, quand les boutons passent sur une seconde ligne, le bloc du volume atteint sa largeur maximale (200 points) et la barre revient. La reproduction donne la même chose.
+
+**Depuis quand** : ces styles datent de T54 (`0.4.0-beta.1`). Le défaut dépend de la largeur exacte des textes et de la fenêtre, donc il peut apparaître ou disparaître sans que ce code change. Ce qui l'a rendu visible récemment n'est pas établi ; la barre d'appel modifiée par T215 n'est pas en cause, l'ancienne disposition donne le même résultat.
+
+**Piste** : mettre `track` en `flex` dans `slider.rs`, ce qui protège tous les curseurs. Dans la reproduction, plus aucune barre à 0 sur 105 600 combinaisons de largeurs, contre environ deux sur trois avant. Pas encore essayé dans le client.
+
+À essayer après correction : cliquer et glisser de 0 à 100 %, dans la vue d'appel et en dehors, en français et en anglais, fenêtre large et à 860 × 600, pendant un partage ; puis les autres curseurs (carte d'un membre, partage, réglages audio).
+
+### Avatars collés en haut de la vue d'appel
+
+Relevé par Bastien le 28/12/2026 : les avatars sont en haut de la vue d'appel. Il les veut centrés en hauteur, comme avant.
+
+**Cause** : régression de T179 (`15ce3fc6`, webcams), présente depuis la `0.12.0-beta.1`. Pour pouvoir défiler jusqu'en haut quand il y a beaucoup de monde, les avatars ont été mis dans une boîte défilante (`centred`, `crates/client/src/views/call.rs`), avec une hauteur minimale de 100 % (`min_h_full`). Le moteur de mise en page ne tient pas compte de ce pourcentage dans cette boîte : le bloc garde la hauteur des avatars et reste en haut. Reproduit hors du client avec les mêmes styles : un avatar seul est à 24 points du haut au lieu de 300, dans une zone de 800.
+
+**Piste** : dans `centred`, mettre la boîte défilante en `flex` et en colonne, et remplacer `min_h_full` par `flex_grow` avec `flex_shrink_0` sur le bloc des avatars. Dans la reproduction, les avatars sont centrés quand ils tiennent, et défilent depuis le haut sinon. Ne pas revenir à l'ancien code : le haut des avatars y était coupé et hors d'atteinte. Pas encore essayé dans le client.
+
+`centred` sert aussi à la galerie des webcams, à revoir en même temps.
+
+À essayer après correction : seul puis à plusieurs, fenêtre large et à 860 × 600 ; assez de monde pour défiler, premier et dernier avatars entiers ; avec une webcam allumée ; avec le bandeau de la musique ou d'une vidéo.
+
+### Bandeaux d'information à revoir
+
+Demandé par Bastien le 28/12/2026 : revoir tous les bandeaux, et en faire disparaître certains tout seuls au bout d'un moment. Départ : « Lien d'invitation copié » s'affiche en rouge, comme une erreur.
+
+**Aujourd'hui** : un seul bandeau commun (`AppModel::notice`, dessiné par `notice_bar` dans `main_area.rs`), rempli à 64 endroits du code. C'est un simple texte, sans niveau de gravité : tout est rouge, reste jusqu'à « Fermer », et le dernier message remplace le précédent, même s'il était plus important.
+
+**Décidé** par Bastien le 28/12/2026 (F559) :
+
+| Type | Exemples | Couleur | Durée |
+| --- | --- | --- | --- |
+| Réussite | Lien d'invitation copié, micro rétabli par un admin, nommé admin | Verte | 2 s |
+| Information | Partage terminé, « rejoignez un vocal pour partager » | Neutre | 4 s |
+| Échec d'une action | Réaction, modification ou recherche refusée | Rouge | 5 s |
+| Important | Expulsé, banni, micro coupé par un admin, réglages non enregistrés, panne audio | Rouge | Jusqu'à « Fermer » |
+
+- « Fermer » reste sur tous ; le décompte s'arrête quand la souris est sur le bandeau.
+- Un message court passe devant un message important, qui revient ensuite.
+- Ne changent pas, car ils suivent un état en cours ou ont leur propre règle : reconnexion, stockage presque plein (F260, F267), pseudo changé hors ligne (F283), vidéo dans une fenêtre à part (F154), musique perdue (F549), vidéo en pause (F535). Le bandeau YouTube est un sujet à part (#21). « C'est votre tour : la lecture commence » disparaît (D7).
+
+**À prévoir** : donner un type à chaque message, dans `client-core`, et classer les 64 endroits un par un ; F134 (« bandeau rouge » pour toute action d'un admin) est à modifier.
+
+### Autres retours
+
+Détails sortis de la [feuille de route](../FEUILLE-DE-ROUTE.md) le 28/12/2026.
+
+- **Partage impossible sous Windows 10** ([#18](https://github.com/smbpunt/disvoice/issues/18)) : régression de T228, présente dans la `0.14.0-beta.1`. Cause très probable, non reproduite : la source est créée sur un thread et lue depuis un autre (`item.Size()`, `session.rs`). Regarder aussi la création de la session. À faire réessayer par le testeur : les tests de T228 ne lancent pas la capture.
+- **Réduction de bruit** ([#19](https://github.com/smbpunt/disvoice/issues/19)) : quand « Avancée » est indisponible, montrer « Standard » comme actif, avec la cause ; « Avancée » reste cliquable pour réessayer (F126, D12). Chercher la vraie cause chez le testeur.
+- **Anneau de parole hors du vocal** ([#20](https://github.com/smbpunt/disvoice/issues/20)) : l'anneau ne se voit que si l'on est dans le même vocal que la personne, nulle part ailleurs (accueil, liste des canaux). Les vocaux en cours restent affichés. Décidé par Bastien le 28/12/2026 ; exigences modifiées : F171, F181 et F440.
+- **Bandeau YouTube** affiché en permanence ([#21](https://github.com/smbpunt/disvoice/issues/21)) : décidé le 28/12/2026, la barre passe sous la vidéo, sans les volumes ([maquettes](maquettes.html), [choix D1 à D11](decisions.md#v114--écrans-de-la-vidéo-et-de-la-musique-28122026)). Pas encore codé.
+- **Contrôle de la vidéo par tous** ([#22](https://github.com/smbpunt/disvoice/issues/22)) : hors de cette version, à voir avec les droits de la 1.15.
+- **Rangée d'avatars** au-dessus d'un partage, ([#23](https://github.com/smbpunt/disvoice/issues/23)) : retirée, seules les webcams restent (F481, D16). Décidé pour une vidéo YouTube seulement : retirée, sauf les webcams (D5, D10). Reste à décider pour un partage d'écran.
+- **Sélection du texte** du chat, comme sur le web ([#24](https://github.com/smbpunt/disvoice/issues/24)) : F560.
+- **Filtres de recherche** : auteur, date, pièce jointe, lien, mention ([#25](https://github.com/smbpunt/disvoice/issues/25)) : hors de cette version.
+- **Fausse erreur de webcam** possible à la déconnexion (lu dans le code, pas reproduit) : à corriger (F561).
+- **Bouton des épinglés** affiché même quand le canal n'a aucun épinglé : à masquer (F218).
+- **Écran d'administration**, onglet « Canaux » surtout, trop chargé ([PISTES.md](../PISTES.md), § 3) : hors de cette version.
+- **Fond animé** des thèmes : aucun mouvement visible sous Windows ([v1.13/essais.md](../v1.13/essais.md)) : hors de cette version.
+- **Halo de parole** dans tous les thèmes, « Clair » et « Sombre » compris : hors de cette version.
