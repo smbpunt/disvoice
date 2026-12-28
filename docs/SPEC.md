@@ -68,7 +68,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 
 ## Musique et vidéos YouTube (V1.14)
 
-Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a sa lecture et sa file (50 éléments, 25 par membre). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
+Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne ; une seule file commune, 50 et 25 dans la `0.14.0-beta.1`). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
 
 - **Droit par canal vocal** : `playback` vaut `"everyone"` (par défaut), `"admins"` ou `"nobody"` (personne, admins compris).
 - **Interrupteur** : un admin coupe la fonction pour tout le serveur.

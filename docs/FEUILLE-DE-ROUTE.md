@@ -8,13 +8,14 @@ Version `0.14.0-beta.2`, qui termine la 1.14.
 
 ### Musique YouTube
 
-Cadrée, revalidée par Bastien le 28/12/2026 ([v1.14/spec.md](v1.14/spec.md)) et en partie codée. Tâches restantes dans [PLAN.md](PLAN.md) : T218, T222, T224, T227 et T229 à T236.
+Cadrée, revalidée par Bastien le 28/12/2026 ([v1.14/spec.md](v1.14/spec.md)) et en partie codée. Tâches restantes dans [PLAN.md](PLAN.md) : T222 (avec T218), T224, T227 et T229 à T245.
 
 | Fonctionnalité       | En bref                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------ |
 | Musique dans un canal | `!play` joue un morceau YouTube pour tout le canal ; tous les canaux peuvent en même temps |
 | Recherche par titre  | Les 5 premiers résultats, à choisir, pour la musique et pour les vidéos                    |
 | Playlists            | Une playlist YouTube ajoute ses morceaux à la file, 100 par personne, avec un seul message dans le chat |
+| Musique et vidéo     | Séparées : chacune sa file, les deux en même temps si l'on veut                            |
 | File d'attente       | Boutons pour vider et tout arrêter ; un admin change l'ordre                                |
 | YouTube qui bloque   | 10 minutes sans aucune demande, puis 30 ; la file est gardée                               |
 

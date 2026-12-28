@@ -53,7 +53,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 ### Fenêtre à part et plein écran
 
 - **T215.1** — Ouvrir à part, puis « Ramener » : la vidéo reprend en quelques secondes où en sont les autres.
-- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : le bandeau est au-dessus de l'image, et le retour se fait au point de départ.
+- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : le bandeau est au-dessus de l'image (`0.14.0-beta.1` ; sous l'image et masqué après 3 secondes dans la `0.14.0-beta.2`), et le retour se fait au point de départ.
 - **T215.3** — En plein écran, cliquer dans la vidéo puis Échap : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé.
 - **T215.4** — Deux écrans : vidéo à part sur le second, chat sur le premier, elle joue. Son plein écran s'ouvre sur le second.
 - **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue.
@@ -110,6 +110,13 @@ T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause
 
 Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 
+### Musique et vidéo en même temps (T234, T244, T242)
+
+- **T244.1** — À deux, une musique et une vidéo regardée : on entend les deux ; pause, « Suivant » et fin de l'une ne changent rien à l'autre.
+- **T244.2** — Pendant les deux, parole prioritaire d'un admin : la musique baisse, la vidéo non. Casque coupé : silence complet, puis chaque volume revient.
+- **T234.1** — Tout le monde sort du canal puis revient avant 30 secondes : les deux reprennent.
+- **T242.1** — Vidéo regardée, clic sur la musique dans la liste des canaux : la carte s'ouvre à droite, la vidéo continue.
+
 ### Configuration (T205)
 
 - **T205.2** — Une `companion_key` tronquée : modification refusée avec la ligne et la raison, le serveur garde ses réglages.
@@ -136,7 +143,7 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T225.2** — La même chose à la souris, puis avec Échap : un clic lance une seule fois ; Échap ferme sans rendre le texte.
 - **T225.3** — Résultats ouverts pendant qu'une vidéo joue, fenêtre petite : la liste ne couvre jamais le lecteur, un titre long est coupé proprement.
 - **T225.4** — Admin, onglet « Serveur », programme absent, connecté, puis en panne : l'état et les versions sont justes.
-- **T225.5** — Après T222, arrêter le programme en plein morceau pendant plus d'une minute : « Interrompue… », puis un seul avis dans l'appel, qui se ferme.
+- **T225.5** — Après T222, arrêter le programme en plein morceau : moins d'une minute, la musique reprend seule ; quelques minutes, « Reprendre » la relance au même endroit ; plus de 10 minutes, un seul avis dans l'appel, qui se ferme.
 
 ### Mises à jour de `yt-dlp` (T223)
 
@@ -219,7 +226,7 @@ Détails sortis de la [feuille de route](../FEUILLE-DE-ROUTE.md) le 28/12/2026.
 - **Anneau de parole hors du vocal** ([#20](https://github.com/smbpunt/disvoice/issues/20)) : l'anneau ne se voit que si l'on est dans le même vocal que la personne, nulle part ailleurs (accueil, liste des canaux). Les vocaux en cours restent affichés. Décidé par Bastien le 28/12/2026 ; exigences modifiées : F171, F181 et F440.
 - **Bandeau YouTube** affiché en permanence ([#21](https://github.com/smbpunt/disvoice/issues/21)) : décidé le 28/12/2026, la barre passe sous la vidéo, sans les volumes ([maquettes](maquettes.html), [choix D1 à D11](decisions.md#v114--écrans-de-la-vidéo-et-de-la-musique-28122026)). Pas encore codé.
 - **Contrôle de la vidéo par tous** ([#22](https://github.com/smbpunt/disvoice/issues/22)) : hors de cette version, à voir avec les droits de la 1.15.
-- **Rangée d'avatars** au-dessus d'un partage, ([#23](https://github.com/smbpunt/disvoice/issues/23)) : retirée, seules les webcams restent (F481, D16). Décidé pour une vidéo YouTube seulement : retirée, sauf les webcams (D5, D10). Reste à décider pour un partage d'écran.
+- **Rangée d'avatars** au-dessus d'un partage, ([#23](https://github.com/smbpunt/disvoice/issues/23)) : retirée, seules les webcams restent (F481, D16). Même règle que pour une vidéo YouTube (D5, D10).
 - **Sélection du texte** du chat, comme sur le web ([#24](https://github.com/smbpunt/disvoice/issues/24)) : F560.
 - **Filtres de recherche** : auteur, date, pièce jointe, lien, mention ([#25](https://github.com/smbpunt/disvoice/issues/25)) : hors de cette version.
 - **Fausse erreur de webcam** possible à la déconnexion (lu dans le code, pas reproduit) : à corriger (F561).

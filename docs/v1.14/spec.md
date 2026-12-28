@@ -1,15 +1,19 @@
 # V1.14 — Musique et vidéos YouTube
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, revus avec lui le 28/12/2026 : musique revalidée sujet par sujet, corrections et interface de la `0.14.0-beta.2` ajoutées (§ 10).
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, revus avec lui le 28/12/2026 : musique revalidée sujet par sujet, corrections et interface de la `0.14.0-beta.2` ajoutées (§ 10), musique et vidéo séparées (§ 1).
 
 ## 1. Principe
 
 **Le but : regarder une vidéo ensemble, au même moment, dans Disvoice.** Comme sur un site où l'on regarde YouTube à plusieurs : quelqu'un met un lien, ceux qui veulent cliquent sur « Regarder », tout le monde voit la même chose, d'autres ajoutent des vidéos à la suite. À la fin d'une vidéo, on passe à la suivante ; sans suivante, le lecteur se ferme. Entre deux façons de faire, prendre la plus simple.
 
+- **La musique et la vidéo sont deux choses séparées**, sans lien entre elles (décidé par Bastien le 28/12/2026 ; elles partageaient une file) :
+  - **le bot de musique** est comme une personne du canal qui joue de la musique : on lui demande des morceaux, il les joue à la suite ;
+  - **la vidéo** sert seulement à regarder la même chose au même moment ;
+  - chacune a sa propre file, ses propres boutons et son propre son. Les deux peuvent tourner en même temps dans un canal, et ce qui arrive à l'une ne change rien à l'autre.
 - C'est une **fonction du serveur**, pilotée par des commandes. Ce n'est pas un bot IA, et elle n'a aucun lien avec `disvoice-bot`, le bot d'administration.
 - On écrit une commande, et la musique ou la vidéo se lance **pour tout le canal**.
-- **Tous les canaux peuvent s'en servir en même temps**, chacun avec sa propre lecture et sa propre file. Un canal n'attend jamais qu'un autre ait fini.
-- Dans un canal, la lecture se présente comme un participant. Ce n'est pas un membre : ni profil, ni messages privés, ni rôle.
+- **Tous les canaux peuvent s'en servir en même temps**, chacun avec sa propre musique, sa propre vidéo et leurs files. Un canal n'attend jamais qu'un autre ait fini.
+- Dans un canal, la musique se présente comme un participant. Ce n'est pas un membre : ni profil, ni messages privés, ni rôle.
 - Une seule source : YouTube.
 - **Vidéo** : chaque client affiche le **lecteur officiel de YouTube**. Le serveur ne transporte pas la vidéo, il synchronise seulement ce qui est lu, la position, la pause et la vitesse.
 - **Musique** : récupérée par `yt-dlp` et envoyée dans le canal comme une voix. Elle continue quand Disvoice est réduit, donc pendant un jeu.
@@ -52,34 +56,34 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - `!play <titre ou lien>` pour la musique, `!watch <titre ou lien>` pour une vidéo.
 - Un lien se lance directement. Un titre propose les **5 premiers résultats**, à choisir.
 - L'aperçu d'un lien YouTube dans le chat a un bouton **« Regarder ensemble »**.
-- Musique et vidéos partagent **une seule file par canal**, jouée dans l'ordre des demandes.
-- Une **playlist** ajoute ses morceaux à la file. Les directs sont refusés.
-- La file contient **200 éléments au plus, dont 100 par personne**.
+- Chaque canal a **deux files séparées**, une pour la musique et une pour les vidéos, chacune jouée dans l'ordre des demandes.
+- Une **playlist** ajoute ses éléments à la file de la musique ou à celle des vidéos, selon la commande. Les directs sont refusés.
+- Chaque file contient **200 éléments au plus, dont 100 par personne**.
 
 ## 5. Contrôler
 
 - **Celui qui a lancé** un morceau ou une vidéo le contrôle : pause, reprise, avancer ou reculer où il veut, passer, retirer de la file.
 - Il règle aussi la **vitesse d'une vidéo** : 1, 1,25, 1,5 ou 2.
 - Ces actions valent **pour tout le monde**, faites avec nos boutons ou **directement dans l'image YouTube** : si celui qui a la main met en pause, c'est en pause pour tous.
-- **Un admin a toujours la main** : il fait tout cela sur n'importe quelle lecture, l'arrête ou vide la file.
+- **Un admin a toujours la main** : il fait tout cela sur n'importe quelle lecture, l'arrête ou vide sa file.
 - S'il quitte le canal, la lecture continue et **toutes les personnes du canal** peuvent la contrôler.
 - Tout se fait par des commandes et par des **boutons dans l'appel** : sous la vidéo, une barre avec l'avancement, la file, pause, suivant et vitesse ; pour la musique, la carte du bot. [Maquettes](maquettes.html) du 28/12/2026.
 - La carte du bot a aussi une petite barre d'avancement. Tous ceux du canal y voient le bouton « File ».
-- **Dans la file**, des boutons : « Suivant » pour ce qui joue ; pour un admin, « Vider la file », « Tout arrêter » et l'ordre, changé en faisant glisser une ligne ; pour un membre, « Retirer mes demandes ». Les commandes restent.
+- **Dans chaque file**, des boutons, qui n'agissent que sur elle : « Suivant » pour ce qui joue ; pour un admin, « Vider la file », « Tout arrêter » et l'ordre, changé en faisant glisser une ligne ; pour un membre, « Retirer mes demandes ». Les commandes restent. `!pause`, `!skip` et les autres agissent sur ce qui joue ; si une musique et une vidéo sont lancées en même temps, on précise : `!skip musique` ou `!skip vidéo`. Une vidéo que personne ne regarde encore compte aussi.
 - **En plein écran**, la barre de la vidéo disparaît après 3 secondes sans bouger la souris et revient dès qu'elle bouge. Ailleurs, elle reste visible.
-- La lecture s'arrête quand la file est finie ou que le canal vocal est vide.
+- La musique s'arrête quand sa file est finie, la vidéo aussi ; les deux s'arrêtent quand le canal vocal est vide.
 
 ## 6. Regarder et écouter
 
 - La **musique** s'entend dès qu'on est dans le canal. Elle y est comme un participant de plus, un bot, et le salon ne change pas.
 - Une **vidéo ne s'ouvre jamais seule** : chacun clique sur « Regarder ».
 - Un seul clic suffit pour toute la file, jusqu'à « Ne plus regarder ».
-- **Tant que personne ne regarde, rien n'avance** : la vidéo attend, sans limite de temps, et reste dans la file. Rien n'est passé tout seul. Si tout le monde arrête en cours de route, elle attend là où elle en était.
+- **Tant que personne ne regarde, rien n'avance** : la vidéo attend, sans limite de temps, et reste dans sa file. Rien n'est passé tout seul. La musique, elle, continue. Si tout le monde arrête en cours de route, elle attend là où elle en était.
 - Un retardataire la prend **là où elle en est**.
-- Lancer une vidéo quand rien ne joue fait **un son dans le canal**, comme un partage. Les suivantes de la file n'en font pas.
+- Lancer une vidéo quand aucune vidéo n'est en cours fait **un son dans le canal**, comme un partage. Les suivantes de la file n'en font pas.
 - **Chacun a sa propre qualité** : c'est le lecteur YouTube qui la gère.
 - La vidéo **s'ajoute** aux trois partages du canal, elle ne prend pas une de leurs places.
-- **Chacun règle son volume**, personne celui des autres : dans le lecteur YouTube pour une vidéo, sur la carte du bot pour la musique (changé par Bastien le 28/12/2026 ; il y avait aussi un volume commun). La lecture baisse pour la parole prioritaire d'un admin, pas quand un membre parle.
+- **Chacun règle son volume**, personne celui des autres : dans le lecteur YouTube pour une vidéo, sur la carte du bot pour la musique (changé par Bastien le 28/12/2026 ; il y avait aussi un volume commun). La musique baisse pour la parole prioritaire d'un admin, comme la voix d'une personne, pas quand un membre parle. **Disvoice ne touche jamais au volume d'une vidéo** : c'est la personne qui décide. Seule exception, le casque coupé dans Disvoice : on n'entend plus rien.
 
 ## 7. Messages dans le chat
 

@@ -71,7 +71,7 @@ Lecture seule, par quatre sous-agents (lecteur ; programme de musique et son ; s
 - **Refus** : message `refused` avec sa raison ; le programme attend alors de 30 secondes à 5 minutes avant de réessayer. Ses échecs ont leur propre compteur : mal configuré chez l'admin, il ne doit pas bloquer l'adresse de son client.
 - **Clé Ed25519 plutôt que secret partagé.** Le programme crée sa clé et affiche la partie publique, que l'admin met dans `[playback] companion_key`. Rien de secret dans le fichier ; retirer la clé coupe la connexion à chaud. La signature couvre le défi, l'empreinte du certificat vu et la version, sous un préfixe à elle : une connexion interceptée est refusée.
 - **Le serveur demande les trames**, par blocs d'une seconde, garde 10 s d'avance et les cadence lui-même. Il tient donc la position ; un saut ou une pause n'annule rien à distance ; le programme peut être loin.
-- **`TrackSource = Member | Music`**, pas un faux membre. Le temps RTP suit le temps réel, jamais la position du morceau. Piste ouverte à la première musique du canal, gardée ensuite.
+- **`TrackSource = Member | Music`**, pas un faux membre. Le temps RTP suit le temps réel, jamais la position du morceau. Piste ouverte dès le chargement de la première musique, gardée jusqu'à la fin de la lecture.
 - **Trames de 20 ms et 1 000 octets au plus**, vérifiées des deux côtés. Un son qui n'est pas de l'Opus à 20 ms est refusé, sauf si le prototype montre que c'est fréquent.
 - **Mise à jour faite par nous** : version `nightly`, conseillée par le projet, signature GPG et somme obligatoires, vidéo témoin, version précédente gardée. `yt-dlp` n'est pas dans l'image : il y serait périmé, et ses exécutables sont sous GPLv3+.
 - **Conteneur sans privilège**, système en lecture seule sauf `/data` et `/tmp`, processus et mémoire bornés.
@@ -100,7 +100,7 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **C3 (changé le 28/12/2026)** — Pour une vidéo, le message arrive dès son tour ; une playlist a un seul message (F539, F563, D14 et D22).
 - **C4 (changé)** — Une pause faite dans le lecteur par qui contrôle vaut pour tous ; par un autre, chez lui seulement (F534).
 - **C5 (changé le 28/12/2026)** — Plus de volume commun ; volume personnel à 50 % au départ (F526, D1).
-- **C6 (changé le 28/12/2026)** — Bornes : 200 éléments, 100 par membre (D21), 6 h de musique, 12 h de vidéo (F519).
+- **C6 (changé le 28/12/2026)** — Bornes de chaque file : 200 éléments, 100 par membre (D21), 6 h de musique, 12 h de vidéo (F519).
 - **C7** — 30 secondes de grâce quand le canal se vide, pour qu'une coupure n'efface pas la file (F525).
 - **C8** — « Personne » vaut aussi pour les admins au lancement ; ils gardent le contrôle (F541).
 - **C9** — Fermer le droit arrête la lecture en cours, comme pour les partages (F541).
@@ -108,7 +108,7 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **C11** — Un lien `watch` qui porte une playlist lance la vidéo seule : ces liens traînent souvent un « mix » non choisi (F515).
 - **C12** — Une commande marche aussi dans la discussion d'un canal vocal (F516).
 - **C13** — Le lecteur continue quand une autre application le recouvre, comme les partages ; YouTube n'en dit rien (F533).
-- **C14 (changé)** — Un son annonce une vidéo lancée quand rien ne jouait (F554).
+- **C14 (changé)** — Un son annonce une vidéo lancée quand aucune vidéo n'était en cours (F554 ; précisé par D31).
 - **C15** — Une version à la fin de chaque livraison : `0.14.0-beta.1`, puis `0.14.0-beta.2`.
 
 - **C16** — Une vidéo bloquée n'est passée que si le demandeur, un admin ou tous les spectateurs le constatent (F536).
@@ -139,11 +139,7 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **D10** — S'il y a des webcams pendant une vidéo, la rangée reste, avec elles seules (F481). Même règle pendant un partage d'écran (D16).
 - **D11** — Le bouton du chat n'est montré qu'à ceux qui voient le canal vocal, et seulement tant que la vidéo est en cours.
 
-**À prévoir en codant**
-
-- La page du lecteur ne dit pas encore son volume : l'ajouter à ce qu'elle envoie (`page.html`), et distinguer un geste de la personne d'une baisse faite par Disvoice.
-- Retirer le volume commun du protocole (`PlaybackVolume`, `set_playback_volume`), du serveur, de `disvoice-cli` et de `PROTOCOL.md`, dans le même changement.
-- Le client doit savoir, pour un message du chat, si sa vidéo est encore en cours, sans apprendre le canal vocal à qui ne le voit pas.
+Les points « À prévoir en codant » sont tranchés dans les [choix techniques de la `0.14.0-beta.2`](#v114--choix-techniques-de-la-0140-beta2-28122026).
 
 ## V1.14 — cadrage de la `0.14.0-beta.2` (28/12/2026)
 
@@ -161,11 +157,16 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **D21** — 200 éléments, dont 100 par personne (F519) : à 25, relancer une longue playlist redonnait toujours son début.
 - **D22** — Une playlist laisse un seul message, avec son lien (F563).
 - **D23** — Barre d'avancement sur la carte du bot (F527). Elle n'est pas sur la maquette.
-- **D24** — Une vidéo que personne ne regarde retient aussi les morceaux placés derrière. Règle gardée : « Suivant » suffit.
+- **D24 (annulé par D31)** — Une vidéo que personne ne regarde retenait les morceaux placés derrière.
 - **D25** — YouTube refuse l'adresse : 10 minutes sans aucune demande, puis 30 ; file gardée en pause (F564).
 - **D26** — Programme de musique perdu : file gardée 10 minutes au lieu d'une (F549).
 - **D27** — Bouton des épinglés masqué sans épinglé (F218) ; fausse erreur de webcam corrigée (F561).
 - **D28** — Hors de cette version : contrôle ouvert à tous (#22, avec les droits de la 1.15), filtres de recherche (#25), écran d'administration, fond animé et halo dans tous les thèmes.
+
+**Décidé par Bastien en validant la préparation** (28/12/2026)
+
+- **D31** — Musique et vidéo séparées, sans lien. Le bot est comme une personne qui joue de la musique ; la vidéo ne fait que synchroniser. Chacune a sa file, et les deux peuvent tourner en même temps (F519, F521, F525).
+- **D32** — Disvoice ne change jamais le volume d'une vidéo, même pendant une parole prioritaire. Casque coupé : la vidéo se tait aussi (F526).
 
 **Choix pris sans lui, présentés et acceptés le 28/12/2026** : C7 à C9, C11, C19, C20, X5, X46, X49, X50 et X57. Les limites de C6 restantes (6 h, 12 h) aussi.
 
@@ -174,14 +175,126 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **D29** — Un morceau de playlist refusé est sauté sans message : sinon une playlist abîmée remplirait le chat (F563).
 - **D30** — « Vider la file » demande une confirmation, « Tout arrêter » non (F562).
 
-**À prévoir en codant**
+## V1.14 — ce que l'analyse de la `0.14.0-beta.2` a trouvé (28/12/2026)
 
-- Une file de 200 éléments ne tient sans doute pas dans une trame de 64 Ko : l'envoyer par morceaux. Le serveur demande aujourd'hui 50 vidéos par playlist : passer à 200, et vérifier `yt-dlp` sur le NAS.
-- Le nom de la playlist n'est peut-être pas donné par `yt-dlp` ; le lien suffit sinon.
-- La souris au-dessus du lecteur est reçue par YouTube : vérifier que le client la voit bouger en plein écran. Repli : la barre revient quand la souris touche le bord de l'écran.
-- L'arrêt sur refus ne concerne que « not a bot » et 429, pas un 403 isolé. La vidéo témoin des mises à jour respecte aussi l'attente.
-- Bouton des épinglés : le client ne connaît leur nombre qu'en ouvrant la liste ; le donner dans le protocole.
-- gpui n'offre pas de sélection de texte entre éléments : à vérifier en premier dans la tâche.
+Lecture seule, par quatre sous-agents (serveur et protocole ; musique et bruit ; système ; interface), puis relecture des points critiques par la session principale. Aucun build, aucun test, YouTube non contacté. **[V]** : lu dans le code ou une page officielle. **[C]** : calculé. **[S]** : supposé, à prouver.
+
+Aucun choix D1 à D30 n'est impossible à tenir. Le premier jet passait à côté de ceci :
+
+**Serveur et musique**
+
+- **[V] Un refus de YouTube viderait la file.** Un morceau qui charge plus de 30 s est abandonné (`playback/model.rs`, `MUSIC_LOADING`) et le suivant part : un morceau perdu toutes les 30 s, l'inverse de F549 et F564.
+- **[V] Le serveur ne peut pas reconnaître un refus de l'adresse** : le programme le distingue (`ytdlp/reason.rs`), puis `failure()` le fond dans `youtube_unavailable`, avec le lien refusé, la panne réseau et l'erreur inconnue.
+- **[V] Rien n'arrête les demandes déjà en file** dans le programme, et les essais de mise à jour ont leur propre suivi (`YtDlp::beside`).
+- **[C] Deux trames trop petites, pas une.** 199 éléments : environ 39 Ko d'habitude, 178 Ko au pire, pour 64 Kio. La réponse `listed` du programme aussi : 172 Ko au pire. Trop grosse, elle couperait le programme pour tout le serveur.
+- **[C] La file entière repart à chaque changement**, à chaque présent et à chaque admin : à 39 Ko et 50 personnes, 1,9 Mo par morceau passé. Sur la connexion d'un particulier, la voix peut en souffrir **[S]**.
+- **[V] Les blocs de musique sont freinés** par la limite des messages d'une session (40, puis 10 par seconde, `throttle.rs`). Cinq canaux qui s'ouvrent avec 10 s d'avance demandent 50 blocs.
+- **[V] Le message du chat ne connaît pas sa lecture** : il est écrit à part, et son numéro n'est jamais rendu à la file. La table `playback_notes` exige un identifiant de vidéo : une playlist n'y entre pas. Il faut une migration `0027`.
+- **[V] L'anneau resterait figé.** Le client n'efface pas qui parle quand je quitte un vocal (`state/voice.rs`, `silenced`), et le serveur ne sait pas qui parle : un arrivant ne le verrait qu'à la phrase suivante.
+- **[V] Un simple nombre d'épinglés deviendrait faux** : `message_deleted` ne dit pas si le message était épinglé.
+- **[V] Le NAS n'a pas mesuré 10 minutes** : après chaque refus, l'essai a attendu environ 35 minutes. Un des trois refus est tombé 45 minutes après la reprise du précédent. D25 est gardé : le deuxième refus passe à 30 minutes.
+
+**Client et système**
+
+- **[V] La sélection du texte est faisable** avec gpui 0.2.2 : position d'un caractère, événements de souris de toute la fenêtre et défilement de la liste existent. gpui n'a pas de sélection toute faite. Pièges : lire un texte mesuré mais pas encore placé fait planter (`elements/text.rs`), et la liste mesure des messages hors écran ; `scroll_by` ne prévient pas la liste.
+- **[V] La souris au-dessus de la vidéo n'arrive ni à gpui ni à notre page** : la vue du système est devant, et le cadre de YouTube vient d'un autre site.
+- **[V] YouTube n'a pas d'événement de volume** : il faut le relever. Aujourd'hui, notre volume est renvoyé dès qu'il change (baisse, casque), ce qui écrase celui choisi dans YouTube, et une seule préférence sert à la musique et à la vidéo.
+- **[V] Partage sous Windows 10** : l'erreur de [#18](https://github.com/smbpunt/disvoice/issues/18) vient de T228. La source est créée sur un fil et lue depuis un autre (`watched.rs`, puis `item.Size()` dans `session.rs`). Pourquoi Windows 11 l'accepte : **[S]**, aucune page officielle trouvée.
+- **[V] Boutons de la fenêtre** : gpui efface leurs zones à chaque image et ne les recopie pas quand il réutilise un dessin (`Window::reuse_paint`) ; cinq menus arrêtent le premier clic fait dehors.
+- **[V] Fausse erreur de webcam** : à la coupure, le client demande encore l'arrêt de la webcam, et l'échec s'affiche. T228 l'a corrigé pour le partage, pas pour la webcam. La même demande sert à l'admin qui éteint celle d'un autre : son erreur à lui est vraie.
+- **[V] « Avancée » s'arrête dès un seul bloc en retard de 30 ms**, et recliquer dessus ne fait rien (`denoise/hosted.rs`, `running.rs`). Cause chez le testeur : **[S]** un à-coup de Windows. Preuve : chercher « "Advanced" noise reduction » dans son journal (`no response within the delay` : trop lent ; `reducer thread stopped` ou `unavailable` : panne).
+- **[V] Un bandeau d'information réduit la place de la vidéo**, qui peut alors se mettre en pause dans une petite fenêtre.
+- **[V] Retirer la rangée d'avatars laisse un vide** : la disposition ajoute toujours l'écart (`stage.rs`, `mosaic.rs`).
+- **[V] Les 64 endroits qui écrivent un bandeau** sont bien 64, mais l'un porte 15 textes de types différents : le type va avec le texte, pas avec l'endroit.
+
+## V1.14 — choix techniques de la `0.14.0-beta.2` (28/12/2026)
+
+**Protocole et file**
+
+- **Un seul changement de protocole**, en tête (T237), comme T204 pour le 14 : sinon quatre tâches changent la version 15 l'une après l'autre.
+- **La file voyage par différences** : remplacée, ajoutés, retirés, déplacé ; 50 éléments au plus par message. Entière seulement à l'arrivée et à la demande. Un message reçu seul laisse toujours une file juste : rien à recoller.
+- **Deux lectures par canal**, l'une de musique, l'autre de vidéo (D31) : même code, rangé par canal et par genre au lieu du canal seul. Le genre est dit par le message, plus par chaque élément. Un élément garde un numéro unique, donc les demandes qui le visent ne changent pas ; celles qui visent une file disent laquelle. Une playlist de musique lente ne retarde pas le lancement d'une vidéo.
+- **Déplacer vise un voisin** (« avant tel élément »), pas un rang : un rang devient faux dès qu'un morceau finit.
+- **Playlist** : 200 vidéos demandées en un seul lancement de `yt-dlp`, renvoyées par paquets de 50. Une personne n'en ajoute que 100 : la marge remplace les vidéos écartées. Repli si c'est trop lent sur le NAS : 100 demandées. Son nom vient de la même réponse, s'il y est.
+
+**Messages du chat**
+
+- **La lecture en cours porte le numéro de son message** (`note` dans `playback_changed`), et non l'inverse. Seuls ceux qui voient le vocal le reçoivent ; le client montre le bouton sur ce message, où qu'il soit affiché. Rien en base, rien à réécrire à la fin de la vidéo. Pour une playlist, tous ses éléments portent le numéro du même message.
+- **Notes écrites dans l'ordre par une seule file d'écriture** : créer, puis corriger si YouTube refuse après.
+
+**Attentes (F549, F564)**
+
+- **L'attente après un refus est tenue par le programme de musique**, seul endroit par où passent toutes les demandes, mises à jour comprises. Il la garde dans `/data`, 30 minutes au plus à la relecture. Il donne le temps restant au serveur, qui répond aux membres sans l'interroger. Écarté : une horloge au serveur, qui ne verrait pas les essais de mise à jour.
+- Le contrôle se fait **après** avoir obtenu sa place, sinon les demandes en file partent quand même. Un numéro de période ignore les réponses tardives.
+- **Signes d'un refus de l'adresse** : « not a bot », captcha, 429, « rate-limited », « too many requests », « ip is likely being blocked », et « content isn't available, try again later ». Plus « try again later » seul, trop large. Un 403 n'en est pas un. `yt-dlp` donne parfois ce refus en avertissement : à couvrir.
+- **Une seule machine d'états au serveur** pour ce qui retient une musique : `refused` (avec le temps restant), `lost` (programme absent), `ready` (« Reprendre »). Elle est à part de la pause voulue par une personne. Le délai de chargement ne court pas pendant ce temps ; il passe de 30 s à 5 minutes 30, simple filet : le programme, lui, répond en 5 minutes au plus (`OPEN_LIMIT`), le temps d'attendre une place derrière cinq téléchargements. « Suivant » reste possible.
+
+| Situation | Ce qui se passe |
+| --- | --- |
+| Refus de l'adresse au chargement, ou tour d'une musique pendant l'attente | `refused` |
+| Fin de l'attente | `ready` ; jamais de reprise seule |
+| Programme perdu | l'avance continue ; vide, ou musique en chargement : `lost`. Les délais partent de la perte constatée |
+| Programme revenu avant une minute | reprise seule au même endroit, sauf si quelqu'un avait mis en pause avant |
+| Programme revenu entre 1 et 10 minutes | `ready` |
+| Programme revenu, ou remplacé par un autre | son état fait foi : `refused` s'il attend encore, sinon les lignes ci-dessus ; un `refused` devient `ready` |
+| 10 minutes sans programme | toutes les musiques retirées, un seul avis |
+| Troisième échec général de suite | le troisième reste, `ready` ; le compte repart à zéro quand un morceau joue |
+| « Reprendre » pendant `ready` | nouveau chargement au même endroit |
+| « Pause », avancer, « Reprendre » pendant `refused` ou `lost` | sans effet |
+| « Suivant » | le morceau suivant : la première ligne qui s'applique |
+| Une vidéo en cours, lancée ou finie | aucun effet |
+| Canal vide 30 secondes, droit retiré, serveur redémarré | la lecture s'arrête, comme sans attente |
+- **Un morceau ne s'ouvre qu'une seconde après être devenu le premier**, si le précédent a été passé ou a échoué : `!skip` répété ou une playlist abîmée n'envoient pas de rafale à YouTube. Le suivant se prépare dans les 30 dernières secondes.
+
+**Son**
+
+- **Piste `Music` à part**, ouverte dès le chargement, gardée jusqu'à la fin de la lecture. Le temps RTP suit l'horloge réelle, par pas de 20 ms calculés depuis le départ, jamais depuis le dernier envoi. Fin du morceau donnée par le programme, pas par la durée affichée.
+- **Les blocs demandés ne comptent pas** dans la limite de messages ; un bloc non demandé ferme la session.
+- **Client** : la voie stéréo des partages, sans personne attachée ; tampon de 100 à 200 ms au lieu de 20 à 60. Baisse prioritaire par la chaîne audio, une seule fois.
+- **T218 devient la première étape de T222** : l'outil de charge existe, un prototype jetable n'apporte plus rien.
+- **Nombre de processus** : compte système propre à l'image de musique et limite du système posée par le programme, en plus de `pids_limit`, ignoré par le noyau du NAS. Remplace X31, qui l'écartait parce que les trois images ont le même compte.
+
+**Lecteur**
+
+- **Volume** : la page dit son volume et sa coupure avec chaque relevé (250 ms). Disvoice pose le volume gardé à l'ouverture, puis n'y touche plus (D32) : toute autre valeur est un choix de la personne, à garder. Casque coupé : `mute()`, qui garde le volume.
+- **Souris en plein écran** : position lue sur l'écran environ 10 fois par seconde, dans le relevé de fenêtre qui existe déjà, seulement tant que ce plein écran est ouvert (`GetCursorPos`, `NSEvent::mouseLocation`). Comparer deux positions écarte les faux mouvements dus au redimensionnement. Remplace le repli « bord de l'écran ».
+
+**Interface**
+
+- **Sélection** : module pur dans `client-core` (bornes = message et position dans un texte de référence, qui sert au dessin et à la copie) ; rectangles peints sous le texte, sans toucher aux polices ; zones enregistrées quand le texte est placé. Un élément à nous remplace `InteractiveText`, qui ouvre un lien sur lequel on glisse. Le code de Zed (GPL-3.0) sert d'inspiration, sans copie.
+- **Boutons de la fenêtre** : un petit élément hors du dessin réutilisé réinscrit leurs zones à chaque image ; une aide commune aux cinq menus laisse passer le clic sur la barre du haut.
+- **Partage Windows** : création, taille, session, démarrage et fin de la source sur un seul fil. Écarté : lire seulement la taille sur le bon fil.
+- **Bandeaux** : vert pris dans les couleurs existantes, sans nouvelle clé de thème ; une icône par type.
+- **Épinglés** : l'historique d'un canal donne les numéros des épinglés lisibles, 50 au plus. Redemandé après `history_reset` et après un changement du mode d'historique (F55).
+- **File de 200 lignes** : seules les lignes visibles sont dessinées ; le glisser-déposer des cartes de serveur sert de modèle.
+
+**Classement des textes du bandeau** (F559 ; ce qui n'est pas cité est un échec)
+
+| Type | Textes |
+| --- | --- |
+| Réussite | copié, ajouté à la file, nettoyage du stockage réussi ; par un admin : micro rétabli, nommé admin |
+| Information | partage terminé ou source fermée, « rejoignez un vocal », rien trouvé, déplacé, pseudo changé en ligne |
+| Important | expulsé, banni, micro coupé, sorti du vocal, vocal devenu réservé, rôle admin retiré, partage arrêté, accroche, lien, photo ou aperçu retirés par un admin ; identité, réglages non enregistrés, panne audio, raccourcis indisponibles, webcam ou partage perdus |
+
+## V1.14 — choix pris en préparant la `0.14.0-beta.2`
+
+Présentés à Bastien et acceptés le 28/12/2026, sauf X80 et X87, annulés. X89 à X91 viennent de la séparation (D31) ; leurs dernières phrases, ajoutées à la relecture, sont à lui signaler.
+
+- **X77** — Trois morceaux de suite en échec pour une raison générale : la file s'arrête en pause au lieu de se vider (F544).
+- **X78** — Dans mon vocal, l'anneau se voit aussi dans la liste des canaux et l'accueil ; pour les autres vocaux, nulle part (F171).
+- **X79** — En plein écran et dans la fenêtre à part, pas de bouton « File » : elle s'ouvre dans la fenêtre principale (F528).
+- **X80** — Annulé : remplacé par D32.
+- **X81** — Un bandeau caché ne se décompte pas : on ne le rate pas en jouant (F559).
+- **X82** — Copier plusieurs messages donne les textes, sans les noms ni les heures (F560).
+- **X83** — En plein écran, la barre reste si la souris est dessus, si l'on tire l'avancement ou si un problème est affiché (F528).
+- **X84** — « Avancée » supporte un à-coup, et se réessaie aussi à chaque entrée en vocal ; son message reste dans les réglages audio (F126).
+- **X85** — Pendant un partage regardé, les noms et les états du micro ne sont plus que dans la liste des canaux : suite de D16.
+- **X86** — Le son coupé dans YouTube le reste d'une vidéo à l'autre, pas d'un lancement à l'autre (F526).
+- **X87** — Annulé : sans objet depuis D31.
+- **X88** — Un bandeau tient sur une ligne, texte entier au survol : sinon il réduirait la vidéo (F559).
+- **X89** — Une musique et une vidéo en cours : `!pause`, `!skip`, `!queue`… demandent de préciser `musique` ou `vidéo` (F514). Une vidéo que personne ne regarde compte aussi : une seule règle, lancée et pas finie.
+- **X90** — Pendant qu'on regarde une vidéo, la carte de la musique s'ouvre depuis la liste des canaux, puisque la rangée d'avatars disparaît (D5, F527). Elle s'ouvre alors dans la colonne de droite : par-dessus l'appel, elle mettrait la vidéo en pause chez soi (F533).
+- **X91** — Le droit de lancer d'un canal et la limite de 10 lancements par minute restent communs aux deux (F519, F541).
 
 ## V1.14 — limites connues d'avance
 
@@ -301,7 +414,8 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 | `has not made this video available in your country`, ou titre et durée connus sans son | `not_playable` |
 | `Sign in to confirm your age` (tester « not a bot » avant, même début) | `adults_only` |
 | `live_status: is_live`, `This live stream recording is not available` | `live` |
-| 403 après trois essais, délai dépassé, « not a bot », 429, message inconnu | `youtube_unavailable` |
+| 403 après trois essais, délai dépassé, message inconnu | `youtube_unavailable` |
+| « not a bot », captcha, 429 et autres refus de l'adresse | `address_refused` (T237, T240) ; `youtube_unavailable` avant |
 
 **Conséquences pour la suite**
 
@@ -316,7 +430,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 
 - **X1** (T204) — L'horloge a une seule forme : état, position, vitesse. La vitesse survit à une pause, un chargement garde sa position.
 - **X2** (T204) — `pause` et `resume` portent la position, pour le geste dans le lecteur comme pour le bouton : tous s'arrêtent sur l'image où la personne s'est arrêtée.
-- **X3** (T204) — L'élément en cours compte dans les 50 : 49 au plus attendent.
+- **X3** (T204, changé par D21 : 200, donc 199 au plus) — L'élément en cours compte dans les 50 : 49 au plus attendent.
 - **X4** (T204) — Le pseudo du demandeur voyage avec l'élément, pour l'afficher même s'il est parti.
 - **X5** (T204) — Les « mix » de YouTube (`RD…`) ne sont pas des playlists : un lien de vidéo qui en porte un lance la vidéo.
 - **X6** (T204) — Une playlist saute les vidéos de plus de 12 h, mais les compte dans son total.
@@ -341,7 +455,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 
 - **X20** (T211) — Une raison d'échec de plus au protocole, `no_longer_allowed` : permis à l'accusé, perdu quand YouTube a répondu (canal quitté, droit retiré, canal supprimé).
 - **X21** (T211) — Quelqu'un chez qui la vidéo a joué compte encore pour F536 tant qu'il est dans le canal, même lecteur caché : sinon, ouvrir ses réglages laisserait la décision à la seule personne bloquée.
-- **X22** (T211) — Dans un canal, les éléments entrent dans l'ordre des demandes, même si YouTube répond dans un autre. Le résultat ne va qu'à la session qui a demandé.
+- **X22** (T211, par file depuis D31) — Dans un canal, les éléments entrent dans l'ordre des demandes, même si YouTube répond dans un autre. Le résultat ne va qu'à la session qui a demandé.
 - **X23** (T211) — Les lancements ratés comptent dans les 10 par minute, pas les demandes de musique.
 
 - **X24** (lot tests) — F414 (V1.9) demandait une réponse en moins de 50 ms pendant un décodage. Le test exige maintenant au moins dix réponses pendant le décodage, la plus lente sous le quart de sa durée : 50 ms mesuraient surtout la charge de la machine. Un décodage qui bloque le serveur est toujours vu.
@@ -354,7 +468,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X29** (T216) — La ligne de commande n'affiche aucune vidéo et ne dit jamais qu'elle regarde : la vidéo lancée attend un spectateur. `seek` y prend des secondes seulement.
 
 - **X30** (T219) — Le programme se relance lui-même pour abaisser ses limites avant de devenir `yt-dlp` : pas d'`unsafe`, et `yt-dlp` ne tourne jamais sans limites. Par processus, 256 Mo, ou 1 Go avec un moteur JavaScript ; 30 s par lancement, 3 à la fois, 64 demandes au plus.
-- **X31** (T219) — Le nombre d'enfants de `yt-dlp` est borné par `pids_limit` de l'image, pas par le programme : la limite du système compterait aussi les autres conteneurs du même compte.
+- **X31** (T219, remplacé le 28/12/2026 par une limite du système en plus, T240) — Le nombre d'enfants de `yt-dlp` est borné par `pids_limit` de l'image, pas par le programme : la limite du système compterait aussi les autres conteneurs du même compte.
 - **X32** (T219) — Le certificat du serveur n'est pas épinglé : la preuve de la clé le couvre, un faux serveur n'obtient que les réponses à ses propres demandes.
 - **X33** (T219) — Le moteur JavaScript ne sert qu'en second essai, pour les informations d'une vidéo.
 - **X34** (T219) — Pour l'admin : « bloqué par YouTube » dès un refus de l'adresse, « cassé » après trois échecs de suite ; effacé dès qu'une demande aboutit.
@@ -363,11 +477,11 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X36** (T214) — Hors ligne, « Regarder ensemble » est grisé avec « Pas connecté au serveur ». Un second clic plus d'une demi-seconde après relance la même vidéo, comme `!watch` tapé deux fois.
 - **X37** (T214) — « Vidéo lancée » est rangé avec les sons du partage et de la webcam ; la catégorie devient « Partage, webcam et vidéo ».
 
-- **X38** (T220) — Tant que le son n'est pas envoyé (T222), une musique entre dans la file, reste en chargement et est abandonnée au bout de 30 s avec une note.
-- **X39** (T220) — Dans une playlist, une vidéo sans durée est laissée de côté, mais comptée dans le total. Le serveur demande toujours 50 vidéos, pour que celles laissées de côté ne laissent pas de places vides.
+- **X38** (T220, remplacé par T222 et T235) — Tant que le son n'est pas envoyé (T222), une musique entre dans la file, reste en chargement et est abandonnée au bout de 30 s avec une note.
+- **X39** (T220, changé par D21 : 200 demandées) — Dans une playlist, une vidéo sans durée est laissée de côté, mais comptée dans le total. Le serveur demande toujours 50 vidéos, pour que celles laissées de côté ne laissent pas de places vides.
 - **X40** (T220) — Le programme a droit à 10 essais par minute et par adresse, comptés à part des membres : mal réglé, il ne bloque pas l'admin qui partage son adresse.
 - **X41** (T220) — Pour une vidéo par lien, le programme ne peut refuser que ce qu'il sait : introuvable, direct, réservée aux adultes, trop longue. Après 15 s sans réponse, elle part sans lui.
-- **X42** (T220) — Dans un canal, un lancement prêt attend les précédents 15 s au plus : une playlist bloquée peut être doublée. Précise X22.
+- **X42** (T220, par file depuis D31) — Dans un canal, un lancement prêt attend les précédents 15 s au plus : une playlist bloquée peut être doublée. Précise X22.
 - **X43** (T220) — Une demande faite sans programme connecté ne compte pas dans les 10 par minute. Fonction coupée, le programme reste connecté sans rien recevoir.
 
 - **X44** (T221) — Le WebM est lu par notre démultiplexeur, pas par `symphonia-format-mkv` prévu plus haut : celui-ci veut un fichier où revenir en arrière et un fil à lui, alors que le son arrive au fil de l'eau. Aucune dépendance de plus ; il a servi à vérifier le nôtre.
@@ -409,4 +523,4 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X73** (T215) — Fermer la fenêtre à part revient à « Ne plus regarder » : rien ne reste ouvert ni ne joue. « Ramener » sert à revenir à l'appel. Pour un partage, fermer la fenêtre ramène dans l'appel.
 - **X74** (T215) — Fermer la fenêtre principale ferme aussi celles de la vidéo, qui attend en pause dans l'appel et reprend au retour. La réduire ne change rien à la fenêtre à part.
 - **X75** (T215) — La vidéo à part se met en pause dès qu'une autre fenêtre de Disvoice passe devant une partie de sa fenêtre, même à côté de l'image. Une autre application ne l'arrête pas (F533).
-- **X76** (T215) — Pendant une musique de la file, la fenêtre de la vidéo se ferme ; elle se rouvre à la vidéo suivante, jamais directement en plein écran.
+- **X76** (T215, sans objet depuis D31) — Pendant une musique de la file, la fenêtre de la vidéo se ferme ; elle se rouvre à la vidéo suivante, jamais directement en plein écran.
