@@ -6,10 +6,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use disvoice_music::{Description, Extractor, Listing, SoundPart};
 use disvoice_protocol::companion::{
-    CompanionFailure, CompanionHealth, FoundVideo, FoundVideos, ListedVideo, ListedVideos,
-    SourceText,
+    CompanionFailure, CompanionHealth, FoundVideo, FoundVideos, ListedVideo, SourceText,
 };
-use disvoice_protocol::{PlaybackCount, PlaybackDuration, PlaybackSearch, PlaylistId, VideoId};
+use disvoice_protocol::{
+    MAX_PLAYBACK_MS, MAX_SOURCE_TEXT_CHARS, PlaybackCount, PlaybackDuration, PlaybackSearch,
+    PlaylistId, VideoId,
+};
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use super::server::version;
@@ -18,6 +20,11 @@ use super::server::version;
 pub const SLOW: &str = "slowslowslo";
 /// Video that does not exist.
 pub const UNKNOWN: &str = "unknownunkn";
+
+/// Playlist whose name and titles are the longest there are.
+pub const LONGEST: &str = "PLlongest";
+/// Playlist without any video.
+pub const EMPTY: &str = "PLempty";
 
 /// What happens during the download of a sound.
 #[derive(Clone)]
@@ -143,14 +150,23 @@ impl Extractor for FakeExtractor {
         playlist: &PlaylistId,
         limit: PlaybackCount,
     ) -> Result<Listing, CompanionFailure> {
-        let video = ListedVideo {
-            video_id: VideoId::new("aaaaaaaaaaa").unwrap(),
-            title: text(playlist.as_str()),
-            duration_ms: None,
+        let name = match playlist.as_str() {
+            LONGEST => "😀".repeat(MAX_SOURCE_TEXT_CHARS),
+            other => other.to_owned(),
+        };
+        let count = match playlist.as_str() {
+            EMPTY => 0,
+            _ => limit.get(),
+        };
+        let video = |rank| ListedVideo {
+            video_id: VideoId::new(format!("aaaaaaaa{rank:03}")).unwrap(),
+            title: text(&name),
+            duration_ms: PlaybackDuration::new(MAX_PLAYBACK_MS).ok(),
         };
         Ok(Listing {
-            videos: ListedVideos::new(vec![video; limit.get() as usize]).unwrap(),
-            total: 80,
+            title: Some(text(&name)),
+            videos: (0..count).map(video).collect(),
+            total: 480,
         })
     }
 

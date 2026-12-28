@@ -3,8 +3,8 @@
 use disvoice_protocol::companion::{FoundVideo, FoundVideos, ListedVideo, ListedVideos};
 use disvoice_protocol::companion::{FromCompanion, ToCompanion};
 use disvoice_protocol::{
-    ChannelId, PlaybackEvent, PlaybackFailure, PlaybackMedia, PlaybackRequest, PlaybackResult,
-    PlaybackSearch, PlaybackTarget, PlaylistId, RequestId, ServerMessage, VideoId,
+    ChannelId, PLAYBACK_PAGE_SIZE, PlaybackEvent, PlaybackFailure, PlaybackMedia, PlaybackRequest,
+    PlaybackResult, PlaybackSearch, PlaybackTarget, PlaylistId, RequestId, ServerMessage, VideoId,
 };
 
 use super::{Program, lasts, text};
@@ -123,8 +123,14 @@ pub fn found(video: &str, title: &str, seconds: u64) -> FoundVideo {
     }
 }
 
-/// Entries of a playlist, "Titre 1" and so on, of these durations in seconds.
+/// Entries of a playlist, "Titre 1" and so on, of these durations in seconds:
+/// a single part of an answer.
 pub fn listed(durations: &[Option<u64>]) -> ListedVideos {
+    ListedVideos::new(videos(durations)).unwrap()
+}
+
+/// The same, however many they are.
+pub fn videos(durations: &[Option<u64>]) -> Vec<ListedVideo> {
     let videos = durations.iter().enumerate().map(|(rank, seconds)| {
         let video = format!("liste{:06}", rank + 1);
         ListedVideo {
@@ -133,7 +139,24 @@ pub fn listed(durations: &[Option<u64>]) -> ListedVideos {
             duration_ms: seconds.map(lasts),
         }
     });
-    ListedVideos::new(videos.collect()).unwrap()
+    videos.collect()
+}
+
+/// The answer to `list`: these videos, 50 in each part.
+pub fn parts(request_id: RequestId, videos: Vec<ListedVideo>, total: u32) -> Vec<FromCompanion> {
+    let mut pages: Vec<_> = videos.chunks(PLAYBACK_PAGE_SIZE).collect();
+    if pages.is_empty() {
+        pages.push(&[]);
+    }
+    let count = pages.len();
+    let part = |(rank, page): (usize, &[ListedVideo])| FromCompanion::Listed {
+        request_id,
+        title: Some(text("Une playlist")),
+        videos: ListedVideos::new(page.to_vec()).unwrap(),
+        total,
+        last: rank + 1 == count,
+    };
+    pages.into_iter().enumerate().map(part).collect()
 }
 
 impl Program {
@@ -178,22 +201,23 @@ impl Program {
         .await;
     }
 
-    /// Reads `list` and gives the first entries of a playlist of this length.
-    pub async fn list(&mut self, durations: &[Option<u64>], total: u32) {
+    /// Reads `list`; its number.
+    pub async fn asked_list(&mut self) -> RequestId {
         let ToCompanion::List {
             request_id, limit, ..
         } = self.next().await
         else {
             panic!("list expected");
         };
-        assert_eq!(limit.get(), 50, "one answer");
-        self.send(&FromCompanion::Listed {
-            request_id,
-            title: None,
-            videos: listed(durations),
-            total,
-            last: true,
-        })
-        .await;
+        assert_eq!(limit.get(), 200);
+        request_id
+    }
+
+    /// Reads `list` and gives the first entries of a playlist of this length.
+    pub async fn list(&mut self, durations: &[Option<u64>], total: u32) {
+        let request_id = self.asked_list().await;
+        for part in parts(request_id, videos(durations), total) {
+            self.send(&part).await;
+        }
     }
 }

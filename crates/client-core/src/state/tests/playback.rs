@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::{
     ChannelPlayback, CompanionState, CurrentPlayback, FeatureState, PlaybackClock, PlaybackEntry,
     PlaybackEvent, PlaybackMedia, PlaybackPage, PlaybackPosition, PlaybackQueueChange,
-    PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, RemovedEntries, VideoId,
-    VoiceLeaveReason,
+    PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, ProfileEvent, RemovedEntries,
+    VideoId, VoiceLeaveReason,
 };
 
 use super::*;
@@ -196,6 +196,38 @@ fn a_clock_is_tied_to_its_arrival() {
 
     state.apply_at(&changed(None), later);
     assert_eq!(state.playing(id(3), VIDEO), None);
+}
+
+/// F280: a renamed member: what they asked for shows their new nickname, even
+/// if it was sent before and arrives after; the server sends nothing again.
+#[test]
+fn the_entries_follow_a_rename() {
+    let mut state = ServerState::from_welcome(&voice_welcome());
+    state.apply(&joined(1, 3));
+    state.apply(&changed(Some(current(7, 0))));
+    queued(&mut state, &[8, 9]);
+    let rename = |user| {
+        ServerMessage::Profile(ProfileEvent::NicknameChanged {
+            user_id: id(user),
+            nickname: Nickname::new("nouveau").unwrap(),
+        })
+    };
+    let names = |state: &ServerState| -> Vec<String> {
+        let playing = state.playing(id(3), VIDEO).map(|playing| &playing.entry);
+        let queue = state.playback_queue(id(3), VIDEO).unwrap();
+        let all = playing.into_iter().chain(queue);
+        all.map(|entry| entry.requester.nickname.to_string())
+            .collect()
+    };
+    // Someone else, who asked for nothing.
+    state.apply(&rename(5));
+    assert_eq!(names(&state), ["moi"; 3]);
+    state.apply(&rename(1));
+    assert_eq!(names(&state), ["nouveau"; 3]);
+    let entries = page(&[10]);
+    state.apply(&queue_says(VIDEO, PlaybackQueueChange::Added { entries }));
+    assert_eq!(names(&state), ["nouveau"; 4]);
+    assert_eq!(waiting(&state, VIDEO), Some(vec![8, 9, 10]));
 }
 
 /// F543: a refreshed view brings the playbacks, not the queues, which stay.

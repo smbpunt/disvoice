@@ -87,17 +87,17 @@ async fn a_playlist_fills_the_queue_up_to_its_bounds() {
     program.describe("Une chanson", 60).await;
     assert_eq!(queued(&mut carol, id).await, Ok((0, 1, 1)));
     let id = accepted(&mut alice, request()).await;
-    program.list(&[Some(60); 50], 200).await;
-    assert_eq!(queued(&mut alice, id).await, Ok((1, 25, 200)));
+    program.list(&[Some(60); 180], 180).await;
+    assert_eq!(queued(&mut alice, id).await, Ok((1, 100, 180)));
     let id = accepted(&mut alice, request()).await;
     program.list(&[Some(60)], 1).await;
     let full = Err(PlaybackFailure::QueueFull);
     assert_eq!(queued(&mut alice, id).await, full);
-    for (place, added) in (26..).step_by(25).zip([25, 25, 25, 25, 25, 25, 24]) {
+    for (place, added) in [(101, 60), (161, 39)] {
         let mut other = bench.seated(&format!("membre{place}"), salon).await;
         let id = accepted(&mut other, request()).await;
-        program.list(&[Some(60); 50], 50).await;
-        assert_eq!(queued(&mut other, id).await, Ok((place, added, 50)));
+        program.list(&[Some(60); 60], 60).await;
+        assert_eq!(queued(&mut other, id).await, Ok((place, added, 60)));
     }
     let id = accepted(&mut carol, request()).await;
     program.list(&[Some(60); 50], 50).await;
@@ -118,7 +118,7 @@ async fn a_slow_playlist_keeps_its_turn() {
     let list = program.next_text().await.unwrap();
     assert_eq!(
         list,
-        r#"{"type":"list","request_id":1,"playlist_id":"PLune-liste","limit":50}"#
+        r#"{"type":"list","request_id":1,"playlist_id":"PLune-liste","limit":200}"#
     );
     let quick = accepted(&mut bob, music(text, "aaaaaaaaaaa")).await;
     program.describe("Une chanson", 60).await;

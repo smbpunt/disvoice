@@ -2,12 +2,10 @@
 //! YouTube: texts are cleaned, numbers checked, and an entry that makes no
 //! sense is left out.
 
-use disvoice_protocol::companion::{
-    FoundVideo, FoundVideos, ListedVideo, ListedVideos, SourceText,
-};
+use disvoice_protocol::companion::{FoundVideo, FoundVideos, ListedVideo, SourceText};
 use disvoice_protocol::{
-    MAX_PLAYBACK_MS, MAX_SOURCE_TEXT_CHARS, PLAYBACK_PAGE_SIZE, PLAYBACK_SEARCH_RESULTS,
-    PlaybackCount, PlaybackDuration, VideoId, is_refused_in_preview,
+    MAX_PLAYBACK_MS, MAX_SOURCE_TEXT_CHARS, PLAYBACK_SEARCH_RESULTS, PlaybackCount,
+    PlaybackDuration, VideoId, is_refused_in_preview,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
@@ -43,6 +41,9 @@ struct Video {
 /// Results of a search, or a playlist.
 #[derive(Deserialize)]
 struct List {
+    /// Name of a playlist.
+    #[serde(default, deserialize_with = "loose")]
+    title: Option<String>,
     entries: Vec<Option<Video>>,
     #[serde(default, deserialize_with = "loose")]
     playlist_count: Option<u64>,
@@ -176,8 +177,7 @@ fn found(video: &Video) -> Option<FoundVideo> {
     })
 }
 
-/// First entries of a playlist, `limit` at most, and no more than one answer
-/// holds.
+/// First entries of a playlist, `limit` at most.
 pub(super) fn list(output: &Output, limit: PlaybackCount) -> Result<Listing, Reason> {
     let list: List = read(output)?;
     if list.entries.is_empty() && !output.success {
@@ -190,10 +190,11 @@ pub(super) fn list(output: &Output, limit: PlaybackCount) -> Result<Listing, Rea
         .iter()
         .flatten()
         .filter_map(listed)
-        .take(PLAYBACK_PAGE_SIZE.min(limit.get() as usize))
+        .take(limit.get() as usize)
         .collect();
     Ok(Listing {
-        videos: ListedVideos::new(videos).map_err(|_| Reason::Unknown)?,
+        title: clean(list.title.as_deref()),
+        videos,
         total: u32::try_from(total).unwrap_or(u32::MAX),
     })
 }

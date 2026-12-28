@@ -1,8 +1,10 @@
 //! A video that the players refuse, and what follows (F536, F539).
 
 use super::*;
-use Finding::{Blocked, Live};
-use Word::{Counts, Decides};
+use crate::playback::reports::{
+    Finding::{Blocked, Live},
+    Word::{self, Counts, Decides},
+};
 
 fn refuses(queue: &mut Queue, who: u64, word: Word) -> Result<Outcome, ErrorCode> {
     queue.refused(user(who), (Blocked, word), s(5))

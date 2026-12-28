@@ -8,7 +8,9 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{AvatarId, ChatMessage, Nickname, OnlineUser, Reply, UserId};
+use disvoice_protocol::{
+    AvatarId, ChatMessage, Nickname, OnlineUser, PlaybackEntry, Reply, UserId,
+};
 
 /// Latest nickname of each member renamed during the session, by
 /// `nickname_changed`, and latest picture of each member who changed it,
@@ -52,6 +54,21 @@ impl Renamed {
                 nickname.clone_from(current);
             }
         });
+    }
+
+    /// Music or video received from the server: whoever asked for it takes their
+    /// latest nickname.
+    pub(crate) fn follow_entry(&self, entry: &mut PlaybackEntry) {
+        if let Some(current) = self.names.get(&entry.requester.user_id) {
+            entry.requester.nickname.clone_from(current);
+        }
+    }
+
+    /// Does this music or video show a nickname that whoever asked for it no
+    /// longer has?
+    pub(crate) fn is_former(&self, entry: &PlaybackEntry) -> bool {
+        let current = self.names.get(&entry.requester.user_id);
+        current.is_some_and(|current| *current != entry.requester.nickname)
     }
 
     /// Online member announced by the server: the latest nickname.

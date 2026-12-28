@@ -1,5 +1,5 @@
 //! Requests of a session on what a voice channel plays (F522 to F525, F534,
-//! F536): read here, checked and run by the task.
+//! F536, F562): read here, checked and run by the task.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackReport, Role,
@@ -19,6 +19,16 @@ pub(super) async fn control(
     action: PlaybackAction,
 ) -> Result<(), ErrorCode> {
     run(context, caller, Order::Control { entry_id, action }).await
+}
+
+/// `move_playback_entry` (F562).
+pub(super) async fn move_entry(
+    context: &Context,
+    caller: Caller,
+    entry_id: PlaybackEntryId,
+    before: Option<PlaybackEntryId>,
+) -> Result<(), ErrorCode> {
+    run(context, caller, Order::Move { entry_id, before }).await
 }
 
 /// `clear_playback_queue` (F524).

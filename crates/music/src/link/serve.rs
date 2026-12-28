@@ -4,15 +4,17 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::companion::{CompanionFailure, FromCompanion, ToCompanion};
-use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, RequestId, VideoId};
+use disvoice_protocol::companion::{CompanionFailure, FromCompanion, ListedVideos, ToCompanion};
+use disvoice_protocol::{
+    PLAYBACK_PAGE_SIZE, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, VideoId,
+};
 use tokio::task::JoinSet;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use super::backoff::Delays;
 use super::connection::{Connection, LinkError};
 use super::streams::{Outgoing, Streams};
-use crate::extractor::Extractor;
+use crate::extractor::{Extractor, Listing};
 use crate::sounds::Sounds;
 
 /// Longest time for an answer, wait for a place included.
@@ -46,7 +48,9 @@ pub(super) async fn serve<E: Extractor>(
                 Outgoing::Block(block) => connection.send_block(block).await?,
             },
             Some(answer) = answers.join_next() => match answer {
-                Ok(answer) => connection.send(&answer).await?,
+                Ok(answer) => for message in &answer {
+                    connection.send(message).await?;
+                },
                 Err(error) => tracing::error!("request abandoned: {error}"),
             },
             () = health.changed() => {
@@ -63,11 +67,14 @@ pub(super) async fn serve<E: Extractor>(
     }
 }
 
+/// Answer to a request: one message, or the parts of a playlist, in order.
+type Answer = Vec<FromCompanion>;
+
 /// Starts what the server asks.
 fn take<E: Extractor>(
     message: ToCompanion,
     extractor: &Arc<E>,
-    answers: &mut JoinSet<FromCompanion>,
+    answers: &mut JoinSet<Answer>,
     streams: &mut Streams<E>,
 ) -> Result<(), LinkError> {
     let full = answers.len() >= MOST_REQUESTS;
@@ -117,37 +124,37 @@ fn take<E: Extractor>(
 /// The server always gets an answer, in time.
 async fn answer(
     request_id: RequestId,
-    work: impl Future<Output = Result<FromCompanion, CompanionFailure>>,
-) -> FromCompanion {
+    work: impl Future<Output = Result<Answer, CompanionFailure>>,
+) -> Answer {
     timeout(ANSWER_LIMIT, work)
         .await
         .unwrap_or(Err(CompanionFailure::YoutubeUnavailable))
-        .unwrap_or_else(|reason| FromCompanion::Failed { request_id, reason })
+        .unwrap_or_else(|reason| vec![FromCompanion::Failed { request_id, reason }])
 }
 
 async fn describe<E: Extractor>(
     extractor: Arc<E>,
     request_id: RequestId,
     video: VideoId,
-) -> Result<FromCompanion, CompanionFailure> {
+) -> Result<Answer, CompanionFailure> {
     let found = extractor.describe(&video).await?;
-    Ok(FromCompanion::Described {
+    Ok(vec![FromCompanion::Described {
         request_id,
         title: found.title,
         duration_ms: found.duration_ms,
-    })
+    }])
 }
 
 async fn search<E: Extractor>(
     extractor: Arc<E>,
     request_id: RequestId,
     text: PlaybackSearch,
-) -> Result<FromCompanion, CompanionFailure> {
+) -> Result<Answer, CompanionFailure> {
     let results = extractor.search(&text).await?;
-    Ok(FromCompanion::Found {
+    Ok(vec![FromCompanion::Found {
         request_id,
         results,
-    })
+    }])
 }
 
 async fn list<E: Extractor>(
@@ -155,13 +162,33 @@ async fn list<E: Extractor>(
     request_id: RequestId,
     playlist: PlaylistId,
     limit: PlaybackCount,
-) -> Result<FromCompanion, CompanionFailure> {
+) -> Result<Answer, CompanionFailure> {
     let listing = extractor.list(&playlist, limit).await?;
-    Ok(FromCompanion::Listed {
-        request_id,
-        title: None,
-        videos: listing.videos,
-        total: listing.total,
-        last: true,
-    })
+    parts(request_id, listing)
+}
+
+/// The answer to `list`: as many messages as it takes, at least one, a page of
+/// videos at most in each, or it would not fit in a frame.
+fn parts(request_id: RequestId, listing: Listing) -> Result<Answer, CompanionFailure> {
+    let Listing {
+        title,
+        videos,
+        total,
+    } = listing;
+    let mut pages: Vec<_> = videos.chunks(PLAYBACK_PAGE_SIZE).collect();
+    if pages.is_empty() {
+        pages.push(&[]);
+    }
+    let last = pages.len() - 1;
+    let part = |(rank, page): (usize, &&[_])| {
+        let videos = ListedVideos::new(page.to_vec()).map_err(|_| CompanionFailure::Internal)?;
+        Ok(FromCompanion::Listed {
+            request_id,
+            title: title.clone(),
+            videos,
+            total,
+            last: rank == last,
+        })
+    };
+    pages.iter().enumerate().map(part).collect()
 }

@@ -1,6 +1,6 @@
 //! Protocol 15 (T237), against a real server: a version 14 client is
-//! refused; music or videos are always said, the volume of everyone is no
-//! more, and nothing is moved in a queue yet.
+//! refused; music or videos are always said, and the volume of everyone is no
+//! more.
 
 mod common;
 mod files_common;
@@ -8,10 +8,7 @@ mod raw_common;
 mod support;
 
 use common::{Client, config, config_with_admin, start_server};
-use disvoice_protocol::{
-    ClientMessage, ErrorCode, PROTOCOL_VERSION, PlaybackEntryId, PlaybackRequest, RequestId,
-    ServerMessage,
-};
+use disvoice_protocol::{ErrorCode, PROTOCOL_VERSION, RequestId, ServerMessage};
 use files_common::Session;
 use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
@@ -59,22 +56,6 @@ async fn the_requests_of_version_fourteen_are_malformed() {
             unreachable!()
         };
         assert_eq!(error, ErrorCode::MalformedMessage, "{body}");
-    }
-    server.shutdown().await;
-}
-
-/// F562: until T245, nothing is moved, even by an admin.
-#[tokio::test]
-async fn nothing_is_moved_yet() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
-    let mut root = Session::open(server.local_addr(), &admin, "root").await;
-    let entry_id = PlaybackEntryId::new(1).unwrap();
-    for before in [None, Some(PlaybackEntryId::new(2).unwrap())] {
-        let request = PlaybackRequest::MovePlaybackEntry { entry_id, before };
-        let (answer, _) = root.ask(ClientMessage::Playback(request)).await;
-        assert_eq!(answer, Err(ErrorCode::InvalidState));
     }
     server.shutdown().await;
 }

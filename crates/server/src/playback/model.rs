@@ -1,27 +1,30 @@
 //! The music or the videos of one voice channel, pure logic: the current entry,
-//! those that wait (F519, F523 to F525), and the life of a video (F534, F536).
+//! those that wait (F519, F523 to F525), and the life of a video (F534, F536:
+//! `players`).
 //! The rights are checked before (`channels`); the time is given by the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
 //! asked for and from what is ready to play ([`Queue::settle`]).
 
-use std::collections::VecDeque;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ErrorCode, MAX_PLAYBACK_QUEUE, Nickname, PlaybackAction, PlaybackDuration, PlaybackEntryId,
-    PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState,
-    QueuePlace, UserId,
+    ErrorCode, MAX_PLAYBACK_QUEUE, Nickname, PlaybackAction, PlaybackEntryId, PlaybackMedia,
+    PlaybackNote, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace,
+    UserId,
 };
 
+mod players;
 mod told;
 
-use super::entry::{Current, Entry, Hold, Player};
+use super::changes::Changes;
+use super::entry::{Current, Entry, Hold};
 use super::notes::NoteOrigin;
-use super::reports::{self, Finding, Word};
+use super::reports;
+use super::waiting::Waiting;
 
 /// Entries of one person in a queue, the current one included (F519).
-const MAX_ENTRIES_PER_MEMBER: usize = 25;
+const MAX_ENTRIES_PER_MEMBER: usize = 100;
 
 /// How long an empty channel keeps what it plays (F525).
 const GRACE: Duration = Duration::from_secs(30);
@@ -43,7 +46,8 @@ pub(super) enum Outcome {
     Unchanged,
     /// The current entry: its clock or its length.
     Current,
-    /// The entries that wait.
+    /// The entries that wait, by the differences that
+    /// [`Queue::take_changes`] gives.
     Queue,
     /// Another entry is the current one.
     Next,
@@ -56,7 +60,7 @@ pub(super) enum Outcome {
 #[derive(Debug)]
 pub(super) struct Queue {
     current: Current,
-    waiting: VecDeque<Entry>,
+    waiting: Waiting,
     /// Since when nobody is in the channel (F525).
     empty_since: Option<Duration>,
     /// Note of an entry just given up (F536, F549), until it is taken.
@@ -68,7 +72,7 @@ impl Queue {
     pub(super) fn starting(media: PlaybackMedia, entry: Entry, now: Duration) -> Self {
         Self {
             current: Current::new(media, entry, now),
-            waiting: VecDeque::new(),
+            waiting: Waiting::default(),
             empty_since: None,
             given_up: None,
         }
@@ -84,13 +88,13 @@ impl Queue {
             return Err(QueueFull);
         }
         let place = QueuePlace::new(self.waiting.len() as u64 + 1).map_err(|_| QueueFull)?;
-        self.waiting.push_back(entry);
+        self.waiting.push(entry);
         Ok(place)
     }
 
     /// Every entry, the current one first.
     pub(super) fn entries(&self) -> impl Iterator<Item = &Entry> {
-        std::iter::once(&self.current.entry).chain(&self.waiting)
+        std::iter::once(&self.current.entry).chain(self.waiting.iter())
     }
 
     /// The current entry.
@@ -151,7 +155,7 @@ impl Queue {
     /// The next entry becomes the current one. Nobody watches it yet: each
     /// player says so again.
     fn next(&mut self, now: Duration) -> Outcome {
-        let Some(entry) = self.waiting.pop_front() else {
+        let Some(entry) = self.waiting.pop() else {
             return Outcome::Over;
         };
         self.current = Current::new(self.current.media, entry, now);
@@ -161,9 +165,22 @@ impl Queue {
 
     /// Removes the entries that wait and that `gone` names.
     pub(super) fn remove_waiting(&mut self, gone: impl Fn(&Entry) -> bool) -> Outcome {
-        let before = self.waiting.len();
-        self.waiting.retain(|entry| !gone(entry));
-        changed(self.waiting.len() != before, Outcome::Queue)
+        changed(self.waiting.remove(gone), Outcome::Queue)
+    }
+
+    /// Makes an entry that waits play right before another one, or last
+    /// (F562); one that does not wait here moves nothing.
+    pub(super) fn move_before(
+        &mut self,
+        entry_id: PlaybackEntryId,
+        before: Option<PlaybackEntryId>,
+    ) -> Outcome {
+        changed(self.waiting.move_before(entry_id, before), Outcome::Queue)
+    }
+
+    /// What happened to the entries that wait since the last call.
+    pub(super) fn take_changes(&mut self) -> Changes {
+        self.waiting.take_changes()
     }
 
     /// Removes every entry that `gone` names, the current one included.
@@ -174,85 +191,6 @@ impl Queue {
         } else {
             removed
         }
-    }
-
-    /// The player of `user` shows the current entry (F534). Said twice, it
-    /// changes nothing. Music has no player.
-    pub(super) fn watch(&mut self, user: UserId, now: Duration) -> Result<Outcome, ErrorCode> {
-        match self.current.media {
-            PlaybackMedia::Music => Err(ErrorCode::InvalidState),
-            PlaybackMedia::Video => {
-                let viewers = &mut self.current.viewers;
-                viewers.entry(user).or_insert(Player::Opening);
-                Ok(changed(self.settle(now), Outcome::Current))
-            }
-        }
-    }
-
-    /// `user` left the channel, and what they watched with it.
-    pub(super) fn departed(&mut self, user: UserId, now: Duration) -> Outcome {
-        self.current.played.remove(&user);
-        self.current.viewers.remove(&user);
-        self.weigh(now)
-    }
-
-    /// The player of `user` is removed: those who are left may be all of them
-    /// to refuse the video (F536).
-    pub(super) fn unwatch(&mut self, user: UserId, now: Duration) -> Outcome {
-        match self.current.viewers.remove(&user) {
-            Some(_) => self.weigh(now),
-            None => Outcome::Unchanged,
-        }
-    }
-
-    /// The player of `user` does not play the video (F536); `invalid_state` if
-    /// they do not watch.
-    pub(super) fn refused(
-        &mut self,
-        user: UserId,
-        (finding, word): (Finding, Word),
-        now: Duration,
-    ) -> Result<Outcome, ErrorCode> {
-        let player = self.current.viewers.get_mut(&user);
-        *player.ok_or(ErrorCode::InvalidState)? = Player::Refused(finding, word);
-        self.current.played.remove(&user);
-        Ok(self.weigh(now))
-    }
-
-    /// Goes on to the next entry if the viewers give this one up (F536).
-    fn weigh(&mut self, now: Duration) -> Outcome {
-        match self.current.given_up() {
-            Some(finding) => {
-                self.given_up = self.current.take_note(finding.into());
-                self.next(now)
-            }
-            None => changed(self.settle(now), Outcome::Current),
-        }
-    }
-
-    /// The player of `user` plays, at this position, a video of this length;
-    /// `invalid_state` if they do not watch.
-    pub(super) fn plays(
-        &mut self,
-        user: UserId,
-        (length, position): (PlaybackDuration, PlaybackPosition),
-        now: Duration,
-    ) -> Result<Outcome, ErrorCode> {
-        let current = &mut self.current;
-        let player = current.viewers.get_mut(&user);
-        *player.ok_or(ErrorCode::InvalidState)? = Player::Played;
-        current.played.insert(user);
-        current.lengths.tell(user, length);
-        let agreed = current.lengths.agreed();
-        let corrected = std::mem::replace(&mut current.entry.shown.duration_ms, agreed) != agreed;
-        if current.clock.state() == PlaybackState::Loading {
-            let held = current.clock.position(now);
-            current.clock.go_to(reports::start(held, position), now);
-        }
-        // Already over at this length, its deadline is passed: the task goes
-        // on to the next one by itself.
-        let started = self.settle(now);
-        Ok(changed(started || corrected, Outcome::Current))
     }
 
     /// The last person left the channel: what plays waits for a return, for
@@ -327,13 +265,8 @@ impl Queue {
 
     /// `user` has a new nickname: their entries carry it from now on.
     pub(super) fn rename(&mut self, user: UserId, nickname: &Nickname) {
-        let entries = std::iter::once(&mut self.current.entry).chain(&mut self.waiting);
-        for entry in entries {
-            let requester = &mut entry.shown.requester;
-            if requester.user_id == user {
-                requester.nickname = nickname.clone();
-            }
-        }
+        self.current.entry.rename(user, nickname);
+        self.waiting.rename(user, nickname);
     }
 
     /// Is this the current entry?

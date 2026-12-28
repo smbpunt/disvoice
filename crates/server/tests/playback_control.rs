@@ -185,13 +185,15 @@ async fn hostile_requests_change_nothing() {
         media,
     };
     assert_eq!(ask(&mut bench.root, on_text).await, INVALID);
-    // Not served yet, for an admin neither.
-    let to_the_end = PlaybackRequest::MovePlaybackEntry {
-        entry_id: entry,
-        before: None,
-    };
-    for session in [&mut alice, &mut bench.root] {
-        assert_eq!(ask(session, to_the_end.clone()).await, INVALID);
+    // The order is for the admins, and what plays does not move (F562).
+    for entry_id in [entry, unknown] {
+        for before in [None, Some(entry), Some(unknown)] {
+            let to = PlaybackRequest::MovePlaybackEntry { entry_id, before };
+            for member in [&mut alice, &mut bob, &mut eve] {
+                assert_eq!(ask(member, to.clone()).await, FORBIDDEN);
+            }
+            assert_eq!(ask(&mut bench.root, to).await, Ok(()));
+        }
     }
     // He watches: his word on the position does not move the entry, nor does
     // his refusal pass it while alice watches it (F536).
@@ -216,7 +218,7 @@ async fn hostile_requests_change_nothing() {
     bench.server.shutdown().await;
 }
 
-/// F519: 25 entries for a person, 200 for a channel; the others are refused
+/// F519: 100 entries for a person, 200 for a channel; the others are refused
 /// and nothing else changes. The full queue reaches those inside, in as many
 /// messages as it takes.
 #[tokio::test]
@@ -224,21 +226,21 @@ async fn the_bounds_of_the_queue_hold() {
     let mut bench = Bench::start().await;
     let salon = bench.channel("salon");
     let mut alice = bench.seated("alice", salon).await;
-    for place in 0..25 {
+    for place in 0..100 {
         assert_eq!(bench.launch(&mut alice, "à alice").await, Ok(place));
     }
     let refused = Err(Refused::Failed(PlaybackFailure::QueueFull));
     assert_eq!(bench.launch(&mut alice, "à alice").await, refused);
-    for person in 1..8_u8 {
+    for person in [2_u8, 3] {
         let mut other = bench.seated(&format!("membre{person}"), salon).await;
-        for place in 0..25 {
+        for place in 0..50 {
             let launched = bench.launch(&mut other, "à un autre").await;
-            assert_eq!(launched, Ok(u64::from(person) * 25 + place));
+            assert_eq!(launched, Ok(u64::from(person) * 50 + place));
         }
         // The admin reads what it is told: it stays connected.
         assert_eq!(
             bench.state(salon).await.titles().len(),
-            usize::from(person) * 25 + 25
+            usize::from(person) * 50 + 50
         );
     }
     let mut last = bench.seated("carol", salon).await;

@@ -18,7 +18,7 @@ use common::Client;
 use disvoice_music::link::{Delays, Link};
 use disvoice_music::sounds::{SoundLimits, Sounds};
 use disvoice_music::{CompanionKey, Description, Extractor, Listing, SoundPart};
-use disvoice_protocol::companion::{CompanionFailure, CompanionHealth, FoundVideos, ListedVideos};
+use disvoice_protocol::companion::{CompanionFailure, CompanionHealth, FoundVideos};
 use disvoice_protocol::{
     CompanionState, FeatureState, PlaybackCount, PlaybackFailure, PlaybackMedia, PlaybackSearch,
     PlaylistId, VideoId,
@@ -26,7 +26,7 @@ use disvoice_protocol::{
 use disvoice_server::{ManualClock, start as start_server};
 use files_common::Session;
 use music_common::{
-    accepted, found, lasts, listed, music, playlist, queued, ready, results, search, start, text,
+    accepted, found, lasts, music, playlist, queued, ready, results, search, start, text, videos,
 };
 use play_common::{CHANNELS, join};
 use playback_common::{ON, status_of};
@@ -59,8 +59,11 @@ impl Extractor for FakeExtractor {
         _: &PlaylistId,
         limit: PlaybackCount,
     ) -> Result<Listing, CompanionFailure> {
-        let videos: ListedVideos = listed(&vec![Some(60); limit.get() as usize]);
-        Ok(Listing { videos, total: 80 })
+        Ok(Listing {
+            title: Some(text("Une playlist")),
+            videos: videos(&vec![Some(60); limit.get() as usize]),
+            total: 480,
+        })
     }
 
     /// The server does not ask for any sound yet (T222).
@@ -131,7 +134,8 @@ async fn the_real_program_serves_the_real_server() {
     let id = accepted(&mut alice, music(general, UNKNOWN)).await;
     assert_eq!(queued(&mut alice, id).await, Err(PlaybackFailure::NotFound));
     let id = accepted(&mut alice, start(general, PlaybackMedia::Music, playlist())).await;
-    assert_eq!(queued(&mut alice, id).await, Ok((1, 24, 80)));
+    // Her share, out of the 200 videos listed (F519).
+    assert_eq!(queued(&mut alice, id).await, Ok((1, 99, 480)));
 
     program.abort();
     until(&mut root, &CompanionState::Absent).await;

@@ -122,6 +122,19 @@ impl PlaybackQueue {
         }
         Self::new(items).expect("no change goes past the bounds, nor repeats an entry")
     }
+
+    /// The queue as someone who follows it by the messages alone knows it once
+    /// told this change; `None`: it was never told, and a difference with it
+    /// says nothing.
+    pub fn followed(known: Option<Self>, change: PlaybackQueueChange) -> Option<Self> {
+        let known = match change {
+            PlaybackQueueChange::Replaced { .. } => Some(Self::default()),
+            PlaybackQueueChange::Added { .. }
+            | PlaybackQueueChange::Removed { .. }
+            | PlaybackQueueChange::Moved { .. } => known,
+        };
+        known.map(|known| known.changed(change))
+    }
 }
 
 /// A part of a queue, which has no duplicate either.

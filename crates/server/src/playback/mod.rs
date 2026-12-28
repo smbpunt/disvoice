@@ -5,7 +5,8 @@
 //! through the music program (`crate::music`, F545). Its sound comes later
 //! (T222): until then, a piece of music never plays, and is given up.
 //!
-//! - `model`, `entry`, `clock` and `reports`: rules of one queue, pure.
+//! - `model`, `waiting`, `entry`, `clock` and `reports`: rules of one queue,
+//!   pure; `changes`: the differences by which it is told.
 //! - `channels`: the queues of all of them and the seats, pure.
 //! - `task`: owns them, tells what changes; `handle`: the way to it.
 //! - `requests`, `launch`, `allowed`: what reaches it.
@@ -13,6 +14,7 @@
 
 mod admin;
 mod allowed;
+mod changes;
 mod channels;
 mod clock;
 mod entry;
@@ -27,6 +29,7 @@ mod requests;
 pub(crate) mod settings;
 mod start;
 mod task;
+mod waiting;
 mod youtube;
 
 use disvoice_protocol::{ErrorCode, PlaybackRequest, RequestId};
@@ -54,8 +57,9 @@ pub(crate) async fn handle(
         PlaybackRequest::ControlPlayback { entry_id, action } => {
             requests::control(context, caller, entry_id, action).await
         }
-        // The order of a queue cannot be changed yet (T245, F562).
-        PlaybackRequest::MovePlaybackEntry { .. } => Err(ErrorCode::InvalidState),
+        PlaybackRequest::MovePlaybackEntry { entry_id, before } => {
+            requests::move_entry(context, caller, entry_id, before).await
+        }
         PlaybackRequest::ClearPlaybackQueue { channel_id, media } => {
             requests::clear(context, caller, (channel_id, media)).await
         }

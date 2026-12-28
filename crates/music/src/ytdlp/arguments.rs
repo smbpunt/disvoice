@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 
-use disvoice_protocol::{PlaybackSearch, PlaylistId, VideoId};
+use disvoice_protocol::{MAX_PLAYBACK_QUEUE, PlaybackSearch, PlaylistId, VideoId};
 
 use super::process::INFO_FILE;
 use crate::settings::Engine;
@@ -12,9 +12,10 @@ use crate::settings::Engine;
 /// left out afterwards. Still one request to YouTube.
 const SEARCHED: usize = 10;
 
-/// Entries asked for in a playlist: a page of YouTube, so one request, and
-/// room for the entries left out.
-const LISTED: usize = 100;
+/// Entries asked for in a playlist: as many as a queue takes, all in one run.
+/// A person adds half of them at most: the others take the place of those that
+/// are left out.
+const LISTED: usize = MAX_PLAYBACK_QUEUE;
 
 /// Options of every run: no configuration of anyone, no plugin, no cookie,
 /// no update, no program started, short waits.
@@ -164,8 +165,9 @@ mod tests {
         }
 
         let list = PlaylistId::new("--exec").unwrap();
-        let (_, target) = split(Job::List(&list).arguments(None));
+        let (options, target) = split(Job::List(&list).arguments(None));
         assert_eq!(target, "https://www.youtube.com/playlist?list=--exec");
+        assert!(options.iter().any(|o| o == "--playlist-items=1:200"));
     }
 
     /// The sound goes to the standard output, from the file of the program:

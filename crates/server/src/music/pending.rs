@@ -7,13 +7,13 @@ use std::time::Duration;
 
 use disvoice_protocol::companion::{CompanionFailure, ToCompanion};
 use disvoice_protocol::{
-    PLAYBACK_PAGE_SIZE, PlaybackCount, PlaybackResults, PlaybackSearch, PlaylistId, RequestId,
-    VideoId,
+    PlaybackCount, PlaybackResults, PlaybackSearch, PlaylistId, RequestId, VideoId,
 };
 use tokio::sync::oneshot;
 
-use super::answer::{self, Answer, Description, Listing};
+use super::answer::{self, Answer, Description};
 use super::handle::MusicError;
+use super::listing::{ASKED, Gathered, Listing, Progress};
 
 /// Requests in progress: the program itself takes no more.
 pub(super) const MOST_PENDING: usize = 64;
@@ -38,13 +38,15 @@ pub(super) enum Ask {
 enum Expected {
     Description(VideoId, Reply<Description>),
     Results(Reply<PlaybackResults>),
-    Listing(Reply<Listing>),
+    /// With the parts that came already.
+    Listing(Gathered, Reply<Listing>),
 }
 
 impl Expected {
-    /// Hands the answer over. One that is not of the kind asked for, or that
-    /// makes no sense, counts as a failure of the program.
-    fn settle(self, answer: Answer) {
+    /// Hands the answer over, or keeps what came of it until the rest does:
+    /// what is returned still waits. One that is not of the kind asked for, or
+    /// that makes no sense, counts as a failure of the program.
+    fn settle(self, answer: Answer) -> Option<Self> {
         let broken = MusicError::Failed(CompanionFailure::Internal);
         // Whoever asked may have given up.
         match (self, answer) {
@@ -56,23 +58,21 @@ impl Expected {
             (Expected::Results(reply), Answer::Found(found)) => {
                 let _ = reply.send(answer::results(found).ok_or(broken));
             }
-            (
-                Expected::Listing(reply),
-                Answer::Listed {
-                    videos,
-                    total,
-                    last,
-                },
-            ) => {
-                // Less than one message was asked for: more of them is not
-                // the answer.
-                let listing = last.then(|| answer::listing(videos, total)).flatten();
-                let _ = reply.send(listing.ok_or(broken));
+            (Expected::Listing(gathered, reply), Answer::Listed(part)) => {
+                let listing = match gathered.add(part) {
+                    Some(Progress::More(gathered)) => {
+                        return Some(Expected::Listing(gathered, reply));
+                    }
+                    Some(Progress::Whole(listing)) => Ok(listing),
+                    None => Err(broken),
+                };
+                let _ = reply.send(listing);
             }
-            (expected, Answer::Described { .. } | Answer::Found(_) | Answer::Listed { .. }) => {
+            (expected, Answer::Described { .. } | Answer::Found(_) | Answer::Listed(_)) => {
                 expected.fail(broken)
             }
         }
+        None
     }
 
     /// Did whoever asked give up?
@@ -80,7 +80,7 @@ impl Expected {
         match self {
             Expected::Description(_, reply) => reply.is_closed(),
             Expected::Results(reply) => reply.is_closed(),
-            Expected::Listing(reply) => reply.is_closed(),
+            Expected::Listing(_, reply) => reply.is_closed(),
         }
     }
 
@@ -89,7 +89,7 @@ impl Expected {
         match self {
             Expected::Description(_, reply) => drop(reply.send(Err(error))),
             Expected::Results(reply) => drop(reply.send(Err(error))),
-            Expected::Listing(reply) => drop(reply.send(Err(error))),
+            Expected::Listing(_, reply) => drop(reply.send(Err(error))),
         }
     }
 }
@@ -130,9 +130,9 @@ impl Pending {
                 ToCompanion::List {
                     request_id,
                     playlist_id,
-                    limit: one_page(),
+                    limit: asked(),
                 },
-                Expected::Listing(reply),
+                Expected::Listing(Gathered::default(), reply),
             ),
         };
         self.waiting.retain(|_, one| !one.expected.is_abandoned());
@@ -150,15 +150,18 @@ impl Pending {
         Some(message)
     }
 
-    /// The program answers `request_id`; `false` if it was not asked, or no
-    /// longer waits.
+    /// The program answers `request_id`, or gives a part of its answer, which
+    /// leaves the request in progress and does not give it more time; `false`
+    /// if it was not asked, or no longer waits.
     pub(super) fn settle(&mut self, request_id: RequestId, answer: Answer) -> bool {
-        let waiting = self.waiting.remove(&request_id);
-        let asked = waiting.is_some();
-        if let Some(waiting) = waiting {
-            waiting.expected.settle(answer);
+        let Some(Waiting { expected, deadline }) = self.waiting.remove(&request_id) else {
+            return false;
+        };
+        if let Some(expected) = expected.settle(answer) {
+            let waiting = Waiting { expected, deadline };
+            self.waiting.insert(request_id, waiting);
         }
-        asked
+        true
     }
 
     /// When the oldest request has waited too long.
@@ -173,10 +176,9 @@ impl Pending {
     }
 }
 
-/// As many videos as one answer holds: the rest of a longer playlist is not
-/// asked for yet (T245).
-fn one_page() -> PlaybackCount {
-    PlaybackCount::new(PLAYBACK_PAGE_SIZE as u64).expect("within the bound of a queue")
+/// How many videos of a playlist are asked for.
+fn asked() -> PlaybackCount {
+    PlaybackCount::new(ASKED as u64).expect("within the bound of a queue")
 }
 
 #[cfg(test)]
@@ -185,6 +187,7 @@ mod tests {
     use disvoice_protocol::companion::{FoundVideos, ListedVideo, ListedVideos, SourceText};
     use tokio::sync::oneshot::error::TryRecvError;
 
+    use super::super::listing::Part;
     use super::*;
 
     type Answered<T> = oneshot::Receiver<Result<T, MusicError>>;
@@ -247,40 +250,92 @@ mod tests {
         let mut pending = Pending::default();
         for answer in [
             Answer::Found(FoundVideos::default()),
-            Answer::Listed {
+            Answer::Listed(Part {
+                title: None,
                 videos: ListedVideos::default(),
                 total: 0,
                 last: true,
-            },
+            }),
         ] {
             let (id, mut answered) = describe(&mut pending, 0);
             assert!(pending.settle(id.unwrap(), answer));
             assert_eq!(answered.try_recv(), Ok(Err(BROKEN)));
         }
+    }
+
+    /// Asks for a playlist at `now`: its number, and where its answer comes.
+    fn list(pending: &mut Pending, now: u64) -> (RequestId, Answered<Listing>) {
+        let (reply, answered) = oneshot::channel();
+        let list = Ask::List(PlaylistId::new("PLa").unwrap(), reply);
+        let Some(ToCompanion::List {
+            request_id, limit, ..
+        }) = pending.ask(list, s(now))
+        else {
+            panic!("list expected");
+        };
+        assert_eq!(limit.get(), 200);
+        (request_id, answered)
+    }
+
+    fn part(count: usize, total: u32, last: bool) -> Answer {
         let one = ListedVideo {
             video_id: video(),
             title: SourceText::new("Un titre").unwrap(),
             duration_ms: None,
         };
-        // Shorter than what it gives, or unfinished though all was asked for
-        // at once.
-        for (total, last, accepted) in [(0, true, false), (1, false, false), (1, true, true)] {
-            let (reply, mut answered) = oneshot::channel();
-            let list = Ask::List(PlaylistId::new("PLa").unwrap(), reply);
-            let Some(ToCompanion::List { request_id, .. }) = pending.ask(list, s(0)) else {
-                panic!("list expected");
-            };
-            let videos = ListedVideos::new(vec![one.clone()]).unwrap();
-            let listed = Answer::Listed {
-                videos,
-                total,
-                last,
-            };
-            assert!(pending.settle(request_id, listed));
-            let answered = answered.try_recv().unwrap();
-            assert_eq!(answered.is_ok(), accepted, "{total}, {last}");
-            assert!(accepted || answered == Err(BROKEN));
+        Answer::Listed(Part {
+            title: None,
+            videos: ListedVideos::new(vec![one; count]).unwrap(),
+            total,
+            last,
+        })
+    }
+
+    /// F519, F547: the parts of a playlist make one request, answered with the
+    /// last one; what comes after it was not asked for.
+    #[test]
+    fn a_playlist_in_parts_is_one_request() {
+        let mut pending = Pending::default();
+        let (id, mut answered) = list(&mut pending, 0);
+        for _ in 0..3 {
+            assert!(pending.settle(id, part(50, 180, false)));
+            assert_eq!(answered.try_recv(), Err(TryRecvError::Empty));
+            assert_eq!(pending.waiting.len(), 1);
         }
+        assert!(pending.settle(id, part(30, 180, true)));
+        assert_eq!(answered.try_recv().unwrap().unwrap().videos.len(), 180);
+        assert!(!pending.settle(id, part(30, 180, true)));
+
+        // One that makes no sense, or that says it failed on the way, ends it.
+        let live = CompanionFailure::Live;
+        for (wrong, error) in [
+            (part(50, 99, true), BROKEN),
+            (described(), BROKEN),
+            (Answer::Failed(live), MusicError::Failed(live)),
+        ] {
+            let (id, mut answered) = list(&mut pending, 0);
+            assert!(pending.settle(id, part(50, 99, false)));
+            assert!(pending.settle(id, wrong));
+            assert_eq!(answered.try_recv(), Ok(Err(error)));
+            assert!(!pending.settle(id, part(49, 99, true)), "already over");
+        }
+    }
+
+    /// A part does not buy more time; an answer given up on the way is
+    /// forgotten.
+    #[test]
+    fn a_playlist_never_finished_is_given_up() {
+        let mut pending = Pending::default();
+        let (id, mut answered) = list(&mut pending, 10);
+        assert!(pending.settle(id, part(50, 180, false)));
+        assert_eq!(pending.deadline(), Some(s(75)));
+        pending.expire(s(75));
+        assert_eq!(answered.try_recv(), Ok(Err(MusicError::Late)));
+        let (id, answered) = list(&mut pending, 80);
+        assert!(pending.settle(id, part(50, 180, false)));
+        drop(answered);
+        let (_, _other) = list(&mut pending, 81);
+        assert!(!pending.settle(id, part(50, 180, false)));
     }
 
     #[test]

@@ -19,8 +19,6 @@ impl Queue {
 
     /// The entries that wait, as they are told.
     pub(in crate::playback) fn told_queue(&self) -> PlaybackQueue {
-        let waiting = self.waiting.iter().map(|entry| entry.shown.clone());
-        // Bounded by `add`, and each identifier is given once.
-        PlaybackQueue::new(waiting.collect()).expect("a queue within its bounds")
+        self.waiting.told()
     }
 }

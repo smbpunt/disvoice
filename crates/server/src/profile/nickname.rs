@@ -40,8 +40,11 @@ pub(super) async fn set(
                 by: Ownership::of(caller.user_id, target),
                 revision,
             };
+            // First what plays: whoever arrives in between reads the new
+            // nickname there, or is told of it by the hub.
+            let entries = crate::playback::renamed(context, target).await;
             context.hub.rename(rename).await.map_err(internal)?;
-            crate::playback::renamed(context, target).await
+            entries
         }
     }
 }

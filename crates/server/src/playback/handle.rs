@@ -45,6 +45,11 @@ pub(super) enum Order {
         entry_id: PlaybackEntryId,
         action: PlaybackAction,
     },
+    /// Makes an entry that waits play right before another one, or last (F562).
+    Move {
+        entry_id: PlaybackEntryId,
+        before: Option<PlaybackEntryId>,
+    },
     /// Removes the entries that wait there (F524).
     Clear(Deck),
     /// Stops everything there (F524).

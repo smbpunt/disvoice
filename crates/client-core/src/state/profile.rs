@@ -92,8 +92,8 @@ impl ServerState {
     }
 
     /// A member is renamed: the online list, the loaded messages, the
-    /// quoted messages and my own nickname follow, without reloading
-    /// (F280).
+    /// quoted messages, the queues and my own nickname follow, without
+    /// reloading (F280).
     fn nickname_changed(&mut self, user: UserId, nickname: &Nickname) {
         self.renamed.renamed(user, nickname);
         if user == self.me {
@@ -106,6 +106,7 @@ impl ServerState {
             chat.each_message_mut(|message| rename(message, user, nickname));
         }
         self.conversations.renamed(user, nickname);
+        self.follow_requesters();
     }
 
     /// A member's picture changed (F300): the online list and the loaded
