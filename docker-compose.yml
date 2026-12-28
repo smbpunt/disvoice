@@ -73,6 +73,10 @@ services:
       dockerfile: Dockerfile.music
     image: disvoice-music
     restart: unless-stopped
+    # Only if the containers of this machine have no access to the Internet, as
+    # on some NAS: the network of the machine instead of one apart, so less
+    # isolation. Uncomment, and set DISVOICE_MUSIC_SERVER to 127.0.0.1:7443.
+    # network_mode: host
     environment:
       DISVOICE_MUSIC_SERVER: disvoice:7443
       RUST_LOG: ${RUST_LOG:-info}
@@ -86,8 +90,9 @@ services:
       - /tmp:size=16m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Required: only this bounds the processes and threads that the nine
-    # yt-dlp at most can start.
+    # Processes and threads that the nine yt-dlp at most can start. Some
+    # kernels ignore it, which Docker says when it starts: the program then
+    # still sets its own limit (DISVOICE_MUSIC_MAX_PROCESSES, 256 in the image).
     pids_limit: 256
     mem_limit: 768m
 

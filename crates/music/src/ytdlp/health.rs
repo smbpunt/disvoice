@@ -1,17 +1,13 @@
-//! State of the program for the admin (F546), deduced from what happens to
-//! the requests. No clock, no process.
+//! State of `yt-dlp` for the admin (F546), deduced from what happens to the
+//! requests. No clock, no process. Whether YouTube refuses this machine is
+//! said by the gate instead.
 
-use disvoice_protocol::RetryDelay;
 use disvoice_protocol::companion::{CompanionFault, CompanionHealth, CompanionVersion};
 
 use super::reason::Reason;
 
 /// Requests in a row without an answer before `yt-dlp` counts as broken.
 const BROKEN_AFTER: u32 = 3;
-
-/// Time announced after a refusal of the address, in milliseconds. The program
-/// does not hold its requests back yet: it says the shortest wait of F564.
-const REFUSED_FOR_MS: u64 = 10 * 60 * 1000;
 
 /// What `yt-dlp` was asked. They break apart: YouTube can refuse every sound
 /// and still describe the videos, which happens before each sound.
@@ -27,7 +23,6 @@ pub(super) enum Asked {
 #[derive(Debug, Default)]
 pub(super) struct Tracker {
     version: Option<CompanionVersion>,
-    refused: bool,
     answers_broken: u32,
     sounds_broken: u32,
     update_failed: bool,
@@ -67,14 +62,14 @@ impl Tracker {
                 | Reason::AdultsOnly
                 | Reason::TooLong,
             ) => {
-                self.refused = false;
                 self.answers_broken = 0;
                 // A private video says nothing of the sounds.
                 if asked == Asked::Sound && failure.is_none() {
                     self.sounds_broken = 0;
                 }
             }
-            Some(Reason::AddressRefused) => self.refused = true,
+            // Whatever `yt-dlp` is worth.
+            Some(Reason::AddressRefused) => {}
             Some(
                 // One video in a hundred has no sound; three in a row, and it
                 // is `yt-dlp` that does not see them any more.
@@ -95,14 +90,10 @@ impl Tracker {
 
     /// What to announce.
     pub(super) fn health(&self) -> CompanionHealth {
-        let fault = if self.refused {
-            Some(CompanionFault::YoutubeRefuses {
-                retry_in_ms: refused_for(),
-            })
-        } else if self.answers_broken.max(self.sounds_broken) >= BROKEN_AFTER {
+        let fault = if self.answers_broken.max(self.sounds_broken) >= BROKEN_AFTER {
             Some(CompanionFault::ExtractorBroken)
         } else if self.update_failed {
-            // The least of the three: everything still works.
+            // The least of the two: everything still works.
             Some(CompanionFault::UpdateFailed)
         } else {
             None
@@ -116,10 +107,6 @@ impl Tracker {
             (yt_dlp, Some(reason)) => CompanionHealth::Degraded { yt_dlp, reason },
         }
     }
-}
-
-fn refused_for() -> RetryDelay {
-    RetryDelay::new(REFUSED_FOR_MS).expect("10 minutes, within the 30 of the type")
 }
 
 #[cfg(test)]
@@ -150,11 +137,10 @@ mod tests {
         tracker.ended(Asked::Answer, Some(Reason::NotFound));
         assert_eq!(fault(&tracker), None);
 
-        tracker.ended(Asked::Answer, Some(Reason::AddressRefused));
-        let retry_in_ms = RetryDelay::new(600_000).unwrap();
-        let refused = CompanionFault::YoutubeRefuses { retry_in_ms };
-        assert_eq!(fault(&tracker), Some(refused));
-        tracker.ended(Asked::Answer, None);
+        // F564: no version would do better, and the gate says it.
+        for _ in 0..3 {
+            tracker.ended(Asked::Answer, Some(Reason::AddressRefused));
+        }
         assert_eq!(fault(&tracker), None);
     }
 

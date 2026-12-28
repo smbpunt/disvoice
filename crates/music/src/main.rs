@@ -6,6 +6,8 @@
 
 use std::ffi::OsStr;
 use std::io;
+use std::num::NonZeroU64;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -18,7 +20,7 @@ use disvoice_music::sounds::{SoundLimits, Sounds, empty_folder};
 use disvoice_music::update::{
     ARCHIVE, ReleaseKey, ReleaseSite, UpdateDelays, UpdateSettings, Updates,
 };
-use disvoice_music::ytdlp::{RunLimits, YtDlp, YtDlpSettings, limits};
+use disvoice_music::ytdlp::{Gate, RunLimits, SystemClock, YtDlp, YtDlpSettings, limits};
 use disvoice_music::{CompanionKey, Engine, ServerAddress};
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
@@ -55,6 +57,11 @@ struct Args {
     /// deno:/path or quickjs:/path.
     #[arg(long, env = "DISVOICE_MUSIC_JS_ENGINE")]
     js_engine: Option<Engine>,
+    /// Most processes and threads for yt-dlp. The system counts everything the
+    /// account of this program runs on the machine: give it only if this
+    /// account does nothing else, as in the Docker image.
+    #[arg(long, env = "DISVOICE_MUSIC_MAX_PROCESSES")]
+    max_processes: Option<NonZeroU64>,
 }
 
 fn main() -> ExitCode {
@@ -104,7 +111,7 @@ fn start(args: Args) -> anyhow::Result<()> {
     // Private, like the data folder it makes at the first start, and emptied:
     // a program killed in the middle leaves files there.
     let folder = || format!("data folder {}", data.display());
-    empty_folder(&work).with_context(folder)?;
+    empty_folder(&work).map_err(|error| explained(error, &data))?;
     let key = CompanionKey::load_or_create(&data)?;
     tracing::info!(
         "key of this program, for the server file, section [playback]: companion_key = \"{}\"",
@@ -114,7 +121,11 @@ fn start(args: Args) -> anyhow::Result<()> {
         launcher: std::env::current_exe().context("path of this program")?,
         work,
         engine: args.js_engine,
-        limits: RunLimits::default(),
+        limits: RunLimits {
+            processes: args.max_processes.map(NonZeroU64::get),
+            ..RunLimits::default()
+        },
+        gate: Gate::open(&data, Arc::new(SystemClock)),
     };
     let link = Link {
         address: args.server,
@@ -134,6 +145,24 @@ fn start(args: Args) -> anyhow::Result<()> {
     // waited for: what is left of it is removed at the next start.
     runtime.shutdown_timeout(STOP);
     served
+}
+
+/// Why the data folder cannot be used. One that belongs to another account is
+/// what happens with a volume made by another image, or a folder made by root:
+/// the error of the system does not say it.
+fn explained(error: io::Error, data: &Path) -> anyhow::Error {
+    let denied = error.kind() == io::ErrorKind::PermissionDenied;
+    let what = match std::fs::metadata(data) {
+        Ok(folder) if denied => format!(
+            "data folder {}: it belongs to account {}, and this program runs as account {}, which \
+             cannot use it (see docs/MUSIQUE.md)",
+            data.display(),
+            folder.uid(),
+            rustix::process::geteuid().as_raw(),
+        ),
+        Ok(_) | Err(_) => format!("data folder {}", data.display()),
+    };
+    anyhow::Error::new(error).context(what)
 }
 
 /// Where `yt-dlp` comes from.

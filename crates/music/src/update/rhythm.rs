@@ -31,6 +31,19 @@ impl Default for UpdateDelays {
     }
 }
 
+/// How a look for a new version left things.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Left {
+    /// With a `yt-dlp`, and nothing more to do, whether it succeeded or not.
+    Done,
+    /// Without any `yt-dlp`.
+    Missing,
+    /// With a new version still to try, because YouTube refuses this machine
+    /// (F564). It is tried later like a broken one is: less and less often,
+    /// for its trial can be what YouTube refuses.
+    PutOff,
+}
+
 /// Looks in a row that did not make it work.
 #[derive(Debug, Default)]
 pub(super) struct Rhythm {
@@ -40,17 +53,21 @@ pub(super) struct Rhythm {
 }
 
 impl Rhythm {
-    /// Waits for the next look, after one that left `yt-dlp` `missing` or not.
+    /// Waits for the next look, after this one.
     pub(super) async fn wait(
         &mut self,
         delays: &UpdateDelays,
-        missing: bool,
+        left: Left,
         mut health: watch::Receiver<CompanionHealth>,
     ) {
-        let still_wrong = calls_for_an_update(&health.borrow());
-        let least = self.least(delays, missing, still_wrong);
+        let put_off = left == Left::PutOff;
+        let still_wrong = put_off || calls_for_an_update(&health.borrow());
+        let least = self.least(delays, left == Left::Missing, still_wrong);
         let wrong = async {
             sleep(least).await;
+            if put_off {
+                return;
+            }
             if health.wait_for(calls_for_an_update).await.is_err() {
                 // No `yt-dlp` any more: the usual delay is enough.
                 std::future::pending().await
@@ -149,7 +166,7 @@ mod tests {
         ] {
             let (_health, seen) = watch::channel(state(reason));
             let from = tokio::time::Instant::now();
-            Rhythm::default().wait(&delays, false, seen).await;
+            Rhythm::default().wait(&delays, Left::Done, seen).await;
             assert_eq!(hours(from), expected, "{reason:?}");
         }
 
@@ -160,7 +177,22 @@ mod tests {
             health.send_replace(state(Some(CompanionFault::ExtractorBroken)));
         };
         let mut rhythm = Rhythm::default();
-        tokio::join!(rhythm.wait(&delays, false, seen), breaks);
+        tokio::join!(rhythm.wait(&delays, Left::Done, seen), breaks);
         assert_eq!(hours(from), 5);
+    }
+    /// F564: a version put off is tried an hour later, not the next day, and
+    /// less and less often if YouTube still refuses.
+    #[tokio::test(start_paused = true)]
+    async fn a_version_put_off_does_not_wait_for_the_next_day() {
+        let delays = UpdateDelays::default();
+        let mut rhythm = Rhythm::default();
+        let mut hours = Vec::new();
+        for left in [Left::PutOff, Left::PutOff, Left::Done, Left::PutOff] {
+            let (_health, seen) = watch::channel(state(None));
+            let from = tokio::time::Instant::now();
+            rhythm.wait(&delays, left, seen).await;
+            hours.push(from.elapsed().as_secs() / 3600);
+        }
+        assert_eq!(hours, [1, 2, 24, 1]);
     }
 }

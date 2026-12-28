@@ -12,7 +12,7 @@ use super::health::Asked;
 use super::known::Known;
 use super::reason::{self, Reason};
 use super::stream::{StreamLimits, stream};
-use super::{YtDlp, place};
+use super::{YtDlp, heard, place};
 use crate::extractor::SoundPart;
 use crate::settings::Engine;
 
@@ -25,7 +25,13 @@ impl YtDlp {
         parts: &mpsc::Sender<SoundPart>,
     ) -> Result<(), Reason> {
         let limits = self.settings.limits;
-        let mut known = self.state().memory.take(video, Instant::now());
+        // Until YouTube answers after a refusal, the description is asked
+        // again: it is short, and the others wait for what it says (F564).
+        let mut known = if self.settings.gate.is_open() {
+            self.state().memory.take(video, Instant::now())
+        } else {
+            None
+        };
         let mut result = Err(Reason::LinkRefused);
         for _ in 0..limits.tries {
             result = self.try_sound(video, known.take(), None, parts).await;
@@ -74,23 +80,35 @@ impl YtDlp {
         let Some(executable) = self.state().executable.clone() else {
             return Err(Reason::Internal);
         };
-        let mut launch = self.launch(&executable, Job::Sound.arguments(None), None);
+        let job = Job::Sound(video);
+        let mut launch = self.launch(&executable, job.arguments(None), None);
         launch.info = Some(known.info);
         let bounds = StreamLimits {
             duration: limits.sound,
             silence: limits.duration,
         };
         let place = place(&self.sound_places).await.map_err(internal)?;
-        let ended = stream(launch, bounds, place, parts).await;
-        let ended = ended.map_err(|error| Reason::of_run(&error, Job::Sound))?;
-        if ended.success {
-            return Ok(());
-        }
-        let reason = reason::of_error(&ended.stderr);
-        tracing::info!("sound: {reason:?}");
-        if reason == Reason::Unknown {
-            tracing::warn!("sound: {}", reason::loggable(&ended.stderr));
-        }
-        Err(reason)
+        let pass = self.pass().await?;
+        let (ended, place) = stream(launch, bounds, place, parts).await;
+        let result = match ended {
+            Ok(ended) if ended.success => Ok(()),
+            Ok(ended) => Err(refusal(&ended.stderr, job)),
+            Err(error) => Err(Reason::of_run(&error, job)),
+        };
+        pass.heard(heard(result.err())).await;
+        // Only now: what waits for it must know what was heard.
+        drop(place);
+        result
     }
+}
+
+/// Why YouTube did not give a sound, also said in the log.
+fn refusal(stderr: &str, job: Job<'_>) -> Reason {
+    let stderr = reason::without_the_request(stderr, job);
+    let reason = reason::of_error(&stderr);
+    tracing::info!("sound: {reason:?}");
+    if reason == Reason::Unknown {
+        tracing::warn!("sound: {}", reason::loggable(&stderr));
+    }
+    reason
 }
