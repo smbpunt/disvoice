@@ -140,8 +140,8 @@ pub(super) enum PriorityMark {
     Hidden,
 }
 
-/// Silent, speaking or priority speaker. The server tells the priority only
-/// to those present in the channel: from elsewhere, they simply speak (F440).
+/// Silent, speaking or priority speaker. The server tells it only to those
+/// present in the channel: from elsewhere, nobody speaks (F171, F440).
 fn speaking(state: &ServerState, user: UserId, mark: PriorityMark) -> SpeakingView {
     match mark {
         PriorityMark::Shown if state.is_priority_speaker(user) => SpeakingView::Priority,

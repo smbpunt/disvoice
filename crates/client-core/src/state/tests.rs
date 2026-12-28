@@ -8,6 +8,7 @@ use super::*;
 mod blocking;
 mod direct;
 mod group_updates;
+mod known_pins;
 mod link_previews;
 mod lowered_views;
 mod mentions;
@@ -16,6 +17,7 @@ mod peers;
 mod playback;
 mod priority;
 mod server_photo;
+mod speaking;
 mod videos;
 mod wanted_versions;
 
@@ -255,23 +257,6 @@ fn active_bitrate_follows_channel_and_layout() {
         channels: vec![channel(1)],
     });
     assert_eq!(state.active_voice_channel(), None);
-}
-
-#[test]
-fn speaking_state_is_tracked() {
-    let mut state = ServerState::from_welcome(&voice_welcome());
-    let changed = |state| ServerMessage::SpeakingChanged {
-        user_id: id(5),
-        channel_id: id(3),
-        state,
-    };
-    state.apply(&changed(disvoice_protocol::SpeakingState::Speaking));
-    assert!(state.is_speaking(id(5)));
-    state.apply(&changed(disvoice_protocol::SpeakingState::Silent));
-    assert!(!state.is_speaking(id(5)));
-    state.apply(&changed(disvoice_protocol::SpeakingState::Speaking));
-    state.apply(&joined(5, 2));
-    assert!(!state.is_speaking(id(5)));
 }
 
 /// `view_refreshed` replaces the whole state: channels, unread messages, presences and

@@ -5,8 +5,8 @@
 //! messages.
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, HistoryState, MemberCount, MentionSet, Nickname, OnlineUser,
-    ProfileEvent, UserId,
+    AvatarId, ChatMessage, History, MemberCount, MentionSet, Nickname, OnlineUser, ProfileEvent,
+    UserId,
 };
 
 use super::ServerState;
@@ -148,13 +148,10 @@ impl ServerState {
     }
 
     /// History page, taken only if it is the expected one (F214), its
-    /// authors following the renames.
-    pub(super) fn history_page(
-        &mut self,
-        channel: ChannelId,
-        messages: &[ChatMessage],
-        (older, newer): (HistoryState, HistoryState),
-    ) {
+    /// authors following the renames; the pinned messages it names are those
+    /// of the whole place (F218).
+    pub(super) fn history_page(&mut self, page: &History) {
+        let messages = &page.messages;
         let mut followed = self.renamed.followed(messages);
         if messages
             .iter()
@@ -164,10 +161,12 @@ impl ServerState {
             admitted.iter_mut().for_each(|message| self.admit(message));
         }
         let messages = followed.as_deref().unwrap_or(messages);
-        self.chat_mut(channel).page_received(Page {
+        let chat = self.chat_mut(page.channel_id);
+        chat.pins_named(&page.pins);
+        chat.page_received(Page {
             messages,
-            older,
-            newer,
+            older: page.older,
+            newer: page.newer,
         });
     }
 

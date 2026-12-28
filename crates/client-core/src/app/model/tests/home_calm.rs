@@ -111,7 +111,7 @@ fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
 }
 
 /// F171: a large card per busy room, the most populated first;
-/// four avatars at most, who speaks, the names; the other servers as
+/// four avatars at most, the names, nobody speaking where I am not; the other servers as
 /// pills; "Back to the call" if I am in it.
 #[test]
 fn live_rooms_come_first_and_others_shrink_to_chips() {
@@ -141,7 +141,7 @@ fn live_rooms_come_first_and_others_shrink_to_chips() {
         .iter()
         .map(|face| face.speaking.is_speaking())
         .collect();
-    assert_eq!(speaking, [true, false, false, false]);
+    assert_eq!(speaking, [false; 4]);
     assert!(!page.live[0].joined);
     let chips: Vec<&str> = page.others.iter().map(|chip| chip.name.as_str()).collect();
     assert_eq!(chips, ["Deux"]);

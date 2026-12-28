@@ -88,6 +88,7 @@ impl AppModel {
     /// Header button: the displayed chat's list opens in place
     /// of the members and its most recent pinned messages are requested; open,
     /// it closes (F218). Reopened after a failure, it is requested again.
+    /// Without any pinned message, there is no button and nothing opens.
     fn toggle_pins(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.side.shown.pins().is_some() {
             self.side.shown = Side::Members;
@@ -96,6 +97,9 @@ impl AppModel {
         let Some((server, channel)) = self.chat_shown(states) else {
             return Vec::new();
         };
+        if self.nothing_pinned((server, channel), states) {
+            return Vec::new();
+        }
         self.show_side(Side::Pins(Box::new(PinsPanel {
             server,
             channel,

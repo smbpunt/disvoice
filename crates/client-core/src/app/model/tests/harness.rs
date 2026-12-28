@@ -76,6 +76,9 @@ impl Harness {
                 self.states.open.insert(server);
             } else {
                 self.states.open.remove(&server);
+                if let Some(state) = self.states.servers.get_mut(&server) {
+                    state.session_lost();
+                }
             }
         }
         let mut commands = self

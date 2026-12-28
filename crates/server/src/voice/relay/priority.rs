@@ -5,7 +5,7 @@ use disvoice_protocol::{
     ChannelId, ErrorCode, PriorityEvent, PriorityState, SelfVoice, ServerMessage, UserId,
 };
 
-use super::{Notice, Relay};
+use super::Relay;
 use crate::voice::presence::Participant;
 
 impl Relay {
@@ -53,17 +53,12 @@ impl Relay {
     pub(super) fn tell_priorities(&mut self, arrived: UserId, channel: ChannelId) {
         for speaker in self.priority.in_channel(channel) {
             let message = priority_changed(speaker, channel, PriorityState::Priority);
-            self.notices
-                .push(Notice::Present(channel, arrived, message));
+            self.tell_seated(arrived, channel, message);
         }
     }
 
     fn announce_priority(&mut self, user: UserId, channel: ChannelId, state: PriorityState) {
-        for present in self.presence.members(channel) {
-            let message = priority_changed(user, channel, state);
-            self.notices
-                .push(Notice::Present(channel, present, message));
-        }
+        self.tell_channel(channel, priority_changed(user, channel, state));
     }
 }
 

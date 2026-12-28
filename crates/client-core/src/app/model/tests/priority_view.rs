@@ -1,11 +1,14 @@
 //! Priority speaker on screen (F439, F440): ring and megaphone in the list
 //! of my channel and in the call view, on the others as on me; simply
-//! "speaking" from anywhere else and on the home.
+//! "speaking" on the home. Plain ring of who speaks (F171, F181): wherever my
+//! channel shows, nothing for the others.
 
 use disvoice_protocol::{
     PriorityAttenuation, PriorityEvent, PriorityState, ServerMessage, SpeakingState,
+    VoiceJoinReason, VoiceLeaveReason,
 };
 
+use super::alerts::voice_joined;
 use super::call::{SERVER, call, in_call, salon_item};
 use super::home::home;
 use super::{BOB, Harness, ME, SALON, channel, user};
@@ -14,6 +17,7 @@ use crate::app::intent::Intent;
 use crate::app::view::{
     CallStatus, HomePage, IconTone, ParticipantIcon, ParticipantView, SpeakingView, VoiceIcon,
 };
+use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind};
 
 const MEGAPHONE: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::Megaphone,
@@ -103,16 +107,64 @@ fn the_marks_stay_without_attenuation() {
     );
 }
 
-/// F440: seen from outside the channel, they simply speak. The server tells
-/// nothing there; were it to, the client would still show nothing.
+/// F171, F440: seen from outside the channel, nobody speaks, with priority or
+/// not. The server tells nothing there; were it to, the client would still
+/// show nothing.
 #[test]
-fn from_outside_the_channel_they_simply_speak() {
+fn from_outside_the_channel_nobody_speaks() {
     let mut harness = Harness::new();
     harness.connect(1, "Les Veilleurs", disvoice_protocol::Role::Member);
     speaks(&mut harness, BOB, SpeakingState::Speaking);
     priority(&mut harness, BOB, PriorityState::Priority);
     let bob = found(salon_item(&harness).participants, BOB);
-    assert_eq!((bob.speaking, bob.icons), (SpeakingView::Speaking, vec![]));
+    assert_eq!((bob.speaking, bob.icons), (SpeakingView::Silent, vec![]));
+}
+
+/// X78, F171, F181: the ring of who speaks in my channel shows everywhere
+/// this channel does: call view, list of the channels, home. Gone in the
+/// middle of the sentence, or cut from the server, none stays lit.
+#[test]
+fn the_ring_shows_wherever_my_channel_does_until_i_leave() {
+    let speaking = || {
+        let mut harness = in_call();
+        speaks(&mut harness, BOB, SpeakingState::Speaking);
+        assert_eq!(drawn(&harness, BOB), (SpeakingView::Speaking, vec![]));
+        harness.intent(Intent::OpenHome);
+        assert_eq!(on_home(&harness), SpeakingView::Speaking);
+        harness
+    };
+    let mut gone = speaking();
+    gone.message(
+        SERVER,
+        ServerMessage::VoiceLeft {
+            user_id: user(ME),
+            channel_id: channel(SALON),
+            reason: VoiceLeaveReason::Left,
+        },
+    );
+    let mut cut = speaking();
+    let lost = ConnectionStatus::Reconnecting {
+        attempt: 1,
+        retry_in: std::time::Duration::from_secs(1),
+        cause: RetryCause::Lost,
+    };
+    cut.event(SERVER, ServerEventKind::Status(lost));
+    for mut harness in [gone, cut] {
+        let state = &harness.states.servers[&SERVER];
+        assert!(!state.is_speaking(user(BOB)));
+        harness.intent(Intent::SelectServer(SERVER));
+        harness.message(SERVER, voice_joined(ME, SALON, VoiceJoinReason::Joined));
+        let bob = found(salon_item(&harness).participants, BOB);
+        assert_eq!(bob.speaking, SpeakingView::Silent, "not even once back");
+    }
+}
+
+/// Bob on the card of his channel, on the home.
+fn on_home(harness: &Harness) -> SpeakingView {
+    match home(harness).page {
+        HomePage::Calm(calm) => found(calm.live[0].faces.clone(), BOB).speaking,
+        HomePage::Busy(busy) => panic!("calm home expected, got {busy:?}"),
+    }
 }
 
 /// F440: nothing on the home, even for the channel I am in.

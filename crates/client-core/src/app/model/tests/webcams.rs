@@ -6,8 +6,10 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     Role, SelfVoice, ServerMessage, ShareAudio, ShareStopReason, SpeakingState, VideoEvent,
+    VoiceJoinReason,
 };
 
+use super::alerts::voice_joined;
 use super::call::call;
 use super::share::{A, go_live, in_voice};
 use super::share_watch::{CAROLE, accept_lists, share, two_shares, watch};
@@ -210,6 +212,8 @@ fn a_rectangle_keeps_the_name_the_state_and_the_ring() {
     let mut without = in_voice(Role::Member);
     let mut with = bob_films();
     for harness in [&mut without, &mut with] {
+        // Who speaks is told only in the channel where I am (F171).
+        harness.message(A, voice_joined(ME, SALON, VoiceJoinReason::Joined));
         harness.message(
             A,
             ServerMessage::SpeakingChanged {

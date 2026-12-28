@@ -264,39 +264,23 @@ async fn the_priority_ends_with_the_audio_link() {
     assert!(states.iter().any(|state| state.user_id == boss.user_id));
 }
 
-/// F440: whoever sees the channel without being in it receives
-/// `speaking_changed`, never `priority_speaker_changed`, admins included.
+/// F171, F440: whoever sees the channel without being in it receives neither
+/// `speaking_changed` nor `priority_speaker_changed`, admins included.
 #[tokio::test]
 async fn those_who_only_see_the_channel_are_never_told() {
     let mut scene = Scene::open().await;
-    scene
-        .boss
-        .request(speaking(SpeakingState::Speaking))
-        .await
-        .unwrap();
-    scene.ends_by_own(priority(PriorityState::Normal)).await;
-    scene
-        .boss
-        .request(speaking(SpeakingState::Silent))
-        .await
-        .unwrap();
-    let silent = |message: &ServerMessage| {
-        matches!(
-            message,
-            ServerMessage::SpeakingChanged {
-                state: SpeakingState::Silent,
-                ..
-            }
-        )
-    };
+    for state in [SpeakingState::Speaking, SpeakingState::Silent] {
+        scene.boss.request(speaking(state)).await.unwrap();
+        scene.ends_by_own(priority(PriorityState::Normal)).await;
+    }
+    scene.boss.request(ClientMessage::LeaveVoice).await.unwrap();
+    let left = |message: &ServerMessage| matches!(message, ServerMessage::VoiceLeft { .. });
     for outside in [&mut scene.watcher, &mut scene.second] {
-        let received = until(outside, silent).await;
-        let spoke = received.iter().any(|message| {
-            matches!(message, ServerMessage::SpeakingChanged { user_id, state: SpeakingState::Speaking, .. }
-                if *user_id == scene.boss.user_id)
+        let received = until(outside, left).await;
+        let told = received.iter().any(|message| {
+            is_priority(message) || matches!(message, ServerMessage::SpeakingChanged { .. })
         });
-        assert!(spoke, "{received:?}");
-        assert!(!received.iter().any(is_priority), "{received:?}");
+        assert!(!told, "{received:?}");
     }
 }
 
@@ -379,11 +363,11 @@ async fn a_request_that_changes_nothing_is_not_broadcast() {
     }
     scene
         .boss
-        .request(speaking(SpeakingState::Silent))
+        .request(speaking(SpeakingState::Speaking))
         .await
         .unwrap();
-    let silent = |message: &ServerMessage| matches!(message, ServerMessage::SpeakingChanged { .. });
-    let received = until(&mut scene.bob, silent).await;
+    let spoke = |message: &ServerMessage| matches!(message, ServerMessage::SpeakingChanged { .. });
+    let received = until(&mut scene.bob, spoke).await;
     let priorities: Vec<_> = received.into_iter().filter(is_priority).collect();
     let ended = changed(
         scene.boss.user_id,

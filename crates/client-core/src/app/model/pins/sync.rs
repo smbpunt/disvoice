@@ -10,8 +10,10 @@ use disvoice_protocol::{ChannelId, ChatMessage, HistoryState};
 use super::super::super::command::Command;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
+use super::super::side::Side;
+use super::PinsPanel;
 use crate::servers::{RequestError, ServerId};
-use crate::state::{PinAnswer, PinCursor, PinList, PinRefusal};
+use crate::state::{PinAnswer, PinCursor, PinList, PinRefusal, PlacePins};
 
 impl AppModel {
     /// List open on this channel of this server.
@@ -22,6 +24,26 @@ impl AppModel {
     ) -> Option<&mut PinList> {
         let panel = self.side.shown.pins_mut()?;
         (panel.place() == (server, channel)).then_some(&mut panel.list)
+    }
+
+    /// Did the server say that no message I can read is pinned there (F218)?
+    pub(super) fn nothing_pinned(
+        &self,
+        (server, channel): (ServerId, ChannelId),
+        states: &dyn ServerStates,
+    ) -> bool {
+        states
+            .state(server)
+            .is_some_and(|state| state.place_pins(channel) == PlacePins::Nothing)
+    }
+
+    /// The last pinned message of the open list is gone, loaded or not: the
+    /// list closes, with its button (F218).
+    pub(super) fn close_without_pins(&mut self, states: &dyn ServerStates) {
+        let place = self.side.shown.pins().map(PinsPanel::place);
+        if place.is_some_and(|place| self.nothing_pinned(place, states)) {
+            self.show_side(Side::Members);
+        }
     }
 
     /// What the list open on this channel shows may have changed: its

@@ -151,6 +151,8 @@ async fn reserved_activity(setup: &mut Setup, deputy: &mut Connection) {
         channel_id: coulisses,
         self_voice: disvoice_protocol::SelfVoice::Open,
     };
+    // Who speaks is told to those present only (F171).
+    assert_eq!(ask(deputy, join.clone()).await.0, Ok(()));
     assert_eq!(ask(chief, join).await.0, Ok(()));
     let speaking = ClientMessage::SetSpeaking {
         state: SpeakingState::Speaking,

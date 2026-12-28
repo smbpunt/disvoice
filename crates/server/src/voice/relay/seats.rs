@@ -5,8 +5,8 @@
 //! F476) and ends their priority (F441).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, SpeakingState,
-    UserId, VoiceJoinReason, VoiceLeaveReason,
+    ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, UserId,
+    VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::{Notice, Relay, voice_key};
@@ -36,7 +36,7 @@ impl Relay {
     /// `set_self_voice` (F140): only the session that joined the channel
     /// changes its state; outside voice, `invalid_state`. A change is
     /// broadcast to those who see the channel; the same state announces nothing.
-    /// Mic or headset off, their priority ends (F441).
+    /// Mic or headset off, their speech and their priority end (F171, F441).
     pub(crate) fn set_self_voice(
         &mut self,
         Participant { user, serial }: Participant,
@@ -56,7 +56,10 @@ impl Relay {
         }
         match state {
             SelfVoice::Open => {}
-            SelfVoice::Muted | SelfVoice::Deafened => self.end_priority(user),
+            SelfVoice::Muted | SelfVoice::Deafened => {
+                self.end_priority(user);
+                self.end_speaking(user);
+            }
         }
         Ok(())
     }
@@ -138,9 +141,9 @@ impl Relay {
 
     /// Mutes or unmutes the mic of `user` (F108) through the numbered write
     /// `revision`; an order older than the last one applied is ignored.
-    /// Applied, it is announced to everyone (`server_mute_changed`); muted in
-    /// voice, the user is announced silent to their channel and loses their
-    /// priority (F441).
+    /// Applied, it is announced to everyone (`server_mute_changed`); muted
+    /// while they speak, the user is announced silent to those present, and
+    /// they lose their priority (F441).
     pub(crate) fn set_mute(&mut self, user: UserId, state: ServerMute, revision: MuteRevision) {
         if !self.mutes.apply(user, state, revision) {
             return;
@@ -153,24 +156,17 @@ impl Relay {
         let muted = state == ServerMute::Muted;
         if muted {
             self.end_priority(user);
+            self.end_speaking(user);
         }
         if let Some(peer) = self.peers.get_mut(&user) {
             peer.set_muted(muted);
-        }
-        if let (true, Some(channel)) = (muted, self.presence.channel_of(user)) {
-            let silent = ServerMessage::SpeakingChanged {
-                user_id: user,
-                channel_id: channel,
-                state: SpeakingState::Silent,
-            };
-            self.notices.push(Notice::Channel(channel, silent));
         }
     }
 
     /// Registers `user` at this seat: they leave the previous one (`left`, or
     /// `moved` for a move), the other members receive a track
     /// for their voice and their arrival is announced with its reason. They
-    /// then learn who speaks there with priority (F440).
+    /// then learn who speaks there (F171), and who with priority (F440).
     fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason) {
         if let Some(previous) = self.presence.join(user, seat) {
             let left = match reason {
@@ -203,6 +199,7 @@ impl Relay {
             reason,
         };
         self.notices.push(Notice::Channel(seat.channel, joined));
+        self.tell_speakers(user, seat.channel);
         self.tell_priorities(user, seat.channel);
         self.notices.push(Notice::Seat(seated));
     }
@@ -220,6 +217,8 @@ impl Relay {
     fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
         let channel = seat.channel;
         self.end_priority(user);
+        // `voice_left` says that they no longer speak.
+        self.speaking.end(user);
         if let Some(mut peer) = self.peers.remove(&user) {
             peer.close();
             self.route(RouteChange::Forget(voice_key(user)));

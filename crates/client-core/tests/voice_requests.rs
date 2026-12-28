@@ -76,16 +76,21 @@ async fn speaking_and_leaving_are_broadcast() {
         Err(ConnectionError::Rejected(ErrorCode::InvalidState))
     ));
 
-    alice
-        .send(ClientMessage::JoinVoice {
-            channel_id,
-            self_voice: disvoice_protocol::SelfVoice::Open,
-        })
-        .await
-        .unwrap();
-    expect(&mut bob, |message| {
-        matches!(message, ServerMessage::VoiceJoined { .. })
-    })
+    // Who speaks is told to those present only (F171).
+    for member in [&mut bob, &mut alice] {
+        member
+            .send(ClientMessage::JoinVoice {
+                channel_id,
+                self_voice: disvoice_protocol::SelfVoice::Open,
+            })
+            .await
+            .unwrap();
+    }
+    let alice_id = alice.welcome().user_id;
+    expect(
+        &mut bob,
+        |message| matches!(message, ServerMessage::VoiceJoined { user_id, .. } if *user_id == alice_id),
+    )
     .await;
 
     alice.set_speaking(SpeakingState::Speaking).await.unwrap();

@@ -1,4 +1,4 @@
-//! Voice presence (F12), "who speaks" (F25) and refusal of voice
+//! Voice presence (F12), "who speaks" (F25; to whom: `voice_speaking.rs`) and refusal of voice
 //! requests outside a voice channel, ICE candidate limit, on a real
 //! server. The bitrate (F26) is
 //! verified end to end in `voice_admin.rs`.
@@ -152,9 +152,14 @@ async fn webrtc_signaling_outside_voice_is_refused() {
 }
 
 #[tokio::test]
-async fn speaking_changes_are_broadcast() {
+async fn speaking_changes_are_told_to_those_present() {
     let server = start().await;
     let mut watcher = Member::connect(&server, "temoin").await;
+    let enter = ClientMessage::JoinVoice {
+        channel_id: server.lobby,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+    };
+    watcher.request(enter).await.unwrap();
     let mut alice = Member::connect(&server, "alice").await;
     alice
         .request(ClientMessage::JoinVoice {

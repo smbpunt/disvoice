@@ -4,6 +4,7 @@
 //! a single window ([`MessageWindow`], F214).
 
 mod loaded;
+mod pins;
 pub(crate) mod replies;
 
 use std::collections::BTreeSet;
@@ -16,6 +17,9 @@ use super::reactions::Reactions;
 #[cfg(test)]
 use super::window::WindowPlace;
 use super::window::{MessageWindow, Page};
+use pins::KnownPins;
+#[cfg(any(feature = "share", test))]
+pub(crate) use pins::PlacePins;
 use replies::UnreadReplies;
 
 /// Chat of a channel as the client knows it.
@@ -43,6 +47,8 @@ pub(crate) struct ChannelChat {
     /// Unread messages that reply to one of my messages without mentioning me
     /// (F215).
     replies: UnreadReplies,
+    /// Pinned messages of the place that I can read, loaded or not (F218).
+    pins: KnownPins,
     /// Messages up to this one are already in the unread announced by the
     /// server for a conversation that appears (F322): arriving live after
     /// it, they are not counted twice.
@@ -226,6 +232,7 @@ impl ChannelChat {
     /// notify me (F213, F215).
     pub(crate) fn deleted(&mut self, id: MessageId) {
         self.window.deleted(id);
+        self.pins.deleted(id);
         self.window
             .each_mut(|loaded| replies::quote_deleted(loaded, id));
         self.replies.deleted(id);
@@ -242,12 +249,6 @@ impl ChannelChat {
         }
     }
 
-    /// Message pinned or unpinned (F219): its mark follows, if it is
-    /// loaded.
-    pub(crate) fn pin_changed(&mut self, id: MessageId, pin: disvoice_protocol::PinState) {
-        self.window.pin_changed(id, pin);
-    }
-
     /// Preview of a message added or removed (F391): it follows, if the
     /// message is loaded.
     pub(crate) fn preview_changed(
@@ -261,6 +262,7 @@ impl ChannelChat {
     /// History page requested by the manager: the only one expected.
     pub(crate) fn requested(&mut self, anchor: HistoryAnchor) {
         self.window.requested(anchor);
+        self.pins.requested();
     }
 
     /// History page received: taken if expected (F214);
@@ -302,12 +304,13 @@ impl ChannelChat {
         self.window.get(id).is_some().then_some(&mut self.reactions)
     }
 
-    /// The server removed many messages or files (`history_reset`): the
-    /// loaded messages are dropped, to be requested again; the unread
-    /// counts stay.
+    /// The server removed many messages or files (`history_reset`), or what I
+    /// can read changed (F55): the loaded messages and the known pinned ones
+    /// are dropped, to be requested again; the unread counts stay.
     pub(crate) fn reset_window(&mut self) {
         self.window = MessageWindow::default();
         self.reactions = Reactions::default();
+        self.pins = KnownPins::default();
     }
 
     /// Changes each message kept, loaded or kept whole (F280).

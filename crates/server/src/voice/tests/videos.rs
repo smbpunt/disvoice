@@ -154,13 +154,13 @@ async fn the_sharer_learns_who_watches() {
 #[tokio::test(start_paused = true)]
 async fn the_lists_are_told_again_to_one_reader() {
     let (voice, _task, mut inboxes) = sharing().await;
-    voice.tell_watchers(user(1)).await.unwrap();
+    voice.catch_up(user(1)).await.unwrap();
     watch(&voice, 2, vec![full_view(1)]).await;
     for inbox in &mut inboxes {
         received(inbox).await;
     }
     for reader in 1..=3 {
-        voice.tell_watchers(user(reader)).await.unwrap();
+        voice.catch_up(user(reader)).await.unwrap();
     }
     voice.snapshot().await.unwrap();
     assert_eq!(received(&mut inboxes[0]).await, [watchers(&[2])]);
@@ -170,7 +170,7 @@ async fn the_lists_are_told_again_to_one_reader() {
     // Nothing to say of a share without viewer.
     watch(&voice, 2, vec![]).await;
     received(&mut inboxes[0]).await;
-    voice.tell_watchers(user(1)).await.unwrap();
+    voice.catch_up(user(1)).await.unwrap();
     voice.snapshot().await.unwrap();
     assert!(received(&mut inboxes[0]).await.is_empty());
 }

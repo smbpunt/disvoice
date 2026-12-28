@@ -77,6 +77,7 @@ mod pictures;
 mod pin_events;
 mod pin_requests;
 mod pins;
+mod pins_button;
 mod playback;
 mod playback_admin;
 mod popups;

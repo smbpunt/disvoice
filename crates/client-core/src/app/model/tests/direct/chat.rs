@@ -2,8 +2,9 @@
 //! GIFs, its mentions, hiding it and opening it again, renames.
 
 use disvoice_protocol::{
-    AvatarId, ClientMessage, DirectEvent, DirectRequest, FilePolicy, MessageBody, MessageContent,
-    Nickname, OnlineUser, ProfileEvent, Role, ServerMessage, Status,
+    AvatarId, ClientMessage, DirectEvent, DirectRequest, FilePolicy, History, HistoryState,
+    MessageBody, MessageContent, MessageId, Nickname, OnlineUser, PinnedMessages, ProfileEvent,
+    Role, ServerMessage, Status,
 };
 
 use super::super::member_card::{card, open_card, open_with, profile};
@@ -15,7 +16,7 @@ use crate::app::command::{Asked, Command, Purpose};
 use crate::app::intent::{Intent, MemberCardIntent};
 use crate::app::model::candidates;
 use crate::app::model::gifs::tab_allowed;
-use crate::app::view::Look;
+use crate::app::view::{Look, PinsButton};
 
 /// The files of every channel closed, as an admin can set them.
 fn files_closed(harness: &mut Harness) {
@@ -239,4 +240,42 @@ fn everyone_is_not_highlighted_in_a_conversation() {
     let looks: Vec<Look> = shown.text.runs().map(|run| run.look.clone()).collect();
     assert!(!looks.is_empty());
     assert!(!looks.iter().any(|look| matches!(look, Look::Everyone(_))));
+}
+
+/// F218: a conversation has the button of its pinned messages like a
+/// channel, from the first one to the last one.
+#[test]
+fn the_pins_button_follows_the_conversation() {
+    let mut harness = listed(vec![with_bob(2_000, false)]);
+    open(&mut harness, BOB_PLACE);
+    let button = |harness: &Harness| harness.server_view().chat().expect("chat").pins;
+    let id = |value| MessageId::new(value).unwrap();
+    let page = |pinned: Vec<MessageId>| {
+        ServerMessage::History(History {
+            channel_id: place(BOB_PLACE),
+            messages: Vec::new(),
+            older: HistoryState::Complete,
+            newer: HistoryState::Complete,
+            reactions: Vec::new(),
+            pins: PinnedMessages::new(pinned).unwrap(),
+        })
+    };
+    harness.message(SERVER, page(Vec::new()));
+    assert_eq!(button(&harness), PinsButton::Hidden);
+    harness.message(
+        SERVER,
+        ServerMessage::MessagePinned {
+            channel_id: place(BOB_PLACE),
+            message_id: id(7),
+        },
+    );
+    assert_eq!(button(&harness), PinsButton::Closed);
+    harness.message(
+        SERVER,
+        ServerMessage::MessageDeleted {
+            channel_id: place(BOB_PLACE),
+            message_id: id(7),
+        },
+    );
+    assert_eq!(button(&harness), PinsButton::Hidden);
 }

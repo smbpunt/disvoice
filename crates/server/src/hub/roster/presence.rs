@@ -2,10 +2,12 @@
 //! What each session sees is decided by `visibility`; this module keeps the
 //! state and announces the changes to the other sessions.
 
-use disvoice_protocol::{Role, ServerMessage, Status, UserId};
+use disvoice_protocol::{ChannelId, Role, ServerMessage, Status, UserId};
 
+use super::super::scope::Scope;
 use super::visibility::{self, Presence, Watcher};
 use super::{Entry, Roster, deliver};
+use crate::rights::SessionKey;
 
 impl Roster {
     /// Announces a session just joined to the others, from what they saw
@@ -39,6 +41,32 @@ impl Roster {
     /// and disappears after their `voice_left`.
     pub(crate) fn set_in_voice(&mut self, user_id: UserId, in_voice: bool) {
         self.change(user_id, |entry| entry.in_voice = in_voice);
+    }
+
+    /// Tells `message` to these sessions, seated in `channel`, as long as they
+    /// see it. A newer session of the same user is not in voice: it learns
+    /// nothing.
+    pub(crate) fn tell_present(
+        &mut self,
+        channel: ChannelId,
+        sessions: &[SessionKey],
+        message: &ServerMessage,
+    ) {
+        let current = |key: &&SessionKey| {
+            let entry = self.entries.get(&key.user);
+            entry.is_some_and(|entry| entry.serial == key.serial)
+        };
+        let present: Vec<UserId> = sessions
+            .iter()
+            .filter(current)
+            .map(|key| key.user)
+            .collect();
+        let policies = &self.policies;
+        deliver(&mut self.entries, |user, session| {
+            let scope = Scope::Present { channel, user };
+            (present.contains(&user) && policies.admits(user, session.viewer(), scope))
+                .then(|| message.clone())
+        });
     }
 
     /// Status of `target` as `watcher` sees it; `None` when `target` is

@@ -206,6 +206,18 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, cinq remarques corrigées sur six ; `unsafe` relu, rien à renvoyer. PR [#26](https://github.com/smbpunt/disvoice/pull/26), CI verte du premier coup.
   - **Limites** : **rien ne prouve encore que le partage marche sous Windows 10**, seul le testeur le dira (T230.1) ; en CI, pas de vraie carte graphique, la conversion d'image n'est pas exercée.
 
+### Étape 130
+
+- [x] **T234** — Serveur : musique et vidéo séparées (sensible).
+  - **Fait le 28/12/2026** : files, horloges, fins et tour des lancements rangés par canal et par genre (`Deck`, `server/src/playback/handle.rs`). Une playlist de musique lente ne retarde plus une vidéo. `disvoice-cli` : `--media music|video`, les deux montrées à part.
+  - **Exigences** : F521, F524, F525 (`server/src/playback/channels/tests/apart.rs` et `apart/seats.rs`, dont `every_action_on_one_leaves_the_other_unchanged`, `a_refreshed_view_holds_what_is_left`, `a_welcome_too_short_for_both_is_completed` avec 17 lectures).
+  - **Revue** : `code-review medium` ; serveur relu, rien à renvoyer. Ses trois remarques sur le client étaient déjà corrigées par T244.
+  - **Limite** : l'arrêt entre un `view_refreshed` et sa suite n'est testé qu'en logique pure.
+- [x] **T244** — Client : musique et vidéo séparées (normale).
+  - **Fait le 28/12/2026** : lecteur, sons, commandes, files et bandeaux par genre. Une musique ne ferme plus le lecteur, ni la fenêtre à part. `!skip musique`, `!skip vidéo`… quand les deux sont en cours. Affichage provisoire jusqu'à T236, T242 et T243.
+  - **Exigences** : F514, F521, F529, F530, F554 (`client-core/src/app/model/tests/playback/{which_one,both,windows}.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq, dont un défaut plus ancien : la barre d'avancement de la fenêtre à part ne marchait pas si l'appel n'était pas affiché.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

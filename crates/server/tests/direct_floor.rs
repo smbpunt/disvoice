@@ -54,7 +54,7 @@ async fn page(
     Ok(messages.into_iter().map(|m| m.id).collect())
 }
 
-/// The pinned messages of `channel_id`.
+/// The pinned messages of `channel_id`, by their list and by a history page.
 async fn pins(session: &mut Session, channel_id: ChannelId) -> Result<Vec<MessageId>, ErrorCode> {
     let request = ClientMessage::FetchPins {
         channel_id,
@@ -67,7 +67,18 @@ async fn pins(session: &mut Session, channel_id: ChannelId) -> Result<Vec<Messag
     let ServerMessage::Pins { messages, .. } = answer else {
         unreachable!()
     };
-    Ok(messages.into_iter().map(|m| m.id).collect())
+    let listed: Vec<MessageId> = messages.into_iter().map(|m| m.id).collect();
+    let anchor = HistoryAnchor::Latest;
+    let request = ClientMessage::FetchHistory { channel_id, anchor };
+    session.ask(request).await.0?;
+    let answer = session
+        .wait_for(|m| matches!(m, ServerMessage::History(_)))
+        .await;
+    let ServerMessage::History(History { pins, .. }) = answer else {
+        unreachable!()
+    };
+    assert_eq!(pins.as_slice(), listed, "a page names the same ones (F218)");
+    Ok(listed)
 }
 
 /// What a search of `text` in `channel_id` finds.

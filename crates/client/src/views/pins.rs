@@ -5,7 +5,7 @@
 
 use disvoice_client_core::app::{
     ChatView, ExcerptLook, ExcerptPart, HistoryView, Intent, MessageView, PinIntent, PinItemView,
-    PinsBody, PinsView,
+    PinsBody, PinsButton, PinsView,
 };
 use disvoice_client_core::i18n::{ChatText, PinsLabel};
 use gpui::{
@@ -21,14 +21,15 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Button of the chat header (F218): opens the pins list,
-/// tinted with the accent while it is open; the same click closes it.
-pub(crate) fn header_button(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
+/// tinted with the accent while it is open; the same click closes it. Absent
+/// when no message is pinned here.
+pub(crate) fn header_button(chat: &ChatView, ctx: &Ctx) -> Option<impl IntoElement> {
     let t = ctx.theme;
     let c = &t.color;
-    let (background, ink, border) = if chat.pins_open {
-        (c.accent_soft, c.accent_ink, c.accent)
-    } else {
-        (c.field, c.text, c.border_strong)
+    let (background, ink, border) = match chat.pins {
+        PinsButton::Hidden => return None,
+        PinsButton::Open => (c.accent_soft, c.accent_ink, c.accent),
+        PinsButton::Closed => (c.field, c.text, c.border_strong),
     };
     let base = div()
         .id("chat-pins")
@@ -43,11 +44,8 @@ pub(crate) fn header_button(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .bg(background)
         .child(svg().path(icons::PIN).size(t.size.icon).text_color(ink))
         .tooltip(Tooltip::text(PinsLabel::Title.text(ctx.lang)));
-    clickable(
-        base,
-        Some(ctx.intents.on_click(Intent::Pins(PinIntent::Toggle))),
-        t,
-    )
+    let toggle = ctx.intents.on_click(Intent::Pins(PinIntent::Toggle));
+    Some(clickable(base, Some(toggle), t))
 }
 
 /// Mark of a pinned message, next to its date (F219).

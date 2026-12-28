@@ -277,7 +277,7 @@ pub use view::{DesktopSettingsView, DesktopView, SettingToggleView};
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Pinned and right column (F183, F217 to F219).
 pub use view::{
-    ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsView, SideView,
+    ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsButton, PinsView, SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 /// "Amis en ligne" of the home (F372 to F375).

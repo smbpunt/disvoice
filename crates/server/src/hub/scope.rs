@@ -15,8 +15,8 @@ use crate::server_info::Layout;
 pub(crate) enum Scope {
     /// All sessions (users, server name…).
     Everyone,
-    /// The sessions that see this channel and its voice (presences, "who
-    /// speaks", shares), guest included (F110).
+    /// The sessions that see this channel and its voice (presences, shares),
+    /// guest included (F110).
     Channel(ChannelId),
     /// Departure from voice (F136): the sessions that see this channel, plus
     /// that of the user who leaves, once even if they
@@ -27,9 +27,9 @@ pub(crate) enum Scope {
         /// User who leaves.
         user: UserId,
     },
-    /// This user alone, unless the channel was just hidden from them: the
-    /// priority speakers of the channel they are in (F440), what a channel
-    /// plays (F543).
+    /// This user alone, unless the channel was just hidden from them: who
+    /// speaks in the channel they are in (F171), with priority or not (F440),
+    /// what a channel plays (F543).
     Present {
         /// Voice channel.
         channel: ChannelId,

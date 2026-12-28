@@ -23,7 +23,7 @@ mod store;
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, ErrorCode, FileIds, History, HistoryAnchor, MessageBody,
-    MessageContent, MessageId, OutgoingContent, PinnedMessages, ServerMessage, UnreadCount, UserId,
+    MessageContent, MessageId, OutgoingContent, ServerMessage, UnreadCount, UserId,
 };
 
 pub(crate) use attachments::{
@@ -281,8 +281,8 @@ pub(crate) async fn delete(
 }
 
 /// `fetch_history`: sends the page (`history`) around the anchor to the
-/// requester alone, with the reactions of their messages as seen by them (F32, F206,
-/// F214).
+/// requester alone, with the reactions of their messages as seen by them and
+/// the pinned messages of the place they can read (F32, F206, F214, F218).
 pub(crate) async fn history(
     context: &Context,
     caller: Caller,
@@ -300,7 +300,7 @@ pub(crate) async fn history(
         older: found.older,
         newer: found.newer,
         reactions: found.reactions,
-        pins: PinnedMessages::default(),
+        pins: found.pins,
     });
     send_to_caller(context, caller, page).await
 }

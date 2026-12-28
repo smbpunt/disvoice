@@ -26,7 +26,6 @@ mod orders;
 mod outbox;
 mod peer;
 mod presence;
-mod priority;
 pub(crate) mod priority_requests;
 mod receive;
 mod relay;
@@ -34,6 +33,7 @@ pub(crate) mod requests;
 mod screen;
 mod sdp;
 mod shares;
+mod speakers;
 #[cfg(test)]
 mod tests;
 mod tracks;
@@ -234,7 +234,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             candidate,
             reply,
         } => Some((reply, relay.candidate(who, &candidate))),
-        Command::Speaking { who, state, reply } => Some((reply, relay.speaking(who, state))),
+        Command::Speaking { who, state, reply } => Some((reply, relay.set_speaking(who, state))),
         Command::Snapshot { reply } => {
             let _ = reply.send(relay.snapshot());
             None
@@ -245,8 +245,8 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             relay.set_video_limits(limits);
             Some((reply, Ok(())))
         }
-        Command::TellWatchers { reader } => {
-            relay.tell_all_watchers(reader);
+        Command::CatchUp { reader } => {
+            relay.catch_up(reader);
             None
         }
         Command::Priority { order, reply } => Some((reply, priority(relay, order))),
@@ -269,10 +269,11 @@ async fn deliver(hub: &HubHandle, playback: &PlaybackHandle, notices: Vec<Notice
                 hub.broadcast(Scope::Departure { channel, user }, message)
                     .await
             }
-            Notice::Present(channel, user, message) => {
-                hub.broadcast(Scope::Present { channel, user }, message)
-                    .await
-            }
+            Notice::Present {
+                channel,
+                sessions,
+                message,
+            } => hub.tell_present(channel, sessions, message).await,
             Notice::Watchers {
                 channel,
                 sharer,

@@ -48,17 +48,31 @@ impl ServerState {
 
     pub(super) fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {
         self.categories = categories.to_vec();
-        self.channels = channels.to_vec();
+        let before = std::mem::replace(&mut self.channels, channels.to_vec());
         // A deleted channel takes its history and unread messages with it;
         // my conversations are not in the layout.
         let mut chats = std::mem::take(&mut self.chats);
         chats.retain(|id, _| self.keeps_chat(*id, channels));
         self.chats = chats;
+        self.reset_changed_histories(&before);
         // The participants of a deleted channel leave it, its videos
         // with them.
         self.voice.layout_changed(channels);
         self.forget_videos_of_gone_channels();
         self.forget_playbacks_of_gone_channels();
+    }
+
+    /// The history setting of a channel decides what I can read there (F55):
+    /// changed, its messages and its pinned ones are to be requested again.
+    fn reset_changed_histories(&mut self, before: &[ChannelInfo]) {
+        for old in before {
+            let now = self.channel(old.id).map(|channel| channel.history);
+            if now.is_some_and(|now| now != old.history)
+                && let Some(chat) = self.chats.get_mut(&old.id)
+            {
+                chat.reset_window();
+            }
+        }
     }
 
     /// Limits of the files on this server (F234, F259).

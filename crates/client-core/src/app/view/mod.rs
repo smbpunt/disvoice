@@ -154,7 +154,7 @@ pub use panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
     SettingsView, SliderView, TokenView,
 };
-pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
+pub use pins::{MessagePinView, PinItemView, PinsBody, PinsButton, PinsView};
 pub use playback::{MusicLostView, PlayerStatus};
 pub use playback_admin::MusicProgramView;
 /// Its windows outside the main one (F535).

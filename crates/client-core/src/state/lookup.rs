@@ -92,7 +92,8 @@ impl ServerState {
         self.voice.participants(channel_id)
     }
 
-    /// Is this user speaking (F25)?
+    /// Is this user speaking in my voice channel (F25)? Always no for
+    /// another channel: the server does not tell it (F171).
     pub fn is_speaking(&self, user_id: UserId) -> bool {
         self.voice.is_speaking(user_id)
     }

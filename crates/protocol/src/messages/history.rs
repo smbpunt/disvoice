@@ -22,6 +22,5 @@ pub struct History {
     pub reactions: Vec<MessageReaction>,
     /// Pinned messages of the channel or of the conversation that the
     /// requester can read, on this page or not (F218).
-    /// Always empty until T232.
     pub pins: PinnedMessages,
 }

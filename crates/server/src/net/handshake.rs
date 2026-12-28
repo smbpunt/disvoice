@@ -172,7 +172,7 @@ async fn admit(
         let _ = context.playback.tell_all(user.user_id, Vec::new());
     }
     // Voice stopped: so is the server.
-    let _ = context.voice.tell_watchers(user.user_id).await;
+    let _ = context.voice.catch_up(user.user_id).await;
     Ok(session)
 }
 
