@@ -244,7 +244,7 @@ impl Relay {
     /// Tells `reader` alone, whose session just received its whole state, who
     /// watches each share (F460): those that nobody watches go without
     /// saying. The registry keeps the lists that are not for them.
-    pub(crate) fn tell_all_watchers(&mut self, reader: UserId) {
+    pub(super) fn tell_all_watchers(&mut self, reader: UserId) {
         for share in self.shares.all() {
             let watchers = self.views.watchers(share.user_id);
             if !watchers.is_empty() {

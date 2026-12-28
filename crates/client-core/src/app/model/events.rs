@@ -236,7 +236,8 @@ impl AppModel {
         }
     }
 
-    /// New layout: the displayed channel may have disappeared.
+    /// New layout: the displayed channel may have disappeared, or its history
+    /// setting changed (F55).
     pub(super) fn layout_changed(
         &mut self,
         server: ServerId,
@@ -244,11 +245,11 @@ impl AppModel {
     ) -> Vec<Command> {
         self.ensure_channel(server, states);
         self.forget_deleted_files(server, states);
+        let mut commands = self.reload_dropped(server, states);
         if self.selected() == Some(server) {
-            self.refresh_current(states)
-        } else {
-            Vec::new()
+            commands.extend(self.refresh_current(states));
         }
+        commands
     }
 
     /// A role changes: ours makes the administration menu appear or

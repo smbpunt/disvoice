@@ -52,7 +52,7 @@ pub(super) fn view(
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
-        pins_open: model.side.shown.pins().is_some(),
+        pins: super::pins::button(model, state, channel_id),
         composer: composer_view(model, slot, placeholder, state, place, voice),
         closed: super::direct::entry_closed(slot, state, channel_id, model.lang()),
         picker: reactions::picker(model, state, (slot.id, channel_id)),

@@ -45,16 +45,16 @@ pub(crate) fn message_with_reactions_bytes(
         .fold(message_bytes(message), usize::saturating_add)
 }
 
-/// Bytes of a `history` frame without message or reaction: what remains
-/// of `MAX_PAGE_BYTES` for the messages.
-pub(crate) fn history_envelope_bytes(channel_id: ChannelId) -> usize {
+/// Bytes of a `history` frame without message or reaction, but with these
+/// pinned messages named: what remains of `MAX_PAGE_BYTES` for the messages.
+pub(crate) fn history_envelope_bytes(channel_id: ChannelId, pins: PinnedMessages) -> usize {
     let empty = ServerMessage::History(History {
         channel_id,
         messages: Vec::new(),
         older: HistoryState::Complete,
         newer: HistoryState::Complete,
         reactions: Vec::new(),
-        pins: PinnedMessages::default(),
+        pins,
     });
     serde_json::to_vec(&empty).map_or(usize::MAX, |bytes| bytes.len())
 }
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn the_envelope_is_counted_apart() {
         let channel = ChannelId::new(2).unwrap();
-        let bytes = history_envelope_bytes(channel);
+        let bytes = history_envelope_bytes(channel, PinnedMessages::default());
         assert!(bytes > 0 && bytes < 200, "{bytes} bytes");
         let bytes = pins_envelope_bytes(channel);
         assert!(bytes > 0 && bytes < 200, "{bytes} bytes");

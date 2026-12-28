@@ -62,14 +62,16 @@ use std::time::Instant;
 
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
-    GifLibraryState, History, LinkPreviewSettings, MemberCount, Nickname, OnlineUser,
-    PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
-    ServerName, ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
+    GifLibraryState, LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation,
+    ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+#[cfg(any(feature = "share", test))]
+pub(crate) use chat::PlacePins;
 use controls::DirectControls;
 #[cfg(feature = "share")]
 pub(crate) use controls::{DirectChoice, Entry};
@@ -231,14 +233,7 @@ impl ServerState {
                 self.conversation_deleted(*channel_id, *message_id);
                 self.count_peer(*channel_id, Counted::Deleted);
             }
-            // Taken only if it is the expected page (F214).
-            ServerMessage::History(History {
-                channel_id,
-                messages,
-                older,
-                newer,
-                ..
-            }) => self.history_page(*channel_id, messages, (*older, *newer)),
+            ServerMessage::History(history) => self.history_page(history),
             // Connection and responses: handled by `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -297,9 +292,11 @@ impl ServerState {
                 self.voice.left(*user_id);
                 self.follow_queues_told(*user_id);
             }
-            ServerMessage::SpeakingChanged { user_id, state, .. } => {
-                self.voice.speaking_changed(*user_id, *state);
-            }
+            ServerMessage::SpeakingChanged {
+                user_id,
+                channel_id,
+                state,
+            } => self.voice.speaking_changed(*user_id, *channel_id, *state),
             // WebRTC session: handled by `VoiceSession`.
             ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }

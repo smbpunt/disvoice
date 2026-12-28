@@ -68,6 +68,13 @@ impl super::super::ServerState {
             .is_some_and(|chat| chat.window().paged())
     }
 
+    /// Was the window dropped (`history_reset`, history setting changed),
+    /// without having been requested again?
+    #[cfg(feature = "share")]
+    pub(crate) fn history_dropped(&self, channel_id: ChannelId) -> bool {
+        !self.history_paged(channel_id) && self.awaited_history(channel_id).is_none()
+    }
+
     /// First message loaded after `message_id`: start of a newer
     /// page that has arrived (F214).
     #[cfg(feature = "share")]
@@ -113,19 +120,6 @@ impl super::super::ServerState {
         message_id: MessageId,
     ) -> Option<&ChatMessage> {
         self.chats.get(&channel_id)?.window().get(message_id)
-    }
-
-    /// Message pinned or unpinned (F219): its mark follows if it is
-    /// loaded; an unknown channel is not created for that.
-    pub(crate) fn pin_changed(
-        &mut self,
-        channel_id: ChannelId,
-        message_id: MessageId,
-        pin: disvoice_protocol::PinState,
-    ) {
-        if let Some(chat) = self.chats.get_mut(&channel_id) {
-            chat.pin_changed(message_id, pin);
-        }
     }
 
     /// History page requested from the server (F214): the only one the

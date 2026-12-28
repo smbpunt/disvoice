@@ -102,7 +102,7 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
                 .as_ref()
                 .map(|group| groups::header_actions(group, ctx)),
         )
-        .child(pins::header_button(chat, ctx))
+        .children(pins::header_button(chat, ctx))
         .children(back_to_call(chat, ctx))
 }
 

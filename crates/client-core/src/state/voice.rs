@@ -1,5 +1,5 @@
 //! Voice presence of a server: who is in which channel (F12), who
-//! is speaking (F25), who speaks with priority in my channel (F440), who
+//! is speaking in my channel (F25, F171), with priority or not (F440), who
 //! is muted by an admin (F109) and the microphone/headset state chosen by
 //! each one (F140). Pure logic, kept by [`super::ServerState`] which
 //! already holds the channels.
@@ -16,9 +16,10 @@ use disvoice_protocol::{
 pub(crate) struct VoicePresence {
     me: UserId,
     channels: HashMap<UserId, ChannelId>,
+    /// Those who speak in my voice channel (F171): the server tells only
+    /// those present there, so nothing is known outside it.
     speaking: HashSet<UserId>,
-    /// Priority speakers of my voice channel: the server tells only those
-    /// present there, so nothing is known outside it.
+    /// Priority speakers of my voice channel, told in the same way.
     priority: HashSet<UserId>,
     muted: HashSet<UserId>,
     /// Microphone/headset state of those present; forgotten on leaving voice.
@@ -49,7 +50,7 @@ impl VoicePresence {
     }
 
     /// `voice_joined`: one does not speak on arrival. When I arrive, the
-    /// server then tells the priority speakers of the channel.
+    /// server then tells who speaks in the channel, with priority or not.
     pub(crate) fn joined(
         &mut self,
         user: UserId,
@@ -101,27 +102,39 @@ impl VoicePresence {
         self.self_voice.remove(&user);
     }
 
-    /// `speaking_changed`.
-    pub(crate) fn speaking_changed(&mut self, user: UserId, state: SpeakingState) {
+    /// `speaking_changed`: ignored outside my voice channel, as
+    /// `priority_speaker_changed`.
+    pub(crate) fn speaking_changed(
+        &mut self,
+        user: UserId,
+        channel: ChannelId,
+        state: SpeakingState,
+    ) {
+        if !self.concerns_me(user, channel) {
+            return;
+        }
         match state {
             SpeakingState::Speaking => self.speaking.insert(user),
             SpeakingState::Silent => self.speaking.remove(&user),
         };
     }
 
-    /// `priority_speaker_changed`: ignored outside my voice channel. The
-    /// speaker may be unknown there yet: a guest moved into a reserved
-    /// channel learns who is in it only by the `view_refreshed` that
-    /// follows.
+    /// Is `channel` mine, and may `user` speak there? They may be unknown
+    /// there yet: a guest moved into a reserved channel learns who is in it
+    /// only by the `view_refreshed` that follows.
+    fn concerns_me(&self, user: UserId, channel: ChannelId) -> bool {
+        self.channel_of(self.me) == Some(channel)
+            && self.channel_of(user).is_none_or(|place| place == channel)
+    }
+
+    /// `priority_speaker_changed`: ignored outside my voice channel.
     pub(crate) fn priority_changed(
         &mut self,
         user: UserId,
         channel: ChannelId,
         state: PriorityState,
     ) {
-        let elsewhere = |place: ChannelId| place != channel;
-        if self.channel_of(self.me) != Some(channel) || self.channel_of(user).is_some_and(elsewhere)
-        {
+        if !self.concerns_me(user, channel) {
             return;
         }
         match state {
@@ -131,7 +144,8 @@ impl VoicePresence {
     }
 
     /// `view_refreshed`: the snapshot does not say who speaks with priority
-    /// (F440), so what `previous` knew stays true, for those still able to
+    /// (F440), and the server does not tell it again as it does for those who
+    /// speak, so what `previous` knew stays true, for those still able to
     /// speak in the channel I have not left.
     pub(crate) fn keep_priority(&mut self, previous: &VoicePresence) {
         let mine = self.channel_of(self.me);
@@ -158,13 +172,14 @@ impl VoicePresence {
     }
 
     /// The user changes place or leaves: they neither speak nor hold the
-    /// priority. If it is me, the priority speakers of the place I leave no
-    /// longer concern me.
+    /// priority. If it is me, those who speak in the place I leave no longer
+    /// concern me: the server will not tell me their silence.
     fn silenced(&mut self, user: UserId) {
-        self.speaking.remove(&user);
         if user == self.me {
+            self.speaking.clear();
             self.priority.clear();
         } else {
+            self.speaking.remove(&user);
             self.priority.remove(&user);
         }
     }
@@ -176,8 +191,9 @@ impl VoicePresence {
         let present = &self.channels;
         self.speaking.retain(|user| present.contains_key(user));
         self.self_voice.retain(|user, _| present.contains_key(user));
-        // My channel deleted, all its priority speakers go with it.
+        // My channel deleted, all its speakers go with it.
         if !present.contains_key(&self.me) {
+            self.speaking.clear();
             self.priority.clear();
         }
     }
@@ -199,8 +215,17 @@ impl VoicePresence {
         users
     }
 
-    /// Cet utilisateur parle-t-il ?
+    /// Does this user speak in my voice channel?
     pub(crate) fn is_speaking(&self, user: UserId) -> bool {
         self.speaking.contains(&user)
+    }
+}
+
+impl super::ServerState {
+    /// The session is lost: nobody will tell the silence of those who spoke,
+    /// and the state stays shown during the reconnection (F171).
+    pub(crate) fn session_lost(&mut self) {
+        self.voice.speaking.clear();
+        self.voice.priority.clear();
     }
 }

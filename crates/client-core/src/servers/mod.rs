@@ -352,7 +352,7 @@ impl ServerManager {
         let kind = match event {
             LinkEvent::Status(status) => {
                 if status != ConnectionStatus::Connected {
-                    entry.files = None;
+                    entry.session_lost();
                 }
                 entry.status = status.clone();
                 if matches!(status, ConnectionStatus::Stopped(_)) {

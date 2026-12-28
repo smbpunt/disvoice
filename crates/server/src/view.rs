@@ -75,7 +75,8 @@ pub(crate) async fn snapshot_for(
 /// Sends `view_refreshed` to `user` if online: what they are allowed
 /// to see has changed. The users are those they see (F286). Gathered and
 /// sent in the turn of the announcements, for an older setting not to follow
-/// the announcement of a newer one (F438, F474, F506). Who watches the shares follows (F460).
+/// the announcement of a newer one (F438, F474, F506). Who watches the shares
+/// (F460) and who speaks in their channel (F171) follow.
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let gather = async {
         let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {
@@ -99,7 +100,7 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
     // changed, or stopped, since it was gathered.
     let told = context.playback.tell_all(user, playing);
     told.map_err(internal)?;
-    context.voice.tell_watchers(user).await.map_err(internal)
+    context.voice.catch_up(user).await.map_err(internal)
 }
 
 /// Removes from voice those whose channel disappeared or became

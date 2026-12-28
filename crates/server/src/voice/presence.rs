@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet};
 
 use disvoice_protocol::{ChannelId, SelfVoice, ServerMute, UserId, VoiceState};
 
+use crate::rights::SessionKey;
+
 /// WebSocket session of a user: only the requests of the session
 /// that joined the channel act on their seat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +104,18 @@ impl Presence {
             .collect();
         members.sort();
         members
+    }
+
+    /// Sessions seated in `channel`, by ascending user.
+    pub(crate) fn sessions(&self, channel: ChannelId) -> Vec<SessionKey> {
+        let members = self.members(channel).into_iter();
+        members.filter_map(|user| self.session_of(user)).collect()
+    }
+
+    /// Session that occupies the seat of `user`.
+    pub(crate) fn session_of(&self, user: UserId) -> Option<SessionKey> {
+        let serial = self.seats.get(&user)?.serial;
+        Some(SessionKey { user, serial })
     }
 
     /// Those who hear `source`: the other members of their channel. Without

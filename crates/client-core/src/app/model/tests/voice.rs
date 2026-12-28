@@ -208,10 +208,20 @@ fn unreachable_audio_is_explained() {
     );
 }
 
-/// F25: the participants who speak are signalled.
+/// F25, F171: the participants of my channel who speak are signalled.
 #[test]
 fn who_is_speaking() {
     let mut harness = two_servers();
+    harness.message(
+        A,
+        ServerMessage::VoiceJoined {
+            server_mute: disvoice_protocol::ServerMute::Unmuted,
+            user_id: user(ME),
+            channel_id: channel(SALON),
+            self_voice: disvoice_protocol::SelfVoice::Open,
+            reason: disvoice_protocol::VoiceJoinReason::Joined,
+        },
+    );
     harness.message(
         A,
         ServerMessage::SpeakingChanged {
@@ -230,18 +240,11 @@ fn who_is_speaking() {
             .expect("salon")
             .participants
     };
-    let bob = &participants(&harness)[0];
-    assert!(bob.speaking.is_speaking() && !bob.me && bob.name == "bob");
-    harness.message(
-        A,
-        ServerMessage::VoiceJoined {
-            server_mute: disvoice_protocol::ServerMute::Unmuted,
-            user_id: user(ME),
-            channel_id: channel(SALON),
-            self_voice: disvoice_protocol::SelfVoice::Open,
-            reason: disvoice_protocol::VoiceJoinReason::Joined,
-        },
-    );
+    let bob = participants(&harness)
+        .into_iter()
+        .find(|participant| !participant.me)
+        .expect("bob");
+    assert!(bob.speaking.is_speaking() && bob.name == "bob");
     assert!(
         participants(&harness)
             .iter()

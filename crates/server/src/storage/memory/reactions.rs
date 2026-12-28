@@ -117,6 +117,15 @@ impl PinReader for MemoryStore {
             .filter_map(|id| self.message(*id).transpose())
             .collect()
     }
+
+    fn pinned_ids(
+        &self,
+        channel: ChannelId,
+        floor: Option<HistoryFloor>,
+    ) -> Result<Vec<MessageId>, StoreError> {
+        let pinned = self.pinned_before(channel, None, floor, self.pins.len())?;
+        Ok(pinned.iter().map(|message| message.id).collect())
+    }
 }
 
 impl PinWriter for MemoryStore {

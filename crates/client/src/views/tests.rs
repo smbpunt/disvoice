@@ -6,6 +6,7 @@ mod bubbles;
 mod launcher;
 mod outbound;
 mod own_share;
+mod pins;
 mod playback;
 mod player;
 mod theme_page;

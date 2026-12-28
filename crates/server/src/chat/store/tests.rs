@@ -2,6 +2,7 @@
 
 mod anchors;
 mod gifs;
+mod history_pins;
 mod mentions;
 mod message_rights;
 mod notes;

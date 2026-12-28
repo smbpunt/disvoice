@@ -2,16 +2,17 @@
 //! (`latest`, `before`, `after`, `around`), bounded to 50 messages and to
 //! `MAX_PAGE_BYTES`, with what remains on each side, for each
 //! reply the variant of the quoted message the requester can see (F213),
-//! and the reactions of the messages as seen by them (F206), counted in the
-//! size of the page.
+//! the reactions of the messages as seen by them (F206), and the pinned
+//! messages they can read (F218), counted in the size of the page.
 //! To be run in one go on the database thread.
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryAnchor, HistoryState, MAX_PAGE_BYTES,
-    MessageId, MessageReaction, UserId,
+    MessageId, MessageReaction, PinnedMessages, UserId,
 };
 
 use super::page::{Keep, fit, history_envelope_bytes, message_with_reactions_bytes};
+use super::pins::store::{PinReader, readable};
 use super::place::{ChannelLookup, require_policy, require_readable};
 use super::reactions::{ReactionReader, summary};
 use super::rules::page;
@@ -36,6 +37,9 @@ pub(crate) struct HistoryPage {
     /// Reactions of the messages of the page, in the order of the messages, then
     /// by oldest reaction still present.
     pub(crate) reactions: Vec<MessageReaction>,
+    /// Pinned messages of the channel that the reader can read, on this page
+    /// or not (F218).
+    pub(crate) pins: PinnedMessages,
 }
 
 /// Window read from the database, from oldest to newest, before the cut in
@@ -62,7 +66,7 @@ pub(crate) fn history<S>(
     anchor: HistoryAnchor,
 ) -> Result<HistoryPage, ChatError>
 where
-    S: ChannelLookup + MessageReader + ReactionReader,
+    S: ChannelLookup + MessageReader + ReactionReader + PinReader,
 {
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
@@ -91,7 +95,8 @@ where
         .map(|message| rights::message_for(viewer, policy, message))
         .collect();
     let reactions = reactions_of(store, &window.messages, requester.user_id)?;
-    Ok(bounded(window, reactions, history_envelope_bytes(channel)))
+    let pins = readable(store, channel, source.floor)?;
+    Ok(bounded(window, reactions, channel, pins))
 }
 
 /// Badges of each message of the window, seen by `reader`.
@@ -206,14 +211,19 @@ fn remains(rows: Vec<ChatMessage>) -> HistoryState {
 /// per message), so that the frame fits in `MAX_PAGE_BYTES`; a cut
 /// side keeps messages (`More`). Returns the page from newest to
 /// oldest.
-fn bounded(window: Window, reactions: Vec<Vec<MessageReaction>>, envelope: usize) -> HistoryPage {
+fn bounded(
+    window: Window,
+    reactions: Vec<Vec<MessageReaction>>,
+    channel: ChannelId,
+    pins: PinnedMessages,
+) -> HistoryPage {
     let sizes: Vec<usize> = window
         .messages
         .iter()
         .zip(&reactions)
         .map(|(message, reactions)| message_with_reactions_bytes(message, reactions))
         .collect();
-    let budget = MAX_PAGE_BYTES.saturating_sub(envelope);
+    let budget = MAX_PAGE_BYTES.saturating_sub(history_envelope_bytes(channel, pins.clone()));
     let kept = fit(&sizes, budget, window.keep);
     let cut = |cut: bool, state| if cut { HistoryState::More } else { state };
     let older = cut(kept.start > 0, window.older);
@@ -232,6 +242,7 @@ fn bounded(window: Window, reactions: Vec<Vec<MessageReaction>>, envelope: usize
         older,
         newer,
         reactions: reactions.into_iter().flatten().collect(),
+        pins,
     }
 }
 

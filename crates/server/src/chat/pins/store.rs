@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HISTORY_PAGE_SIZE, HistoryState, MAX_PAGE_BYTES, MAX_PINS_PER_CHANNEL,
-    MessageId, PinState,
+    MessageId, PinState, PinnedMessages,
 };
 
 use crate::chat::page::{Keep, fit, message_bytes, pins_envelope_bytes};
@@ -31,6 +31,13 @@ pub(crate) trait PinReader {
         floor: Option<HistoryFloor>,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
+    /// Identifiers of the pinned messages of the channel after `floor` (all
+    /// if `None`), from newest to oldest.
+    fn pinned_ids(
+        &self,
+        channel: ChannelId,
+        floor: Option<HistoryFloor>,
+    ) -> Result<Vec<MessageId>, StoreError>;
 }
 
 /// Writing of pins.
@@ -123,6 +130,19 @@ where
         .map(|message| rights::message_for(viewer, policy, message))
         .collect();
     Ok(bounded(messages, state, channel))
+}
+
+/// Pinned messages of the channel above `floor`, that of the reader, for
+/// their `history` (F218): one they cannot read is not named, nor counted
+/// (F55).
+pub(crate) fn readable<S: PinReader>(
+    store: &S,
+    channel: ChannelId,
+    floor: Option<HistoryFloor>,
+) -> Result<PinnedMessages, StoreError> {
+    // 50 per channel at most, whoever reads them (`admits`).
+    PinnedMessages::new(store.pinned_ids(channel, floor)?)
+        .map_err(|error| StoreError::Corrupt(format!("pins of channel {channel}: {error}")))
 }
 
 /// Cuts the page (from newest to oldest) so that the frame fits

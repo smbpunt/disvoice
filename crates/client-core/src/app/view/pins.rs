@@ -2,14 +2,25 @@
 //! thread, and the list of the right column. "Pin" and "Unpin"
 //! are actions of the message (`actions.rs`).
 
-use disvoice_protocol::{ChatMessage, PinState};
+use disvoice_protocol::{ChannelId, ChatMessage, PinState};
 
 use super::super::intent::{CardTarget, Intent};
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
 use super::excerpt::{ExcerptPart, message_parts};
-use crate::state::ServerState;
+use crate::state::{PlacePins, ServerState};
+
+/// Button of the pinned list, in the header of the chat (F218).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinsButton {
+    /// Not shown: no pinned message that I can read, or not known yet.
+    Hidden,
+    /// Shown, the list is closed.
+    Closed,
+    /// Shown, the list is open.
+    Open,
+}
 
 /// Pin of a message of the thread.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,6 +69,18 @@ pub struct PinItemView {
     pub excerpt: Vec<ExcerptPart>,
     /// Click action: jump to the message (F214).
     pub jump: Intent,
+}
+
+/// Button of the header of `channel`. An open list keeps it, even while its
+/// pinned messages are asked again: it is how it closes.
+pub(super) fn button(model: &AppModel, state: &ServerState, channel: ChannelId) -> PinsButton {
+    if model.side.shown.pins().is_some() {
+        return PinsButton::Open;
+    }
+    match state.place_pins(channel) {
+        PlacePins::Any => PinsButton::Closed,
+        PlacePins::Nothing | PlacePins::Unknown => PinsButton::Hidden,
+    }
 }
 
 /// Pin of a message of the displayed thread.

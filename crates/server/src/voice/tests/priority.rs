@@ -18,25 +18,8 @@ fn changed(id: u64, channel_id: u64, state: PriorityState) -> ServerMessage {
     })
 }
 
-async fn join(voice: &VoiceHandle, id: u64, channel_id: u64) {
-    voice
-        .join(who(id), channel(channel_id), SelfVoice::Open)
-        .await
-        .unwrap();
-}
-
 async fn set(voice: &VoiceHandle, id: u64, state: PriorityState) -> Result<(), ErrorCode> {
     voice.priority(PriorityOrder::Set(who(id), state)).await
-}
-
-/// Everything `inbox` received up to now: the registry answered a request
-/// made after the last announcement.
-async fn received(
-    hub: &hub::HubHandle,
-    inbox: &mut mpsc::Receiver<ServerMessage>,
-) -> Vec<ServerMessage> {
-    hub.sessions().await.unwrap();
-    std::iter::from_fn(|| inbox.try_recv().ok()).collect()
 }
 
 /// Only the priorities among these messages.

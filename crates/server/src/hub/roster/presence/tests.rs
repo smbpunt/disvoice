@@ -1,14 +1,15 @@
 //! Status and voice seat of the online sessions, on the pure roster.
 
 use disvoice_protocol::{
-    DisconnectReason, Nickname, OnlineUser, ProfileEvent, Role, ServerMessage, Status, UserId,
+    ChannelId, DisconnectReason, Nickname, OnlineUser, ProfileEvent, Role, ServerMessage,
+    SpeakingState, Status, UserId,
 };
 use tokio::sync::mpsc;
 
 use super::super::visibility::Presence;
 use super::super::{OnlineSession, Roster, ServerFull};
 use crate::config::MaxUsers;
-use crate::rights::HistoryFloor;
+use crate::rights::{HistoryFloor, SessionKey};
 use crate::server_info::Layout;
 
 type Inbox = mpsc::Receiver<ServerMessage>;
@@ -105,6 +106,36 @@ fn status_changes_outside_voice() {
     roster.set_status(id(2), serial + 100, Status::Invisible);
     assert!(drain(&mut watcher).is_empty());
     assert_eq!(roster.status_seen(id(2), id(1)), Some(Status::Online));
+}
+
+/// F171: what is told to those present in a channel reaches these very
+/// sessions, as long as they see it: neither the others, nor the newer
+/// session of someone whose seat is still that of the old one.
+#[test]
+fn what_is_told_in_a_channel_reaches_the_sessions_seated_there() {
+    let mut roster = super::super::tests::roster();
+    let (first, mut present) = join(&mut roster, 1, Status::Online);
+    let (_, mut absent) = join(&mut roster, 2, Status::Online);
+    let (old, _) = join(&mut roster, 3, Status::Online);
+    let (_, mut replaced) = join(&mut roster, 3, Status::Online);
+    for inbox in [&mut present, &mut absent, &mut replaced] {
+        drain(inbox);
+    }
+    let seated = [(1, first), (3, old)].map(|(user, serial)| SessionKey {
+        user: id(user),
+        serial,
+    });
+    let told = |channel| ServerMessage::SpeakingChanged {
+        user_id: id(1),
+        channel_id: ChannelId::new(channel).unwrap(),
+        state: SpeakingState::Speaking,
+    };
+    for channel in [1, 2] {
+        roster.tell_present(ChannelId::new(channel).unwrap(), &seated, &told(channel));
+    }
+    assert_eq!(drain(&mut present), [told(1)], "channel 2 is reserved");
+    assert!(drain(&mut absent).is_empty());
+    assert!(drain(&mut replaced).is_empty());
 }
 
 /// In voice, an invisible user is seen `online`: they appear when seated

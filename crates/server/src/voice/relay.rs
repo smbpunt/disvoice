@@ -2,10 +2,13 @@
 //! All methods are synchronous; the messages to send on the
 //! WebSocket are accumulated in `notices`, which the task loop
 //! then passes to the session registry. Seats and moderation in
-//! `seats`, announced videos in `videos`, priority speakers in `priority`.
+//! `seats`, announced videos in `videos`, who speaks in `speaking`, priority
+//! speakers in `priority`.
 
+mod notice;
 mod priority;
 mod seats;
+mod speaking;
 mod videos;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -15,7 +18,7 @@ use std::time::Instant;
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
-    SpeakingState, TrackSource, UserId,
+    TrackSource, UserId,
 };
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
@@ -27,50 +30,14 @@ use super::mutes::Mutes;
 use super::outbox::Outbox;
 use super::peer::Peer;
 use super::presence::{Participant, Presence};
-use super::priority::PrioritySpeakers;
 use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
+use super::speakers::Speakers;
 use super::versions::ToldVersions;
 use super::views::Views;
 use super::watchers::ToldWatchers;
 use super::webcams::Webcams;
-
-/// Signaling message to send.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Notice {
-    /// To the connected users who see this channel (F12, F25, F74).
-    Channel(ChannelId, ServerMessage),
-    /// Departure from voice of this user: to the connected users who see this
-    /// channel, and to them once even if they no longer see it (F136).
-    Departure(ChannelId, UserId, ServerMessage),
-    /// To this user, present in this voice channel (F440).
-    Present(ChannelId, UserId, ServerMessage),
-    /// Who watches a share (F460): to its sharer and to the admins who see the
-    /// channel, or to `reader` alone if they are among them.
-    Watchers {
-        channel: ChannelId,
-        sharer: UserId,
-        reader: Option<UserId>,
-        message: ServerMessage,
-    },
-    /// To a single user.
-    To(UserId, ServerMessage),
-    /// To all connected users.
-    Everyone(ServerMessage),
-    /// This user was just moved into a reserved channel, where they
-    /// are invited (F110): before the messages of this channel.
-    GuestEntered(UserId, ChannelId),
-    /// This user left the reserved channel where they were invited (F110).
-    GuestLeft(UserId, ChannelId),
-    /// This user is now seated in voice (`true`, before their
-    /// `voice_joined`) or no longer (`false`, after their `voice_left`): an
-    /// invisible user is seen by the others only there (F286).
-    InVoice(UserId, bool),
-    /// Seat taken or left, for the playback task: it comes after the messages
-    /// that tell the registry what this user sees from there (F110), for its
-    /// own to be filtered accordingly.
-    Seat(VoiceEvent),
-}
+pub(crate) use notice::Notice;
 
 /// Voice relay: a single owner, the voice task.
 pub(crate) struct Relay {
@@ -90,8 +57,10 @@ pub(crate) struct Relay {
     told: ToldVersions,
     /// Viewers the sharers and the admins were told of (F460).
     told_watchers: ToldWatchers,
+    /// Who speaks (F25).
+    speaking: Speakers,
     /// Ongoing priority speakers (F441).
-    priority: PrioritySpeakers,
+    priority: Speakers,
     peers: HashMap<UserId, Peer>,
     /// Routing table of the receive loop.
     routes: mpsc::UnboundedSender<RouteChange>,
@@ -128,7 +97,8 @@ impl Relay {
             views: Views::default(),
             told: ToldVersions::default(),
             told_watchers: ToldWatchers::default(),
-            priority: PrioritySpeakers::default(),
+            speaking: Speakers::default(),
+            priority: Speakers::default(),
             peers: HashMap::new(),
             routes,
             screen,
@@ -224,26 +194,6 @@ impl Relay {
         line: &IceCandidateLine,
     ) -> Result<(), ErrorCode> {
         self.peer_of(user, serial)?.add_remote_candidate(line)
-    }
-
-    /// Start or end of speech (F25), broadcast to those who see the channel.
-    /// A user muted by an admin does not speak (F108).
-    pub(crate) fn speaking(
-        &mut self,
-        Participant { user, serial }: Participant,
-        state: SpeakingState,
-    ) -> Result<(), ErrorCode> {
-        let channel = self.seat(user, serial)?;
-        if self.mutes.contains(user) {
-            return Err(ErrorCode::InvalidState);
-        }
-        let changed = ServerMessage::SpeakingChanged {
-            user_id: user,
-            channel_id: channel,
-            state,
-        };
-        self.notices.push(Notice::Channel(channel, changed));
-        Ok(())
     }
 
     /// Session of a voice member; `invalid_state` outside voice or
@@ -372,6 +322,7 @@ impl Relay {
 
     /// A dead session (ICE lost) is closed; the user stays in
     /// the channel and can send an offer again, without their priority (F441).
+    /// Nobody hears them any more: they no longer speak.
     fn drop_dead_sessions(&mut self) {
         let dead: Vec<UserId> = self
             .peers
@@ -383,6 +334,7 @@ impl Relay {
             self.peers.remove(&user);
             self.route(RouteChange::Forget(voice_key(user)));
             self.end_priority(user);
+            self.end_speaking(user);
         }
     }
 }

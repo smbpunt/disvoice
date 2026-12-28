@@ -235,6 +235,28 @@ impl AppModel {
         self.refetch_latest(server, channel).into_iter().collect()
     }
 
+    /// The state dropped the window of the channels whose history setting
+    /// changed (F55): as after a `history_reset`.
+    pub(super) fn reload_dropped(
+        &mut self,
+        server: ServerId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let (Some(slot), Some(state)) = (self.slot(server), states.state(server)) else {
+            return Vec::new();
+        };
+        let dropped: Vec<ChannelId> = slot
+            .fetched
+            .iter()
+            .copied()
+            .filter(|channel| state.history_dropped(*channel))
+            .collect();
+        dropped
+            .into_iter()
+            .flat_map(|channel| self.history_reset(server, channel))
+            .collect()
+    }
+
     /// The latest messages of a channel, in place of its window.
     pub(super) fn refetch_latest(
         &mut self,

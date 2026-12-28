@@ -1,15 +1,18 @@
 //! A manager against a real server: events read under cancellation, the
 //! fingerprint written before the end, the status caught up once
-//! connected.
+//! connected, the end of a session.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{Nickname, Status};
+use disvoice_protocol::{
+    ChannelId, Nickname, SelfVoice, ServerMessage, ServerMute, SpeakingState, Status, UserId,
+    VoiceJoinReason,
+};
 use disvoice_server::{Config, RunningServer, ServerOptions};
 use tempfile::TempDir;
 
-use super::{ManagerOptions, ServerEventKind, ServerManager};
+use super::{ConnectionStatus, ManagerOptions, ServerEventKind, ServerManager};
 use crate::address::ServerAddress;
 use crate::connection::ConnectRequest;
 use crate::identity::Identity;
@@ -108,4 +111,51 @@ async fn a_status_changed_while_connecting_is_caught_up() {
     assert_eq!(observer.next().await, Seen::Changed(Status::Away));
     manager.shutdown().await;
     server.shutdown().await;
+}
+
+/// F171: the state stays shown during a reconnection; whoever was speaking
+/// when the connection was lost no longer does, since nobody would tell
+/// their silence.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nobody_speaks_any_more_once_the_connection_is_lost() {
+    let data = tempfile::tempdir().unwrap();
+    let server = server(&data).await;
+    let (mut manager, _dir) = alice();
+    let id = manager
+        .add_server(request(server.local_addr().port()))
+        .unwrap();
+    synchronized(&mut manager).await;
+    let state = manager
+        .servers
+        .get_mut(&id)
+        .and_then(|entry| entry.state.as_mut())
+        .unwrap();
+    let me = UserId::new(1).unwrap();
+    let channel_id = ChannelId::new(1).unwrap();
+    state.apply(&ServerMessage::VoiceJoined {
+        user_id: me,
+        channel_id,
+        server_mute: ServerMute::Unmuted,
+        self_voice: SelfVoice::Open,
+        reason: VoiceJoinReason::Joined,
+    });
+    state.apply(&ServerMessage::SpeakingChanged {
+        user_id: me,
+        channel_id,
+        state: SpeakingState::Speaking,
+    });
+    assert!(state.is_speaking(me));
+    server.shutdown().await;
+    let lost = async {
+        while matches!(
+            manager.status(id),
+            Some(ConnectionStatus::Connecting | ConnectionStatus::Connected)
+        ) {
+            manager.next_event().await;
+        }
+    };
+    tokio::time::timeout(WAIT, lost).await.expect("lost");
+    let state = manager.state(id).expect("kept during the reconnection");
+    assert!(!state.is_speaking(me));
+    manager.shutdown().await;
 }

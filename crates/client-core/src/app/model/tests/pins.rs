@@ -12,7 +12,7 @@ use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Intent, PinIntent};
 use crate::app::view::{
     ActionEffect, ChatView, ExcerptLook, HistoryView, MessageAction, MessageView, PinItemView,
-    PinsBody, PinsView, SideView,
+    PinsBody, PinsButton, PinsView, SideView,
 };
 use crate::servers::{RequestError, ServerId};
 
@@ -21,7 +21,8 @@ pub(super) const MORE: HistoryState = HistoryState::More;
 pub(super) const DONE: HistoryState = HistoryState::Complete;
 
 /// History page of messages `from..=to` from bob, from most recent to
-/// oldest.
+/// oldest; a message that it does not hold is pinned in the channel, so that
+/// the header has its button (F218).
 pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState) -> ServerMessage {
     ServerMessage::History(History {
         channel_id: channel(channel_id),
@@ -32,7 +33,7 @@ pub(super) fn page(channel_id: u64, (from, to): (u64, u64), older: HistoryState)
         older,
         newer: DONE,
         reactions: Vec::new(),
-        pins: PinnedMessages::default(),
+        pins: PinnedMessages::new(vec![message_id(1)]).unwrap(),
     })
 }
 
@@ -138,17 +139,17 @@ pub(super) fn refuse(harness: &mut Harness, purpose: Purpose, code: ErrorCode) -
 fn the_button_switches_the_column_to_pins_and_back() {
     let mut harness = opened(Role::Member);
     assert_eq!(harness.server_view().side, SideView::Members);
-    assert!(!chat(&harness).pins_open);
+    assert_eq!(chat(&harness).pins, PinsButton::Closed);
     let commands = toggle(&mut harness);
     assert_eq!(pins_request(&commands), Some((ANNONCES, None)));
     assert_eq!(list(&harness).body, PinsBody::Loading);
-    assert!(chat(&harness).pins_open);
+    assert_eq!(chat(&harness).pins, PinsButton::Open);
     harness.message(SERVER, pins(ANNONCES, &[160, 120], DONE));
     assert_eq!(listed(&harness), [160, 120]);
     assert_eq!(list(&harness).more, HistoryView::Complete);
     assert!(toggle(&mut harness).is_empty());
     assert_eq!(harness.server_view().side, SideView::Members);
-    assert!(!chat(&harness).pins_open);
+    assert_eq!(chat(&harness).pins, PinsButton::Closed);
 }
 
 /// F218: changing channel closes the list and gives the column back to the members;

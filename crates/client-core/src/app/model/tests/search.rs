@@ -11,8 +11,8 @@ use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, message};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, SearchIntent, SearchScopeChoice};
 use crate::app::view::{
-    NavTab, SearchBarView, SearchBody, SearchItemView, SearchMore, SearchView, SideView,
-    TitleBarView,
+    NavTab, PinsButton, SearchBarView, SearchBody, SearchItemView, SearchMore, SearchView,
+    SideView, TitleBarView,
 };
 use crate::servers::RequestError;
 
@@ -390,7 +390,7 @@ fn pins_then_results_then_pins() {
     assert!(matches!(harness.server_view().side, SideView::Pins(_)));
     search(&mut harness, "été");
     assert!(matches!(harness.server_view().side, SideView::Search(_)));
-    assert!(!super::pins::chat(&harness).pins_open);
+    assert_eq!(super::pins::chat(&harness).pins, PinsButton::Closed);
     toggle(&mut harness);
     assert!(matches!(harness.server_view().side, SideView::Pins(_)));
     assert_eq!(bar(&harness).query.text, "");
@@ -408,7 +408,7 @@ fn closing_gives_the_column_back_to_the_members() {
         SearchScopeChoice::Server,
     )));
     search(&mut harness, "été");
-    assert!(!super::pins::chat(&harness).pins_open);
+    assert_eq!(super::pins::chat(&harness).pins, PinsButton::Closed);
     let before = harness.view();
     harness.intent(Intent::Search(SearchIntent::Close));
     let after = harness.view();

@@ -13,6 +13,7 @@ use super::super::intent::{CardTarget, Field, Intent};
 use super::super::thread::ScrollOrder;
 use super::message::MessageView;
 use super::modal_types::ModalView;
+use super::pins::PinsButton;
 use super::reactions::{ActionView, EmojiPickerView};
 use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, SpeakingView, VoiceIcon};
@@ -226,9 +227,9 @@ pub struct ChatView {
     pub back_to_latest: bool,
     /// Last scroll requested, applied once per number (F214).
     pub scroll: Option<ScrollOrder>,
-    /// The pinned list is open in the right column: the
-    /// header button closes it (F218).
-    pub pins_open: bool,
+    /// Header button of the pinned list, shown only when a message is
+    /// pinned here (F218).
+    pub pins: PinsButton,
     /// Composer.
     pub composer: ComposerView,
     /// What replaces the composer of a direct message with a member I

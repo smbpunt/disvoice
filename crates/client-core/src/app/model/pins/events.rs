@@ -2,6 +2,7 @@
 //! open list follows pins, unpins, deletions and
 //! edits, and it is requested again when what the reader can read
 //! changes (reconnection, refreshed view, channel history setting).
+//! Without any pinned message left, it closes.
 //! A page that is no longer awaited, for another channel or a closed
 //! list, is ignored.
 
@@ -23,6 +24,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let server = event.server;
+        self.close_without_pins(states);
         match &event.kind {
             // `Connected` follows synchronization: the list requested again
             // then is on its way, it is not forgotten.

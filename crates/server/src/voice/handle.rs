@@ -58,7 +58,7 @@ pub(super) enum Command {
         limits: VideoLimits,
         reply: Reply,
     },
-    TellWatchers {
+    CatchUp {
         reader: UserId,
     },
     Priority {
@@ -173,10 +173,12 @@ impl VoiceHandle {
             .await
     }
 
-    /// Tells `reader`, whose session was just handed its whole state, who
-    /// watches the shares (F460), if they are among those who may know.
-    pub(crate) async fn tell_watchers(&self, reader: UserId) -> Result<(), VoiceClosed> {
-        let command = Command::TellWatchers { reader };
+    /// Tells `reader`, whose session was just handed its whole state, what
+    /// this state does not say: who watches the shares (F460), if they are
+    /// among those who may know, and who speaks in the channel where they are
+    /// (F171).
+    pub(crate) async fn catch_up(&self, reader: UserId) -> Result<(), VoiceClosed> {
+        let command = Command::CatchUp { reader };
         self.commands.send(command).await.map_err(|_| VoiceClosed)
     }
 

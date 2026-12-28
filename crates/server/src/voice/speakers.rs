@@ -1,30 +1,29 @@
-//! Priority speakers (F429, F441): pure logic, without network. Who speaks
-//! with priority, and in which voice channel. Kept apart from the seats, so
-//! that the priority follows neither a move nor a snapshot.
+//! Who speaks (F25), or speaks with priority (F429, F441), and in which voice
+//! channel: pure logic, without network. Kept apart from the seats, so that
+//! neither state follows a move nor enters a snapshot.
 
 use std::collections::BTreeMap;
 
 use disvoice_protocol::{ChannelId, UserId};
 
-/// Ongoing priority speakers, each with the channel where they started.
+/// Ongoing speakers, each with the channel where they started.
 #[derive(Debug, Default)]
-pub(crate) struct PrioritySpeakers {
+pub(crate) struct Speakers {
     channels: BTreeMap<UserId, ChannelId>,
 }
 
-impl PrioritySpeakers {
-    /// `user` speaks with priority in `channel`; `false` if they already do.
+impl Speakers {
+    /// `user` speaks in `channel`; `false` if they already do.
     pub(crate) fn start(&mut self, user: UserId, channel: ChannelId) -> bool {
         self.channels.insert(user, channel) != Some(channel)
     }
 
-    /// `user` no longer speaks with priority; returns the channel where they
-    /// did.
+    /// `user` no longer speaks; returns the channel where they did.
     pub(crate) fn end(&mut self, user: UserId) -> Option<ChannelId> {
         self.channels.remove(&user)
     }
 
-    /// Priority speakers of `channel`, by increasing user.
+    /// Speakers of `channel`, by increasing user.
     pub(crate) fn in_channel(&self, channel: ChannelId) -> Vec<UserId> {
         self.channels
             .iter()
@@ -39,10 +38,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_priority_starts_once_and_ends_once_in_its_channel() {
+    fn a_speaker_starts_once_and_ends_once_in_their_channel() {
         let user = |id| UserId::new(id).unwrap();
         let channel = |id| ChannelId::new(id).unwrap();
-        let mut speakers = PrioritySpeakers::default();
+        let mut speakers = Speakers::default();
         assert_eq!(speakers.end(user(1)), None);
         assert!(speakers.start(user(2), channel(5)));
         assert!(!speakers.start(user(2), channel(5)));

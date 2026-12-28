@@ -1,13 +1,15 @@
 //! Presence commands of the registry (F284 to F287): the status of each
-//! session, its voice seat, and what a session sees of the others. The
+//! session, its voice seat, what a session sees of the others, and what is
+//! told to those seated in a voice channel only (F171, F440). The
 //! registry is the only one to know both; who sees what is decided by its
 //! visibility function.
 
-use disvoice_protocol::{OnlineUser, Status, UserId};
+use disvoice_protocol::{ChannelId, OnlineUser, ServerMessage, Status, UserId};
 use tokio::sync::oneshot;
 
 use super::roster::Roster;
 use super::{Command, HubClosed, HubHandle};
+use crate::rights::SessionKey;
 
 /// Presence command of the registry.
 pub(super) enum PresenceCommand {
@@ -19,6 +21,12 @@ pub(super) enum PresenceCommand {
     Voice {
         user_id: UserId,
         in_voice: bool,
+    },
+    /// Who speaks in this channel, to these sessions seated there.
+    TellPresent {
+        channel: ChannelId,
+        sessions: Vec<SessionKey>,
+        message: Box<ServerMessage>,
     },
     UsersFor {
         watcher: UserId,
@@ -39,6 +47,11 @@ pub(super) fn handle(roster: &mut Roster, command: PresenceCommand) {
             status,
         } => roster.set_status(user_id, serial, status),
         PresenceCommand::Voice { user_id, in_voice } => roster.set_in_voice(user_id, in_voice),
+        PresenceCommand::TellPresent {
+            channel,
+            sessions,
+            message,
+        } => roster.tell_present(channel, &sessions, &message),
         PresenceCommand::UsersFor { watcher, reply } => {
             // The requester may have given up.
             let _ = reply.send(roster.users_for(watcher));
@@ -81,6 +94,22 @@ impl HubHandle {
         in_voice: bool,
     ) -> Result<(), HubClosed> {
         let command = PresenceCommand::Voice { user_id, in_voice };
+        self.send(Command::Presence(command)).await
+    }
+
+    /// Tells `message` to these very sessions, seated in this voice channel,
+    /// as long as they see it (F171, F440).
+    pub(crate) async fn tell_present(
+        &self,
+        channel: ChannelId,
+        sessions: Vec<SessionKey>,
+        message: ServerMessage,
+    ) -> Result<(), HubClosed> {
+        let command = PresenceCommand::TellPresent {
+            channel,
+            sessions,
+            message: Box::new(message),
+        };
         self.send(Command::Presence(command)).await
     }
 
