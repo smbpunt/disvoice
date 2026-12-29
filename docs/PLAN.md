@@ -14,7 +14,8 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 - **Publiée** : `0.14.0-beta.2`, tag sur `16d861f8`. Dernier passage complet sur `415a609e` : 6 584 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan et état de la version](v1.14/plan.md).
 - **En cours** : `0.14.0-beta.3`, codée et recettée (T246 à T251). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés. [Recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3).
-- **Prochaine étape** : CI verte sur le commit de T251, accord de Bastien, tag `v0.14.0-beta.3`, puis fermer l'issue #29 et sortir la livraison du plan.
+- **CI verte** sur `d0317a4e` : runs 52599941830 (Linux, Windows, Docker) et 52599941801 (macOS).
+- **Prochaine étape** : accord de Bastien, puis tag `v0.14.0-beta.3` sur `d0317a4e`. Ensuite : contrôler la publication, fermer l'issue #29, sortir la livraison du plan.
 
 ## `0.14.0-beta.3` — refus de YouTube et retours d'essais
 
