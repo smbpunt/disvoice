@@ -2,12 +2,11 @@
 
 Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées).
 
-## Prochaine étape — Publier la `0.14.0-beta.3`
+## Prochaine étape — Essayer la `0.14.0-beta.3`
 
-Refus de YouTube et retours d'essais : tout est codé depuis le 29/12/2026, et rangé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
+Refus de YouTube et retours d'essais : tout est publié depuis le 29/12/2026, et rangé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
 
-- la publication, qui attend l'accord de Bastien ; elle ferme [#29](https://github.com/smbpunt/disvoice/issues/29) ;
-- les essais à la main de cette version, puis la suite de ceux de la `0.14.0-beta.2` ([essais](v1.14/manual-tests.md)) ;
+- les essais à la main de cette version, avant de fermer [#29](https://github.com/smbpunt/disvoice/issues/29), puis la suite de ceux de la `0.14.0-beta.2` ([essais](v1.14/manual-tests.md)) ;
 - le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
 - la charge à mesurer sur le NAS (T222.2).
 

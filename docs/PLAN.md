@@ -5,49 +5,16 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 | Pour savoir | Lire |
 | --- | --- |
 | Ce qui arrive, version par version | [ROADMAP.md](ROADMAP.md) |
-| Ce que fera la version en cours | [v1.14/spec.md](v1.14/spec.md), § 11 |
+| Ce que fera la version en cours | [v1.14/spec.md](v1.14/spec.md) |
 | Comment on travaille | [WORKFLOW.md](WORKFLOW.md) |
 | Ce qui reste à essayer à la main | [MANUAL-TESTS.md](MANUAL-TESTS.md) |
 | Ce qui est fini | [HISTORY.md](HISTORY.md), et `plan.md` du dossier de chaque version |
 
 ## Reprise — état au 29/12/2026
 
-- **Publiée** : `0.14.0-beta.2`, tag sur `16d861f8`. Dernier passage complet sur `415a609e` : 6 584 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan et état de la version](v1.14/plan.md).
-- **En cours** : `0.14.0-beta.3`, codée et recettée (T246 à T251). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés. [Recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3).
-- **CI verte** sur `d0317a4e` : runs 52599941830 (Linux, Windows, Docker) et 52599941801 (macOS).
-- **Prochaine étape** : accord de Bastien, puis tag `v0.14.0-beta.3` sur `d0317a4e`. Ensuite : contrôler la publication, fermer l'issue #29, sortir la livraison du plan.
-
-## `0.14.0-beta.3` — refus de YouTube et retours d'essais
-
-[Spec, § 11](v1.14/spec.md), qui fait foi ; F351, F354, F526 et F565 à F567 de [requirements.md](v1.14/requirements.md) ; [choix techniques](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026) ; choix X146 à X153 et X155 à valider, sans bloquer le code. F531, F533 et F548 restent exigées avec leurs tests.
-
-**Consigne de Bastien (24/12/2026)** : prototype du lecteur d'abord ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.14/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande. **Rester simple** : le but est de regarder une vidéo ensemble ; entre deux façons de faire, prendre la plus simple.
-
-**Arrêt prévu** : le tag `v0.14.0-beta.3` attend l'accord de Bastien.
-
-### Étapes
-
-| Étape | Agent 1 | Agent 2 |
-| --- | --- | --- |
-| 140 | T246 — programme de musique : journal des refus | T247 — client : niveau de la musique |
-| 141 | T248 — client : lignes des files | T249 — client : icône près de l'horloge |
-| 142 | T250 — guide d'installation de la musique | — |
-| 143 | T251 — recette et version `0.14.0-beta.3` | — |
-
-- Étape 140 : T246 est tout dans `crates/music` ; T247, dans `client-core/audio` et les préférences audio.
-- Étape 141 : T248 a `client/views` et un module de `client-core/app` ; T249, `client-core/desktop`, `model/desktop.rs` et `platform/tray`.
-- Étape 142 : T250 cite les messages exacts de T246, donc passe après.
-
-**Niveaux** ([définitions](WORKFLOW.md#boucle-de-travail)) : T247 sensible ; T246, T248 et T249 normales, l'orchestrateur relit en plus l'`unsafe` de T249 ; T250 simple ; T251, dev senior. T249 passe par une PR brouillon, pour la CI Windows.
-
-### Tâches
-
-Causes, choix et valeurs : [decisions.md](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026). Protocole, serveur et base ne changent pas. Les essais Tnnn.k sont à la main et ne bloquent rien.
-
-- [x] **T246**, **T247** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-140)).
-- [x] **T248**, **T249** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-141)).
-- [x] **T250** — Faite le 29/12/2026 ([historique](v1.14/history.md#étape-142)).
-- [x] **T251** — Faite le 29/12/2026 ([historique](v1.14/history.md#étape-143)).
+- **Publiée** : `0.14.0-beta.3`, tag sur `d0317a4e`, le 29/12/2026 (run 52607589106). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3).
+- **En cours** : rien.
+- **Prochaine étape** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là (décidé le 29/12/2026).
 
 ## En attente
 
@@ -87,4 +54,4 @@ Architecture de la musique et des vidéos : [v1.14/plan.md](v1.14/plan.md#archit
 
 ## Versions
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; découpée ci-dessous, T202 à T251). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; faite, T202 à T251). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.

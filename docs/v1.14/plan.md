@@ -1,6 +1,6 @@
 # Disvoice V1.14 — Plan des livraisons publiées
 
-Partie V1.14 de [PLAN.md](../PLAN.md) pour la `0.14.0-beta.1` et la `0.14.0-beta.2`, publiées ; tâches T202 à T245 : [history.md](../v1.14/history.md). Sortie du plan le 29/12/2026, textes d'origine. La `0.14.0-beta.3` est dans [PLAN.md](../PLAN.md).
+Partie V1.14 de [PLAN.md](../PLAN.md) pour la `0.14.0-beta.1`, la `0.14.0-beta.2` et la `0.14.0-beta.3`, publiées ; tâches T202 à T251 : [history.md](../v1.14/history.md). Sortie du plan le 29/12/2026, textes d'origine.
 
 ## État au 29/12/2026
 
@@ -19,7 +19,7 @@ Partie V1.14 de [PLAN.md](../PLAN.md) pour la `0.14.0-beta.1` et la `0.14.0-beta
 - **Défaut du vocal à corriger, plus ancien que la V1.14** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus (trouvé par T222, [historique](../v1.14/history.md)). Hors du plan de la `0.14.0-beta.2` : à placer par Bastien.
 - **À signaler** : la liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
-**Suite : `0.14.0-beta.3`, refus de YouTube et retours d'essais.** Specs fonctionnelles écrites le 29/12/2026 : [spec § 11](../v1.14/spec.md), D33 à D45 de [v1.14/decisions.md](../v1.14/decisions.md), F565 à F567, F351, F354 et F526 modifiées ; F564 ne change pas. Partie technique préparée le même jour par deux sous-agents, contrôlée et tranchée : [analyse et choix](../v1.14/decisions.md#v114--ce-que-lanalyse-de-la-0140-beta3-a-trouvé-29122026). **Tâches T246 à T251, étapes 140 à 143, pas commencées.** Choix X146 à X155 à valider, sans bloquer le code.
+**Suite** : la [`0.14.0-beta.3`](#0140-beta3--refus-de-youtube-et-retours-dessais), publiée le 29/12/2026.
 
 ## V1.14
 
@@ -35,7 +35,7 @@ F531 (rien vers YouTube sans accord), F533 (jamais de lecture cachée) et F548 (
 - T233, si la sélection sur plusieurs messages ne tient pas (D17) ; les autres tâches continuent ;
 - T227 : levé le 29/12/2026, Docker Hub confirmé par Bastien ;
 - T241, si la vidéo clignote quand la barre du plein écran disparaît (D18) ; les autres tâches continuent, barre laissée visible ;
-- T251 : le tag `v0.14.0-beta.3` attend l'accord de Bastien.
+- T251 : levé le 29/12/2026, tag `v0.14.0-beta.3` accepté par Bastien.
 
 ### Architecture V1.14
 
@@ -226,3 +226,35 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 
 **Fin de version**
+
+## `0.14.0-beta.3` — refus de YouTube et retours d'essais
+
+[Spec, § 11](../v1.14/spec.md), qui fait foi ; F351, F354, F526 et F565 à F567 de [requirements.md](../v1.14/requirements.md) ; [choix techniques](../v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026) ; choix X146 à X153 et X155 à valider, sans bloquer le code. F531, F533 et F548 restent exigées avec leurs tests.
+
+**Consigne de Bastien (24/12/2026)** : prototype du lecteur d'abord ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.14/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande. **Rester simple** : le but est de regarder une vidéo ensemble ; entre deux façons de faire, prendre la plus simple.
+
+**Tag** : posé le 29/12/2026 avec l'accord de Bastien, sur `d0317a4e`.
+
+### Étapes
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 140 | T246 — programme de musique : journal des refus | T247 — client : niveau de la musique |
+| 141 | T248 — client : lignes des files | T249 — client : icône près de l'horloge |
+| 142 | T250 — guide d'installation de la musique | — |
+| 143 | T251 — recette et version `0.14.0-beta.3` | — |
+
+- Étape 140 : T246 est tout dans `crates/music` ; T247, dans `client-core/audio` et les préférences audio.
+- Étape 141 : T248 a `client/views` et un module de `client-core/app` ; T249, `client-core/desktop`, `model/desktop.rs` et `platform/tray`.
+- Étape 142 : T250 cite les messages exacts de T246, donc passe après.
+
+**Niveaux** ([définitions](../WORKFLOW.md#boucle-de-travail)) : T247 sensible ; T246, T248 et T249 normales, l'orchestrateur relit en plus l'`unsafe` de T249 ; T250 simple ; T251, dev senior. T249 passe par une PR brouillon, pour la CI Windows.
+
+### Tâches
+
+Causes, choix et valeurs : [decisions.md](../v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026). Protocole, serveur et base ne changent pas. Les essais Tnnn.k sont à la main et ne bloquent rien.
+
+- [x] **T246**, **T247** — Faites le 29/12/2026 ([historique](../v1.14/history.md#étape-140)).
+- [x] **T248**, **T249** — Faites le 29/12/2026 ([historique](../v1.14/history.md#étape-141)).
+- [x] **T250** — Faite le 29/12/2026 ([historique](../v1.14/history.md#étape-142)).
+- [x] **T251** — Faite le 29/12/2026 ([historique](../v1.14/history.md#étape-143)).

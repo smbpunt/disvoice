@@ -402,6 +402,7 @@ Partie V1.14 de [HISTORY.md](../HISTORY.md).
   - **Dernier passage complet** : 6 627 tests réussis, 0 échec, 5 ignorés. Délai de la voix joué seul : 66,7 ms en médiane.
   - **Sans preuve automatique**, sans test exigé : F566 (guide), F351 (moins d'une seconde, icône de l'exe sous Windows), F526 (écoute), F567 (cadre au clavier, texte au survol), F565 (vrai refus). Essais T246.1 à T250.4.
   - **Limite relevée** : le client `0.14.0-beta.2` ouvre une page de confidentialité renommée depuis ; ce lien y est mort, il est bon dans la `0.14.0-beta.3`.
+  - **Publiée le 29/12/2026** : tag `v0.14.0-beta.3` sur `d0317a4e`, avec l'accord de Bastien (run 52607589106). Images du serveur et de la musique sur Docker Hub (amd64 et arm64), client Windows sur GitHub. Le client macOS a demandé de relancer les jobs, faute de machine chez GitHub. L'issue #29 reste ouverte jusqu'aux essais.
 
 ### Hors plan
 
