@@ -308,6 +308,18 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, quatre remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
   - **Limite** : un programme qui se tait sans fermer sa connexion n'est vu comme perdu qu'après 30 s.
 
+### Étape 135, suite
+
+- [x] **T224** — Client : écouter la musique (sensible).
+  - **Fait le 29/12/2026** : la musique a sa propre voie stéréo (`client-core/src/audio/music.rs`), à côté de celles des partages, avec 100 à 200 ms d'avance. Un seul gain : volume choisi, parole prioritaire, casque. Il est réglé par le volume déjà gardé dans les préférences.
+  - **La session vocale distingue la voix d'un membre et la musique** (`VoiceFrame`). La ligne de commande et le test de charge n'ont plus besoin d'un faux membre.
+  - **Défaut corrigé au passage** : en changeant vite de canal, une offre de la session quittée pouvait faire perdre celle de la nouvelle. Elle est maintenant ignorée.
+  - **Voix aussi** : après une perte, le client ne retient plus les trames suivantes pendant 300 ms ; les tampons les remettent en ordre eux-mêmes.
+  - **Exigences** : F526, F544 (`audio/music/tests.rs`, `audio/music/buffer/tests.rs`, `audio/worker/tests/music.rs`, `audio/worker/tests/duck/music.rs`, `app/runtime/tests/music.rs`, `voice/transport/tests.rs`).
+  - **Revue** : `code-review medium`, puis relecture du code par l'orchestrateur. 6 512 tests réussis, aucun échec.
+  - **Rien n'a été écouté à l'oreille.**
+  - **Limites** : avec l'annulation d'écho, le début de la parole prend 90 à 97 ms (une fois 111) quand une musique sort du haut-parleur, contre 67 sans ; une voix ou un partage le retarde déjà de 20 à 40 ms. Le serveur retient encore 300 ms de la voix reçue après une perte (`server/src/voice/peer.rs`).
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

@@ -257,6 +257,16 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T235.3** — Après T242, le couper 2 minutes : elle attend « Reprendre ».
 - **T235.4** — Le couper 11 minutes, plusieurs morceaux en file : tout part d'un coup, avec un seul avis.
 
+### Écouter la musique (T224)
+
+- **T224.1** — Un vrai morceau stéréo, au casque : gauche et droite justes, aucun craquement.
+- **T224.2** — Pause, reprise, saut, « Suivant » : pas de claquement, le son repart vite.
+- **T224.3** — Parler pendant la musique, au casque puis sur haut-parleurs avec l'annulation d'écho : la voix n'est pas coupée au début, et les autres n'entendent pas la musique revenir par le micro.
+- **T224.4** — Une parole prioritaire baisse la musique, puis le volume choisi revient en douceur.
+- **T224.5** — Changer vite de canal, puis de serveur : la musique du canal quitté s'arrête, celle du nouveau démarre, les voix passent.
+- **T224.6** — Couper puis rétablir le casque : silence aussitôt, puis la musique au point où elle en est.
+- **T224.7** — Plus d'une heure d'écoute, dont un jeu au premier plan : ni coupure ni retard qui grandit.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows
