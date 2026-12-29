@@ -22,7 +22,9 @@ const SIDE: u32 = 256;
 /// the 50 members in turn otherwise.
 pub(super) fn author(case: MeasureCase, index: u64) -> (u64, String) {
     match case {
-        MeasureCase::Witness | MeasureCase::Pictures | MeasureCase::Gif => (2, "bob".to_owned()),
+        MeasureCase::Witness | MeasureCase::Pictures | MeasureCase::Gif | MeasureCase::Texts => {
+            (2, "bob".to_owned())
+        }
         MeasureCase::Initials | MeasureCase::Photos => {
             let member = 2 + index % AUTHORS;
             (member, format!("member{member}"))
@@ -34,9 +36,11 @@ pub(super) fn author(case: MeasureCase, index: u64) -> (u64, String) {
 pub(super) fn avatar(case: MeasureCase, user: u64) -> Option<AvatarId> {
     match case {
         MeasureCase::Photos => AvatarId::new(format!("m{user}")).ok(),
-        MeasureCase::Witness | MeasureCase::Pictures | MeasureCase::Gif | MeasureCase::Initials => {
-            None
-        }
+        MeasureCase::Witness
+        | MeasureCase::Pictures
+        | MeasureCase::Gif
+        | MeasureCase::Texts
+        | MeasureCase::Initials => None,
     }
 }
 
@@ -44,7 +48,7 @@ pub(super) fn avatar(case: MeasureCase, user: u64) -> Option<AvatarId> {
 /// T83.
 pub(super) fn members(case: MeasureCase) -> Vec<OnlineUser> {
     let authors = match case {
-        MeasureCase::Witness | MeasureCase::Pictures | MeasureCase::Gif => 0,
+        MeasureCase::Witness | MeasureCase::Pictures | MeasureCase::Gif | MeasureCase::Texts => 0,
         MeasureCase::Initials | MeasureCase::Photos => AUTHORS,
     };
     (0..authors)

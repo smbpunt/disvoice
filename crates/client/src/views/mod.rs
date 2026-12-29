@@ -80,6 +80,7 @@ mod tests;
 mod theme_notice;
 mod theme_preview;
 mod themes;
+pub(crate) mod thread_text;
 mod title_zones;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;

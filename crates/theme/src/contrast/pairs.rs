@@ -98,6 +98,15 @@ const ON_MESSAGES: &[(&[Key], &[Key])] = &[
 
 const MESSAGE: &[Key] = &[Key::Text, Key::Body, Key::Secondary];
 
+/// Selected text of a message (F560), all of it in the main ink: the
+/// selection is laid on what the text already has under it.
+const SELECTED: &[&[Key]] = &[
+    &[Key::Selection],
+    &[Key::Code, Key::Selection],
+    &[Key::SpoilerOpen, Key::Selection],
+    &[Key::MentionChip, Key::Selection],
+];
+
 /// Texts met in one place only.
 const TEXTS_IN_PLACE: &[(&[Key], &[Key])] = &[
     // Rows of cards and of menus.
@@ -169,6 +178,12 @@ pub(super) fn pairs(theme: &Theme) -> Vec<Pair> {
             for (inks, on) in carried {
                 add(Role::Text, inks, &[*place, *on].concat());
             }
+        }
+    }
+    // Only in the thread, not in the excerpt of a menu.
+    for place in MESSAGES.iter().filter(|place| place[0] == Key::Panel) {
+        for on in SELECTED {
+            add(Role::Text, &[Key::Text], &[*place, *on].concat());
         }
     }
     for (inks, place) in TEXTS_IN_PLACE {

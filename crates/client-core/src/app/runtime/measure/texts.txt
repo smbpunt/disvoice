@@ -1,0 +1,22 @@
+Une phrase assez longue pour passer à la ligne dans la fenêtre de mesure, avec des accents (é, à, ç, œ), un lien https://exemple.fr/une/page?avec=des&choix=1 au milieu et la suite de la phrase après lui.
+====
+Office affine, fjord, AVATAR To Ty We, «official» -> =>.
+====
+**Gras**, *italique*, ~~barré~~, `code en ligne` et ||un spoiler caché||.
+
+Deuxième paragraphe 👨‍👩‍👧‍👦 🇫🇷 你好，世界 été
+====
+- une puce
+- une autre puce, nettement plus longue que la première, pour qu'elle passe à la ligne elle aussi dans la fenêtre
+1. un
+2. deux
+====
+```
+fn main() {
+    println!("bonjour");
+}
+```
+> Une citation
+> sur deux lignes
+====
+https://exemple.fr/a https://exemple.fr/b https://exemple.fr/c et rien d'autre

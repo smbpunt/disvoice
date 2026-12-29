@@ -1,8 +1,9 @@
 use disvoice_client_core::app::{
-    CardTarget, MessageId, MessagePinView, Monogram, RichText, UserId,
+    CardTarget, MessageId, MessagePinView, Monogram, Reading, RichText, ScrollReport, UserId,
 };
 
 use super::place::top_after;
+use super::report::decide;
 use super::*;
 
 fn message(id: u64, body: &str) -> MessageView {

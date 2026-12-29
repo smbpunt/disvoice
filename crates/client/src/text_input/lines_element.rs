@@ -163,7 +163,7 @@ impl LinesElement {
         let selection = self.input.read(cx).state.selection();
         let (origin, line_height) = (prepared.origin, prepared.shaping.line_height);
         let rows = &prepared.laid.rows;
-        for quad in selection_quads(rows, selection.clone(), origin, t.space.xs) {
+        for quad in rows.quads(selection.clone(), origin, t.space.xs) {
             window.paint_quad(fill(quad, t.color.selection));
         }
         let mut y = origin.y;
@@ -206,36 +206,4 @@ fn shown_lines(
         None => vec![run],
     };
     shape(text, &runs, shaping, window)
-}
-
-/// One rectangle per visual line touched by the selection; a line
-/// entirely selected overflows by `newline` to show its line break.
-fn selection_quads(
-    rows: &Rows,
-    selection: std::ops::Range<usize>,
-    origin: Point<Pixels>,
-    newline: Pixels,
-) -> Vec<Bounds<Pixels>> {
-    if selection.is_empty() || rows.is_empty() {
-        return Vec::new();
-    }
-    let (first, last) = (rows.row_of(selection.start), rows.row_of(selection.end));
-    let (start, end) = (rows.position(selection.start), rows.position(selection.end));
-    let line_height = rows.line_height();
-    (first..=last)
-        .filter_map(|at| {
-            let row = rows.row(at)?;
-            let left = if at == first { start.x } else { Pixels::ZERO };
-            let right = if at == last {
-                end.x
-            } else {
-                row.end_x() + newline
-            };
-            let top = line_height * at as f32;
-            Some(Bounds::from_corners(
-                origin + point(left, top),
-                origin + point(right, top + line_height),
-            ))
-        })
-        .collect()
 }

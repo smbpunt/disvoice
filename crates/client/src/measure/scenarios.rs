@@ -12,8 +12,11 @@ use gpui::{AnyWindowHandle, AsyncApp, Entity, EntityId, ListOffset, ListState, P
 use tokio::sync::{mpsc, watch};
 use tracing::info;
 
+use super::machine::{front_app, load};
 use super::{Memory, Probe, Scenario};
+use crate::chat_list::ThreadScroll;
 use crate::views::attachments::{NearPictures, Part, PictureCache, key};
+use crate::views::thread_text::ThreadText;
 
 /// Pixels scrolled per step.
 const STEP: f32 = 60.0;
@@ -42,9 +45,11 @@ pub(super) struct Run {
     pub(super) intents: mpsc::UnboundedSender<Intent>,
     pub(super) views: watch::Receiver<Arc<AppView>>,
     pub(super) parts: (ListState, Entity<PictureCache>, NearPictures),
+    /// The selection of the thread and what scrolls it (T233).
+    pub(super) text: (ThreadText, ThreadScroll),
 }
 
-fn percentile(values: &[f64], rank: f64) -> f64 {
+pub(super) fn percentile(values: &[f64], rank: f64) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
     match sorted.len() {
@@ -63,6 +68,7 @@ impl Run {
             }
             Scenario::Viewer => self.viewer(cx).await,
             Scenario::Gif => self.gif(cx).await,
+            Scenario::Selection => self.selection(cx).await,
         }
         self.activity(cx, Moment::End).await;
     }
@@ -73,7 +79,7 @@ impl Run {
         now
     }
 
-    async fn sleep(cx: &AsyncApp, ms: u64) {
+    pub(super) async fn sleep(cx: &AsyncApp, ms: u64) {
         cx.background_executor()
             .timer(Duration::from_millis(ms))
             .await;
@@ -93,7 +99,7 @@ impl Run {
         let _ = cx.update(|cx| cx.notify(self.root));
     }
 
-    fn send(&self, intent: Intent) {
+    pub(super) fn send(&self, intent: Intent) {
         let _ = self.intents.send(intent);
     }
 
@@ -192,7 +198,11 @@ impl Run {
         match scenario {
             Scenario::Thread => self.missing(cx),
             Scenario::Photos => self.missing_photos(cx),
-            Scenario::Witness | Scenario::Initials | Scenario::Viewer | Scenario::Gif => {}
+            Scenario::Witness
+            | Scenario::Initials
+            | Scenario::Viewer
+            | Scenario::Gif
+            | Scenario::Selection => {}
         }
         let held = self.parts.1.clone();
         let cached = cx.update(|cx| held.read(cx).len()).unwrap_or(0);
@@ -369,28 +379,4 @@ fn newest(view: &AppView) -> Option<(PictureId, Intent)> {
     }
     let picture = chat.messages.last()?.attachments.pictures.first()?;
     Some((picture.picture.clone(), picture.open.clone()))
-}
-
-/// Load averages of the machine.
-fn load() -> String {
-    std::process::Command::new("sysctl")
-        .args(["-n", "vm.loadavg"])
-        .output()
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .unwrap_or_default()
-}
-
-/// Name of the application in front, read with `lsappinfo`.
-fn front_app() -> String {
-    let run = |args: &[&str]| {
-        std::process::Command::new("lsappinfo")
-            .args(args)
-            .output()
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-            .unwrap_or_default()
-    };
-    let front = run(&["front"]);
-    // `"Firefox" ASN:… (in front)` then other lines: the quoted name.
-    let info = run(&["info", "-only", "name", &front]);
-    info.split('"').nth(1).unwrap_or_default().to_owned()
 }

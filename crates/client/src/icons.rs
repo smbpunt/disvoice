@@ -97,7 +97,7 @@ const REPLY: &str = "icons/reply.svg";
 /// (F379).
 pub(crate) const PENCIL: &str = "icons/pencil.svg";
 const PIN_OFF: &str = "icons/pin-off.svg";
-const COPY: &str = WINDOW_RESTORE;
+pub(crate) const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.

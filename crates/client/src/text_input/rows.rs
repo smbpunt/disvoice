@@ -1,8 +1,8 @@
-//! Visual lines of a multi-line field (F197): the written
-//! lines, wrapped at the field width, read from the `wrap_boundaries`
-//! of GPUI (approach chosen by T56). They serve the drawing of the caret and
-//! of the selection, clicks, up and down arrows and the system input
-//! methods.
+//! Visual lines of a text: the composer (F197) and the messages of the
+//! thread (F560). The written lines, wrapped at the width of the text, read
+//! from the `wrap_boundaries` of GPUI (approach chosen by T56). They serve
+//! the drawing of the caret and of the selection, clicks, up and down arrows
+//! and the system input methods.
 //!
 //! Two defects of GPUI 0.2.2 are avoided here: `closest_index_for_x` returns
 //! the end of the line for any point of its last glyph (we compare to the
@@ -12,26 +12,26 @@
 
 use std::ops::Range;
 
-use gpui::{Pixels, Point, WrapBoundary, WrappedLine, point};
+use gpui::{Bounds, Pixels, Point, WrapBoundary, WrappedLine, point};
 
 /// Direction of a vertical arrow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Direction {
+pub(crate) enum Direction {
     Up,
     Down,
 }
 
 /// A visual line.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Row {
+pub(crate) struct Row {
     /// Bytes of the text it covers, without the line break.
-    pub(super) range: Range<usize>,
+    pub(crate) range: Range<usize>,
     /// Left edge of each drawn character (byte, x from the
     /// start of the visual line), then the end of the line.
-    pub(super) stops: Vec<(usize, Pixels)>,
+    pub(crate) stops: Vec<(usize, Pixels)>,
     /// Last visual line of its written line: the position of its end
     /// belongs to it (otherwise it is the start of the next line).
-    pub(super) last: bool,
+    pub(crate) last: bool,
 }
 
 impl Row {
@@ -45,7 +45,7 @@ impl Row {
     }
 
     /// End of the drawn line.
-    pub(super) fn end_x(&self) -> Pixels {
+    pub(crate) fn end_x(&self) -> Pixels {
         self.stops.last().map_or(Pixels::ZERO, |(_, x)| *x)
     }
 
@@ -63,11 +63,31 @@ impl Row {
             .min_by(|(_, a), (_, b)| distance(*a, x).total_cmp(&distance(*b, x)))
             .map_or(self.range.start, |(index, _)| *index)
     }
+
+    /// Edge of a character closest to x `x`, the end of a wrapped line
+    /// included.
+    fn edge_at(&self, x: Pixels) -> usize {
+        self.stops
+            .iter()
+            .min_by(|(_, a), (_, b)| distance(*a, x).total_cmp(&distance(*b, x)))
+            .map_or(self.range.start, |(index, _)| *index)
+    }
+
+    /// Start of the character at x `x`: the first or the last one beyond
+    /// the text.
+    fn character_at(&self, x: Pixels) -> usize {
+        let characters = self.stops.len().saturating_sub(1);
+        self.stops[..characters]
+            .iter()
+            .filter(|(_, left)| *left <= x)
+            .max_by(|(_, a), (_, b)| f32::from(*a).total_cmp(&f32::from(*b)))
+            .map_or(self.range.start, |(index, _)| *index)
+    }
 }
 
 /// Visual lines of a shaped text.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(super) struct Rows {
+pub(crate) struct Rows {
     rows: Vec<Row>,
     line_height: Pixels,
 }
@@ -76,7 +96,7 @@ impl Rows {
     /// Visual lines of the written lines shaped by
     /// `shape_text` (one `WrappedLine` per written line, separated by a
     /// `\n` in the text).
-    pub(super) fn from_lines(lines: &[WrappedLine], line_height: Pixels) -> Self {
+    pub(crate) fn from_lines(lines: &[WrappedLine], line_height: Pixels) -> Self {
         Self::from_shaped(lines.iter().map(Shaped::of), line_height)
     }
 
@@ -105,26 +125,30 @@ impl Rows {
         Self { rows, line_height }
     }
 
+    /// Written lines of one-byte characters of 10 points, with their wraps.
+    #[cfg(test)]
+    pub(crate) fn of_test(lines: &[(usize, Vec<usize>)], line_height: Pixels) -> Self {
+        let lines = lines.iter().cloned();
+        let lines = lines.map(|(len, breaks)| tests::shaped(len, breaks));
+        Self::from_shaped(lines, line_height)
+    }
+
     /// No line: shaping failed.
-    pub(super) fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
     /// Number of visual lines, at least one.
-    pub(super) fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.rows.len().max(1)
     }
 
-    pub(super) fn line_height(&self) -> Pixels {
+    pub(crate) fn line_height(&self) -> Pixels {
         self.line_height
     }
 
-    pub(super) fn row(&self, row: usize) -> Option<&Row> {
-        self.rows.get(row)
-    }
-
     /// Visual line of a position.
-    pub(super) fn row_of(&self, index: usize) -> usize {
+    pub(crate) fn row_of(&self, index: usize) -> usize {
         self.rows
             .iter()
             .position(|row| row.range.contains(&index) || (row.last && row.range.end == index))
@@ -132,25 +156,73 @@ impl Rows {
     }
 
     /// Top left corner of the caret placed at `index`.
-    pub(super) fn position(&self, index: usize) -> Point<Pixels> {
+    pub(crate) fn position(&self, index: usize) -> Point<Pixels> {
         let at = self.row_of(index);
         let x = self.rows.get(at).map_or(Pixels::ZERO, |row| row.x(index));
         point(x, self.line_height * at as f32)
     }
 
     /// Position closest to a point (text coordinates).
-    pub(super) fn index_at(&self, at: Point<Pixels>) -> usize {
-        let Some(last) = self.rows.len().checked_sub(1) else {
-            return 0;
-        };
-        let row = (at.y / self.line_height).floor().max(0.) as usize;
-        self.rows[row.min(last)].index_at(at.x)
+    pub(crate) fn index_at(&self, at: Point<Pixels>) -> usize {
+        self.row_at(at.y).map_or(0, |row| row.index_at(at.x))
+    }
+
+    /// Where a selection dragged to this point goes: as `index_at`, but the
+    /// last character of a wrapped line is taken from its right.
+    pub(crate) fn edge_at(&self, at: Point<Pixels>) -> usize {
+        self.row_at(at.y).map_or(0, |row| row.edge_at(at.x))
+    }
+
+    /// Start of the character under this point.
+    pub(crate) fn character_at(&self, at: Point<Pixels>) -> usize {
+        self.row_at(at.y).map_or(0, |row| row.character_at(at.x))
+    }
+
+    fn row_at(&self, y: Pixels) -> Option<&Row> {
+        let last = self.rows.len().checked_sub(1)?;
+        let row = (y / self.line_height).floor().max(0.) as usize;
+        self.rows.get(row.min(last))
+    }
+
+    /// One rectangle per visual line touched by `range`, for a text drawn at
+    /// `origin`; a line taken to its end overflows by `newline` to show its
+    /// line break.
+    pub(crate) fn quads(
+        &self,
+        range: Range<usize>,
+        origin: Point<Pixels>,
+        newline: Pixels,
+    ) -> Vec<Bounds<Pixels>> {
+        if range.is_empty() || self.is_empty() {
+            return Vec::new();
+        }
+        let (first, last) = (self.row_of(range.start), self.row_of(range.end));
+        let (start, end) = (self.position(range.start), self.position(range.end));
+        self.rows
+            .iter()
+            .enumerate()
+            .take(last + 1)
+            .skip(first)
+            .map(|(at, row)| {
+                let left = if at == first { start.x } else { Pixels::ZERO };
+                let right = if at == last {
+                    end.x
+                } else {
+                    row.end_x() + newline
+                };
+                let top = self.line_height * at as f32;
+                Bounds::from_corners(
+                    origin + point(left, top),
+                    origin + point(right, top + self.line_height),
+                )
+            })
+            .collect()
     }
 
     /// Up or down arrow from `index`, aiming at x `goal`:
     /// beyond the first or the last line, the start or the end
     /// of the text. `None` without lines.
-    pub(super) fn vertical(
+    pub(crate) fn vertical(
         &self,
         index: usize,
         goal: Pixels,
@@ -249,129 +321,4 @@ fn row(
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::px;
-
-    use super::*;
-
-    /// Written line of `len` one-byte characters, 10 points each.
-    fn shaped(len: usize, breaks: Vec<usize>) -> Shaped {
-        Shaped {
-            glyphs: (0..len)
-                .map(|index| (index, px(10. * index as f32)))
-                .collect(),
-            breaks,
-            len,
-            width: px(10. * len as f32),
-        }
-    }
-
-    /// "ab cd" wrapped before "cd", then "ef", then an empty line.
-    fn sample() -> Rows {
-        let lines = [shaped(5, vec![3]), shaped(2, vec![]), shaped(0, vec![])];
-        Rows::from_shaped(lines, px(20.))
-    }
-
-    /// GPUI wraps become visual lines: positions in the
-    /// whole text (line break counted), x from the start of
-    /// each visual line, last visual line of each
-    /// written line marked.
-    #[test]
-    fn wrap_boundaries_become_rows() {
-        let stops = |from: usize, to: usize| -> Vec<(usize, Pixels)> {
-            (from..=to)
-                .map(|index| (index, px(10. * (index - from) as f32)))
-                .collect()
-        };
-        let row = |range: Range<usize>, last| Row {
-            stops: stops(range.start, range.end),
-            range,
-            last,
-        };
-        let expected = vec![
-            row(0..3, false),
-            row(3..5, true),
-            row(6..8, true),
-            row(9..9, true),
-        ];
-        assert_eq!(sample().rows, expected);
-    }
-
-    /// Wrap given as (glyph run, glyph): rank in the sequence of
-    /// all glyphs; a wrap outside the glyphs is ignored.
-    #[test]
-    fn wrap_boundaries_are_counted_across_runs() {
-        let at = |run_ix, glyph_ix| WrapBoundary { run_ix, glyph_ix };
-        assert_eq!(
-            flat_breaks(&[3, 2], &[at(0, 2), at(1, 0), at(1, 1)]),
-            vec![2, 3, 4]
-        );
-        assert_eq!(
-            flat_breaks(&[3, 2], &[at(2, 0), at(1, 2)]),
-            Vec::<usize>::new()
-        );
-        assert_eq!(flat_breaks(&[], &[at(0, 0)]), Vec::<usize>::new());
-        assert_eq!(
-            flat_breaks(&[4], &[at(0, 3), at(0, 1), at(0, 3)]),
-            vec![1, 3]
-        );
-    }
-
-    /// A wrap position belongs to the line it starts; the
-    /// end of a written line to that line.
-    #[test]
-    fn a_wrap_position_belongs_to_the_next_row() {
-        let rows = sample();
-        assert_eq!(rows.row_of(2), 0);
-        assert_eq!(rows.row_of(3), 1);
-        assert_eq!(rows.row_of(5), 1);
-        assert_eq!(rows.row_of(6), 2);
-        assert_eq!(rows.row_of(9), 3);
-        assert_eq!(rows.position(3), point(Pixels::ZERO, px(20.)));
-        assert_eq!(rows.position(5), point(px(20.), px(20.)));
-        assert_eq!(rows.position(9), point(Pixels::ZERO, px(60.)));
-    }
-
-    /// Click: the closest character, at the middle of the glyphs, last
-    /// glyph included (defect of `closest_index_for_x`); beyond the end
-    /// of a wrapped line, we stay on it.
-    #[test]
-    fn a_click_lands_on_the_closest_character() {
-        let rows = sample();
-        assert_eq!(rows.index_at(point(px(4.), px(5.))), 0);
-        assert_eq!(rows.index_at(point(px(6.), px(5.))), 1);
-        // Last glyph of "cd": left half, right half.
-        assert_eq!(rows.index_at(point(px(14.), px(25.))), 4);
-        assert_eq!(rows.index_at(point(px(16.), px(25.))), 5);
-        // Beyond the end of "ab  ", wrapped line.
-        assert_eq!(rows.index_at(point(px(90.), px(5.))), 2);
-        // Above and below the text.
-        assert_eq!(rows.index_at(point(px(6.), px(-30.))), 1);
-        assert_eq!(rows.index_at(point(px(6.), px(500.))), 9);
-    }
-
-    /// Arrows: same target x, start and end of the text at the edge.
-    #[test]
-    fn arrows_keep_the_column() {
-        let rows = sample();
-        assert_eq!(rows.vertical(1, px(10.), Direction::Down), Some(4));
-        assert_eq!(rows.vertical(4, px(10.), Direction::Down), Some(7));
-        assert_eq!(rows.vertical(7, px(10.), Direction::Down), Some(9));
-        assert_eq!(rows.vertical(9, px(10.), Direction::Down), Some(9));
-        assert_eq!(rows.vertical(7, px(10.), Direction::Up), Some(4));
-        assert_eq!(rows.vertical(1, px(10.), Direction::Up), Some(0));
-        // Column further than the targeted line: its end.
-        assert_eq!(rows.vertical(2, px(90.), Direction::Down), Some(5));
-    }
-
-    /// Shaping failed: no line, nothing panics.
-    #[test]
-    fn no_rows_when_shaping_failed() {
-        let rows = Rows::default();
-        assert!(rows.is_empty());
-        assert_eq!(rows.count(), 1);
-        assert_eq!(rows.index_at(point(px(5.), px(5.))), 0);
-        assert_eq!(rows.vertical(0, Pixels::ZERO, Direction::Down), None);
-        assert_eq!(rows.position(3), point(Pixels::ZERO, Pixels::ZERO));
-    }
-}
+mod tests;
