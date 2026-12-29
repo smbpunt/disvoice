@@ -389,7 +389,6 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
-| **T226.4** (**avant le tag**) | Lancer `release.yml` à la main : quatre archives d'images, rien de publié. | |
 | **T213.1**, T216.1 | Premier « Regarder » : fenêtre d'accord et ses trois liens ; « Annuler » n'ouvre rien ; la page de confidentialité dit vrai. | |
 | **T226.1** | Installer la musique en suivant la documentation à la lettre : « Connecté » dans l'administration. | |
 | **T224.1**, **T224.3**, **T222.1** | Écouter un vrai morceau ; parler pendant la musique, au casque puis sur haut-parleurs ; la même chose à deux. | |

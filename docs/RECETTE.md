@@ -137,7 +137,7 @@ V1.14, première livraison (vidéos), à tester à la main (essais de [v1.14/ess
 
 V1.14, seconde livraison (musique, corrections, interface), à tester à la main (recette T227 dans [v1.14/recette.md](v1.14/recette.md#recette-de-la-musique-0140-beta2)) :
 
-- Installer le programme de musique en suivant la page, à côté du serveur puis sur une autre machine (T226.1 à T226.4, T240.2, T240.4).
+- Installer le programme de musique en suivant la page, à côté du serveur puis sur une autre machine (T226.1 à T226.3, T240.2, T240.4).
 - La musique à l'oreille : son juste, voix par-dessus, haut-parleurs avec l'annulation d'écho (T224.1 à T224.7, T222.1, T221.1).
 - Une musique et une vidéo en même temps (T244.1 à T244.5, T242.1 à T242.6).
 - Le partage sous Windows 10, chez le testeur (T230.1 à T230.3).

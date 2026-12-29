@@ -17,7 +17,6 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 
 Dans cet ordre. S'il faut choisir, s'arrêter là.
 
-- **T226.4** — Avant le tag de la `0.14.0-beta.2`, lancer `release.yml` à la main : quatre archives d'images, rien de publié.
 - **T213.1, T216.1** — Premier « Regarder » : la fenêtre d'accord et ses trois liens. « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo. Comparer à [CONFIDENTIALITE.md](../CONFIDENTIALITE.md) : chaque phrase est vraie.
 - **T226.1** — Une fois la `0.14.0-beta.2` publiée, suivre [MUSIQUE.md](../MUSIQUE.md) à la lettre à côté d'un serveur : « Connecté » et la version de `yt-dlp` dans Administration › Serveur.
 - **T224.1** — Un vrai morceau stéréo, au casque : gauche et droite justes, aucun craquement.

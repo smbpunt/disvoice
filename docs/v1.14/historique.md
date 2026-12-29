@@ -347,6 +347,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Aucune fenêtre n'a été ouverte** : le glisser et les mises en page ne sont pas vérifiés à l'écran.
   - **Limites** : l'ordre ne se change pas au clavier et s'affiche après la réponse du serveur ; Tab n'atteint « Retirer » que sur les lignes visibles. Si la carte de la musique se ferme pendant qu'on règle son volume, le nouveau volume peut ne pas être gardé (défaut plus ancien, relevé par la revue, non vérifié).
 
+### Étape 139
+
+- [x] **T227** — Recette V1.14 et version `0.14.0-beta.2` (dev senior).
+  - **Fait le 29/12/2026** : F514 à F564 et les exigences modifiées sont reliées à leur test ou à leur essai dans [recette.md](recette.md). Choix X92 à X145 résumés, limites et essais à jour, README et documentation à jour.
+  - **Trois tests ajoutés** : `nothing_is_kept_after_a_restart` (F525), `a_video_is_none_of_the_three_shares` (F118, F535), `a_conversation_does_not_have_it` (F518).
+  - **Dernier passage complet** : 6 584 tests réussis, aucun échec, 5 ignorés. Délai de la voix jouée seule : 68,2 ms en médiane.
+  - **T226.4 faite** : `release.yml` lancé à la main (run 52504309436), quatre archives d'images (serveur et musique, amd64 et arm64), rien de publié.
+  - **Sans preuve suffisante**, sans test exigé : F544 (jouer fenêtre cachée), F528 (une touche ne ramène pas la barre si le clavier est dans le lecteur), F551 (rien gardé), F560 (textes non sélectionnables), F558 (vrai Windows 10). Détail dans la recette.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

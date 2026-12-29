@@ -409,7 +409,7 @@ L'étape de `release.yml` qui choisit les images a été lancée ici, sans rien 
 | Lancement à la main | serveur et musique | non |
 | Tag `v0.14.0-beta.1` | refusé : la version ne correspond pas | non |
 
-Les images n'ont pas été reconstruites par T227. `release.yml` n'a pas encore tourné sur GitHub avec deux images : **le lancer à la main avant le tag** (T226.4). Les notes de version sont écrites par GitHub.
+`release.yml` a été lancé à la main le 29/12/2026 (T226.4, run 52504309436) : les quatre images se construisent, rien n'est publié. L'envoi sur Docker Hub n'a pas été essayé avec `disvoice-music`. Les notes de version sont écrites par GitHub.
 
 ### Choix de la 0.14.0-beta.2 à valider
 
@@ -528,7 +528,7 @@ Dans [essais.md](essais.md), les plus importants d'abord ; résumé dans [ESSAIS
 - Tout le code Windows, dont F558.
 - Le programme de musique sous Linux, et les images Docker.
 
-T227 n'a pas lu la CI. D'après [PLAN.md](../PLAN.md), le dernier commit entièrement vert est `8868393d`, plus ancien que cette branche.
+CI entièrement verte sur `415a609e`, le commit de cette recette (runs 52504307684 et 52504307659).
 
 ### Tests ajoutés par T227
 
@@ -553,4 +553,4 @@ Mutation du troisième : dans `client-core/src/app/model/playback/together.rs`, 
 | Script de vérification des tests cités (plus haut) | 693 citations, 624 couples fichier et test distincts, tous trouvés |
 | Liens et ancres de toute la documentation | tous bons, hors trois exemples de syntaxe dans les pages V1.5 |
 
-Le passage complet du workspace est lancé par l'orchestrateur.
+Passage complet du workspace, lancé par l'orchestrateur : 6 584 réussis, 0 échec, 5 ignorés.
