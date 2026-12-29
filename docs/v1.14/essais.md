@@ -250,6 +250,13 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T233.8** — T233.1 à T233.6 sous Windows, où rien n'a été essayé.
 - **T233.9** — Changer de canal avec une sélection : elle disparaît, et ne revient pas au retour.
 
+### Musique retenue (T235)
+
+- **T235.1** — Couper le programme de musique 5 s pendant un morceau : rien ne s'entend.
+- **T235.2** — Le couper 30 s : la musique s'arrête, puis reprend seule au même endroit.
+- **T235.3** — Après T242, le couper 2 minutes : elle attend « Reprendre ».
+- **T235.4** — Le couper 11 minutes, plusieurs morceaux en file : tout part d'un coup, avec un seul avis.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows

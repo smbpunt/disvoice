@@ -299,6 +299,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, cinq remarques corrigées sur six, sans seconde relecture.
   - **Limite** : dans un texte écrit de droite à gauche, la surbrillance peut être mal placée.
 
+### Étape 134, suite
+
+- [x] **T235** — Serveur : musique retenue (sensible).
+  - **Fait le 29/12/2026** : une seule machine d'états, `refused`, `lost`, `ready` (`server/src/playback/model/held.rs`) ; ce que donne le programme est commun à tous les canaux (`playback/channels/supply.rs`). Réponse immédiate à `!play` pendant l'attente, arrêt au troisième échec général de suite, chargement abandonné après 5 min 30 au lieu de 30 s. `hold` et `playback_stopped` sont envoyés.
+  - **Coupures, dix morceaux en file** : 5 s, aucun trou à 11 moments différents (l'avance de 30 s ne sert pas) ; 30 s, un seul silence puis reprise seule ; 90 s, « Reprendre » ; 11 minutes, dix gardés jusqu'à 10 minutes, puis un seul avis. **Programme toujours simulé**, jamais le vrai ni YouTube.
+  - **Exigences** : F525, F544, F549, F564 côté serveur. Chaque ligne du tableau des passages a son test (`playback/model/tests/held.rs`, `playback/channels/tests/supply.rs` et `chain.rs`, `server/tests/music_held.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
+  - **Limite** : un programme qui se tait sans fermer sa connexion n'est vu comme perdu qu'après 30 s.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
