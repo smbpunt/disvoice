@@ -20,6 +20,7 @@ mod channel_menus;
 mod chat;
 mod cue_settings;
 mod desktop;
+mod desktop_icon;
 mod desktop_system;
 mod direct;
 mod duck;

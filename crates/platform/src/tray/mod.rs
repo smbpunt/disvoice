@@ -1,27 +1,29 @@
 //! The icon near the clock (F351, F352): menu bar on macOS, notification
-//! area on Windows. Its image says my voice state, a dot the unreads; a
-//! click brings the window back, a right click opens its menu.
+//! area on Windows. Its image says my voice state, drawn by `picture` for
+//! both; a click brings the window back, a right click opens its menu.
 //!
-//! - macOS: `NSStatusItem` with a template system symbol, a target class
-//!   of our own for the left and right click, `NSMenu` popped up under the
-//!   icon. Main thread only: the engine's orders go through the main
-//!   queue.
+//! - macOS: `NSStatusItem` with an image of ours, a target class of our
+//!   own for the left and right click, `NSMenu` popped up under the icon.
+//!   Main thread only: the engine's orders go through the main queue.
 //! - Windows: `Shell_NotifyIconW` (version 4) owned by a thread of its
 //!   own, with a hidden top-level window that receives the clicks and
 //!   `TaskbarCreated` (Explorer started or restarted: the icon is added
 //!   again). Not in place at launch (Explorer not ready at session start),
 //!   it is tried again; the client learns when it arrives, or that it gave
-//!   up. The images are drawn by `picture`, the menu built at each right
-//!   click.
+//!   up. The menu is built at each right click.
 //! - Other systems, or an icon the system refused: none; the close button
 //!   then quits (F350).
 
+#[cfg(any(windows, test))]
+pub(crate) mod badge;
+#[cfg(any(windows, target_os = "macos", test))]
+mod canvas;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(windows, test))]
 mod notify;
-#[cfg(any(windows, test))]
-pub(crate) mod picture;
+#[cfg(any(windows, target_os = "macos", test))]
+mod picture;
 #[cfg(not(windows))]
 mod unavailable;
 #[cfg(windows)]

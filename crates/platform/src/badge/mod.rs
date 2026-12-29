@@ -4,8 +4,8 @@
 //! of its own). Elsewhere, none.
 //!
 //! Under Windows the button only exists while the window is shown or
-//! minimized: hidden, the dot of the icon near the clock stands in (T116).
-//! The overlay is set again each time the window comes back.
+//! minimized: hidden, nothing shows the unreads (the icon near the clock no
+//! longer does). The overlay is set again each time the window comes back.
 
 #[cfg(target_os = "macos")]
 mod macos;

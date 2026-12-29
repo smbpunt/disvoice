@@ -33,9 +33,7 @@ pub use badge::{AppBadge, Badge};
 pub use motion::{MotionPreference, MotionSetting};
 pub use notifier::{Authorization, Notifier, NotifierEvent, NotifierEvents, SystemNotification};
 pub use quiet::{QuietHours, QuietMode};
-pub use tray::{
-    TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
-};
+pub use tray::{TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayMenu, TrayVoice};
 pub use window::{
     PointerSeen, ScreenSpaces, WindowArea, WindowFacts, WindowLook, WindowPresence, WindowSeen,
     look,

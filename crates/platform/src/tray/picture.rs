@@ -1,270 +1,249 @@
-//! Pictures drawn for Windows, which has no system symbol for the icon
-//! and no text for the taskbar badge (T116): the image of each voice
-//! state with its dot (F351, F354), and the badge's number, "99+" or dot
-//! on a red disc. Pure pixels, tested on every system; `windows.rs` turns
-//! them into `HICON`s.
+//! The images of the icon near the clock (F351), the same on macOS and on
+//! Windows: a plain circle per voice state, and the logo out of voice.
+//! Drawn at the size the system asks for, with smooth edges. Pure pixels,
+//! tested on every system; `macos.rs` and `windows/icon.rs` hand them over.
+//!
+//! The four colours are nearly as light as one another, each being readable
+//! on a light and on a dark bar: the shapes tell the states apart for who
+//! does not see the colours.
 
-use disvoice_client_core::desktop::{Badge, TrayLook, TrayVoice};
+use disvoice_client_core::desktop::TrayVoice;
 
-/// Side of a picture, in pixels: the system scales it to the icon's size.
-pub(crate) const SIDE: usize = 32;
+use super::canvas::{Colour, Picture};
 
-/// A pixel, blue, green, red, alpha (the order of a 32-bit `HICON`).
-pub(crate) type Pixel = [u8; 4];
+const GREEN: Colour = [0x00, 0x97, 0x6E];
+const ORANGE: Colour = [0xD5, 0x5E, 0x00];
+const RED: Colour = [0xD1, 0x34, 0x4B];
+/// The logo where the bar's own colour is not known (Windows, the icon of
+/// the exe missing): readable on both bars, as the circles are.
+#[cfg(any(windows, test))]
+pub(crate) const GREY: Colour = [0x76, 0x76, 0x76];
 
-const CLEAR: Pixel = [0, 0, 0, 0];
-const WHITE: Pixel = [255, 255, 255, 255];
-const GREY: Pixel = [140, 140, 140, 255];
-const GREEN: Pixel = [80, 175, 35, 255];
-const BRIGHT_GREEN: Pixel = [110, 230, 60, 255];
-const ORANGE: Pixel = [0, 140, 240, 255];
-const RED: Pixel = [50, 50, 220, 255];
-
-/// `SIDE` × `SIDE` pixels, row by row from the top.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Picture {
-    pixels: Vec<Pixel>,
+/// A disc, or a ring; lengths as shares of the picture's side.
+struct Circle {
+    colour: Colour,
+    radius: f32,
+    /// Radius of the hole, 0 for a disc.
+    hole: f32,
 }
 
-impl Picture {
-    fn new() -> Self {
-        Self {
-            pixels: vec![CLEAR; SIDE * SIDE],
-        }
-    }
+/// Radius of the large disc and of both rings.
+const LARGE: f32 = 0.46;
 
-    /// The pixel at (`x`, `y`), from the top left.
-    #[cfg(test)]
-    fn at(&self, x: usize, y: usize) -> Pixel {
-        self.pixels[y * SIDE + x]
-    }
-
-    /// The pixels, row by row from the top, as bytes.
-    pub(crate) fn bytes(&self) -> Vec<u8> {
-        self.pixels.iter().flatten().copied().collect()
-    }
-
-    fn set(&mut self, x: usize, y: usize, pixel: Pixel) {
-        if x < SIDE && y < SIDE {
-            self.pixels[y * SIDE + x] = pixel;
-        }
-    }
-
-    /// Disc of `radius` around (`cx`, `cy`); a ring when `inner` is set.
-    fn disc(&mut self, (cx, cy): (f32, f32), radius: f32, inner: Option<f32>, pixel: Pixel) {
-        for y in 0..SIDE {
-            for x in 0..SIDE {
-                let distance = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
-                if distance <= radius && inner.is_none_or(|inner| distance > inner) {
-                    self.set(x, y, pixel);
-                }
-            }
-        }
-    }
-
-    /// Three white bars of a sound wave in the middle, the centre one
-    /// taller: drawn over a disc, they make "speaking" stand out of "in
-    /// voice" at 16 pixels.
-    fn wave(&mut self) {
-        let middle = SIDE / 2;
-        for (left, half) in [(middle - 8, 5), (middle - 2, 8), (middle + 4, 5)] {
-            for y in middle - half..middle + half {
-                for x in left..left + 4 {
-                    self.set(x, y, WHITE);
-                }
-            }
-        }
-    }
-
-    /// Bar from the bottom left to the top right, across the disc.
-    fn slash(&mut self, pixel: Pixel) {
-        for step in 7..SIDE - 7 {
-            for width in 0..3 {
-                self.set(step + width, SIDE - 1 - step, pixel);
-            }
-        }
-    }
-}
-
-/// The icon of the notification area: a disc per voice state (grey ring
-/// out of voice, green disc in voice, a brighter green disc with a white
-/// sound wave while I speak, orange then red crossed disc for the
-/// microphone then the sound muted), a red dot at the top right for the
-/// unreads.
-pub(crate) fn tray(look: TrayLook) -> Picture {
-    let mut picture = Picture::new();
-    let centre = (SIDE as f32 / 2.0, SIDE as f32 / 2.0);
-    let radius = SIDE as f32 / 2.0 - 2.0;
-    match look.voice {
-        TrayVoice::OutOfVoice => picture.disc(centre, radius, Some(radius - 4.0), GREY),
-        TrayVoice::InVoice => picture.disc(centre, radius, None, GREEN),
-        TrayVoice::Speaking => {
-            picture.disc(centre, radius, None, BRIGHT_GREEN);
-            picture.wave();
-        }
-        TrayVoice::MicMuted => {
-            picture.disc(centre, radius, None, ORANGE);
-            picture.slash(WHITE);
-        }
-        TrayVoice::SoundMuted => {
-            picture.disc(centre, radius, None, RED);
-            picture.slash(WHITE);
-        }
-    }
-    if look.dot {
-        let corner = (SIDE as f32 - 7.0, 7.0);
-        picture.disc(corner, 7.0, None, WHITE);
-        picture.disc(corner, 5.0, None, RED);
-    }
-    picture
-}
-
-/// Digits and "+" in 3 × 5 cells, one bit per pixel, top row first.
-fn glyph(character: char) -> Option<[u8; 5]> {
-    Some(match character {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        '+' => [0b000, 0b010, 0b111, 0b010, 0b000],
-        _ => return None,
+/// The circle of `voice`; `None` out of voice, where the logo shows.
+fn shape(voice: TrayVoice) -> Option<Circle> {
+    let (colour, radius, hole) = match voice {
+        TrayVoice::OutOfVoice => return None,
+        TrayVoice::Speaking => (GREEN, LARGE, 0.0),
+        TrayVoice::InVoice => (GREEN, LARGE, LARGE - 0.12),
+        TrayVoice::MicMuted => (ORANGE, LARGE, LARGE - 0.25),
+        TrayVoice::SoundMuted => (RED, 0.25, 0.0),
+    };
+    Some(Circle {
+        colour,
+        radius,
+        hole,
     })
 }
 
-/// Scale of the glyphs: 6 × 10 pixels each.
-const SCALE: usize = 2;
-
-/// The taskbar badge: a red disc with the number or "99+" in white, a red
-/// dot alone, or nothing.
-pub(crate) fn badge(badge: Badge) -> Option<Picture> {
-    let label = badge.label()?;
-    let mut picture = Picture::new();
-    let centre = (SIDE as f32 / 2.0, SIDE as f32 / 2.0);
-    match badge {
-        Badge::Nothing => return None,
-        Badge::Dot => picture.disc(centre, SIDE as f32 / 4.0, None, RED),
-        Badge::Count(_) => {
-            picture.disc(centre, SIDE as f32 / 2.0, None, RED);
-            write(&mut picture, &label);
+/// The circle of my voice state, `side` pixels wide: large green disc while
+/// I speak, thin green ring while I do not, thick orange ring with the
+/// microphone muted, small red disc with the sound muted. `None` out of
+/// voice: the icon is then Disvoice's own.
+pub(crate) fn circle(voice: TrayVoice, side: usize) -> Option<Picture> {
+    let circle = shape(voice)?;
+    let unit = side as f32;
+    let middle = unit / 2.0;
+    Some(Picture::shape(side, circle.colour, |x, y| {
+        let distance = (x - middle).hypot(y - middle);
+        let disc = covered(distance - circle.radius * unit);
+        if circle.hole > 0.0 {
+            disc.min(1.0 - covered(distance - circle.hole * unit))
+        } else {
+            disc
         }
-    }
-    Some(picture)
+    }))
 }
 
-/// `text` centred, in white.
-fn write(picture: &mut Picture, text: &str) {
-    let glyphs: Vec<[u8; 5]> = text.chars().filter_map(glyph).collect();
-    let advance = 4 * SCALE;
-    let width = (glyphs.len() * advance).saturating_sub(SCALE);
-    let left = SIDE.saturating_sub(width) / 2;
-    let top = (SIDE - 5 * SCALE) / 2;
-    for (index, rows) in glyphs.iter().enumerate() {
-        for (row, bits) in rows.iter().enumerate() {
-            for column in 0..3 {
-                if bits & (0b100 >> column) == 0 {
-                    continue;
-                }
-                for dy in 0..SCALE {
-                    for dx in 0..SCALE {
-                        let x = left + index * advance + column * SCALE + dx;
-                        picture.set(x, top + row * SCALE + dy, WHITE);
-                    }
-                }
-            }
-        }
-    }
+/// The three bars of the logo, in the 30-unit square of
+/// `crates/client/assets/logo`: middle of the bar, top and bottom of the
+/// axis its rounded ends turn around, `BAR` from the edges.
+const BARS: [(f32, f32, f32); 3] = [(5.0, 13.0, 17.0), (12.0, 8.0, 22.0), (19.0, 11.0, 19.0)];
+/// Half the width of a bar.
+const BAR: f32 = 2.0;
+/// The dot of the logo: its centre and its radius.
+const DOT: (f32, f32, f32) = (25.5, 15.0, 2.5);
+/// The part of that square the picture shows: the middle of the logo, and
+/// its width (25) with a thin margin.
+const MIDDLE: (f32, f32) = (15.5, 15.0);
+const SPAN: f32 = 26.5;
+
+/// The logo of Disvoice in one colour, `side` pixels wide.
+pub(crate) fn logo(side: usize, colour: Colour) -> Picture {
+    let scale = side as f32 / SPAN;
+    let middle = side as f32 / 2.0;
+    Picture::shape(side, colour, |x, y| {
+        let (x, y) = (
+            (x - middle) / scale + MIDDLE.0,
+            (y - middle) / scale + MIDDLE.1,
+        );
+        let bars = BARS.map(|(axis, top, bottom)| (x - axis).hypot(y - y.clamp(top, bottom)) - BAR);
+        let dot = (x - DOT.0).hypot(y - DOT.1) - DOT.2;
+        covered(bars.into_iter().fold(dot, f32::min) * scale)
+    })
+}
+
+/// How much of a pixel a shape covers, its edge `outside` pixels before the
+/// pixel's centre (negative inside the shape).
+fn covered(outside: f32) -> f32 {
+    (0.5 - outside).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const MIDDLE: usize = SIDE / 2;
+    /// A light and a dark bar (taskbar of Windows 11; the menu bar of macOS
+    /// is close to them).
+    const BARS_BEHIND: [Colour; 2] = [[0xF3, 0xF3, 0xF3], [0x20, 0x20, 0x20]];
+    /// The sizes asked for: 100, 125, 150 and 200 % on Windows (16 to 32),
+    /// both densities of macOS (16 and 32).
+    const SIDES: [usize; 4] = [16, 20, 24, 32];
+    const CIRCLES: [TrayVoice; 4] = [
+        TrayVoice::Speaking,
+        TrayVoice::InVoice,
+        TrayVoice::MicMuted,
+        TrayVoice::SoundMuted,
+    ];
 
-    fn look(voice: TrayVoice, dot: bool) -> TrayLook {
-        TrayLook { voice, dot }
-    }
-
-    fn white_pixels(picture: &Picture) -> usize {
-        picture
-            .pixels
+    fn drawn(side: usize) -> Vec<(String, Picture)> {
+        let mut pictures: Vec<_> = CIRCLES
             .iter()
-            .filter(|&&pixel| pixel == WHITE)
-            .count()
+            .map(|&voice| (format!("{voice:?}"), circle(voice, side).expect("circle")))
+            .collect();
+        pictures.push(("logo".to_owned(), logo(side, GREY)));
+        pictures
     }
 
-    /// F351: each voice state has its own picture; the dot only adds to
-    /// it.
+    /// Relative luminance (WCAG 2).
+    fn luminance(colour: Colour) -> f32 {
+        let [red, green, blue] = colour.map(|channel| {
+            let channel = f32::from(channel) / 255.0;
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    fn contrast(one: Colour, other: Colour) -> f32 {
+        let (one, other) = (luminance(one) + 0.05, luminance(other) + 0.05);
+        one.max(other) / one.min(other)
+    }
+
+    /// The grey, from 0 to 1, of each pixel of `picture` over `bar`.
+    fn greys(picture: &Picture, bar: Colour) -> Vec<f32> {
+        picture
+            .pixels()
+            .iter()
+            .map(|&[red, green, blue, alpha]| {
+                let share = f32::from(alpha) / 255.0;
+                let over = |ink: u8, bar: u8| {
+                    (f32::from(ink) * share + f32::from(bar) * (1.0 - share)).round() as u8
+                };
+                let mixed = [over(red, bar[0]), over(green, bar[1]), over(blue, bar[2])];
+                luminance(mixed).powf(1.0 / 2.2)
+            })
+            .collect()
+    }
+
+    /// F351: a circle in voice, the logo out of voice.
     #[test]
-    fn each_voice_state_is_drawn_apart() {
-        let voices = [
-            TrayVoice::OutOfVoice,
-            TrayVoice::InVoice,
-            TrayVoice::MicMuted,
-            TrayVoice::SoundMuted,
-            TrayVoice::Speaking,
-        ];
-        let pictures = voices.map(|voice| tray(look(voice, false)));
-        for (index, picture) in pictures.iter().enumerate() {
-            assert!(!pictures[index + 1..].contains(picture), "{index}");
+    fn only_out_of_voice_has_no_circle() {
+        assert_eq!(circle(TrayVoice::OutOfVoice, 16), None);
+        for side in SIDES {
+            for (name, picture) in drawn(side) {
+                assert_eq!(picture.side(), side, "{name}");
+                assert_eq!(picture.bgra().len(), side * side * 4, "{name}");
+            }
         }
-        assert_eq!(pictures[0].at(MIDDLE, MIDDLE), CLEAR, "a ring out of voice");
-        assert_eq!(pictures[0].at(MIDDLE, 3), GREY);
-        assert_eq!(pictures[1].at(MIDDLE, MIDDLE), GREEN);
-        assert_eq!(pictures[2].at(4, MIDDLE), ORANGE);
-        assert_eq!(pictures[3].at(4, MIDDLE), RED);
-        assert!(white_pixels(&pictures[2]) > 0, "crossed out");
-        assert_eq!(pictures[4].at(4, MIDDLE), BRIGHT_GREEN);
-        assert_eq!(pictures[4].at(MIDDLE, MIDDLE), WHITE, "the wave");
-        assert_eq!(white_pixels(&pictures[1]), 0, "no wave in voice");
-        assert_eq!(pictures[0].bytes().len(), SIDE * SIDE * 4);
     }
 
-    /// F354: the dot sits at the top right, on every state.
+    /// F351: seen without its colours, no image passes for another: a tenth
+    /// of the pixels at least are clearly lighter or darker.
     #[test]
-    fn the_dot_is_drawn_at_the_top_right() {
-        for voice in [
-            TrayVoice::OutOfVoice,
-            TrayVoice::Speaking,
-            TrayVoice::SoundMuted,
-        ] {
-            let dotted = tray(look(voice, true));
-            assert_eq!(dotted.at(SIDE - 7, 7), RED);
-            // Its white rim stands out of the disc.
-            assert_eq!(dotted.at(SIDE - 7, 1), WHITE);
-            assert_eq!(tray(look(voice, false)).at(SIDE - 7, 1), CLEAR);
-            assert_eq!(
-                dotted.at(4, SIDE - 4),
-                tray(look(voice, false)).at(4, SIDE - 4)
-            );
+    fn the_images_differ_in_shades_of_grey() {
+        for side in SIDES {
+            let pictures = drawn(side);
+            for bar in BARS_BEHIND {
+                for (index, (name, one)) in pictures.iter().enumerate() {
+                    for (other_name, other) in &pictures[index + 1..] {
+                        let differing = greys(one, bar)
+                            .iter()
+                            .zip(greys(other, bar))
+                            .filter(|(one, other)| (*one - other).abs() > 0.2)
+                            .count();
+                        assert!(
+                            differing * 10 >= side * side,
+                            "{name} and {other_name} at {side}: {differing} pixels"
+                        );
+                    }
+                }
+            }
         }
     }
 
-    /// F354: a number, "99+" (wider), a dot alone, nothing.
+    /// F351: 3 to 1 at least on a light and on a dark bar, on pixels fully
+    /// covered at every size: smoothing alone would make a thin ring pale.
     #[test]
-    fn the_badge_writes_its_label() {
-        assert_eq!(badge(Badge::Nothing), None);
-        let dot = badge(Badge::Dot).expect("dot");
-        assert_eq!(dot.at(MIDDLE, MIDDLE), RED);
-        assert_eq!(white_pixels(&dot), 0);
-        let three = badge(Badge::Count(3)).expect("three");
-        let many = badge(Badge::Count(250)).expect("99+");
-        assert!(white_pixels(&three) > 0);
-        assert!(white_pixels(&many) > white_pixels(&three));
-        assert_eq!(many, badge(Badge::Count(100)).expect("99+"));
-        assert_ne!(three, badge(Badge::Count(4)).expect("four"));
+    fn every_image_stands_out_of_both_bars() {
+        for side in SIDES {
+            for (name, picture) in drawn(side) {
+                let full: Vec<Colour> = picture
+                    .pixels()
+                    .iter()
+                    .filter(|pixel| pixel[3] == 255)
+                    .map(|&[red, green, blue, _]| [red, green, blue])
+                    .collect();
+                assert!(full.len() >= side, "{name} at {side}: {}", full.len());
+                for colour in full {
+                    for bar in BARS_BEHIND {
+                        let ratio = contrast(colour, bar);
+                        assert!(ratio >= 3.0, "{name} on {bar:02X?}: {ratio}");
+                    }
+                }
+            }
+        }
     }
 
+    /// F351, X146: large disc, thin ring, thick ring, small disc.
     #[test]
-    fn every_label_character_has_a_glyph() {
-        for character in "0123456789+".chars() {
-            assert!(glyph(character).is_some(), "{character}");
+    fn each_circle_has_its_shape() {
+        let side = 32;
+        let row = |voice| {
+            let picture = circle(voice, side).expect("circle");
+            [2, 6, 9, 16].map(|x| picture.at(x, side / 2)[3] == 255)
+        };
+        assert_eq!(row(TrayVoice::Speaking), [true, true, true, true]);
+        assert_eq!(row(TrayVoice::InVoice), [true, false, false, false]);
+        assert_eq!(row(TrayVoice::MicMuted), [true, true, false, false]);
+        assert_eq!(row(TrayVoice::SoundMuted), [false, false, true, true]);
+    }
+
+    /// F351: three bars and a dot, apart from one another even at the
+    /// smallest size.
+    #[test]
+    fn the_logo_keeps_its_bars_and_its_dot_apart() {
+        for side in SIDES {
+            let picture = logo(side, GREY);
+            let middle: Vec<bool> = (0..side)
+                .map(|x| picture.at(x, side / 2)[3] > 127)
+                .collect();
+            let strokes = middle.windows(2).filter(|pair| !pair[0] && pair[1]).count()
+                + usize::from(middle[0]);
+            assert_eq!(strokes, 4, "at {side}: {middle:?}");
         }
     }
 }

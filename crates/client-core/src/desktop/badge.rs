@@ -40,15 +40,6 @@ impl Badge {
             Self::Count(count) => Some(count.to_string()),
         }
     }
-
-    /// Whether the icon near the clock carries its dot: in the first two
-    /// cases of F354, a count or a dot.
-    pub fn dot(self) -> bool {
-        match self {
-            Self::Nothing => false,
-            Self::Dot | Self::Count(_) => true,
-        }
-    }
 }
 
 /// The Dock or taskbar badge of this system. No call waits on the system.
@@ -73,14 +64,5 @@ mod tests {
         assert_eq!(Badge::of(0, 4).label().as_deref(), Some("•"));
         assert_eq!(Badge::of(0, 0), Badge::Nothing);
         assert_eq!(Badge::of(0, 0).label(), None);
-    }
-
-    /// F354: the icon near the clock carries a dot in the first two cases.
-    #[test]
-    fn the_icon_dot_follows_the_badge() {
-        assert!(Badge::Count(1).dot());
-        assert!(Badge::Count(500).dot());
-        assert!(Badge::Dot.dot());
-        assert!(!Badge::Nothing.dot());
     }
 }

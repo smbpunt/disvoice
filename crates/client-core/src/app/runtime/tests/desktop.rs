@@ -1,34 +1,28 @@
 //! Desktop integration end to end (F350 to F356), against a real server,
-//! the system given by its test implementations: the icon and the badge
-//! follow the screen, "Quit" from the icon's menu leaves the voice and
-//! disconnects (seen by another client), the launch at session start is
-//! read and changed outside the engine. The window in the background, a
-//! message stays unread on the server (F324).
+//! the system given by its test implementations: the launch at session
+//! start is read and changed outside the engine. The window in the
+//! background, a message stays unread on the server (F324). The icon and
+//! the badge: `desktop_icon`.
 
 use std::sync::Arc;
 
 use tempfile::TempDir;
 
-use disvoice_protocol::Status;
-
-use super::presence::status_of;
-use super::voice::connected;
 use super::{Client, DesktopBackend, WAIT, channel, server};
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::desktop::tray_intent;
 use crate::app::intent::{DesktopIntent, Field, Intent, SettingsTab};
 use crate::app::view::{AppView, ModalView, SettingsView};
 use crate::desktop::fake::{
     FakeAutostart, FakeAwake, FakeBadge, FakeMotion, FakeNotifier, FakeQuiet, FakeTray,
 };
-use crate::desktop::{Badge, LaunchOrigin, MotionPreference, TrayAction, TrayVoice};
+use crate::desktop::{LaunchOrigin, MotionPreference};
 use crate::files::transfer::HttpTransport;
 use crate::presence::FakeIdle;
 
 /// The fakes, kept by the test to read what the engine showed.
 pub(super) struct System {
-    tray: FakeTray,
-    badge: FakeBadge,
+    pub(super) tray: FakeTray,
+    pub(super) badge: FakeBadge,
     autostart: FakeAutostart,
     pub(super) notifier: FakeNotifier,
     quiet: FakeQuiet,
@@ -127,87 +121,6 @@ fn autostart_box(view: &AppView) -> Option<(bool, bool)> {
     }
 }
 
-/// F351, F352, F356: in voice, the icon shows it; "Quit" from its menu
-/// leaves the voice and disconnects, which the other client sees; the
-/// interface is told to end.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn quit_from_the_menu_leaves_the_voice_and_disconnects() {
-    let data = tempfile::tempdir().expect("temporary folder");
-    let server = server(data.path()).await;
-    let (mut alice, system) = launch().await;
-    let mut bob = Client::launch().await;
-    alice.add_server(&server, "alice").await;
-    bob.add_server(&server, "bob").await;
-    assert_eq!(
-        system.tray.look().map(|look| look.voice),
-        Some(TrayVoice::OutOfVoice)
-    );
-    let view = alice
-        .wait("salon", |view| channel(view, "salon").is_some())
-        .await;
-    alice.send(Intent::JoinVoice(
-        channel(&view, "salon").expect("salon").id,
-    ));
-    alice.wait("alice in voice", connected).await;
-    let tray = system.tray.clone();
-    wait_system(&mut alice, "icon in voice", move || {
-        tray.look().map(|look| look.voice) == Some(TrayVoice::InVoice)
-    })
-    .await;
-    let in_salon = |view: &AppView| {
-        channel(view, "salon")
-            .is_some_and(|salon| salon.participants.iter().any(|p| p.name == "alice"))
-    };
-    bob.wait("alice in the salon", in_salon).await;
-    let menu = system.tray.menu().expect("menu set");
-    assert!(menu.entries().any(|entry| entry.action == TrayAction::Quit));
-    alice.send(tray_intent(TrayAction::Quit).expect("quit sends an intent"));
-    alice.wait("told to end", |view| view.desktop.quit).await;
-    bob.wait("alice gone from the salon", |view| !in_salon(view))
-        .await;
-    bob.wait("alice offline", |view| status_of(view, "alice").is_none())
-        .await;
-    alice.shutdown().await;
-    bob.shutdown().await;
-}
-
-/// F354: a message from Bob in a room Alice does not display puts the dot
-/// on the badge and the icon; displayed, it goes.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_badge_follows_a_real_unread() {
-    let data = tempfile::tempdir().expect("temporary folder");
-    let server = server(data.path()).await;
-    let (mut alice, system) = launch().await;
-    let mut bob = Client::launch().await;
-    alice.add_server(&server, "alice").await;
-    bob.add_server(&server, "bob").await;
-    let badge = system.badge.clone();
-    wait_system(&mut alice, "nothing unread", move || {
-        badge.badge() == Some(Badge::Nothing)
-    })
-    .await;
-    let view = bob
-        .wait("accueil", |view| channel(view, "accueil").is_some())
-        .await;
-    let accueil = channel(&view, "accueil").expect("accueil").id;
-    alice.send(Intent::OpenHome);
-    post(&mut bob, accueil, "quelqu'un ?");
-    let (badge, tray) = (system.badge.clone(), system.tray.clone());
-    wait_system(&mut alice, "dot on the badge and the icon", move || {
-        badge.badge() == Some(Badge::Dot) && tray.look().is_some_and(|look| look.dot)
-    })
-    .await;
-    alice.send(Intent::SelectServer(alice.views.borrow().servers[0].id));
-    alice.send(Intent::SelectChannel(accueil));
-    let (badge, tray) = (system.badge.clone(), system.tray.clone());
-    wait_system(&mut alice, "read, no dot", move || {
-        badge.badge() == Some(Badge::Nothing) && tray.look().is_some_and(|look| !look.dot)
-    })
-    .await;
-    alice.shutdown().await;
-    bob.shutdown().await;
-}
-
 /// F324: the window in the background, a message in the room Alice
 /// displays stays unread on the server: launched again (still in the
 /// background), the client shows it unread; back in the foreground, it is
@@ -278,37 +191,6 @@ pub(super) fn post(bob: &mut Client, room: disvoice_protocol::ChannelId, body: &
     bob.send(Intent::SelectChannel(room));
     bob.send(Intent::Edit(Field::Composer, body.into()));
     bob.send(Intent::SendDraft);
-}
-
-/// F354, F352: the badge follows the unreads of the connected servers; a
-/// status chosen from the menu is checked there.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_badge_and_the_menu_follow_the_engine() {
-    let data = tempfile::tempdir().expect("temporary folder");
-    let server = server(data.path()).await;
-    let (mut alice, system) = launch().await;
-    alice.add_server(&server, "alice").await;
-    let badge = system.badge.clone();
-    wait_system(&mut alice, "no unread", move || {
-        badge.badge() == Some(Badge::Nothing)
-    })
-    .await;
-    alice.send(tray_intent(TrayAction::Status(Status::DoNotDisturb)).expect("status"));
-    let tray = system.tray.clone();
-    wait_system(&mut alice, "status checked", move || {
-        tray.menu().is_some_and(|menu| {
-            menu.entries().any(|entry| {
-                entry.checked && entry.action == TrayAction::Status(Status::DoNotDisturb)
-            })
-        })
-    })
-    .await;
-    // Shown only when it changes.
-    let shown = system.tray.shown();
-    alice.send(Intent::OpenSettings);
-    alice.wait("settings", |view| view.modal.is_some()).await;
-    assert_eq!(system.tray.shown(), shown);
-    alice.shutdown().await;
 }
 
 /// F355, A4: the box shows the system's registration, read when the tab

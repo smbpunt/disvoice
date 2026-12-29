@@ -1,6 +1,6 @@
 //! The icon of the notification area (T116): `Shell_NotifyIconW`
 //! version 4, owned by a thread of its own with a hidden top-level window
-//! (`window`). Not a message-only window (`HWND_MESSAGE`): those miss the
+//! (`window`), which keeps what the icon shows (`state`). Not a message-only window (`HWND_MESSAGE`): those miss the
 //! `TaskbarCreated` broadcast sent when Explorer starts or restarts, after
 //! which the icon is added again. The engine's orders arrive by a channel,
 //! the window woken by a posted message.
@@ -10,7 +10,9 @@
 //! [`CLOSE_WAIT`], so that no icon is left behind in the notification area
 //! when the process ends.
 
+mod icon;
 mod menu;
+mod state;
 mod window;
 
 use std::ffi::c_void;
@@ -20,19 +22,19 @@ use std::time::Duration;
 
 use disvoice_client_core::desktop::{
     Authorization, Notifier, NotifierEvent, NotifierEvents, SystemNotification, TrayEvents,
-    TrayIcon, TrayLook, TrayMenu,
+    TrayIcon, TrayMenu, TrayVoice,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, HICON, PostMessageW, WM_CLOSE};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
 
-use super::picture::{Picture, SIDE};
+pub(crate) use icon::OwnedIcon;
 
 /// Longest wait for the icon's thread when it closes.
 const CLOSE_WAIT: Duration = Duration::from_millis(500);
 
 /// An order of the engine.
 enum Order {
-    Show(TrayLook),
+    Show(TrayVoice),
     Menu(TrayMenu),
     Balloon(Balloon),
 }
@@ -44,17 +46,6 @@ pub(crate) struct Balloon {
     text: String,
     key: String,
     events: Arc<NotifierEvents>,
-}
-
-/// An `HICON` drawn from `picture`; `None` if the system refuses.
-pub(crate) fn icon(picture: &Picture) -> Option<HICON> {
-    let colours = picture.bytes();
-    // Opaque mask: the alpha of the colours gives the transparency.
-    let mask = [0u8; SIDE * SIDE / 8];
-    let side = SIDE as i32;
-    // SAFETY: `colours` holds `SIDE` × `SIDE` 32-bit pixels, top row first,
-    // and `mask` one bit per pixel, as `CreateIcon` reads them.
-    unsafe { CreateIcon(None, side, side, 1, 32, mask.as_ptr(), colours.as_ptr()) }.ok()
 }
 
 /// What the engine's handle, the interface's link and the icon's thread
@@ -172,8 +163,8 @@ impl TrayIcon for WindowsTray {
         self.started
     }
 
-    fn show(&mut self, look: TrayLook) {
-        self.shared.send(Order::Show(look));
+    fn show(&mut self, voice: TrayVoice) {
+        self.shared.send(Order::Show(voice));
     }
 
     fn set_menu(&mut self, menu: &TrayMenu) {

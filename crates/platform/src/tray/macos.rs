@@ -1,6 +1,5 @@
-//! The icon in the menu bar (T116): `NSStatusItem`, its image a template
-//! system symbol drawn in the bar's colour, a dot as the button's title,
-//! a target of our own for the clicks. A menu set on the item would take
+//! The icon in the menu bar (T116): `NSStatusItem`, its image drawn by
+//! `picture`, a target of our own for the clicks. A menu set on the item would take
 //! the left click, which must bring the window back: the menu is popped
 //! up under the icon on a right click instead
 //! (`popUpMenuPositioningItem:atLocation:inView:`; `popUpStatusItemMenu:`
@@ -11,65 +10,84 @@
 //! the icon that is only touched there, and the last handle is dropped
 //! there too.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use dispatch2::{DispatchQueue, MainThreadBound};
 use disvoice_client_core::desktop::{
-    TrayAction, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
+    TrayAction, TrayEvent, TrayEvents, TrayIcon, TrayMenu, TrayVoice,
 };
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{
-    NSApplication, NSCellImagePosition, NSColor, NSControlStateValueOff, NSControlStateValueOn,
-    NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSImageSymbolConfiguration, NSMenu,
-    NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView,
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
-use objc2_foundation::{NSPoint, NSString};
+use objc2_app_kit::{
+    NSApplication, NSBitmapFormat, NSBitmapImageRep, NSCellImagePosition, NSControlStateValueOff,
+    NSControlStateValueOn, NSDeviceRGBColorSpace, NSEventMask, NSEventModifierFlags, NSEventType,
+    NSImage, NSMenu, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView,
+};
+use objc2_foundation::{NSPoint, NSSize, NSString};
 
-/// Image of a voice state: a system symbol (macOS 11 and later), drawn
-/// as a template in the bar's colour, or lit in green while I speak.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Symbol {
-    name: &'static str,
-    lit: bool,
-}
+use super::canvas::Picture;
+use super::picture;
 
-/// The image of each voice state (F351): "speaking" is the "in voice"
-/// disc lit in green, which stands out at the bar's size.
-fn symbol(voice: TrayVoice) -> Symbol {
-    let (name, lit) = match voice {
-        TrayVoice::OutOfVoice => ("waveform", false),
-        TrayVoice::InVoice => ("waveform.circle.fill", false),
-        TrayVoice::Speaking => ("waveform.circle.fill", true),
-        TrayVoice::MicMuted => ("mic.slash.fill", false),
-        TrayVoice::SoundMuted => ("speaker.slash.fill", false),
-    };
-    Symbol { name, lit }
-}
+/// Side of the image in the menu bar, in points.
+const SIDE: usize = 16;
+/// Densities the image is drawn for: the system takes the one of the screen
+/// the bar is on.
+const DENSITIES: [usize; 2] = [1, 2];
 
-/// The image of `symbol`, `None` if the system lacks it.
-fn image(symbol: Symbol) -> Option<Retained<NSImage>> {
-    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        &NSString::from_str(symbol.name),
-        Some(&NSString::from_str("Disvoice")),
-    )?;
-    if !symbol.lit {
-        image.setTemplate(true);
-        return Some(image);
+/// The image of a voice state (F351): its circle in voice, the logo out of
+/// voice, which takes the colour of the menu bar (a template image).
+/// `None` if the system refuses.
+fn image(voice: TrayVoice) -> Option<Retained<NSImage>> {
+    let points = NSSize::new(SIDE as f64, SIDE as f64);
+    let image = NSImage::initWithSize(NSImage::alloc(), points);
+    for density in DENSITIES {
+        let side = SIDE * density;
+        let picture =
+            picture::circle(voice, side).unwrap_or_else(|| picture::logo(side, [0, 0, 0]));
+        let pixels = bitmap(&picture)?;
+        pixels.setSize(points);
+        image.addRepresentation(&pixels);
     }
-    let green = NSImageSymbolConfiguration::configurationWithHierarchicalColor(
-        &NSColor::systemGreenColor(),
-    );
-    let lit = image.imageWithSymbolConfiguration(&green).unwrap_or(image);
-    lit.setTemplate(false);
-    Some(lit)
+    image.setTemplate(voice == TrayVoice::OutOfVoice);
+    image.setAccessibilityDescription(Some(&NSString::from_str("Disvoice")));
+    Some(image)
 }
 
-/// Title next to the image: the dot of the unreads (F354), or nothing.
-fn title(dot: bool) -> &'static str {
-    if dot { "•" } else { "" }
+/// The pixels of `picture` as AppKit draws them.
+fn bitmap(picture: &Picture) -> Option<Retained<NSBitmapImageRep>> {
+    let side = picture.side() as isize;
+    // SAFETY: a null `planes` makes AppKit allocate the pixels itself; the
+    // name of the colour space is a constant of AppKit.
+    let bitmap = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bitmapFormat_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            side,
+            side,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            NSBitmapFormat::AlphaNonpremultiplied,
+            side * 4,
+            32,
+        )
+    }?;
+    let bytes = picture.rgba();
+    let data = bitmap.bitmapData();
+    if data.is_null() {
+        return None;
+    }
+    // SAFETY: `data` is the memory AppKit allocated above, `side` rows of
+    // `side` × 4 bytes as asked, that is `bytes.len()`; nothing else reads
+    // or writes it before this function returns, and `bytes` is ours.
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), data, bytes.len()) };
+    Some(bitmap)
 }
 
 /// What the target of the clicks keeps: where the clicks go, the menu to
@@ -147,22 +165,27 @@ impl Target {
 struct Shown {
     item: Retained<NSStatusItem>,
     target: Retained<Target>,
+    /// The voice state whose image is in the bar.
+    voice: Cell<Option<TrayVoice>>,
 }
 
 impl Shown {
-    fn show(&self, look: TrayLook, mtm: MainThreadMarker) {
+    /// Shows the image of `voice`; already in the bar, AppKit is not
+    /// called.
+    fn show(&self, voice: TrayVoice, mtm: MainThreadMarker) {
+        if self.voice.get() == Some(voice) {
+            return;
+        }
         let Some(button) = self.item.button(mtm) else {
             return;
         };
-        let image = image(symbol(look.voice));
+        let image = image(voice);
         button.setImage(image.as_deref());
         button.setImagePosition(NSCellImagePosition::ImageLeft);
-        // Without a symbol (never seen), the name stands in for the image.
-        let text = match image {
-            Some(_) => title(look.dot),
-            None => "Disvoice",
-        };
+        // Without an image (never seen), the name stands in for it.
+        let text = if image.is_some() { "" } else { "Disvoice" };
         button.setTitle(&NSString::from_str(text));
+        self.voice.set(Some(voice));
     }
 
     fn set_menu(&self, menu: &TrayMenu, mtm: MainThreadMarker) {
@@ -228,14 +251,12 @@ impl MacTray {
             button.setAction(Some(sel!(clicked:)));
         }
         button.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp);
-        let shown = Shown { item, target };
-        shown.show(
-            TrayLook {
-                voice: TrayVoice::OutOfVoice,
-                dot: false,
-            },
-            mtm,
-        );
+        let shown = Shown {
+            item,
+            target,
+            voice: Cell::new(None),
+        };
+        shown.show(TrayVoice::OutOfVoice, mtm);
         Some(Self {
             shown: Some(Arc::new(MainThreadBound::new(shown, mtm))),
         })
@@ -259,8 +280,8 @@ impl TrayIcon for MacTray {
         true
     }
 
-    fn show(&mut self, look: TrayLook) {
-        self.on_main(move |shown, mtm| shown.show(look, mtm));
+    fn show(&mut self, voice: TrayVoice) {
+        self.on_main(move |shown, mtm| shown.show(voice, mtm));
     }
 
     fn set_menu(&mut self, menu: &TrayMenu) {
@@ -283,24 +304,39 @@ impl Drop for MacTray {
 mod tests {
     use super::*;
 
-    /// F351: one image per voice state, the dot as the title; only
-    /// "speaking" is lit.
+    /// F351, X147: every image is drawn for both densities at the same size
+    /// in points; only the logo, out of voice, takes the bar's colour.
     #[test]
-    fn each_voice_state_has_its_symbol() {
-        let symbols = [
+    fn each_voice_state_has_its_image() {
+        for voice in [
             TrayVoice::OutOfVoice,
             TrayVoice::InVoice,
             TrayVoice::Speaking,
             TrayVoice::MicMuted,
             TrayVoice::SoundMuted,
-        ]
-        .map(symbol);
-        for (index, image) in symbols.iter().enumerate() {
-            assert!(!symbols[index + 1..].contains(image), "{image:?}");
+        ] {
+            let image = image(voice).expect("image");
+            assert_eq!(image.isTemplate(), voice == TrayVoice::OutOfVoice);
+            assert_eq!(image.size(), NSSize::new(16.0, 16.0));
+            let drawn: Vec<_> = image
+                .representations()
+                .to_vec()
+                .iter()
+                .map(|pixels| (pixels.pixelsWide(), pixels.size().width))
+                .collect();
+            assert_eq!(drawn, [(16, 16.0), (32, 16.0)], "{voice:?}");
         }
-        let lit: Vec<bool> = symbols.iter().map(|symbol| symbol.lit).collect();
-        assert_eq!(lit, [false, false, true, false, false]);
-        assert_eq!(title(true), "•");
-        assert_eq!(title(false), "");
+    }
+
+    /// The pixels reach AppKit as drawn.
+    #[test]
+    fn the_bitmap_holds_the_picture() {
+        let picture = picture::circle(TrayVoice::MicMuted, 16).expect("circle");
+        let bitmap = bitmap(&picture).expect("bitmap");
+        assert_eq!(bitmap.bytesPerRow(), 16 * 4);
+        let bytes = picture.rgba();
+        // SAFETY: the bitmap, alive here, holds 16 rows of 16 × 4 bytes.
+        let held = unsafe { std::slice::from_raw_parts(bitmap.bitmapData(), bytes.len()) };
+        assert_eq!(held, bytes);
     }
 }

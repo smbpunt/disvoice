@@ -14,8 +14,7 @@ use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::{AppModel, server_muted};
 use crate::desktop::{
-    AutostartError, Badge, LaunchOrigin, MotionPreference, TrayAction, TrayLook, TrayMenu,
-    TrayVoice,
+    AutostartError, Badge, LaunchOrigin, MotionPreference, TrayAction, TrayMenu, TrayVoice,
 };
 
 /// Where quitting stands (F356).
@@ -69,7 +68,7 @@ impl Default for DesktopState {
 /// What the icon and the badge must show now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DesktopShown {
-    pub(crate) look: TrayLook,
+    pub(crate) voice: TrayVoice,
     pub(crate) menu: TrayMenu,
     pub(crate) badge: Badge,
 }
@@ -194,8 +193,8 @@ impl AppModel {
     }
 
     /// What the icon and the badge must show: my voice state, the menu in
-    /// the displayed language, and the unreads of every connected server
-    /// (F351, F352, F354).
+    /// the displayed language, and on the badge alone, the unreads of every
+    /// connected server (F351, F352, F354).
     pub(crate) fn desktop_shown(&self, states: &dyn ServerStates) -> DesktopShown {
         let mute = self.prefs.audio.mute;
         let admin = server_muted(states);
@@ -218,14 +217,10 @@ impl AppModel {
                 )))
             })
             .collect();
-        let badge = rules::badge(home::summary(&reaches).total);
         DesktopShown {
-            look: TrayLook {
-                voice: TrayVoice::of(my_speech(states), voice.mic_muted || admin, voice.deafened),
-                dot: badge.dot(),
-            },
+            voice: TrayVoice::of(my_speech(states), voice.mic_muted || admin, voice.deafened),
             menu: rules::tray_menu(self.lang(), voice, self.status_now(states)),
-            badge,
+            badge: rules::badge(home::summary(&reaches).total),
         }
     }
 }

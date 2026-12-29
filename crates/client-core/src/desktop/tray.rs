@@ -1,5 +1,5 @@
 //! Icon near the clock (F351, F352): menu bar on macOS, notification
-//! area on Windows. Its image says my voice state, its menu repeats the
+//! area on Windows. Its image says my voice state and nothing else (F354), its menu repeats the
 //! client's buttons, and a click on it brings the window back.
 
 use disvoice_protocol::{SpeakingState, Status};
@@ -7,48 +7,41 @@ use disvoice_protocol::{SpeakingState, Status};
 /// Image of the icon, from my voice state (F351).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TrayVoice {
-    /// Not in a voice channel, microphone and sound open.
+    /// Not in a voice channel, whatever the microphone and the sound: the
+    /// icon of Disvoice.
     OutOfVoice,
     /// In a voice channel, microphone and sound open, silent.
     InVoice,
     /// In a voice channel, my voice detected and sent, as my own speaking
     /// indicator in the channel shows it.
     Speaking,
-    /// Microphone muted, by me or by an admin.
+    /// In a voice channel, microphone muted, by me or by an admin.
     MicMuted,
-    /// Sound muted (the microphone with it).
+    /// In a voice channel, sound muted (the microphone with it).
     SoundMuted,
 }
 
 impl TrayVoice {
-    /// The image of my voice state: a muted sound wins over a muted
-    /// microphone, which wins over speaking, then over being in voice; a
-    /// microphone muted by an admin shows as muted (F351). `voice` is
-    /// `None` out of voice, my speech state in voice. The mute state is
-    /// kept out of voice (F21): it shows there too.
+    /// The image of my voice state. `voice` is `None` out of voice, my
+    /// speech state in voice. Out of voice comes first: the mute state is
+    /// kept there (F21) but does not show (F351). In voice, a muted sound
+    /// wins over a muted microphone, by me or by an admin, which wins over
+    /// speaking.
     pub fn of(voice: Option<SpeakingState>, mic_muted: bool, deafened: bool) -> Self {
+        let Some(speech) = voice else {
+            return Self::OutOfVoice;
+        };
         if deafened {
             Self::SoundMuted
         } else if mic_muted {
             Self::MicMuted
         } else {
-            match voice {
-                Some(SpeakingState::Speaking) => Self::Speaking,
-                Some(SpeakingState::Silent) => Self::InVoice,
-                None => Self::OutOfVoice,
+            match speech {
+                SpeakingState::Speaking => Self::Speaking,
+                SpeakingState::Silent => Self::InVoice,
             }
         }
     }
-}
-
-/// What the icon shows: the image of my voice state, and a dot when
-/// something is unread (F354), where the system allows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TrayLook {
-    /// Image of my voice state.
-    pub voice: TrayVoice,
-    /// Unread messages or mentions somewhere.
-    pub dot: bool,
 }
 
 /// What a click on the icon or an entry of its menu asks for (F352).
@@ -120,8 +113,8 @@ pub trait TrayIcon: Send {
     /// starts hidden (F355).
     fn available(&self) -> bool;
 
-    /// Shows this image; called when it changes.
-    fn show(&mut self, look: TrayLook);
+    /// Shows the image of this state; called when it changes.
+    fn show(&mut self, voice: TrayVoice);
 
     /// Replaces the menu; called when it changes.
     fn set_menu(&mut self, menu: &TrayMenu);
@@ -132,7 +125,8 @@ mod tests {
     use super::*;
 
     /// F351: the sound muted wins, then the microphone muted (by me or by an
-    /// admin, both give `mic_muted`), then speaking, then being in voice.
+    /// admin, both give `mic_muted`), then speaking, then being in voice;
+    /// out of voice, none of them counts.
     #[test]
     fn the_image_follows_the_voice_state() {
         const OUT: Option<SpeakingState> = None;
@@ -144,11 +138,12 @@ mod tests {
             ((SPEAKING, false, false), TrayVoice::Speaking),
             ((SILENT, true, false), TrayVoice::MicMuted),
             ((SPEAKING, true, false), TrayVoice::MicMuted),
-            ((OUT, true, false), TrayVoice::MicMuted),
+            ((OUT, true, false), TrayVoice::OutOfVoice),
             ((SILENT, true, true), TrayVoice::SoundMuted),
             ((SPEAKING, true, true), TrayVoice::SoundMuted),
             ((SPEAKING, false, true), TrayVoice::SoundMuted),
-            ((OUT, true, true), TrayVoice::SoundMuted),
+            ((OUT, false, true), TrayVoice::OutOfVoice),
+            ((OUT, true, true), TrayVoice::OutOfVoice),
             ((SILENT, false, true), TrayVoice::SoundMuted),
         ];
         for ((voice, mic, deafened), image) in cases {

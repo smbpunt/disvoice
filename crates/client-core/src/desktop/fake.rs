@@ -8,7 +8,7 @@ use tokio::sync::watch;
 
 use super::{
     AppBadge, Autostart, AutostartError, Badge, MotionPreference, MotionSetting, Notifier,
-    QuietHours, QuietMode, ScreenAwake, SystemNotification, TrayIcon, TrayLook, TrayMenu,
+    QuietHours, QuietMode, ScreenAwake, SystemNotification, TrayIcon, TrayMenu, TrayVoice,
 };
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -21,7 +21,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Clone)]
 pub(crate) struct FakeTray {
     available: bool,
-    looks: Arc<Mutex<Vec<TrayLook>>>,
+    voices: Arc<Mutex<Vec<TrayVoice>>>,
     menu: Arc<Mutex<Option<TrayMenu>>>,
 }
 
@@ -30,19 +30,19 @@ impl FakeTray {
     pub(crate) fn new(available: bool) -> Self {
         Self {
             available,
-            looks: Arc::default(),
+            voices: Arc::default(),
             menu: Arc::default(),
         }
     }
 
     /// Last image shown.
-    pub(crate) fn look(&self) -> Option<TrayLook> {
-        lock(&self.looks).last().copied()
+    pub(crate) fn voice(&self) -> Option<TrayVoice> {
+        lock(&self.voices).last().copied()
     }
 
     /// Number of images shown so far.
     pub(crate) fn shown(&self) -> usize {
-        lock(&self.looks).len()
+        lock(&self.voices).len()
     }
 
     /// Last menu set.
@@ -56,8 +56,8 @@ impl TrayIcon for FakeTray {
         self.available
     }
 
-    fn show(&mut self, look: TrayLook) {
-        lock(&self.looks).push(look);
+    fn show(&mut self, voice: TrayVoice) {
+        lock(&self.voices).push(voice);
     }
 
     fn set_menu(&mut self, menu: &TrayMenu) {

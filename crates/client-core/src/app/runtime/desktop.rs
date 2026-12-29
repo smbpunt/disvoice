@@ -103,8 +103,8 @@ impl DesktopDriver {
             return;
         };
         let shown = self.shown.as_ref();
-        if shown.is_none_or(|shown| shown.look != wanted.look) {
-            backend.tray.show(wanted.look);
+        if shown.is_none_or(|shown| shown.voice != wanted.voice) {
+            backend.tray.show(wanted.voice);
         }
         if shown.is_none_or(|shown| shown.menu != wanted.menu) {
             backend.tray.set_menu(&wanted.menu);

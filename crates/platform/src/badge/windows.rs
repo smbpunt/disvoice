@@ -15,11 +15,10 @@ use windows::Win32::System::Com::{
     CoUninitialize,
 };
 use windows::Win32::UI::Shell::{ITaskbarList3, TaskbarList};
-use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON};
 use windows::core::PCWSTR;
 
-use crate::tray::picture;
-use crate::tray::windows::icon;
+use crate::tray::badge::badge;
+use crate::tray::windows::OwnedIcon;
 
 /// Delay after which the overlay is set again, the button being created.
 const AGAIN: Duration = Duration::from_millis(500);
@@ -67,7 +66,7 @@ struct Overlay {
     list: ITaskbarList3,
     window: Option<isize>,
     badge: Badge,
-    icon: Option<HICON>,
+    icon: Option<OwnedIcon>,
 }
 
 impl Overlay {
@@ -75,7 +74,7 @@ impl Overlay {
         let Some(window) = self.window else {
             return;
         };
-        let icon = picture::badge(self.badge).and_then(|picture| icon(&picture));
+        let icon = badge(self.badge).and_then(|picture| OwnedIcon::draw(&picture));
         let description: Vec<u16> = self
             .badge
             .label()
@@ -89,14 +88,12 @@ impl Overlay {
         let _ = unsafe {
             self.list.SetOverlayIcon(
                 HWND(window as *mut c_void),
-                icon.unwrap_or_default(),
+                icon.as_ref().map(OwnedIcon::handle).unwrap_or_default(),
                 PCWSTR(description.as_ptr()),
             )
         };
-        if let Some(old) = std::mem::replace(&mut self.icon, icon) {
-            // SAFETY: our icon, replaced by the taskbar's copy.
-            let _ = unsafe { DestroyIcon(old) };
-        }
+        // The former one is freed, the taskbar having its own copy.
+        self.icon = icon;
     }
 }
 
@@ -155,9 +152,5 @@ fn follow(mut overlay: Overlay, orders: &mpsc::Receiver<Order>) {
             }
             Err(RecvTimeoutError::Disconnected) => break,
         }
-    }
-    if let Some(icon) = overlay.icon.take() {
-        // SAFETY: our last icon.
-        let _ = unsafe { DestroyIcon(icon) };
     }
 }

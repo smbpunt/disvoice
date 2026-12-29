@@ -1,24 +1,20 @@
 //! The window and the desktop integration (F324, F350 to F356): reading
-//! only in the foreground, quitting, the icon and the badge, the settings
-//! of the "Appearance" tab that touch the system.
+//! only in the foreground, quitting, the settings of the "Appearance" tab
+//! that touch the system. The icon and the badge: `desktop_icon`.
 
-use disvoice_protocol::{
-    MentionSet, MentionedUsers, Role, SelfVoice, ServerMessage, ServerMute, SpeakingState, Status,
-    VoiceJoinReason,
-};
+use disvoice_protocol::{Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason};
 
-use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, message_id, user};
+use super::{ANNONCES, BOB, Harness, ME, SALON, channel, message, message_id, user};
 use crate::app::command::{Command, DesktopCommand};
 use crate::app::desktop::CloseAction;
 use crate::app::intent::{DesktopIntent, Intent, SettingsTab};
 use crate::app::interface_prefs::CloseToTray;
 use crate::app::model::autostart::AutostartOutcome;
 use crate::app::view::{DesktopSettingsView, ModalView, SettingsView};
-use crate::audio::CueKind;
-use crate::desktop::{AutostartError, Badge, LaunchOrigin, TrayAction, TrayVoice};
+use crate::desktop::{AutostartError, LaunchOrigin};
 use crate::servers::{ServerEventKind, ServerId, VoiceStatus};
 
-const SERVER: ServerId = ServerId(1);
+pub(super) const SERVER: ServerId = ServerId(1);
 
 /// Alice connected, on "annonces", on a system with the icon and the
 /// launch at session start.
@@ -56,7 +52,7 @@ fn marks_read(commands: &[Command]) -> Vec<u64> {
 }
 
 /// Alice in the voice room, as the server confirms it.
-fn join_voice(harness: &mut Harness, server_mute: ServerMute) {
+pub(super) fn join_voice(harness: &mut Harness, server_mute: ServerMute) {
     harness.intent(Intent::JoinVoice(channel(SALON)));
     harness.message(
         SERVER,
@@ -256,139 +252,4 @@ fn a_minimized_session_launch_hides_the_window() {
     system_says(&mut harness, Ok(true));
     harness.intent(Intent::Desktop(DesktopIntent::ToggleStartMinimized));
     assert!(!harness.view().desktop.show_at_launch);
-}
-
-/// F351, F354: the icon follows my voice state and the badge, the dot
-/// with it.
-#[test]
-fn the_icon_and_the_badge_follow_the_model() {
-    let mut harness = connected();
-    // The welcome leaves two unreads in "discussion".
-    let shown = harness.model.desktop_shown(&harness.states);
-    assert_eq!(shown.look.voice, TrayVoice::OutOfVoice);
-    assert_eq!(shown.badge, Badge::Dot);
-    assert!(shown.look.dot);
-    let mut mention = message(40, DISCUSSION, BOB);
-    mention.mentions = MentionSet::Users {
-        users: MentionedUsers::new(vec![user(ME)]).unwrap(),
-    };
-    harness.message(SERVER, ServerMessage::MessageCreated { message: mention });
-    join_voice(&mut harness, ServerMute::Unmuted);
-    let shown = harness.model.desktop_shown(&harness.states);
-    assert_eq!(shown.badge, Badge::Count(1));
-    assert_eq!(shown.look.voice, TrayVoice::InVoice);
-    harness.intent(Intent::ToggleMic);
-    let voice = |harness: &Harness| harness.model.desktop_shown(&harness.states).look.voice;
-    assert_eq!(voice(&harness), TrayVoice::MicMuted);
-    harness.intent(Intent::ToggleDeafen);
-    assert_eq!(voice(&harness), TrayVoice::SoundMuted);
-    harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
-    let shown = harness.model.desktop_shown(&harness.states);
-    assert_eq!(shown.badge, Badge::Nothing);
-    assert!(!shown.look.dot);
-}
-
-/// F351: in voice, the icon lights up while my own speaking indicator in
-/// the channel does, and only mine; a muted microphone wins over it.
-#[test]
-fn the_icon_lights_up_while_i_speak() {
-    let mut harness = connected();
-    join_voice(&mut harness, ServerMute::Unmuted);
-    let voice = |harness: &Harness| harness.model.desktop_shown(&harness.states).look.voice;
-    let speaks = |harness: &mut Harness, who, state| {
-        harness.message(
-            SERVER,
-            ServerMessage::SpeakingChanged {
-                user_id: user(who),
-                channel_id: channel(SALON),
-                state,
-            },
-        );
-    };
-    speaks(&mut harness, BOB, SpeakingState::Speaking);
-    assert_eq!(voice(&harness), TrayVoice::InVoice, "someone else speaks");
-    speaks(&mut harness, ME, SpeakingState::Speaking);
-    assert_eq!(voice(&harness), TrayVoice::Speaking);
-    harness.intent(Intent::ToggleMic);
-    assert_eq!(voice(&harness), TrayVoice::MicMuted);
-    harness.intent(Intent::ToggleMic);
-    assert_eq!(voice(&harness), TrayVoice::Speaking);
-    speaks(&mut harness, ME, SpeakingState::Silent);
-    assert_eq!(voice(&harness), TrayVoice::InVoice);
-}
-
-/// F352: an entry of the menu does what its button does, even behind a
-/// panel of the window that would refuse the button's action.
-#[test]
-fn the_menu_acts_behind_an_open_panel() {
-    let mut harness = connected();
-    harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
-    let tray = |action| Intent::Desktop(DesktopIntent::Tray(action));
-    // The sounds of the buttons too (F137).
-    let muted = harness.intent(tray(TrayAction::ToggleMic));
-    assert_eq!(harness.model.self_voice(), SelfVoice::Muted);
-    assert_eq!(cues(&muted), [CueKind::MicMuted]);
-    let deafened = harness.intent(tray(TrayAction::ToggleDeafen));
-    assert_eq!(harness.model.self_voice(), SelfVoice::Deafened);
-    assert_eq!(cues(&deafened), [CueKind::Deafened]);
-    for status in [Status::Invisible, Status::DoNotDisturb] {
-        // A status has no sound of its own.
-        assert!(cues(&harness.intent(tray(TrayAction::Status(status)))).is_empty());
-        assert_eq!(checked(&harness), [TrayAction::Status(status)]);
-    }
-    // In "Do not disturb", the buttons' sounds are silent, as from the
-    // window.
-    assert!(cues(&harness.intent(tray(TrayAction::ToggleDeafen))).is_empty());
-    assert!(harness.intent(tray(TrayAction::Quit)).is_empty());
-    assert!(harness.model.quitting());
-}
-
-fn cues(commands: &[Command]) -> Vec<CueKind> {
-    commands
-        .iter()
-        .filter_map(|command| match command {
-            Command::Cue(kind) => Some(*kind),
-            _ => None,
-        })
-        .collect()
-}
-
-fn checked(harness: &Harness) -> Vec<TrayAction> {
-    harness
-        .model
-        .desktop_shown(&harness.states)
-        .menu
-        .entries()
-        .filter(|entry| entry.checked)
-        .map(|entry| entry.action)
-        .collect()
-}
-
-/// F352: muted by an admin, the icon shows a muted microphone and its
-/// menu entry cannot be chosen; my status is checked.
-#[test]
-fn the_menu_greys_the_microphone_muted_by_an_admin() {
-    let mut harness = connected();
-    join_voice(&mut harness, ServerMute::Muted);
-    harness.intent(Intent::Profile(
-        crate::app::intent::ProfileIntent::ChooseStatus(Status::Away),
-    ));
-    let shown = harness.model.desktop_shown(&harness.states);
-    assert_eq!(shown.look.voice, TrayVoice::MicMuted);
-    let mic = shown
-        .menu
-        .entries()
-        .find(|entry| entry.action == TrayAction::ToggleMic)
-        .expect("microphone entry");
-    assert!(!mic.enabled);
-    // My own microphone is open: the entry keeps its word, greyed.
-    assert_eq!(mic.label, "Couper le micro");
-    let checked: Vec<_> = shown
-        .menu
-        .entries()
-        .filter(|entry| entry.checked)
-        .map(|entry| entry.action)
-        .collect();
-    assert_eq!(checked, [TrayAction::Status(Status::Away)]);
 }
