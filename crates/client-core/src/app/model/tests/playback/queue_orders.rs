@@ -11,6 +11,7 @@ use super::*;
 use crate::app::intent::{PlaybackOrder, QueueOrder};
 use crate::app::playback::DropSide;
 use crate::app::view::{QueueView, SideView, queue_drop_side};
+use crate::desktop::MotionPreference;
 
 const MUSIC: PlaybackMedia = PlaybackMedia::Music;
 const VIDEO: PlaybackMedia = PlaybackMedia::Video;
@@ -109,6 +110,17 @@ fn the_buttons_depend_on_the_role() {
     assert!(!queue(&rig).movable);
     let rig = opened(Role::Member, &[(8, BOB)]);
     assert_eq!(labels(&rig), [""; 0], "none is mine");
+}
+
+/// F567: the open queue follows the setting of the system, both ways.
+#[test]
+fn the_queue_says_which_animations_the_system_asks_for() {
+    let mut rig = opened(Role::Member, &[(8, BOB)]);
+    assert_eq!(queue(&rig).motion, MotionPreference::Full);
+    for motion in [MotionPreference::Reduced, MotionPreference::Full] {
+        rig.harness.model.desktop.motion = motion;
+        assert_eq!(queue(&rig).motion, motion);
+    }
 }
 
 /// F562: « Suivant » is over the queue with what plays; when the call view

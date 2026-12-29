@@ -16,6 +16,7 @@ use crate::tooltip::Tooltip;
 mod avatar;
 mod one_line;
 mod ring;
+mod sliding_line;
 mod tile;
 
 #[cfg(feature = "measure")]
@@ -23,6 +24,7 @@ pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
 pub(crate) use one_line::one_line;
 pub(crate) use ring::{speaking_frame, speaking_halo, speaking_ring};
+pub(crate) use sliding_line::{PointedRow, Pointer, SlidingLine};
 pub(crate) use tile::{server_tile, tile_size};
 
 /// Appearance of a button.

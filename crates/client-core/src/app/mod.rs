@@ -48,6 +48,7 @@ mod text_field;
 mod themes;
 mod thread;
 mod time;
+mod title_scroll;
 mod video_plan;
 mod video_prefs;
 mod view;
@@ -213,6 +214,8 @@ pub use themes::library::{ImportedId, ThemeFault};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
+/// A long title that slides under the pointer (F567).
+pub use title_scroll::{TitleFrame, TitlePlace, TitleScene, TitleScroll};
 /// Size at which a video is drawn (F468).
 pub use video_plan::DrawnSize;
 /// Why the player of the videos is off the screen, and its room (F532, F533).

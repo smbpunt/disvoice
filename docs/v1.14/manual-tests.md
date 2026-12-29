@@ -38,6 +38,21 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 - **T247.2** — Un morceau fort et un enregistré doucement, sous Windows et macOS, avec deux casques.
 - **T247.3** — À 100 %, plus de grésillement. Sinon, noter la ligne `speaker output opened at … Hz` du journal du client, écrite à l'entrée en vocal.
 
+### Icône près de l'horloge
+
+- **T249.1** — Windows, les cinq images (hors vocal, je parle, je ne parle pas, micro coupé, son coupé) à 100, 125, 150 et 200 %, barres claire et sombre : nettes et distinctes. À 125 %, regarder surtout l'icône hors vocal : `disvoice.ico` n'a pas d'image de 20 pixels. Floue : ajouter 20 et 40 pixels dans `scripts/make-icons.sh`.
+- **T249.2** — La même chose sous macOS : hors vocal, le logo prend la couleur de la barre des menus.
+- **T249.3** — Couper micro et son hors vocal : l'icône ne change pas. Entrer en vocal : petit disque rouge en moins d'une seconde.
+- **T249.4** — Windows, relancer l'Explorateur : l'icône revient, avec la bonne image.
+- **T249.5** — Recevoir un message non lu : seule la pastille du Dock ou de la barre des tâches change.
+
+### Lignes des files
+
+- **T248.1** — Titres court et très long, panneau étroit, français et anglais, les deux files : croix visible, elle retire. Au clavier : cadre visible, Entrée retire.
+- **T248.2** — Titre long au survol, molette sous la souris immobile, titre arabe, émojis : le titre défile jusqu'au bout, sans déborder.
+- **T248.3** — Glisser une ligne au titre long : rien ne défile, le dépôt marche. Avec « moins d'animations » : une bulle, pas de défilement.
+- **T248.4** — Dessin pendant un défilement, avec une vidéo regardée : client fluide, 16 ms au plus au p95. Sinon, repli : dessiner le titre dans une couche à part.
+
 ### Journal des refus de YouTube
 
 - **T246.1** — Redémarrer le programme de musique pendant une attente : le journal dit `before the restart` et le temps restant, sans ligne `YouTube refuses`.

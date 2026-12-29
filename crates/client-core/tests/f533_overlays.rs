@@ -128,10 +128,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
 /// Tooltips given otherwise than by `Tooltip::text` on the same line, and how
 /// many: they still are that one. `Tooltip::on` is that one too, on the side of
 /// the pointer where the player is not.
-const OTHER_TOOLTIPS: [(&str, usize); 3] = [
+const OTHER_TOOLTIPS: [(&str, usize); 4] = [
     ("views/controls.rs", 1),
     ("views/notice.rs", 1),
     ("views/playback.rs", 2),
+    ("views/queue/row.rs", 1),
 ];
 
 /// Lines of code of `source` that hold one of `patterns`.

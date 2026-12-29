@@ -685,3 +685,8 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X156** (T246) — Plusieurs phrases de refus dans une même sortie de `yt-dlp` : le journal donne celle de la dernière erreur, sinon celle du dernier avertissement.
 - **X157** (T246) — Attente finie avant un redémarrage, puis refus sans aucune réponse entre-temps : le conseil est donné. À 30 minutes pile après une attente, il ne l'est pas.
 - **X158** (T247) — La fréquence de la sortie est écrite à chaque ouverture du haut-parleur, donc aussi pour un son d'interface joué hors vocal.
+- **X159** (T248) — Le titre de la vidéo en cours, en haut de sa file, garde sa bulle et ne défile pas : F567 vise les lignes qui attendent.
+- **X160** (T248) — Le titre défile aussi quand la souris est sur la croix ou le numéro de la ligne. « … » revient pendant la seconde d'attente, à chaque tour. Un titre arabe part de la droite.
+- **X161** (T248) — La bulle d'une ligne ne donne que le titre, sans « · Musique ».
+- **X162** (T249) — Sous Windows, fenêtre cachée près de l'horloge : le bouton de la barre des tâches n'existe plus, donc plus rien de permanent ne signale les non-lus (suite de D42).
+- **X163** (T249) — Sous Windows, si l'icône de l'exe manque, le logo dessiné est gris (`#767676`), lisible sur les deux barres.

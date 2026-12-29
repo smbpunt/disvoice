@@ -370,6 +370,21 @@ Partie V1.14 de [HISTORY.md](../HISTORY.md).
   - **Limites** : rien écouté à l'oreille ; le test du limiteur utilise un son pur ; la ligne du journal n'a pas de test. Elle s'écrit aussi pour chaque son d'interface joué hors vocal.
 - **Vérification de l'étape** : 6 599 tests réussis, 0 échec, 5 ignorés, `clippy` verts. `software_delay_of_the_voice_chain_stays_under_80_ms`, joué seul, a échoué une fois (112 ms). Comparé 35 fois de chaque côté sur le Mac de Bastien en cours d'utilisation : 6 échecs sans T247, 7 avec, médianes habituelles de 66 à 68 ms. Le test était déjà instable ; les écarts sont des sauts de 20 ms, cause non prouvée.
 
+### Étape 141
+
+- [x] **T248** — Client : lignes des files (normale).
+  - **Fait le 29/12/2026** : la ligne prend toute la largeur ; la croix est toujours visible au bord droit, « Retirer » au survol, atteinte par Tab. Plus de pictogramme devant les titres. Un titre trop long défile sous la souris ; avec « moins d'animations », une bulle le donne. La règle est pure (`client-core/src/app/title_scroll.rs`), le dessin dans `views/widgets/sliding_line.rs`.
+  - **Exigence** : F567 (`client-core/src/app/title_scroll.rs`, `client/src/views/queue/tests.rs`, `client/src/views/tests/playback.rs`). Les tests de `queue/tests.rs` dessinent les vraies lignes avec gpui.
+  - **Dépendance de test** : `test-support` de gpui dans `crates/client`, 91 paquets de plus dans `Cargo.lock`, aucun dans le programme livré.
+  - **Revue** : `code-review medium`, cinq remarques corrigées.
+  - **Limites** : aucune fenêtre ouverte, coût du dessin non mesuré (T248.4). Chaque pas du défilement redessine la fenêtre, 30 fois par seconde au plus. Sous macOS, rien ne défile si la fenêtre n'est pas active. Le cadre de la croix au clavier n'est vérifié que sur le code.
+- [x] **T249** — Client : icône près de l'horloge (normale, [PR 32](https://github.com/smbpunt/disvoice/pull/32) pour la CI Windows).
+  - **Fait le 29/12/2026** : hors vocal, l'icône de Disvoice ; en vocal, quatre cercles, sans notification dessus. L'image est dessinée à la taille demandée par le système, et refaite quand l'échelle de Windows change. La pastille du Dock et de la barre des tâches est la même, à l'octet près. Dessin séparé en `canvas.rs`, `picture.rs` et `badge.rs` ; chaque icône Windows se libère seule (`OwnedIcon`).
+  - **Exigences** : F351 et F354 (`client-core/src/app/model/tests/desktop_icon.rs`, `app/runtime/tests/desktop_icon.rs`, `platform/src/tray/picture.rs`, `tray/badge.rs`, `tray/windows/state.rs`, `tray/macos.rs`).
+  - **Revue** : `code-review medium`, une remarque corrigée, deux écartées ; `unsafe` relu par l'orchestrateur. CI Windows, Linux et macOS vertes sur la PR.
+  - **Limites** : rien regardé à l'écran. Si l'Explorateur refuse une mise à jour, l'image reste fausse jusqu'au prochain changement d'état (déjà le cas avant). Les tests Windows n'ont pas l'icône de l'exe : son affichage se vérifie avec T249.1.
+- **Vérification de l'étape** : 6 627 tests réussis, 0 échec, 5 ignorés, `clippy` verts, délai de la voix joué seul : 66,8 ms en médiane.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

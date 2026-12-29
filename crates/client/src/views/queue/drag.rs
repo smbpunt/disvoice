@@ -20,7 +20,7 @@ use gpui::{
 
 use crate::intents::Intents;
 use crate::theme::{self, Theme};
-use crate::views::widgets::{card_surface, one_line};
+use crate::views::widgets::{Pointer, card_surface, one_line};
 
 /// Longest time counted between two frames of a list that scrolls: a late frame
 /// does not make it leap.
@@ -123,6 +123,8 @@ struct Scroll {
     pointer: Cell<Pixels>,
     /// The row held beyond an end, in the column: which one, and which end.
     beyond: Cell<Option<(PlaybackEntryId, End)>>,
+    /// The pointer over the rows, for their titles (F567).
+    pointer_on_rows: Pointer,
     /// Last frame of the list scrolling by itself.
     scrolled_at: Cell<Option<Instant>>,
 }
@@ -136,6 +138,11 @@ impl QueueScroll {
                 .set_offset(point(Pixels::ZERO, Pixels::ZERO));
         }
         &self.0.list
+    }
+
+    /// The pointer, as the titles of the rows follow it.
+    pub(super) fn pointer(&self) -> &Pointer {
+        &self.0.pointer_on_rows
     }
 
     /// The pointer moved with a row, anywhere in the window.

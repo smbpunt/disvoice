@@ -4,6 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "test-support")]
+use disvoice_protocol::ChannelId;
 use disvoice_protocol::{PlaybackEntry, PlaybackEntryId, PlaybackMedia, Role};
 
 use super::super::intent::{Intent, PlaybackOrder, QueueOrder};
@@ -14,7 +16,10 @@ use super::super::states::ServerStates;
 use super::banner::{PlaybackBannerView, PlayingView, banner, item};
 use super::music_card::{self, MusicCardView};
 use super::playback::clock;
+use crate::desktop::MotionPreference;
 use crate::i18n::{CommonLabel, Lang, PlaybackLabel, PlaybackText};
+#[cfg(feature = "test-support")]
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// Button of a queue.
@@ -57,6 +62,9 @@ pub struct QueueView {
     pub movable: bool,
     /// Said in place of the items: nothing waits, or the queue is awaited.
     pub note: Option<String>,
+    /// Animations that the system asks for: a long title slides, or has a
+    /// tooltip (F567).
+    pub motion: MotionPreference,
 }
 
 /// The music, or the videos, of a voice channel.
@@ -64,6 +72,13 @@ pub struct QueueView {
 pub struct QueueId(QueueOf);
 
 impl QueueId {
+    /// The music of a channel of no server, for the interface's own tests,
+    /// which cannot name a server.
+    #[cfg(feature = "test-support")]
+    pub fn for_interface_tests(channel: ChannelId) -> Self {
+        Self(((ServerId(0), channel), PlaybackMedia::Music))
+    }
+
     /// What a row dropped on another sends.
     pub fn dropped(self, entry: PlaybackEntryId, onto: PlaybackEntryId) -> Intent {
         self.order(QueueOrder::Move { entry, onto })
@@ -196,6 +211,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
             (true, false) => None,
         },
         items: items.collect(),
+        motion: model.desktop.motion,
     })
 }
 

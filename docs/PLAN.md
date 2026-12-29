@@ -13,8 +13,8 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 29/12/2026
 
 - **Publiée** : `0.14.0-beta.2`, tag sur `16d861f8`. Dernier passage complet sur `415a609e` : 6 584 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan et état de la version](v1.14/plan.md).
-- **En cours** : `0.14.0-beta.3`, étape 140 faite (T246, T247).
-- **Prochaine étape** : 141.
+- **En cours** : `0.14.0-beta.3`, étapes 140 et 141 faites (T246 à T249).
+- **Prochaine étape** : 142.
 
 ## `0.14.0-beta.3` — refus de YouTube et retours d'essais
 
@@ -39,15 +39,12 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 **Niveaux** ([définitions](WORKFLOW.md#boucle-de-travail)) : T247 sensible ; T246, T248 et T249 normales, l'orchestrateur relit en plus l'`unsafe` de T249 ; T250 simple ; T251, dev senior. T249 passe par une PR brouillon, pour la CI Windows.
 
-**Fichiers proches de 400 lignes**, à découper avant d'y ajouter : `icons.rs`, `platform/tray/windows/window.rs`, les deux `tests/desktop.rs` de `client-core`. Les autres : [relevé](v1.14/plan.md#ordre-des-tâches).
-
 ### Tâches
 
 Causes, choix et valeurs : [decisions.md](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026). Protocole, serveur et base ne changent pas. Les essais Tnnn.k sont à la main et ne bloquent rien.
 
 - [x] **T246**, **T247** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-140)).
-- [ ] **T248** — Client : lignes des files (F567). Normale. Dans l'ordre : largeur de la ligne ; croix à la place de « Retirer » ; pictogrammes retirés des lignes et du titre de la vidéo en cours (`heading` de `playback.rs`), pas de la carte du bot ; bulle selon X155 ; titre qui défile. Les trois premiers points sont livrés même si le dernier demande son repli. Glisser une ligne marche comme avant. *Tests* : règle pure du défilement (débordement, pauses, sortie de la souris, glisser, moins d'animations changé en cours, élément retiré) ; position du bouton avec le vrai moteur de mise en page, titre court et titre le plus long. Si gpui ne peut pas être dessiné dans un test, un test sur le code de la ligne, et le dire. *Mesure*, machine libre, sinon essai T248.4 : dessin pendant le défilement, 16 ms au plus au p95. *Fichiers* : `views/queue.rs`, `views/queue/`, `views/playback.rs`, `views/widgets/`, un module dans `client-core/app` ; `icons.rs` est à 397 lignes. *Essais* : T248.1, titres court et très long, panneau étroit, français et anglais, les deux files : croix visible, elle retire ; T248.2, titre long au survol, molette sous la souris immobile, titre arabe, émojis ; T248.3, glisser une ligne au titre long, puis avec « moins d'animations » : bulle, pas de défilement ; T248.4, client fluide pendant un défilement, avec une vidéo regardée.
-- [ ] **T249** — Client : icône près de l'horloge (F351, F354). Normale, PR brouillon pour la CI Windows. `TrayVoice::of` teste d'abord « hors vocal » ; quatre cercles ; hors vocal, icône de l'exe sous Windows, logo dessiné en pixels et d'une couleur sous macOS (géométrie de `client/assets/logo`), qui sert aussi de repli sous Windows ; image refaite à la bonne taille quand l'échelle de Windows change ; `TrayLook::dot`, l'onde, la barre et les symboles de macOS retirés. La pastille du Dock et de la barre des tâches ne change pas. Dessin de l'icône et de la pastille dans deux fichiers. Chaque icône Windows remplacée est libérée. *Tests* : ceux de F351 et F354 ; aucun appel au système si l'état ne change pas. *Fichiers* : `client-core/desktop/tray.rs`, `badge.rs`, `model/desktop.rs`, `platform/tray/`, `platform/Cargo.toml`, tests `desktop.rs` (394 lignes chacun). *Essais* : T249.1, Windows, les cinq images à 100, 125, 150 et 200 %, barres claire et sombre ; T249.2, la même chose sous macOS ; T249.3, couper micro et son hors vocal, puis entrer : l'icône change en moins d'une seconde ; T249.4, relancer l'Explorateur : l'icône revient ; T249.5, un message non lu : pastille seulement.
+- [x] **T248**, **T249** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-141)).
 - [ ] **T250** — Guide d'installation (F566). Simple, documentation. Section « Quand YouTube refuse » de [MUSIC.md](MUSIC.md) complétée, et trois phrases devenues fausses corrigées : « Ne le faites que dans ce cas », « installez le programme sur une autre connexion », et « Rien » dans le tableau du journal ; même correction dans le commentaire de `docker-compose.yml`. Le tableau du journal gagne `YouTube refused this machine before the restart` (#29). Contenu :
   - lignes exactes dans trois cas : à côté du serveur, avec le dépôt, sur une autre machine (adresse inchangée) ; adresse selon le port publié ; pas de `networks:` ni de `ports:` avec `network_mode: host` ;
   - Portainer : Stacks › la pile › Editor › « Update the stack » ; une pile venue de Git se change dans Git ;

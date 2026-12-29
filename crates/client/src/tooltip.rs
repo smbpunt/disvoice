@@ -1,9 +1,12 @@
 //! Simple text tooltip.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Pixels, Render,
-    SharedString, Styled as _, Window, div,
+    AnyView, App, AppContext as _, Context, Empty, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Render, SharedString, Styled as _, Window, div,
 };
 
 use crate::theme;
@@ -39,7 +42,23 @@ impl Tooltip {
         Self::on(TipSide::Below, text)
     }
 
-    /// The same, on this side of the pointer.
+    /// The whole of a line, if it is `cut` once drawn; nothing otherwise. GPUI
+    /// wants a tooltip before the width of the line is known.
+    pub(crate) fn if_cut(
+        cut: Rc<Cell<bool>>,
+        whole: impl Into<SharedString>,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView {
+        let text = Self::text(whole);
+        move |window, cx| {
+            if cut.get() {
+                text(window, cx)
+            } else {
+                cx.new(|_| Empty).into()
+            }
+        }
+    }
+
+    /// The same as [`Self::text`], on this side of the pointer.
     pub(crate) fn on(
         side: TipSide,
         text: impl Into<SharedString>,
@@ -71,6 +90,7 @@ impl Render for Tooltip {
         let characters = self.text.chars().count();
         let long = characters > ONE_LINE;
         let tip = div()
+            .debug_selector(|| "tooltip".into())
             .when(long, |tip| tip.w(t.size.dialog).whitespace_normal())
             .px(t.space.md)
             .py(t.space.xs)

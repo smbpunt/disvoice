@@ -1,20 +1,21 @@
 //! A queue of a voice channel in the right column (F528): what plays, when
 //! nothing else on screen shows it, the music as on its card (F527), its buttons
-//! (F562), then what waits, with "Retirer" for whoever may, in the order that an
-//! admin changes by dragging a row ([`drag`]). Only the rows on screen are
-//! drawn. Clicks in the column leave the focus where it is.
+//! (F562), then what waits ([`row`]), in the order that an admin changes by
+//! dragging a row ([`drag`]). Only the rows on screen are drawn. Clicks in the
+//! column leave the focus where it is.
 
 mod drag;
+mod row;
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 
-use disvoice_client_core::app::{
-    Intent, QueueButtonsView, QueueClearView, QueueItemView, QueueView,
-};
+use disvoice_client_core::app::{Intent, QueueButtonsView, QueueClearView, QueueView};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, SharedString,
-    Stateful, StatefulInteractiveElement as _, Styled as _, UniformList, div, uniform_list,
+    Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, UniformList, div, uniform_list,
 };
 
 pub(crate) use drag::QueueScroll;
@@ -22,12 +23,10 @@ pub(crate) use drag::QueueScroll;
 use super::controls::{by_tab, chip, danger_chip};
 use super::modals::confirmation;
 use super::playback::banner;
-use super::playing::pictogram;
-use super::widgets::{caption, keep_focus, link, one_line, section_label};
+use super::widgets::{PointedRow, caption, keep_focus, link, one_line, section_label};
 use super::{Ctx, music_card};
 use crate::intents::Intents;
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
 
 /// Column title: which queue it is, and the button that closes it.
 pub(crate) fn title(queue: &QueueView, ctx: &Ctx) -> Div {
@@ -64,7 +63,7 @@ pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
         None => (!queue.buttons.is_empty()).then(|| buttons(&queue.buttons, ctx)),
     };
     let scroll = ctx.queue_scroll.clone();
-    div()
+    let column = div()
         .id("queue")
         .flex()
         .flex_col()
@@ -87,7 +86,11 @@ pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
         .children(music)
         .children(actions)
         .children(note.map(|note| caption(note, t).flex_none().px(t.space.md)))
-        .children((!queue.items.is_empty()).then(|| rows(queue, ctx)))
+        .children(
+            (!queue.items.is_empty())
+                .then(|| rows(queue, ctx.queue_scroll, (ctx.intents, ctx.theme))),
+        );
+    ctx.queue_scroll.pointer().around(column)
 }
 
 /// "Suivant", "Vider la file" or "Retirer mes demandes", "Tout arrêter".
@@ -126,72 +129,32 @@ fn clearing(view: &QueueClearView, ctx: &Ctx) -> Div {
 }
 
 /// What waits: the rows out of sight are not built.
-fn rows(queue: &QueueView, ctx: &Ctx) -> UniformList {
+fn rows(queue: &QueueView, scroll: &QueueScroll, (intents, t): (&Intents, &Theme)) -> UniformList {
     let (id, movable) = (queue.id, queue.movable);
-    let (items, intents) = (Arc::clone(&queue.items), ctx.intents.clone());
-    let scroll = ctx.queue_scroll.clone();
+    let (items, intents) = (Arc::clone(&queue.items), intents.clone());
+    let motion = queue.motion;
+    let list = scroll.of(id).clone();
+    let scroll = scroll.clone();
     uniform_list("queue-items", items.len(), move |range, _, cx| {
         let theme = crate::theme::current(cx);
         let lit = scroll.lit(&items, cx);
         let drawn = items.get(range).unwrap_or_default().iter();
         let rows = drawn.map(|item| {
-            let row = row(item, &intents, &theme);
-            if movable {
-                {
-                    let lit = lit
-                        .filter(|(onto, _)| *onto == item.entry)
-                        .map(|(_, side)| side);
-                    drag::movable(row, (id, item, &items), lit, (&intents, &theme))
-                }
+            let pointed = PointedRow::new(scroll.pointer());
+            let row = row::row(item, (&pointed, motion), (&intents, &theme));
+            let row = if movable {
+                let lit = lit
+                    .filter(|(onto, _)| *onto == item.entry)
+                    .map(|(_, side)| side);
+                drag::movable(row, (id, item, &items), lit, (&intents, &theme))
             } else {
                 row
-            }
+            };
+            pointed.around(row)
         });
         rows.collect()
     })
-    .track_scroll(ctx.queue_scroll.of(id).clone())
+    .track_scroll(list)
     .flex_1()
-    .min_h(ctx.theme.size.queue_rows_min)
-}
-
-/// Number, title, who asked for it, "Retirer".
-/// All the same height, with the room of the line that shows where a dragged
-/// row would go.
-fn row(item: &QueueItemView, intents: &Intents, t: &Theme) -> Stateful<Div> {
-    let remove = item.remove.clone().map(|(label, intent)| {
-        let id = SharedString::from(format!("queue-remove-{}", item.entry));
-        let on_click = intents.on_click_here(intent);
-        by_tab(chip(id, label, false, Some(on_click), t), t).flex_none()
-    });
-    let whole = format!("{} \u{b7} {}", item.playing.title, item.playing.label);
-    let title = div()
-        .flex()
-        .items_center()
-        .gap(t.space.xs)
-        .child(pictogram(&item.playing, t))
-        .child(
-            one_line(item.playing.title.clone())
-                .text_size(t.text.sm)
-                .text_color(t.color.text),
-        );
-    div()
-        .id(SharedString::from(format!("queue-item-{}", item.entry)))
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(t.space.sm)
-        .px(t.space.md)
-        .py(t.space.xs)
-        .border_y(t.size.border_thick)
-        .border_color(t.color.transparent)
-        .child(caption(item.number.to_string(), t).flex_none())
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(title)
-                .child(caption(item.details.clone(), t).truncate()),
-        )
-        .children(remove)
-        .tooltip(Tooltip::text(whole))
+    .min_h(t.size.queue_rows_min)
 }

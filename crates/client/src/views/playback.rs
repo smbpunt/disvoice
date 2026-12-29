@@ -15,7 +15,6 @@ use gpui::{
 };
 
 use super::controls::{by_tab, chip};
-use super::playing::pictogram;
 use super::slider;
 use super::widgets::{caption, captioned, card_surface, clickable, keep_focus, link, one_line};
 use super::{Ctx, Pen};
@@ -55,7 +54,8 @@ pub(crate) fn banner(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Pictogram, title, then who asked for it and the state.
+/// Title, then who asked for it and the state. No pictogram: the queue says
+/// which one it is (F567).
 fn heading(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
     let playing = &view.playing;
@@ -69,7 +69,6 @@ fn heading(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Stateful<Div> {
         .flex()
         .items_center()
         .gap(t.space.sm)
-        .child(pictogram(playing, t))
         .child(
             one_line(playing.title.clone())
                 .text_size(t.text.sm)

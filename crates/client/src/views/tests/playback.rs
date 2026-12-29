@@ -8,6 +8,7 @@ const PLAYBACK: &str = include_str!("../playback.rs");
 const PLAYING: &str = include_str!("../playing.rs");
 const MUSIC_CARD: &str = include_str!("../music_card.rs");
 const QUEUE: &str = include_str!("../queue.rs");
+const ROW: &str = include_str!("../queue/row.rs");
 const DRAG: &str = include_str!("../queue/drag.rs");
 const LOOKUP: &str = include_str!("../lookup.rs");
 const COMPOSER: &str = include_str!("../composer.rs");
@@ -24,7 +25,7 @@ fn nothing_of_what_plays_goes_over_a_video() {
     ] {
         assert!(!source.contains("banner(") && !source.contains("music_card::"));
     }
-    for source in [PLAYBACK, PLAYING, QUEUE, DRAG, MUSIC_CARD] {
+    for source in [PLAYBACK, PLAYING, QUEUE, ROW, DRAG, MUSIC_CARD] {
         assert!(!source.contains(".absolute()") && !source.contains("deferred"));
     }
 }
@@ -111,12 +112,11 @@ fn the_banner_and_the_queue_are_reached_by_tab() {
     let progress = section(PLAYBACK, "fn track(", "\n}");
     assert!(progress.contains("if bar.movable") && progress.contains("slider::still("));
     assert!(section(QUEUE, "fn title(", "\n}").contains("by_tab(close, t)"));
-    for name in ["fn row(", "fn buttons("] {
-        assert!(
-            section(QUEUE, name, "\n}").contains("by_tab(chip("),
-            "{name}"
-        );
-    }
+    assert!(section(QUEUE, "fn buttons(", "\n}").contains("by_tab(chip("));
+    let remove = section(ROW, "fn remove(", "\n}");
+    assert!(remove.contains("by_tab(button, t)"));
+    // The frame of the keyboard colours a border that is always there.
+    assert!(remove.contains(".border(t.size.border)"));
     let question = section(QUEUE, "fn clearing(", "\n}");
     assert!(question.contains("by_tab(keep, t)") && question.contains("by_tab(clear, t)"));
     let by_tab = section(include_str!("../controls.rs"), "fn by_tab(", "\n}");
@@ -222,13 +222,28 @@ fn a_long_queue_is_drawn_by_its_visible_rows() {
     let rows = section(QUEUE, "fn rows(", "\n}");
     assert!(rows.contains("uniform_list(") && rows.contains("items.get(range)"));
     assert!(rows.contains("if movable {"));
-    assert!(section(QUEUE, "fn row(", "\n}").contains("queue-item-{}\", item.entry"));
+    assert!(section(ROW, "fn row(", "\n}").contains("queue-item-{}\", item.entry"));
     let movable = section(DRAG, "fn movable(", "\n}");
     for part in ["queue_drop_side(", "id.dropped(dragged.entry, onto)"] {
         assert!(movable.contains(part), "{part}");
     }
     // Let go beyond the rows, it goes to that end.
     assert!(section(QUEUE, "fn list(", "\n}").contains(".on_drop(drag::dropped_beyond("));
+}
+
+/// F567: no pictogram before a title of the queue, that of the video that plays
+/// included; the bar of the video keeps its own. A row has a tooltip only when
+/// the system asks for fewer animations.
+#[test]
+fn the_titles_of_a_queue_have_no_pictogram() {
+    for source in [QUEUE, ROW, DRAG, PLAYBACK] {
+        assert!(!source.contains("pictogram("));
+    }
+    assert!(include_str!("../video_bar.rs").contains("pictogram("));
+    let row = section(ROW, "fn row(", "\n}");
+    assert_eq!(row.matches(".tooltip(").count(), 1);
+    let reduced = row.find(".when(motion == MotionPreference::Reduced");
+    assert!(reduced.expect("condition") < row.find(".tooltip(").expect("tooltip"));
 }
 
 /// F539: the way to the video is the same wherever its message is shown; its
