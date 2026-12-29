@@ -5,6 +5,7 @@ use anyhow::bail;
 
 use super::LoadtestArgs;
 use super::client::{ClientPlan, Part};
+use super::music::MusicPart;
 use super::setup::TestChannel;
 use super::sharing::ScreenPart;
 
@@ -103,6 +104,7 @@ fn place(
                 Part::Listener
             },
             screen,
+            music: MusicPart::of(slot, position),
         }
     });
     clients.collect()

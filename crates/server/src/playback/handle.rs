@@ -1,5 +1,5 @@
 //! Access to the playback task: from the voice task, which signals the seats
-//! without waiting, and from the WebSocket sessions, one command per request.
+//! and what is heard of the music without waiting, and from the WebSocket sessions, one command per request.
 
 use std::collections::HashSet;
 
@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::channels::AddRefusal;
 use super::reports::Finding;
-use crate::voice::{Participant, VoiceEvent};
+use crate::voice::{Participant, SoundReport, VoiceEvent};
 
 /// The music, or the videos, of a voice channel: each has its queue and its
 /// clock, and does without the other (F521).
@@ -23,6 +23,14 @@ pub(crate) struct Deck {
 }
 
 impl Deck {
+    /// The music of this channel.
+    pub(super) fn music(channel: ChannelId) -> Self {
+        Self {
+            channel,
+            media: PlaybackMedia::Music,
+        }
+    }
+
     /// Those of this channel, in the order they are told.
     pub(super) fn both(channel: ChannelId) -> [Self; 2] {
         PlaybackMedia::ALL.map(|media| Self { channel, media })
@@ -149,6 +157,7 @@ pub(super) type AddReply = oneshot::Sender<Result<Added, AddRefusal>>;
 /// Command passed to the task.
 pub(super) enum Command {
     Voice(VoiceEvent),
+    Sounded(SoundReport),
     Run {
         asker: Asker,
         order: Order,
@@ -215,6 +224,12 @@ impl PlaybackHandle {
     pub(crate) fn notify(&self, event: VoiceEvent) {
         // Task stopped: the server is stopping.
         let _ = self.commands.send(Command::Voice(event));
+    }
+
+    /// Says what happens to the music of a channel, without waiting.
+    pub(crate) fn sounded(&self, report: SoundReport) {
+        // Task stopped: the server is stopping.
+        let _ = self.commands.send(Command::Sounded(report));
     }
 
     /// Everything that plays, music and videos, each with its clock at this

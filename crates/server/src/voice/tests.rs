@@ -116,6 +116,11 @@ async fn setup_with_hub(
         socket,
         crate::announce::fixed(None),
         (hub.clone(), crate::playback::PlaybackHandle::channel().0),
+        MusicSetup {
+            // No program.
+            inbox: mpsc::unbounded_channel().1,
+            timer: Arc::new(crate::clock::SystemTimer::default()),
+        },
         HashSet::new(),
         VideoLimits::default(),
     )

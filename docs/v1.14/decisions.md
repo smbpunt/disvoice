@@ -550,3 +550,10 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X112** (T229) — Pendant un partage ou une vidéo, une personne dont je vois la webcam ailleurs (bulle, en grand, fenêtre à part) reste dans la rangée, avec sa photo.
 - **X113** (T229) — Une webcam mise en grand sans partage ni vidéo garde tout le monde au-dessus. Mon propre partage affiché suit la règle d'un partage regardé.
 - **X114** (T229) — Un menu ouvert, un clic sur le champ de recherche ou les onglets de la barre du haut ferme seulement le menu ; les boutons de la fenêtre et le déplacement marchent du premier coup.
+- **X115** (T236) — Dans la barre de la vidéo, la phrase d'état passe avant le nom du demandeur. En forme étroite (sous 840 points), elle prend aussi la place du titre, lisible au survol.
+- **X116** (T236) — « Casque conseillé » ne se lit qu'au survol de « Regarder » (D5).
+- **X117** (T236) — Pendant qu'on regarde une vidéo dans l'appel, l'avis de musique perdue prend la place du titre du canal, et les textes au survol de l'en-tête s'ouvrent vers le haut : la vidéo garde sa place et ne les cache pas.
+- **X118** (T222) — Un morceau finit où le programme le dit, pas à la durée affichée. L'horloge suit le son vraiment parti : ce qui manque ne la fait pas avancer.
+- **X119** (T222) — Un son que le serveur n'a pas demandé ferme la connexion du programme ; un son en retard, d'un morceau déjà fermé, est ignoré.
+- **X120** (T222) — La piste de la musique reste ouverte après le dernier morceau : chaque piste ouverte allonge l'offre de la session pour toujours.
+- **X121** (T222) — L'attente d'une seconde avant de demander un morceau vaut aussi pour un saut jusqu'à la fin, et quand la file change pendant la préparation du suivant.

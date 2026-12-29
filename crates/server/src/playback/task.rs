@@ -1,7 +1,8 @@
 //! The playback task: a single owner of what every voice channel plays. It
-//! learns the seats from the voice task, runs the requests of the sessions in
-//! their order, and wakes up when an entry ends. It waits for the registry
-//! only, which itself waits for no client; the notes are written apart.
+//! learns the seats from the voice task, orders it the music to play and hears
+//! back from it, runs the requests of the sessions in their order, and wakes up
+//! when an entry ends. It waits for the registry and the voice task only, which
+//! wait neither for it nor for a client; the notes are written apart.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,7 +15,7 @@ use super::notes::writing::{self, Notes};
 use crate::clock::Timer;
 use crate::hub::{HubClosed, HubHandle, Scope};
 use crate::net::Context;
-use crate::voice::VoiceEvent;
+use crate::voice::{VoiceEvent, VoiceHandle};
 
 /// Starts the task. It ends when nobody can talk to it any more; `context`
 /// is only borrowed for the notes, which must not keep it alive.
@@ -22,6 +23,7 @@ pub(crate) fn spawn(context: &Arc<Context>, inbox: Inbox, timer: Arc<dyn Timer>)
     let task = Task {
         playbacks: Playbacks::default(),
         hub: context.hub.clone(),
+        voice: context.voice.clone(),
         notes: writing::spawn(Arc::downgrade(context)),
     };
     tokio::spawn(run(task, inbox, timer));
@@ -30,6 +32,7 @@ pub(crate) fn spawn(context: &Arc<Context>, inbox: Inbox, timer: Arc<dyn Timer>)
 struct Task {
     playbacks: Playbacks,
     hub: HubHandle,
+    voice: VoiceHandle,
     notes: Notes,
 }
 
@@ -46,6 +49,8 @@ async fn run(mut task: Task, mut inbox: Inbox, timer: Arc<dyn Timer>) {
         // First what had to happen before this command.
         task.playbacks.expire(now);
         let answered = command.and_then(|command| task.execute(command, now));
+        // Before anyone is told: a pause is heard as soon as it is seen.
+        task.order_music().await;
         if task.tell(now).await.is_err() {
             tracing::warn!("session registry stopped: what plays is no longer told");
             break;
@@ -88,6 +93,7 @@ impl Task {
         let playbacks = &mut self.playbacks;
         match command {
             Command::Voice(event) => self.on_voice(event, now),
+            Command::Sounded(report) => playbacks.sounded(report),
             Command::Run {
                 asker,
                 order,
@@ -125,6 +131,14 @@ impl Task {
             | VoiceEvent::WebcamStarted(_)
             | VoiceEvent::VideoStopped(_)
             | VoiceEvent::Views(..) => {}
+        }
+    }
+
+    /// Orders the voice task what changed in the music.
+    async fn order_music(&mut self) {
+        for (channel, cue) in self.playbacks.take_cues() {
+            // It stops with the server.
+            let _ = self.voice.play_music(channel, cue).await;
         }
     }
 

@@ -33,7 +33,7 @@ use crate::playback::{self, Launches, PlaybackHandle, Youtube};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
-use crate::voice::{VoiceHandle, VoiceTask};
+use crate::voice::{MusicSetup, VoiceHandle, VoiceTask};
 pub use error::StartError;
 pub use options::{ConfigSource, DEFAULT_POLL_INTERVAL, ServerOptions};
 use tasks::{link_mirror, spawn_gif_drop, spawn_mirror};
@@ -236,7 +236,7 @@ async fn spawn_voice(
     database: &Database,
     udp: UdpSocket,
     announced: Announced,
-    playback: PlaybackHandle,
+    (playback, music): (PlaybackHandle, MusicSetup),
 ) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
     let layout = database.call(|store| store.layout()).await??;
     let muted = database.call(|store| store.muted_users()).await??;
@@ -247,6 +247,7 @@ async fn spawn_voice(
         udp,
         announced,
         (hub.clone(), playback),
+        music,
         muted,
         settings.video,
     )?;
@@ -291,11 +292,16 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let youtube = Youtube::new(options.outbound.clone(), own.clone());
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
     let (playback, playback_inbox) = PlaybackHandle::channel();
-    let (hub, voice, voice_task) =
-        spawn_voice(&prepared.database, udp, announced, playback.clone()).await?;
+    let timer = options.playback_timer;
+    let (music, inbox) = Music::new(prepared.tls.digest(), Arc::clone(&timer));
+    let sound = MusicSetup {
+        inbox,
+        timer: Arc::clone(&timer),
+    };
+    let played = (playback.clone(), sound);
+    let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced, played).await?;
     let (previews, demands) = Previews::channel();
     let (launches, videos) = Launches::channel();
-    let music = Music::new(prepared.tls.digest(), options.playback_timer.clone());
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
@@ -322,7 +328,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
         previews,
     });
-    let timer = options.playback_timer;
     playback::spawn(&context, playback_inbox, Arc::clone(&timer));
     playback::spawn_launches(&context, videos, (youtube, timer));
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);

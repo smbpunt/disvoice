@@ -268,6 +268,27 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, cinq remarques, toutes suivies. PR #28, CI verte.
   - **Limite** : pendant une coupure du vocal, la rangée des webcams devrait disparaître jusqu'au retour (lu dans le code, pas essayé).
 
+### Étape 136
+
+- [x] **T236** — Client : écrans de la vidéo (normale).
+  - **Fait le 29/12/2026** : une seule barre, sous la vidéo, à la même place avant et après « Regarder », en forme large ou étroite, dans l'appel, la fenêtre à part et le plein écran, où elle part après 3 s. États dits : en attente, chargement, en pause, « Rejoindre », « Regarder » grisé avec sa raison, pas assez de place, vidéo ouverte ailleurs. Message de `!speed musique` sans musique corrigé.
+  - **Place du lecteur, calculée** : 316 × 200 dans l'appel à 860 × 600 ; 560 × 334 dans la plus petite fenêtre à part ; 1920 × 968 en plein écran avec la barre, 1920 × 1080 sans. **Aucun écran vu sur le vrai client.**
+  - **Exigences** : F528, F530, F532, F533, F535, F538, F549 (`app/model/tests/playback/video_bar.rs`, `client/src/views/tests/video_bar.rs`, `app/playback/stage.rs`, `tests/f533_overlays.rs`).
+  - **Repli de D18** : une seule valeur à changer, `STAYS` dans `app/playback/bar.rs`.
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq ; l'orchestrateur a relu la place du lecteur.
+  - **Limite** : à 860 × 600, il ne reste que 9 points de marge en hauteur. Un bandeau tout en haut (reconnexion, pseudo changé) ou plusieurs indicateurs de partage peuvent arrêter le lecteur ; le client le dit et propose « Ouvrir à part ».
+
+### Étape 133, suite
+
+- [x] **T222** — Serveur : musique dans le vocal, avec les mesures de T218 (sensible).
+  - **Fait le 29/12/2026** : la tâche de lecture décide, la tâche vocale demande les trames au programme et les envoie toutes les 20 ms, sur une piste à part (`server/src/voice/music/`, `voice/relay/music.rs`). L'horloge d'un morceau suit le son vraiment parti, sa fin est celle que dit le programme, le suivant est préparé 30 s avant. Un son non demandé ferme la connexion du programme.
+  - **T218, tous les seuils tenus** : 50 clients, 5 canaux, 10 minutes, machine au calme, musique et voix ensemble : 0 trame de voix perdue sur 6 750 000, délai p95 3,07 ms (2,77 ms sans musique), cadence p99 1,75 ms et 26,25 ms au pire, premier son en 93 ms au pire, aucun silence entre deux morceaux, aucune dérive sur une heure. Le repli prévu n'a pas servi. **Mesuré sur ce Mac seulement**, pas sur le NAS.
+  - **Un échec au calme, corrigé** : p99 5,08 ms et 53 ms au pire, car la musique attendait la fin d'un lot de paquets de voix.
+  - **Retard inexpliqué** : pendant une compilation lourde sur la même machine, la voix a pris jusqu'à 321 ms de retard sans musique et 817 ms avec, un essai chacun, sans trame de voix perdue. Il existe donc sans la musique ; trois essais plus courts ne permettent pas de dire si elle l'aggrave.
+  - **Exigences** : F544, F547, F548 (`server/tests/music_voice.rs`, `music_sound.rs`, `voice/music/player/tests`, `music/streams/tests.rs`). De bout en bout avec le vrai programme, sans YouTube.
+  - **Revue** : `code-review medium`, neuf remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
+  - **Défaut trouvé, plus ancien que la V1.14, non corrigé** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus. L'offre de la session vocale gagne une ligne à chaque arrivée et finit par dépasser sa taille permise. Piste : réutiliser les pistes libérées, ce que le protocole permet déjà.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

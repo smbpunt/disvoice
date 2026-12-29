@@ -55,6 +55,45 @@ pub(crate) struct LoadtestArgs {
     pub(super) max_rss_mib: f64,
     #[command(flatten)]
     pub(super) video: VideoArgs,
+    #[command(flatten)]
+    pub(super) music: MusicArgs,
+}
+
+/// Music played in every channel alongside the voice.
+#[derive(Debug, clap::Args)]
+pub(crate) struct MusicArgs {
+    /// Fait jouer une musique dans chaque canal, lue par un faux programme de
+    /// musique que l'outil tient lui-même : rien ne contacte YouTube. La file
+    /// du premier canal a 200 éléments, déplacés sans cesse ; dans le second,
+    /// le morceau saute régulièrement.
+    #[arg(long)]
+    pub(super) music: bool,
+    /// Durée des morceaux, en secondes.
+    #[arg(long, default_value_t = 45, value_parser = clap::value_parser!(u32).range(1..=600), requires = "music")]
+    pub(super) piece_seconds: u32,
+    /// Personnes, en plus des clients, qui passent sans cesse d'un canal à
+    /// l'autre.
+    #[arg(long, default_value_t = 1, requires = "music")]
+    pub(super) passers: usize,
+    /// Écart de cadence maximal au 99e centile, en millisecondes.
+    #[arg(long, default_value_t = 5.0, requires = "music")]
+    pub(super) max_cadence_p99_ms: f64,
+    /// Écart de cadence maximal, en millisecondes.
+    #[arg(long, default_value_t = 40.0, requires = "music")]
+    pub(super) max_cadence_ms: f64,
+    /// Silence maximal à un saut ou entre deux morceaux, en millisecondes.
+    #[arg(long, default_value_t = 60, requires = "music")]
+    pub(super) max_silence_ms: u32,
+    /// Attente maximale du premier son pour qui arrive, en millisecondes.
+    #[arg(long, default_value_t = 1000, requires = "music")]
+    pub(super) max_first_sound_ms: u32,
+}
+
+impl MusicArgs {
+    /// People connected besides the clients, for the music alone.
+    pub(super) fn people(&self) -> usize {
+        if self.music { self.passers } else { 0 }
+    }
 }
 
 /// Synthetic videos sent alongside the voice. Those of one kind of test name

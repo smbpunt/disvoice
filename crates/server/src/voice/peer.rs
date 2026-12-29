@@ -1,18 +1,21 @@
 //! Voice WebRTC session of a participant, around a str0m `Link`. The
 //! server is ICE-lite, proposes only Opus, receives one track from the
-//! client and sends it one track per other member of the channel.
+//! client and sends it one track per other member of the channel, and one for
+//! the music that plays there.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{ErrorCode, IceCandidateLine, MediaId, SessionDescription, UserId};
+use disvoice_protocol::{ErrorCode, IceCandidateLine, MediaId, SessionDescription, TrackSource};
 use str0m::change::SdpPendingOffer;
 use str0m::config::CryptoProvider;
-use str0m::media::{Direction, MediaData, Mid};
+use str0m::format::{Codec, PayloadParams};
+use str0m::media::{Direction, Frequency, MediaData, MediaTime, Mid};
 use str0m::{Event, Rtc};
 
 use super::link::Link;
+use super::music::Beat;
 use super::outbox::Outbox;
 use super::sdp::{SdpChanges, parse_answer, parse_voice_offer};
 use super::tracks::OutgoingTracks;
@@ -31,8 +34,8 @@ fn admits_frame(muted: bool, on_incoming_track: bool, length: usize) -> bool {
 
 /// Server offer ready to go, and the tracks it adds.
 pub(crate) struct Renegotiation {
-    /// Tracks added: (speaker, `mid`), announced by `voice_track`.
-    pub(crate) added: Vec<(UserId, MediaId)>,
+    /// Tracks added: (source, `mid`), announced by `voice_track`.
+    pub(crate) added: Vec<(TrackSource, MediaId)>,
     /// SDP offer.
     pub(crate) sdp: SessionDescription,
 }
@@ -201,7 +204,7 @@ impl Peer {
 
     /// Relays to the client a frame of another member, without decoding or
     /// copying it (the payload is shared).
-    pub(crate) fn relay(&mut self, source: UserId, frame: &MediaData) {
+    pub(crate) fn relay(&mut self, source: TrackSource, frame: &MediaData) {
         let Some(mid) = self.tracks.route(source) else {
             return;
         };
@@ -214,6 +217,25 @@ impl Peer {
         let payload = Arc::clone(&frame.data);
         if let Err(error) = writer.write(pt, frame.network_time, frame.time, payload) {
             tracing::debug!("relaying to track {mid} impossible: {error}");
+        }
+    }
+
+    /// Sends the client a frame of the music of its channel, without copying
+    /// it; dropped as long as its track is not negotiated.
+    pub(crate) fn play(&mut self, beat: &Beat, wallclock: Instant) {
+        let Some(mid) = self.tracks.route(TrackSource::Music) else {
+            return;
+        };
+        let Some(writer) = self.link.rtc().writer(mid) else {
+            return;
+        };
+        let opus = |params: &&PayloadParams| params.spec().codec == Codec::Opus;
+        let Some(pt) = writer.payload_params().find(opus).map(PayloadParams::pt) else {
+            return;
+        };
+        let time = MediaTime::new(beat.rtp_time, Frequency::FORTY_EIGHT_KHZ);
+        if let Err(error) = writer.write(pt, wallclock, time, beat.frame.shared()) {
+            tracing::debug!("music on track {mid} impossible: {error}");
         }
     }
 

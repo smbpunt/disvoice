@@ -23,8 +23,8 @@ use play_common::{
 const TITLES: [&str; 3] = ["un", "deux", "trois"];
 
 /// Alice, in "salon", launched three pieces of music and three videos, and
-/// watches the first one, which plays. The music waits for its sound (T222):
-/// paused, it is never given up.
+/// watches the first one, which plays. The program sends no sound: paused, the
+/// music is never given up.
 async fn both_play() -> (Bench, Program, Session) {
     let (mut bench, mut program) = connected().await;
     let salon = bench.channel("salon");

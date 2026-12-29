@@ -2,13 +2,15 @@
 //! request is checked (`orders`, by `rights::playback`), then acts on one queue
 //! (`model`); what is launched enters by `additions`. The music and the videos
 //! of a channel are apart (F521): only the seats are common. What there is to
-//! tell is gathered in [`Untold`], that the task sends.
+//! tell is gathered in [`Untold`], that the task sends; what the voice task is
+//! to play follows from the queues (`sound`).
 //!
 //! An entry that is over, or no longer the current one, makes a request
 //! succeed without effect: it only came too late.
 
 mod additions;
 mod orders;
+mod sound;
 mod told;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -21,7 +23,7 @@ pub(super) use told::{Untold, change_messages};
 use super::handle::{Asker, Deck, Launched};
 use super::model::{Outcome, Queue, QueueFull};
 use crate::rights::playback::may_control;
-use crate::voice::Participant;
+use crate::voice::{Cue, Participant};
 
 /// Why an entry was not added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -49,6 +51,8 @@ pub(super) struct Playbacks {
     /// Entries launched since the start of the server.
     launched: u64,
     untold: Untold,
+    /// What the voice task was last ordered to play in each channel.
+    cues: BTreeMap<ChannelId, Cue>,
 }
 
 impl Playbacks {

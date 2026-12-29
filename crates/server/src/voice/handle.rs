@@ -9,6 +9,7 @@ use disvoice_protocol::{
 };
 use tokio::sync::{mpsc, oneshot};
 
+use super::music::Cue;
 use super::orders::{Eviction, Moderation, PriorityOrder, SeatChange, VideoOrder, VoiceSnapshot};
 use super::presence::Participant;
 use super::screen::ScreenHandle;
@@ -68,6 +69,10 @@ pub(super) enum Command {
     SeatOf {
         who: Participant,
         reply: oneshot::Sender<Option<ChannelId>>,
+    },
+    Music {
+        channel: ChannelId,
+        cue: Option<Cue>,
     },
 }
 
@@ -274,6 +279,18 @@ impl VoiceHandle {
     pub(crate) async fn priority(&self, order: PriorityOrder) -> Result<(), ErrorCode> {
         self.request(|reply| Command::Priority { order, reply })
             .await
+    }
+
+    /// What the music of `channel` does from now on (F544); `None`: nothing is
+    /// left to play there. For the playback task, which learns by itself what
+    /// happens next.
+    pub(crate) async fn play_music(
+        &self,
+        channel: ChannelId,
+        cue: Option<Cue>,
+    ) -> Result<(), VoiceClosed> {
+        let command = Command::Music { channel, cue };
+        self.commands.send(command).await.map_err(|_| VoiceClosed)
     }
 
     async fn seat(&self, change: SeatChange) -> Result<(), ErrorCode> {

@@ -1,7 +1,8 @@
 //! Life of one queue of a channel, with a clock moved by hand.
 
 use disvoice_protocol::{
-    ChannelId, PlaybackDuration, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
+    ChannelId, PlaybackDuration, PlaybackEntry, PlaybackOutcome, PlaybackRequester, PreviewTitle,
+    VideoId,
 };
 
 use super::*;
@@ -352,3 +353,4 @@ fn a_new_nickname_reaches_the_entries() {
 mod kinds;
 mod notes;
 mod refused;
+mod sound;

@@ -5,6 +5,7 @@
 #![allow(dead_code, unused_imports)]
 
 mod requests;
+mod sound;
 
 use std::collections::VecDeque;
 use std::net::SocketAddr;
@@ -29,6 +30,7 @@ use crate::play_common::{Bench, CHANNELS};
 use crate::raw_common::tls;
 
 pub use requests::*;
+pub use sound::*;
 
 /// Public half of [`key`].
 pub const KEY: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
@@ -105,8 +107,11 @@ pub struct Program {
     pub challenge: Challenge,
     /// Fingerprint of the certificate it saw.
     pub certificate: [u8; 32],
-    /// Messages that came before a sign of life.
+    /// Requests that came before what was waited for.
     early: VecDeque<String>,
+    /// What was asked of the pieces that play, apart: it comes whenever one
+    /// does, and only the tests of the sound read it.
+    sounds: VecDeque<ToCompanion>,
 }
 
 impl Program {
@@ -123,6 +128,7 @@ impl Program {
             challenge: Challenge::from_bytes([0; 32]),
             certificate,
             early: VecDeque::new(),
+            sounds: VecDeque::new(),
         };
         let ToCompanion::Hello {
             protocol_version,
@@ -196,7 +202,7 @@ impl Program {
         self.ws.send(message).await.expect("frame sending");
     }
 
-    /// Next message of the server.
+    /// Next message of the server, but for the pieces that play.
     pub async fn next(&mut self) -> ToCompanion {
         let text = self.next_text().await;
         serde_json::from_str(&text.expect("connection closed")).expect("message of the server")
@@ -209,8 +215,62 @@ impl Program {
         }
         loop {
             match self.frame().await? {
-                Message::Text(text) => return Some(text.as_str().to_owned()),
+                Message::Text(text) => match self.set_aside(text.as_str()) {
+                    Some(text) => return Some(text),
+                    None => continue,
+                },
                 _ => continue,
+            }
+        }
+    }
+
+    /// Next message of the server on the pieces that play: `open`, `read` or
+    /// `close`.
+    pub async fn next_sound(&mut self) -> ToCompanion {
+        loop {
+            if let Some(sound) = self.sounds.pop_front() {
+                return sound;
+            }
+            if let Message::Text(text) = self.frame().await.expect("connection closed") {
+                let text = self.set_aside(text.as_str());
+                self.early.extend(text);
+            }
+        }
+    }
+
+    /// Everything asked so far on the pieces that play.
+    pub async fn sounds(&mut self) -> Vec<ToCompanion> {
+        self.alive().await;
+        self.sounds.drain(..).collect()
+    }
+
+    /// Keeps a message on the pieces that play for [`Program::next_sound`];
+    /// gives back any other.
+    fn set_aside(&mut self, text: &str) -> Option<String> {
+        let sound = match serde_json::from_str(text) {
+            Ok(
+                sound @ (ToCompanion::Open { .. }
+                | ToCompanion::Read { .. }
+                | ToCompanion::Close { .. }),
+            ) => sound,
+            _ => return Some(text.to_owned()),
+        };
+        self.sounds.push_back(sound);
+        None
+    }
+
+    /// Next message of the server, whatever it is about; `None`: connection
+    /// closed.
+    async fn any(&mut self) -> Option<ToCompanion> {
+        if let Some(sound) = self.sounds.pop_front() {
+            return Some(sound);
+        }
+        loop {
+            // No limit: it lasts as long as the server.
+            match self.ws.next().await? {
+                Ok(Message::Text(text)) => return serde_json::from_str(text.as_str()).ok(),
+                Ok(Message::Close(_)) | Err(_) => return None,
+                Ok(_) => {}
             }
         }
     }
@@ -226,14 +286,18 @@ impl Program {
         self.send_raw(Message::Ping("here".into())).await;
         loop {
             match self.frame().await.expect("connection closed") {
-                Message::Text(text) => self.early.push_back(text.as_str().to_owned()),
+                Message::Text(text) => {
+                    let text = self.set_aside(text.as_str());
+                    self.early.extend(text);
+                }
                 Message::Pong(_) => return,
                 _ => {}
             }
         }
     }
 
-    /// Is there no request of the server left to read?
+    /// Is there no request of the server left to read, but for the pieces
+    /// that play?
     pub async fn idle(&mut self) -> bool {
         self.alive().await;
         self.early.is_empty()

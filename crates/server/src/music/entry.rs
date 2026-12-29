@@ -17,6 +17,7 @@ use super::auth::{self, Expected, First};
 use super::handle::{Arrival, Dismissal, NoPlace, Program, Serial};
 use super::link::{Heard, Link, Lost};
 use super::pending::{Ask, MOST_PENDING};
+use super::sound::SoundAsk;
 use crate::net::{AttemptEvent, Context, internal};
 use crate::playback::declared_key;
 use crate::random;
@@ -73,6 +74,8 @@ pub(super) struct Entered {
     pub(super) arrival: Arrival,
     /// What the server asks.
     pub(super) asks: mpsc::Receiver<Ask>,
+    /// What the voice task asks.
+    pub(super) sounds: mpsc::UnboundedReceiver<SoundAsk>,
     /// End of the connection, decided elsewhere.
     pub(super) dismissal: oneshot::Receiver<Dismissal>,
 }
@@ -103,7 +106,7 @@ async fn prove(
 ) -> Result<CompanionAuth, Turned> {
     let first = match link.receive_within(STEP_LIMIT).await? {
         Some(Heard::Text(text)) => auth::first(text.as_str()),
-        Some(Heard::Binary | Heard::Sign) | None => First::Unreadable,
+        Some(Heard::Binary(_) | Heard::Sign) | None => First::Unreadable,
     };
     // Before any check. One that leaves by itself is not counted.
     if !attempt(context, ip).await? {
@@ -138,7 +141,7 @@ async fn first_state(link: &mut Link<'_>) -> Result<CompanionHealth, Turned> {
             Ok(FromCompanion::Status(health)) => Ok(health),
             Ok(_) | Err(_) => Err(Turned::Stranger),
         },
-        Some(Heard::Binary | Heard::Sign) | None => Err(Turned::Stranger),
+        Some(Heard::Binary(_) | Heard::Sign) | None => Err(Turned::Stranger),
     }
 }
 
@@ -149,12 +152,14 @@ async fn install(
     health: CompanionHealth,
 ) -> Result<Entered, Turned> {
     let (asks, asked) = mpsc::channel(MOST_PENDING);
+    let (sounds, wanted) = mpsc::unbounded_channel();
     let (dismiss, dismissal) = oneshot::channel();
     let program = Program {
         key: auth.public_key,
         version: auth.version,
         health,
         asks,
+        sounds,
         dismissal: dismiss,
     };
     let install = async |declared| Ok(context.music.install(declared, program));
@@ -165,6 +170,7 @@ async fn install(
         serial,
         arrival,
         asks: asked,
+        sounds: wanted,
         dismissal,
     })
 }

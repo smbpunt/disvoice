@@ -1,5 +1,5 @@
-//! An entry of a queue, and the current one: who watches it, its pause, what
-//! it is ready to do (F534). Pure logic, for `model`.
+//! An entry of a queue, and the current one: who watches it, its sound, its
+//! pause, what it is ready to do (F534, F544). Pure logic, for `model`.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -76,6 +76,27 @@ pub(super) enum Player {
     Refused(Finding, Word),
 }
 
+/// Is the sound of a piece of music heard in the channel?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Heard {
+    /// Not yet, or no longer.
+    Awaited,
+    Flowing,
+}
+
+/// Sound of the current entry, as the voice task is ordered to play it; a
+/// video has none here.
+#[derive(Debug)]
+pub(super) struct Sound {
+    /// Number of the order: a jump, a pause or a resumption gives another one.
+    pub(super) take: u64,
+    /// Where it starts.
+    pub(super) from: Duration,
+    /// When it may be asked of the program.
+    pub(super) opens_at: Duration,
+    pub(super) heard: Heard,
+}
+
 /// The entry that plays, or would.
 #[derive(Debug)]
 pub(super) struct Current {
@@ -91,11 +112,17 @@ pub(super) struct Current {
     /// are refused the video (F536).
     pub(super) played: HashSet<UserId>,
     pub(super) lengths: Lengths,
+    pub(super) sound: Sound,
 }
 
 impl Current {
-    /// Becomes the current one: nobody watches it yet.
-    pub(super) fn new(media: PlaybackMedia, entry: Entry, now: Duration) -> Self {
+    /// Becomes the current one: nobody watches or hears it yet. Its sound may
+    /// be asked for from `opens_at` on.
+    pub(super) fn new(
+        media: PlaybackMedia,
+        entry: Entry,
+        (now, opens_at): (Duration, Duration),
+    ) -> Self {
         let state = match media {
             PlaybackMedia::Video => PlaybackState::Waiting,
             PlaybackMedia::Music => PlaybackState::Loading,
@@ -107,15 +134,30 @@ impl Current {
             viewers: HashMap::new(),
             played: HashSet::new(),
             lengths: Lengths::new(entry.shown.duration_ms),
+            sound: Sound {
+                take: 0,
+                from: Duration::ZERO,
+                opens_at,
+                heard: Heard::Awaited,
+            },
             entry,
         }
+    }
+
+    /// Its sound starts again from where its clock is, as another order.
+    pub(super) fn restart(&mut self, now: Duration) {
+        self.sound.take += 1;
+        self.sound.from = self.clock.position(now);
+        self.sound.heard = Heard::Awaited;
     }
 
     /// What the entry does when it is not paused.
     pub(super) fn ready(&self) -> PlaybackState {
         match self.media {
-            // Its sound is not played yet (T222).
-            PlaybackMedia::Music => PlaybackState::Loading,
+            PlaybackMedia::Music => match self.sound.heard {
+                Heard::Awaited => PlaybackState::Loading,
+                Heard::Flowing => PlaybackState::Playing,
+            },
             PlaybackMedia::Video => {
                 let shows = |player| self.viewers.values().any(|one| *one == player);
                 if shows(Player::Played) {

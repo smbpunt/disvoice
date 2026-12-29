@@ -11,6 +11,8 @@
 //! - `answer`, `listing`, `pending`: the requests in progress and what their
 //!   answers are worth, pure; a playlist comes in several parts.
 //! - `handle`: the only program connected, and the way to ask it something.
+//! - `streams`: the pieces it reads and what it sends of them, pure; `sound`:
+//!   what goes between its session and the voice task, which asks for them.
 //! - `link`, `entry`, `session`: its connection, from `hello` to its end.
 
 mod answer;
@@ -21,6 +23,8 @@ mod link;
 mod listing;
 mod pending;
 mod session;
+pub(crate) mod sound;
+mod streams;
 
 pub(crate) use handle::{Kept, Music, MusicError, Presence};
 pub(crate) use listing::Listing;
