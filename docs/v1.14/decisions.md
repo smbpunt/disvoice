@@ -557,3 +557,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X119** (T222) — Un son que le serveur n'a pas demandé ferme la connexion du programme ; un son en retard, d'un morceau déjà fermé, est ignoré.
 - **X120** (T222) — La piste de la musique reste ouverte après le dernier morceau : chaque piste ouverte allonge l'offre de la session pour toujours.
 - **X121** (T222) — L'attente d'une seconde avant de demander un morceau vaut aussi pour un saut jusqu'à la fin, et quand la file change pendant la préparation du suivant.
+- **X122** (T233) — Le texte sélectionné prend une seule couleur, celle du thème : les liens et citations surlignés se lisaient mal (contraste de 3,08).
+- **X123** (T233) — Les puces et numéros de liste ne se sélectionnent pas. Un triple clic prend la ligne telle qu'elle a été écrite.
+- **X124** (T233) — La sélection reste après la copie et sous le menu du clic droit ; « … » l'enlève. Moins de 4 points de mouvement reste un clic. Un double clic sur un lien l'ouvre une seule fois.
+- **X125** (T233) — `Ctrl+C` ou `Cmd+C` dans un champ sans sélection copie celle du chat. Ni `Maj`+clic, ni « Tout sélectionner » dans le chat.

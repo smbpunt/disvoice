@@ -238,6 +238,18 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T222.1** — Après T224, avec le vrai programme : lancer une musique à deux dans un canal, parler dessus, mettre en pause, avancer, passer. Même effet chez les deux, voix intacte.
 - **T222.2** — Sur le NAS : `disvoice-cli loadtest --server-bin <serveur> --music --passers 2 --clients 50 --channels 5 --seconds 600 --max-loss-percent 0 --max-p95-delay-ms 5`. Mêmes seuils que sur le Mac.
 
+### Sélection du texte (T233)
+
+- **T233.1** — Glisser sur plusieurs messages, à la souris et au pavé tactile : la surbrillance suit sans saccade, aucune lettre ne bouge.
+- **T233.2** — Glisser au-dessus puis au-dessous du chat : il défile, plus vite quand on s'éloigne.
+- **T233.3** — Partir d'un lien et glisser, puis cliquer dessus aussitôt : le geste n'ouvre rien, le clic ouvre une fois.
+- **T233.4** — Double puis triple clic sur un mot, un lien, du chinois : le mot, puis le paragraphe.
+- **T233.5** — `Cmd+C`, puis « Copier » du clic droit, et coller ailleurs : seul le texte surligné arrive.
+- **T233.6** — Molette et changement de taille de la fenêtre pendant le geste : aucun plantage.
+- **T233.7** — Mention, spoiler, image, réaction, « Revenir aux derniers messages », barre du haut : comme avant.
+- **T233.8** — T233.1 à T233.6 sous Windows, où rien n'a été essayé.
+- **T233.9** — Changer de canal avec une sélection : elle disparaît, et ne revient pas au retour.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows

@@ -289,6 +289,16 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, neuf remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
   - **Défaut trouvé, plus ancien que la V1.14, non corrigé** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus. L'offre de la session vocale gagne une ligne à chaque arrivée et finit par dépasser sa taille permise. Piste : réutiliser les pistes libérées, ce que le protocole permet déjà.
 
+### Étape 136, suite
+
+- [x] **T233** — Client : sélection du texte du chat (normale, arrêt prévu D17).
+  - **Fait le 29/12/2026** : glisser, double clic, triple clic, sur plusieurs messages, copie par le clavier ou le clic droit. Règles dans `client-core/src/app/selection/`, dessin dans `client/src/views/thread_text/`.
+  - **D17 ne s'applique pas** : la sélection sur plusieurs messages tient, sans aucun repli.
+  - **Mesuré sous macOS** : hauteur identique avec et sans sélection (21 messages) ; image pendant le geste, p95 3,27 ms pour 16 permis (600 dessins, sans carte graphique ni écran) ; lien après un geste, 20 sur 20 ; copie exacte des émojis composés, accents et chinois ; la liste défile au-delà du bord et la sélection suit. **Ni vraie souris, ni Windows.** Les essais de défilement et de clics en mémoire ne sont pas rejouables : les garder ajoutait 91 paquets.
+  - **Exigence** : F560 (`app/model/tests/selection.rs`, `selection_places.rs`, `app/selection/tests.rs`, `client/src/views/thread_text/inks/tests.rs`). Contraste vérifié dans chaque thème, ceux du serveur compris : 4,55 au pire pour 4,5 demandé.
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur six, sans seconde relecture.
+  - **Limite** : dans un texte écrit de droite à gauche, la surbrillance peut être mal placée.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
