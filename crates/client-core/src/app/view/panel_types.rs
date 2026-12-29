@@ -151,6 +151,7 @@ impl AppView {
                 | ModalView::Admin(_)
                 | ModalView::AdminToken(_)
                 | ModalView::MemberCard(_)
+                | ModalView::MusicCard(_)
                 | ModalView::MemberPicker(_)
                 | ModalView::GroupName(_)
                 | ModalView::LeaveGroup(_)

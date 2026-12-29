@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use disvoice_protocol::{
     ChannelId, ChannelPlayback, CompanionState, CurrentPlayback, PlaybackClock, PlaybackEntry,
-    PlaybackEvent, PlaybackMedia, PlaybackQueue, PlaybackQueueChange, Role, UserId,
+    PlaybackEvent, PlaybackHold, PlaybackMedia, PlaybackQueue, PlaybackQueueChange, Role, UserId,
 };
 
 use super::ServerState;
@@ -28,9 +28,20 @@ pub(crate) struct PlayingNow {
     pub(crate) media: PlaybackMedia,
     pub(crate) entry: PlaybackEntry,
     pub(crate) clock: HeardClock,
+    /// What holds this music back, as told with the clock (F549, F564).
+    pub(crate) hold: Option<PlaybackHold>,
 }
 
 impl PlayingNow {
+    /// Nothing can play this music again for now, nor move it: only the next
+    /// one can be asked for.
+    pub(crate) fn is_stuck(&self) -> bool {
+        match self.hold {
+            Some(PlaybackHold::Refused { .. } | PlaybackHold::Lost) => true,
+            Some(PlaybackHold::Ready) | None => false,
+        }
+    }
+
     fn heard(media: PlaybackMedia, current: &CurrentPlayback, now: Instant) -> Self {
         Self {
             media,
@@ -39,6 +50,7 @@ impl PlayingNow {
                 clock: current.clock,
                 heard_at: now,
             },
+            hold: current.hold,
         }
     }
 }

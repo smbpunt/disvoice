@@ -11,7 +11,8 @@ use super::model::AppModel;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Overlay {
     /// A blocking window, the form that adds a server, the agreement of the
-    /// YouTube videos, a panel, the card of a member.
+    /// YouTube videos, a panel, the card of a member. That of the music never is
+    /// while the player is there: it goes to the right column (F527).
     Window,
     /// The launcher of the shares.
     Launcher,

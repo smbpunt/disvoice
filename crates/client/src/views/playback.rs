@@ -1,12 +1,12 @@
-//! The banners of what a voice channel plays (F528): that of the music in the
-//! call view, and that of a queue at its top. The bar of the video is in
-//! [`super::video_bar`]. What each person may do is already sorted out by
-//! `client-core`: what is absent here is not theirs. A banner has a
-//! strip of its own and never goes over a video.
+//! The banner of the video of a voice channel at the top of its queue (F528),
+//! and the notice of the lost music in the call (F549). The bar of the video is
+//! in [`super::video_bar`], the card of the music in [`super::music_card`]. What
+//! each person may do is already sorted out by `client-core`: what is absent
+//! here is not theirs.
 
 use disvoice_client_core::app::{
-    Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, QueueButtonView, SliderView,
-    SpeedView,
+    Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, QueueButtonView,
+    SharedSliderView, SpeedView,
 };
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
@@ -15,26 +15,20 @@ use gpui::{
 };
 
 use super::controls::{by_tab, chip};
-use super::playing::{kind_id, pictogram};
+use super::playing::pictogram;
 use super::slider;
 use super::widgets::{caption, captioned, card_surface, clickable, keep_focus, link, one_line};
 use super::{Ctx, Pen};
+use crate::playback_icons;
 use crate::theme::Theme;
 use crate::tooltip::{TipSide, Tooltip};
-use crate::{icons, playback_icons};
 
 /// The banner (F528), as wide as its place: the title, the time, then the
-/// buttons and the volume, which go to the next line when room is short.
-/// `place` tells apart that of the call view and that of the queue.
-pub(crate) fn banner<'a>(
-    view: &PlaybackBannerView,
-    place: &'static str,
-    ctx: impl Into<Pen<'a>>,
-) -> Div {
-    let ctx = ctx.into();
+/// buttons, which go to the next line when room is short.
+pub(crate) fn banner(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
+    let ctx = Pen::from(ctx);
     let t = ctx.theme;
-    let place = &format!("{place}-{}", kind_id(view.playing.kind));
-    let mine = view.my_volume.as_ref();
+    let place = "queue-video";
     let queue = view.queue.as_ref();
     card_surface(t)
         .rounded(t.radius.lg)
@@ -57,8 +51,7 @@ pub(crate) fn banner<'a>(
                         .as_ref()
                         .map(|view| controls(view, place, ctx)),
                 )
-                .children(queue.map(|button| queue_button(button, place, ctx)))
-                .children(mine.map(|slider| volume(slider, place, ctx))),
+                .children(queue.map(|button| queue_button(button, place, ctx))),
         )
 }
 
@@ -101,15 +94,7 @@ fn heading(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Stateful<Div> {
 fn progress(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Div {
     let t = ctx.theme;
     let id = format!("playback-{place}-position");
-    let bar = view.progress.as_ref().map(|bar| {
-        let drawn = if bar.movable {
-            slider::reachable(&bar.slider, &id, ctx.intents, t)
-        } else {
-            slider::still(&bar.slider, &id, t)
-        };
-        let label = Tooltip::text(bar.slider.label.clone());
-        drawn.flex_1().min_w_0().tooltip(label)
-    });
+    let bar = view.progress.as_ref().map(|bar| track(bar, &id, ctx));
     div()
         .flex()
         .items_center()
@@ -118,30 +103,16 @@ fn progress(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Div {
         .child(caption(view.time.to_string(), t).flex_none())
 }
 
-/// My volume: its icon, its bar, its value.
-fn volume(view: &SliderView, place: &str, ctx: Pen) -> Stateful<Div> {
+/// The progress of what plays, to be moved or only read.
+pub(super) fn track(bar: &SharedSliderView, id: &str, ctx: Pen) -> Stateful<Div> {
     let t = ctx.theme;
-    let id = format!("playback-{place}-mine");
-    let SliderView { label, value, .. } = view;
-    let track = slider::reachable(view, &id, ctx.intents, t).flex_1();
-    div()
-        .id(SharedString::from(id))
-        .flex()
-        .items_center()
-        .gap(t.space.xs)
-        .child(
-            svg()
-                .path(icons::HEADPHONES)
-                .size(t.size.icon_sm)
-                .flex_none()
-                .text_color(t.color.secondary),
-        )
-        .child(track)
-        .child(caption(value.clone(), t).flex_none().w(t.banner.value))
-        .tooltip(Tooltip::text(format!("{label} \u{b7} {value}")))
-        .flex_1()
-        .flex_basis(t.banner.volume)
-        .max_w(t.size.call_volume)
+    let drawn = if bar.movable {
+        slider::reachable(&bar.slider, id, ctx.intents, t)
+    } else {
+        slider::still(&bar.slider, id, t)
+    };
+    let label = Tooltip::text(bar.slider.label.clone());
+    drawn.flex_1().min_w_0().tooltip(label)
 }
 
 /// Pause or play again, next, and the speeds of a video.
@@ -181,9 +152,13 @@ fn button(
 }
 
 /// An icon in the box of a chip.
-fn icon_box(id: String, icon: &'static str, t: &Theme) -> Stateful<Div> {
+pub(super) fn icon_box(
+    id: impl Into<SharedString>,
+    icon: &'static str,
+    t: &Theme,
+) -> Stateful<Div> {
     div()
-        .id(SharedString::from(id))
+        .id(id.into())
         .flex()
         .flex_none()
         .items_center()
@@ -236,21 +211,8 @@ fn queue_button(view: &QueueButtonView, place: &str, ctx: Pen) -> Stateful<Div> 
     by_tab(button, t)
 }
 
-/// The banner of the music, between the header of the call view and what is
-/// under it.
-pub(crate) fn strip(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    div()
-        .flex_none()
-        .px(t.space.md)
-        .pb(t.space.md)
-        // A press in it leaves the keyboard where it is.
-        .on_mouse_down(MouseButton::Left, keep_focus)
-        .child(banner(view, "call", ctx))
-}
-
-/// The music of the channel was lost (F549): a strip under the banner, until
-/// it is closed.
+/// The music of the channel was lost (F549): a strip of its own, until it
+/// is closed.
 pub(crate) fn music_lost(view: &MusicLostView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let text = caption(view.text.clone(), t).whitespace_normal();

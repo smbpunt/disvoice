@@ -110,6 +110,8 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::OpenLink(_) => 14,
         // Needs a video: see `playback::watch` for this one.
         ModalView::WatchAgreement(_) => 15,
+        // Needs a music: see `playback::card_place` for this one.
+        ModalView::MusicCard(_) => 16,
     }
 }
 

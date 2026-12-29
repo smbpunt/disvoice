@@ -13,9 +13,8 @@ use super::super::super::playback::{self, BarShown};
 use super::super::super::states::ServerStates;
 use super::super::super::window_follow::WindowOf;
 use super::super::AppModel;
-use super::super::share_viewer::ViewerPlace;
 use super::super::side::Side;
-use super::{QueueOf, playing, request};
+use super::{Place, QueueOf, playing, request};
 use crate::desktop::WindowSeen;
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -38,6 +37,11 @@ impl AppModel {
                 .is_some_and(|state| sees_queue(state, channel_id))
         {
             return Vec::new();
+        }
+        // "File" on the card: the queue has it at its top. One already open is
+        // only fetched again, after a cut.
+        if self.side.shown.queue() != Some(of) {
+            self.close_floating_music();
         }
         self.show_side(Side::Queue(of));
         let fetch = PlaybackRequest::FetchPlayback { channel_id };
@@ -122,8 +126,9 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Time left before a banner on screen moves (F528): once a second, and
-    /// nothing at all without a banner in sight or while nothing advances.
+    /// Time left before a banner or a card on screen moves (F528), the wait of a
+    /// music held back included (F564): once a second, and nothing at all
+    /// without any in sight or while nothing advances.
     pub(crate) fn banner_moves_in(&self, states: &dyn ServerStates) -> Option<Duration> {
         let windows = &self.share.follow.windows;
         let main = !matches!(self.panel, Some(Panel::Settings(_)))
@@ -131,7 +136,7 @@ impl AppModel {
             && windows.seen(WindowOf::Main) == WindowSeen::Visible;
         let now = self.storage.clock.now();
         let banners = if main {
-            self.banners(states)
+            self.drawn_here(states)
         } else {
             Vec::new()
         };
@@ -142,34 +147,29 @@ impl AppModel {
         let apart = self.banner_apart(states).filter(|_| bar);
         let due = banners.into_iter().chain(apart).filter_map(|of| {
             let playing = playing(of, states)?;
-            playback::moves_in(&playing.clock, playing.entry.duration_ms, now)
+            playback::changes_in(playing, now)
         });
         due.min()
     }
 
-    /// The banners of the call view, if it is on screen. While I watch there,
-    /// the music has none: it would take the room of the player, which would
-    /// pause and close (F521, F532). It is then in its queue.
-    pub(crate) fn banners_in_call(&self, states: &dyn ServerStates) -> Vec<QueueOf> {
-        let Some(place) = states.active_voice().filter(|_| self.call_shown(states)) else {
-            return Vec::new();
-        };
-        let watching = self.playback.watch.is_some() && self.playback.place() == ViewerPlace::Call;
-        let kinds = PlaybackMedia::ALL.into_iter();
-        kinds
-            .filter(|media| !watching || *media == PlaybackMedia::Video)
-            .map(|media| (place, media))
-            .collect()
+    /// The video whose bar the call view has, if it is on screen. The music has
+    /// none: it is on its card (F527).
+    pub(crate) fn video_in_call(&self, states: &dyn ServerStates) -> Option<Place> {
+        states.active_voice().filter(|_| self.call_shown(states))
     }
 
-    /// The banners that have a place in the main window: those of the call
-    /// view, then that of the open queue, unless it is already there.
-    pub(super) fn banners(&self, states: &dyn ServerStates) -> Vec<QueueOf> {
-        let mut banners = self.banners_in_call(states);
-        let queue = self.side.shown.queue();
-        let shown = queue.filter(|(place, _)| self.selected() == Some(place.0));
-        banners.extend(shown.filter(|of| !banners.contains(of)));
-        banners
+    /// What has its time drawn in the main window: the video of the call view,
+    /// the music whose card is open, and the open queue.
+    pub(super) fn drawn_here(&self, states: &dyn ServerStates) -> Vec<QueueOf> {
+        let video = self.video_in_call(states);
+        let video = video.map(|place| (place, PlaybackMedia::Video));
+        let cards = self.music_cards();
+        let cards = cards.map(|place| (place, PlaybackMedia::Music));
+        let all = video.into_iter().chain(cards);
+        let mut drawn: Vec<_> = all.chain(self.side.shown.queue()).collect();
+        // Another page has neither card nor column.
+        drawn.retain(|(place, _)| self.selected() == Some(place.0));
+        drawn
     }
 
     /// That of the windows of the player, while one is seen (F535).

@@ -20,6 +20,7 @@ use super::intent::DirectIntent;
 use super::intent::{AdminIntent, Field, Intent, Slider};
 use super::model::groups::GroupPanel;
 use super::model::member_card::MemberCard;
+use super::model::playback::MusicCard;
 use super::view::ServerMenuItem;
 use crate::i18n::{SettingsLabel, Translated};
 use crate::servers::ServerId;
@@ -44,6 +45,8 @@ pub(crate) enum Panel {
     Token(TokenPanel),
     /// Card of a member (F306), floating near the click.
     MemberCard(Box<MemberCard>),
+    /// Card of the music of a voice channel (F527), floating near the click.
+    Music(MusicCard),
     /// Member picker or name of a group (F318, F321).
     Group(Box<GroupPanel>),
 }
@@ -55,7 +58,11 @@ impl Panel {
     pub(crate) fn covers_chat(&self) -> bool {
         match self {
             Self::Settings(_) => true,
-            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) | Self::Group(_) => false,
+            Self::Admin(_)
+            | Self::Token(_)
+            | Self::MemberCard(_)
+            | Self::Music(_)
+            | Self::Group(_) => false,
         }
     }
 
@@ -63,7 +70,11 @@ impl Panel {
     pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
         match self {
             Self::Settings(settings) => Some(settings),
-            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) | Self::Group(_) => None,
+            Self::Admin(_)
+            | Self::Token(_)
+            | Self::MemberCard(_)
+            | Self::Music(_)
+            | Self::Group(_) => None,
         }
     }
 
@@ -98,6 +109,8 @@ impl Panel {
         match self {
             Self::Settings(settings) => settings.accepts(intent),
             Self::MemberCard(card) => card.accepts(intent),
+            // Its buttons and its bars are among the above.
+            Self::Music(_) => matches!(intent, Intent::MusicCard(_)),
             Self::Group(_) => matches!(
                 intent,
                 Intent::Direct(

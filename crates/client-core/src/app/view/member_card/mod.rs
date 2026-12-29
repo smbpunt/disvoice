@@ -6,7 +6,8 @@ mod types;
 
 #[cfg(test)]
 pub(crate) use place::CARD_WIDTH;
-pub use place::CardEdge;
+pub(super) use place::place;
+pub use place::{CardEdge, CardPlacement};
 pub use types::{
     CardAdminView, CardButtonView, CardDirectView, CardLinkView, CardStepView, MemberCardView,
 };
@@ -30,7 +31,6 @@ use crate::i18n::{
 };
 use crate::profile::link_address;
 use crate::state::ServerState;
-use place::place;
 
 /// The open card, if its server is still known.
 pub(super) fn view(

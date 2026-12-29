@@ -1,13 +1,13 @@
 //! Right column of a server (F183): what it shows is a model state,
 //! the online members, the pinned list of the displayed chat
-//! (F218), the results of a search (F222) or a queue of a voice channel
-//! (F528), only one at a time.
+//! (F218), the results of a search (F222), a queue of a voice channel (F528) or
+//! the card of its music (F527), only one at a time.
 
 use disvoice_protocol::ChannelId;
 
 use super::AppModel;
 use super::pins::{PinMemory, PinsPanel};
-use super::playback::QueueOf;
+use super::playback::{Place, QueueOf};
 use super::search::{SearchMemory, SearchPanel};
 use crate::servers::ServerId;
 
@@ -35,6 +35,9 @@ pub(crate) enum Side {
     Search(Box<SearchPanel>),
     /// The music, or the videos, that wait in a voice channel (F528).
     Queue(QueueOf),
+    /// The card of the music of a voice channel, opened while a video is watched
+    /// in the call (F527, F533).
+    Music(Place),
 }
 
 impl Side {
@@ -42,7 +45,7 @@ impl Side {
     pub(crate) fn pins(&self) -> Option<&PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
-            Side::Members | Side::Search(_) | Side::Queue(_) => None,
+            Side::Members | Side::Search(_) | Side::Queue(_) | Side::Music(_) => None,
         }
     }
 
@@ -50,7 +53,15 @@ impl Side {
     pub(crate) fn queue(&self) -> Option<QueueOf> {
         match self {
             Side::Queue(of) => Some(*of),
-            Side::Members | Side::Pins(_) | Side::Search(_) => None,
+            Side::Members | Side::Pins(_) | Side::Search(_) | Side::Music(_) => None,
+        }
+    }
+
+    /// The card of the music that is open there.
+    pub(crate) fn music(&self) -> Option<Place> {
+        match self {
+            Side::Music(place) => Some(*place),
+            Side::Members | Side::Pins(_) | Side::Search(_) | Side::Queue(_) => None,
         }
     }
 
@@ -58,7 +69,7 @@ impl Side {
     pub(super) fn pins_mut(&mut self) -> Option<&mut PinsPanel> {
         match self {
             Side::Pins(panel) => Some(panel),
-            Side::Members | Side::Search(_) | Side::Queue(_) => None,
+            Side::Members | Side::Search(_) | Side::Queue(_) | Side::Music(_) => None,
         }
     }
 
@@ -66,7 +77,7 @@ impl Side {
     pub(crate) fn search(&self) -> Option<&SearchPanel> {
         match self {
             Side::Search(panel) => Some(panel),
-            Side::Members | Side::Pins(_) | Side::Queue(_) => None,
+            Side::Members | Side::Pins(_) | Side::Queue(_) | Side::Music(_) => None,
         }
     }
 
@@ -74,7 +85,7 @@ impl Side {
     pub(super) fn search_mut(&mut self) -> Option<&mut SearchPanel> {
         match self {
             Side::Search(panel) => Some(panel),
-            Side::Members | Side::Pins(_) | Side::Queue(_) => None,
+            Side::Members | Side::Pins(_) | Side::Queue(_) | Side::Music(_) => None,
         }
     }
 }

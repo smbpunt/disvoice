@@ -2,7 +2,7 @@
 //! it, with "Watch" and what follows for me alone. The same in the call, before
 //! "Watch" as after, and in the windows of the player (F535).
 
-use super::banner::{PlaybackBannerView, PlayingKind};
+use super::banner::PlaybackBannerView;
 use super::{CallView, PlayerWindowView, WatchView};
 use crate::app::playback::BarShown;
 use crate::player::PlayerWindow;
@@ -65,18 +65,10 @@ impl CallView {
     /// The bar of the video, at the bottom of the call whether I watch or not;
     /// `None` without a video.
     pub fn video_bar(&self) -> Option<VideoBar<'_>> {
-        let mut banners = self.banners.iter();
         Some(VideoBar {
-            banner: banners.find(|one| one.playing.kind == PlayingKind::Video)?,
+            banner: self.video.as_ref()?,
             watch: self.watch.as_ref()?,
         })
-    }
-
-    /// The banner of the music, at the top of the call; `None` while I watch
-    /// there.
-    pub fn music_banner(&self) -> Option<&PlaybackBannerView> {
-        let mut banners = self.banners.iter();
-        banners.find(|one| one.playing.kind == PlayingKind::Music)
     }
 
     /// Do I watch the video here: is its place kept?

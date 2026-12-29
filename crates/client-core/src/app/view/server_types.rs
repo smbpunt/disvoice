@@ -5,7 +5,7 @@ use disvoice_protocol::ChannelId;
 
 use super::super::intent::{AdminIntent, Intent, LevelTarget, NotifyIntent};
 use super::call_types::{CallView, MembersView};
-use super::{ChatView, ParticipantView, ShareItemView, WebcamItemView};
+use super::{ChatView, MusicView, ParticipantView, PlayingView, ShareItemView, WebcamItemView};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::{Lang, ServersLabel};
@@ -220,9 +220,11 @@ pub struct ChannelItem {
     pub in_voice: bool,
     /// Screen shares in progress in a voice channel (F120).
     pub shares: Vec<ShareItemView>,
-    /// What a voice channel plays, music then video (F527): not one of its
-    /// participants.
-    pub playing: Vec<super::PlayingView>,
+    /// The music of a voice channel (F527), beside its participants: it is not
+    /// one of them. A click opens its card.
+    pub music: Option<MusicView>,
+    /// Its video (F527), only read here.
+    pub video: Option<PlayingView>,
     /// Webcams on in a voice channel, for an admin alone (F477).
     pub webcams: Vec<WebcamItemView>,
     /// "Watch all" (F461), offered under several shares.

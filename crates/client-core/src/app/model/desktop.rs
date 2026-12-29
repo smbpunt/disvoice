@@ -153,7 +153,13 @@ impl AppModel {
     fn settings_tab_shown(&self) -> Option<SettingsTab> {
         match &self.panel {
             Some(Panel::Settings(settings)) => Some(settings.tab()),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
+            Some(
+                Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_)
+                | Panel::Group(_),
+            )
             | None => None,
         }
     }

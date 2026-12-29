@@ -21,7 +21,7 @@ pub use bar::BarShown;
 pub(crate) use bar::{BarNeeded, FullscreenBar};
 pub(crate) use control::{Control, control};
 pub use layout::Neighbours;
-pub(crate) use position::{drawn, moves_in, position, sent};
+pub(crate) use position::{changes_in, drawn, position, sent, wait_left};
 pub(crate) use rules::ChannelFacts;
 pub use rules::PlaybackRefusal;
 pub(crate) use sound::{OnAir, ViewerSound};

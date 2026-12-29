@@ -37,8 +37,8 @@ impl Root {
                 }
             }))
             // From the window itself, Tab goes to the videos of the call view,
-            // to the banner and to the queue.
-            .when(tab_leaves(view), |root| {
+            // to the banner, to the card of the music and to the queue.
+            .when(view.reached_by_tab(), |root| {
                 root.on_action(|_: &FocusNext, window, _| window.focus_next())
                     .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
             })
@@ -66,7 +66,7 @@ impl Root {
         let composer = self.view.focus == Some(Field::Composer);
         composer
             && self.view.open_select.is_none()
-            && tab_leaves(&self.view)
+            && self.view.reached_by_tab()
             && !self.focus.is_focused(window)
             && !self
                 .inputs
@@ -83,7 +83,8 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let field = input.read(cx).field();
-        let leaves = field == Field::Composer && tab_leaves(&self.view) && !lists_open(&self.view);
+        let leaves =
+            field == Field::Composer && self.view.reached_by_tab() && !lists_open(&self.view);
         let intent = match event {
             // Alone in its form, the composer gives the keyboard to the banner
             // and to the queue.
@@ -100,11 +101,6 @@ impl Root {
         };
         self.intents.send(intent);
     }
-}
-
-/// Is there something for Tab, outside the fields, and nothing over it?
-fn tab_leaves(view: &AppView) -> bool {
-    view.reached_by_tab() && !view.covered()
 }
 
 /// Tab chooses in the list of the composer while there is one (F113, F529).

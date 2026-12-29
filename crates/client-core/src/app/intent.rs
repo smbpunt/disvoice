@@ -59,7 +59,7 @@ pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};
 pub use pins::PinIntent;
-pub use playback::{PlaybackIntent, PlaybackOrder};
+pub use playback::{MusicCardIntent, PlaybackIntent, PlaybackOrder};
 pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
@@ -363,6 +363,8 @@ pub enum Intent {
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).
     MemberCard(MemberCardIntent),
+    /// Card of the music of a voice channel (F527).
+    MusicCard(MusicCardIntent),
     /// Link previews: warning before opening, "Hide" box (F387, F396).
     LinkPreview(LinkPreviewIntent),
     /// "Direct messages" section of the displayed server (F323, F325).

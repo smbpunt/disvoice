@@ -46,6 +46,7 @@ pub(crate) mod message_actions;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 mod mosaic;
+pub(crate) mod music_card;
 mod note;
 mod notice;
 mod notifications;

@@ -11,22 +11,28 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
     match label {
         PlaybackLabel::Music => "Musique",
         PlaybackLabel::Video => "Vidéo",
+        PlaybackLabel::Bot => "Bot",
         PlaybackLabel::Waiting => "En attente",
         PlaybackLabel::Loading => "Chargement…",
         PlaybackLabel::Paused => "En pause",
         PlaybackLabel::Pause => "Mettre en pause pour tous",
         PlaybackLabel::Resume => "Reprendre pour tous",
+        PlaybackLabel::PauseShort => "Pause",
+        PlaybackLabel::ResumeShort => "Reprendre",
         PlaybackLabel::Next => "Suivant",
         PlaybackLabel::Speed => "Vitesse pour tous",
         PlaybackLabel::Progress => "Avancement",
-        PlaybackLabel::MyVolume => "Mon volume",
+        PlaybackLabel::MyVolume => "Volume",
         PlaybackLabel::Queue(PlaybackMedia::Music) => "File de la musique",
         PlaybackLabel::Queue(PlaybackMedia::Video) => "File des vidéos",
+        PlaybackLabel::QueueShort => "File",
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
         PlaybackLabel::Remove => "Retirer",
         PlaybackLabel::WatchTogether => "Regarder ensemble",
         PlaybackLabel::Launching => "Lancement en cours…",
-        PlaybackLabel::Resuming => "Interrompue, reprise en attente…",
+        PlaybackLabel::HeldRefused => "YouTube refuse les demandes pour le moment.",
+        PlaybackLabel::HeldLost => "Interrompue : le serveur ne reçoit plus la musique.",
+        PlaybackLabel::HeldReady => "Interrompue, prête à reprendre.",
     }
 }
 
@@ -54,6 +60,10 @@ pub(crate) fn text(text: &PlaybackText) -> String {
         PlaybackText::Searching(title) => format!("Recherche de « {title} »…"),
         PlaybackText::Results(title) => format!("Résultats pour « {title} »"),
         PlaybackText::NothingFound(title) => format!("Aucun résultat pour « {title} »"),
+        PlaybackText::ResumeIn(left) => format!("Reprendre dans {left}"),
+        PlaybackText::HeldRefusedFor(left) => {
+            format!("YouTube refuse les demandes pour le moment. Reprise possible dans {left}.")
+        }
         PlaybackText::MusicLost(1) => {
             "La musique s'est arrêtée, le serveur ne la reçoit plus : 1 morceau retiré de la file"
                 .to_owned()

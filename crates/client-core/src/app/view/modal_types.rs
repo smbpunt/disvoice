@@ -29,6 +29,8 @@ pub enum ModalView {
     AdminToken(TokenView),
     /// Card of a member, floating near the click (F306).
     MemberCard(Box<MemberCardView>),
+    /// Card of the music of a voice channel, floating near the click (F527).
+    MusicCard(Box<super::FloatingMusicView>),
     /// The member picker (F321).
     MemberPicker(Box<super::MemberPickerView>),
     /// The name of a group (F318).

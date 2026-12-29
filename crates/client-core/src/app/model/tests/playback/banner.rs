@@ -15,7 +15,7 @@ use super::visibility::window;
 use super::*;
 use crate::app::command::Purpose;
 use crate::app::intent::{PlaybackOrder, SharedSlider, Slider, Step};
-use crate::app::view::{CenterView, PlaybackBannerView, PlayingKind, PlayingView};
+use crate::app::view::{CenterView, PlaybackBannerView, PlayingKind};
 use crate::desktop::WindowSeen;
 use crate::servers::RequestError;
 
@@ -26,15 +26,8 @@ fn call(rig: &Rig) -> crate::app::view::CallView {
     }
 }
 
-fn is_video(banner: &PlaybackBannerView) -> bool {
-    banner.playing.kind == PlayingKind::Video
-}
-
-/// That of the video.
 fn banner(rig: &Rig) -> PlaybackBannerView {
-    let banners = call(rig).banners;
-    let mut videos = banners.into_iter().filter(is_video);
-    videos.next().expect("a banner")
+    call(rig).video.expect("a banner")
 }
 
 /// Item 7, of `requester`, 200 s long, at 60 s.
@@ -65,8 +58,8 @@ fn moves_in(rig: &Rig) -> Option<Duration> {
     rig.harness.model.banner_moves_in(&rig.harness.states)
 }
 
-/// F527: shown beside the participants and in the list of the channels, and
-/// not one of them.
+/// F527: the music beside the participants and in the list of the channels, the
+/// video in that list alone; neither is one of them.
 #[test]
 fn what_plays_is_shown_but_not_counted() {
     let mut rig = Rig::new(Role::Member);
@@ -75,35 +68,38 @@ fn what_plays_is_shown_but_not_counted() {
         let mut channels = groups.into_iter().flat_map(|group| group.channels);
         channels.find(|shown| shown.id == channel(SALON)).unwrap()
     };
-    let (people, count) = (call(&rig).participants, item_of(&rig).participants.len());
-    assert_eq!((call(&rig).playing, call(&rig).banners), (vec![], vec![]));
+    let counted = |rig: &Rig| {
+        let (call, item) = (call(rig), item_of(rig));
+        let (people, listed) = (call.participants, item.participants);
+        (people, call.count, listed, item.count)
+    };
+    let before = counted(&rig);
+    assert_eq!((call(&rig).music, call(&rig).video), (None, None));
+    assert_eq!((item_of(&rig).music, item_of(&rig).video), (None, None));
+
     plays(&mut rig, BOB, PlaybackState::Playing);
-    let shown = call(&rig).playing;
-    let [playing] = shown.as_slice() else {
-        panic!("the video alone expected, got {shown:?}");
-    };
+    let video = item_of(&rig).video.expect("its line");
     assert_eq!(
-        (playing.kind, playing.label.as_str()),
-        (PlayingKind::Video, "Vidéo")
+        (video.kind, video.label.as_str(), video.title.as_str()),
+        (PlayingKind::Video, "Vidéo", "Un titre")
     );
-    assert_eq!(playing.title, "Un titre");
-    assert_eq!(item_of(&rig).playing, shown);
-    assert_eq!(call(&rig).participants, people);
-    assert_eq!(item_of(&rig).participants.len(), count);
-    // Two lines with a music, neither of them counted.
+    assert_eq!((call(&rig).music, item_of(&rig).music), (None, None));
+    assert_eq!(counted(&rig), before);
+
     rig.music(8, PlaybackState::Playing);
-    let labels = |shown: &[PlayingView]| -> Vec<_> {
-        shown.iter().map(|playing| playing.label.clone()).collect()
-    };
-    assert_eq!(labels(&call(&rig).playing), ["Musique", "Vidéo"]);
-    assert_eq!(item_of(&rig).playing, call(&rig).playing);
-    assert_eq!(call(&rig).participants, people);
-    assert_eq!(item_of(&rig).participants.len(), count);
-    rig.changed(None);
+    let music = call(&rig).music.expect("beside the participants");
+    assert_eq!(item_of(&rig).music.as_ref(), Some(&music));
     assert_eq!(
-        (call(&rig).playing, item_of(&rig).playing),
-        (vec![], vec![])
+        (music.playing.kind, music.playing.label.as_str()),
+        (PlayingKind::Music, "Musique")
     );
+    assert_eq!(music.playing.title, "Un titre");
+    assert_eq!(item_of(&rig).video, Some(video));
+    assert_eq!(counted(&rig), before);
+
+    rig.changed(None);
+    assert_eq!((call(&rig).music, call(&rig).video), (None, None));
+    assert_eq!((item_of(&rig).music, item_of(&rig).video), (None, None));
 }
 
 /// F528: without the control, no button, and a bar that does not move.
@@ -112,6 +108,8 @@ fn the_banner_shows_only_what_i_may_do() {
     let mut rig = Rig::new(Role::Member);
     plays(&mut rig, BOB, PlaybackState::Playing);
     let shown = banner(&rig);
+    // F526: the volume of a video is that of the player of YouTube.
+    assert!(!format!("{shown:?}").contains("PlaybackVolume"));
     assert_eq!(shown.requester, "Demandé par bob");
     assert_eq!(
         (shown.time.to_string(), shown.state),
@@ -120,8 +118,7 @@ fn the_banner_shows_only_what_i_may_do() {
     let progress = shown.progress.unwrap();
     assert_eq!((progress.slider.permille, progress.movable), (300, false));
     assert_eq!(shown.controls, None);
-    // F526: the volume of a video is that of the player of YouTube.
-    assert!(shown.my_volume.is_none() && shown.queue.is_some());
+    assert!(shown.queue.is_some());
 
     plays(&mut rig, ME, PlaybackState::Paused);
     let shown = banner(&rig);

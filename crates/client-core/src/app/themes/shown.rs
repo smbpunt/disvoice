@@ -48,8 +48,14 @@ pub(crate) fn themed_server(
     }
     match panel {
         Some(Panel::Settings(_)) => return None,
-        Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_)) | None => {
-        }
+        Some(
+            Panel::Admin(_)
+            | Panel::Token(_)
+            | Panel::MemberCard(_)
+            | Panel::Music(_)
+            | Panel::Group(_),
+        )
+        | None => {}
     }
     match screen {
         Screen::Server(server) => Some(server),

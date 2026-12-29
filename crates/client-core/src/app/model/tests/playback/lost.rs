@@ -68,44 +68,24 @@ fn it_ends_with_a_new_music_or_the_channel() {
     assert!(rig.harness.model.playback.lost.is_none());
 }
 
-/// F549: a music the server no longer receives waits to resume; a video that
-/// waits only waits.
+/// F525: in a channel that has just emptied, nothing was interrupted: music and
+/// video only wait.
 #[test]
-fn an_interrupted_music_says_it_waits() {
-    let mut rig = Rig::new(Role::Member);
-    for (media, expected) in [
-        (PlaybackMedia::Music, "Interrompue, reprise en attente…"),
-        (PlaybackMedia::Video, "En attente"),
-    ] {
-        rig.changed(None);
-        plays(&mut rig, media, PlaybackState::Waiting);
-        let banners = call(&rig).banners;
-        let banner = banners.first().expect("a banner");
-        assert_eq!(banner.state.as_deref(), Some(expected));
-    }
-}
-
-/// F525: in a channel that has just emptied, nothing was interrupted.
-#[test]
-fn music_of_an_empty_channel_only_waits() {
+fn what_plays_in_an_empty_channel_only_waits() {
     let mut rig = Rig::new(Role::Admin);
     with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
-    let music = item(7, PlaybackMedia::Music, BOB);
-    rig.told(started(current_in(JEUX, music, PlaybackState::Waiting, 60)));
-    let of = channel(JEUX);
-    rig.intent(Intent::PlaybackOrder(
-        A,
-        of,
-        PlaybackOrder::OpenQueue(PlaybackMedia::Music),
-    ));
-    let said = |rig: &Rig| {
+    for media in PlaybackMedia::ALL {
+        let waits = current_in(JEUX, item(7, media, BOB), PlaybackState::Waiting, 60);
+        rig.told(started(waits));
+        let open = PlaybackOrder::OpenQueue(media);
+        rig.intent(Intent::PlaybackOrder(A, channel(JEUX), open));
         let SideView::Queue(queue) = rig.harness.server_view().side else {
             panic!("its queue expected");
         };
-        queue.banner.expect("a banner").state
-    };
-    assert_eq!(said(&rig).as_deref(), Some("En attente"));
-    rig.message(voice_joined(BOB, JEUX, VoiceJoinReason::Joined));
-    let interrupted = "Interrompue, reprise en attente…";
-    assert_eq!(said(&rig).as_deref(), Some(interrupted));
+        let said = match media {
+            PlaybackMedia::Music => queue.music.expect("its card").state,
+            PlaybackMedia::Video => queue.banner.expect("its banner").state,
+        };
+        assert_eq!(said.as_deref(), Some("En attente"), "{media:?}");
+    }
 }

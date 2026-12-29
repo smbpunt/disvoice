@@ -63,6 +63,7 @@ pub(crate) fn shown(
         Panel::Admin(admin) => Popup::Window(admin.changes()),
         Panel::Token(token) => Popup::Window(token_changes(token)),
         Panel::MemberCard(card) => Popup::Window(card.changes()),
+        Panel::Music(_) => Popup::Window(Changes::Untouched),
         Panel::Group(group) => Popup::Window(group.changes()),
     })
 }
