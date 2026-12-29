@@ -216,6 +216,14 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T241.5** — Couper puis rendre le casque pendant une vidéo : silence, puis même volume. Un prioritaire parle : la vidéo ne baisse pas.
 - **T241.6** — Pendant une publicité, couper puis rendre le casque : silence, puis le volume choisi revient pour la vidéo.
 
+### Corrections d'affichage (T229)
+
+- **T229.1** — Windows : réduire, agrandir et fermer, clic lent puis rapide, et déplacer la fenêtre par la barre du haut ; avec un thème animé, un partage regardé, une vidéo YouTube, puis chacun des cinq menus ouvert. Un seul clic suffit, le menu se ferme.
+- **T229.2** — macOS : un menu ouvert, déplacer la fenêtre par la barre du haut. Le menu se ferme et la fenêtre bouge.
+- **T229.3** — Chaque curseur au début, au milieu et à la fin, en français et en anglais, en grand et à 860 × 600, pendant un partage : il suit sur toute sa longueur.
+- **T229.4** — Appel seul, à plusieurs, puis assez nombreux pour défiler, avec et sans webcam, avec un bandeau : avatars centrés, ou défilement avec le premier et le dernier entiers.
+- **T229.5** — Partage puis vidéo, sans webcam, avec une webcam, puis webcam masquée : ni rangée ni vide sans webcam, sinon seulement ceux qui filment.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows
