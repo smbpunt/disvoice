@@ -18,8 +18,8 @@
 //! is known and before the blocks are processed: what was captured before
 //! that instant is thrown away by the transmit chain.
 //!
-//! The sounds of the watched shares (F123, F463) are added after the voice, in
-//! stereo. They never go through echo cancellation or noise reduction:
+//! The sounds of the watched shares (F123, F463) and the music of the channel
+//! (F526) are added after the voice, in stereo. They never go through echo cancellation or noise reduction:
 //! the played frame, downmixed to mono, serves only as a reference for
 //! echo cancellation, so that a viewer's microphone on speakers
 //! does not send this sound back into voice.
@@ -40,6 +40,7 @@ use super::gate::{AdminMute, AnnouncedCut, PriorityRight, PriorityVoice, RELEASE
 use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
+use super::music::ListenVolume;
 use super::playback::PlaybackPipeline;
 use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
@@ -49,6 +50,7 @@ use super::shares::HeardShares;
 use super::unheard::UnheardSettings;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::MicKeys;
+use crate::voice::MusicFrame;
 use paths::{InputPath, OutputPath};
 
 /// Pause between two steps.
@@ -86,6 +88,8 @@ pub(crate) enum Command {
     Duck(Duck),
     /// Shares heard, each at its own volume (F463).
     Shares(HeardShares),
+    /// My own volume of the music (F526).
+    MusicVolume(ListenVolume),
     /// All the volumes, replaced at once.
     Volumes(BTreeMap<UserId, UserVolume>),
     Bitrate(Bitrate),
@@ -117,6 +121,8 @@ pub(crate) struct WorkerLinks {
     pub(crate) incoming: mpsc::Receiver<IncomingFrame>,
     /// Sounds of the watched shares, the sharer in `user_id`.
     pub(crate) share: mpsc::Receiver<IncomingFrame>,
+    /// Music of the channel.
+    pub(crate) music: mpsc::Receiver<MusicFrame>,
     pub(crate) outgoing: mpsc::Sender<OutgoingFrame>,
     pub(crate) level: watch::Sender<Level>,
     pub(crate) speaking: watch::Sender<SpeakingState>,
@@ -209,6 +215,11 @@ impl Worker {
                 tracing::warn!("share sound reception: {error}");
             }
         }
+        while let Ok(frame) = self.links.music.try_recv() {
+            if let Err(error) = self.playback.push_music(frame, now) {
+                tracing::warn!("music reception: {error}");
+            }
+        }
         self.play(now);
         self.capture(now);
         self.publish_states();
@@ -259,12 +270,7 @@ impl Worker {
             }
             Command::PriorityRight(right) => self.capture.set_priority_right(right),
             Command::Unheard(settings) => self.capture.set_unheard(settings),
-            Command::ChannelChanged => {
-                self.capture.change_channel();
-                // The voices of the new place start at their own level, not at
-                // the one reached in the old place, maybe by someone else.
-                self.playback.forget_voices();
-            }
+            Command::ChannelChanged => self.change_channel(),
             Command::MicTest(action) => {
                 let speaking = self.capture.mic_test(action);
                 self.announce(speaking);
@@ -272,6 +278,7 @@ impl Worker {
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
             Command::Duck(duck) => self.playback.set_duck(duck),
             Command::Shares(heard) => self.playback.hear_shares(&heard, self.clock.now()),
+            Command::MusicVolume(volume) => self.playback.set_music_volume(volume),
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {
                 if let Err(error) = self.capture.set_bitrate(bitrate) {
@@ -293,6 +300,15 @@ impl Worker {
         }
     }
 
+    fn change_channel(&mut self) {
+        self.capture.change_channel();
+        // The voices of the new place start at their own level, not at the one
+        // reached in the old place, maybe by someone else.
+        self.playback.forget_voices();
+        // Nor is the end of its music mixed with the one played here.
+        while self.links.music.try_recv().is_ok() {}
+    }
+
     fn announce(&self, speaking: Option<SpeakingState>) {
         if let Some(state) = speaking {
             self.links.speaking.send_replace(state);
@@ -305,6 +321,7 @@ impl Worker {
     fn finish_step(&mut self, now: Duration, deadline: Duration) -> Flow {
         while self.links.incoming.try_recv().is_ok() {}
         while self.links.share.try_recv().is_ok() {}
+        while self.links.music.try_recv().is_ok() {}
         if self.playback.cue_playing() {
             self.play(now);
         }
@@ -317,7 +334,7 @@ impl Worker {
     }
 
     /// Keeps the speaker fed; each played frame, microphone test
-    /// playback and share sound included, also serves as the reference for
+    /// playback, share sound and music included, also serves as the reference for
     /// echo cancellation (downmixed to mono).
     fn play(&mut self, now: Duration) {
         while self.output.needs_more() {

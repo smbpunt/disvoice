@@ -6,11 +6,12 @@
 //! The sounds of the watched shares (F122, F123, F463) follow the same path
 //! in lanes of their own ([`ShareLanes`]), added to the voice (mono, copied
 //! left and right) in the played stereo frame. "Headset muted" mutes them
-//! too. The limiter goes through only once, on the final stereo frame
+//! too. So does the music of the channel ([`MusicLane`]), after them. The
+//! limiter goes through only once, on the final stereo frame
 //! ([`PlaybackPipeline::render`]).
 //!
-//! Under a priority speaker (F433), each voice and each share go through their
-//! own fade, on top of their volume; the interface sounds do not.
+//! Under a priority speaker (F433), each voice, each share and the music go
+//! through their own fade, on top of their volume; the interface sounds do not.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -23,9 +24,11 @@ use super::cue::{CueKind, CuePlayer};
 use super::duck::{Duck, Ramp};
 use super::jitter::{JitterBuffer, Playout};
 use super::mixer::{add_voice, limit, spread};
+use super::music::{ListenVolume, MusicLane};
 use super::settings::{CueVolume, MuteState, UserVolume};
 use super::shares::{HeardShares, ShareLanes};
 use super::{AudioError, FRAME_SAMPLES, IncomingFrame};
+use crate::voice::MusicFrame;
 
 /// A speaker silent for this delay is forgotten (buffer and decoder).
 pub(super) const IDLE_SPEAKER: Duration = Duration::from_secs(10);
@@ -48,6 +51,7 @@ pub(crate) struct PlaybackPipeline {
     voice: [f32; FRAME_SAMPLES],
     mix: [f32; FRAME_SAMPLES],
     shares: ShareLanes,
+    music: MusicLane,
     stereo: [f32; STEREO_FRAME_SAMPLES],
 }
 
@@ -67,6 +71,7 @@ impl PlaybackPipeline {
             voice: [0.0; FRAME_SAMPLES],
             mix: [0.0; FRAME_SAMPLES],
             shares: ShareLanes::new(),
+            music: MusicLane::new(),
             stereo: [0.0; STEREO_FRAME_SAMPLES],
         }
     }
@@ -87,11 +92,12 @@ impl PlaybackPipeline {
         self.cues.is_playing()
     }
 
-    /// Forgets the voices and the received share sounds (channel left); an
-    /// interface sound in progress continues.
+    /// Forgets the voices, the received share sounds and the music (channel
+    /// left); an interface sound in progress continues.
     pub(crate) fn forget_voices(&mut self) {
         self.speakers.clear();
         self.shares.forget();
+        self.music.forget(self.mute);
     }
 
     /// Whom a priority speaker lowers (F433): each source heads there from its
@@ -102,6 +108,7 @@ impl PlaybackPipeline {
             speaker.ramp.head_for(level, rise);
         }
         self.shares.set_duck(&duck);
+        self.music.set_duck(&duck);
         self.duck = duck;
     }
 
@@ -120,7 +127,21 @@ impl PlaybackPipeline {
         self.shares.push(frame, now)
     }
 
-    /// Adds the share sounds to the mono frame `voice` (voice, interface
+    /// My own volume of the music (F526).
+    pub(crate) fn set_music_volume(&mut self, volume: ListenVolume) {
+        self.music.set_volume(volume);
+    }
+
+    /// Files a frame of the music received at `now`.
+    pub(crate) fn push_music(
+        &mut self,
+        frame: MusicFrame,
+        now: Duration,
+    ) -> Result<(), AudioError> {
+        self.music.push(frame, now)
+    }
+
+    /// Adds the share sounds and the music to the mono frame `voice` (voice, interface
     /// sounds, microphone test playback) and returns the interleaved
     /// stereo frame to play, passed once through the limiter.
     pub(crate) fn render(
@@ -130,6 +151,7 @@ impl PlaybackPipeline {
     ) -> &[f32; STEREO_FRAME_SAMPLES] {
         spread(voice, &mut self.stereo);
         self.shares.add_to(&mut self.stereo, now, self.mute.plays());
+        self.music.add_to(&mut self.stereo, now, self.mute);
         limit(&mut self.stereo);
         &self.stereo
     }

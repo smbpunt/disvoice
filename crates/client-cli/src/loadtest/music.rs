@@ -17,7 +17,6 @@ mod program;
 mod report;
 mod sound;
 
-use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,7 +25,6 @@ use anyhow::Context;
 use disvoice_client_core::{ConnectRequest, Connection, Identity, KnownServers, ServerAddress};
 use disvoice_protocol::{
     ChannelId, ClientMessage, PlaybackMedia, PlaybackRequest, PlaybackTarget, PlaylistId,
-    ServerMessage, TrackSource, UserId,
 };
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -39,34 +37,8 @@ pub(super) use heard::HeardMusic;
 pub(super) use key::MusicKey;
 pub(super) use report::{Summary, print, summarize};
 
-/// Number under which the music goes through the voice session of the client,
-/// which does not hear it yet (T224): its track is passed off as that of a
-/// member who does not exist. The server knows nothing of it.
-const MUSIC: u64 = 1 << 40;
-
 /// Playlists launched in the first channel: two members, 100 entries each.
 const LAUNCHERS_OF_THE_LONG_QUEUE: usize = 2;
-
-/// The same message, the track of the music being that of [`MUSIC`].
-pub(super) fn with_music(message: &ServerMessage) -> anyhow::Result<Cow<'_, ServerMessage>> {
-    let ServerMessage::VoiceTrack {
-        source: TrackSource::Music,
-        mid,
-    } = message
-    else {
-        return Ok(Cow::Borrowed(message));
-    };
-    let user_id = UserId::new(MUSIC)?;
-    Ok(Cow::Owned(ServerMessage::VoiceTrack {
-        source: TrackSource::Member { user_id },
-        mid: mid.clone(),
-    }))
-}
-
-/// Is this track the one of the music?
-pub(super) fn is_music(user: UserId) -> bool {
-    user.get() == MUSIC
-}
 
 /// Part of a client in the music, by its place in its channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,8 +1,8 @@
 //! Client voice transport: WebRTC session (str0m) to the server's relay,
 //! independent of the sound card. It is given already-encoded Opus frames
 //! (48 kHz, 20 ms); it returns those of the other participants,
-//! identified by their speaker. The audio chain (capture, Opus, playback)
-//! plugs in above it.
+//! identified by their speaker, and those of the music of the channel (F544).
+//! The audio chain (capture, Opus, playback) plugs in above it.
 //!
 //! Signalling goes through the [`Connection`]: the application reads the
 //! server messages and gives each one to [`VoiceSession::handle_server_message`],
@@ -60,6 +60,25 @@ pub struct IncomingFrame {
     pub payload: Arc<[u8]>,
 }
 
+/// Frame of the music of the channel (F544): nobody's voice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MusicFrame {
+    /// RTP timestamp, in samples at 48 kHz: the time of the channel, that the
+    /// silences do not stop.
+    pub rtp_time: u64,
+    /// Stereo Opus packet of 20 ms, as the music program gave it.
+    pub payload: Arc<[u8]>,
+}
+
+/// What is received on a voice session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VoiceFrame {
+    /// The voice of another participant.
+    Member(IncomingFrame),
+    /// The music of the channel.
+    Music(MusicFrame),
+}
+
 /// Voice transport error.
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
@@ -93,7 +112,7 @@ impl VoiceError {
 /// Voice session open to a server's relay.
 pub struct VoiceSession {
     commands: mpsc::Sender<Command>,
-    frames: mpsc::Receiver<IncomingFrame>,
+    frames: mpsc::Receiver<VoiceFrame>,
     connected: watch::Receiver<bool>,
     /// Frames handed to the transport since the opening.
     sent: watch::Sender<u64>,
@@ -153,6 +172,10 @@ impl VoiceSession {
 
     /// Handles a server message if it concerns voice transport;
     /// returns the response to send to the server, if any.
+    ///
+    /// Right after a change of channel, the server may still be answering the
+    /// session just left: what comes before the answer to the offer of this
+    /// one is ignored.
     pub async fn handle_server_message(
         &self,
         message: &ServerMessage,
@@ -172,15 +195,17 @@ impl VoiceSession {
                 let (reply, done) = oneshot::channel();
                 self.command(Command::Offer(sdp.into_inner(), reply))
                     .await?;
-                let answer = done.await.map_err(|_| VoiceError::Closed)??;
+                let Some(answer) = done.await.map_err(|_| VoiceError::Closed)?? else {
+                    return Ok(None);
+                };
                 let sdp = SessionDescription::new(answer).map_err(VoiceError::sdp)?;
                 Ok(Some(ClientMessage::SdpAnswer {
                     session: MediaSession::Voice,
                     sdp,
                 }))
             }
-            VoiceSignal::Track(user, mid) => {
-                self.command(Command::Track(user, Mid::from(mid.as_str())))
+            VoiceSignal::Track(source, mid) => {
+                self.command(Command::Track(source, Mid::from(mid.as_str())))
                     .await?;
                 Ok(None)
             }
@@ -226,9 +251,9 @@ impl VoiceSession {
         self.sent.subscribe()
     }
 
-    /// Next frame received from another participant; `None` when the
-    /// session is closed.
-    pub async fn next_frame(&mut self) -> Option<IncomingFrame> {
+    /// Next frame received, of another participant or of the music; `None`
+    /// when the session is closed.
+    pub async fn next_frame(&mut self) -> Option<VoiceFrame> {
         self.frames.recv().await
     }
 

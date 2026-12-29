@@ -1,8 +1,15 @@
 //! Signals generated for the tests (sine, white noise), without a sound card.
 
 use std::f32::consts::TAU;
+#[cfg(feature = "share")]
+use std::sync::Arc;
 
 use super::SAMPLE_RATE;
+#[cfg(feature = "share")]
+use super::{
+    FRAME_SAMPLES,
+    codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder},
+};
 
 /// Sine of `frequency` Hz at 48 kHz.
 pub(crate) fn sine(frequency: f32, amplitude: f32, len: usize) -> Vec<f32> {
@@ -13,6 +20,25 @@ pub(crate) fn sine(frequency: f32, amplitude: f32, len: usize) -> Vec<f32> {
 pub(crate) fn sine_at(frequency: f32, amplitude: f32, len: usize, rate: u32) -> Vec<f32> {
     (0..len)
         .map(|index| amplitude * (TAU * frequency * index as f32 / rate as f32).sin())
+        .collect()
+}
+
+/// Two ears encoded in stereo Opus, by frames of 20 ms, as a share or the music
+/// is.
+#[cfg(feature = "share")]
+pub(crate) fn stereo_packets(left: &[f32], right: &[f32]) -> Vec<Arc<[u8]>> {
+    let mut encoder = ShareAudioEncoder::new().unwrap();
+    let frames = left.as_chunks::<FRAME_SAMPLES>().0.iter();
+    frames
+        .zip(right.as_chunks::<FRAME_SAMPLES>().0)
+        .map(|(left, right)| {
+            let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
+            let pairs = stereo.as_chunks_mut::<2>().0.iter_mut();
+            for ((pair, left), right) in pairs.zip(left).zip(right) {
+                *pair = [*left, *right];
+            }
+            Arc::from(encoder.encode(&stereo).unwrap())
+        })
         .collect()
 }
 

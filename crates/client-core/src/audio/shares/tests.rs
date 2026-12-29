@@ -6,8 +6,7 @@ use disvoice_protocol::PriorityAttenuation;
 
 use super::*;
 use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::ShareAudioEncoder;
-use crate::audio::test_signals::{amplitude_at, sine_at};
+use crate::audio::test_signals::{amplitude_at, sine_at, stereo_packets};
 
 const FRAME: Duration = Duration::from_millis(20);
 
@@ -33,18 +32,8 @@ fn heard(shares: &[(u64, u16)]) -> HeardShares {
 
 /// Same tone in both ears, encoded.
 fn tone(frequency: f32) -> Vec<Arc<[u8]>> {
-    let mut encoder = ShareAudioEncoder::new().unwrap();
     let signal = sine_at(frequency, 0.2, FRAMES * FRAME_SAMPLES, SAMPLE_RATE);
-    let frames = signal.as_chunks::<FRAME_SAMPLES>().0.iter();
-    frames
-        .map(|frame| {
-            let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
-            for (pair, sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(frame) {
-                pair.fill(*sample);
-            }
-            Arc::from(encoder.encode(&stereo).unwrap())
-        })
-        .collect()
+    stereo_packets(&signal, &signal)
 }
 
 /// Lanes fed by four sharers (1 to 4) who never stop, whoever is heard.

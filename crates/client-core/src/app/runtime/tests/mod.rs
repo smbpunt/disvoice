@@ -28,6 +28,7 @@ mod member_card;
 mod member_count;
 mod mentions;
 mod moderation;
+mod music;
 mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;

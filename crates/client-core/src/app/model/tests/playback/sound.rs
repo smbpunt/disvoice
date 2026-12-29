@@ -6,7 +6,10 @@ use disvoice_protocol::{PriorityEvent, PriorityState};
 
 use super::windows::go;
 use super::*;
+use crate::app::intent::Slider;
+use crate::app::model::AudioPlan;
 use crate::app::model::share_viewer::ViewerMove;
+use crate::app::model::tests::slide;
 use crate::audio::MuteState;
 use crate::player::PlayerVolume;
 
@@ -176,4 +179,25 @@ fn a_video_muted_in_the_player_mutes_the_next_ones() {
     rig.run(3);
     rig.intent(Intent::ToggleDeafen);
     assert_eq!(rig.sound, Some(sound(50, PlayerMute::Off)));
+}
+
+/// F526: the bar of the music sets what the audio chain plays it at, at once,
+/// and leaves the video as it is.
+#[test]
+fn the_volume_of_the_music_goes_to_the_audio_chain_alone() {
+    let mut rig = Rig::watching(Role::Member);
+    let plan = |rig: &Rig| {
+        let plan = rig.harness.model.audio_plan(&rig.harness.states);
+        plan.expect("in voice")
+    };
+    let before = plan(&rig);
+    assert_eq!(before.music.percent(), 50, "at first");
+    rig.intent(slide(Slider::PlaybackVolume, 200));
+    let after = plan(&rig);
+    assert_eq!(after.music.percent(), 20);
+    let music = before.music;
+    assert_eq!(AudioPlan { music, ..after }, before);
+    rig.run(2);
+    assert_eq!(rig.sound, Some(sound(50, PlayerMute::Off)));
+    assert_eq!(told(&mut rig), []);
 }

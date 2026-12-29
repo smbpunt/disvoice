@@ -1,13 +1,14 @@
 //! Voice transport task: owns the WebRTC session (str0m) and its
 //! UDP port. Sends the client's Opus frames on its track, and returns those
-//! of the other participants, identified by the track that carries them.
+//! of the other participants and of the music, told apart by the track that
+//! carries them.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::TrackSource;
 use str0m::change::SdpPendingOffer;
 use str0m::config::CryptoProvider;
 use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid};
@@ -16,7 +17,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
 
-use super::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError};
+use super::{IncomingFrame, MusicFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceFrame};
 
 /// UDP receive buffer size.
 const DATAGRAM_BUFFER: usize = 2048;
@@ -28,25 +29,27 @@ const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 pub(super) enum Command {
     /// Server answer to the initial offer.
     Answer(String, oneshot::Sender<Result<(), VoiceError>>),
-    /// Server offer; the SDP answer is returned.
-    Offer(String, oneshot::Sender<Result<String, VoiceError>>),
-    /// Association of a track with a speaker.
-    Track(UserId, Mid),
+    /// Server offer; the SDP answer is returned, `None` if the offer is not
+    /// for this session.
+    Offer(String, oneshot::Sender<Result<Option<String>, VoiceError>>),
+    /// Association of a track with what it carries.
+    Track(TrackSource, Mid),
     /// ICE candidate from the server.
     Candidate(String),
     /// Opus frame to send.
     Frame(OutgoingFrame),
 }
 
-/// Client WebRTC session and its track → speaker table.
+/// Client WebRTC session and what each of its tracks carries.
 pub(super) struct Transport {
     rtc: Rtc,
     socket: UdpSocket,
     local: SocketAddr,
     own_mid: Mid,
+    /// The offer of this session, until the server answers it.
     pending: Option<SdpPendingOffer>,
-    speakers: HashMap<Mid, UserId>,
-    frames: mpsc::Sender<IncomingFrame>,
+    sources: HashMap<Mid, TrackSource>,
+    frames: mpsc::Sender<VoiceFrame>,
     connected: watch::Sender<bool>,
 }
 
@@ -55,7 +58,7 @@ impl Transport {
     pub(super) fn new(
         crypto: Arc<CryptoProvider>,
         socket: UdpSocket,
-        frames: mpsc::Sender<IncomingFrame>,
+        frames: mpsc::Sender<VoiceFrame>,
         connected: watch::Sender<bool>,
     ) -> Result<(Self, String), VoiceError> {
         let local = socket.local_addr()?;
@@ -63,6 +66,9 @@ impl Transport {
             .set_crypto_provider(crypto)
             .clear_codecs()
             .enable_opus(true, false)
+            // The jitter buffers put the frames back in order themselves: held
+            // here, those that follow a lost one would come 300 ms late.
+            .set_reordering_size_audio(0)
             .build(Instant::now());
         let candidate =
             Candidate::host(local, "udp").map_err(|error| VoiceError::Rtc(error.to_string()))?;
@@ -78,7 +84,7 @@ impl Transport {
             local,
             own_mid,
             pending: Some(pending),
-            speakers: HashMap::new(),
+            sources: HashMap::new(),
             frames,
             connected,
         };
@@ -136,8 +142,8 @@ impl Transport {
             Command::Offer(sdp, reply) => {
                 let _ = reply.send(self.accept_offer(&sdp));
             }
-            Command::Track(user, mid) => {
-                self.speakers.insert(mid, user);
+            Command::Track(source, mid) => {
+                self.sources.insert(mid, source);
             }
             Command::Candidate(line) => {
                 let text = line.strip_prefix("a=").unwrap_or(&line);
@@ -150,7 +156,15 @@ impl Transport {
         }
     }
 
+    /// Answer to the offer of this session. One to the offer of the session
+    /// just left is ignored: it does not name our track, whose identifier is
+    /// drawn at random.
     fn accept_answer(&mut self, sdp: &str) -> Result<(), VoiceError> {
+        let ours = format!("a=mid:{}", self.own_mid);
+        if self.pending.is_some() && !sdp.lines().any(|line| line == ours) {
+            tracing::debug!("answer to another voice session ignored");
+            return Ok(());
+        }
         let answer = str0m::change::SdpAnswer::from_sdp_string(sdp).map_err(VoiceError::sdp)?;
         let pending = self
             .pending
@@ -162,14 +176,21 @@ impl Transport {
             .map_err(VoiceError::sdp)
     }
 
-    fn accept_offer(&mut self, sdp: &str) -> Result<String, VoiceError> {
+    /// Offer of the server; the answer to send. The server answers ours before
+    /// it makes any: one that comes sooner is for the session just left, and
+    /// taking it would lose our own.
+    fn accept_offer(&mut self, sdp: &str) -> Result<Option<String>, VoiceError> {
+        if self.pending.is_some() {
+            tracing::debug!("offer to another voice session ignored");
+            return Ok(None);
+        }
         let offer = str0m::change::SdpOffer::from_sdp_string(sdp).map_err(VoiceError::sdp)?;
         let answer = self
             .rtc
             .sdp_api()
             .accept_offer(offer)
             .map_err(VoiceError::sdp)?;
-        Ok(answer.to_sdp_string())
+        Ok(Some(answer.to_sdp_string()))
     }
 
     /// Sends a frame on the client's track. Before the connection, the
@@ -220,13 +241,17 @@ impl Transport {
                 self.rtc.disconnect();
             }
             Event::MediaData(data) => {
-                let Some(user_id) = self.speakers.get(&data.mid).copied() else {
+                let Some(source) = self.sources.get(&data.mid).copied() else {
                     return;
                 };
-                let frame = IncomingFrame {
-                    user_id,
-                    rtp_time: data.time.numer(),
-                    payload: data.data,
+                let (rtp_time, payload) = (data.time.numer(), data.data);
+                let frame = match source {
+                    TrackSource::Member { user_id } => VoiceFrame::Member(IncomingFrame {
+                        user_id,
+                        rtp_time,
+                        payload,
+                    }),
+                    TrackSource::Music => VoiceFrame::Music(MusicFrame { rtp_time, payload }),
                 };
                 // Late consumer: the frame is lost rather than
                 // blocking the transport.
@@ -237,3 +262,6 @@ impl Transport {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

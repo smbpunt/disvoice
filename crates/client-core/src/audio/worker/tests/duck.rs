@@ -2,6 +2,8 @@
 //! plays them. Each scene is played twice, with and without the priority:
 //! the ratio of the two, sample by sample, is the gain applied ([`scene`]).
 
+#[cfg(feature = "share")]
+mod music;
 mod scene;
 #[cfg(feature = "share")]
 mod share;

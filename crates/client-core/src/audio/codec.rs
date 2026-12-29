@@ -165,6 +165,11 @@ impl ShareAudioDecoder {
         frame[len..].fill(0.0);
         Ok(())
     }
+
+    /// Forgets the frames decoded so far: the next one follows none of them.
+    pub(crate) fn reset(&mut self) -> Result<(), AudioError> {
+        self.decoder.reset_state().map_err(AudioError::codec)
+    }
 }
 
 #[cfg(test)]

@@ -9,13 +9,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
-    ConnectRequest, Connection, Identity, IncomingFrame, KnownServers, OutgoingFrame, VoiceSession,
+    ConnectRequest, Connection, Identity, KnownServers, OutgoingFrame, VoiceFrame, VoiceSession,
     connect,
 };
 use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, UserId, VideoKind};
 use tokio::sync::{Semaphore, mpsc, watch};
 
-use super::music::{self, HeardMusic, MusicPart, is_music, with_music};
+use super::music::{self, HeardMusic, MusicPart};
 use super::sharing::{ClientScreen, ScreenPart, ScreenResult, ScreenSettings};
 use super::stats::{Counts, ListenerStats, WARMUP_FLAG};
 use crate::synthetic::{self, Header};
@@ -213,8 +213,7 @@ impl Simulated {
     }
 
     async fn on_message(&mut self, message: &ServerMessage) -> anyhow::Result<()> {
-        let told = with_music(message)?;
-        if let Some(reply) = self.session.handle_server_message(&told).await? {
+        if let Some(reply) = self.session.handle_server_message(message).await? {
             self.connection.send(reply).await?;
         }
         self.state.screen.on_message(message).await?;
@@ -273,15 +272,17 @@ impl ClientState {
     /// client has just become ready.
     fn receive(
         &mut self,
-        frame: &IncomingFrame,
+        frame: &VoiceFrame,
         phase: &mut watch::Receiver<Phase>,
     ) -> anyhow::Result<bool> {
-        match &mut self.music {
-            Some(music) if is_music(frame.user_id) => {
-                music.record(&frame.payload, frame.rtp_time, synthetic::now_us());
+        match frame {
+            VoiceFrame::Member(frame) => self.hear(frame.user_id, &frame.payload, phase),
+            VoiceFrame::Music(frame) => {
+                if let Some(music) = &mut self.music {
+                    music.record(&frame.payload, frame.rtp_time, synthetic::now_us());
+                }
                 Ok(self.warmed_up())
             }
-            Some(_) | None => self.hear(frame.user_id, &frame.payload, phase),
         }
     }
 

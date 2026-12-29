@@ -753,6 +753,7 @@ Précisions :
 
 - Le serveur est ICE-lite et annonce un seul candidat hôte : l'adresse publique de sa configuration (`public_audio_address`, derrière un NAT ou dans Docker ; un nom d'hôte y est résolu au démarrage puis chaque minute, la dernière adresse connue restant annoncée si le DNS ne répond pas) si elle est connue, sinon son adresse d'écoute, ou, s'il écoute sur toutes les interfaces, l'adresse par laquelle le client l'a joint en TCP.
 - Une offre client de la session `voice` ne contient que des m-lines audio (sinon `invalid_state`) ; un SDP illisible donne `malformed_message`.
+- La signalisation d'une session `voice` quittée peut encore arriver après l'offre de la suivante. Le serveur répond toujours à l'offre d'un client avant de lui en faire une : tant que cette réponse manque, le client ignore les `sdp_offer` reçus, et toute réponse qui ne nomme pas le `mid` de sa piste.
 - Les `voice_track` d'une renégociation précèdent l'`sdp_offer` qui ajoute leurs pistes. Une piste retirée peut voir son `mid` réutilisé : le dernier `voice_track` fait foi.
 - Chaque `join_voice` (même vers le même canal) ferme la session WebRTC précédente : le client en ouvre une nouvelle par `sdp_offer`. Seule la connexion qui a rejoint le canal peut négocier ou signaler qu'elle parle (`invalid_state` sinon). Au plus 16 `ice_candidate` par session.
 - `leave_voice` hors d'un canal vocal est accepté sans effet. La déconnexion, l'expulsion, le bannissement, la sortie par un admin ou la suppression du canal font quitter le canal (`voice_left`).
@@ -1205,7 +1206,7 @@ Les types et les formes de cette section sont définitifs. **Ce qui suit n'est p
 
 - jusqu'à T235, `hold` vaut `null`.
 
-Les clients ne jouent pas encore la musique d'un canal (T224) : ils reçoivent sa piste et l'ignorent. `features.playback` suit l'interrupteur du serveur (T205) ; `features.music` suit en plus la présence du programme de musique (T220).
+`features.playback` suit l'interrupteur du serveur (T205) ; `features.music` suit en plus la présence du programme de musique (T220).
 
 | Sens | Message | Champs | Rôle | Servi par |
 | --- | --- | --- | --- | --- |
@@ -1545,7 +1546,8 @@ Historique des versions :
 - **V1.14, T245** : aucun message ne change. Le serveur envoie les quatre changements d'une file, et la file entière seulement à l'arrivée et sur `fetch_playback`. Un membre a 100 éléments par file, `move_playback_entry` est servi aux admins, et une playlist est lue jusqu'à 200 vidéos, en plusieurs `listed`. Le client renomme les éléments sur `nickname_changed`.
 - **V1.14, T238** : aucun message ne change de forme. `CurrentPlayback.note` porte le numéro de la note. Une vidéo laisse la sienne dès son tour, corrigée par `message_edited` si elle est refusée ensuite ; une playlist n'en laisse qu'une. `playbacks` commence par le canal vocal du destinataire. Pas de migration.
 - **V1.14, T240** : aucun message ne change. Le programme de musique tient l'attente après un refus de l'adresse : `address_refused` et `youtube_refuses` portent le temps qui reste vraiment, et la fin de l'attente est annoncée par un `status`. Le serveur ne retient pas encore la musique : c'est T235.
-- **V1.14, T222** : le serveur demande les morceaux au programme (`open`, `read`, `close`) et envoie leur son dans la session `voice`, sur une piste annoncée par `voice_track` `"source": "music"`. Les blocs demandés ne comptent pas dans la limite de messages du programme ; un son non demandé ferme sa connexion. Une musique passe donc à `playing`, et finit quand son dernier son est parti. Les clients ignorent cette piste jusqu'à T224. Aucun message ne change, pas de migration.
+- **V1.14, T222** : le serveur demande les morceaux au programme (`open`, `read`, `close`) et envoie leur son dans la session `voice`, sur une piste annoncée par `voice_track` `"source": "music"`. Les blocs demandés ne comptent pas dans la limite de messages du programme ; un son non demandé ferme sa connexion. Une musique passe donc à `playing`, et finit quand son dernier son est parti. Aucun message ne change, pas de migration.
+- **V1.14, T224** : les clients jouent la musique de leur canal, avec 100 à 200 ms d'avance et à leur propre volume ; la ligne de commande la reçoit sans la compter parmi les locuteurs. Après un changement de canal, un client ignore la signalisation de la session `voice` quittée. Aucun message ne change.
 
 Limites connues de la V1 :
 

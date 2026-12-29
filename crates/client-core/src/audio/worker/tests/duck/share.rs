@@ -1,28 +1,15 @@
 //! The watched share under a priority speaker (F433, F434).
 
 use super::*;
-use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder};
+use crate::audio::test_signals::stereo_packets;
 
 /// Share of `id`: the same sine in both ears.
 fn share(id: u64, frequency: f32) -> Source {
-    let mut encoder = ShareAudioEncoder::new().unwrap();
     let signal = sine_at(frequency, 0.2, FRAMES * FRAME_SAMPLES, SAMPLE_RATE);
-    let packets = signal
-        .as_chunks::<FRAME_SAMPLES>()
-        .0
-        .iter()
-        .map(|frame| {
-            let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
-            for (pair, sample) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(frame) {
-                pair.fill(*sample);
-            }
-            Arc::from(encoder.encode(&stereo).unwrap())
-        })
-        .collect();
     Source {
         user: user(id),
         lane: Lane::Share,
-        packets,
+        packets: stereo_packets(&signal, &signal),
         spans: std::iter::once(0..FRAMES).collect(),
     }
 }

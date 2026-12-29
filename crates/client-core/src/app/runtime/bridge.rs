@@ -1,6 +1,7 @@
 //! Bridge between the audio chain and the server manager: encoded
 //! frames towards the active voice channel, received frames towards playback, and
-//! the watched share's sound (F122) towards playback. Small tasks, without a
+//! the watched share's sound (F122) towards playback. The voices and the music of
+//! the channel (F544) arrive together and leave apart. Small tasks, without a
 //! shared lock: the receive targets are published by `watch`es.
 
 use tokio::sync::{mpsc, watch};
@@ -8,10 +9,13 @@ use tokio::task::JoinHandle;
 
 use crate::audio::VoiceLink;
 use crate::servers::{ServerFrame, VoiceIo, VoiceSender};
-use crate::voice::IncomingFrame;
+use crate::voice::{IncomingFrame, MusicFrame, VoiceFrame};
 
-/// Where to put received frames back: the running audio engine's input.
-type Target = Option<mpsc::Sender<IncomingFrame>>;
+/// Where to put received frames back: an input of the running audio engine.
+type Target<T> = Option<mpsc::Sender<T>>;
+
+/// Where to put back what the voice session receives.
+type VoiceTarget = Option<(mpsc::Sender<IncomingFrame>, mpsc::Sender<MusicFrame>)>;
 
 /// Share sound frames awaiting (a second and a half).
 const SHARE_FRAMES: usize = 64;
@@ -19,13 +23,13 @@ const SHARE_FRAMES: usize = 64;
 /// Bridge held by the application engine.
 pub(super) struct VoiceBridge {
     outgoing: VoiceSender,
-    target: watch::Sender<Target>,
+    target: watch::Sender<VoiceTarget>,
     incoming: JoinHandle<()>,
     pump: Option<JoinHandle<()>>,
     /// Stable input of the watched share's sound: the share chain does not
     /// have to follow the audio engine's starts.
     share: mpsc::Sender<IncomingFrame>,
-    share_target: watch::Sender<Target>,
+    share_target: watch::Sender<Target<IncomingFrame>>,
     share_forward: JoinHandle<()>,
 }
 
@@ -58,7 +62,7 @@ impl VoiceBridge {
     /// Links an audio engine that has just started.
     pub(super) fn attach(&mut self, link: VoiceLink) {
         self.detach();
-        self.target.send_replace(Some(link.incoming));
+        self.target.send_replace(Some((link.incoming, link.music)));
         self.share_target.send_replace(Some(link.share));
         let sender = self.outgoing.clone();
         let mut outgoing = link.outgoing;
@@ -93,24 +97,34 @@ impl Drop for VoiceBridge {
 /// its queue is full, the frame is lost (the jitter buffer masks it).
 async fn forward_incoming(
     mut frames: mpsc::Receiver<ServerFrame>,
-    target: watch::Receiver<Target>,
+    target: watch::Receiver<VoiceTarget>,
 ) {
     while let Some(frame) = frames.recv().await {
-        deliver(&target, frame.frame);
+        let target = target.borrow();
+        let Some((voices, music)) = target.as_ref() else {
+            continue;
+        };
+        match frame.frame {
+            VoiceFrame::Member(frame) => deliver(voices, frame),
+            VoiceFrame::Music(frame) => deliver(music, frame),
+        }
     }
 }
 
 /// Same thing for the watched share's sound.
-async fn forward_share(mut frames: mpsc::Receiver<IncomingFrame>, target: watch::Receiver<Target>) {
+async fn forward_share(
+    mut frames: mpsc::Receiver<IncomingFrame>,
+    target: watch::Receiver<Target<IncomingFrame>>,
+) {
     while let Some(frame) = frames.recv().await {
-        deliver(&target, frame);
+        if let Some(engine) = target.borrow().as_ref() {
+            deliver(engine, frame);
+        }
     }
 }
 
-fn deliver(target: &watch::Receiver<Target>, frame: IncomingFrame) {
-    if let Some(engine) = target.borrow().as_ref()
-        && engine.try_send(frame).is_err()
-    {
-        tracing::debug!("file de lecture pleine : trame perdue");
+fn deliver<T>(engine: &mpsc::Sender<T>, frame: T) {
+    if engine.try_send(frame).is_err() {
+        tracing::debug!("playback queue full: frame lost");
     }
 }

@@ -250,39 +250,16 @@ impl AudioDriver {
             return None;
         }
         let devices = Arc::clone(&self.devices);
-        let AudioPlan {
-            settings,
-            bitrate,
-            admin_mute,
-            priority_right,
-            duck,
-            shares,
-            unheard,
-            channel,
-        } = plan;
-        let admin_mute = admin_mute.unwrap_or_default();
-        let keys = self.keys.clone();
-        match AudioEngine::start_on(settings, admin_mute, bitrate, devices, keys).await {
+        let (settings, keys) = (plan.settings.clone(), self.keys.clone());
+        let admin_mute = plan.admin_mute.unwrap_or_default();
+        match AudioEngine::start_on(settings, admin_mute, plan.bitrate, devices, keys).await {
             Ok((engine, link)) => {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
                 }
-                if let Err(error) = engine
-                    .set_priority_right(priority_right)
-                    .and_then(|()| engine.set_unheard(unheard))
-                    .and_then(|()| engine.set_duck(duck.clone()))
-                {
-                    tracing::debug!("priority speaker and closed microphone alert: {error}");
-                }
+                self.running = Some(Running::new(engine, plan));
                 bridge.attach(link);
                 self.refused = None;
-                let watched = (unheard, channel);
-                let mut running =
-                    Running::new(engine, bitrate, admin_mute, priority_right, duck, watched);
-                if let Err(error) = running.hear(shares) {
-                    tracing::debug!("sounds of the shares: {error}");
-                }
-                self.running = Some(running);
                 None
             }
             Err(error) if wanted != SYSTEM_DEFAULT => {

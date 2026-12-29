@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
-    ConnectRequest, Connection, KnownServers, OutgoingFrame, ServerState, VoiceSession, connect,
+    ConnectRequest, Connection, KnownServers, OutgoingFrame, ServerState, VoiceFrame, VoiceSession,
+    connect,
 };
 use disvoice_protocol::{
     Bitrate, ChannelId, ChannelInfo, ChannelKind, Nickname, ServerMessage, ServerPassword,
@@ -152,7 +153,10 @@ async fn speak(connection: &mut Connection, args: &VoiceArgs) -> anyhow::Result<
             }
             frame = session.next_frame() => {
                 let frame = frame.context("voice session closed")?;
-                tally.record(frame.user_id, &frame.payload, synthetic::now_us());
+                // The music is nobody's voice.
+                if let VoiceFrame::Member(frame) = frame {
+                    tally.record(frame.user_id, &frame.payload, synthetic::now_us());
+                }
             }
         }
     }

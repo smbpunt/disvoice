@@ -35,8 +35,8 @@ pub(crate) enum Duck {
     /// Nothing: nobody speaks with priority in my channel, or I do (F434).
     #[default]
     Off,
-    /// Every voice but those of the priority speakers, and the watched
-    /// share, whoever shares it (F433).
+    /// Every voice but those of the priority speakers, the watched shares,
+    /// whoever shares them, and the music (F433).
     Others {
         /// Attenuation of the server (F437).
         attenuation: PriorityAttenuation,
@@ -62,7 +62,7 @@ impl Duck {
         }
     }
 
-    /// Level of the watched share.
+    /// Level of the watched shares and of the music.
     pub(crate) fn share_level(&self) -> f32 {
         match self {
             Self::Off => 1.0,
@@ -132,7 +132,8 @@ impl Ramp {
         self.elapsed = (self.elapsed + samples).min(self.length);
     }
 
-    fn level(&self) -> f32 {
+    /// Level in force, for a source that applies it with its own volume.
+    pub(crate) fn level(&self) -> f32 {
         if self.elapsed >= self.length {
             return self.target;
         }

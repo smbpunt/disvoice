@@ -29,6 +29,8 @@ pub(super) enum Lane {
     Voice,
     #[cfg_attr(not(feature = "share"), allow(dead_code))]
     Share,
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    Music,
 }
 
 /// Someone who sends a sine, during `spans` (in frames).
@@ -97,14 +99,21 @@ impl Scene {
                 if !source.spans.iter().any(|span| span.contains(&self.frame)) {
                     continue;
                 }
-                let frame = IncomingFrame {
-                    user_id: source.user,
-                    rtp_time: (self.frame * FRAME_SAMPLES) as u64,
-                    payload: Arc::clone(&source.packets[self.frame]),
-                };
+                let rtp_time = (self.frame * FRAME_SAMPLES) as u64;
+                let payload = Arc::clone(&source.packets[self.frame]);
                 let lane = match source.lane {
                     Lane::Voice => &self.rig.incoming,
                     Lane::Share => &self.rig.share,
+                    Lane::Music => {
+                        let frame = MusicFrame { rtp_time, payload };
+                        self.rig.music.try_send(frame).unwrap();
+                        continue;
+                    }
+                };
+                let frame = IncomingFrame {
+                    user_id: source.user,
+                    rtp_time,
+                    payload,
                 };
                 lane.try_send(frame).unwrap();
             }

@@ -7,9 +7,8 @@
 //! calculation of its own.
 
 use super::intent::{SharedSlider, Slider, Step, TrackPoint};
-use super::playback::ListenVolume;
 use super::voice_volume::VoiceVolume;
-use crate::audio::{CueVolume, Level, MicGain, UserVolume, VoiceThreshold};
+use crate::audio::{CueVolume, Level, ListenVolume, MicGain, UserVolume, VoiceThreshold};
 use crate::i18n::{Lang, percent};
 
 /// Full travel of a slider, in thousandths.

@@ -27,4 +27,3 @@ pub use rules::PlaybackRefusal;
 pub(crate) use sound::{OnAir, ViewerSound};
 pub use stage::{PlayerFill, StageLayout, StageRoom, StageRow, stage_layout};
 pub(crate) use viewer::{Following, Out, Viewer};
-pub(crate) use volume::ListenVolume;

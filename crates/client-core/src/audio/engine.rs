@@ -20,6 +20,7 @@ use super::gate::{AdminMute, PriorityRight, PriorityVoice};
 use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
+use super::music::ListenVolume;
 use super::settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,
@@ -29,6 +30,7 @@ use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::MicKeys;
+use crate::voice::MusicFrame;
 use devices::blocking;
 pub(crate) use devices::{list_devices, system_devices};
 
@@ -52,6 +54,8 @@ pub struct VoiceLink {
     /// sharer in `user_id`: played at their own volume, without echo
     /// cancellation or noise reduction.
     pub share: mpsc::Sender<IncomingFrame>,
+    /// Stereo Opus frames of the music of the channel (F526), at its own volume.
+    pub music: mpsc::Sender<MusicFrame>,
 }
 
 /// Audio chain running: capture, processing, playback. The settings
@@ -117,6 +121,7 @@ impl AudioEngine {
         let (outgoing_tx, outgoing) = mpsc::channel(OUTGOING_CAPACITY);
         let (incoming, incoming_rx) = mpsc::channel(INCOMING_CAPACITY);
         let (share, share_rx) = mpsc::channel(INCOMING_CAPACITY);
+        let (music, music_rx) = mpsc::channel(INCOMING_CAPACITY);
         let (level_tx, level) = watch::channel(Level::SILENCE);
         let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
         let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
@@ -127,6 +132,7 @@ impl AudioEngine {
             commands: commands_rx,
             incoming: incoming_rx,
             share: share_rx,
+            music: music_rx,
             outgoing: outgoing_tx,
             level: level_tx,
             speaking: speaking_tx,
@@ -162,6 +168,7 @@ impl AudioEngine {
             outgoing,
             incoming,
             share,
+            music,
         };
         Ok((engine, link))
     }
@@ -259,6 +266,11 @@ impl AudioEngine {
     /// first call. "Headset muted" mutes them too.
     pub(crate) fn set_shares(&self, heard: HeardShares) -> Result<(), AudioError> {
         self.command(Command::Shares(heard))
+    }
+
+    /// My own volume of the music (F526); 50% before the first call.
+    pub(crate) fn set_music_volume(&self, volume: ListenVolume) -> Result<(), AudioError> {
+        self.command(Command::MusicVolume(volume))
     }
 
     /// Replaces all the per-user volumes (F24), for example when

@@ -1,7 +1,7 @@
 //! Server messages that concern voice transport.
 
 use disvoice_protocol::{
-    IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, TrackSource, UserId,
+    IceCandidateLine, MediaId, MediaSession, ServerMessage, SessionDescription, TrackSource,
 };
 
 /// WebRTC signalling received from the server.
@@ -11,8 +11,8 @@ pub(crate) enum VoiceSignal {
     Answer(SessionDescription),
     /// Renegotiation initiated by the server.
     Offer(SessionDescription),
-    /// The `mid` track carries this user's voice.
-    Track(UserId, MediaId),
+    /// What the `mid` track carries: someone's voice, or the music (F544).
+    Track(TrackSource, MediaId),
     /// ICE candidate from the server.
     Candidate(IceCandidateLine),
 }
@@ -30,20 +30,12 @@ impl VoiceSignal {
                 session: MediaSession::Voice,
                 sdp,
             } => Some(Self::Offer(sdp.clone())),
-            ServerMessage::VoiceTrack {
-                source: TrackSource::Member { user_id },
-                mid,
-            } => Some(Self::Track(*user_id, mid.clone())),
+            ServerMessage::VoiceTrack { source, mid } => Some(Self::Track(*source, mid.clone())),
             ServerMessage::IceCandidate {
                 session: MediaSession::Voice,
                 candidate,
             } => Some(Self::Candidate(candidate.clone())),
-            // Music of the channel (F544): not heard yet (T224).
-            ServerMessage::VoiceTrack {
-                source: TrackSource::Music,
-                ..
-            }
-            | ServerMessage::SdpAnswer {
+            ServerMessage::SdpAnswer {
                 session: MediaSession::Screen,
                 ..
             }
@@ -117,25 +109,22 @@ impl VoiceSignal {
 
 #[cfg(test)]
 mod tests {
+    use disvoice_protocol::UserId;
+
     use super::*;
 
     #[test]
     fn only_webrtc_signaling_is_extracted() {
         let user_id = UserId::new(3).unwrap();
         let mid = MediaId::new("1").unwrap();
-        let track = ServerMessage::VoiceTrack {
-            source: TrackSource::Member { user_id },
-            mid: mid.clone(),
-        };
-        assert_eq!(
-            VoiceSignal::from_message(&track),
-            Some(VoiceSignal::Track(user_id, mid))
-        );
-        let music = ServerMessage::VoiceTrack {
-            source: TrackSource::Music,
-            mid: MediaId::new("2").unwrap(),
-        };
-        assert_eq!(VoiceSignal::from_message(&music), None);
+        for source in [TrackSource::Member { user_id }, TrackSource::Music] {
+            let mid = mid.clone();
+            let track = ServerMessage::VoiceTrack { source, mid };
+            assert_eq!(
+                VoiceSignal::from_message(&track),
+                Some(VoiceSignal::Track(source, MediaId::new("1").unwrap()))
+            );
+        }
         let gone = ServerMessage::UserDisconnected { user_id };
         assert_eq!(VoiceSignal::from_message(&gone), None);
         let screen = ServerMessage::SdpAnswer {

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use disvoice_client_core::{
     ConnectRequest, Identity, Jitter, Keepalive, KnownServers, ManagerOptions, OutgoingFrame,
-    ReconnectPolicy, ServerEvent, ServerId, ServerManager, VoiceIo,
+    ReconnectPolicy, ServerEvent, ServerId, ServerManager, VoiceFrame, VoiceIo,
 };
 use disvoice_protocol::{ChannelId, Nickname, UserId};
 use disvoice_server::Config;
@@ -129,7 +129,11 @@ impl Managed {
                     }
                     frame = self.io.incoming.recv() => {
                         let frame = frame.expect("voice frames");
-                        if frame.server == server && frame.frame.user_id == other {
+                        let of_other = matches!(
+                            &frame.frame,
+                            VoiceFrame::Member(frame) if frame.user_id == other
+                        );
+                        if frame.server == server && of_other {
                             received += 1;
                             heard.store(received >= ENOUGH, Ordering::SeqCst);
                         }

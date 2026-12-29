@@ -6,11 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
-use disvoice_client_core::{Connection, VoiceSession};
+use disvoice_client_core::{Connection, VoiceFrame, VoiceSession};
 use disvoice_protocol::{ChannelId, ServerMessage};
 use tokio::sync::watch;
 
-use super::{is_music, with_music};
 use crate::loadtest::client::{ClientShared, connect_as};
 
 /// How long someone stays once the music is heard. The offers of the server
@@ -37,14 +36,12 @@ pub(super) async fn run(
         }
         let start = Instant::now();
         let mut session = VoiceSession::join(&mut connection, *channel).await?;
-        let first = async {
-            answered(&mut connection, &session).await?;
-            listen(&mut connection, &mut session, |music| music).await
-        };
+        let is_music = |frame: &VoiceFrame| matches!(frame, VoiceFrame::Music(_));
+        let first = listen(&mut connection, &mut session, is_music);
         let first = tokio::time::timeout(PATIENCE, first).await;
         first.with_context(|| format!("no music in channel {channel}"))??;
         waits.push(start.elapsed());
-        let stay = listen(&mut connection, &mut session, |_| false);
+        let stay = listen(&mut connection, &mut session, |_: &VoiceFrame| false);
         if let Ok(ended) = tokio::time::timeout(STAY, stay).await {
             ended?;
         }
@@ -55,23 +52,7 @@ pub(super) async fn run(
     Ok(waits)
 }
 
-/// Waits until the server answers the offer of this session. An offer that
-/// comes before is for the one just left, which someone else's arrival was
-/// changing: this session cannot take it.
-async fn answered(connection: &mut Connection, session: &VoiceSession) -> anyhow::Result<()> {
-    loop {
-        let message = receive(connection).await?;
-        if matches!(message, ServerMessage::SdpOffer { .. }) {
-            continue;
-        }
-        session.handle_server_message(&message).await?;
-        if matches!(message, ServerMessage::SdpAnswer { .. }) {
-            return Ok(());
-        }
-    }
-}
-
-/// Next message, the track of the music being that of a member.
+/// Next message; an error if the server sends us away.
 async fn receive(connection: &mut Connection) -> anyhow::Result<ServerMessage> {
     let message = connection
         .next_message()
@@ -80,14 +61,14 @@ async fn receive(connection: &mut Connection) -> anyhow::Result<ServerMessage> {
     if let ServerMessage::Disconnected { reason } = message {
         bail!("disconnected: {reason:?}");
     }
-    Ok(with_music(&message)?.into_owned())
+    Ok(message)
 }
 
-/// Listens until a frame satisfies `done`, told whether it is music.
+/// Listens until a frame satisfies `done`.
 async fn listen(
     connection: &mut Connection,
     session: &mut VoiceSession,
-    done: impl Fn(bool) -> bool,
+    done: impl Fn(&VoiceFrame) -> bool,
 ) -> anyhow::Result<()> {
     loop {
         tokio::select! {
@@ -99,7 +80,7 @@ async fn listen(
             }
             frame = session.next_frame() => {
                 let frame = frame.context("voice session closed")?;
-                if done(is_music(frame.user_id)) {
+                if done(&frame) {
                     return Ok(());
                 }
             }

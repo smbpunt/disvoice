@@ -4,13 +4,12 @@
 
 use super::super::super::intent::{Slider, Step, TrackPoint};
 use super::super::super::panels::Panel;
-use super::super::super::playback::ListenVolume;
 use super::super::super::sliders;
 use super::super::super::states::ServerStates;
 use super::super::super::voice_volume::VoiceVolume;
 use super::super::AppModel;
 use crate::app::command::Command;
-use crate::audio::{CueVolume, MicGain, UserVolume, VoiceThreshold};
+use crate::audio::{CueVolume, ListenVolume, MicGain, UserVolume, VoiceThreshold};
 use crate::media::VideoId;
 
 /// Slider held during a click or drag (R6) and its value at

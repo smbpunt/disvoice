@@ -20,11 +20,10 @@ use std::path::Path;
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
-use super::playback::ListenVolume;
 use super::viewer_window::KeptWindows;
 use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
-use crate::audio::{AudioSettings, CueSwitches, InputBinding, Toggle, UserVolume};
+use crate::audio::{AudioSettings, CueSwitches, InputBinding, ListenVolume, Toggle, UserVolume};
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::{Lang, SettingsLabel};
 use crate::input::Shortcuts;

@@ -5,8 +5,8 @@ use tokio::sync::watch;
 
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, HeardShares, Level, MicTestPhase,
-    NoiseStatus, PriorityRight, PriorityVoice, UnheardSettings,
+    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, HeardShares, Level, ListenVolume,
+    MicTestPhase, NoiseStatus, PriorityRight, PriorityVoice, UnheardSettings,
 };
 use crate::servers::ServerId;
 
@@ -20,8 +20,10 @@ pub(super) struct Running {
     pub(super) priority_right: PriorityRight,
     /// Whom a priority speaker lowers, as last sent (F433).
     pub(super) duck: Duck,
-    /// Shares heard, as last sent (F463); none at first.
+    /// Shares heard, as last sent (F463).
     shares: HeardShares,
+    /// Volume of the music, as last sent (F526).
+    music: ListenVolume,
     pub(super) speaking: watch::Receiver<SpeakingState>,
     pub(super) level: watch::Receiver<Level>,
     pub(super) mic_test: watch::Receiver<MicTestPhase>,
@@ -36,14 +38,18 @@ pub(super) struct Running {
 pub(super) type Watched = (UnheardSettings, Option<(ServerId, ChannelId)>);
 
 impl Running {
-    pub(super) fn new(
-        engine: AudioEngine,
-        bitrate: Bitrate,
-        admin_mute: AdminMute,
-        priority_right: PriorityRight,
-        duck: Duck,
-        watched: Watched,
-    ) -> Self {
+    /// An engine just started with the settings, the bitrate and the admin cut of
+    /// `plan`: tells it the rest.
+    pub(super) fn new(engine: AudioEngine, plan: AudioPlan) -> Self {
+        if let Err(error) = engine
+            .set_priority_right(plan.priority_right)
+            .and_then(|()| engine.set_unheard(plan.unheard))
+            .and_then(|()| engine.set_duck(plan.duck.clone()))
+            .and_then(|()| engine.set_shares(plan.shares.clone()))
+            .and_then(|()| engine.set_music_volume(plan.music))
+        {
+            tracing::debug!("first orders to the audio chain: {error}");
+        }
         Self {
             speaking: engine.speaking(),
             level: engine.level(),
@@ -51,23 +57,15 @@ impl Running {
             noise: engine.noise_status(),
             unheard: engine.unheard(),
             priority: engine.priority_voice(),
-            watched,
+            watched: (plan.unheard, plan.channel),
             engine,
-            bitrate,
-            admin_mute,
-            priority_right,
-            duck,
-            shares: HeardShares::default(),
+            bitrate: plan.bitrate,
+            admin_mute: plan.admin_mute.unwrap_or_default(),
+            priority_right: plan.priority_right,
+            duck: plan.duck,
+            shares: plan.shares,
+            music: plan.music,
         }
-    }
-
-    /// Shares heard from now on (F463).
-    pub(super) fn hear(&mut self, shares: HeardShares) -> Result<(), AudioError> {
-        if shares != self.shares {
-            self.engine.set_shares(shares.clone())?;
-            self.shares = shares;
-        }
-        Ok(())
     }
 
     /// Sends the engine what the plan changes, devices aside.
@@ -91,7 +89,14 @@ impl Running {
             self.engine.set_duck(plan.duck.clone())?;
             self.duck = plan.duck.clone();
         }
-        self.hear(plan.shares.clone())?;
+        if plan.shares != self.shares {
+            self.engine.set_shares(plan.shares.clone())?;
+            self.shares = plan.shares.clone();
+        }
+        if plan.music != self.music {
+            self.engine.set_music_volume(plan.music)?;
+            self.music = plan.music;
+        }
         let (unheard, channel) = self.watched;
         if plan.unheard != unheard {
             self.engine.set_unheard(plan.unheard)?;

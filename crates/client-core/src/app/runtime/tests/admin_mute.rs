@@ -24,7 +24,8 @@ use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rms, sine};
 use crate::audio::{
     Activation, AdminMute, AudioSettings, CaptureSink, Devices, Duck, FakeInput, HeardShares,
-    InputBinding, InputEvent, MicKeys, MouseButton, NoiseReduction, PriorityRight, UnheardSettings,
+    InputBinding, InputEvent, ListenVolume, MicKeys, MouseButton, NoiseReduction, PriorityRight,
+    UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
 use crate::voice::OutgoingFrame;
@@ -179,6 +180,7 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
         priority_right: PriorityRight::Denied,
         duck: Duck::Off,
         shares: HeardShares::default(),
+        music: ListenVolume::default(),
         settings: AudioSettings {
             activation: Activation::PushToTalk,
             noise_reduction: NoiseReduction::Off,

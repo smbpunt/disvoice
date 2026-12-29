@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceSession};
+use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceFrame, VoiceSession};
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, SharePolicy, UserId, VideoKind,
     VideoLimits, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
@@ -21,7 +21,7 @@ use tempfile::TempDir;
 
 use crate::common::{Client, config, config_with_admin, start_server};
 
-use music::{is_music_track, with_music};
+use music::is_music_track;
 
 pub use music::MusicHeard;
 pub use payload::{payload_sender, payload_sequence, synthetic_payload};
@@ -340,17 +340,18 @@ impl Speaker {
                     let message = message.unwrap();
                     self.state.apply(&message);
                     self.music_tracks += usize::from(is_music_track(&message));
-                    let message = with_music(message);
                     if let Some(reply) = self.session.handle_server_message(&message).await.unwrap() {
                         self.member.connection.send(reply).await.unwrap();
                     }
                 }
                 frame = self.session.next_frame() => {
-                    let frame = frame.expect("voice session closed");
-                    if let Some(heard) = MusicHeard::of(&frame) {
-                        self.music.push(heard);
-                        continue;
-                    }
+                    let frame = match frame.expect("voice session closed") {
+                        VoiceFrame::Member(frame) => frame,
+                        VoiceFrame::Music(frame) => {
+                            self.music.push(MusicHeard::now(&frame));
+                            continue;
+                        }
+                    };
                     assert_eq!(
                         payload_sender(&frame.payload),
                         Some(frame.user_id.get()),

@@ -10,7 +10,7 @@ use disvoice_protocol::{ChannelId, ErrorCode, ServerMessage};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::policy::ConnectionStatus;
-use crate::voice::{IncomingFrame, OutgoingFrame};
+use crate::voice::{OutgoingFrame, VoiceFrame};
 
 /// Identifier of a server added to the manager, specific to this launch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -116,8 +116,9 @@ impl Future for PendingRequest {
 pub struct ServerFrame {
     /// Server the frame comes from.
     pub server: ServerId,
-    /// Frame from another participant, identified by their `UserId`.
-    pub frame: IncomingFrame,
+    /// Frame from another participant, identified by their `UserId`, or of the
+    /// music of the channel.
+    pub frame: VoiceFrame,
 }
 
 /// Sending of encoded Opus frames to the active voice channel, whatever
@@ -145,6 +146,6 @@ impl VoiceSender {
 pub struct VoiceIo {
     /// Frames to send.
     pub outgoing: VoiceSender,
-    /// Frames received from the other participants of the active channel.
+    /// Frames received on the active channel: the voices, and the music.
     pub incoming: mpsc::Receiver<ServerFrame>,
 }

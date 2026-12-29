@@ -6,7 +6,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::servers::events::VoiceStatus;
-use crate::voice::{IncomingFrame, VoiceSession};
+use crate::voice::{VoiceFrame, VoiceSession};
 
 /// Consecutive failures of the voice session, connection alive, from
 /// which audio is judged unreachable.
@@ -47,8 +47,8 @@ pub(super) struct LiveSession {
 
 /// What happens to voice.
 pub(super) enum LegEvent {
-    /// Frame from another participant.
-    Frame(IncomingFrame),
+    /// Frame from another participant, or of the music.
+    Frame(VoiceFrame),
     /// The session has just been established.
     Connected(ChannelId),
     /// The session has closed.

@@ -34,6 +34,7 @@ mod jitter;
 mod level;
 mod mic_test;
 mod mixer;
+mod music;
 mod playback;
 mod reopen;
 mod resample;
@@ -79,6 +80,8 @@ pub use level::Level;
 pub(crate) use mic_test::MicTestAction;
 #[cfg(feature = "share")]
 pub use mic_test::MicTestPhase;
+#[cfg(feature = "share")]
+pub(crate) use music::ListenVolume;
 pub use settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,

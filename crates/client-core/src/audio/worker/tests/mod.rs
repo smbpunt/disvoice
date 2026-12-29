@@ -8,6 +8,8 @@ mod duck;
 mod heard;
 #[cfg(feature = "share")]
 mod load;
+#[cfg(feature = "share")]
+mod music;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod priority;
@@ -66,6 +68,9 @@ struct Rig {
     /// Watched share's sound (`share` feature tests).
     #[cfg_attr(not(feature = "share"), allow(dead_code))]
     share: mpsc::Sender<IncomingFrame>,
+    /// Music of the channel (`share` feature tests).
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    music: mpsc::Sender<MusicFrame>,
     outgoing: mpsc::Receiver<OutgoingFrame>,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
@@ -86,6 +91,7 @@ struct Ends {
     commands: mpsc::UnboundedSender<Command>,
     incoming: mpsc::Sender<IncomingFrame>,
     share: mpsc::Sender<IncomingFrame>,
+    music: mpsc::Sender<MusicFrame>,
     outgoing: mpsc::Receiver<OutgoingFrame>,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
@@ -101,6 +107,7 @@ fn links() -> (WorkerLinks, Ends) {
     let (outgoing_tx, outgoing) = mpsc::channel(1_000);
     let (incoming, incoming_rx) = mpsc::channel(1_000);
     let (share, share_rx) = mpsc::channel(1_000);
+    let (music, music_rx) = mpsc::channel(1_000);
     let (level_tx, level) = watch::channel(Level::SILENCE);
     let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
     let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
@@ -112,6 +119,7 @@ fn links() -> (WorkerLinks, Ends) {
         commands: commands_rx,
         incoming: incoming_rx,
         share: share_rx,
+        music: music_rx,
         outgoing: outgoing_tx,
         level: level_tx,
         speaking: speaking_tx,
@@ -125,6 +133,7 @@ fn links() -> (WorkerLinks, Ends) {
         commands,
         incoming,
         share,
+        music,
         outgoing,
         level,
         speaking,
@@ -166,6 +175,7 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         commands,
         incoming,
         share,
+        music,
         outgoing,
         level,
         speaking,
@@ -187,6 +197,7 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         commands,
         incoming,
         share,
+        music,
         outgoing,
         level,
         speaking,

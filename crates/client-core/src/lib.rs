@@ -96,4 +96,7 @@ pub use servers::{
     ServerManager, StopReason, SystemJitter, UnusableAddress, VoiceIo, VoiceSender, VoiceStatus,
 };
 pub use state::{ServerState, WantedOfMine};
-pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};
+pub use voice::{
+    IncomingFrame, MusicFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceFrame,
+    VoiceSession,
+};
