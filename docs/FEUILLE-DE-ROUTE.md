@@ -2,14 +2,14 @@
 
 Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées).
 
-## Prochaine étape — Publier la `0.14.0-beta.2`
+## Prochaine étape — Essayer la `0.14.0-beta.2`
 
-Musique YouTube, corrections et interface : tout est codé, et rangé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées). Il reste :
+Musique YouTube, corrections et interface : tout est publié depuis le 29/12/2026, et rangé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées). Il reste :
 
 - les essais à la main, les plus importants d'abord ([essais](v1.14/essais.md)) ;
 - le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
 - la charge à mesurer sur le NAS (T222.2) ;
-- la publication ; la page pour [installer la musique](MUSIQUE.md) est prête.
+- la musique à installer en suivant [la page](MUSIQUE.md).
 
 Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/recette.md#limites-connues-de-la-0140-beta2)).
 

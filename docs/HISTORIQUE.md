@@ -19,7 +19,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](FEUILLE-DE-ROUTE.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en deux versions : les vidéos (`0.14.0-beta.1`), puis la musique, les corrections et l'interface (`0.14.0-beta.2`, codée le 29/12/2026, à publier).
+Retirées de la [feuille de route](FEUILLE-DE-ROUTE.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en deux versions : les vidéos (`0.14.0-beta.1`), puis la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
