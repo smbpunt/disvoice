@@ -1,5 +1,5 @@
 //! Videos watched in the call view (F185, F459, F461, F462): the small
-//! avatars above, then one empty place per video, or the reminder of the
+//! webcams above (F481), then one empty place per video, or the reminder of the
 //! one in fullscreen. Where each goes is the rule of `client-core`
 //! ([`mosaic_layout`]), given the room this view gets. Nothing of a video is
 //! drawn here: the places record their rectangle, and [`super::viewer`]
@@ -22,13 +22,13 @@ use super::widgets::caption;
 use super::{Ctx, call_row};
 use crate::theme::Theme;
 
-/// The row of the participants, then the places of the videos.
+/// The row of the webcams, if there are some, then the places of the videos.
 pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let tiles = mosaic.tiles.iter().map(|tile| place(tile, ctx));
     let mine = mosaic.mine.as_ref().map(|tile| place(tile, ctx));
     div().flex().px(t.space.md).pb(t.space.md).child(Mosaic {
-        row: call_row::render(call, ctx).into_any_element(),
+        row: call_row::render(call, ctx).map(IntoElement::into_any_element),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
         mine: mine.map(IntoElement::into_any_element),
         shape: mosaic.shape,
@@ -36,10 +36,10 @@ pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
     })
 }
 
-/// Lengths of the theme; that of the row is known once it is measured.
+/// Lengths of the theme; that of the row, if any, is known once it is measured.
 pub(super) fn sizes(t: &Theme) -> MosaicSizes {
     MosaicSizes {
-        row: 0.,
+        row: None,
         gap: t.space.md.into(),
         small_min: t.viewer.small_min.into(),
         small_max: t.viewer.small_max.into(),
@@ -70,7 +70,8 @@ pub(super) fn place(tile: &TileView, ctx: &Ctx) -> Div {
 
 /// Lays out its children by [`mosaic_layout`], in the room it gets.
 struct Mosaic {
-    row: AnyElement,
+    /// `None`: nobody in it (F481).
+    row: Option<AnyElement>,
     tiles: Vec<AnyElement>,
     /// My own share (F459).
     mine: Option<AnyElement>,
@@ -122,9 +123,11 @@ impl Element for Mosaic {
     ) {
         let width = AvailableSpace::Definite(bounds.size.width);
         let free = size(width, AvailableSpace::MaxContent);
-        let row = self.row.layout_as_root(free, window, cx);
-        self.row.prepaint_at(bounds.origin, window, cx);
-        self.sizes.row = row.height.into();
+        self.sizes.row = self.row.as_mut().map(|row| {
+            let laid = row.layout_as_root(free, window, cx);
+            row.prepaint_at(bounds.origin, window, cx);
+            laid.height.into()
+        });
         let room = (bounds.size.width.into(), bounds.size.height.into());
         let layout = mosaic_layout(room, self.shape, self.sizes);
         let tiles = self.tiles.iter_mut().zip(layout.shares);
@@ -144,9 +147,9 @@ impl Element for Mosaic {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.row.paint(window, cx);
-        for tile in self.tiles.iter_mut().chain(&mut self.mine) {
-            tile.paint(window, cx);
+        let row = self.row.iter_mut();
+        for child in row.chain(&mut self.tiles).chain(&mut self.mine) {
+            child.paint(window, cx);
         }
     }
 }

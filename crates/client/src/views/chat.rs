@@ -130,7 +130,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let (history, newer) = (chat.history, chat.newer);
     let (title, lang) = (chat.title.clone(), ctx.lang);
     let intents = ctx.intents.clone();
-    let menu = ctx.chat_list.menu_anchor().clone();
+    let (menu, title_zones) = (ctx.chat_list.menu_anchor().clone(), ctx.title_zones.clone());
     let (pictures, near) = (ctx.pictures.clone(), ctx.near.clone());
     let channel = chat.id;
     let lead: Arc<[String]> = chat.notices.clone().into();
@@ -141,6 +141,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             lang,
             intents: &intents,
             menu: &menu,
+            title_zones: &title_zones,
             pictures: &pictures,
             near: &near,
         };

@@ -1,6 +1,6 @@
 //! "Watch" and the place of the player in the call view (F530 to F535): the
 //! buttons, in a strip under the banner, then the stage of someone who
-//! watches: the small row of the participants, the player, the shares beside
+//! watches: the small row of the webcams, if any, the player, the shares beside
 //! it. Where each goes is the rule of `client-core` ([`stage_layout`]). The
 //! player goes in front of everything drawn here, so nothing of ours is laid
 //! over its place, which is only recorded ([`PlayerPlace`]) for the layer that
@@ -162,7 +162,7 @@ pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
     // Room for what the call bar says above its buttons (F445): it would be
     // hidden by the player.
     div().px(t.space.md).pb(t.space.x4l).child(Stage {
-        row: call_row::render(call, ctx).into_any_element(),
+        row: call_row::render(call, ctx).map(IntoElement::into_any_element),
         under: under(said, t).into_any_element(),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
         mine,
@@ -175,7 +175,7 @@ pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
 /// The stage of a window of its own: the player alone (F535).
 pub(super) fn alone(said: &str, place: &PlayerPlace, t: &Theme) -> Div {
     div().child(Stage {
-        row: gpui::Empty.into_any_element(),
+        row: None,
         under: under(said, t).into_any_element(),
         tiles: Vec::new(),
         mine: None,
@@ -205,7 +205,8 @@ pub(super) fn under(said: &str, t: &Theme) -> Div {
 
 /// Lays out its children by [`stage_layout`], in the room it gets.
 struct Stage {
-    row: AnyElement,
+    /// The webcams; `None`: nobody films (F481).
+    row: Option<AnyElement>,
     /// What is read in the place of the player.
     under: AnyElement,
     tiles: Vec<AnyElement>,
@@ -301,10 +302,11 @@ impl Element for Stage {
     ) -> Drawn {
         let width = AvailableSpace::Definite(bounds.size.width);
         let free = size(width, AvailableSpace::MaxContent);
-        let row = self.row.layout_as_root(free, window, cx);
+        let row = self.row.as_mut();
+        let row = row.map(|row| row.layout_as_root(free, window, cx).height);
         let room = StageRoom {
             size: (bounds.size.width.into(), bounds.size.height.into()),
-            row: row.height.into(),
+            row: row.map(Pixels::into),
             gap: self.sizes.gap,
         };
         let neighbours = match self.shape {
@@ -316,14 +318,19 @@ impl Element for Stage {
             row: layout.row == StageRow::Drawn,
             ..Drawn::default()
         };
-        if drawn.row {
-            self.row.prepaint_at(bounds.origin, window, cx);
+        if let Some(row) = self.row.as_mut().filter(|_| drawn.row) {
+            row.prepaint_at(bounds.origin, window, cx);
         }
         let player = layout.player.map(|rect| mosaic::in_window(bounds, rect));
         self.place.record(player.map_or(Laid::NoRoom, Laid::At));
         // Without room for the player nor anything else to show, why is said
         // where it would be.
-        let free = || layout.others.is_none().then(|| below(bounds, row.height));
+        let free = || {
+            layout
+                .others
+                .is_none()
+                .then(|| below(bounds, row.unwrap_or_default()))
+        };
         if let Some(at) = player.or_else(free) {
             drawn.under = true;
             self.under
@@ -345,7 +352,7 @@ impl Element for Stage {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let row = drawn.row.then_some(&mut self.row);
+        let row = self.row.as_mut().filter(|_| drawn.row);
         let under = drawn.under.then_some(&mut self.under);
         let mine = self.mine.as_mut().filter(|_| drawn.mine);
         let tiles = self.tiles.iter_mut().take(drawn.tiles);

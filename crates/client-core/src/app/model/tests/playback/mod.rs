@@ -12,6 +12,7 @@ mod lost;
 mod offers;
 mod opening;
 mod queue;
+mod row;
 mod search;
 mod server;
 mod share_sound;

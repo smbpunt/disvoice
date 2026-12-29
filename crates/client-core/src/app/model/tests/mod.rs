@@ -149,6 +149,7 @@ mod webcam_admin;
 mod webcam_ends;
 mod webcam_failures;
 mod webcam_large;
+mod webcam_row;
 mod webcams;
 mod windows;
 

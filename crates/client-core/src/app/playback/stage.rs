@@ -1,5 +1,5 @@
 //! The call view of someone who watches the video (F532, F535), pure geometry:
-//! the small row of the participants with their webcams, the player, then the
+//! the small row of the webcams if there are some (F481), the player, then the
 //! shares beside it. The row makes way when the player would otherwise be too
 //! small; without room for the player at all, everything else is laid as if
 //! there were none, and the client says to make the window larger.
@@ -13,26 +13,27 @@ pub struct StageRoom {
     /// Width and height, without the header, the banner and the buttons of the
     /// player.
     pub size: (f32, f32),
-    /// Height of the row of the participants.
-    pub row: f32,
+    /// Height of the row of the webcams; `None`: nobody in it, and neither its
+    /// place nor the gap under it are kept (F481).
+    pub row: Option<f32>,
     /// Room between two things.
     pub gap: f32,
 }
 
-/// Is the row of the participants drawn?
+/// Is the row of the webcams drawn?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StageRow {
     /// At the top, over the whole width.
     Drawn,
-    /// Left out: the player needs its room. The participants stay in the list
-    /// of the channels.
+    /// Left out: nobody in it, or the player needs its room. The participants
+    /// stay in the list of the channels.
     LeftOut,
 }
 
 /// Where everything goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StageLayout {
-    /// The row of the participants.
+    /// The row of the webcams.
     pub row: StageRow,
     /// The player; `None`: less than 200 × 200 points, it does not play.
     pub player: Option<TileRect>,
@@ -44,16 +45,19 @@ pub struct StageLayout {
 /// Lays the call view of someone who watches.
 pub fn stage_layout(room: StageRoom, neighbours: Neighbours) -> StageLayout {
     let (width, height) = room.size;
-    let under_row = (room.row + room.gap).min(height);
+    let (row, under_row) = match room.row {
+        Some(row) => (StageRow::Drawn, (row + room.gap).min(height)),
+        None => (StageRow::LeftOut, 0.0),
+    };
     let below = |top: f32| (width, height - top);
     let player = |row, top| {
         let laid = player_layout(below(top), neighbours, room.gap)?;
         Some(placed(row, top, laid))
     };
-    player(StageRow::Drawn, under_row)
+    player(row, under_row)
         .or_else(|| player(StageRow::LeftOut, 0.0))
         .unwrap_or_else(|| StageLayout {
-            row: StageRow::Drawn,
+            row,
             player: None,
             others: (neighbours == Neighbours::Videos).then_some(TileRect {
                 left: 0.0,
@@ -85,9 +89,13 @@ mod tests {
     const ROW: f32 = 74.0;
 
     fn stage(size: (f32, f32), neighbours: Neighbours) -> StageLayout {
+        under(Some(ROW), size, neighbours)
+    }
+
+    fn under(row: Option<f32>, size: (f32, f32), neighbours: Neighbours) -> StageLayout {
         let room = StageRoom {
             size,
-            row: ROW,
+            row,
             gap: GAP,
         };
         stage_layout(room, neighbours)
@@ -131,6 +139,23 @@ mod tests {
         let taller = stage((316.0, 290.0), Neighbours::None);
         assert_eq!(taller.row, StageRow::Drawn);
         assert_eq!(taller.player.unwrap().height, 200.0);
+    }
+
+    /// F481, F528: without a webcam, neither a row nor the gap under it: the
+    /// player, or the shares when it has no room, start at the very top.
+    #[test]
+    fn without_a_webcam_there_is_no_row_nor_gap() {
+        for neighbours in [Neighbours::None, Neighbours::Videos] {
+            let laid = under(None, (900.0, 600.0), neighbours);
+            assert_eq!(laid.row, StageRow::LeftOut);
+            let alone = player_layout((900.0, 600.0), neighbours, GAP).unwrap();
+            assert_eq!(laid.player, Some(alone.player));
+            assert_eq!(laid.others, alone.others);
+        }
+        let laid = under(None, (316.0, 190.0), Neighbours::Videos);
+        assert_eq!((laid.row, laid.player), (StageRow::LeftOut, None));
+        let others = laid.others.unwrap();
+        assert_eq!((others.top, others.height), (0.0, 190.0));
     }
 
     /// F532: no room at all, no player; the shares keep theirs.

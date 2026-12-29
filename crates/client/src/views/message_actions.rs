@@ -130,7 +130,7 @@ pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString)
 /// Menu of message `id`: every permitted action, icon and text,
 /// "Supprimer" set apart at the end, in red. A press outside closes it; a
 /// left press does nothing else (it is stopped in the capture phase, before
-/// anything under it), while a right press goes on to open the menu of the
+/// anything under it but the title bar, F556), while a right press goes on to open the menu of the
 /// message under it.
 pub(crate) fn menu(
     id: MessageId,
@@ -141,7 +141,7 @@ pub(crate) fn menu(
     let (usual, apart): (Vec<_>, Vec<_>) = actions
         .iter()
         .partition(|action| !action.action.is_destructive());
-    let intents = ctx.intents.clone();
+    let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = raised(t)
         .w(t.size.message_menu)
         .flex()
@@ -169,10 +169,8 @@ pub(crate) fn menu(
                 .into_iter()
                 .map(|action| entry(id, action, t.color.danger_text, ctx)),
         )
-        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
-            if event.button == MouseButton::Left {
-                cx.stop_propagation();
-            }
+        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
+            zones.press_outside(event, window, cx);
             intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
         });
     let (at, corner) = ctx.menu.get();

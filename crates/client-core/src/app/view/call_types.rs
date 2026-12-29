@@ -1,11 +1,11 @@
 //! Call view (F181) and online members (F183), as the interface
 //! draws them.
 
-use disvoice_protocol::{ChannelId, UserId};
+use disvoice_protocol::{ChannelId, UserId, VideoKind};
 
 use super::{
-    MosaicView, MusicLostView, ParticipantView, PlaybackBannerView, PlayingView, WatchView,
-    WebcamsView,
+    MosaicView, MusicLostView, ParticipantView, PlaybackBannerView, PlayingView, TileView,
+    WatchView, WebcamsView,
 };
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
@@ -27,7 +27,8 @@ pub struct CallView {
     /// pictograms and the state under the name; a click opens the card.
     pub participants: Vec<ParticipantView>,
     /// Videos watched in the call view (F185, F461): they take the place of
-    /// the avatars, which go small above. Absent: avatars large.
+    /// the avatars, with a small row above ([`Self::row`]).
+    /// Absent: avatars large.
     pub mosaic: Option<MosaicView>,
     /// Webcams at the place of the photos (F478, F481).
     pub webcams: WebcamsView,
@@ -41,6 +42,33 @@ pub struct CallView {
     pub watch: Option<WatchView>,
     /// The music of the room was lost (F549), in a strip of its own too.
     pub music_lost: Option<MusicLostView>,
+}
+
+impl CallView {
+    /// The small row above the videos: while a share is shown or a video is
+    /// watched, only those whose webcam is on (F481), so perhaps nobody; above
+    /// a webcam alone, large (F479), everyone.
+    pub fn row(&self) -> impl Iterator<Item = &ParticipantView> {
+        let all = !self.keeps_webcams_only();
+        let people = self.participants.iter();
+        people.filter(move |one| all || self.webcams.on.contains(&one.user))
+    }
+
+    /// What the room plays, in that row: only where everyone is.
+    pub fn row_playing(&self) -> &[PlayingView] {
+        if self.keeps_webcams_only() {
+            &[]
+        } else {
+            &self.playing
+        }
+    }
+
+    fn keeps_webcams_only(&self) -> bool {
+        let watching = self.watch.as_ref().is_some_and(|one| one.place.is_some());
+        let share = |tile: &TileView| tile.viewer.video.kind == VideoKind::Share;
+        let mosaic = self.mosaic.as_ref();
+        watching || mosaic.is_some_and(|one| one.mine.is_some() || one.tiles.iter().any(share))
+    }
 }
 
 /// Online members column (F183). The protocol does not give the

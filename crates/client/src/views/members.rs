@@ -86,11 +86,11 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
 
 /// The menu of a participant of a group, opened by a right click: «
 /// Retirer du groupe », in red (F380). A press outside closes it, a left
-/// press does nothing else.
+/// press does nothing else but on the title bar (F556).
 fn menu(member: &MemberView, (label, intent): &(String, Intent), ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
-    let intents = ctx.intents.clone();
+    let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = raised(t)
         .w(t.size.message_menu)
         .flex()
@@ -111,10 +111,8 @@ fn menu(member: &MemberView, (label, intent): &(String, Intent), ctx: &Ctx) -> i
                 .child(SharedString::from(label.clone()))
                 .on_click(ctx.intents.on_click_here(intent.clone())),
         )
-        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
-            if event.button == MouseButton::Left {
-                cx.stop_propagation();
-            }
+        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
+            zones.press_outside(event, window, cx);
             intents.send(Intent::Direct(DirectIntent::Participant(
                 ParticipantIntent::CloseMenu,
             )));

@@ -44,8 +44,10 @@ fn the_place_says_whether_there_is_room() {
     assert_eq!(at.frame(), Some(frame));
     // Forgotten at each draw of the root, before the call view records it.
     let render = section(ROOT, "impl Render for Root", "\n}");
-    let clear = render.find("self.player_place.clear()").expect("clear");
+    let clear = render.find("self.places.clear()").expect("clear");
     assert!(clear < render.find("screen(&view, &ctx").expect("drawn"));
+    let forgotten = section(include_str!("../mod.rs"), "impl Places", "\n}");
+    assert!(forgotten.contains("self.player.clear()"));
     let prepaint = section(PLAYER, "fn prepaint(", "\n    }");
     assert!(prepaint.contains("self.place.record(player.map_or(Laid::NoRoom, Laid::At))"));
 }

@@ -27,7 +27,7 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Call view, in place of the chat: the large avatars, or the watched
-/// videos with the small avatars above (F185). `said`: the information banner,
+/// videos with the small webcams above (F185, F481). `said`: the information banner,
 /// when it goes here (F559).
 pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
     let watch = call.watch.as_ref();
@@ -66,9 +66,11 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     div().child(centred("call-avatars", people))
 }
 
-/// People in lines in the middle of the room, scrolled when they do not all
-/// fit. What scrolls does not centre: GPUI cannot scroll back to what a
-/// centred content leaves above the top.
+/// People in lines in the middle of the room, scrolled from the first when they
+/// do not all fit (F181). What scrolls does not centre: GPUI cannot scroll back
+/// to what a centred content leaves above the top. The content grows to the
+/// height of the room instead of having it as a least height, a percentage that
+/// the layout ignores here.
 pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
     let people = people
         .flex()
@@ -76,8 +78,15 @@ pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
         .content_center()
         .justify_center()
         .w_full()
-        .min_h_full();
-    div().id(id).size_full().overflow_y_scroll().child(people)
+        .flex_grow()
+        .flex_shrink_0();
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .size_full()
+        .overflow_y_scroll()
+        .child(people)
 }
 
 /// Channel name, participant count, the button that opens the chat of the

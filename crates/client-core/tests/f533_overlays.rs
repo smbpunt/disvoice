@@ -87,6 +87,7 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ),
     ("views/status_menu.rs", 2, "Overlay::StatusMenu"),
     ("views/theme_preview.rs", 1, "in the settings page"),
+    ("views/title_zones.rs", 2, "nothing is drawn: markers"),
     ("views/top_bar.rs", 7, "the title bar, never over a page"),
     ("views/video.rs", 2, VIDEO),
     ("views/video_places.rs", 1, "nothing is drawn: a marker"),

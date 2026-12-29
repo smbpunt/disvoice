@@ -115,6 +115,9 @@ fn track(view: &SliderView, id: &str, intents: &Intents, t: &Theme) -> Stateful<
     let (released, released_out) = (intents.clone(), intents.clone());
     div()
         .id(SharedString::from(format!("{id}-track")))
+        // Without it, the bar has no width at all when what holds the slider
+        // takes that of its texts (F557).
+        .flex()
         .px(t.size.slider_handle / 2.)
         .cursor_pointer()
         .child(bar(view.permille, &placed, t))
@@ -268,6 +271,19 @@ mod tests {
         assert_eq!(at(60.), TrackPoint::new(-40, 200));
         let empty = Bounds::new(point(px(0.), px(0.)), size(px(0.), px(16.)));
         assert_eq!(track_point(point(px(5.), px(5.)), empty), None);
+    }
+
+    /// F557: a bar is as long as its place, whatever the texts around: `flex` is
+    /// what gives it a width (the client has no rendering in tests).
+    #[test]
+    fn the_track_gives_its_length_to_the_bar() {
+        let code = include_str!("slider.rs");
+        let track = code.split("fn track(").nth(1).expect("track");
+        let styles = track.split(".child(bar(").next().expect("styles");
+        assert!(styles.contains("-track") && styles.contains("\n        .flex()\n"));
+        let bar = code.split("\nfn bar(").nth(1).expect("bar");
+        let bar = bar.split("\n}").next().expect("body");
+        assert!(bar.contains(".w_full()"));
     }
 
     /// F528: the arrows move a bar that has the keyboard, a shortcut does not.

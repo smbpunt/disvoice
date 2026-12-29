@@ -18,6 +18,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
+use super::TitleZones;
 use super::attachments::{self, NearPictures, PictureCache};
 use super::link_preview;
 use super::message_actions::{self, MenuAnchor};
@@ -37,6 +38,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) intents: &'a Intents,
     /// Where the open menu of a message is drawn (F226).
     pub(crate) menu: &'a MenuAnchor,
+    /// Zones of the title bar, which an open menu lets through (F556).
+    pub(crate) title_zones: &'a TitleZones,
     /// Picture cache of the window (F240 to F242).
     pub(crate) pictures: &'a Entity<PictureCache>,
     /// Pictures drawn by the thread (F240).

@@ -1,10 +1,10 @@
-//! Small row of the participants above the watched videos in the call view
-//! (F185), with the webcams at the place of the photos (F481).
+//! Small row above the watched videos in the call view: those the model keeps
+//! there, the webcams alone during a share or a video (F481).
 
 use disvoice_client_core::app::{CallView, ParticipantView, SeatFace, TileView};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
@@ -12,10 +12,12 @@ use super::widgets::{AvatarSize, Face, avatar, caption, speaking_ring};
 use super::{Ctx, participants, playing, webcam};
 use crate::tooltip::Tooltip;
 
-/// The participants, small, scrolled when they do not all fit.
-pub(crate) fn render(call: &CallView, ctx: &Ctx) -> impl IntoElement {
+/// Small, scrolled when they do not all fit; `None` when there is nobody: neither its place nor the gap under it are kept.
+pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Option<Stateful<Div>> {
     let t = ctx.theme;
-    div()
+    let mut people = call.row().peekable();
+    people.peek()?;
+    let row = div()
         .id("call-avatars-small")
         .flex()
         .w_full()
@@ -24,11 +26,13 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> impl IntoElement {
         // priority speaker (F439).
         .pt(t.space.hair)
         .overflow_x_scroll()
-        .children({
-            let people = call.participants.iter();
-            people.map(|one| small(one, call.webcams.seat(one.user), ctx))
-        })
-        .children(call.playing.iter().map(|one| playing::small(one, ctx)))
+        .children(people.map(|one| small(one, call.webcams.seat(one.user), ctx)))
+        .children(
+            call.row_playing()
+                .iter()
+                .map(|one| playing::small(one, ctx)),
+        );
+    Some(row)
 }
 
 /// A small participant: webcam or avatar, ringed with the accent when speaking (F25),

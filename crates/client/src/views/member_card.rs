@@ -24,8 +24,8 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// The card, painted over the page where [`CardEdge`] says. A press
-/// outside it is reported to the model and still reaches what it falls
-/// on: a click on another member closes this card and opens theirs (F306).
+/// outside it is reported to the model, and only reaches what it falls on if
+/// that is the title bar (F306, F556).
 pub(crate) fn render(card: &MemberCardView, ctx: &Ctx, cx: &App) -> AnyElement {
     let placed = card.placement;
     let (at, corner) = match placed.edge {
@@ -33,7 +33,7 @@ pub(crate) fn render(card: &MemberCardView, ctx: &Ctx, cx: &App) -> AnyElement {
         CardEdge::Bottom(bottom) => (bottom, Corner::BottomLeft),
     };
     let position = point(px(points(placed.left)), px(points(at)));
-    let intents = ctx.intents.clone();
+    let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = div()
         .id("member-card")
         .w(px(points(placed.width)))
@@ -43,10 +43,11 @@ pub(crate) fn render(card: &MemberCardView, ctx: &Ctx, cx: &App) -> AnyElement {
     let floating = raised(ctx.theme)
         .occlude()
         // The click that closes the card does nothing else (F306): another
-        // member's card opens with a second click.
-        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
+        // member's card opens with a second click. On the title bar, it does
+        // what it does without the card (F556).
+        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
             if event.button == MouseButton::Left {
-                cx.stop_propagation();
+                zones.press_outside(event, window, cx);
                 intents.send(Intent::DismissOutside);
             }
         })
