@@ -131,30 +131,30 @@ impl CueKind {
     /// Notes of the melody, in Hz.
     fn melody(self) -> &'static [f32] {
         match self {
-            Self::Joined => &[D5, A5],
-            Self::Left => &[A5, D5],
-            Self::Mention => &[A5, D6],
-            Self::MovedIn => &[D5, FS5, A5],
-            Self::MovedOut => &[A5, FS5, D5],
-            Self::AdminMuted => &[E5, A4],
-            Self::AdminUnmuted => &[A4, E5],
-            Self::Removed => &[A5, A5, D5],
-            Self::Kicked => &[D6, A5, D5],
-            Self::Banned => &[A4, A4, A4],
-            Self::ShareStarted => &[E5, B5, E6],
-            Self::ShareInterrupted => &[E6, B5, E5],
-            Self::WebcamStarted => &[G5, G5, D6],
-            Self::VideoLaunched => &[G5, B5, E6],
-            Self::Promoted => &[D5, A5, D6],
-            Self::Demoted => &[D6, D6, A5],
-            Self::MicMuted => &[G5, D5],
-            Self::MicUnmuted => &[D5, G5],
-            Self::Deafened => &[B5, E5],
-            Self::Undeafened => &[E5, B5],
-            Self::ProfileModerated => &[G5, B5, G5],
-            Self::DirectMessage => &[FS5, A5, D6],
-            Self::Message => &[B5, E6],
-            Self::Unheard => &[E6, E5, E6],
+            Self::Joined => &[B4, FS5],
+            Self::Left => &[FS5, B4],
+            Self::Mention => &[FS5, B5],
+            Self::MovedIn => &[B4, DS5, FS5],
+            Self::MovedOut => &[FS5, DS5, B4],
+            Self::AdminMuted => &[CS5, FS4],
+            Self::AdminUnmuted => &[FS4, CS5],
+            Self::Removed => &[FS5, FS5, B4],
+            Self::Kicked => &[B5, FS5, B4],
+            Self::Banned => &[FS4, FS4, FS4],
+            Self::ShareStarted => &[CS5, GS5, CS6],
+            Self::ShareInterrupted => &[CS6, GS5, CS5],
+            Self::WebcamStarted => &[E5, E5, B5],
+            Self::VideoLaunched => &[E5, GS5, CS6],
+            Self::Promoted => &[B4, FS5, B5],
+            Self::Demoted => &[B5, B5, FS5],
+            Self::MicMuted => &[E5, B4],
+            Self::MicUnmuted => &[B4, E5],
+            Self::Deafened => &[GS5, CS5],
+            Self::Undeafened => &[CS5, GS5],
+            Self::ProfileModerated => &[E5, GS5, E5],
+            Self::DirectMessage => &[DS5, FS5, B5],
+            Self::Message => &[GS5, CS6],
+            Self::Unheard => &[CS6, CS5, CS6],
         }
     }
 
@@ -213,15 +213,15 @@ const ATTACK_MS: usize = 5;
 const RELEASE_MS: usize = 30;
 
 /// Notes used, in Hz (equal temperament, A4 at 440 Hz).
-const A4: f32 = 440.0;
-const D5: f32 = 587.33;
+const FS4: f32 = 369.99;
+const B4: f32 = 493.88;
+const CS5: f32 = 554.37;
+const DS5: f32 = 622.25;
 const E5: f32 = 659.26;
 const FS5: f32 = 739.99;
-const G5: f32 = 783.99;
-const A5: f32 = 880.0;
+const GS5: f32 = 830.61;
 const B5: f32 = 987.77;
-const D6: f32 = 1174.66;
-const E6: f32 = 1318.51;
+const CS6: f32 = 1108.73;
 
 /// Peak of a sound at 100%: under the limiter's knee, it passes intact
 /// when nobody is speaking.
