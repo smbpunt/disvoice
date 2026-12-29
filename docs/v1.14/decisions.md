@@ -566,3 +566,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X128** (T235) — Vidéo introuvable, interdite, en direct, pour adultes ou trop longue : passée, sans compter dans les trois échecs ni remettre le compte à zéro. Une vidéo sans aucun son compte : trois de suite veulent plutôt dire que `yt-dlp` ne marche plus.
 - **X129** (T235) — Pendant l'attente, un morceau déjà récupéré ou déjà préparé joue quand même. `!play`, une playlist et une recherche refusés pendant l'attente ne comptent pas dans la limite par minute.
 - **X130** (T235) — Une musique mise en pause par quelqu'un est retirée elle aussi après 10 minutes sans programme.
+- **X131** (T224) — La musique garde 100 ms d'avance, et jusqu'à 200 ms si le réseau est irrégulier. Elle y reste jusqu'au changement de canal.
+- **X132** (T224) — Un trou de 60 ms au plus est comblé ; au-delà, la musique s'éteint en fondu, puis reprend. Rien n'est joué plus vite pour rattraper : 20 ms sont ajoutés ou retirés de temps en temps.
+- **X133** (T224) — Couper le casque coupe la musique net, comme les voix et les partages. Quitter le canal l'éteint en fondu.
+- **X134** (T224) — Le début de parole un peu plus lent avec l'annulation d'écho et de la musique sur haut-parleurs est laissé tel quel : il existe déjà avec une voix ou un partage. À juger à l'essai T224.3.
