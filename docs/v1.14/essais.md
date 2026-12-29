@@ -53,7 +53,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 ### Fenêtre à part et plein écran
 
 - **T215.1** — Ouvrir à part, puis « Ramener » : la vidéo reprend en quelques secondes où en sont les autres.
-- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : le bandeau est au-dessus de l'image (`0.14.0-beta.1` ; sous l'image et masqué après 3 secondes dans la `0.14.0-beta.2`), et le retour se fait au point de départ.
+- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : la barre est sous l'image, disparaît après 3 secondes sans mouvement de la souris et revient au premier mouvement ; rien ne passe sur l'image, et le retour se fait au point de départ.
 - **T215.3** — En plein écran, cliquer dans la vidéo puis Échap : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé.
 - **T215.4** — Deux écrans : vidéo à part sur le second, chat sur le premier, elle joue. Son plein écran s'ouvre sur le second.
 - **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue.
@@ -67,7 +67,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 
 - **T212.3** — Bandeau en fenêtre minimale puis large, thèmes clair et sombre : rien ne déborde, titre long coupé.
 - **T212.5** — Double clic sur « Suivant » : un seul élément passé.
-- **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File d'attente » : bandeau en haut de la file, « Retirer » actif.
+- **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File de la musique » ou « File des vidéos » : bandeau en haut de cette file, « Retirer » actif.
 - **T212.7** — Tout faire au clavier depuis la saisie (Tab, Entrée, flèches, Échap) : cadre de focus visible, retour à la saisie.
 - **T214.6** — En admin, régler « Musique et vidéos » d'un canal sur « Personne », puis couper la fonction dans l'onglet « Serveur » : la lecture s'arrête chaque fois ; après la coupure, le bouton et les commandes disparaissent.
 - **T205.1** — `[playback] enabled = false` dans le fichier d'un serveur lancé, puis `plan_config` : « désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé) ».
@@ -223,6 +223,15 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T229.3** — Chaque curseur au début, au milieu et à la fin, en français et en anglais, en grand et à 860 × 600, pendant un partage : il suit sur toute sa longueur.
 - **T229.4** — Appel seul, à plusieurs, puis assez nombreux pour défiler, avec et sans webcam, avec un bandeau : avatars centrés, ou défilement avec le premier et le dernier entiers.
 - **T229.5** — Partage puis vidéo, sans webcam, avec une webcam, puis webcam masquée : ni rangée ni vide sans webcam, sinon seulement ceux qui filment.
+
+### Écrans de la vidéo (T236)
+
+- **T236.1** — Fenêtre à 860 × 600, en vocal, regarder une vidéo : lecteur visible en entier, barre dessous sur trois lignes, aucun bouton coupé. Refaire en anglais.
+- **T236.2** — Avant « Regarder » puis après : la barre ne bouge pas. Survoler « Regarder » : « Casque conseillé… ».
+- **T236.3** — Mettre en pause dans le lecteur : « En pause chez vous seulement. » et « Rejoindre », qui relance avec les autres.
+- **T236.4** — Fenêtre à part, réduite au minimum puis élargie : la barre passe de trois lignes à deux, le lecteur ne s'arrête pas.
+- **T236.5** — Fenêtre à part et plein écran : survoler un bouton, son nom s'écrit dans la barre. Aller vite sur la vidéo ou hors de la fenêtre : le titre revient. Repasser sur le même bouton : le nom revient.
+- **T236.6** — Vidéo regardée dans l'appel : survoler les boutons de l'en-tête et un bandeau long. La bulle s'ouvre au-dessus, entière.
 
 ## Retours à corriger dans la `0.14.0-beta.2`
 

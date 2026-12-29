@@ -268,6 +268,16 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, cinq remarques, toutes suivies. PR #28, CI verte.
   - **Limite** : pendant une coupure du vocal, la rangée des webcams devrait disparaître jusqu'au retour (lu dans le code, pas essayé).
 
+### Étape 136
+
+- [x] **T236** — Client : écrans de la vidéo (normale).
+  - **Fait le 29/12/2026** : une seule barre, sous la vidéo, à la même place avant et après « Regarder », en forme large ou étroite, dans l'appel, la fenêtre à part et le plein écran, où elle part après 3 s. États dits : en attente, chargement, en pause, « Rejoindre », « Regarder » grisé avec sa raison, pas assez de place, vidéo ouverte ailleurs. Message de `!speed musique` sans musique corrigé.
+  - **Place du lecteur, calculée** : 316 × 200 dans l'appel à 860 × 600 ; 560 × 334 dans la plus petite fenêtre à part ; 1920 × 968 en plein écran avec la barre, 1920 × 1080 sans. **Aucun écran vu sur le vrai client.**
+  - **Exigences** : F528, F530, F532, F533, F535, F538, F549 (`app/model/tests/playback/video_bar.rs`, `client/src/views/tests/video_bar.rs`, `app/playback/stage.rs`, `tests/f533_overlays.rs`).
+  - **Repli de D18** : une seule valeur à changer, `STAYS` dans `app/playback/bar.rs`.
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq ; l'orchestrateur a relu la place du lecteur.
+  - **Limite** : à 860 × 600, il ne reste que 9 points de marge en hauteur. Un bandeau tout en haut (reconnexion, pseudo changé) ou plusieurs indicateurs de partage peuvent arrêter le lecteur ; le client le dit et propose « Ouvrir à part ».
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
