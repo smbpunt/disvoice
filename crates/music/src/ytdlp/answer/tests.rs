@@ -155,7 +155,10 @@ fn a_search_without_result_is_not_a_failure() {
     let empty = json!({"entries": []});
     assert_eq!(search(&good(empty.clone())).unwrap().as_slice(), []);
     let refused = said(empty, "ERROR: HTTP Error 429: Too Many Requests", false);
-    assert_eq!(search(&refused), Err(Reason::AddressRefused));
+    let Err(Reason::AddressRefused(phrase)) = search(&refused) else {
+        panic!("refused expected");
+    };
+    assert_eq!(phrase.to_string(), "HTTP Error 429: Too Many Requests");
 }
 
 /// F519: in order, with the length of the whole playlist.

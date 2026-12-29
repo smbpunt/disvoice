@@ -19,7 +19,7 @@ pub use kept::{SystemClock, WallClock};
 pub(super) use rule::Heard;
 
 use kept::Kept;
-use rule::{Admission, Leave, Rule};
+use rule::{Admission, Leave, NewWait, Rule};
 
 /// YouTube refuses the address of this machine: nothing was asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,9 +40,10 @@ impl Gate {
         let kept = Kept::new(folder);
         let left = kept.read(clock.now());
         if let Some(left) = left.filter(|left| !left.is_zero()) {
-            say(left);
+            say_kept(left);
         }
-        let rule = Rule::new(left.map(|left| Instant::now() + left));
+        let now = Instant::now();
+        let rule = Rule::new(left.map(|left| now + left), now);
         Arc::new(Self {
             rule: watch::Sender::new(rule),
             clock,
@@ -91,16 +92,17 @@ impl Gate {
 
     /// Takes what was heard into account. Did it open or close the gate?
     fn ended(&self, leave: Leave, heard: Heard) -> bool {
-        let mut changed = false;
+        let (mut changed, mut new) = (false, None);
         self.rule.send_if_modified(|rule| {
-            let (before, now) = (*rule, Instant::now());
-            rule.ended(leave, heard, now);
+            let before = *rule;
+            new = rule.ended(leave, heard, Instant::now());
             changed = rule.refusal() != before.refusal();
-            if let Some(until) = rule.wait(now).filter(|_| changed) {
-                say(until - now);
-            }
             *rule != before
         });
+        // Only now: a slow log must not hold the gate.
+        if let Some(new) = new {
+            say_new(new);
+        }
         changed
     }
 
@@ -124,10 +126,34 @@ impl fmt::Debug for Gate {
     }
 }
 
-/// Tells the admin.
-fn say(wait: Duration) {
-    let minutes = wait.as_secs().div_ceil(60);
-    tracing::warn!("YouTube refuses the address of this machine: nothing asked for {minutes} min");
+/// Tells the admin why nothing is asked any more, once per wait, and what to
+/// try when it goes on (F565). This program does not know which network it is
+/// on.
+fn say_new(new: NewWait) {
+    let (phrase, minutes) = (new.phrase, minutes(new.wait));
+    tracing::warn!(
+        "YouTube refuses the address of this machine (\"{phrase}\"): nothing asked for {minutes} min"
+    );
+    if new.again {
+        tracing::warn!(
+            "YouTube keeps refusing: if this program is on a Docker network, using the network of \
+             the machine could help (see \"Quand YouTube refuse\" in docs/MUSIC.md)"
+        );
+    }
+}
+
+/// Tells the admin that a wait from the previous start goes on: it is not a
+/// new refusal.
+fn say_kept(left: Duration) {
+    let minutes = minutes(left);
+    tracing::warn!(
+        "YouTube refused this machine before the restart: nothing asked for {minutes} min more"
+    );
+}
+
+/// Rounded up: never zero for a wait that is not over.
+fn minutes(wait: Duration) -> u128 {
+    wait.as_nanos().div_ceil(60_000_000_000)
 }
 
 /// Leave to ask YouTube one thing. Dropped without [`Pass::heard`], nothing

@@ -1,6 +1,8 @@
 //! Error lines of `yt-dlp` turned into the failures of the protocol
 //! (measures of T203).
 
+use std::fmt;
+
 use disvoice_protocol::RetryDelay;
 use disvoice_protocol::companion::CompanionFailure;
 
@@ -9,6 +11,24 @@ use super::run::RunError;
 
 /// Longest part of an unknown error kept in the log, in characters.
 const LOGGED: usize = 200;
+
+/// Known words of a refusal of the address, for the log of the admin. They
+/// only come from [`RULES`]: what was received can hold a link, an address or
+/// the text of a search (F565).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Phrase(&'static str);
+
+impl Phrase {
+    /// One of them, for the tests of what carries them.
+    #[cfg(test)]
+    pub(super) const NOT_A_BOT: Self = Self("Sign in to confirm you're not a bot");
+}
+
+impl fmt::Display for Phrase {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
 
 /// Why a run gave nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,9 +46,10 @@ pub(super) enum Reason {
     AdultsOnly,
     /// Longer than 12 hours.
     TooLong,
-    /// YouTube refuses this address, or slows it down. Also when nothing was
-    /// asked, because it has just refused it (F564).
-    AddressRefused,
+    /// YouTube refuses this address, or slows it down, in these words.
+    AddressRefused(Phrase),
+    /// Nothing was asked: YouTube has just refused this address (F564).
+    NotAsked,
     /// YouTube refuses the link it has just given (HTTP 403): a new one may
     /// work.
     LinkRefused,
@@ -53,10 +74,9 @@ impl Reason {
         }
         match error {
             // YouTube can refuse, then keep silent.
-            RunError::TooLong { stderr } if says_refused(&without_the_request(stderr, job)) => {
-                Reason::AddressRefused
+            RunError::TooLong { stderr } => {
+                refusal(&without_the_request(stderr, job)).unwrap_or(Reason::Unreachable)
             }
-            RunError::TooLong { .. } => Reason::Unreachable,
             RunError::NotStarted(_)
             | RunError::TooLarge
             | RunError::Unreadable(_)
@@ -74,7 +94,8 @@ impl Reason {
             | Reason::AdultsOnly
             | Reason::TooLong => true,
             Reason::NoSound
-            | Reason::AddressRefused
+            | Reason::AddressRefused(_)
+            | Reason::NotAsked
             | Reason::LinkRefused
             | Reason::Unreachable
             | Reason::Unknown
@@ -94,7 +115,9 @@ impl Reason {
             Reason::Live => CompanionFailure::Live,
             Reason::AdultsOnly => CompanionFailure::AdultsOnly,
             Reason::TooLong => CompanionFailure::TooLong,
-            Reason::AddressRefused => CompanionFailure::AddressRefused { retry_in_ms },
+            Reason::AddressRefused(_) | Reason::NotAsked => {
+                CompanionFailure::AddressRefused { retry_in_ms }
+            }
             Reason::LinkRefused | Reason::Unreachable | Reason::Unknown => {
                 CompanionFailure::YoutubeUnavailable
             }
@@ -111,7 +134,8 @@ impl Reason {
             | Reason::Live
             | Reason::AdultsOnly
             | Reason::TooLong
-            | Reason::AddressRefused
+            | Reason::AddressRefused(_)
+            | Reason::NotAsked
             | Reason::Unreachable
             | Reason::Internal => false,
         }
@@ -125,7 +149,8 @@ impl Reason {
             | Reason::Live
             | Reason::AdultsOnly
             | Reason::TooLong
-            | Reason::AddressRefused => true,
+            | Reason::AddressRefused(_)
+            | Reason::NotAsked => true,
             Reason::NotPlayable
             | Reason::NoSound
             | Reason::LinkRefused
@@ -136,20 +161,48 @@ impl Reason {
     }
 }
 
+/// For the log, without the words of a refusal: each request that is refused
+/// writes this, and the gate writes them once per wait.
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Reason::AddressRefused(_) => f.write_str("AddressRefused"),
+            reason => write!(f, "{reason:?}"),
+        }
+    }
+}
+
+/// A refusal of the address, said so in the log.
+const fn refused(phrase: &'static str) -> Reason {
+    Reason::AddressRefused(Phrase(phrase))
+}
+
 /// Words of an error, in lowercase, and what they mean. The first line that
 /// matches wins: the refusals of the address come first, since "Sign in to
 /// confirm you're not a bot" starts like "Sign in to confirm your age".
 const RULES: &[(&str, Reason)] = &[
-    ("not a bot", Reason::AddressRefused),
-    ("captcha", Reason::AddressRefused),
-    ("ip is likely being blocked", Reason::AddressRefused),
-    ("rate-limited", Reason::AddressRefused),
+    ("not a bot", refused("Sign in to confirm you're not a bot")),
+    (
+        "captcha",
+        refused("YouTube is requiring a captcha challenge before playback"),
+    ),
+    (
+        "ip is likely being blocked",
+        refused("Your IP is likely being blocked by YouTube"),
+    ),
+    (
+        "rate-limited",
+        refused("The current session has been rate-limited by YouTube"),
+    ),
     (
         "content isn't available, try again later",
-        Reason::AddressRefused,
+        refused("This content isn't available, try again later"),
     ),
-    ("http error 429", Reason::AddressRefused),
-    ("too many requests", Reason::AddressRefused),
+    (
+        "http error 429",
+        refused("HTTP Error 429: Too Many Requests"),
+    ),
+    ("too many requests", refused("Too Many Requests")),
     ("confirm your age", Reason::AdultsOnly),
     ("age-restricted", Reason::AdultsOnly),
     ("inappropriate for some users", Reason::AdultsOnly),
@@ -189,10 +242,10 @@ pub(super) fn of_error(stderr: &str) -> Reason {
     let last = error_line(stderr)
         .and_then(of_text)
         .unwrap_or(Reason::Unknown);
-    if !last.is_answer() && says_refused(stderr) {
-        return Reason::AddressRefused;
+    if last.is_answer() {
+        return last;
     }
-    last
+    refusal(stderr).unwrap_or(last)
 }
 
 /// Why a video that is known has no sound: only warnings say it then, and
@@ -205,19 +258,22 @@ pub(super) fn of_missing_sound(stderr: &str) -> Reason {
     let first = warnings.clone().next();
     match warnings.find(|reason| reason.is_answer()) {
         Some(answer) => answer,
-        None if says_refused(stderr) => Reason::AddressRefused,
-        None => first.unwrap_or(Reason::NoSound),
+        None => refusal(stderr).or(first).unwrap_or(Reason::NoSound),
     }
 }
 
-/// Does a run that failed, or that gave less than expected, say that YouTube
-/// refuses this address? After a success, it would only mean that a second
-/// try went through.
-pub(super) fn says_refused(stderr: &str) -> bool {
-    stderr
-        .lines()
-        .filter(|line| line.starts_with("WARNING:") || line.starts_with("ERROR:"))
-        .any(|line| of_text(line) == Some(Reason::AddressRefused))
+/// The refusal of this address that a run said, if it failed or gave less than
+/// expected: that of its last error, or else of its last warning. After a
+/// success, it would only mean that a second try went through.
+pub(super) fn refusal(stderr: &str) -> Option<Reason> {
+    let last_first = |kind: &'static str| {
+        let lines = stderr.lines().rev();
+        lines.filter(move |line| line.starts_with(kind))
+    };
+    last_first("ERROR:")
+        .chain(last_first("WARNING:"))
+        .filter_map(of_text)
+        .find(|reason| matches!(reason, Reason::AddressRefused(_)))
 }
 
 /// What `yt-dlp` says, without what it was asked, which it repeats: nobody

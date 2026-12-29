@@ -11,8 +11,9 @@ use super::arguments::Job;
 use super::health::Asked;
 use super::known::Known;
 use super::reason::{self, Reason};
+use super::request::heard;
 use super::stream::{StreamLimits, stream};
-use super::{YtDlp, heard, place};
+use super::{YtDlp, place};
 use crate::extractor::SoundPart;
 use crate::settings::Engine;
 
@@ -106,7 +107,7 @@ impl YtDlp {
 fn refusal(stderr: &str, job: Job<'_>) -> Reason {
     let stderr = reason::without_the_request(stderr, job);
     let reason = reason::of_error(&stderr);
-    tracing::info!("sound: {reason:?}");
+    tracing::info!("sound: {reason}");
     if reason == Reason::Unknown {
         tracing::warn!("sound: {}", reason::loggable(&stderr));
     }

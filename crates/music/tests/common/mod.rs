@@ -8,6 +8,7 @@ use std::time::Duration;
 
 pub mod clock;
 pub mod extractor;
+pub mod logs;
 pub mod pieces;
 pub mod program;
 pub mod releases;

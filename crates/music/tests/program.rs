@@ -7,6 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Stdio;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::server::{FakeServer, Said};
 use common::yt_dlp::{FakeYtDlp, PROGRAM, alive, fails, plays, says};
@@ -225,6 +226,58 @@ async fn a_refusal_from_end_to_end() {
     assert!(left(&session.receive().await).is_some());
     assert_eq!(fake.runs().len(), runs);
     stop(program).await;
+}
+
+/// F565 (#29): started during a wait, the program says that it dates from
+/// before, with what is left of it; started after its end, it says nothing,
+/// and a refusal is then not the first one.
+#[tokio::test]
+async fn a_wait_from_the_previous_start_is_said_as_such() {
+    let fake = FakeYtDlp::new(&fails("[youtube] a: Sign in to confirm you are not a bot"));
+    let folder = TempDir::new().unwrap();
+    let server = FakeServer::start().await;
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let minute = Duration::from_secs(60);
+    let refused_until = |end: Duration| {
+        fs::write(
+            folder.path().join("youtube-refused"),
+            end.as_millis().to_string(),
+        )
+        .unwrap();
+    };
+    let kept = "YouTube refused this machine before the restart: nothing asked for";
+    let new = "YouTube refuses the address of this machine";
+
+    // Half a minute to start, on a loaded machine.
+    refused_until(since + 4 * minute - minute / 2);
+    let program = start(&server, folder.path(), Some(&fake));
+    let (mut session, _) = server.accepted().await;
+    session.send(&search("a song")).await;
+    assert!(left(&session.receive().await).is_some());
+    let logs = stop(program).await;
+    assert_eq!(
+        logs.matches(&format!("{kept} 4 min more\n")).count(),
+        1,
+        "{logs}"
+    );
+    assert!(!logs.contains(new), "{logs}");
+    assert_eq!(fake.runs().len(), 0);
+
+    refused_until(since - minute);
+    let program = start(&server, folder.path(), Some(&fake));
+    let (mut session, _) = server.accepted().await;
+    session.send(&search("a song")).await;
+    assert!(left(&session.receive().await).is_some());
+    let logs = stop(program).await;
+    assert!(!logs.contains(kept), "{logs}");
+    let line =
+        format!("{new} (\"Sign in to confirm you're not a bot\"): nothing asked for 30 min\n");
+    assert_eq!(logs.matches(&line).count(), 1, "{logs}");
+    assert_eq!(
+        logs.matches("\"Quand YouTube refuse\" in docs/MUSIC.md")
+            .count(),
+        1
+    );
 }
 
 /// F547: the limit the image gives reaches `yt-dlp`.

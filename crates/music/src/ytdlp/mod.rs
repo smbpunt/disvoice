@@ -13,7 +13,7 @@ use disvoice_protocol::companion::{
 };
 use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, VideoId};
 use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, mpsc, watch};
-use tokio::time::{Instant, timeout};
+use tokio::time::Instant;
 
 use crate::extractor::{Description, Extractor, Listing, SoundPart};
 use crate::settings::Engine;
@@ -26,6 +26,7 @@ mod known;
 pub mod limits;
 mod process;
 mod reason;
+mod request;
 mod run;
 mod sound;
 mod stream;
@@ -34,13 +35,10 @@ pub(crate) use gate::delay;
 pub use gate::{Gate, RefusalWatch, SystemClock, WallClock};
 
 use arguments::Job;
-use gate::{Heard, Pass};
-use health::{Asked, Tracker};
+use health::Tracker;
 use known::{Known, Memory};
 use limits::KernelLimits;
 use process::Launch;
-use reason::Reason;
-use run::Output;
 
 /// Runs of `yt-dlp` at the same time, sounds not included.
 const PLACES: usize = 3;
@@ -114,16 +112,6 @@ async fn place(places: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, AcquireE
     Arc::clone(places).acquire_owned().await
 }
 
-/// What the end of a run says of the address of this machine.
-fn heard(failure: Option<Reason>) -> Heard {
-    match failure {
-        None => Heard::Answer,
-        Some(Reason::AddressRefused) => Heard::Refusal,
-        Some(reason) if reason.is_answer() => Heard::Answer,
-        Some(_) => Heard::Nothing,
-    }
-}
-
 /// Version of `yt-dlp` in use, and how it is doing.
 #[derive(Default)]
 struct State {
@@ -192,19 +180,6 @@ impl YtDlp {
         self.settings.gate.refusal().left().is_some()
     }
 
-    /// Leave to ask YouTube, to be asked for once the run has its place.
-    async fn pass(&self) -> Result<Pass, Reason> {
-        let pass = self.settings.gate.pass().await;
-        pass.map_err(|_closed| Reason::AddressRefused)
-    }
-
-    /// What the server is told of `reason`.
-    fn failure(&self, reason: Reason) -> CompanionFailure {
-        // The wait of a late refusal can be over: ask again at once.
-        let left = self.settings.gate.refusal().left();
-        reason.failure(left.unwrap_or_else(|| delay(1)))
-    }
-
     /// Says to the server whether the last look for a new version succeeded.
     pub fn update_ended(&self, success: bool) {
         self.change(|state| state.tracker.update_ended(success));
@@ -254,70 +229,6 @@ impl YtDlp {
             work: self.settings.work.clone(),
             info: None,
         }
-    }
-
-    /// Asks once without JavaScript, then once with the engine of the admin
-    /// if it can change the answer.
-    async fn ask<T>(
-        &self,
-        job: Job<'_>,
-        read: impl Fn(&Output) -> Result<T, Reason>,
-    ) -> Result<T, CompanionFailure> {
-        let mut result = self.run_once(job, None, &read).await;
-        if let (Err(first), Some(engine), Job::Describe(_)) = (&result, &self.settings.engine, job)
-            && first.depends_on_the_client()
-        {
-            // Bounded with the wait for its place: when many videos want the
-            // engine, the first reason is worth more than no answer in time.
-            let again = self.run_once(job, Some(engine), &read);
-            match timeout(self.settings.limits.duration, again).await {
-                Ok(Ok(answer)) => result = Ok(answer),
-                Ok(Err(second)) if second.is_precise() => result = Err(second),
-                Ok(Err(_)) | Err(_) => {}
-            }
-        }
-        let reason = result.as_ref().err().copied();
-        self.change(|state| state.tracker.ended(Asked::Answer, reason));
-        result.map_err(|reason| self.failure(reason))
-    }
-
-    async fn run_once<T>(
-        &self,
-        job: Job<'_>,
-        engine: Option<&Engine>,
-        read: impl Fn(&Output) -> Result<T, Reason>,
-    ) -> Result<T, Reason> {
-        let Some(executable) = self.state().executable.clone() else {
-            return Err(Reason::Internal);
-        };
-        let launch = self.launch(&executable, job.arguments(engine), engine);
-        let internal = |_| Reason::Internal;
-        // The engine first: waiting for it must not keep a place.
-        let mut permits = Vec::with_capacity(2);
-        if engine.is_some() {
-            permits.push(place(&self.engine_place).await.map_err(internal)?);
-        }
-        permits.push(place(&self.places).await.map_err(internal)?);
-        let pass = self.pass().await?;
-        let name = job.name();
-        let (output, permits) = run::run(launch, self.settings.limits.duration, permits).await;
-        let answer = match output {
-            Ok(mut output) => {
-                output.stderr = reason::without_the_request(&output.stderr, job);
-                read(&output).inspect_err(|reason| match (reason, job) {
-                    // The words of a search come back in its errors.
-                    (Reason::Unknown, Job::Describe(_) | Job::List(_)) => {
-                        tracing::warn!("{name}: {}", reason::loggable(&output.stderr));
-                    }
-                    _ => tracing::info!("{name}: {reason:?}"),
-                })
-            }
-            Err(error) => Err(Reason::of_run(&error, job)),
-        };
-        pass.heard(heard(answer.as_ref().err().copied())).await;
-        // Only now: what waits for a place must know what was heard.
-        drop(permits);
-        answer
     }
 
     fn state(&self) -> MutexGuard<'_, State> {

@@ -6,9 +6,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tempfile::TempDir;
 use tokio::time::{advance, timeout};
 
+use super::super::reason::Phrase;
 use super::*;
 
 const MINUTE: Duration = Duration::from_secs(60);
+
+const REFUSAL: Heard = Heard::Refusal(Phrase::NOT_A_BOT);
 
 struct Follows(Instant);
 
@@ -55,7 +58,7 @@ async fn a_restart_forgets_nothing() {
     let machine = Machine::new();
     let gate = machine.start();
     assert!(gate.is_open());
-    hear(&gate, Heard::Refusal).await;
+    hear(&gate, REFUSAL).await;
     assert_eq!(minutes_left(&gate), Some(10));
 
     advance(4 * MINUTE).await;
@@ -69,14 +72,14 @@ async fn a_restart_forgets_nothing() {
     // Still alone, even though the wait ended before the restart.
     let alone = gate.pass().await.ok().unwrap();
     assert!(timeout(MINUTE, gate.pass()).await.is_err());
-    alone.heard(Heard::Refusal).await;
+    alone.heard(REFUSAL).await;
     assert_eq!(minutes_left(&gate), Some(30));
 
     advance(30 * MINUTE).await;
     hear(&gate, Heard::Answer).await;
     let gate = machine.start();
     assert!(gate.is_open());
-    hear(&gate, Heard::Refusal).await;
+    hear(&gate, REFUSAL).await;
     assert_eq!(minutes_left(&machine.start()), Some(10));
 }
 
@@ -87,11 +90,11 @@ async fn the_others_follow_the_first_one() {
     let gate = machine.start();
     for (heard, leave) in [
         (Heard::Answer, true),
-        (Heard::Refusal, false),
+        (REFUSAL, false),
         (Heard::Answer, true),
     ] {
         if gate.is_open() {
-            hear(&gate, Heard::Refusal).await;
+            hear(&gate, REFUSAL).await;
         }
         advance(30 * MINUTE).await;
         let first = gate.pass().await.ok().unwrap();
@@ -105,7 +108,7 @@ async fn the_others_follow_the_first_one() {
     }
 
     // Abandoned, the first one leaves its turn.
-    hear(&gate, Heard::Refusal).await;
+    hear(&gate, REFUSAL).await;
     advance(10 * MINUTE).await;
     let first = gate.pass().await.ok().unwrap();
     let drops = async {
@@ -132,10 +135,10 @@ async fn a_wait_is_said_when_it_starts_and_when_it_ends() {
     assert_eq!(watch.left(), None);
     nothing(&mut watch, 60 * MINUTE).await;
     let late = gate.pass().await.ok().unwrap();
-    hear(&gate, Heard::Refusal).await;
+    hear(&gate, REFUSAL).await;
     change(&mut watch).await;
     assert_eq!(watch.left(), Some(delay(600_000)));
-    late.heard(Heard::Refusal).await;
+    late.heard(REFUSAL).await;
     nothing(&mut watch, 4 * MINUTE).await;
     assert_eq!(watch.left(), Some(delay(360_000)));
     let from = Instant::now();
@@ -155,7 +158,20 @@ async fn a_lost_folder_does_not_open_the_gate() {
     let machine = Machine::new();
     let gate = machine.start();
     std::fs::remove_dir_all(machine.folder.path()).unwrap();
-    hear(&gate, Heard::Refusal).await;
+    hear(&gate, REFUSAL).await;
     assert!(gate.pass().await.is_err());
     assert_eq!(minutes_left(&gate), Some(10));
+}
+
+/// F565: what is left of a wait is never said to be nothing.
+#[test]
+fn minutes_are_rounded_up() {
+    for (wait, expected) in [
+        (Duration::from_nanos(1), 1),
+        (MINUTE, 1),
+        (MINUTE + Duration::from_millis(1), 2),
+        (10 * MINUTE, 10),
+    ] {
+        assert_eq!(minutes(wait), expected, "{wait:?}");
+    }
 }

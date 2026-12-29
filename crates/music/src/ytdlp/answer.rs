@@ -131,8 +131,10 @@ fn read<T: DeserializeOwned>(output: &Output) -> Result<T, Reason> {
 fn read_list(output: &Output) -> Result<List, Reason> {
     let list: List = read(output)?;
     let empty = list.entries.is_empty();
-    if (empty || !output.success) && reason::says_refused(&output.stderr) {
-        return Err(Reason::AddressRefused);
+    if (empty || !output.success)
+        && let Some(refused) = reason::refusal(&output.stderr)
+    {
+        return Err(refused);
     }
     if empty && !output.success {
         return Err(reason::of_error(&output.stderr));

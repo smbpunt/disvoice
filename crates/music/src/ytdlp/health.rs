@@ -69,7 +69,7 @@ impl Tracker {
                 }
             }
             // Whatever `yt-dlp` is worth.
-            Some(Reason::AddressRefused) => {}
+            Some(Reason::AddressRefused(_) | Reason::NotAsked) => {}
             Some(
                 // One video in a hundred has no sound; three in a row, and it
                 // is `yt-dlp` that does not see them any more.
@@ -111,6 +111,7 @@ impl Tracker {
 
 #[cfg(test)]
 mod tests {
+    use super::super::reason::Phrase;
     use super::*;
 
     fn fault(tracker: &Tracker) -> Option<CompanionFault> {
@@ -138,8 +139,10 @@ mod tests {
         assert_eq!(fault(&tracker), None);
 
         // F564: no version would do better, and the gate says it.
-        for _ in 0..3 {
-            tracker.ended(Asked::Answer, Some(Reason::AddressRefused));
+        for refused in [Reason::AddressRefused(Phrase::NOT_A_BOT), Reason::NotAsked] {
+            for _ in 0..3 {
+                tracker.ended(Asked::Answer, Some(refused));
+            }
         }
         assert_eq!(fault(&tracker), None);
     }
