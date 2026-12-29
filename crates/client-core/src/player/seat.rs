@@ -188,7 +188,7 @@ mod tests {
     use disvoice_protocol::VideoId;
 
     use super::super::fake::{FakeCall, FakeHost};
-    use super::super::{PlayerError, PlayerVolume};
+    use super::super::{PlayerError, PlayerMute, PlayerSound, PlayerVolume};
     use super::PlayerWindow::{Fullscreen, Main, Separate};
     use super::*;
 
@@ -202,7 +202,10 @@ mod tests {
     fn setup() -> PlayerSetup {
         PlayerSetup {
             video: VideoId::new("dQw4w9WgXcQ").unwrap(),
-            volume: PlayerVolume::from_level(0.5),
+            sound: PlayerSound {
+                volume: PlayerVolume::from_level(0.5),
+                mute: PlayerMute::Off,
+            },
         }
     }
 

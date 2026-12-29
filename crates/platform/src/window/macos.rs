@@ -1,11 +1,13 @@
 //! The `NSWindow` behind GPUI's view (T116), and what AppKit says of it
 //! (T177).
 
-use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
+use disvoice_client_core::desktop::{
+    PointerSeen, ScreenSpaces, WindowArea, WindowFacts, WindowPresence,
+};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameDarkAqua, NSApplication,
+    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameDarkAqua, NSApplication, NSEvent,
     NSScreen, NSView, NSWindow, NSWindowOcclusionState, NSWindowStyleMask,
 };
 use objc2_foundation::{NSNumber, NSString};
@@ -48,6 +50,25 @@ impl Native {
         self.window.setAppearance(appearance.as_deref());
     }
 
+    /// No `unsafe` in it: plain readings of AppKit, on the main thread, where
+    /// this window was found.
+    pub(super) fn pointer(&self) -> Option<PointerSeen> {
+        let on_screens = NSEvent::mouseLocation();
+        let content = self.window.contentView()?;
+        let at = self.window.convertPointFromScreen(on_screens);
+        let at = content.convertPoint_fromView(at, None);
+        let size = content.bounds().size;
+        let top = if content.isFlipped() {
+            at.y
+        } else {
+            size.height - at.y
+        };
+        Some(PointerSeen {
+            on_screens: (on_screens.x, on_screens.y),
+            in_window: within(at.x, size.width).zip(within(top, size.height)),
+        })
+    }
+
     /// `hidden`: is the whole application hidden (Cmd+H)? `stack`: the windows
     /// of Disvoice, the front one first.
     fn facts(&self, hidden: bool, stack: &[Retained<NSWindow>]) -> WindowFacts {
@@ -88,6 +109,13 @@ impl Native {
     }
 }
 
+/// A coordinate of a window of this length, `None` out of it. Against the edge
+/// of the screen, AppKit gives the length itself: still in the window.
+fn within(at: f64, length: f64) -> Option<f32> {
+    let inside = (0.0..=length).contains(&at);
+    inside.then(|| at.min(length - 0.5) as f32)
+}
+
 /// What AppKit says of these windows, and whether a fullscreen leaves the
 /// other screens alone; `None` off the main thread, or while the screen is
 /// locked or asleep: every window is then out of sight, a fullscreen no longer
@@ -118,4 +146,18 @@ fn number(screen: &NSScreen) -> Option<u64> {
     let number = screen.deviceDescription().objectForKey(&key)?;
     let number = number.downcast::<NSNumber>().ok()?;
     Some(u64::from(number.as_u32()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// F528: the mouse pushed against an edge is still in the fullscreen.
+    #[test]
+    fn the_edges_of_the_screen_are_in_the_window() {
+        assert_eq!(within(0.0, 982.0), Some(0.0));
+        assert_eq!(within(300.0, 982.0), Some(300.0));
+        assert_eq!(within(982.0, 982.0), Some(981.5));
+        assert_eq!((within(-0.5, 982.0), within(982.5, 982.0)), (None, None));
+    }
 }

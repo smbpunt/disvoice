@@ -53,7 +53,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 ### Fenêtre à part et plein écran
 
 - **T215.1** — Ouvrir à part, puis « Ramener » : la vidéo reprend en quelques secondes où en sont les autres.
-- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : le bandeau est au-dessus de l'image (`0.14.0-beta.1` ; sous l'image et masqué après 3 secondes dans la `0.14.0-beta.2`), et le retour se fait au point de départ.
+- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : la barre est sous l'image, disparaît après 3 secondes sans mouvement de la souris et revient au premier mouvement ; rien ne passe sur l'image, et le retour se fait au point de départ.
 - **T215.3** — En plein écran, cliquer dans la vidéo puis Échap : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé.
 - **T215.4** — Deux écrans : vidéo à part sur le second, chat sur le premier, elle joue. Son plein écran s'ouvre sur le second.
 - **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue.
@@ -67,7 +67,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 
 - **T212.3** — Bandeau en fenêtre minimale puis large, thèmes clair et sombre : rien ne déborde, titre long coupé.
 - **T212.5** — Double clic sur « Suivant » : un seul élément passé.
-- **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File d'attente » : bandeau en haut de la file, « Retirer » actif.
+- **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File de la musique » ou « File des vidéos » : bandeau en haut de cette file, « Retirer » actif.
 - **T212.7** — Tout faire au clavier depuis la saisie (Tab, Entrée, flèches, Échap) : cadre de focus visible, retour à la saisie.
 - **T214.6** — En admin, régler « Musique et vidéos » d'un canal sur « Personne », puis couper la fonction dans l'onglet « Serveur » : la lecture s'arrête chaque fois ; après la coupure, le bouton et les commandes disparaissent.
 - **T205.1** — `[playback] enabled = false` dans le fichier d'un serveur lancé, puis `plan_config` : « désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé) ».
@@ -171,6 +171,67 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T230.3** — Windows 10 : changer de source et de qualité pendant un partage, sans erreur.
 - **T230.4** — Windows 11 : refaire T228.1 à T228.5, comme avant.
 - **T230.5** — Webcam allumée, redémarrer le serveur, puis se faire expulser : aucun message de webcam, seul celui de l'expulsion.
+
+### Anneau de parole et épinglés (T232)
+
+- **T232.1** — À deux dans le même vocal, l'un parle : anneau dans l'appel, la liste des canaux et l'accueil. D'un autre vocal ou hors vocal, même en admin : aucun anneau, participants toujours affichés.
+- **T232.2** — Rejoindre pendant que quelqu'un parle : l'anneau est là aussitôt. Partir pendant sa phrase : plus aucun anneau de ce vocal.
+- **T232.3** — Canal sans épinglé : pas de bouton. En épingler un : il apparaît chez tous. Liste ouverte, retirer le dernier : elle se ferme et le bouton disparaît. Refaire dans une conversation privée.
+
+### Files longues et playlists (T245)
+
+- **T245.1** — Sur le NAS, une vraie playlist de plus de 200 titres : « 100 ajoutés sur N », en moins de 10 secondes, dans l'ordre de YouTube. Trop lent : baisser à 100 vidéos demandées.
+- **T245.2** — À deux dans le canal, ajouter une playlist, retirer un élément, puis faire entrer une troisième personne : la même file chez les trois.
+- **T245.3** — Changer de pseudo avec des éléments en attente : le nouveau pseudo paraît dans la file des autres sans la rouvrir.
+
+### Refus de YouTube et processus (T240)
+
+- **T240.1** — Sur le NAS, 5 morceaux et 3 recherches en même temps : aucun `yt-dlp` refusé faute de processus. Repli : `DISVOICE_MUSIC_MAX_PROCESSES: 512` et `pids_limit: 512`.
+- **T240.2** — Sur le NAS, sans réseau pour les conteneurs : suivre la section « NAS » de [MUSIQUE.md](../MUSIQUE.md). `accepted by the server`, puis `yt-dlp` téléchargé.
+- **T240.3** — Au premier vrai refus : l'admin voit « YouTube refuse », redémarrer le programme ne raccourcit pas l'attente. Noter si la première demande après 10 minutes aboutit.
+- **T240.4** — Volume créé avec une ancienne image : le journal dit à quel compte il appartient ; un volume neuf marche.
+
+### Messages de lecture (T238)
+
+- **T238.1** — Lancer une vidéo bloquée puis « Regarder » : le message paraît dès son tour, puis le même dit « Non lue : … », sans « modifié », ni son, ni non-lu.
+- **T238.2** — Playlist de vidéos dont certaines privées : un seul message, le bon nombre d'ajouts, aucun autre pendant la lecture.
+- **T238.3** — Supprimer le message d'une vidéo en cours : elle continue, le message ne revient pas.
+
+### Bandeaux d'information (T231)
+
+- **T231.1** — Copier un lien d'invitation : bandeau vert avec une coche, parti après 2 s.
+- **T231.2** — Partager sans être en vocal, puis provoquer un échec : neutre 4 s, puis rouge 5 s, chacun son icône.
+- **T231.3** — Se faire couper le micro par un admin, puis copier un lien : le vert passe devant, le rouge revient jusqu'à « Fermer ». Micro rétabli : le rouge ne revient pas.
+- **T231.4** — Souris sur un bandeau long : il reste, texte entier lisible sans sortir de la fenêtre ; souris retirée, il part.
+- **T231.5** — Un bandeau arrivé pendant un jeu ou sous les réglages est encore là au retour, puis part.
+- **T231.6** — À 860 × 600, vidéo dans l'appel, copier un lien : la vidéo ne bouge pas, le bandeau prend la place du titre de l'appel, puis le titre revient.
+- **T231.7** — Les quatre types en « Clair », « Sombre » et avec un autre thème : tout se lit.
+
+### Lecteur : volume et souris (T241)
+
+- **T241.1** — Après T236, macOS et Windows : vidéo en plein écran, attendre 3 s, bouger la souris, dix fois de suite. La barre part et revient sans image noire, pause ni saut. Sinon, barre laissée visible, au choix de Bastien (D18).
+- **T241.2** — Après T236, même essai avec deux écrans, puis à 150 % sous Windows : retour en moins de 200 ms ; bouger sur l'autre écran ne ramène pas la barre ; souris posée dessus, elle reste.
+- **T241.3** — macOS et Windows : régler le volume avec le curseur de YouTube, relancer Disvoice. Même volume.
+- **T241.4** — Couper le son dans YouTube (touche M) : la vidéo suivante est muette ; après un relancement, le son est là.
+- **T241.5** — Couper puis rendre le casque pendant une vidéo : silence, puis même volume. Un prioritaire parle : la vidéo ne baisse pas.
+- **T241.6** — Pendant une publicité, couper puis rendre le casque : silence, puis le volume choisi revient pour la vidéo.
+
+### Corrections d'affichage (T229)
+
+- **T229.1** — Windows : réduire, agrandir et fermer, clic lent puis rapide, et déplacer la fenêtre par la barre du haut ; avec un thème animé, un partage regardé, une vidéo YouTube, puis chacun des cinq menus ouvert. Un seul clic suffit, le menu se ferme.
+- **T229.2** — macOS : un menu ouvert, déplacer la fenêtre par la barre du haut. Le menu se ferme et la fenêtre bouge.
+- **T229.3** — Chaque curseur au début, au milieu et à la fin, en français et en anglais, en grand et à 860 × 600, pendant un partage : il suit sur toute sa longueur.
+- **T229.4** — Appel seul, à plusieurs, puis assez nombreux pour défiler, avec et sans webcam, avec un bandeau : avatars centrés, ou défilement avec le premier et le dernier entiers.
+- **T229.5** — Partage puis vidéo, sans webcam, avec une webcam, puis webcam masquée : ni rangée ni vide sans webcam, sinon seulement ceux qui filment.
+
+### Écrans de la vidéo (T236)
+
+- **T236.1** — Fenêtre à 860 × 600, en vocal, regarder une vidéo : lecteur visible en entier, barre dessous sur trois lignes, aucun bouton coupé. Refaire en anglais.
+- **T236.2** — Avant « Regarder » puis après : la barre ne bouge pas. Survoler « Regarder » : « Casque conseillé… ».
+- **T236.3** — Mettre en pause dans le lecteur : « En pause chez vous seulement. » et « Rejoindre », qui relance avec les autres.
+- **T236.4** — Fenêtre à part, réduite au minimum puis élargie : la barre passe de trois lignes à deux, le lecteur ne s'arrête pas.
+- **T236.5** — Fenêtre à part et plein écran : survoler un bouton, son nom s'écrit dans la barre. Aller vite sur la vidéo ou hors de la fenêtre : le titre revient. Repasser sur le même bouton : le nom revient.
+- **T236.6** — Vidéo regardée dans l'appel : survoler les boutons de l'en-tête et un bandeau long. La bulle s'ouvre au-dessus, entière.
 
 ## Retours à corriger dans la `0.14.0-beta.2`
 

@@ -15,10 +15,13 @@
 //! Each platform gives the same constant and four functions: `DRAWN` (the
 //! client draws the title bar), `titlebar` (window options),
 //! `leading_space` (room left on the left), `buttons` (buttons drawn on
-//! the right) and `window_gestures` (drag and double click). The row, and
+//! the right) and `window_gestures` (drag and double click), to call on the row
+//! before it has children. The row, its buttons, and
 //! the strip that stands for it over a modal, block the mouse
 //! (`occlude`): the root under them must not take the press (it takes the
-//! focus and stops the event, so Windows would never get its drag). The
+//! focus and stops the event, so Windows would never get its drag). The row
+//! and the buttons are recorded as zones of the title bar
+//! ([`super::title_zones`], F556). The
 //! screen-share windows keep their native title bar.
 
 pub(crate) use platform::{DRAWN, buttons, leading_space, titlebar, window_gestures};
@@ -26,13 +29,15 @@ pub(crate) use platform::{DRAWN, buttons, leading_space, titlebar, window_gestur
 #[cfg(target_os = "macos")]
 mod platform {
     use gpui::{
-        Div, InteractiveElement as _, MouseButton, Stateful, StatefulInteractiveElement as _,
-        Styled as _, TitlebarOptions, Window, div,
+        Div, InteractiveElement as _, MouseButton, ParentElement as _, Stateful,
+        StatefulInteractiveElement as _, Styled as _, TitlebarOptions, Window, WindowControlArea,
+        div,
     };
 
     use disvoice_platform::window::WindowDrag;
 
     use crate::theme::Theme;
+    use crate::views::{Ctx, TitleZones};
 
     /// The client draws the title bar.
     pub(crate) const DRAWN: bool = true;
@@ -53,7 +58,7 @@ mod platform {
     }
 
     /// The buttons are the system's.
-    pub(crate) fn buttons(_: &Window, _: &Theme) -> Option<Div> {
+    pub(crate) fn buttons(_: &Window, _: &Ctx) -> Option<Div> {
         None
     }
 
@@ -62,8 +67,9 @@ mod platform {
     /// does the action of the system setting. The move starts in a
     /// foreground task, run later from the main queue: never while the
     /// app is borrowed by the event dispatch (see `disvoice-platform`).
-    pub(crate) fn window_gestures(row: Stateful<Div>) -> Stateful<Div> {
+    pub(crate) fn window_gestures(row: Stateful<Div>, zones: &TitleZones) -> Stateful<Div> {
         row.occlude()
+            .child(zones.marker(WindowControlArea::Drag))
             .on_mouse_down(MouseButton::Left, |event, _, cx| {
                 if event.click_count >= 2 {
                     return;
@@ -91,6 +97,7 @@ mod platform {
 
     use crate::icons;
     use crate::theme::{CaptionButton, Theme, caption_hover};
+    use crate::views::{Ctx, TitleZones};
 
     /// The client draws the title bar.
     pub(crate) const DRAWN: bool = true;
@@ -111,7 +118,7 @@ mod platform {
     /// Minimise, maximise or restore, close, flush with the top right
     /// corner, at the height of the system's (F264): under them, the
     /// rest of the row still moves the window.
-    pub(crate) fn buttons(window: &Window, t: &Theme) -> Option<Div> {
+    pub(crate) fn buttons(window: &Window, ctx: &Ctx) -> Option<Div> {
         let maximize = if window.is_maximized() {
             CaptionButton::Restore
         } else {
@@ -122,16 +129,17 @@ mod platform {
                 .flex()
                 .flex_none()
                 .items_start()
-                .child(button(CaptionButton::Minimize, t))
-                .child(button(maximize, t))
-                .child(button(CaptionButton::Close, t)),
+                .child(button(CaptionButton::Minimize, ctx))
+                .child(button(maximize, ctx))
+                .child(button(CaptionButton::Close, ctx)),
         )
     }
 
     /// A window button: the system performs its action. It blocks the
     /// mouse, so that the row's drag area does not come before it; « close »
     /// turns red on hover, its cross white.
-    fn button(kind: CaptionButton, t: &Theme) -> Div {
+    fn button(kind: CaptionButton, ctx: &Ctx) -> Div {
+        let t = ctx.theme;
         let size = t.title_bar.caption_buttons;
         let (background, ink) = caption_hover(kind, &t.color);
         let (area, icon, group) = match kind {
@@ -165,7 +173,7 @@ mod platform {
             .w(size.width)
             .h(size.height)
             .occlude()
-            .window_control_area(area)
+            .child(ctx.title_zones.marker(area))
             .hover(move |style| style.bg(background))
             .child(
                 svg()
@@ -179,8 +187,8 @@ mod platform {
     /// The whole row moves the window; the double click maximises it (the
     /// system handles it). Its children are tested before it, so those
     /// that block the mouse (field, tabs, buttons) stay clickable.
-    pub(crate) fn window_gestures(row: Stateful<Div>) -> Stateful<Div> {
-        row.occlude().window_control_area(WindowControlArea::Drag)
+    pub(crate) fn window_gestures(row: Stateful<Div>, zones: &TitleZones) -> Stateful<Div> {
+        row.occlude().child(zones.marker(WindowControlArea::Drag))
     }
 }
 
@@ -189,6 +197,7 @@ mod platform {
     use gpui::{Div, Stateful, TitlebarOptions, Window, WindowOptions};
 
     use crate::theme::Theme;
+    use crate::views::{Ctx, TitleZones};
 
     /// The system draws the title bar.
     pub(crate) const DRAWN: bool = false;
@@ -204,12 +213,12 @@ mod platform {
     }
 
     /// Nothing on the right: the native bar carries the buttons.
-    pub(crate) fn buttons(_: &Window, _: &Theme) -> Option<Div> {
+    pub(crate) fn buttons(_: &Window, _: &Ctx) -> Option<Div> {
         None
     }
 
     /// The native bar moves the window.
-    pub(crate) fn window_gestures(row: Stateful<Div>) -> Stateful<Div> {
+    pub(crate) fn window_gestures(row: Stateful<Div>, _: &TitleZones) -> Stateful<Div> {
         row
     }
 }

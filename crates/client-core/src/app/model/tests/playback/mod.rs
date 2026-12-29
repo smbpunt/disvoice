@@ -3,6 +3,7 @@
 
 mod answers;
 mod banner;
+mod bar;
 mod both;
 mod commands;
 mod launched;
@@ -11,10 +12,13 @@ mod lost;
 mod offers;
 mod opening;
 mod queue;
+mod row;
 mod search;
 mod server;
 mod share_sound;
+mod sound;
 mod together;
+mod video_bar;
 mod visibility;
 mod watch;
 mod which_one;
@@ -45,8 +49,8 @@ use crate::app::video_plan::PlayerRoom;
 use crate::app::view::PlayerStatus;
 use crate::player::fake::{FakeCall, FakeHost};
 use crate::player::{
-    PlayerCommand, PlayerEvent, PlayerId, PlayerOrder, PlayerSample, PlayerSeat, PlayerShown,
-    PlayerState, PlayerWindow, SeatEvents,
+    PlayerCommand, PlayerEvent, PlayerId, PlayerMute, PlayerOrder, PlayerSample, PlayerSeat,
+    PlayerShown, PlayerSound, PlayerState, PlayerWindow, SeatEvents,
 };
 use crate::servers::{ServerEvent, ServerEventKind};
 
@@ -65,6 +69,8 @@ struct Rig {
     calls: Vec<FakeCall>,
     playing: bool,
     position: Duration,
+    /// Sound of the page; `None`: it does not say it.
+    sound: Option<PlayerSound>,
 }
 
 fn entry_id(id: u64) -> PlaybackEntryId {
@@ -171,6 +177,7 @@ impl Rig {
             calls: Vec::new(),
             playing: false,
             position: Duration::ZERO,
+            sound: None,
         };
         rig.act(PlaybackIntent::Room(PlayerWindow::Main, PlayerRoom::Enough));
         rig
@@ -272,8 +279,9 @@ impl Rig {
     }
 
     fn apply(&mut self, command: PlayerCommand) {
-        if let PlayerCommand::Open(..) = &command {
+        if let PlayerCommand::Open(_, _, setup) = &command {
             (self.playing, self.position) = (false, Duration::ZERO);
+            self.sound = Some(setup.sound);
         }
         self.seat.apply(command, Some(&()));
         for call in self.host.take_calls() {
@@ -285,11 +293,19 @@ impl Rig {
                     self.host.say(PlayerEvent::Sample(self.sample()));
                     continue;
                 }
-                FakeCall::Ordered(PlayerOrder::SetSpeed(_) | PlayerOrder::SetVolume(_))
+                FakeCall::Ordered(PlayerOrder::Mute) => self.mutes(PlayerMute::On),
+                FakeCall::Ordered(PlayerOrder::Unmute) => self.mutes(PlayerMute::Off),
+                FakeCall::Ordered(PlayerOrder::SetSpeed(_))
                 | FakeCall::Placed(_)
                 | FakeCall::Shown(_) => {}
             }
             self.calls.push(call);
+        }
+    }
+
+    fn mutes(&mut self, mute: PlayerMute) {
+        if let Some(sound) = &mut self.sound {
+            sound.mute = mute;
         }
     }
 
@@ -303,6 +319,7 @@ impl Rig {
                 PlayerState::Paused
             },
             speed: 100,
+            sound: self.sound,
         }
     }
 

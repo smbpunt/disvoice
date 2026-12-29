@@ -22,8 +22,8 @@ use disvoice_client_core::app::{
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, FocusHandle, InteractiveElement as _, KeyDownEvent, Keystroke, MouseButton,
-    MouseDownEvent, ParentElement as _, Pixels, ScrollHandle, SharedString, Stateful,
+    App, Div, FocusHandle, InteractiveElement as _, KeyDownEvent, Keystroke, MouseDownEvent,
+    ParentElement as _, Pixels, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Window, anchored, div, point, svg,
 };
 
@@ -157,7 +157,7 @@ fn closed(view: &SelectView, ctx: &Ctx) -> Stateful<Div> {
 
 /// The open list under the button, pushed back inside the window by gpui. A
 /// left press outside only closes it: it is stopped before what is under it,
-/// the button included.
+/// the button included, but not before the title bar (F556).
 fn list(view: &SelectView, open: OpenSelectView, ctx: &Ctx) -> gpui::Deferred {
     let t = ctx.theme;
     let state = ctx.open_list;
@@ -166,6 +166,7 @@ fn list(view: &SelectView, open: OpenSelectView, ctx: &Ctx) -> gpui::Deferred {
     let height = list_height(view.options.len(), row, state.window_height.get(), around);
     state.reveal(open, row, height);
     let (keys, outside) = (ctx.intents.clone(), ctx.intents.clone());
+    let zones = ctx.title_zones.clone();
     let body = raised(t)
         .occlude()
         .min_w(t.size.select_menu)
@@ -179,10 +180,8 @@ fn list(view: &SelectView, open: OpenSelectView, ctx: &Ctx) -> gpui::Deferred {
                 keys.send(Intent::Select(action));
             }
         })
-        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
-            if event.button == MouseButton::Left {
-                cx.stop_propagation();
-            }
+        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
+            zones.press_outside(event, window, cx);
             outside.send(Intent::Select(SelectIntent::Close));
         })
         .child(

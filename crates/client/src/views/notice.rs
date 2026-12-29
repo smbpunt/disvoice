@@ -13,7 +13,7 @@ use super::Ctx;
 use super::widgets::{LinkGround, link_on, panel};
 use crate::notice_icons;
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
+use crate::tooltip::{TipSide, Tooltip};
 
 /// Colors of a kind.
 pub(super) struct Look {
@@ -48,9 +48,9 @@ pub(super) fn look(kind: NoticeKind, t: &Theme) -> Look {
     }
 }
 
-/// The banner. It keeps the same name wherever it is laid: GPUI then goes on
+/// The banner; `side`: where its whole text opens. It keeps the same name wherever it is laid: GPUI then goes on
 /// knowing whether the pointer is on it.
-pub(crate) fn bar(view: &NoticeView, ctx: &Ctx) -> Stateful<Div> {
+pub(crate) fn bar(view: &NoticeView, side: TipSide, ctx: &Ctx) -> Stateful<Div> {
     let t = ctx.theme;
     let look = look(view.kind, t);
     let intents = ctx.intents.clone();
@@ -82,7 +82,7 @@ pub(crate) fn bar(view: &NoticeView, ctx: &Ctx) -> Stateful<Div> {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .tooltip(Tooltip::text(view.text.clone()))
+                .tooltip(Tooltip::on(side, view.text.clone()))
                 .child(SharedString::from(view.text.clone())),
         )
         .child(

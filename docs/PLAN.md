@@ -42,19 +42,20 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 28/12/2026
+## Reprise — état au 29/12/2026
 
-**V1.14 : première livraison publiée, seconde préparée, prête à coder** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
+**V1.14 : première livraison publiée, seconde en cours de code** (`/goal` du 28/12/2026) (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
 
 - **T202** (prototype du lecteur) : bon sous macOS et sous Windows (T202.1 fait par Bastien le 26/12/2026), mesures dans [v1.14/decisions.md](v1.14/decisions.md).
 - **T203** (prototype `yt-dlp`) : fini le 28/12/2026. Sur le NAS, 96,5 % de réussites, mais des temps au-dessus des seuils, acceptés par Bastien. Pas de moteur JavaScript ; Deno en secours est une piste pour plus tard. Mesures et décision dans [v1.14/decisions.md](v1.14/decisions.md).
 - **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T210, lecteur Windows (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T213, lecteur dans l'appel, et T214, messages, aperçu et réglages (étape 121) ; T215, fenêtre à part et plein écran, et T216, confidentialité, outils et documentation (étape 122) ; T217, recette des vidéos (étape 123) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125) ; T223, mises à jour de `yt-dlp` (étape 126) ; T225, `!play`, résultats et états du client (étape 127) ; T226, image, publication et documentation (étape 128).
 - **Hors plan** : tests fiables sous charge, et T228, trois corrections du partage, faits le 26/12/2026.
 - **Première livraison, les vidéos** : codée et recettée, version `0.14.0-beta.1`. Recette, choix et limites : [v1.14/recette.md](v1.14/recette.md). Tag `v0.14.0-beta.1` posé le 26/12/2026 sur `2e3e4393`, publié (run 51989623948) : client macOS, client Windows, image du serveur. L'image de musique n'est pas publiée, comme prévu (X58).
-- **Arrêt depuis le 26/12/2026** : aucun travail en cours, aucune branche ni PR ouverte pour la V1.14, sauf les prototypes.
-- **Pour reprendre** : la `0.14.0-beta.2`, musique YouTube, corrections et interface ([feuille de route](FEUILLE-DE-ROUTE.md)). Choix de Bastien : D1 à D32 de [v1.14/decisions.md](v1.14/decisions.md), [maquettes](v1.14/maquettes.html). Partie technique préparée le 28/12/2026 par quatre sous-agents, vérifiée et tranchée ; choix X77 à X91 acceptés, sauf X80 et X87, annulés. **Musique et vidéo sont séparées depuis le 28/12/2026 (D31)** : le code de la `0.14.0-beta.1` les met encore dans une seule file. Restent T222, T224 et T229 à T245, puis T227, qui pose le tag `v0.14.0-beta.2`. Première étape : 129.
+- **Faites pour la `0.14.0-beta.2`**, au 29/12/2026 : étapes 129 à 132 (T237, T230, T234, T244, T245, T232, T238, T240), T231 (étape 133), T241 (étape 134), T229 (étape 135) et T236 (étape 136). Détail : [v1.14/historique.md](v1.14/historique.md).
+- **Pour reprendre** : la `0.14.0-beta.2`, musique YouTube, corrections et interface ([feuille de route](FEUILLE-DE-ROUTE.md)). Choix de Bastien : D1 à D32 de [v1.14/decisions.md](v1.14/decisions.md), [maquettes](v1.14/maquettes.html). Partie technique préparée le 28/12/2026 par quatre sous-agents, vérifiée et tranchée ; choix X77 à X91 acceptés, sauf X80 et X87, annulés. **Musique et vidéo sont séparées depuis le 28/12/2026 (D31)** : le code de la `0.14.0-beta.1` les met encore dans une seule file. En cours : T222 (branche `v1.14/t222`) et T233 (branche `v1.14/t233`). Restent ensuite T235, T224, T242, T239 et T243, puis T227, qui pose le tag `v0.14.0-beta.2` après confirmation de Bastien pour Docker Hub.
 - **À ne pas oublier** : le dépôt Docker Hub public `disvoice-music` et un jeton qui peut y écrire sont à préparer par Bastien **avant le tag** : la publication attend les deux images, et un dépôt manquant bloque aussi le serveur et les clients. T226.4 (lancement à la main de `release.yml`) ne vérifie ni l'un ni l'autre. Toute version publiée avant T222 s'ajoute à la condition de `release.yml`.
-- **Dernier état vérifié** : `main` à `2e3e4393` (T217) : 6 078 réussis, 0 échec, 4 bancs ignorés ; CI verte partout, macOS et images Docker compris (runs 51986284105 et 51986284075).
+- **Dernier état vérifié** : `main` à `7e0a07e7` (T236) : 6 354 réussis, 0 échec, 5 ignorés, sur ce Mac. Dernière CI entièrement verte, images Docker comprises : `c4b1c4f0` (runs 52410573576 et 52410573605). CI verte aussi sur `a41e080a` (T241), au second essai : test instable, corrigé par T229.
+- **Script de vérification** de l'orchestrateur (hors git) : tests lancés par `cargo-nextest`, comme la CI, sans nouvel essai ; le délai de la chaîne vocale est mesuré seul, car il dépasse son seuil quand la machine est chargée.
 - **Écart** : T225 (`e8c1f391`) a été poussée avec un test rouge, `software_delay_of_the_voice_chain_stays_under_80_ms` (86,3 ms, machine chargée). Rejoué au calme : 10 réussites sur 10, entre 66,7 et 68,5 ms.
 - **À signaler** : la liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
@@ -339,16 +340,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : la musique**
 
-- [ ] **T245** — Serveur : files longues et playlists (sensible, après T234).
-  - 200 éléments dont 100 par personne ; différences ; ordre changé par un admin (`rights/playback.rs`) ; playlist de 200, du programme au serveur, par paquets de 50.
-  - Exigences : F519, F562. Tests : 1 000 changements au hasard, même file chez le client ; arrivée au milieu d'un ajout ; un membre ne change pas l'ordre ; un voisin de l'autre file, sans effet.
-- [ ] **T238** — Serveur : messages de lecture (sensible, après T245).
-  - Message dès le tour d'une vidéo, corrigé si YouTube refuse après ; message unique d'une playlist ; numéro du message dans la lecture en cours ; recherche, rétention, stockage en mémoire.
-  - Exigences : F539, F540, F543, F563. Tests : ordre créer puis corriger ; message supprimé entre les deux ; une playlist donne un seul message, avec le bon nombre d'ajouts, même si des éléments sont refusés ; même vidéo lancée deux fois ; vocal que le lecteur du message ne voit pas.
-- [ ] **T240** — Programme de musique : refus de YouTube et processus (sensible, après T245).
-  - Attente de 10 puis 30 minutes, partagée avec les essais de mise à jour, gardée dans `/data` ; `address_refused` ; compte propre à l'image et limite du système sur les processus.
-  - [MUSIQUE.md](MUSIQUE.md) et `docker-compose.yml` : NAS dont les conteneurs n'ont pas Internet (`network_mode: host`, adresse `127.0.0.1:7443` au lieu de `disvoice:7443`, moins d'isolement, à n'utiliser que dans ce cas), `pids_limit` ignoré par certains noyaux, l'attente.
-  - Exigences : F547, F550, F564 (programme). Tests : horloge injectée, faux `yt-dlp` qui compte ses lancements ; mise à jour reportée sans marquer la version refusée.
 - [ ] **T222** — Serveur : musique dans le vocal (sensible, après T220, T232 et T238). **T218 d'abord** : tableau ci-dessus.
   - Demandes de trames au programme, blocs hors de la limite de messages, `voice/music.rs`, `TrackSource`, cadence, vérification des trames, fin donnée par le programme, morceau suivant préparé, une seconde avant d'ouvrir après un passage ou un échec.
   - Exigences : F544, F547, F548. Tests : horloge injectée ; trame trop grosse, trop longue ou non demandée ; musique et vidéo en même temps ; auditeurs du canal seulement ; charge de F548. Si la tâche déborde, la couper entre `music/` (demandes, blocs) et `voice/music.rs` (piste, cadence).
@@ -358,12 +349,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T224** — Client : écouter la musique (sensible, après T222).
   - Voie stéréo à part, tampon plus long, volume de la musique (celui du lecteur est déjà à part, T241), baisse, casque coupé, changement de canal.
   - Exigences : F526, F544. Tests : baisse appliquée une seule fois, casque coupé, trois partages et une musique, deux volumes relus après relance.
-- [ ] **T241** — Lecteur : volume et souris (normale, après T244). Tableau ci-dessus d'abord.
-  - `page.html` dit son volume ; volume posé à l'ouverture puis laissé à la personne, plus aucune baisse prioritaire (D32), casque coupé par `mute()` ; règle pure branchée sur le lecteur (`model/playback/follow.rs`, `facts.rs`) ; préférence de volume du lecteur, à part de celle de la musique, enregistrée une seconde après le dernier geste ; position de la souris ; règle pure des 3 secondes. La liste d'`unsafe` de `CLAUDE.md` gagne la position de la souris, dans le même changement.
-  - Exigences : F526, F528 (règles). Tests : chaque cas de F526 ; 3 secondes, souris sur la barre, glissé, touche, faux mouvement.
-- [ ] **T236** — Client : écrans de la vidéo (normale, après T229, T241 et T244).
-  - Maquettes 1 et 2, D4 à D6, D10, D18 : barre sous la vidéo, avant « Regarder », forme étroite, fenêtre à part, plein écran. États absents des maquettes à placer : en attente, chargement, en pause, « Rejoindre », « Regarder » grisé avec sa raison, pas assez de place. Essai T215.2 à réécrire.
-  - Exigences : F528, F532, F535. Tests : lecteur d'au moins 200 × 200 à 860 × 600 et dans la plus petite fenêtre à part, avec un bandeau, en français et en anglais.
 - [ ] **T242** — Client : le bot et sa carte (normale, après T224, T235 et T236).
   - Maquettes 3 et 4, D3, D19, D23 : tuile, liste des canaux, carte avec volume, avancement, « Pause », « Suivant », « File », musique retenue et « Reprendre ». Pendant qu'on regarde une vidéo, la carte s'ouvre dans la colonne de droite (X90).
   - Exigences : F526, F527, F549, F564. Tests : ce que montre la carte avec et sans le contrôle, et pour chaque valeur de `hold` ; elle se ferme quand la musique s'arrête, une vidéo n'y change rien ; pendant une vidéo, l'ouvrir ne retire ni ne met en pause le lecteur ; la musique n'est pas comptée parmi les personnes.
@@ -373,11 +358,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Corrections et interface**
 
-- [ ] **T229** — Client : corrections d'affichage (normale). Causes et pistes déjà trouvées : [essais.md](v1.14/essais.md#retours-à-corriger-dans-la-0140-beta2).
-  - Boutons de la fenêtre : zones réinscrites à chaque image, clic laissé passer par les cinq menus. Curseurs : `track` en `flex`. Avatars : `centred`. Rangée sans webcam : ni place, ni écart (`stage.rs`, `mosaic.rs`).
-  - Exigences : F181, F185, F306, F481, F556, F557. Tests : sans webcam, ni rangée ni écart ; avec une webcam pas encore vue, la rangée reste ; ce qui laisse passer le clic ; gardes sur le code des vues pour `track` et `centred`, faute de test de rendu.
-- [ ] **T231** — Client : bandeaux d'information (normale). Un type par texte ([classement](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta2-28122026)), horloge injectée de `runtime/run.rs`, bandeau d'une ligne. Exigences : F134, F559. Tests : type de chaque texte de F134, retour du message important, bandeau caché, vidéo à 860 × 600.
-- [ ] **T232** — Anneau de parole et bouton des épinglés (sensible, après T237). Le serveur retient qui parle ; le client l'oublie en partant ; épinglés lisibles donnés avec l'historique. Exigences : F171, F181, F218, F440.
 - [ ] **T239** — Réduction de bruit (sensible : chaîne audio, client seul). Un retard isolé ne compte pas, la cause est gardée, le niveau montré est celui appliqué, recliquer réessaie. Seuils à régler : départ à 10 retards en 5 secondes. Le fil audio n'attend jamais 30 ms à chaque bloc. Exigence : F126.
 - [ ] **T233** — Client : sélection du texte du chat (normale, après T229). Tableau ci-dessus d'abord. Contraste de la sélection vérifié dans chaque thème. Exigence : F560.
 

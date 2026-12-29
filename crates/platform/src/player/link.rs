@@ -147,7 +147,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use disvoice_client_core::player::PlayerVolume;
+    use disvoice_client_core::player::{PlayerMute, PlayerSound, PlayerVolume};
     use disvoice_protocol::VideoId;
 
     use super::*;
@@ -159,7 +159,10 @@ mod tests {
         let sink = Rc::clone(&heard);
         let setup = PlayerSetup {
             video: VideoId::new("dQw4w9WgXcQ").unwrap(),
-            volume: PlayerVolume::from_level(0.25),
+            sound: PlayerSound {
+                volume: PlayerVolume::from_level(0.25),
+                mute: PlayerMute::Off,
+            },
         };
         let events = Box::new(move |event| sink.borrow_mut().push(event));
         (PageLink::new(&setup, events), heard)
@@ -173,7 +176,10 @@ mod tests {
         let now = Instant::now();
         let loaded = r#"{"k":"loaded"}"#;
         let opening = link.heard(now, loaded);
-        assert_eq!(opening.as_deref(), Some("dv.open(\"dQw4w9WgXcQ\",25)"));
+        assert_eq!(
+            opening.as_deref(),
+            Some("dv.open(\"dQw4w9WgXcQ\",25,false)")
+        );
         assert_eq!(link.heard(now, loaded), None);
         let huge = format!(r#"{{"k":"log","m":"{}"}}"#, "a".repeat(100_000));
         for text in ["", "null", r#"{"k":"control"}"#, huge.as_str()] {

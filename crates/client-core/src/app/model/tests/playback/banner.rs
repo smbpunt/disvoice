@@ -113,11 +113,15 @@ fn the_banner_shows_only_what_i_may_do() {
     plays(&mut rig, BOB, PlaybackState::Playing);
     let shown = banner(&rig);
     assert_eq!(shown.requester, "Demandé par bob");
-    assert_eq!((shown.time.as_str(), shown.state), ("1:00 / 3:20", None));
+    assert_eq!(
+        (shown.time.to_string(), shown.state),
+        ("1:00 / 3:20".to_owned(), None)
+    );
     let progress = shown.progress.unwrap();
     assert_eq!((progress.slider.permille, progress.movable), (300, false));
     assert_eq!(shown.controls, None);
-    assert!(shown.my_volume.is_some() && shown.queue.is_some());
+    // F526: the volume of a video is that of the player of YouTube.
+    assert!(shown.my_volume.is_none() && shown.queue.is_some());
 
     plays(&mut rig, ME, PlaybackState::Paused);
     let shown = banner(&rig);
@@ -189,12 +193,16 @@ fn the_bar_sends_its_position_when_released() {
     }
     assert_eq!(rig.sent, []);
     let shown = banner(&rig);
-    assert_eq!(shown.time, "1:40 / 3:20");
+    assert_eq!(shown.time.to_string(), "1:40 / 3:20");
     assert_eq!(shown.progress.unwrap().slider.permille, 500);
     rig.intent(Intent::ReleaseSlider(bar));
     rig.intent(Intent::ReleaseSlider(bar));
     assert_eq!(rig.sent, [seek(100)]);
-    assert_eq!(banner(&rig).time, "1:40 / 3:20", "until the answer");
+    assert_eq!(
+        banner(&rig).time.to_string(),
+        "1:40 / 3:20",
+        "until the answer"
+    );
     rig.sent.clear();
     rig.intent(Intent::StepSlider(bar, Step::Up));
     rig.intent(Intent::StepSlider(bar, Step::Down));
@@ -216,10 +224,10 @@ fn a_position_held_dies_with_its_item() {
     let mut next = item(8, PlaybackMedia::Video, BOB);
     next.entry.duration_ms = PlaybackDuration::new(100_000).ok();
     rig.changed(Some(current(next, PlaybackState::Playing, 0)));
-    assert_eq!(banner(&rig).time, "0:00 / 1:40");
+    assert_eq!(banner(&rig).time.to_string(), "0:00 / 1:40");
     // The drag goes on, over the bar of the next item.
     rig.intent(slide(bar, 800));
-    assert_eq!(banner(&rig).time, "0:00 / 1:40");
+    assert_eq!(banner(&rig).time.to_string(), "0:00 / 1:40");
     rig.intent(Intent::ReleaseSlider(bar));
     assert_eq!(rig.sent, []);
     rig.intent(slide(bar, 800));
@@ -283,7 +291,7 @@ fn the_banner_moves_once_a_second() {
     assert_eq!(moves_in(&rig), Some(Duration::from_millis(600)));
     assert_eq!(banner(&rig), first);
     advance(&mut rig.harness, Duration::from_millis(600));
-    assert_eq!(banner(&rig).time, "1:01 / 3:20");
+    assert_eq!(banner(&rig).time.to_string(), "1:01 / 3:20");
     assert_eq!(moves_in(&rig), Some(Duration::from_secs(1)));
 }
 

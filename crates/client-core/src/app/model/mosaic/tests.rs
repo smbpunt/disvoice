@@ -3,9 +3,12 @@
 
 use super::*;
 
+/// Height of the row of the webcams.
+const ROW: f32 = 80.0;
+
 /// The lengths the interface gives.
 const SIZES: MosaicSizes = MosaicSizes {
-    row: 80.0,
+    row: Some(ROW),
     gap: 8.0,
     small_min: 160.0,
     small_max: 280.0,
@@ -68,7 +71,7 @@ fn no_tile_overlaps_another_or_leaves_the_room() {
             let layout = placed(room, shape);
             assert_eq!(layout.shares.len(), shape.shares, "{shape:?}");
             assert_eq!(layout.mine.is_some(), shape.mine, "{shape:?}");
-            let mut all = vec![layout.row];
+            let mut all = Vec::from_iter(layout.row);
             all.extend(&layout.shares);
             all.extend(layout.mine);
             for (rank, tile) in all.iter().enumerate() {
@@ -93,7 +96,7 @@ fn a_single_share_takes_everything() {
             let [only] = placed(room, shape(1, large, false)).shares[..] else {
                 panic!("one tile");
             };
-            let top = SIZES.row + SIZES.gap;
+            let top = ROW + SIZES.gap;
             assert_eq!(only, TileRect::new(0.0, top, room.0, room.1 - top));
         }
     }
@@ -192,11 +195,29 @@ fn a_narrow_room_stacks_what_a_wide_one_puts_side_by_side() {
 fn the_row_stays_at_the_top() {
     for shape in shapes() {
         let layout = placed((900.0, 650.0), shape);
-        assert_eq!(layout.row, TileRect::new(0.0, 0.0, 900.0, SIZES.row));
+        assert_eq!(layout.row, Some(TileRect::new(0.0, 0.0, 900.0, ROW)));
     }
     let tiny = placed((50.0, 40.0), shape(3, Some(0), true));
-    assert_eq!(tiny.row.height, 40.0);
+    assert_eq!(tiny.row.map(|row| row.height), Some(40.0));
     for tile in tiny.shares.iter().chain(&tiny.mine) {
         assert_eq!((tile.width.max(0.0), tile.height), (tile.width, 0.0));
+    }
+}
+
+/// F481: without a webcam, neither the row nor the gap under it: the tiles have
+/// the whole room.
+#[test]
+fn without_a_webcam_the_tiles_have_the_whole_room() {
+    let sizes = MosaicSizes { row: None, ..SIZES };
+    for (width, height) in ROOMS {
+        for shape in shapes() {
+            let layout = mosaic_layout((width, height), shape, sizes);
+            assert_eq!(layout.row, None);
+            let room = TileRect::new(0.0, 0.0, width, height);
+            let tiles = mosaic_tiles(room, shape, sizes);
+            assert_eq!((layout.shares, layout.mine), tiles);
+        }
+        let alone = mosaic_layout((width, height), shape(1, None, false), sizes);
+        assert_eq!(alone.shares, [TileRect::new(0.0, 0.0, width, height)]);
     }
 }

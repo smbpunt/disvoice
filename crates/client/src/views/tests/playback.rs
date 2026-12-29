@@ -61,7 +61,7 @@ fn what_plays_is_beside_the_participants_and_not_clickable() {
 #[test]
 fn the_music_and_the_video_are_both_drawn() {
     let render = section(CALL, "fn render(", "\n}");
-    assert!(render.contains("call.banners.iter()"));
+    assert!(render.contains("call.music_banner()") && render.contains("call.video_bar()"));
     for name in ["fn rows(", "fn tile(", "fn small("] {
         let drawn = section(PLAYING, name, "\n}");
         assert!(drawn.contains("kind_id(playing.kind)"), "{name}");
@@ -152,8 +152,17 @@ fn the_lost_music_never_goes_over_a_video() {
         .find("playback::music_lost(view, ctx)")
         .expect("strip");
     assert!(strip < render.find(".child(body.").expect("body"));
-    let notice = section(PLAYBACK, "fn music_lost(", "\n}");
-    assert!(notice.contains("view.text.clone()") && notice.contains("view.close.clone()"));
+    // While the player is there, it takes the place of the title instead.
+    assert!(render.contains("lost.filter(|_| !call.seats_the_player())"));
+    let header = section(CALL, "fn header(", "\n}");
+    assert!(header.contains("lost.filter(|_| call.seats_the_player())"));
+    assert!(header.contains("playback::music_lost_line(lost, ctx)"));
+    for name in ["fn music_lost(", "fn music_lost_line("] {
+        let notice = section(PLAYBACK, name, "\n}");
+        assert!(notice.contains("view.text.clone()"), "{name}");
+        assert!(notice.contains("lost_notice("), "{name}");
+    }
+    assert!(section(PLAYBACK, "fn lost_notice(", "\n}").contains("view.close.clone()"));
 }
 
 /// F546: the "Server" tab draws the state of the music program, fault included.

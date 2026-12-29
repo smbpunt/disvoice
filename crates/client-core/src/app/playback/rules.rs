@@ -177,7 +177,10 @@ impl<'a> ChannelFacts<'a> {
             }
             CommandWord::Speed => match media {
                 PlaybackMedia::Video => self.controlled(media).map(|_| ()),
-                PlaybackMedia::Music => Err(PlaybackRefusal::MusicSpeed),
+                PlaybackMedia::Music => {
+                    self.playing(media)?;
+                    Err(PlaybackRefusal::MusicSpeed)
+                }
             },
             CommandWord::Queue => self.playing(media).map(|_| ()),
             CommandWord::Remove => self.may_remove(media),

@@ -16,7 +16,7 @@ pub enum WatchLabel {
     Resynchronize,
     /// Button: tries again after a breakdown.
     Retry,
-    /// Beside "Watch".
+    /// Tooltip of "Watch".
     HeadsetAdvised,
     /// The voice link is not established.
     JoinFirst,

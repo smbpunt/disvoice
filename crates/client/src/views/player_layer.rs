@@ -99,6 +99,7 @@ impl PlayerLayer {
         if let Some(frame) = laid.frame() {
             self.seat.place(at, frame);
         }
+        self.windows.laid(at, laid.frame());
         if laid.room() != before.room() {
             self.tell(PlaybackIntent::Room(at, laid.room()));
         }

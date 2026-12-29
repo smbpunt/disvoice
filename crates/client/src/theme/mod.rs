@@ -26,6 +26,7 @@ mod tests;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod title_bar;
 mod typefaces;
+mod video_bar;
 mod viewer;
 
 use std::rc::Rc;
@@ -49,6 +50,7 @@ pub(crate) use title_bar::{CaptionButton, caption_hover};
 #[cfg(test)]
 pub(crate) use typefaces::Face;
 pub(crate) use typefaces::Fonts;
+pub(crate) use video_bar::{BarForm, BarSizes, VideoBarSizes};
 pub(crate) use viewer::ViewerSizes;
 
 /// A complete theme.
@@ -74,6 +76,8 @@ pub(crate) struct Theme {
     pub(crate) viewer: ViewerSizes,
     /// Banner of what a voice channel plays (F528).
     pub(crate) banner: BannerSizes,
+    /// Bar under the video (F528).
+    pub(crate) video_bar: VideoBarSizes,
     /// Launcher of the shares (F448).
     pub(crate) launcher: LauncherSizes,
     /// Files of a message and image viewer (F240 to F243).
@@ -104,6 +108,7 @@ impl Theme {
             search: SearchSizes::new(),
             viewer: ViewerSizes::new(),
             banner: BannerSizes::new(),
+            video_bar: VideoBarSizes::new(),
             launcher: LauncherSizes::new(),
             pictures: PictureSizes::new(),
             #[cfg(any(target_os = "macos", target_os = "windows"))]

@@ -32,8 +32,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> im
     };
     // The Windows buttons are flush with the top right corner (F264): the
     // row has no padding, its content does.
-    let row = div()
-        .id("title-bar")
+    let row = div().id("title-bar");
+    window_controls::window_gestures(row, ctx.title_zones)
         .relative()
         .flex()
         .flex_none()
@@ -41,9 +41,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> im
         .min_h(height(t))
         .children(window_controls::leading_space(window, t))
         .child(content.flex_1().min_w_0().px(t.space.x2l).py(t.space.md))
-        .children(window_controls::buttons(window, t))
-        .children(centered);
-    window_controls::window_gestures(row)
+        .children(window_controls::buttons(window, ctx))
+        .children(centered)
 }
 
 /// Height of the top row: a square button and its margins.
@@ -56,10 +55,11 @@ pub(crate) fn height(t: &Theme) -> Pixels {
 /// still moves the window and carries its buttons (F228), while the rest
 /// of the row stays inactive under the veil. Only where the client draws
 /// the title bar.
-pub(crate) fn frame(window: &Window, t: &Theme) -> Option<AnyElement> {
+pub(crate) fn frame(window: &Window, ctx: &Ctx) -> Option<AnyElement> {
     window_controls::DRAWN.then(|| {
-        let strip = div()
-            .id("title-bar-frame")
+        let t = ctx.theme;
+        let strip = div().id("title-bar-frame");
+        window_controls::window_gestures(strip, ctx.title_zones)
             .absolute()
             .top_0()
             .left_0()
@@ -67,8 +67,8 @@ pub(crate) fn frame(window: &Window, t: &Theme) -> Option<AnyElement> {
             .h(height(t))
             .flex()
             .justify_end()
-            .children(window_controls::buttons(window, t));
-        window_controls::window_gestures(strip).into_any_element()
+            .children(window_controls::buttons(window, ctx))
+            .into_any_element()
     })
 }
 

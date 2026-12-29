@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    MessageId, PlaybackAction, PlaybackEntryId, PlaybackPosition, PlaybackRequest,
+    MessageId, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackPosition, PlaybackRequest,
 };
 
 use super::super::super::command::Command;
@@ -61,6 +61,14 @@ impl PlaybackModel {
     pub(crate) fn held_value(&self, slider: SharedSlider) -> Option<f32> {
         let held = self.held.get(&slider)?;
         (held.phase != Phase::Over).then_some(held.value)
+    }
+
+    /// Is the progress of a video under the pointer?
+    pub(super) fn drags_the_video(&self) -> bool {
+        self.held.iter().any(|(slider, held)| {
+            let (_, media) = queue_of(*slider);
+            media == PlaybackMedia::Video && !matches!(held.phase, Phase::Sent(_))
+        })
     }
 }
 

@@ -21,7 +21,7 @@ use super::widgets::{AvatarSize, Face, avatar, captioned, one_line, speaking_fra
 use super::{Ctx, call, playing};
 use crate::icons;
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
+use crate::tooltip::{TipSide, Tooltip};
 
 /// Everyone, webcam or photo, in places of the same size, as large as the room
 /// allows ([`gallery_cell`]); scrolled when even the smallest do not all fit.
@@ -185,7 +185,7 @@ pub(crate) fn small_note(user: SharedString, note: &SeatNoteView, ctx: &Ctx) -> 
 
 /// Hides or shows the webcams of all the others (F478); absent when none is
 /// on.
-pub(crate) fn header_button(call: &CallView, ctx: &Ctx) -> Option<Stateful<Div>> {
+pub(crate) fn header_button(call: &CallView, side: TipSide, ctx: &Ctx) -> Option<Stateful<Div>> {
     let button = call.webcams.button.as_ref()?;
     let icon = if button.shown {
         icons::VIDEO
@@ -196,7 +196,7 @@ pub(crate) fn header_button(call: &CallView, ctx: &Ctx) -> Option<Stateful<Div>>
     Some(square_button(
         "call-webcams",
         icon,
-        &button.label,
+        (&button.label, side),
         intent,
         ctx,
     ))

@@ -52,6 +52,19 @@ fn the_photo_stays_until_the_first_frame() {
     assert!(follow.contains("viewer.seated()"));
 }
 
+/// F481, F185: the row has only what the model puts in it, and without anyone
+/// it is not laid out at all, above the shares as above the player.
+#[test]
+fn without_a_webcam_the_row_is_not_drawn() {
+    let render = section(ROW, "fn render(", "\n}");
+    assert!(render.contains("call.row().peekable()") && render.contains("people.peek()?"));
+    assert!(!render.contains("call.participants") && !render.contains("call.playing"));
+    for view in [include_str!("../mosaic.rs"), include_str!("../player.rs")] {
+        assert!(view.contains("row: call_row::render(call, ctx).map("));
+        assert!(view.contains("row: Option<AnyElement>,"));
+    }
+}
+
 /// F478: a webcam not seen says why, large as small, with the button the model
 /// gives; the ones of all the others are hidden from the header.
 #[test]
@@ -68,7 +81,7 @@ fn a_webcam_not_seen_says_why_and_what_to_do() {
     }
     assert!(!WEBCAM.contains("VideoIntent::"));
     let header = section(CALL, "fn header_buttons(", "\n}");
-    assert!(header.contains("webcam::header_button(call, ctx)"));
+    assert!(header.contains("webcam::header_button(call, side, ctx)"));
 }
 
 /// F465, F467, F480: the windows are read as long as the model says that they
@@ -82,14 +95,20 @@ fn the_windows_are_read_for_my_own_picture_too() {
     assert!(follow.contains("if !follows {") && !follow.contains("viewers"));
 }
 
-/// F478: too many people for the room, one can scroll to all of them: what
-/// scrolls does not centre, with webcams as without.
+/// F181, F478: in the middle of the room when they fit; too many, one can scroll
+/// to all of them. What scrolls does not centre, its content grows to the height
+/// of the room, with webcams as without.
 #[test]
-fn everyone_can_be_scrolled_to() {
+fn people_are_centred_and_can_all_be_scrolled_to() {
     let centred = section(CALL, "fn centred(", "\n}");
-    let (inner, outer) = centred.split_once(".min_h_full();").expect("inner");
+    let (inner, outer) = centred.split_once(".flex_shrink_0();").expect("inner");
     assert!(inner.contains(".content_center()") && !inner.contains("scroll"));
+    assert!(inner.contains(".w_full()") && inner.contains(".flex_grow()"));
     assert!(outer.contains(".overflow_y_scroll()") && !outer.contains("center"));
+    for style in [".flex()", ".flex_col()", ".size_full()"] {
+        assert!(outer.contains(style), "{style}");
+    }
+    assert!(!centred.contains("min_h_full"));
     for (view, id) in [(CALL, "call-avatars"), (WEBCAM, "call-gallery")] {
         assert!(view.contains(&format!("centred(\"{id}\", people)")), "{id}");
     }

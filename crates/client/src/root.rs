@@ -23,7 +23,7 @@ use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
 use crate::views::select::OpenList;
-use crate::views::{self, Ctx, PlayerPlace, VideoPlaces};
+use crate::views::{self, Ctx, Places};
 
 /// Application window.
 pub(crate) struct Root {
@@ -42,10 +42,8 @@ pub(crate) struct Root {
     open_list: OpenList,
     /// Client log file.
     log_file: PathBuf,
-    /// Places of the videos (F185, F461), read by the layer above.
-    video_places: VideoPlaces,
-    /// Place of the YouTube player (F532), read by its layer.
-    player_place: PlayerPlace,
+    /// What the views record for what is drawn after the root.
+    places: Places,
     /// Picture cache of the window: thumbnails, the GIF under the pointer,
     /// the image of the viewer (F240 to F242).
     pictures: Entity<PictureCache>,
@@ -72,7 +70,7 @@ impl Root {
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
-        (video_places, player_place): (VideoPlaces, PlayerPlace),
+        places: Places,
         backdrop: Entity<Backdrop>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -107,8 +105,7 @@ impl Root {
             pending_focus: Some((first.focus, first.focus_arrival)),
             open_list: OpenList::new(cx.focus_handle()),
             log_file,
-            video_places,
-            player_place,
+            places,
             pictures,
             near: NearPictures::default(),
             thumbnails: Thumbnails::default(),
@@ -247,9 +244,9 @@ impl Render for Root {
         let view = Arc::clone(&self.view);
         self.thumbnails.follow(view.launcher.as_ref(), window);
         let theme = theme::current(cx);
-        // The call view will record the places of the videos and of the player.
-        self.video_places.clear();
-        self.player_place.clear();
+        // The views will record the places of the videos and of the player, and
+        // the zones of the title bar.
+        self.places.clear();
         self.open_list
             .window_height
             .set(window.viewport_size().height);
@@ -260,8 +257,9 @@ impl Render for Root {
             inputs: &self.inputs,
             chat_list: &self.chat_list,
             log_file: &self.log_file,
-            video_places: &self.video_places,
-            player_place: &self.player_place,
+            video_places: &self.places.videos,
+            player_place: &self.places.player,
+            title_zones: &self.places.title,
             open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,
@@ -302,7 +300,7 @@ fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpu
         .as_ref()
         .map(|launcher| views::launcher::render(launcher, ctx));
     // Over them all, the window still moves and keeps its buttons (F228).
-    let frame = views::top_bar::frame(window, ctx.theme);
+    let frame = views::top_bar::frame(window, ctx);
     [Some(panels), viewer, modal, launcher, frame]
         .into_iter()
         .flatten()

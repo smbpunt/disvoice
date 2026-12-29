@@ -25,8 +25,10 @@ pub struct WatchView {
     pub stop: Option<WatchActionView>,
     /// To another window, or back (F535).
     pub moves: Vec<WatchMoveView>,
-    /// What to know now: a piece of advice, or why nothing is seen.
+    /// What to know now: why nothing is seen, or why "Watch" is greyed.
     pub note: Option<String>,
+    /// Before "Watch", in the tooltip of the button: a headset is better.
+    pub advice: Option<String>,
     /// Help for a component that is missing or does not start (F538).
     pub help: Option<PageLinkView>,
     /// The player has a place in this window, with this text under it: it is
@@ -173,6 +175,7 @@ fn elsewhere(place: ViewerPlace, lang: Lang) -> WatchView {
         stop: Some(action(WatchLabel::Stop, PlaybackIntent::Stop, lang)),
         moves: Vec::new(),
         note: Some(note(said, lang)),
+        advice: None,
         help: None,
         place: None,
     }
@@ -213,7 +216,10 @@ fn offer(model: &AppModel, states: &dyn ServerStates, channel: (ServerId, Channe
         main: Some(main),
         stop: None,
         moves: Vec::new(),
-        note: Some(note(greyed.unwrap_or(WatchLabel::HeadsetAdvised), lang)),
+        advice: greyed
+            .is_none()
+            .then(|| note(WatchLabel::HeadsetAdvised, lang)),
+        note: greyed.map(|label| note(label, lang)),
         help: missing.map(|_| help),
         place: None,
     }
@@ -279,7 +285,8 @@ pub(super) fn watched(status: PlayerStatus, place: ViewerPlace, lang: Lang) -> W
         main: main.map(|(label, does)| action(label, does, lang)),
         stop: Some(action(WatchLabel::Stop, PlaybackIntent::Stop, lang)),
         place: (!over).then(|| said.clone().unwrap_or_default()),
-        note: said.or_else(|| Some(note(WatchLabel::HeadsetAdvised, lang))),
+        note: said,
+        advice: None,
         help: None,
     }
 }

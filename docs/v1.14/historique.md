@@ -58,7 +58,6 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Entrée pour T211** : `playback::launch(context, Launch { … })`, qui vérifie le droit, la présence et les bornes. À retirer par T211 : `RunningServer::launch_playback` et `leave_playback_note` (`server/doors.rs`).
   - **Limites connues** : au-delà d'environ 256 lectures visibles d'une même personne, la rafale qui suit `welcome` peut la déconnecter ; un nouveau pseudo n'apparaît sur un élément qu'au changement de lecture suivant ; pas de test de charge dédié au client lent.
   - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
-
 - [x] **T210** — Système : lecteur Windows (normale).
   - **Fait le 26/12/2026** : WebView2 dans la fenêtre de gpui (`platform/src/player/windows/`), règles pures dans `windows_rules.rs`, `player::prepare()` à la première ligne de `main` (réglage du rendu, restes d'un lecteur précédent). Même API que sous macOS, page et règles d'adresses inchangées. Dépendance `webview2-com` 0.39.1, prévue ; aucune DLL à livrer, contrôlé en CI.
   - **Exigences** : F530, F537, F538 pour Windows (`player/windows/tests/{window,isolation,folder}.rs`, `windows_rules.rs`), avec le vrai WebView2 de la CI, réseau coupé.
@@ -90,7 +89,6 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F518, F539 à F542, F554 et les sons de F136 (`client-core/src/app/model/tests/{notes,playback_admin}.rs`, `tests/playback/{together,launched}.rs`, `client/src/views/tests/playback.rs`).
   - **Revue** : `code-review medium`, deux remarques corrigées sur trois ; règles clés relues, rien à renvoyer.
   - **Limites** : rien vu ni entendu ; pas de retour visuel entre le clic sur « Regarder ensemble » et la réponse du serveur ; l'absence du bouton en message privé n'a pas de test à elle.
-
 - [x] **T213** — Client : lecteur dans l'appel (sensible).
   - **Fait le 26/12/2026** : « Regarder », accord et son retrait dans les réglages, place du lecteur dans l'appel (`views/player.rs`, règle pure `app/playback/stage.rs`), un seul endroit qui tient le composant web (`views/player_layer.rs`), volume, veille, casque conseillé, composant absent, son du partage coupé pendant qu'on regarde.
   - **Exigences** : F526, F530 à F533, F535 (mosaïque), F536, F538 : `client-core/src/app/model/tests/playback/{watch,leaving,share_sound}.rs`, `app/playback/stage.rs`, `client/src/views/tests/player.rs`, `tests/f533_overlays.rs`. F531 et F533, exigées, rapprochées phrase par phrase.
@@ -107,7 +105,6 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F381, F400, F531 (textes) ; `client-cli/tests/playback.rs` avec un vrai serveur et un faux YouTube.
   - **À relire en T217** : l'accord, « Regarder » et le retrait dans les réglages, décrits avant d'exister (T213) ; les cookies en mémoire sous Windows (T210). **À la seconde livraison** : F400 dit « une vidéo », pas encore la musique.
   - **Revue** : `code-review medium` par un dev senior ; deux textes inexacts et un canal ambigu corrigés, tests renforcés.
-
 - [x] **T215** — Client : fenêtre à part, plein écran.
   - **Fait le 26/12/2026** : la vidéo s'ouvre dans une fenêtre à part ou en plein écran, bandeau et boutons au-dessus de l'image ; rappel « Vidéo en pause chez vous. » au-dessus de la barre d'appel, avec « Revenir à l'appel » et « Ouvrir à part » ; « Pas assez de place » propose aussi « Ouvrir à part » ; fenêtre à part de 560 × 440 points au moins, qui garde sa place.
   - **Passage d'une fenêtre à l'autre** : le lecteur est fermé, puis un autre s'ouvre là où en sont les autres. Jamais deux lecteurs, rien n'est envoyé pour tous.
@@ -148,7 +145,6 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : aucun essai avec le vrai `yt-dlp` ; une playlist faite seulement de directs ou de vidéos de plus de 12 h répond « introuvable ».
   - **Pour T222** : `music/session.rs` ignore les trames, `opened`, `end` et `stream_failed` ; le rythme des messages reçus (`ThrottlePolicy::SIGNALING`) est trop lent pour le son ; `Current::ready()` fait passer à `playing`, `MUSIC_LOADING` abandonne ; la place du programme est un `watch` à observer pour F549, et `playback_stopped` reste à envoyer.
   - **Pour T225** : `features.music` dit si un programme est connecté, même en mauvais état ; le détail est dans `playback_status`, pour les admins ; `added` peut être inférieur à `requested` ; une recherche sans résultat rend une liste vide.
-
 - [x] **T221** — Programme de musique : son et cache (sensible).
   - **Fait le 26/12/2026** : son téléchargé au fil de l'eau, WebM lu par un démultiplexeur à nous (`music/src/webm/`), trames vérifiées et écrites dans le cache (`music/src/sounds/`), lecture par blocs, morceau suivant préparé, lien refusé redemandé (`ytdlp/sound.rs`).
   - **Protocole** : aucun message changé. Aucune dépendance ajoutée.
@@ -217,6 +213,70 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 28/12/2026** : lecteur, sons, commandes, files et bandeaux par genre. Une musique ne ferme plus le lecteur, ni la fenêtre à part. `!skip musique`, `!skip vidéo`… quand les deux sont en cours. Affichage provisoire jusqu'à T236, T242 et T243.
   - **Exigences** : F514, F521, F529, F530, F554 (`client-core/src/app/model/tests/playback/{which_one,both,windows}.rs`).
   - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq, dont un défaut plus ancien : la barre d'avancement de la fenêtre à part ne marchait pas si l'appel n'était pas affiché.
+
+### Étape 131
+
+- [x] **T232** — Anneau de parole et bouton des épinglés (sensible).
+  - **Fait le 29/12/2026** : le serveur retient qui parle et ne le dit qu'aux sessions assises dans le vocal, admins compris ; qui arrive l'apprend aussitôt. Le client oublie tout en partant. L'historique nomme les épinglés lisibles ; le bouton suit le premier et le dernier.
+  - **Exigences** : F171, F181, F440 (`server/tests/voice_speaking.rs`, `client-core/src/state/tests/speaking.rs`), F218 et F55 (`server/tests/history_pins.rs`, `client-core/src/app/model/tests/pins_button.rs`, `state/tests/known_pins.rs`).
+  - **Revue** : `code-review medium`, trois remarques corrigées sur quatre, dont une requête qui parcourait tout le canal à chaque page ; diff relu, rien à renvoyer.
+  - **Limite** (plus ancienne, lue dans le code, pas reproduite) : une page demandée juste avant une remise à zéro de l'historique peut passer pour la nouvelle ; les messages plus anciens manquent jusqu'au rechargement suivant.
+- [x] **T245** — Serveur : files longues et playlists (sensible).
+  - **Fait le 29/12/2026** : 200 éléments par file dont 100 par personne ; seules les différences partent, 50 éléments au plus par message, la file entière à l'arrivée et sur demande, d'un bloc. Ordre changé par un admin (`may_reorder`, `rights/playback.rs`). Playlist de 200 vidéos reçue du programme en paquets de 50, vérifiée d'un paquet à l'autre.
+  - **Exigences** : F519, F562 côté serveur, F547 (`server/src/playback`, `everyone_has_the_same_queues_after_any_changes` avec 1 000 changements, `an_arrival_in_the_middle_of_an_addition_misses_nothing`, `a_member_does_not_change_the_order` ; `server/src/music/listing.rs`).
+  - **Au passage** : un pseudo changé suit dans les files sans les renvoyer.
+  - **Revue** : `code-review medium` ; diff relu, rien à renvoyer. Un défaut antérieur relevé (16 lectures dans l'état, sans garder celles de mon canal), confié à T238.
+  - **Limites** : durée de `yt-dlp` pour 200 vidéos jamais mesurée (T245.1) ; aucun test ne garde l'ordre d'envoi entre les différences et la file entière, sans effet visible à la lecture du code.
+
+### Étape 132
+
+- [x] **T240** — Programme de musique : refus de YouTube et processus (sensible).
+  - **Fait le 29/12/2026** : dès un refus de l'adresse, plus rien ne part vers YouTube pendant 10 minutes, puis 30, essais de mise à jour compris (`music/src/ytdlp/gate.rs`, règle pure dans `gate/rule.rs`) ; l'attente survit à un redémarrage (`/data/youtube-refused`). Compte 10002 propre à l'image, limite de 256 processus posée par le programme. [MUSIQUE.md](../MUSIQUE.md) : NAS sans Internet pour les conteneurs, refus de YouTube, volume d'un autre compte.
+  - **Exigences** : F564 côté programme (`music/tests/refusal.rs`), F550 (`music/tests/update_put_off.rs`), F547 (`music/tests/ytdlp.rs`, `program.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq ; attente, limites et Docker relus, rien à renvoyer.
+  - **Limites** : si YouTube refuse les sons mais répond aux descriptions, l'attente reste à 10 minutes (lettre de F564) ; image construite et contrôlée par la CI seulement.
+- [x] **T238** — Serveur : messages de lecture (sensible).
+  - **Fait le 29/12/2026** : le message d'une vidéo part dès son tour ; refusée ensuite, le même message change, sans « modifié ». Une playlist a un seul message, avec le bon nombre d'ajouts. La lecture en cours porte le numéro de son message. Une seule tâche écrit tous les messages, dans l'ordre (`server/src/playback/notes/writing.rs`).
+  - **Exigences** : F539, F540, F543, F563 (`server/tests/playback_messages.rs`, `playback_life.rs`, `playback_notes.rs`, `server/src/playback/model/tests/notes.rs`).
+  - **Au passage** : l'état envoyé garde d'abord les lectures de mon canal, avant la limite de 16 ; sinon le lecteur pouvait se fermer (défaut de T234).
+  - **Revue** : `code-review medium`, trois remarques corrigées sur six ; diff relu, rien à renvoyer.
+
+### Étape 133
+
+- [x] **T231** — Client : bandeaux d'information (normale).
+  - **Fait le 29/12/2026** : un type par texte (`client-core/src/i18n/notice.rs`), 2, 4 et 5 secondes ou jusqu'à « Fermer », décompte arrêté bandeau caché ou souris dessus, retour du message important. Une ligne, une icône par type. « C'est votre tour » est retiré (D7).
+  - **Exigences** : F134, F559 (`i18n/notice/tests.rs`, `an_important_text_comes_back_after_a_short_one`, `a_hidden_banner_does_not_run_out`, `a_banner_never_takes_the_room_of_the_player` à 860 × 600).
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur sept.
+  - **Limite** : un micro rétabli pendant que je suis hors ligne ne retire pas l'ancien « micro coupé », à fermer à la main.
+
+### Étape 134
+
+- [x] **T241** — Lecteur : volume et souris (normale).
+  - **Fait le 29/12/2026** : le volume de la vidéo est celui du lecteur YouTube, donné une fois à l'ouverture puis laissé à la personne, retenu 1 s après le dernier geste ; casque coupé par `mute()` ; plus de baisse prioritaire (D32) ; préférence `player_volume` à part de celle de la musique. Règle des 3 secondes de la barre du plein écran et position de la souris ; le dessin de la barre cachée est à T236.
+  - **Mesuré sous macOS**, par un programme jetable, pas dans le vrai plein écran : 30 changements de taille, aucune image noire ni pause, 47 ms au plus sans nouvelle image, 0,01 s d'écart. Volume changé vu en 262 ms au plus. **Windows, publicités, deux écrans et 150 % non mesurés.**
+  - **Exigences** : F526 (`app/playback/sound.rs`, `app/model/tests/playback/sound.rs`), F528 (`app/playback/bar.rs`, `app/model/tests/playback/bar.rs`, `player/pointer.rs`).
+  - **Revue** : `code-review medium`, trois remarques corrigées ; l'orchestrateur a relu l'`unsafe`. PR #27, CI verte.
+  - **Limite** : une touche tapée quand le clavier est dans le lecteur YouTube ne ramène pas la barre ; la souris, toujours.
+
+### Étape 135
+
+- [x] **T229** — Client : corrections d'affichage (normale).
+  - **Fait le 29/12/2026** : zones des boutons de la fenêtre réinscrites à chaque image sans redessiner le chat (`views/title_zones.rs`), clic laissé passer sur la barre du haut par les cinq menus, curseurs qui gardent leur longueur, avatars centrés, ni rangée ni écart sans webcam.
+  - **Causes** : les trois annoncées dans [essais.md](essais.md#retours-à-corriger-dans-la-0140-beta2) sont justes, celles des curseurs et des avatars reproduites hors du client. **Rien n'a été essayé à l'écran ni sous Windows.**
+  - **Exigences** : F181, F185, F306, F481, F556, F557 (`views/tests/title_zones.rs`, `app/model/tests/webcam_row.rs`, `app/playback/stage.rs`). Le dessin n'est tenu que par des gardes sur le code des vues.
+  - **Test instable corrigé** : `the_key_of_a_member_sends_neither_a_frame_nor_a_request`, rouge une fois dans la CI de T241. Quand un admin perd son rôle touche enfoncée, le micro se ferme avant que le client l'apprenne, et une fin de priorité de trop peut partir. Prouvé en forçant l'ordre ; aucune voix ne part.
+  - **Revue** : `code-review medium`, cinq remarques, toutes suivies. PR #28, CI verte.
+  - **Limite** : pendant une coupure du vocal, la rangée des webcams devrait disparaître jusqu'au retour (lu dans le code, pas essayé).
+
+### Étape 136
+
+- [x] **T236** — Client : écrans de la vidéo (normale).
+  - **Fait le 29/12/2026** : une seule barre, sous la vidéo, à la même place avant et après « Regarder », en forme large ou étroite, dans l'appel, la fenêtre à part et le plein écran, où elle part après 3 s. États dits : en attente, chargement, en pause, « Rejoindre », « Regarder » grisé avec sa raison, pas assez de place, vidéo ouverte ailleurs. Message de `!speed musique` sans musique corrigé.
+  - **Place du lecteur, calculée** : 316 × 200 dans l'appel à 860 × 600 ; 560 × 334 dans la plus petite fenêtre à part ; 1920 × 968 en plein écran avec la barre, 1920 × 1080 sans. **Aucun écran vu sur le vrai client.**
+  - **Exigences** : F528, F530, F532, F533, F535, F538, F549 (`app/model/tests/playback/video_bar.rs`, `client/src/views/tests/video_bar.rs`, `app/playback/stage.rs`, `tests/f533_overlays.rs`).
+  - **Repli de D18** : une seule valeur à changer, `STAYS` dans `app/playback/bar.rs`.
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq ; l'orchestrateur a relu la place du lecteur.
+  - **Limite** : à 860 × 600, il ne reste que 9 points de marge en hauteur. Un bandeau tout en haut (reconnexion, pseudo changé) ou plusieurs indicateurs de partage peuvent arrêter le lecteur ; le client le dit et propose « Ouvrir à part ».
 
 ### Hors plan
 

@@ -1,5 +1,5 @@
 //! Webcams at the place of their owners' photo in the call view (F478, F481):
-//! large, or in the small row above the watched shares. One that is hidden, or
+//! large, or in the small row above the watched shares, which has nobody else. One that is hidden, or
 //! that cannot be shown, gives the photo back, with what to do about it; so
 //! does one that is shown elsewhere, over the share of its owner for example
 //! ([`super::bubble`]).
@@ -64,6 +64,9 @@ pub struct WebcamsView {
     /// One per participant whose webcam is on, by the order they were turned
     /// on. Without one, a participant has their photo.
     pub seats: Vec<SeatView>,
+    /// Everyone whose webcam is on, wherever it is seen, or not seen yet: those
+    /// the small row above a watched video keeps (F481).
+    pub on: Vec<UserId>,
     /// Hides or shows those of the others; absent when none is on.
     pub button: Option<WebcamsButtonView>,
 }
@@ -122,6 +125,7 @@ pub(super) fn view(
     WebcamsView {
         seats: seats.collect(),
         button: button(model, on.iter().copied().filter(|user| *user != me), me),
+        on,
     }
 }
 

@@ -1,15 +1,13 @@
 //! What the player depends on, read from the model and the server states: is
-//! it seen (F533), who controls (F522), how loud (F526).
+//! it seen (F533), who controls (F522).
 
 use disvoice_protocol::Role;
 
-use super::super::super::playback::{self, Control, Heard};
+use super::super::super::playback::{self, Control};
 use super::super::super::states::ServerStates;
 use super::super::super::video_plan::{PlayerHidden, PlayerScene, player_hidden};
 use super::super::AppModel;
-use super::super::priority::duck;
 use super::video_of;
-use crate::player::PlayerVolume;
 use crate::state::playback::PlayingNow;
 
 impl AppModel {
@@ -51,19 +49,5 @@ impl AppModel {
     pub(crate) fn watches_a_video(&self, states: &dyn ServerStates) -> bool {
         let watch = self.playback.watch.as_ref();
         watch.is_some_and(|watch| video_of(watch.place, states).is_some())
-    }
-
-    /// Level of the playback of my channel (F526), from 0 to 1: that of the
-    /// player, and of the music.
-    pub(crate) fn playback_level(&self, states: &dyn ServerStates) -> f32 {
-        playback::heard_level(Heard {
-            mine: self.prefs.playback_volume,
-            priority: duck(states).share_level(),
-            headset: self.prefs.audio.mute,
-        })
-    }
-
-    pub(super) fn player_volume(&self, states: &dyn ServerStates) -> PlayerVolume {
-        PlayerVolume::from_level(self.playback_level(states))
     }
 }

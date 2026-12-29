@@ -62,8 +62,8 @@ impl PlaybackModel {
                         | PlaybackIntent::Rejoin
                         | PlaybackIntent::Resynchronize
                 ) | Intent::PlaybackOrder(..)
-                    | Intent::Slide(Slider::PlaybackVolume | Slider::Shared(_), _)
-                    | Intent::StepSlider(Slider::PlaybackVolume | Slider::Shared(_), _)
+                    | Intent::Slide(Slider::Shared(_), _)
+                    | Intent::StepSlider(Slider::Shared(_), _)
             )
     }
 }

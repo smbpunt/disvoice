@@ -251,6 +251,11 @@ impl Viewer {
         self.shown == PlayerShown::Shown && (runs || self.length.is_of_another())
     }
 
+    /// Something else than the video is on: an advertisement, supposedly.
+    pub(crate) fn shows_another(&self) -> bool {
+        self.length.is_of_another()
+    }
+
     /// Where the others are, in seconds.
     fn target(&self, now: Instant) -> f64 {
         position(&self.clock, self.duration, now).as_secs_f64()

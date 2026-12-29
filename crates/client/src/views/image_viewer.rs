@@ -30,6 +30,7 @@ use super::controls::{chip, square_button};
 use super::top_bar;
 use crate::icons;
 use crate::intents::Intents;
+use crate::tooltip::TipSide;
 
 fn picture(intent: PictureIntent) -> Intent {
     Intent::Files(FilesIntent::Pictures(intent))
@@ -148,7 +149,7 @@ fn bar(viewer: &ImageViewerView, ctx: &Ctx) -> Div {
         .child(square_button(
             "image-viewer-close",
             icons::WINDOW_CLOSE,
-            &viewer.close_label,
+            (&viewer.close_label, TipSide::Below),
             Some(picture(PictureIntent::Close)),
             ctx,
         ))
@@ -225,7 +226,7 @@ fn arrow(intent: Option<Intent>, side: Side, viewer: &ImageViewerView, ctx: &Ctx
         ),
     };
     match intent {
-        Some(intent) => square_button(id, icon, hint, Some(intent), ctx)
+        Some(intent) => square_button(id, icon, (hint, TipSide::Below), Some(intent), ctx)
             .size(t.pictures.arrow)
             .rounded_full()
             // The click goes to the arrow only.

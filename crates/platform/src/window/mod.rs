@@ -10,6 +10,10 @@
 //!   foreground.
 //! - Other systems: nothing to hide; the close button quits there.
 //!
+//! Also where the mouse is over a window ([`SystemWindow::pointer`], F528), which
+//! the web component of the player hides from GPUI; it needs no permission, and
+//! nothing is read of a click or a key.
+//!
 //! Also what the system shows of every window of Disvoice ([`look`], F465,
 //! F467). Only our own windows are asked about, never those of other
 //! applications, nor a title: nothing here needs "Screen Recording" on
@@ -22,7 +26,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-use disvoice_client_core::desktop::WindowLook;
+use disvoice_client_core::desktop::{PointerSeen, WindowLook};
 use raw_window_handle::HasWindowHandle;
 
 #[cfg(target_os = "macos")]
@@ -131,6 +135,20 @@ impl SystemWindow {
         self.native.set_dark_frame(dark);
         #[cfg(not(any(target_os = "macos", windows)))]
         let _ = dark;
+    }
+}
+
+impl SystemWindow {
+    /// Where the mouse is, over the screens and in this window (F528). Reads
+    /// the state of now, cheap enough for ten times a second; `None`, the
+    /// system does not say.
+    pub fn pointer(&self) -> Option<PointerSeen> {
+        #[cfg(any(target_os = "macos", windows))]
+        {
+            self.native.pointer()
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
+        None
     }
 }
 

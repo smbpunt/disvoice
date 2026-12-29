@@ -82,7 +82,7 @@ pub(crate) const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
 /// "Ouvrir dans une fenêtre".
 pub(crate) const OPEN_WINDOW: &str = "icons/external-link.svg";
 /// "Ne plus regarder", the drawing of [`EYE_OFF`].
-const STOP_WATCHING: &str = EYE_OFF;
+pub(crate) const STOP_WATCHING: &str = EYE_OFF;
 /// "Masquer" of my own share (F459): put away, as a window is.
 const HIDE_OWN: &str = WINDOW_MINIMIZE;
 /// Webcams of the call, shown and hidden (F478).

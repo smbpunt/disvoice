@@ -1,12 +1,13 @@
 //! The windows of the YouTube player (F535): the separate one and the one that
-//! fills a screen. Both show the same: the banner, the buttons, then the
-//! player, never one over another.
+//! fills a screen. Both show the same: the player, then the bar under it, never
+//! one over another.
 
 use disvoice_protocol::PlaybackMedia;
 
 use super::super::model::AppModel;
 use super::super::model::playback::video_of;
 use super::super::model::share_viewer::ViewerPlace;
+use super::super::playback::BarShown;
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::{PlaybackBannerView, WatchView, banner, playback, watch};
@@ -19,8 +20,11 @@ pub struct PlayerWindowView {
     pub place: ViewerPlace,
     /// Title of the video, and of the windows.
     pub title: String,
-    /// What plays, without the button of the queue: it opens in the main
-    /// window.
+    /// Is the bar of the fullscreen drawn? It leaves by itself (F528); that of
+    /// the separate window stays, even left behind.
+    pub bar: BarShown,
+    /// What plays, for the bar under the video, without the button of the
+    /// queue: it opens in the main window.
     pub banner: PlaybackBannerView,
     /// Buttons, what to know, and what is read as long as the player is not
     /// there.
@@ -46,6 +50,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Player
     Some(PlayerWindowView {
         place,
         title: playing.entry.title.to_string(),
+        bar: model.playback.bar_shown(model.storage.clock.now()),
         banner: PlaybackBannerView {
             queue: None,
             ..banner::banner(model, states, (channel, PlaybackMedia::Video))?

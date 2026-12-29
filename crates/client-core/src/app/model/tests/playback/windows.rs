@@ -119,6 +119,7 @@ fn the_last_words_of_the_closed_player_are_ignored() {
     let mut rig = Rig::watching(Role::Admin);
     let closed = PlayerId(1);
     let paused = PlayerSample {
+        sound: None,
         state: PlayerState::Paused,
         ..rig.sample()
     };

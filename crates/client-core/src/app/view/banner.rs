@@ -2,6 +2,7 @@
 //! video among the participants (F527), and the banner of each (F528). Two
 //! lines and two banners, until each has its own screens.
 
+use std::fmt;
 use std::time::Duration;
 
 use disvoice_protocol::{ChannelId, PlaybackEntry, PlaybackMedia, PlaybackSpeed, PlaybackState};
@@ -61,17 +62,36 @@ pub struct PlaybackBannerView {
     pub requester: String,
     /// "En attente", "Chargement…", "En pause"; nothing while it plays.
     pub state: Option<String>,
-    /// Time elapsed, then the length once known: "1:23 / 3:32".
-    pub time: String,
+    /// Time elapsed, and the length once known.
+    pub time: TimeView,
     /// Progress bar, once the length is known.
     pub progress: Option<SharedSliderView>,
     /// Buttons of whoever controls the item (F522); absent for the others.
     pub controls: Option<PlaybackControlsView>,
-    /// My own volume; absent for a channel where I am not.
+    /// My own volume of the music; absent for a channel where I am not, and for
+    /// a video, whose volume is that of the player of YouTube (F526).
     pub my_volume: Option<SliderView>,
     /// Opens or closes its queue: how many wait, and the action. Absent at the
     /// top of the queue itself.
     pub queue: Option<QueueButtonView>,
+}
+
+/// Where an item is: on both sides of the progress bar, or "1:23 / 3:32".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimeView {
+    /// "1:23".
+    pub elapsed: String,
+    /// "3:32", once known.
+    pub length: Option<String>,
+}
+
+impl fmt::Display for TimeView {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.length {
+            Some(length) => write!(f, "{} / {length}", self.elapsed),
+            None => f.write_str(&self.elapsed),
+        }
+    }
 }
 
 /// A slider that holds for everyone: the progress bar.
@@ -167,17 +187,19 @@ pub(super) fn banner(
         .map(|label| label.text(lang).to_owned()),
         progress: progress.map(|slider| SharedSliderView {
             slider: SliderView {
-                value: time.clone(),
+                value: time.to_string(),
                 ..slider
             },
             movable: mine,
         }),
         time,
         controls: mine.then(|| controls(model, playing, place)),
-        my_volume: (states.active_voice() == Some(place)).then(|| {
-            let label = PlaybackLabel::MyVolume.text(lang);
-            panels::slider(model, Slider::PlaybackVolume, label)
-        }),
+        my_volume: (media == PlaybackMedia::Music && states.active_voice() == Some(place)).then(
+            || {
+                let label = PlaybackLabel::MyVolume.text(lang);
+                panels::slider(model, Slider::PlaybackVolume, label)
+            },
+        ),
         queue: queue::button(model, state, (place, media)),
     })
 }
@@ -198,8 +220,8 @@ fn shared(model: &AppModel, states: &dyn ServerStates, shared: SharedSlider) -> 
     })
 }
 
-/// "1:23 / 3:32": under the pointer while the bar is held.
-fn time(model: &AppModel, playing: &PlayingNow, progress: Option<&SliderView>) -> String {
+/// Under the pointer while the bar is held.
+fn time(model: &AppModel, playing: &PlayingNow, progress: Option<&SliderView>) -> TimeView {
     let length = playing
         .entry
         .duration_ms
@@ -212,9 +234,9 @@ fn time(model: &AppModel, playing: &PlayingNow, progress: Option<&SliderView>) -
             drawn(&playing.clock, playing.entry.duration_ms, now)
         }
     };
-    match length {
-        Some(length) => format!("{} / {}", clock(here), clock(length)),
-        None => clock(here),
+    TimeView {
+        elapsed: clock(here),
+        length: length.map(clock),
     }
 }
 

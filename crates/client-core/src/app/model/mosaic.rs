@@ -20,9 +20,9 @@ pub struct MosaicShape {
 /// Lengths of the interface, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MosaicSizes {
-    /// Height of the row at the top: the photos, and the webcams of those who
-    /// do not share a screen (F481).
-    pub row: f32,
+    /// Height of the row of the webcams at the top (F481); `None`: nobody in
+    /// it, and neither its place nor the gap under it are kept.
+    pub row: Option<f32>,
     /// Room between two tiles.
     pub gap: f32,
     /// Least width of a small tile, as long as it leaves most of the room to
@@ -48,8 +48,8 @@ pub struct TileRect {
 /// Every rectangle of the call view.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MosaicLayout {
-    /// The row at the top, over the whole width.
-    pub row: TileRect,
+    /// The row at the top, over the whole width, if there is one.
+    pub row: Option<TileRect>,
     /// The watched videos, in the order of [`MosaicShape::shares`].
     pub shares: Vec<TileRect>,
     /// My own share.
@@ -70,8 +70,9 @@ const SMALL_MOST: f32 = 1.0 / 3.0;
 /// room it can.
 pub fn mosaic_layout(room: (f32, f32), shape: MosaicShape, sizes: MosaicSizes) -> MosaicLayout {
     let room = TileRect::new(0.0, 0.0, room.0, room.1);
-    let row = room.top_part(sizes.row);
-    let (shares, mine) = mosaic_tiles(room.below(row.height + sizes.gap), shape, sizes);
+    let row = sizes.row.map(|height| room.top_part(height));
+    let taken = row.map_or(0.0, |row| row.height + sizes.gap);
+    let (shares, mine) = mosaic_tiles(room.below(taken), shape, sizes);
     MosaicLayout { row, shares, mine }
 }
 

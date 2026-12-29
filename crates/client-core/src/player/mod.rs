@@ -14,6 +14,7 @@
 #[cfg(test)]
 pub(crate) mod fake;
 mod page;
+mod pointer;
 mod seat;
 
 use std::time::Duration;
@@ -21,9 +22,10 @@ use std::time::Duration;
 use disvoice_protocol::{PlaybackSpeed, VideoId};
 
 pub use page::{PageMessage, PlayerEvent, PlayerFault, PlayerSample, PlayerState};
+pub use pointer::{PointerOver, PointerReport, PointerReports, PointerStep, off_the_bar};
 pub use seat::{PlayerCommand, PlayerId, PlayerSeat, PlayerWindow, SeatEvents};
 
-/// Volume given to the player: 0 to 100 %, already combined (F526).
+/// Volume of the player, as YouTube counts it: 0 to 100 % (F526).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlayerVolume(u8);
 
@@ -40,14 +42,34 @@ impl PlayerVolume {
     }
 }
 
+/// Is the player muted? YouTube keeps its volume apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PlayerMute {
+    /// Nothing is heard of it.
+    On,
+    /// It is heard, at its volume.
+    #[default]
+    Off,
+}
+
+/// Sound of a player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PlayerSound {
+    /// Its volume, muted or not.
+    pub volume: PlayerVolume,
+    /// Muted?
+    pub mute: PlayerMute,
+}
+
 /// What a player is opened with. Neither a link nor an address: the page only
 /// receives the identifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerSetup {
     /// The video, stopped at its start.
     pub video: VideoId,
-    /// Set before anything is heard.
-    pub volume: PlayerVolume,
+    /// Set before anything is heard. The volume is never set again: it is the
+    /// person's from then on (F526).
+    pub sound: PlayerSound,
 }
 
 /// What a player is asked. The page says nothing back: the next samples show
@@ -62,8 +84,10 @@ pub enum PlayerOrder {
     Seek(Duration),
     /// Plays at this speed.
     SetSpeed(PlaybackSpeed),
-    /// Takes this volume.
-    SetVolume(PlayerVolume),
+    /// Lets nothing be heard, its volume kept.
+    Mute,
+    /// Is heard again, at its volume.
+    Unmute,
     /// Asks for one [`PlayerEvent::Sample`].
     Sample,
 }

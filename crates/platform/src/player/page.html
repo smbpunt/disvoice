@@ -27,11 +27,11 @@ var dv = (function () {
     send({ k: "error", code: code });
   }
 
-  // What the player says, or null: it may not know yet.
-  function read(name) {
+  // What the player says, of this kind, or null: it may not know yet.
+  function read(name, kind) {
     try {
       var value = player[name]();
-      return typeof value === "number" ? value : null;
+      return typeof value === (kind || "number") ? value : null;
     } catch (_) {
       return null;
     }
@@ -41,19 +41,21 @@ var dv = (function () {
     if (ready && !failed) player[name](value, more);
   }
 
-  // Volume first: nothing is ever heard louder than asked.
-  function started(volume) {
+  // Volume first: nothing is ever heard louder than asked. It is the only time
+  // it is set: from then on, it is the person's.
+  function started(volume, muted) {
     player.setVolume(volume);
+    if (muted) player.mute();
     ready = true;
     send({ k: "ready", d: read("getDuration") });
   }
 
-  function create(video, volume) {
+  function create(video, volume, muted) {
     player = new YT.Player("player", {
       width: "100%", height: "100%", videoId: video, host: "https://www.youtube.com",
       playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, fs: 0, origin: self.origin },
       events: {
-        onReady: function () { started(volume); },
+        onReady: function () { started(volume, muted); },
         onError: function (event) { fail(typeof event.data === "number" ? event.data : null); },
         onAutoplayBlocked: function () { send({ k: "blocked" }); }
       }
@@ -66,10 +68,10 @@ var dv = (function () {
   });
 
   return {
-    open: function (video, volume) {
+    open: function (video, volume, muted) {
       if (opened) return;
       opened = true;
-      window.onYouTubeIframeAPIReady = function () { create(video, volume); };
+      window.onYouTubeIframeAPIReady = function () { create(video, volume, muted); };
       var script = document.createElement("script");
       script.src = "https://www.youtube.com/iframe_api";
       script.onerror = function () { fail(null); };
@@ -81,11 +83,13 @@ var dv = (function () {
     pause: function () { order("pauseVideo"); },
     seek: function (seconds) { order("seekTo", seconds, true); },
     speed: function (times) { order("setPlaybackRate", times); },
-    volume: function (percent) { order("setVolume", percent); },
+    mute: function () { order("mute"); },
+    unmute: function () { order("unMute"); },
     sample: function () {
       if (!ready || failed) return;
       send({ k: "sample", t: read("getCurrentTime"), d: read("getDuration"),
-        s: read("getPlayerState"), r: read("getPlaybackRate") });
+        s: read("getPlayerState"), r: read("getPlaybackRate"),
+        v: read("getVolume"), m: read("isMuted", "boolean") });
     },
     loaded: function () { send({ k: "loaded" }); }
   };

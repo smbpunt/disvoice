@@ -38,7 +38,7 @@ fn each_kind_has_its_colors() {
 fn a_banner_is_one_line_that_closes() {
     let bar = section(NOTICE, "pub(crate) fn bar(", "\n}");
     assert!(bar.contains(".truncate()"));
-    assert!(bar.contains(".tooltip(Tooltip::text(view.text.clone()))"));
+    assert!(bar.contains(".tooltip(Tooltip::on(side, view.text.clone()))"));
     assert!(bar.contains("ctx.intents.on_click(view.dismiss.clone())"));
     assert!(bar.contains("Intent::HoverNotice(*hovered)"));
     assert!(!bar.contains("match") && !bar.contains("if "), "every kind");
@@ -53,7 +53,7 @@ fn a_banner_leaves_its_room_to_the_video() {
     assert!(above.contains("!view.notice_over_the_call()"));
     let header = section(CALL, "fn header(", "\n}");
     assert!(header.contains(".h(t.size.call_header)"));
-    assert!(header.contains("Some(said) => row.child(notice::bar(said, ctx)"));
+    assert!(header.contains("row.child(notice::bar(said, TipSide::Above, ctx)"));
     for theme in [BuiltIn::Light, BuiltIn::Dark] {
         let t = built_in(theme);
         // The line height of GPUI is the golden ratio.

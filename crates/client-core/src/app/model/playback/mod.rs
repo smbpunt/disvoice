@@ -12,11 +12,13 @@
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
 //! (previews of the chat), what a launch became in [`launch`]; the queues, the
 //! banners and the loss of the music, in [`queue`]. [`share_sound`] keeps the
-//! player out of my own share; [`windows`] says which window carries it.
+//! player out of my own share; [`windows`] says which window carries it, [`bar`]
+//! whether that of the fullscreen is drawn. [`sound`] keeps the volume chosen.
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
 
+mod bar;
 mod commands;
 mod facts;
 mod follow;
@@ -26,6 +28,7 @@ mod page;
 mod queue;
 mod search;
 mod share_sound;
+mod sound;
 mod together;
 mod watching;
 mod windows;
@@ -44,15 +47,13 @@ use disvoice_protocol::{
 use super::super::command::{Command, Purpose};
 use super::super::intent::{PlaybackIntent, SharedSlider};
 use super::super::interface_prefs::YoutubeAgreement;
-use super::super::playback::{Out, Viewer};
+use super::super::playback::{FullscreenBar, Out, Viewer, ViewerSound};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
 use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
 use super::share_viewer::ViewerPlace;
-use crate::player::{
-    PlayerCommand, PlayerError, PlayerFault, PlayerId, PlayerOrder, PlayerVolume, PlayerWindow,
-};
+use crate::player::{PlayerCommand, PlayerError, PlayerFault, PlayerId, PlayerMute, PlayerWindow};
 use crate::servers::{ServerId, VoiceStatus};
 use crate::state::playback::{HeardClock, PlayingNow};
 
@@ -116,6 +117,13 @@ pub(crate) struct PlaybackModel {
     held: HashMap<SharedSlider, orders::Held>,
     /// Last "Next" or "Remove" pressed.
     pressed: Option<(orders::Pressed, Instant)>,
+    /// Muted in the player of YouTube: the next ones are too, until the client
+    /// is closed (F526).
+    mute: PlayerMute,
+    /// The volume chosen there is not saved yet, last changed then.
+    unsaved: Option<Instant>,
+    /// The bar of the fullscreen, as long as it is open (F528).
+    bar: Option<FullscreenBar>,
     /// The sound of my share while the player is heard.
     silence: share_sound::ShareSilence,
 }
@@ -145,7 +153,7 @@ pub(crate) struct Player {
     pub(crate) viewer: Viewer,
     /// Last clock given to the viewer.
     heard: HeardClock,
-    volume: PlayerVolume,
+    sound: ViewerSound,
     /// Since when it is off the screen.
     hidden: Option<Instant>,
     /// The system wants a click in the player.
@@ -160,16 +168,6 @@ impl Player {
             return None;
         }
         Some(self.polled.map_or(Duration::ZERO, |at| left(at, POLL, now)))
-    }
-
-    /// Before it is ready, the page would lose the order: it is given then.
-    fn set_volume(&mut self, volume: PlayerVolume) -> Option<Command> {
-        if self.volume == volume || !self.viewer.is_ready() {
-            return None;
-        }
-        self.volume = volume;
-        let order = PlayerOrder::SetVolume(volume);
-        Some(player(PlayerCommand::Order(self.id, order)))
     }
 
     fn freed_in(&self, now: Instant) -> Option<Duration> {
@@ -222,8 +220,21 @@ impl AppModel {
                 self.playback.rooms.insert(window, room);
                 self.follow_playback(states)
             }
+            PlaybackIntent::Pointer(report) => {
+                self.pointer_over_the_player(report);
+                Vec::new()
+            }
+            PlaybackIntent::FullscreenKey => {
+                self.key_over_the_player();
+                Vec::new()
+            }
             PlaybackIntent::MainWindowClosed => self.main_window_closed(states),
-            PlaybackIntent::Player(id, event) => self.player_said(id, event, states),
+            PlaybackIntent::Player(id, event) => {
+                let commands = self.player_said(id, event, states);
+                // A report: nothing else follows it.
+                self.follow_bar(states);
+                commands
+            }
             PlaybackIntent::PickResult(search, rank) => self.pick_result(search, rank, states),
             PlaybackIntent::CloseSearch => {
                 self.close_results();

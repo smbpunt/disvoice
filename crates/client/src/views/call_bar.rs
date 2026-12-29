@@ -13,8 +13,8 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    Div, InteractiveElement as _, IntoElement, MouseDownEvent, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::Ctx;
@@ -235,14 +235,12 @@ fn share_menu(rows: &[ShareMenuRow], ctx: &Ctx) -> impl IntoElement + use<> {
             .child(SharedString::from(row.label.clone()))
             .on_click(ctx.intents.on_click_here(row.intent.clone()))
     });
-    let outside = ctx.intents.clone();
+    let (outside, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = raised(t)
-        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
+        .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
             // Stopped before what is under it, the button included, which would
-            // open it again.
-            if event.button == MouseButton::Left {
-                cx.stop_propagation();
-            }
+            // open it again; not before the title bar (F556).
+            zones.press_outside(event, window, cx);
             outside.send(Intent::Launcher(LauncherIntent::CloseMenu));
         })
         .absolute()

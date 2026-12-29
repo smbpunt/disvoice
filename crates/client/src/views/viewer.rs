@@ -26,7 +26,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppView, Intent, LauncherView, TileStage, TileView, VideoId, VideoIntent, ViewerView,
+    AppView, Intent, LauncherView, PlaybackIntent, TileStage, TileView, VideoId, VideoIntent,
+    ViewerView,
 };
 use disvoice_client_core::i18n::Lang;
 use gpui::{
@@ -48,7 +49,7 @@ use crate::theme;
 /// Time between two readings of the windows: with the time a change must last,
 /// one is followed in less than half a second. GPUI does not say when a window
 /// is hidden, and nothing tells it of a change in the stack on Windows.
-const READ_EVERY: Duration = Duration::from_millis(100);
+pub(super) const READ_EVERY: Duration = Duration::from_millis(100);
 
 /// Watched videos: the images in the call view, the windows of each.
 pub(crate) struct ShareViewer {
@@ -275,6 +276,10 @@ impl ShareViewer {
     fn read_system(&mut self) {
         for change in self.windows.changes() {
             self.act(change);
+        }
+        if let Some(report) = self.windows.pointer() {
+            let moved = Intent::Playback(PlaybackIntent::Pointer(report));
+            self.videos.intents.send(moved);
         }
     }
 

@@ -530,6 +530,26 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X92** (T237) — Dans le protocole, les raisons d'un échec deviennent des objets (`{"kind": …}`) : deux d'entre elles portent un temps restant.
 - **X93** (T237) — Une playlist sans nom connu montre son lien à la place du titre.
 - **X94** (T230) — Serveur perdu pendant que la webcam s'allume : rien n'est dit non plus, comme pour une webcam déjà allumée (F561).
-
 - **X95** (T244) — `!speed` ne demande jamais laquelle : seule une vidéo a une vitesse. `!queue` sans rien en cours répond « Rien n'est lancé ».
 - **X96** (T234) — `disvoice-cli` suit la règle de F514 : si les deux jouent, il faut `--media`.
+- **X97** (T232) — Couper son micro ou son casque éteint tout de suite son anneau chez les autres.
+- **X98** (T232) — Le bouton des épinglés n'apparaît qu'une fois la première page de l'historique reçue.
+- **X103** (T240) — Après une attente, toute réponse de YouTube la remet à 10 minutes, même « vidéo privée ». Un lien refusé (403) ou un délai dépassé ne dit rien : la demande suivante part seule à son tour.
+- **X104** (T240) — Une version de `yt-dlp` à l'essai pendant un refus est réessayée au bout d'une heure, pas dès la fin de l'attente : sinon elle pourrait bloquer tout le monde en boucle.
+- **X105** (T240, remplace X34) — L'état « YouTube refuse » s'efface à la fin de l'attente, et non à la première réussite.
+- **X106** (T240) — Une playlist coupée par un refus échoue en entier, au lieu d'être ajoutée à moitié.
+- **X107** (T238, précise F539) — Une vidéo vraiment lue par quelqu'un, puis passée sur un refus chez son demandeur, garde son message « lancée » : « Non lue » serait faux.
+- **X108** (T238) — Une vidéo passée dès son arrivée laisse son message ; retirée de la file avant son tour, elle n'en laisse pas.
+- **X99** (T231) — Pendant une vidéo dans l'appel, le bandeau prend la place du titre de l'appel et de ses boutons, le temps de s'afficher : la vidéo ne perd aucune place.
+- **X100** (T231) — Un message important devenu faux ne revient pas : « micro coupé » après « micro rétabli », « rôle admin retiré » après « nommé admin ».
+- **X101** (T231) — Un message important arrivé pendant un court attend sa fin. Le même, déjà en attente, n'est pas ajouté deux fois.
+- **X102** (T231) — Classés importants aussi : droit de partager ou de filmer perdu, caméra débranchée, import ou export d'identité raté.
+- **X109** (T241) — « Mon volume » disparaît du bandeau pour une vidéo, dont le volume est celui du lecteur YouTube ; il reste pour la musique.
+- **X110** (T241) — En plein écran, la barre reste tant que le lecteur attend quelque chose de la personne (clic à faire, « Rejoindre ») ou affiche un problème. Seule la souris au-dessus de cette fenêtre la ramène, pas un mouvement sur un autre écran.
+- **X111** (T241) — Un volume ou un muet annoncé par YouTube juste après l'ouverture, ou pendant une publicité, n'est pas pris pour un choix.
+- **X112** (T229) — Pendant un partage ou une vidéo, une personne dont je vois la webcam ailleurs (bulle, en grand, fenêtre à part) reste dans la rangée, avec sa photo.
+- **X113** (T229) — Une webcam mise en grand sans partage ni vidéo garde tout le monde au-dessus. Mon propre partage affiché suit la règle d'un partage regardé.
+- **X114** (T229) — Un menu ouvert, un clic sur le champ de recherche ou les onglets de la barre du haut ferme seulement le menu ; les boutons de la fenêtre et le déplacement marchent du premier coup.
+- **X115** (T236) — Dans la barre de la vidéo, la phrase d'état passe avant le nom du demandeur. En forme étroite (sous 840 points), elle prend aussi la place du titre, lisible au survol.
+- **X116** (T236) — « Casque conseillé » ne se lit qu'au survol de « Regarder » (D5).
+- **X117** (T236) — Pendant qu'on regarde une vidéo dans l'appel, l'avis de musique perdue prend la place du titre du canal, et les textes au survol de l'en-tête s'ouvrent vers le haut : la vidéo garde sa place et ne les cache pas.

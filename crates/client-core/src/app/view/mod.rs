@@ -83,6 +83,7 @@ mod transfers;
 mod types;
 mod unheard;
 mod video_admin;
+mod video_bar;
 mod voice;
 mod voice_types;
 mod watch;
@@ -104,7 +105,8 @@ pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, Thu
 pub use backdrop::BackdropView;
 /// What a voice channel plays (F527, F528).
 pub use banner::{
-    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, SharedSliderView, SpeedView,
+    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, SharedSliderView,
+    SpeedView, TimeView,
 };
 /// Webcam over the share of the same person (F482).
 pub use bubble::BubbleView;
@@ -155,6 +157,7 @@ pub use panel_types::{
     SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsButton, PinsView};
+pub(super) use playback::player_in_trouble;
 pub use playback::{MusicLostView, PlayerStatus};
 pub use playback_admin::MusicProgramView;
 /// Its windows outside the main one (F535).
@@ -207,6 +210,7 @@ pub use types::{
 pub use unheard::{UnheardSettingsView, UnheardView};
 /// Limits of the videos in the admin menu (F475).
 pub use video_admin::{LimitGroupView, VideoLimitsView};
+pub use video_bar::{BarLine, VideoBar};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 /// Watching the video of the channel (F530 to F538).
 pub use watch::{

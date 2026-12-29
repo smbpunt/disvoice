@@ -420,6 +420,15 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | **T230.1 à T230.3** (Windows 10, testeur, **en premier**) | Partager un écran, puis une fenêtre réduite et fermée ; changer de source. | |
 | T230.4, T230.5, T237.3 | Windows 11 : partage comme avant ; webcam allumée pendant un redémarrage et une expulsion ; anciens messages de lecture gardés. | |
 | T244.1 à T244.5, T234.1 | Musique et vidéo en même temps : chacune son contrôle, commandes qui demandent laquelle, retour dans le canal. | |
+| T232.1, T232.2, T232.3 | Anneau de parole seulement dans son vocal, juste en arrivant et en partant ; bouton des épinglés seulement s'il y en a. | |
+| **T245.1** (NAS) | Playlist de plus de 200 titres : 100 ajoutés, en moins de 10 s. | |
+| T245.2, T245.3 | Même file chez tous après un ajout, un retrait et une arrivée ; pseudo changé. | |
+| T240.1 à T240.4 (NAS) | Programme de musique : 8 demandes à la fois, NAS sans Internet pour les conteneurs, vrai refus de YouTube, ancien volume. | |
+| T238.1 à T238.3 | Messages du chat : vidéo refusée après coup, playlist, message supprimé pendant la vidéo. | |
+| T231.1 à T231.7 | Bandeaux : durée et couleur de chaque type, retour du message important, bandeau caché ou survolé, vidéo qui ne bouge pas. | |
+| T241.1 à T241.6 | Lecteur : barre du plein écran sans image noire (D18), deux écrans et 150 %, volume de YouTube retenu, casque coupé, publicité. | |
+| T229.1 à T229.5 | Boutons de la fenêtre sous Windows, curseurs, avatars centrés, rangée des webcams. | |
+| T236.1 à T236.6 | Écrans de la vidéo : petite fenêtre, avant et après « Regarder », pause chez soi, fenêtre à part, plein écran, textes au survol. | |
 
 ## 12. Mesures chiffrées
 

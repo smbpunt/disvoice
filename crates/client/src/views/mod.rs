@@ -80,9 +80,11 @@ mod tests;
 mod theme_notice;
 mod theme_preview;
 mod themes;
+mod title_zones;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;
 pub(crate) mod video;
+mod video_bar;
 mod video_places;
 mod video_tile;
 pub(crate) mod viewer;
@@ -104,7 +106,28 @@ use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::Theme;
 pub(crate) use player::PlayerPlace;
+pub(crate) use title_zones::TitleZones;
 pub(crate) use video_places::VideoPlaces;
+
+/// What the root records of its drawing, for what is drawn after it.
+#[derive(Clone, Default)]
+pub(crate) struct Places {
+    /// Places of the videos (F185, F461), read by the layer above.
+    pub(crate) videos: VideoPlaces,
+    /// Place of the YouTube player (F532), read by its layer.
+    pub(crate) player: PlayerPlace,
+    /// Zones of the title bar (F556), told to the window by the shell.
+    pub(crate) title: TitleZones,
+}
+
+impl Places {
+    /// Forgets them all: the root is drawn again.
+    pub(crate) fn clear(&self) {
+        self.videos.clear();
+        self.player.clear();
+        self.title.clear();
+    }
+}
 
 /// What the views need in addition to the screen to draw.
 pub(crate) struct Ctx<'a> {
@@ -126,6 +149,8 @@ pub(crate) struct Ctx<'a> {
     /// Place of the YouTube player in the call view, which records it (F532);
     /// [`player_layer::PlayerLayer`] lays it there.
     pub(crate) player_place: &'a PlayerPlace,
+    /// Zones of the title bar, recorded by [`window_controls`] (F556).
+    pub(crate) title_zones: &'a TitleZones,
     /// The open list of the dropdowns (F484), owned by the root.
     pub(crate) open_list: &'a select::OpenList,
     /// Picture cache of the window, owned by the root (F240 to F242).

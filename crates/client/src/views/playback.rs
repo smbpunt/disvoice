@@ -1,7 +1,8 @@
-//! The banners of what a voice channel plays (F528), that of the music and that
-//! of the video. What each person may do is already sorted out by
-//! `client-core`: what is absent here is not theirs. A banner has a strip of
-//! its own and never goes over a video.
+//! The banners of what a voice channel plays (F528): that of the music in the
+//! call view, and that of a queue at its top. The bar of the video is in
+//! [`super::video_bar`]. What each person may do is already sorted out by
+//! `client-core`: what is absent here is not theirs. A banner has a
+//! strip of its own and never goes over a video.
 
 use disvoice_client_core::app::{
     Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, QueueButtonView, SliderView,
@@ -16,16 +17,15 @@ use gpui::{
 use super::controls::{by_tab, chip};
 use super::playing::{kind_id, pictogram};
 use super::slider;
-use super::widgets::{caption, card_surface, clickable, keep_focus, link, one_line};
+use super::widgets::{caption, captioned, card_surface, clickable, keep_focus, link, one_line};
 use super::{Ctx, Pen};
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
+use crate::tooltip::{TipSide, Tooltip};
 use crate::{icons, playback_icons};
 
 /// The banner (F528), as wide as its place: the title, the time, then the
 /// buttons and the volume, which go to the next line when room is short.
-/// `place` tells apart that of the call view, that of the queue and that of
-/// the windows of the player.
+/// `place` tells apart that of the call view and that of the queue.
 pub(crate) fn banner<'a>(
     view: &PlaybackBannerView,
     place: &'static str,
@@ -115,7 +115,7 @@ fn progress(view: &PlaybackBannerView, place: &str, ctx: Pen) -> Div {
         .items_center()
         .gap(t.space.md)
         .children(bar)
-        .child(caption(view.time.clone(), t).flex_none())
+        .child(caption(view.time.to_string(), t).flex_none())
 }
 
 /// My volume: its icon, its bar, its value.
@@ -167,7 +167,7 @@ fn controls(view: &PlaybackControlsView, place: &str, ctx: Pen) -> Div {
 }
 
 /// Button reduced to its icon, its label in the tooltip.
-pub(super) fn button(
+fn button(
     id: String,
     icon: &'static str,
     (label, intent): &(String, Intent),
@@ -236,7 +236,8 @@ fn queue_button(view: &QueueButtonView, place: &str, ctx: Pen) -> Stateful<Div> 
     by_tab(button, t)
 }
 
-/// A banner, that of the music or that of the video, between the header of the call view and what is under it.
+/// The banner of the music, between the header of the call view and what is
+/// under it.
 pub(crate) fn strip(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -252,27 +253,36 @@ pub(crate) fn strip(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
 /// it is closed.
 pub(crate) fn music_lost(view: &MusicLostView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let label = CommonLabel::Close.text(ctx.lang);
-    let on_click = ctx.intents.on_click(view.close.clone());
-    let notice = card_surface(t)
-        .rounded(t.radius.lg)
-        .flex()
-        .items_center()
-        .gap(t.space.md)
-        .px(t.space.lg)
-        .py(t.space.sm)
-        .child(
-            caption(view.text.clone(), t)
-                .flex_1()
-                .min_w_0()
-                .whitespace_normal()
-                .text_color(t.color.text),
-        )
-        .child(link("music-lost-close", label, on_click, t).flex_none());
+    let text = caption(view.text.clone(), t).whitespace_normal();
+    let notice = lost_notice(text.id("music-lost"), view, ctx);
     div()
         .flex_none()
         .px(t.space.md)
         .pb(t.space.md)
         .on_mouse_down(MouseButton::Left, keep_focus)
         .child(notice)
+}
+
+/// The same on one line, its whole text under the pointer: in the place of the
+/// title of the call, over the player, which keeps its room (F532).
+pub(crate) fn music_lost_line(view: &MusicLostView, ctx: &Ctx) -> Div {
+    let text = captioned(one_line(view.text.clone()), ctx.theme)
+        .id("music-lost")
+        .tooltip(Tooltip::on(TipSide::Above, view.text.clone()));
+    lost_notice(text, view, ctx).on_mouse_down(MouseButton::Left, keep_focus)
+}
+
+fn lost_notice(text: Stateful<Div>, view: &MusicLostView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let label = CommonLabel::Close.text(ctx.lang);
+    let on_click = ctx.intents.on_click(view.close.clone());
+    card_surface(t)
+        .rounded(t.radius.lg)
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .child(text.flex_1().min_w_0().text_color(t.color.text))
+        .child(link("music-lost-close", label, on_click, t).flex_none())
 }

@@ -91,4 +91,13 @@ mod tests {
         assert!(!PAGE.contains("dv.open"));
         assert!(PAGE.contains("autoplay: 0, controls: 1"));
     }
+
+    /// F526: the volume is set at the opening and nowhere else, before the
+    /// player takes orders; each sample says it.
+    #[test]
+    fn the_page_sets_the_volume_once_and_says_it() {
+        assert_eq!(PAGE.matches("setVolume").count(), 1);
+        assert!(PAGE.find("setVolume").unwrap() < PAGE.find("ready = true").unwrap());
+        assert!(PAGE.contains(r#"v: read("getVolume"), m: read("isMuted", "boolean")"#));
+    }
 }

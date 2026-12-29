@@ -156,6 +156,7 @@ fn a_live_past_the_length_all_know_is_still_one() {
     bench.run(2.0);
     assert!(!bench.reports.contains(&PlaybackReport::Live));
     let past = PlayerSample {
+        sound: None,
         position: Duration::from_secs_f64(LENGTH + 3.0),
         ..bench.sim.sample()
     };

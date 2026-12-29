@@ -57,6 +57,23 @@ pub(crate) fn load(cx: &App) {
     }
 }
 
+/// Width of a text of the interface as GPUI lays it, kerning aside: the client
+/// has no rendering in tests, what must fit is measured with the real font.
+#[cfg(test)]
+pub(crate) fn width_of(text: &str, weight: gpui::FontWeight, size: gpui::Pixels) -> gpui::Pixels {
+    let file = match weight {
+        gpui::FontWeight::SEMIBOLD => FILES[2],
+        gpui::FontWeight::MEDIUM => FILES[1],
+        _ => FILES[0],
+    };
+    let face = ttf_parser::Face::parse(file, 0).expect("embedded font");
+    let units = text.chars().map(|sign| {
+        let glyph = face.glyph_index(sign).expect("sign of the font");
+        f32::from(face.glyph_hor_advance(glyph).unwrap_or_default())
+    });
+    size * (units.sum::<f32>() / f32::from(face.units_per_em()))
+}
+
 #[cfg(test)]
 mod tests {
     use disvoice_theme::{BuiltIn, SectionFont, TitleFont};

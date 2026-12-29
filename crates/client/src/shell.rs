@@ -2,7 +2,8 @@
 //! else, then the application ([`Root`]) and, on top, the images of
 //! the watched videos and of the launcher ([`ShareViewer`], F185, F461), painted
 //! at the places the call view leaves them ([`VideoPlaces`]), and the layer that holds the
-//! YouTube player ([`PlayerLayer`]), which draws nothing. These are sibling entities; the backdrop
+//! YouTube player ([`PlayerLayer`]), which draws nothing. The zones of the title
+//! bar are written again in each frame ([`TitleZones`], F556). These are sibling entities; the backdrop
 //! and `Root` are drawn cached (`AnyView::cached`): a share image
 //! only redraws its surface and its layer, never the backdrop, the
 //! call view, the chat or the channels.
@@ -23,7 +24,7 @@ use crate::views::player_layer::PlayerLayer;
 use crate::views::player_windows::{PlayerSystems, PlayerWindows};
 use crate::views::video::Videos;
 use crate::views::viewer::ShareViewer;
-use crate::views::{PlayerPlace, VideoPlaces};
+use crate::views::{Places, TitleZones};
 
 /// Content of the main window.
 pub(crate) struct Shell {
@@ -31,6 +32,8 @@ pub(crate) struct Shell {
     root: Entity<Root>,
     viewer: Entity<ShareViewer>,
     player: Entity<PlayerLayer>,
+    /// Zones of the title bar, recorded by the root (F556).
+    title_zones: TitleZones,
     /// The window in the foreground or not, for the engine (F324).
     _activation: Subscription,
 }
@@ -51,8 +54,9 @@ impl Shell {
             own: engine.own_videos(),
             intents: Intents::new(engine.sender()),
         };
-        let places = (VideoPlaces::default(), PlayerPlace::default());
-        let (shown, laid) = places.clone();
+        let places = Places::default();
+        let (shown, laid) = (places.videos.clone(), places.player.clone());
+        let title_zones = places.title.clone();
         let commands = engine.take_player_commands();
         let intents = Intents::new(engine.sender());
         let systems = PlayerSystems::default();
@@ -75,6 +79,7 @@ impl Shell {
             root,
             viewer,
             player,
+            title_zones,
             _activation: activation,
         }
     }
@@ -103,6 +108,9 @@ impl Render for Shell {
             .text_size(t.text.md)
             .child(backdrop)
             .child(div().absolute().inset_0().flex().child(app))
+            // After the root, whose drawing records them: GPUI forgets them
+            // when it takes back the cached one.
+            .child(self.title_zones.renew())
             .child(self.viewer.clone())
             .child(self.player.clone())
     }

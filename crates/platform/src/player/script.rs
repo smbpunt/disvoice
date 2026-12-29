@@ -1,7 +1,7 @@
 //! What the page is told: calls of its `dv` functions, made here only, from
 //! typed values. No text of a person or of the server ever enters them.
 
-use disvoice_client_core::player::{PlayerOrder, PlayerSetup};
+use disvoice_client_core::player::{PlayerMute, PlayerOrder, PlayerSetup, PlayerSound};
 
 /// Gives the page its video; asked by [`PageMessage::Loaded`].
 ///
@@ -10,7 +10,9 @@ pub(super) fn open(setup: &PlayerSetup) -> String {
     // A `VideoId` is 11 characters among `A-Z a-z 0-9 _ -`: nothing in it can
     // close the text it is put in.
     let video = setup.video.as_str();
-    format!("dv.open(\"{video}\",{})", setup.volume.percent())
+    let PlayerSound { volume, mute } = setup.sound;
+    let muted = mute == PlayerMute::On;
+    format!("dv.open(\"{video}\",{},{muted})", volume.percent())
 }
 
 /// Passes this order on.
@@ -22,7 +24,8 @@ pub(super) fn order(order: PlayerOrder) -> String {
         PlayerOrder::SetSpeed(speed) => {
             format!("dv.speed({})", f64::from(speed.percent()) / 100.0)
         }
-        PlayerOrder::SetVolume(volume) => format!("dv.volume({})", volume.percent()),
+        PlayerOrder::Mute => "dv.mute()".to_owned(),
+        PlayerOrder::Unmute => "dv.unmute()".to_owned(),
         PlayerOrder::Sample => "dv.sample()".to_owned(),
     }
 }
@@ -38,14 +41,18 @@ mod tests {
     use crate::player::PAGE;
 
     fn scripts() -> Vec<(String, &'static str)> {
-        let half = PlayerVolume::from_level(0.5);
-        let setup = PlayerSetup {
+        let setup = |mute| PlayerSetup {
             video: VideoId::new("-_9bZkp7q19").unwrap(),
-            volume: half,
+            sound: PlayerSound {
+                volume: PlayerVolume::from_level(0.5),
+                mute,
+            },
         };
+        let (heard, muted) = (setup(PlayerMute::Off), setup(PlayerMute::On));
         let place = Duration::from_millis(61_250);
         vec![
-            (open(&setup), "dv.open(\"-_9bZkp7q19\",50)"),
+            (open(&heard), "dv.open(\"-_9bZkp7q19\",50,false)"),
+            (open(&muted), "dv.open(\"-_9bZkp7q19\",50,true)"),
             (order(PlayerOrder::Play), "dv.play()"),
             (order(PlayerOrder::Pause), "dv.pause()"),
             (order(PlayerOrder::Seek(place)), "dv.seek(61.25)"),
@@ -53,7 +60,8 @@ mod tests {
                 order(PlayerOrder::SetSpeed(PlaybackSpeed::Faster)),
                 "dv.speed(1.25)",
             ),
-            (order(PlayerOrder::SetVolume(half)), "dv.volume(50)"),
+            (order(PlayerOrder::Mute), "dv.mute()"),
+            (order(PlayerOrder::Unmute), "dv.unmute()"),
             (order(PlayerOrder::Sample), "dv.sample()"),
         ]
     }
