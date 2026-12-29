@@ -4,8 +4,9 @@
 use std::time::Instant;
 
 use super::*;
+use crate::audio::MUSIC_FULL_LEVEL;
 use crate::audio::test_buffers::Buffer;
-use crate::audio::test_signals::{amplitude_at, stereo_packets};
+use crate::audio::test_signals::{amplitude_at, near, stereo_packets};
 
 const VOICES: u64 = 16;
 const SHARERS: [u64; 3] = [101, 102, 103];
@@ -118,7 +119,8 @@ fn sixteen_voices_and_three_shares_fit_in_a_step_of_the_audio_thread() {
     assert!((levels[0] - 0.16).abs() < 0.02, "{levels:?}");
     assert!((levels[1] - 0.15).abs() < 0.02, "{levels:?}");
     // At half, the volume before any is chosen.
-    assert!((levels[2] - 0.025).abs() < 0.005, "{levels:?}");
+    let music = 0.05 * MUSIC_FULL_LEVEL / 2.0;
+    assert!(near(levels[2], music, music, 0.1), "{levels:?}");
     played.steps.sort_unstable();
     let median = played.steps[FRAMES / 2];
     println!(

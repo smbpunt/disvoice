@@ -56,6 +56,10 @@ impl From<ListenVolume> for u16 {
     }
 }
 
+/// Level of the music at 100% (F526), of what it was made at: -26 dB, so that
+/// it stays behind the voices, and far below the limiter.
+pub(crate) const MUSIC_FULL_LEVEL: f32 = 0.05;
+
 /// Everything the level depends on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Heard {
@@ -68,13 +72,14 @@ pub(super) struct Heard {
     pub(super) headset: MuteState,
 }
 
-/// Level of the music, from 0 (silent) to 1 (as it was made). Headset
-/// muted: nothing is heard, and the playback goes on.
+/// Level of the music, from 0 (silent) to [`MUSIC_FULL_LEVEL`]. Headset muted:
+/// nothing is heard, and the playback goes on.
 pub(super) fn heard_level(heard: Heard) -> f32 {
     match heard.headset {
         MuteState::Deafened => 0.0,
         MuteState::Open | MuteState::MicMuted => {
-            (f32::from(heard.mine.percent()) / 100.0 * heard.priority).clamp(0.0, 1.0)
+            let share = f32::from(heard.mine.percent()) / 100.0 * heard.priority;
+            MUSIC_FULL_LEVEL * share.clamp(0.0, 1.0)
         }
     }
 }
@@ -82,14 +87,23 @@ pub(super) fn heard_level(heard: Heard) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::test_signals::near;
 
-    fn percent(mine: u16, priority: f32, headset: MuteState) -> u8 {
-        let level = heard_level(Heard {
+    fn level(mine: u16, priority: f32, headset: MuteState) -> f32 {
+        heard_level(Heard {
             mine: ListenVolume::from_percent(mine).unwrap(),
             priority,
             headset,
-        });
-        (level * 100.0).round() as u8
+        })
+    }
+
+    /// F526: 100% is the 5% of before, -26 dB, and the scale is straight.
+    #[test]
+    fn the_scale_goes_from_silence_to_the_background() {
+        for (mine, expected) in [(0, 0.0), (1, 0.0005), (50, 0.025), (100, 0.05)] {
+            let found = level(mine, 1.0, MuteState::Open);
+            assert!(near(found, expected, 0.05, 1e-5), "{mine}%: {found}");
+        }
     }
 
     /// F526: mine, priority speaker, headset.
@@ -97,16 +111,19 @@ mod tests {
     fn the_volumes_multiply_and_a_muted_headset_hears_nothing() {
         const OPEN: MuteState = MuteState::Open;
         for (expected, mine, priority, headset) in [
-            (100, 100, 1.0, OPEN),
-            (50, 50, 1.0, OPEN),
-            (10, 50, 0.2, OPEN),
-            (0, 50, 0.0, OPEN),
-            (0, 0, 1.0, OPEN),
-            (50, 50, 1.0, MuteState::MicMuted),
-            (0, 100, 1.0, MuteState::Deafened),
+            (1.0, 100, 1.0, OPEN),
+            (0.5, 50, 1.0, OPEN),
+            (0.1, 50, 0.2, OPEN),
+            (0.0, 50, 0.0, OPEN),
+            (0.0, 0, 1.0, OPEN),
+            (0.5, 50, 1.0, MuteState::MicMuted),
+            (0.0, 100, 1.0, MuteState::Deafened),
         ] {
-            let found = percent(mine, priority, headset);
-            assert_eq!(found, expected, "{mine} {priority} {headset:?}");
+            let found = level(mine, priority, headset) / MUSIC_FULL_LEVEL;
+            assert!(
+                near(found, expected, 1.0, 1e-5),
+                "{mine} {priority} {headset:?}: {found}"
+            );
         }
     }
 

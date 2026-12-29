@@ -30,6 +30,19 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 - **T228.2** — Windows : réduire, déplacer, agrandir, changer de bureau virtuel. Le partage continue, sans son.
 - **T228.3** — Windows : fermer une application qui reste près de l'horloge. Arrêt en 2 s au plus.
 
+## Nouveautés de la `0.14.0-beta.3`
+
+### Niveau de la musique
+
+- **T247.1** — À deux, voix normale, musique à 50 % : on comprend la personne ; sinon, noter le niveau qui convient. À 100 %, la musique peut couvrir la voix (X154). Refaire avec une voix faible et noter.
+- **T247.2** — Un morceau fort et un enregistré doucement, sous Windows et macOS, avec deux casques.
+- **T247.3** — À 100 %, plus de grésillement. Sinon, noter la ligne `speaker output opened at … Hz` du journal du client, écrite à l'entrée en vocal.
+
+### Journal des refus de YouTube
+
+- **T246.1** — Redémarrer le programme de musique pendant une attente : le journal dit `before the restart` et le temps restant, sans ligne `YouTube refuses`.
+- **T246.2** — Au premier vrai refus, noter la phrase écrite. Le conseil sur le réseau ne vient que si le refus continue.
+
 ## macOS, seul
 
 À refaire sous Windows, sauf ce qui est marqué macOS.

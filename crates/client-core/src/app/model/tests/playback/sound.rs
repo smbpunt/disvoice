@@ -66,7 +66,7 @@ fn nothing_of_disvoice_changes_the_volume_of_a_video() {
         ));
         rig.run(2);
     }
-    rig.harness.model.prefs.playback_volume = 10.try_into().unwrap();
+    rig.harness.model.prefs.music_volume = 10.try_into().unwrap();
     rig.settle();
     rig.run(2);
     assert_eq!(told(&mut rig), []);
@@ -128,7 +128,7 @@ fn the_volume_chosen_in_the_player_is_kept() {
     }
     assert!(saved(&mut rig, 3).is_empty());
     assert_eq!(saved(&mut rig, 8), [72]);
-    let music = rig.harness.model.prefs.playback_volume;
+    let music = rig.harness.model.prefs.music_volume;
     assert_eq!(music.percent(), 50, "that of the music is apart");
 
     go(&mut rig, ViewerMove::OpenWindow);

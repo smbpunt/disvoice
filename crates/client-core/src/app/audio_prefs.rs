@@ -119,7 +119,7 @@ pub(crate) struct AudioPrefs {
     /// My own volume of the music (F526), kept from one launch to the next.
     /// Unreadable, absent or above 100%: 50%.
     #[serde(deserialize_with = "lenient")]
-    pub(crate) playback_volume: ListenVolume,
+    pub(crate) music_volume: ListenVolume,
     /// The volume chosen in the player of YouTube (F526), which keeps nothing
     /// itself: given to the next one. Read back like that of the music.
     #[serde(deserialize_with = "lenient")]

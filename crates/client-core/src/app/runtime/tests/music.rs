@@ -13,11 +13,15 @@ use super::{Client, WAIT, channel};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::intent::{Field, Intent, Slider, TrackPoint};
 use crate::audio::ListenVolume;
-use crate::audio::test_signals::amplitude_at;
+use crate::audio::MUSIC_FULL_LEVEL;
+use crate::audio::test_signals::{amplitude_at, near};
 use program::Program;
 
 /// Amplitude of the pieces.
 const LOUD: f32 = 0.4;
+
+/// Their level once heard, at 100%.
+const HEARD: f32 = LOUD * MUSIC_FULL_LEVEL;
 
 /// Two pieces: their identifiers end with their tones, in hertz.
 const LOW: (&str, f32) = ("morceau0400", 400.0);
@@ -56,7 +60,7 @@ impl Listener {
     /// Arrives in "salon", the music at this volume.
     async fn arrive(server: &RunningServer, nickname: &str, percent: u16) -> Self {
         let mut prefs = AudioPrefs::default();
-        prefs.playback_volume = ListenVolume::from_percent(percent).expect("volume");
+        prefs.music_volume = ListenVolume::from_percent(percent).expect("volume");
         let mut client = Client::launch_with(prefs, None).await;
         client.add_server(server, nickname).await;
         join(&mut client, "salon").await;
@@ -123,7 +127,7 @@ async fn hear(listeners: &mut [&mut Listener], expected: &[[f32; 2]]) {
     let right = |listeners: &[&mut Listener]| {
         listeners.iter().zip(expected).all(|(listener, expected)| {
             let found = levels(&listener.heard);
-            let close = |(found, expected): (&f32, &f32)| (found - expected).abs() < 0.03;
+            let close = |(found, expected): (&f32, &f32)| near(*found, *expected, HEARD, 0.1);
             listener.heard.len() >= TAIL && found.iter().zip(expected).all(close)
         })
     };
@@ -163,7 +167,7 @@ async fn the_music_of_the_channel_is_heard() {
     alice.launches(LOW);
     hear(
         &mut [&mut alice, &mut bob],
-        &[[LOUD, 0.0], [LOUD / 2.0, 0.0]],
+        &[[HEARD, 0.0], [HEARD / 2.0, 0.0]],
     )
     .await;
     nobody_speaks(&alice.client);
@@ -177,11 +181,11 @@ async fn the_music_of_the_channel_is_heard() {
     bob.client
         .send(Intent::ReleaseSlider(Slider::PlaybackVolume));
     alice.client.send(Intent::ToggleDeafen);
-    hear(&mut [&mut alice, &mut bob], &[[0.0; 2], [LOUD / 4.0, 0.0]]).await;
+    hear(&mut [&mut alice, &mut bob], &[[0.0; 2], [HEARD / 4.0, 0.0]]).await;
     alice.client.send(Intent::ToggleDeafen);
     hear(
         &mut [&mut alice, &mut bob],
-        &[[LOUD, 0.0], [LOUD / 4.0, 0.0]],
+        &[[HEARD, 0.0], [HEARD / 4.0, 0.0]],
     )
     .await;
 
@@ -190,13 +194,13 @@ async fn the_music_of_the_channel_is_heard() {
     alice.launches(HIGH);
     hear(
         &mut [&mut alice, &mut bob],
-        &[[0.0, LOUD], [LOUD / 4.0, 0.0]],
+        &[[0.0, HEARD], [HEARD / 4.0, 0.0]],
     )
     .await;
     alice.goes_to("salon").await;
     hear(
         &mut [&mut alice, &mut bob],
-        &[[LOUD, 0.0], [LOUD / 4.0, 0.0]],
+        &[[HEARD, 0.0], [HEARD / 4.0, 0.0]],
     )
     .await;
 

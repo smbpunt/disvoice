@@ -356,6 +356,20 @@ Partie V1.14 de [HISTORY.md](../HISTORY.md).
   - **T226.4 faite** : `release.yml` lancé à la main (run 52504309436), quatre archives d'images (serveur et musique, amd64 et arm64), rien de publié.
   - **Sans preuve suffisante**, sans test exigé : F544 (jouer fenêtre cachée), F528 (une touche ne ramène pas la barre si le clavier est dans le lecteur), F551 (rien gardé), F560 (textes non sélectionnables), F558 (vrai Windows 10). Détail dans la recette.
 
+### Étape 140
+
+- [x] **T246** — Programme de musique : journal des refus (normale, [#29](https://github.com/smbpunt/disvoice/issues/29)).
+  - **Fait le 29/12/2026** : à chaque refus, le journal donne la phrase connue de YouTube, une fois par attente. Une attente commencée avant un redémarrage est annoncée comme telle, avec le temps restant. Si le refus continue, une ligne conseille le réseau de la machine et nomme la section du guide. Les durées de F564 ne changent pas. `ytdlp/mod.rs` est découpé (`request.rs`).
+  - **Exigence** : F565 (`crates/music/tests/refusal_logs.rs`, `tests/program.rs`, `ytdlp/gate/rule.rs`, `ytdlp/gate/tests.rs`, `ytdlp/reason/tests.rs`).
+  - **Revue** : `code-review medium`, deux remarques corrigées.
+  - **Limite** : après une réponse de YouTube puis un redémarrage, la fin de la dernière attente est oubliée. Aucun vrai refus observé.
+- [x] **T247** — Client : niveau de la musique (sensible).
+  - **Fait le 29/12/2026** : le 5 % d'avant est le 100 %, départ à 50 %. L'ancien réglage n'est pas repris. La fréquence de la sortie est écrite dans le journal du client. Les tests comparent au niveau attendu, pour qu'un silence les fasse échouer.
+  - **Exigence** : F526 (`audio/music/volume.rs`, `audio/playback/tests.rs`, `audio/music/tests.rs`, `audio/worker/tests/music.rs`, `audio/worker/tests/duck/music.rs`, `app/audio_prefs/tests.rs`, `app/runtime/tests/music.rs`).
+  - **Revue** : `code-review medium`, deux remarques mineures écartées, puis relecture du code par l'orchestrateur.
+  - **Limites** : rien écouté à l'oreille ; le test du limiteur utilise un son pur ; la ligne du journal n'a pas de test. Elle s'écrit aussi pour chaque son d'interface joué hors vocal.
+- **Vérification de l'étape** : 6 599 tests réussis, 0 échec, 5 ignorés, `clippy` verts. `software_delay_of_the_voice_chain_stays_under_80_ms`, joué seul, a échoué une fois (112 ms). Comparé 35 fois de chaque côté sur le Mac de Bastien en cours d'utilisation : 6 échecs sans T247, 7 avec, médianes habituelles de 66 à 68 ms. Le test était déjà instable ; les écarts sont des sauts de 20 ms, cause non prouvée.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

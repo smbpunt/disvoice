@@ -157,17 +157,19 @@ pub(super) fn others(percent: u32, except: &[u64]) -> Duck {
     }
 }
 
-/// Gain applied to `full`, wherever it is loud enough to tell.
+/// Gain applied to `full`, wherever it is loud enough to tell: above a quarter
+/// of its peak.
 pub(super) struct Gains(pub(super) Vec<(usize, f32)>);
 
 impl Gains {
     pub(super) fn of((lowered, full): &(Vec<f32>, Vec<f32>)) -> Self {
         assert_eq!(lowered.len(), full.len());
+        let peak = full.iter().fold(0.0_f32, |most, s| most.max(s.abs()));
         let gains: Vec<(usize, f32)> = lowered
             .iter()
             .zip(full)
             .enumerate()
-            .filter(|(_, (_, full))| full.abs() > 0.05)
+            .filter(|(_, (_, full))| full.abs() > peak / 4.0)
             .map(|(index, (lowered, full))| (index, lowered / full))
             .collect();
         assert!(gains.len() > 10_000, "nothing to compare: {}", gains.len());

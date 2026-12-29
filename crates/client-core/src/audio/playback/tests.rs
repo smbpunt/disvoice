@@ -6,7 +6,13 @@ use std::sync::Arc;
 use disvoice_protocol::Bitrate;
 
 use super::*;
+#[cfg(feature = "share")]
+use crate::audio::MUSIC_FULL_LEVEL;
+#[cfg(feature = "share")]
+use crate::audio::codec::ShareAudioDecoder;
 use crate::audio::codec::VoiceEncoder;
+#[cfg(feature = "share")]
+use crate::audio::test_signals::stereo_packets;
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine};
 
 const TICK: Duration = Duration::from_millis(20);
@@ -236,4 +242,54 @@ fn a_loud_voice_alone_is_limited_once() {
     }
     // The voice does exceed the knee: the second pass would have changed it.
     assert!(compressed > 1_000, "{compressed}");
+}
+
+/// F526: at 100%, a piece at full scale and one 40% over it come out as they
+/// were made, only lower: each sample is the decoded one times the level, so
+/// neither clipped nor touched by the limiter.
+#[cfg(feature = "share")]
+#[test]
+fn the_loudest_music_alone_never_reaches_the_limiter() {
+    for amplitude in [1.0, 1.4] {
+        let signal = sine(440.0, amplitude, 48_000);
+        let packets = stereo_packets(&signal, &signal);
+        let mut playback = PlaybackPipeline::new(BTreeMap::new(), MuteState::Open, cues());
+        playback.set_music_volume(ListenVolume::from_percent(100).unwrap());
+        let mut decoder = ShareAudioDecoder::new().unwrap();
+        let (mut made, mut played) = (Vec::new(), Vec::new());
+        for (index, packet) in packets.iter().enumerate() {
+            let now = TICK * index as u32;
+            let mut frame = [0.0; STEREO_FRAME_SAMPLES];
+            decoder.decode(packet, &mut frame).unwrap();
+            made.push(frame);
+            let music = MusicFrame {
+                rtp_time: (index * FRAME_SAMPLES) as u64,
+                payload: Arc::clone(packet),
+            };
+            playback.push_music(music, now).unwrap();
+            played.push(*playback.render(&[0.0; FRAME_SAMPLES], now));
+        }
+        let peak = made[5..]
+            .as_flattened()
+            .iter()
+            .fold(0.0_f32, |most, s| most.max(s.abs()));
+        assert!((peak / amplitude - 1.0).abs() < 0.1, "decoded at {peak}");
+        // The buffer first waits, silent; the first frame rises from nothing.
+        let lead = played
+            .iter()
+            .take_while(|frame| frame.iter().all(|s| *s == 0.0))
+            .count();
+        assert!(lead < 10, "{lead} silent frames");
+        let pairs = played[lead + 1..]
+            .as_flattened()
+            .iter()
+            .zip(made[1..].as_flattened());
+        for (index, (played, made)) in pairs.enumerate() {
+            let gap = (played - made * MUSIC_FULL_LEVEL).abs();
+            assert!(
+                gap < 1e-5 * MUSIC_FULL_LEVEL,
+                "{played} for {made} at {index}"
+            );
+        }
+    }
 }

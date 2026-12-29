@@ -125,7 +125,7 @@ fn the_volume_is_set_on_the_card() {
         .harness
         .intent(Intent::ReleaseSlider(Slider::PlaybackVolume));
     let volumes = saved.iter().filter_map(|command| match command {
-        Command::SaveAudio(prefs) => Some(prefs.playback_volume.percent()),
+        Command::SaveAudio(prefs) => Some(prefs.music_volume.percent()),
         _ => None,
     });
     assert_eq!(volumes.collect::<Vec<_>>(), [20]);

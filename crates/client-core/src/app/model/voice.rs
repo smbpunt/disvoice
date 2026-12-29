@@ -247,7 +247,7 @@ impl AppModel {
             priority_right: priority_right(states),
             duck: duck(states),
             shares: self.share.heard(),
-            music: self.prefs.playback_volume,
+            music: self.prefs.music_volume,
             unheard: self.unheard_settings(states),
             channel: voice,
         })

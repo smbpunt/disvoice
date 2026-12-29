@@ -85,6 +85,8 @@ impl OutputDevices for CpalDevices {
             ))),
         }?;
         stream.play().map_err(AudioError::device)?;
+        // Other than 48 kHz, the sound is converted: to know when it crackles.
+        tracing::info!("speaker output opened at {} Hz", stream_config.sample_rate);
         Ok(link(Box::new(stream)))
     }
 }

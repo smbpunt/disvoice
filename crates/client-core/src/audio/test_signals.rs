@@ -116,6 +116,14 @@ pub(crate) fn amplitude_at(samples: &[f32], frequency: f32) -> f32 {
     2.0 * f32::hypot(sin, cos) / samples.len().max(1) as f32
 }
 
+/// Is this level the one expected, within `margin` of it? Where silence is
+/// expected, within `margin` of `full`, the level of what must not be heard.
+/// Never a fixed gap: a sound as low as the music would pass for silence.
+pub(crate) fn near(found: f32, expected: f32, full: f32, margin: f32) -> bool {
+    let scale = if expected == 0.0 { full } else { expected };
+    (found - expected).abs() <= margin * scale
+}
+
 /// Number of rising zero crossings, to estimate a frequency.
 pub(crate) fn rising_zero_crossings(samples: &[f32]) -> usize {
     samples

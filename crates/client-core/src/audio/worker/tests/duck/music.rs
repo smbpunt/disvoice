@@ -2,11 +2,15 @@
 
 use super::*;
 use crate::audio::ListenVolume;
+use crate::audio::MUSIC_FULL_LEVEL;
 use crate::audio::test_signals::stereo_packets;
+
+/// Amplitude of the music.
+const LOUD: f32 = 0.4;
 
 /// The music: the same sine in both ears.
 fn music(frequency: f32) -> Source {
-    let signal = sine_at(frequency, 0.4, FRAMES * FRAME_SAMPLES, SAMPLE_RATE);
+    let signal = sine_at(frequency, LOUD, FRAMES * FRAME_SAMPLES, SAMPLE_RATE);
     Source {
         user: user(CAROL),
         lane: Lane::Music,
@@ -41,9 +45,11 @@ fn the_music_is_lowered_once_and_the_priority_speaker_is_not() {
     gains.assert_no_step(0.7 / 4_800.0);
 
     let (lowered, all) = both(&[music(300.0), Source::voice(ALICE, 500.0)], script);
+    let heard = LOUD * MUSIC_FULL_LEVEL * 0.6;
     for index in 0..all.len() {
         let expected = all[index] - (alone.1[index] - alone.0[index]);
-        assert!((lowered[index] - expected).abs() < 1e-4, "at {index}");
+        let gap = (lowered[index] - expected).abs();
+        assert!(gap < 1e-3 * heard, "{gap} at {index}");
     }
 }
 

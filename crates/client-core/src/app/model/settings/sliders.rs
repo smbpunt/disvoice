@@ -35,7 +35,7 @@ impl AppModel {
                 let watched = self.share.watched.get(VideoId::share(sharer))?;
                 Some(f32::from(watched.volume.percent()))
             }
-            Slider::PlaybackVolume => Some(f32::from(self.prefs.playback_volume.percent())),
+            Slider::PlaybackVolume => Some(f32::from(self.prefs.music_volume.percent())),
             Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::Shared(shared) => self.playback.held_value(shared),
             Slider::UserVolume(user) => {
@@ -163,7 +163,7 @@ impl AppModel {
             }
             Slider::PlaybackVolume => {
                 if let Ok(volume) = ListenVolume::from_percent(percent(value)) {
-                    self.prefs.playback_volume = volume;
+                    self.prefs.music_volume = volume;
                 }
             }
             // Never applied here: `hold_shared`.

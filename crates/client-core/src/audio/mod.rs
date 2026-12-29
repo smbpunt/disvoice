@@ -82,6 +82,8 @@ pub(crate) use mic_test::MicTestAction;
 pub use mic_test::MicTestPhase;
 #[cfg(feature = "share")]
 pub(crate) use music::ListenVolume;
+#[cfg(all(test, feature = "share"))]
+pub(crate) use music::MUSIC_FULL_LEVEL;
 pub use settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,

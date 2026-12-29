@@ -7,7 +7,7 @@ use disvoice_protocol::{PriorityAttenuation, UserId};
 
 use super::*;
 use crate::audio::SAMPLE_RATE;
-use crate::audio::test_signals::{amplitude_at, sine_at, stereo_packets};
+use crate::audio::test_signals::{amplitude_at, near, sine_at, stereo_packets};
 
 const FRAME: Duration = Duration::from_millis(20);
 
@@ -19,6 +19,9 @@ const TONES: [f32; 2] = [400.0, 1_000.0];
 
 /// Amplitude of the pieces.
 const LOUD: f32 = 0.4;
+
+/// Their level once heard, at 100%.
+const HEARD: f32 = LOUD * MUSIC_FULL_LEVEL;
 
 /// Lead of the buffer, in frames.
 const LEAD: usize = 5;
@@ -97,7 +100,10 @@ impl Scene {
 
 fn assert_level(played: &[f32], frequency: f32, expected: f32) {
     let found = amplitude_at(played, frequency);
-    assert!((found - expected).abs() < 0.01, "{found}, not {expected}");
+    assert!(
+        near(found, expected, HEARD, 0.03),
+        "{found}, not {expected}"
+    );
 }
 
 /// No sample further from the one before than what the tone itself does, at
@@ -121,7 +127,7 @@ fn a_priority_speaker_lowers_the_music_once() {
     for (mine, percent) in [(100, 70), (40, 70), (50, 50), (100, 0), (80, 100)] {
         let mut scene = Scene::new();
         scene.lane.set_volume(volume(mine));
-        let full = LOUD * f32::from(mine) / 100.0;
+        let full = HEARD * f32::from(mine) / 100.0;
         let low = full * (100 - percent) as f32 / 100.0;
         scene.play(0, 0..20);
         assert_level(&scene.play(0, 20..45), TONES[0], full);
@@ -142,12 +148,20 @@ fn the_fades_are_those_of_the_shares() {
     scene.lane.set_duck(&lowered(100));
     let down = scene.play(0, 30..40);
     // The fifth of five frames goes from 20% to nothing.
-    assert_level(&down[4 * FRAME_SAMPLES..5 * FRAME_SAMPLES], TONES[0], 0.04);
+    assert_level(
+        &down[4 * FRAME_SAMPLES..5 * FRAME_SAMPLES],
+        TONES[0],
+        0.1 * HEARD,
+    );
     assert!(silent(&down[5 * FRAME_SAMPLES..]));
     scene.lane.set_duck(&Duck::Off);
     let up = scene.play(0, 40..70);
-    assert_level(&up[12 * FRAME_SAMPLES..13 * FRAME_SAMPLES], TONES[0], 0.2);
-    assert_no_click(&[down, up].concat(), TONES[0], LOUD);
+    assert_level(
+        &up[12 * FRAME_SAMPLES..13 * FRAME_SAMPLES],
+        TONES[0],
+        0.5 * HEARD,
+    );
+    assert_no_click(&[down, up].concat(), TONES[0], HEARD);
 }
 
 /// F436: a piece that starts while someone has the priority is lowered from
@@ -158,7 +172,7 @@ fn the_music_that_starts_meanwhile_is_born_lowered() {
     scene.lane.set_duck(&lowered(90));
     let played = scene.play(0, 0..40);
     assert!(!silent(&played));
-    assert!(played.iter().all(|sample| sample.abs() < 0.12 * LOUD));
+    assert!(played.iter().all(|sample| sample.abs() < 0.12 * HEARD));
 
     // Nor does it rise from there when the priority ended just before.
     let mut scene = Scene::new();
@@ -166,7 +180,7 @@ fn the_music_that_starts_meanwhile_is_born_lowered() {
     scene.wait(10);
     scene.lane.set_duck(&Duck::Off);
     let played = scene.play(0, 0..12);
-    assert_level(&played[8 * FRAME_SAMPLES..], TONES[0], LOUD);
+    assert_level(&played[8 * FRAME_SAMPLES..], TONES[0], HEARD);
 }
 
 /// F544: a pause, the piece that comes back, a change of volume: no click,
@@ -184,8 +198,8 @@ fn the_music_stops_and_comes_back_without_a_click() {
         assert!(silent(&scene.play(0, frames + 21..frames + 25)));
         scene.lane.set_volume(volume(100));
         played.extend(scene.play(0, frames + 25..frames + 40));
-        assert_level(&played[played.len() - 4_800..], TONES[0], LOUD);
-        assert_no_click(&played, TONES[0], LOUD);
+        assert_level(&played[played.len() - 4_800..], TONES[0], HEARD);
+        assert_no_click(&played, TONES[0], HEARD);
     }
 }
 
@@ -202,12 +216,12 @@ fn a_muted_headset_decodes_nothing_and_the_music_goes_on() {
     assert!(scene.lane.is_stale());
     scene.headset = MuteState::Open;
     let back = scene.play(1, 100..130);
-    assert_no_click(&back, TONES[1], LOUD);
-    assert_level(&back[10 * FRAME_SAMPLES..], TONES[1], LOUD);
+    assert_no_click(&back, TONES[1], HEARD);
+    assert_level(&back[10 * FRAME_SAMPLES..], TONES[1], HEARD);
     assert_level(&back[2 * FRAME_SAMPLES..], TONES[0], 0.0);
     // The microphone alone changes nothing.
     scene.headset = MuteState::MicMuted;
-    assert_level(&scene.play(1, 130..155), TONES[1], LOUD);
+    assert_level(&scene.play(1, 130..155), TONES[1], HEARD);
 }
 
 /// The music ends while the headset is muted: its last frames are not kept for
@@ -232,7 +246,7 @@ fn a_lost_frame_leaves_no_hole() {
     played.extend(scene.play(0, 31..50));
     for (index, frame) in played.chunks(FRAME_SAMPLES).enumerate() {
         let level = amplitude_at(frame, TONES[0]);
-        assert!(level > 0.7 * LOUD, "{level} at {index}");
+        assert!(level > 0.7 * HEARD, "{level} at {index}");
     }
 }
 
@@ -247,12 +261,12 @@ fn the_music_of_the_channel_left_does_not_follow() {
     let end = scene.wait(1);
     assert!(!silent(&end));
     played.extend(end);
-    assert_no_click(&played, TONES[0], LOUD);
+    assert_no_click(&played, TONES[0], HEARD);
     assert!(silent(&scene.wait(5)));
 
     let other = scene.play(1, 0..40);
     assert_level(&other[10 * FRAME_SAMPLES..], TONES[0], 0.0);
-    assert_level(&other[10 * FRAME_SAMPLES..], TONES[1], LOUD);
+    assert_level(&other[10 * FRAME_SAMPLES..], TONES[1], HEARD);
 
     // Headset muted, nothing of it is left for later.
     scene.headset = MuteState::Deafened;
@@ -270,7 +284,7 @@ fn a_long_silence_frees_the_decoder() {
     assert!(scene.lane.is_open());
     scene.wait(1);
     assert!(!scene.lane.is_open());
-    assert_level(&scene.play(1, 0..40)[9_600..], TONES[1], LOUD);
+    assert_level(&scene.play(1, 0..40)[9_600..], TONES[1], HEARD);
 }
 
 /// A jump goes from one frame to the other without a step at either end.
@@ -295,6 +309,6 @@ fn an_unreadable_frame_is_concealed() {
     scene.pieces[0][20] = Arc::from([0xff, 0xff, 0xff].as_slice());
     let played = scene.play(0, 20..40);
     assert_eq!(scene.time, time + 20);
-    assert_level(&played[10 * FRAME_SAMPLES..], TONES[0], LOUD);
+    assert_level(&played[10 * FRAME_SAMPLES..], TONES[0], HEARD);
     assert!(played.chunks(FRAME_SAMPLES).all(|frame| !silent(frame)));
 }

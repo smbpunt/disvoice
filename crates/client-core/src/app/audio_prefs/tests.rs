@@ -302,21 +302,37 @@ fn the_playback_volumes_are_kept_after_a_relaunch() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(AUDIO_FILE);
     let mut prefs = AudioPrefs::default();
-    assert_eq!(prefs.playback_volume.percent(), 50);
+    assert_eq!(prefs.music_volume.percent(), 50);
     assert_eq!(prefs.player_volume.percent(), 50);
     prefs.advanced = Disclosure::Expanded;
-    prefs.playback_volume = ListenVolume::from_percent(35).unwrap();
+    prefs.music_volume = ListenVolume::from_percent(35).unwrap();
     prefs.player_volume = ListenVolume::from_percent(80).unwrap();
     prefs.save(dir.path()).unwrap();
     assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
     for value in ["101", "-1", r#""fort""#, "null"] {
-        let file = format!(
-            r#"{{"advanced":"expanded","playback_volume":{value},"player_volume":{value}}}"#
-        );
+        let file =
+            format!(r#"{{"advanced":"expanded","music_volume":{value},"player_volume":{value}}}"#);
         std::fs::write(&path, file).unwrap();
         let read = AudioPrefs::load(dir.path()).unwrap();
-        assert_eq!(read.playback_volume.percent(), 50, "{value}");
+        assert_eq!(read.music_volume.percent(), 50, "{value}");
         assert_eq!(read.player_volume.percent(), 50, "{value}");
         assert_eq!(read.advanced, Disclosure::Expanded, "{value}");
     }
+}
+
+/// F526: the volume of `0.14.0-beta.2`, under its old name, meant another
+/// level: 50%, without losing the rest, and it is not written back.
+#[test]
+fn a_music_volume_from_before_starts_again_at_half() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(AUDIO_FILE);
+    std::fs::write(&path, r#"{"playback_volume":5,"player_volume":80}"#).unwrap();
+    let read = AudioPrefs::load(dir.path()).unwrap();
+    assert_eq!(read.music_volume.percent(), 50);
+    assert_eq!(read.player_volume.percent(), 80);
+    read.save(dir.path()).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    let written: serde_json::Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(written["music_volume"], 50);
+    assert!(written.get("playback_volume").is_none());
 }

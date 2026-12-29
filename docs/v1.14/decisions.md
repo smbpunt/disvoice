@@ -682,3 +682,6 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X143** (T243) — Une ligne déposée prend la place de celle qu'elle vise ; au-delà d'un bout de la file, elle va à ce bout.
 - **X144** (T243) — « Suivant » n'est dans les boutons de la file que si rien au-dessus ne le propose déjà.
 - **X145** (T243) — Vidéo regardée à part ou en plein écran : le bouton du chat ramène sa fenêtre devant, et la fenêtre principale garde le chat. Si la vidéo est finie au moment du clic, on ne rejoint pas le vocal.
+- **X156** (T246) — Plusieurs phrases de refus dans une même sortie de `yt-dlp` : le journal donne celle de la dernière erreur, sinon celle du dernier avertissement.
+- **X157** (T246) — Attente finie avant un redémarrage, puis refus sans aucune réponse entre-temps : le conseil est donné. À 30 minutes pile après une attente, il ne l'est pas.
+- **X158** (T247) — La fréquence de la sortie est écrite à chaque ouverture du haut-parleur, donc aussi pour un son d'interface joué hors vocal.

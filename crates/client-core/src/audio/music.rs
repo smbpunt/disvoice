@@ -16,6 +16,8 @@ mod volume;
 use std::time::Duration;
 
 pub(crate) use volume::ListenVolume;
+#[cfg(all(test, feature = "share"))]
+pub(crate) use volume::MUSIC_FULL_LEVEL;
 
 use self::buffer::{MusicBuffer, Playout};
 use self::volume::{Heard, heard_level};

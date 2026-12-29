@@ -3,11 +3,16 @@
 
 use super::*;
 use crate::audio::ListenVolume;
-use crate::audio::test_signals::{amplitude_at, stereo_packets};
+use crate::audio::MUSIC_FULL_LEVEL;
+use crate::audio::test_signals::{amplitude_at, near, stereo_packets};
 
 /// Tones of the music, in the left ear and in the right.
 const LEFT_HZ: f32 = 400.0;
 const RIGHT_HZ: f32 = 1_000.0;
+
+/// Amplitude of the pieces, and their level once heard, at 100%.
+const LOUD: f32 = 0.4;
+const HEARD: f32 = LOUD * MUSIC_FULL_LEVEL;
 
 /// Samples skipped before a level is measured: the lead of the buffer, the
 /// queue of the speaker and the start of the decoder.
@@ -57,7 +62,7 @@ fn levels(rig: &mut Rig) -> [f32; 4] {
 fn assert_levels(found: [f32; 4], expected: [f32; 4]) {
     for (level, expected) in found.iter().zip(expected) {
         assert!(
-            (level - expected).abs() < 0.015,
+            near(*level, expected, HEARD, 0.03),
             "{found:?}, not {expected}"
         );
     }
@@ -68,16 +73,16 @@ fn assert_levels(found: [f32; 4], expected: [f32; 4]) {
 #[test]
 fn the_music_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
-    let packets = piece(LEFT_HZ, RIGHT_HZ, 0.4);
+    let packets = piece(LEFT_HZ, RIGHT_HZ, LOUD);
     // Half, before any volume is chosen.
     play(&mut rig, 0, &packets);
-    assert_levels(levels(&mut rig), [0.2, 0.0, 0.0, 0.2]);
+    assert_levels(levels(&mut rig), [HEARD / 2.0, 0.0, 0.0, HEARD / 2.0]);
 
     rig.commands.send(volume(100)).unwrap();
     let voices = BTreeMap::from([(user(1), UserVolume::from_percent(0).unwrap())]);
     rig.commands.send(Command::Volumes(voices)).unwrap();
     play(&mut rig, 50, &packets);
-    assert_levels(levels(&mut rig), [0.4, 0.0, 0.0, 0.4]);
+    assert_levels(levels(&mut rig), [HEARD, 0.0, 0.0, HEARD]);
 
     rig.commands
         .send(Command::Mute(MuteState::Deafened))
@@ -87,7 +92,7 @@ fn the_music_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
 
     rig.commands.send(Command::Mute(MuteState::Open)).unwrap();
     play(&mut rig, 150, &packets);
-    assert_levels(levels(&mut rig), [0.4, 0.0, 0.0, 0.4]);
+    assert_levels(levels(&mut rig), [HEARD, 0.0, 0.0, HEARD]);
     assert!(rig.sent().is_empty());
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
 }
@@ -96,12 +101,12 @@ fn the_music_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
 /// frames of the old one still wait; a channel without music is silent.
 #[test]
 fn a_change_of_channel_changes_the_music() {
-    let pieces = [LEFT_HZ, RIGHT_HZ].map(|tone| piece(tone, tone, 0.4));
+    let pieces = [LEFT_HZ, RIGHT_HZ].map(|tone| piece(tone, tone, LOUD));
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
     rig.commands.send(volume(100)).unwrap();
     let mut time = 0;
     // From one to the other, then back.
-    for (here, expected) in [(0, [0.4, 0.0]), (1, [0.0, 0.4]), (0, [0.4, 0.0])] {
+    for (here, expected) in [(0, [HEARD, 0.0]), (1, [0.0, HEARD]), (0, [HEARD, 0.0])] {
         play(&mut rig, time, &pieces[here]);
         assert_levels(
             levels(&mut rig),
@@ -169,7 +174,11 @@ fn the_music_changes_nothing_to_the_voices() {
     let (music, _) = played(false, true);
     assert!(sent_without.iter().flatten().count() > 20);
     assert_eq!(sent_with_it, sent_without);
-    assert!(rms(&voice[SETTLED..]) > 0.15 && rms(&music[SETTLED..]) > 0.08);
+    assert!(rms(&voice[SETTLED..]) > 0.15);
+    // At half, the volume before any is chosen.
+    let level = 0.3 * MUSIC_FULL_LEVEL / 2.0;
+    let heard = amplitude_at(&music[SETTLED..], LEFT_HZ);
+    assert!(near(heard, level, level, 0.03), "{heard}, not {level}");
     for index in 0..both.len() {
         let gap = (both[index] - music[index] - voice[index]).abs();
         assert!(gap < 1e-5, "{gap} at {index}");
@@ -207,5 +216,9 @@ fn three_shares_the_music_and_a_voice_do_not_saturate() {
     let loudest = left.iter().fold(0.0_f32, |most, s| most.max(s.abs()));
     assert!((0.95..=1.0).contains(&loudest), "{loudest}");
     let levels = TONES.map(|tone| amplitude_at(&left[SETTLED..], tone));
-    assert!(levels.iter().all(|level| *level > 0.2), "{levels:?}");
+    // The limiter lowers them all alike, the music from its own level.
+    let alone = [0.9 * MUSIC_FULL_LEVEL, 0.9, 0.9, 0.9, 0.9];
+    for (level, alone) in levels.iter().zip(alone) {
+        assert!(*level > 0.4 * alone, "{levels:?}");
+    }
 }
