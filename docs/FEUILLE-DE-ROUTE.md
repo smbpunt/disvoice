@@ -2,42 +2,16 @@
 
 Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées).
 
-## Prochaine étape — Musique YouTube, corrections et interface
+## Prochaine étape — Publier la `0.14.0-beta.2`
 
-Version `0.14.0-beta.2`, qui termine la 1.14.
+Musique YouTube, corrections et interface : tout est codé, et rangé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées). Il reste :
 
-### Musique YouTube
+- les essais à la main, les plus importants d'abord ([essais](v1.14/essais.md)) ;
+- le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
+- la charge à mesurer sur le NAS (T222.2) ;
+- la publication ; la page pour [installer la musique](MUSIQUE.md) est prête.
 
-Cadrée, revalidée par Bastien le 28/12/2026 ([v1.14/spec.md](v1.14/spec.md)) et en partie codée. Tâches restantes dans [PLAN.md](PLAN.md) : T222 (avec T218), T224, T227 et T229 à T245.
-
-| Fonctionnalité       | En bref                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| Musique dans un canal | `!play` joue un morceau YouTube pour tout le canal ; tous les canaux peuvent en même temps |
-| Recherche par titre  | Les 5 premiers résultats, à choisir, pour la musique et pour les vidéos                    |
-| Playlists            | Une playlist YouTube ajoute ses morceaux à la file, 100 par personne, avec un seul message dans le chat |
-| Musique et vidéo     | Séparées : chacune sa file, les deux en même temps si l'on veut                            |
-| File d'attente       | Boutons pour vider et tout arrêter ; un admin change l'ordre                                |
-| YouTube qui bloque   | 10 minutes sans aucune demande, puis 30 ; la file est gardée                               |
-
-### Corrections et améliorations d'interface
-
-Cadrées avec Bastien le 28/12/2026 ([choix](v1.14/spec.md), § 10 ; [détail des défauts](v1.14/essais.md#retours-à-corriger-dans-la-0140-beta2)) :
-
-| Sujet | En bref | Suivi |
-| --- | --- | --- |
-| Boutons de la fenêtre (Windows) | Réduire, agrandir et fermer répondent au premier clic | — |
-| Volume des voix (barre d'appel) | Le curseur est bloqué | — |
-| Avatars de l'appel | Centrés en hauteur | — |
-| Partage d'écran (Windows 10) | Impossible de partager | [#18](https://github.com/smbpunt/disvoice/issues/18) |
-| Réduction de bruit | Montrer « Standard » et la cause quand « Avancée » s'arrête | [#19](https://github.com/smbpunt/disvoice/issues/19) |
-| Anneau de parole | Visible seulement si l'on est dans le même vocal | [#20](https://github.com/smbpunt/disvoice/issues/20) |
-| Écrans vidéo et musique | Barre sous la vidéo, cachée en plein écran ; un seul volume ; musique en bot : [maquettes](v1.14/maquettes.html), [choix](v1.14/decisions.md#v114--écrans-de-la-vidéo-et-de-la-musique-28122026) | [#21](https://github.com/smbpunt/disvoice/issues/21) |
-| Bouton « Aller voir la vidéo » | Dans le message du chat, dès que la vidéo est lancée | — |
-| Bandeaux d'information | Couleur et durée selon le message | — |
-| Rangée d'avatars | Retirée pendant un partage, sauf les webcams | [#23](https://github.com/smbpunt/disvoice/issues/23) |
-| Texte du chat | Le sélectionner et le copier comme sur le web | [#24](https://github.com/smbpunt/disvoice/issues/24) |
-| Bouton des épinglés | Masqué sans message épinglé | — |
-| Erreur de webcam | Plus de fausse erreur à la déconnexion | — |
+Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/recette.md#limites-connues-de-la-0140-beta2)).
 
 ## 1.15 — Rôles et salons
 

@@ -134,3 +134,17 @@ V1.14, première livraison (vidéos), à tester à la main (essais de [v1.14/ess
 - Les commandes, le bandeau, la file et les notes à l'écran (T211.1 à T211.3, T212.1 à T212.8, T214.1 à T214.7).
 - Un partage dont la fenêtre se ferme, avec de vraies applications (T228.1 à T228.9).
 - Le partage d'un écran avec le son pendant qu'on regarde (T202.4, T213.7).
+
+V1.14, seconde livraison (musique, corrections, interface), à tester à la main (recette T227 dans [v1.14/recette.md](v1.14/recette.md#recette-de-la-musique-0140-beta2)) :
+
+- Installer le programme de musique en suivant la page, à côté du serveur puis sur une autre machine (T226.1 à T226.4, T240.2, T240.4).
+- La musique à l'oreille : son juste, voix par-dessus, haut-parleurs avec l'annulation d'écho (T224.1 à T224.7, T222.1, T221.1).
+- Une musique et une vidéo en même temps (T244.1 à T244.5, T242.1 à T242.6).
+- Le partage sous Windows 10, chez le testeur (T230.1 à T230.3).
+- Les boutons de la fenêtre et les curseurs sous Windows (T229.1 à T229.5).
+- La barre de la vidéo, la file et ses boutons, les messages du chat (T236.1 à T236.6, T241.1 à T241.6, T243.1 à T243.9, T238.1 à T238.3).
+- Les bandeaux, l'anneau de parole, les épinglés, la sélection du texte (T231.1 à T231.7, T232.1 à T232.3, T233.1 à T233.9).
+- La réduction de bruit « Avancée » sous charge (T239.1 à T239.4).
+- Le programme coupé ou refusé par YouTube (T235.1 à T235.4, T240.3).
+- La charge et une longue playlist sur le NAS (T222.2, T240.1, T245.1).
+- Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.

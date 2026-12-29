@@ -49,7 +49,7 @@ Le programme de musique contacte aussi GitHub chaque jour, pour tenir `yt-dlp` �
 
 ## Ce qui est gardé
 
-- **Dans le chat** : une note avec le titre, le lien et la personne qui l'a demandée, quand la musique ou la vidéo est jouée ou refusée. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
+- **Dans le chat** : une note avec le titre, le lien et la personne qui l'a demandée, quand vient le tour de la musique ou de la vidéo, jouée ou refusée. Une playlist n'en laisse qu'une, dès son ajout, avec son lien et le nombre d'éléments ajoutés. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
 - **La file en cours** : en mémoire sur le serveur, perdue à son redémarrage.
 - **Le son d'une musique** : dans un fichier temporaire du programme de musique, effacé 10 minutes après que le dernier canal a fini de l'écouter, ou plus tôt si la place manque. Si le programme s'arrête avant, le fichier est effacé à son prochain démarrage.
 - **Rien d'autre.** Une vidéo ne passe pas par le serveur et n'est pas enregistrée. Une recherche n'est ni publiée ni gardée : seule la personne qui cherche voit ses résultats.

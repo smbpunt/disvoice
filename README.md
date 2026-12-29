@@ -38,7 +38,10 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
 - Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.
-- Vidéos YouTube regardées ensemble dans un canal vocal (à partir de la 0.14) : une file par canal, pause et position communes, lecteur officiel de YouTube chez chacun, droit de lancer par canal et interrupteur pour tout le serveur. On lance une vidéo par son lien, avec `!watch` ou « Regarder ensemble » sous un aperçu ; elle se regarde dans l'appel, dans une fenêtre à part ou en plein écran. La musique, la recherche par titre et les playlists viendront avec la 0.14.0-beta.2. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
+- Vidéos YouTube regardées ensemble dans un canal vocal : pause et position communes, lecteur officiel de YouTube chez chacun, dans l'appel, dans une fenêtre à part ou en plein écran. On lance une vidéo par son lien, avec `!watch` ou « Regarder ensemble » sous un aperçu. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
+- Musique YouTube dans un canal vocal, avec `!play` : tout le canal l'entend, sans rien ouvrir, chacun à son volume. Elle demande un [programme à part, facultatif](#installer-la-musique), qui apporte aussi la recherche par titre et les playlists.
+- Une musique et une vidéo peuvent jouer en même temps, chacune avec sa file ; droit de lancer par canal, et interrupteur pour tout le serveur.
+- Texte des messages à sélectionner et à copier, comme sur une page web.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
@@ -46,6 +49,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 | --- | --- |
 | `disvoice-server` | Serveur : image Docker de 26 Mo, SQLite, aucune dépendance externe |
 | `disvoice` | Client natif (GPUI) pour macOS et Windows, plusieurs serveurs à la fois |
+| `disvoice-music` | Programme de musique, facultatif, avec sa propre image Docker |
 | `disvoice-cli` | Client en ligne de commande : chat, administration, test de charge |
 | `disvoice-mcp` | Serveur MCP d'administration |
 | `disvoice-bot` | Bot LLM administrateur |
@@ -57,7 +61,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.14.0-beta.1
+    image: smbpunt/disvoice-server:0.14.0-beta.2
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -78,7 +82,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.14.0-beta.1. Cette version change le protocole (version 14) : un client 0.14.0-beta.1 ne se connecte pas à un serveur 0.13 ou plus ancien, et l'inverse non plus ; mettez à jour le serveur et tous les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.14.0-beta.2. Cette version change le protocole (version 15) : un client 0.14.0-beta.2 ne se connecte pas à un serveur 0.14.0-beta.1 ou plus ancien, et l'inverse non plus ; mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -91,6 +95,20 @@ Ouvrez les deux ports dans le pare-feu. Pour construire l'image depuis les sourc
 echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
 docker compose up -d --build
 ```
+
+### Installer la musique
+
+> [!WARNING]
+> La musique récupère le son de YouTube avec `yt-dlp`, ce qui est contraire aux conditions d'utilisation de YouTube. YouTube peut bloquer l'adresse IP de la machine. L'installer est votre décision.
+
+Facultatif : sans elle, les vidéos se lancent avec leur lien. Il faut :
+
+- une machine Linux avec Docker, de préférence chez vous, qui peut être celle du serveur ;
+- 2,5 Go de disque et 768 Mo de mémoire ;
+- l'image `smbpunt/disvoice-music`, dans la même version que le serveur ;
+- la clé que le programme affiche au premier démarrage, à recopier dans `[playback] companion_key`.
+
+Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/MUSIQUE.md).
 
 ### Variables d'environnement
 
@@ -118,8 +136,8 @@ docker compose up -d --build
 - La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
-- Par canal vocal, `playback = "everyone" | "admins" | "nobody"` règle qui peut y lancer une vidéo (`"everyone"` par défaut ; `"nobody"` vaut aussi pour les admins).
-- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative, à laisser de côté avant la 0.14.0-beta.2 ([installer la musique](docs/MUSIQUE.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
+- Par canal vocal, `playback = "everyone" | "admins" | "nobody"` règle qui peut y lancer une musique ou une vidéo (`"everyone"` par défaut ; `"nobody"` vaut aussi pour les admins).
+- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe la musique et les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative ([installer la musique](docs/MUSIQUE.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
 - `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
@@ -196,7 +214,8 @@ cargo run --release -p disvoice-client
 | Client, vocal, chat, regarder un partage | macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié | Windows 10 et 11 (x86_64) |
 | Partager son écran | macOS 14 ou plus | Windows 10 (1903) ou plus ; pas sur une édition N sans le pack multimédia |
 | Allumer sa webcam | oui (jamais essayé avec une vraie caméra) | oui, sauf édition N sans le pack multimédia (gestes de base essayés) |
-| Regarder une vidéo YouTube | oui (jamais essayé dans l'application) | avec WebView2 115 ou plus, présent sur la plupart des postes (jamais essayé dans l'application) |
+| Regarder une vidéo YouTube | oui (aucun essai noté dans l'application) | avec WebView2 115 ou plus, présent sur la plupart des postes (aucun essai noté dans l'application) |
+| Écouter la musique | oui (jamais écoutée) | oui (jamais écoutée) |
 | Son d'une application partagée | macOS 14 ou plus | Windows 11 seulement : sous Windows 10, le partage part sans son, et c'est affiché |
 | Touche de push-to-talk et raccourcis globaux | oui, avec l'autorisation ci-dessous (raccourcis micro et son : non essayés dans l'application) | oui (non essayé sur un vrai poste) |
 
@@ -318,7 +337,11 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- Vidéos YouTube : pas de musique, de recherche ni de playlist avant la 0.14.0-beta.2. Le lecteur n'a jamais été vu dans l'application, sous macOS comme sous Windows : seuls des prototypes ont joué des vidéos, et aucune publicité n'est encore passée. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur. Sans casque, votre micro peut renvoyer le son de la vidéo aux autres ; ce son sort par la sortie audio du système, pas par celle choisie dans Disvoice. Pendant que vous regardez, le partage d'un écran part sans son. Dans une petite fenêtre, le lecteur peut manquer de place.
+- **Après environ 90 arrivées dans un même canal vocal, ceux qui y sont restés n'entendent plus les nouveaux venus.** Défaut ancien, pas encore corrigé.
+- Version 0.14.0-beta.2 : rien de ce qu'elle ajoute n'a encore été écouté, vu à l'écran ni essayé sous Windows. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
+- Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30.
+- Avec l'annulation d'écho et de la musique sur haut-parleurs, votre voix peut partir un peu plus tard au début d'une phrase.
+- Vidéos YouTube : aucune publicité n'est encore passée dans les essais. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur. Sans casque, votre micro peut renvoyer le son de la vidéo aux autres ; ce son sort par la sortie audio du système, pas par celle choisie dans Disvoice. Pendant que vous regardez, le partage d'un écran part sans son. Dans la plus petite fenêtre, le lecteur tient tout juste : un bandeau de reconnexion peut l'arrêter.
 - Hors périmètre : client web, client Linux, flou ou image de fond pour la webcam, webcam en message privé, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence

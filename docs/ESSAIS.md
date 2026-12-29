@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.14.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.14.0-beta.2` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026 et rangée le 29/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/essais.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait), [V1.13](v1.13/essais.md) (rangée le 25/12/2026 par T201 : cinquante-deux essais, aucun fait), [V1.14](v1.14/essais.md) (rangée le 26/12/2026 par T217 : vidéos d'abord, musique à part ; T202.1 fait).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/essais.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait), [V1.13](v1.13/essais.md) (rangée le 25/12/2026 par T201 : cinquante-deux essais, aucun fait), [V1.14](v1.14/essais.md) (rangée le 29/12/2026 par T227 : 185 essais à faire, plus T202.1, fait).
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Une webcam USB en plus de celle du Mac. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.14.0-beta.1` ; protocole 14 : un client ou un serveur `0.13` ou plus ancien ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.14.0-beta.2` ; protocole 15 : un client ou un serveur `0.14.0-beta.1` ou plus ancien ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -383,59 +383,56 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | T201.1 | Mauvaise passe du réseau pendant un partage regardé : l'image revient en une quinzaine de secondes. | |
 | T201.2 | Client `0.12.0-beta.1` et serveur `0.13.0-beta.2`, puis l'inverse : refus clair. | |
 
-## 11 nonies. Vidéos YouTube V1.14
+## 11 nonies. Musique et vidéos YouTube, corrections et interface V1.14
 
-**Rien du lecteur n'a encore été vu dans le vrai client** : seuls les prototypes ont joué une vidéo. Chaque essai, son texte entier et la préparation : [V1.14](v1.14/essais.md). T202.1 est fait et bon. La musique n'est pas dans cette version : ses essais viendront avec la `0.14.0-beta.2`. S'il faut choisir : les cinq premières lignes.
+**Rien n'a encore été vu ni entendu dans le vrai client** : seuls les prototypes ont joué une vidéo. Chaque essai, son texte entier et la préparation : [V1.14](v1.14/essais.md), dans le même ordre. T202.1 est fait et bon. S'il faut choisir : les premières lignes, en gras.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
-| **T213.1**, T216.1 (**en premier**) | Premier « Regarder » : fenêtre d'accord et ses trois liens ; « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo ; la page de confidentialité dit vrai. | |
-| **T228.1** (Windows) | Partager VLC, puis le Bloc-notes, et fermer la fenêtre : arrêt en 2 s au plus pour tous, message et son. | |
-| **T228.2** (Windows) | Réduire, déplacer, agrandir, changer de bureau virtuel : le partage continue. | |
-| **T228.3** (Windows) | Fermer une application qui reste près de l'horloge : arrêt en 2 s au plus. | |
-| **T215.5** | Fenêtre principale devant la fenêtre à part : pause ; dégagée : reprise ; une autre application devant : elle continue. | |
+| **T226.4** (**avant le tag**) | Lancer `release.yml` à la main : quatre archives d'images, rien de publié. | |
+| **T213.1**, T216.1 | Premier « Regarder » : fenêtre d'accord et ses trois liens ; « Annuler » n'ouvre rien ; la page de confidentialité dit vrai. | |
+| **T226.1** | Installer la musique en suivant la documentation à la lettre : « Connecté » dans l'administration. | |
+| **T224.1**, **T224.3**, **T222.1** | Écouter un vrai morceau ; parler pendant la musique, au casque puis sur haut-parleurs ; la même chose à deux. | |
+| **T244.1** | À deux, une musique et une vidéo en même temps : on entend les deux, chacune a son contrôle. | |
+| **T230.1** (Windows 10, testeur) | Partager un écran : image reçue, sans le son. | |
+| **T229.1** (Windows) | Réduire, agrandir, fermer, déplacer la fenêtre : un seul clic, quoi que l'écran affiche. | |
+| **T215.5** | Fenêtre principale devant la vidéo à part : pause ; dégagée : reprise ; une autre application devant : elle continue. | |
+| **T228.1**, **T228.2**, **T228.3** (Windows) | Fenêtre partagée fermée : arrêt en 2 s au plus, message et son. Réduite, déplacée ou agrandie : le partage continue. Application qui reste près de l'horloge : arrêt. | |
 | **macOS, seul** | | |
-| T212.1, T211.1, T212.2, T214.1, T211.2, T214.2, T214.3, T214.4, T214.7, T217.1 | Lancer : liste de `!`, `!watch <lien>`, note dans le chat, vidéo refusée, « Regarder ensemble », bouton grisé, son « Vidéo lancée », `!play` sans programme de musique. | |
-| T213.2, T213.3, T213.4, T213.6, T213.8, T208.6 | Lecteur : accord retiré, chaque menu ouvert, chat et réglages, petite fenêtre, « On ne vous entend pas », réseau coupé. | |
-| T202.3, T208.1, T210.3, T202.5, T208.2, T210.2, T210.4, T208.3, T210.5, T208.4, T210.9, T208.5 | Souris et clavier dans la vidéo, puis dans le chat ; touche pour parler et Échap ; lien vers YouTube ; fichier déposé ; taille et écran changés. | |
-| T202.6, T208.7, T210.10 | Première publicité : elle s'affiche, aucun onglet ne s'ouvre seul ; garder le journal. | |
-| T215.1 à T215.4, T215.6 à T215.11 | Fenêtre à part et plein écran : ouvrir, ramener, Échap, deux écrans, réduire, fermer, taille minimale, place gardée. | |
-| T212.3, T212.5, T212.6, T212.7, T214.6, T205.1 | Bandeau, file, clavier seul ; droit d'un canal, interrupteur du serveur, fichier de configuration. | |
+| T212.1, T211.1, T212.2, T214.1, T211.2, T214.2, T238.1, T238.3, T214.3, T214.4, T214.7, T217.1 | Lancer une vidéo : liste de `!`, `!watch <lien>`, message dans le chat, vidéo refusée, message supprimé, « Regarder ensemble », bouton grisé, son « Vidéo lancée », `!play` sans programme de musique. | |
+| T213.3, T213.4, T213.2, T236.1, T236.2, T236.3, T213.6 | Lecteur : chaque menu ouvert, chat et réglages, accord retiré, fenêtre à 860 × 600, barre avant et après « Regarder », pause chez soi. | |
+| T241.3, T241.4, T241.5 | Volume du lecteur YouTube gardé, son coupé, casque coupé. | |
+| T202.3, T208.1, T210.3, T202.5, T208.2, T210.2, T210.4, T208.3, T210.5, T208.4, T210.9, T208.5, T208.6 | Souris et clavier dans la vidéo, puis dans le chat ; touche pour parler et Échap ; lien vers YouTube ; fichier déposé ; taille et écran changés ; réseau coupé. | |
+| T202.6, T208.7, T210.10, T241.6 | Première publicité : elle s'affiche, aucun onglet ne s'ouvre seul ; garder le journal. Casque coupé pendant une publicité. | |
+| T213.8, T236.6 | « On ne vous entend pas » pendant une vidéo ; textes au survol de l'en-tête. | |
+| T241.1, T241.2, T215.1 à T215.4, T215.6 à T215.11, T236.4, T236.5 | Fenêtre à part et plein écran : barre qui part et revient sans image noire (D18), ouvrir, ramener, Échap, deux écrans, réduire, fermer, taille minimale, place gardée. | |
+| T212.3, T212.5, T243.1 à T243.8, T212.6, T212.7, T214.6, T205.1 | Barre et files : glisser une ligne, longue file, « Vider la file », retour à la vidéo depuis le chat, clavier seul ; droit d'un canal, interrupteur du serveur, fichier de configuration. | |
+| T229.2 à T229.5, T231.1 à T231.7, T230.5 | Curseurs, avatars centrés, rangée des webcams ; durée et couleur de chaque bandeau, retour du message important ; webcam allumée pendant un redémarrage. | |
 | T228.6, T228.7 | macOS 15.2 ou plus : fenêtre partagée fermée, réduite, « Arrêter le partage » du système. | |
-| **Windows, seul** | Refaire les lignes du Mac, sauf T215.8, T228.6 et T228.7. | |
+| T233.1 à T233.7, T233.9 | Sélection du texte : geste, défilement, liens, mots, copie, changement de canal. | |
+| **Musique (avec le programme de musique)** | | |
+| T225.1 à T225.3, T227.1 | Recherche par titre au clavier et à la souris ; messages d'un morceau, d'une playlist et d'un refus. | |
+| T224.2, T224.5 à T224.7, T221.1, T219.2, T220.1 | Écouter : pause et saut, casque, changement de canal, morceau long, plus d'une heure ; rien de privé dans le journal. | |
+| T242.1 à T242.5, T244.3 à T244.5 | Le bot et sa carte : affichage, passage à droite, boutons, sans le contrôle ; à côté d'une vidéo, commandes qui demandent laquelle. | |
+| T225.4, T235.1 à T235.4, T225.5, T242.6, T240.3 | État vu par l'admin ; programme coupé 5 s, 30 s, 2 minutes, 11 minutes ; refus de YouTube et décompte. | |
+| T226.2, T226.3, T240.1, T240.2, T245.1, T222.2, T221.2, T227.3 | Autre machine, x86_64, NAS : 8 demandes à la fois, sans Internet pour les conteneurs, playlist de plus de 200 titres, charge de 50 clients, place des sons. | |
+| T223.1, T223.2, T240.4, T220.2, T205.2, T219.1, T219.3, T237.3, T227.2 | Mises à jour de `yt-dlp`, ancien volume, clé retirée ou fausse, moteur JavaScript, anciens messages gardés, ancienne version refusée. | |
+| **Windows, seul** | | |
+| | Refaire les lignes du Mac, sauf T215.8, T229.2, T228.6 et T228.7. | |
+| T230.4, T228.4, T228.5 | Windows 11 : partage comme avant ; jeu qui passe en plein écran ; application du Store fermée. | |
 | T210.1, T202.2, T210.6, T210.7, T210.8, T213.9 | « Regarder » 10 fois ; échelles 125 à 200 % ; dossier temporaire vidé ; ni menu ni outil du navigateur ; sans WebView2. | |
-| T228.4, T228.5 | Jeu partagé qui passe en plein écran ; application du Store fermée. | |
+| T233.8, T243.9 | Sélection du texte et files sous Windows. | |
+| T239.1 à T239.3 | Réduction de bruit « Avancée » : ordinateur chargé, arrêt et reprise, relance. | |
+| **Le testeur** | | |
+| T230.2, T230.3 (Windows 10), T239.4 | Fenêtre partagée réduite puis fermée ; changer de source ; cause de l'arrêt d'« Avancée » dans son journal. | |
 | **À deux** | | |
 | T213.10, T212.4, T214.5, T211.3, T215.1 | Barre d'avancement, un seul son pour trois vidéos, vidéo bloquée chez un seul, ouvrir à part sans arrêter l'autre. | |
-| T202.4, T213.7, T212.8, T228.8, T228.9 | Partage et vidéo ensemble : son du partage coupé puis rendu, bandeau hors de l'image, « Changer de source », changer de canal en partageant. | |
+| T202.4, T213.7, T212.8, T228.8, T228.9 | Partage et vidéo ensemble : son du partage coupé puis rendu, barre hors de l'image, « Changer de source », changer de canal en partageant. | |
+| T232.1 à T232.3 | Anneau de parole seulement dans son vocal, juste en arrivant et en partant ; bouton des épinglés seulement s'il y en a. | |
+| T244.2, T224.4, T234.1 | Parole prioritaire et casque avec une musique et une vidéo ; canal vidé moins de 30 secondes. | |
+| T238.2, T245.3 | Playlist de vidéos : un seul message ; pseudo changé dans la file. | |
 | **À trois** | | |
-| T213.5 | Vidéo avec un, puis trois partages et une webcam : rien ne passe sous le lecteur. | |
-
-## 11 decies. V1.14, `0.14.0-beta.2`
-
-Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.14/essais.md).
-
-| Réf. | Essai | Fait |
-| --- | --- | --- |
-| **T230.1 à T230.3** (Windows 10, testeur, **en premier**) | Partager un écran, puis une fenêtre réduite et fermée ; changer de source. | |
-| T230.4, T230.5, T237.3 | Windows 11 : partage comme avant ; webcam allumée pendant un redémarrage et une expulsion ; anciens messages de lecture gardés. | |
-| T244.1 à T244.5, T234.1 | Musique et vidéo en même temps : chacune son contrôle, commandes qui demandent laquelle, retour dans le canal. | |
-| T232.1, T232.2, T232.3 | Anneau de parole seulement dans son vocal, juste en arrivant et en partant ; bouton des épinglés seulement s'il y en a. | |
-| **T245.1** (NAS) | Playlist de plus de 200 titres : 100 ajoutés, en moins de 10 s. | |
-| T245.2, T245.3 | Même file chez tous après un ajout, un retrait et une arrivée ; pseudo changé. | |
-| T240.1 à T240.4 (NAS) | Programme de musique : 8 demandes à la fois, NAS sans Internet pour les conteneurs, vrai refus de YouTube, ancien volume. | |
-| T238.1 à T238.3 | Messages du chat : vidéo refusée après coup, playlist, message supprimé pendant la vidéo. | |
-| T231.1 à T231.7 | Bandeaux : durée et couleur de chaque type, retour du message important, bandeau caché ou survolé, vidéo qui ne bouge pas. | |
-| T241.1 à T241.6 | Lecteur : barre du plein écran sans image noire (D18), deux écrans et 150 %, volume de YouTube retenu, casque coupé, publicité. | |
-| T229.1 à T229.5 | Boutons de la fenêtre sous Windows, curseurs, avatars centrés, rangée des webcams. | |
-| T236.1 à T236.6 | Écrans de la vidéo : petite fenêtre, avant et après « Regarder », pause chez soi, fenêtre à part, plein écran, textes au survol. | |
-| T222.1, T222.2 | Musique à deux avec la voix, puis charge de 50 clients sur le NAS. | |
-| T233.1 à T233.9 | Sélection du texte : geste, défilement, liens, mots, copie, changement de canal, puis sous Windows. | |
-| T235.1 à T235.4 | Programme de musique coupé 5 s, 30 s, 2 minutes, 11 minutes. | |
-| T224.1 à T224.7 | Écouter la musique : stéréo, pause et saut, parole avec et sans haut-parleurs, priorité, changement de canal, casque, longue durée. | |
-| T242.2 à T242.6 | Le bot et sa carte : affichage, passage à droite, boutons, sans le contrôle, décompte. | |
-| T239.1 à T239.4 | Réduction de bruit « Avancée » : ordinateur chargé sous Windows, arrêt et reprise, relance, journal du testeur. | |
-| T243.1 à T243.9 | Files et messages : glisser, longue file, « Vider la file », retour à la vidéo depuis le chat, puis sous Windows. | |
+| T213.5, T245.2 | Vidéo avec un, puis trois partages et une webcam ; même file chez les trois. | |
 
 ## 12. Mesures chiffrées
 
@@ -476,7 +473,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.10 : 34 choix de cadrage (P1 à P16, M1 à M14, E1 à E4), [« Choix à valider (V1.10) »](v1.10/essais.md#choix-à-valider-v110), détail dans [v1.10/decisions.md](v1.10/decisions.md) ; s'y ajoutent X1 à X25 (pris en route), dont X12 (alerte visible dans la barre d'appel seulement) et X20 (mégaphone et sa licence).
 - V1.12 : 30 choix de cadrage (C1 à C33 sans C3, C19 ni C30 ; C5 et C17 validés le 24/12/2026) et X1 à X54 (pris en route, X53 et X54 étant des mesures), résumés des plus visibles aux plus techniques dans la [recette](v1.12/recette.md#choix-pris-en-route-à-valider), détail dans [v1.12/decisions.md](v1.12/decisions.md). À regarder en premier : X13 et le retard de 200 ms après un à-coup, qui attendent une réponse.
 - V1.13 : 18 choix de cadrage (C1 à C18, présentés à Bastien le 24/12/2026 ; C9 et C12 changés par ses réponses) et X1 à X36 (pris en route), résumés des plus lourds aux plus techniques dans la [recette](v1.13/recette.md#choix-pris-en-route-à-valider), détail dans [v1.13/decisions.md](v1.13/decisions.md). À regarder en premier : X6, X8, X10, X18, X29, X30 et X31 ; le fond animé sous Windows attend T188.1.
-- V1.14 : 21 choix de cadrage (C1 à C21), X1 à X76 (pris en route) et X77 à X91 (pris en préparant la `0.14.0-beta.2`, avant de coder ; acceptés le 28/12/2026, sauf X80 et X87, annulés), ceux des vidéos résumés des plus visibles aux plus techniques dans la [recette](v1.14/recette.md#choix-pris-en-route-à-valider), détail dans [v1.14/decisions.md](v1.14/decisions.md). À regarder en premier : X66, X73, X75, X70, X71, X27 et X18. Ceux de la musique attendent la `0.14.0-beta.2`.
+- V1.14 : 21 choix de cadrage (C1 à C21), X1 à X76 (pris en route pour les vidéos), X77 à X91 (acceptés le 28/12/2026, sauf X80 et X87, annulés) et X92 à X145 (pris en codant la `0.14.0-beta.2`), résumés des plus visibles aux plus techniques dans la recette : [vidéos](v1.14/recette.md#choix-pris-en-route-à-valider), puis [musique, corrections et interface](v1.14/recette.md#choix-de-la-0140-beta2-à-valider) ; détail dans [v1.14/decisions.md](v1.14/decisions.md). À regarder en premier : X66, X73, X75, X70, X71 et X18, puis X135, X142, X99, X139, X134, X97 et X103.
 
 ## Annexe — essais retirés
 

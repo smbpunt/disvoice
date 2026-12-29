@@ -12,11 +12,12 @@ mod youtube_common;
 
 use direct_common::direct_with;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, MAX_PREVIEW_TITLE_CHARS, MessageId, PlaybackFailure,
-    PlaybackMedia, PlaybackPolicy, PlaybackRequest, PlaybackSearch, PlaybackTarget, PlaylistId,
+    ChannelId, ClientMessage, ErrorCode, MAX_PREVIEW_TITLE_CHARS, MessageId, PlaybackAction,
+    PlaybackFailure, PlaybackMedia, PlaybackPolicy, PlaybackRequest, PlaybackSearch,
+    PlaybackTarget, PlaylistId, ShareAudio, ShareSource,
 };
 use files_common::Session;
-use play_common::{Bench, CHANNELS, Launched, Refused, join, launch, leave, video};
+use play_common::{Bench, CHANNELS, Launched, Refused, control, join, launch, leave, video};
 use playback_common::{KEY, OFF, ON, set_right, switch};
 use youtube_common::{TITLE, oembed_path};
 
@@ -270,4 +271,38 @@ async fn what_needs_the_music_program_says_so() {
         assert_eq!(start(&mut alice, text, new_video(&bench)).await, Ok(0));
         bench.server.shutdown().await;
     }
+}
+
+/// F118, F535: a video that plays is not one of the three shares of its
+/// channel: three still start beside it, and one still starts beside three.
+#[tokio::test]
+async fn a_video_is_none_of_the_three_shares() {
+    let mut bench = Bench::start().await;
+    let salon = bench.channel("salon");
+    let mut alice = bench.seated("alice", salon).await;
+    let entry = bench.play(&mut alice, salon, ("un", 600)).await;
+    let share = || ClientMessage::StartShare {
+        source: ShareSource::Screen,
+        audio: ShareAudio::WithAudio,
+    };
+    let mut sharers = Vec::new();
+    for name in ["bob", "carole", "dave", "erin"] {
+        sharers.push(bench.seated(name, salon).await);
+    }
+    for (rank, sharer) in sharers.iter_mut().enumerate() {
+        let expected = match rank {
+            0..3 => Ok(()),
+            _ => Err(ErrorCode::ShareLimitReached),
+        };
+        assert_eq!(sharer.ask(share()).await.0, expected, "{rank}");
+    }
+    assert_eq!(bench.state(salon).await.id(), entry, "it still plays");
+    control(&mut alice, entry, PlaybackAction::Skip)
+        .await
+        .unwrap();
+    assert_eq!(bench.launch(&mut alice, "deux").await, Ok(0));
+    assert_eq!(bench.state(salon).await.titles(), ["deux"]);
+    let fourth = sharers[3].ask(share()).await.0;
+    assert_eq!(fourth, Err(ErrorCode::ShareLimitReached), "all three stay");
+    bench.server.shutdown().await;
 }

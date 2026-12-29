@@ -2,7 +2,7 @@
 //! button and what a click sends.
 
 use disvoice_protocol::{
-    ChannelKind, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, MessageBody,
+    ChannelKind, DirectEvent, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, MessageBody,
     MessageContent, PlaybackPolicy, PlaybackTarget, VoiceLeaveReason,
 };
 
@@ -14,6 +14,7 @@ use crate::app::command::Asked;
 use crate::app::intent::LinkPreviewIntent;
 use crate::app::view::{LinkPreviewView, WatchTogetherView};
 use crate::servers::{ConnectionStatus, RequestError};
+use crate::state::conversations::fixtures::{direct, group_of, participant};
 use crate::state::preview_fixtures::{image, page, video};
 
 /// Message of bob whose preview is tried.
@@ -23,17 +24,22 @@ const HOST: &str = "youtu.be";
 /// "discussion" on screen, where bob wrote `body` with this preview.
 fn shared(role: Role, body: &str, preview: LinkPreview) -> Rig {
     let mut rig = chatting(role);
-    let mut sent = message(LINKED, DISCUSSION, BOB);
+    written(&mut rig, DISCUSSION, (body, preview));
+    rig
+}
+
+/// bob writes `body` in this channel or conversation, with this preview.
+fn written(rig: &mut Rig, place: u64, (body, preview): (&str, LinkPreview)) {
+    let mut sent = message(LINKED, place, BOB);
     sent.content = MessageContent::text(MessageBody::new(body).unwrap());
     rig.harness
         .message(A, ServerMessage::MessageCreated { message: sent });
     let added = LinkPreviewEvent::LinkPreviewAdded {
-        channel_id: channel(DISCUSSION),
+        channel_id: channel(place),
         message_id: message_id(LINKED),
         preview,
     };
     rig.harness.message(A, ServerMessage::LinkPreview(added));
-    rig
 }
 
 fn with_video(role: Role) -> Rig {
@@ -225,4 +231,30 @@ fn a_hidden_preview_launches_nothing() {
     rig.harness
         .intent(Intent::LinkPreview(LinkPreviewIntent::ToggleHidden));
     assert!(clicked(&mut rig).is_empty());
+}
+
+/// F518: neither a direct message nor a group has it, even for an admin in
+/// voice, though the preview shows.
+#[test]
+fn a_conversation_does_not_have_it() {
+    const PLACE: u64 = 40;
+    let me = || participant(ME, "alice");
+    let conversations = [
+        direct(PLACE, (me(), participant(BOB, "bob")), 5_000, (None, 0)),
+        group_of(PLACE, vec![me(), participant(BOB, "bob")], (user(ME), None)),
+    ];
+    for conversation in conversations {
+        let mut rig = chatting(Role::Admin);
+        let opened = DirectEvent::ConversationOpened { conversation };
+        rig.harness.message(A, ServerMessage::Direct(opened));
+        rig.intent(Intent::SelectChannel(channel(PLACE)));
+        let sent = (LINK, video(LINK, HOST, "Un titre"));
+        written(&mut rig, PLACE, sent);
+        let view = rig.harness.server_view();
+        let chat = view.chat().expect("displayed chat");
+        assert_eq!(chat.id, channel(PLACE));
+        assert!(chat.messages[0].link_preview.is_some(), "the card shows");
+        assert_eq!(button(&rig), None);
+        assert!(clicked(&mut rig).is_empty());
+    }
 }

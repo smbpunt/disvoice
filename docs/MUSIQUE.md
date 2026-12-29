@@ -3,7 +3,7 @@
 > [!WARNING]
 > **La musique récupère le son de YouTube avec `yt-dlp`, ce qui est contraire aux [conditions d'utilisation de YouTube](https://www.youtube.com/t/terms).** YouTube peut bloquer l'adresse IP de la machine où vous l'installez, donc celle de votre maison. Installer ce programme est votre décision, et vous en portez la responsabilité.
 
-À partir de la 0.14.0-beta.2. La 0.14.0-beta.1 ne joue que des vidéos : elle ne joue aucune musique, même avec ce programme, qui n'est pas encore publié. N'installez rien avant.
+À partir de la 0.14.0-beta.2 : la 0.14.0-beta.1 ne joue aucune musique, même avec ce programme.
 
 Le programme de musique (`disvoice-music`) est facultatif et à part du serveur. Il ajoute `!play`, la recherche par titre et les playlists. Sans lui, les vidéos se lancent quand même avec leur lien.
 

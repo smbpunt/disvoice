@@ -68,7 +68,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 
 ## Musique et vidéos YouTube (V1.14)
 
-Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne ; une seule file commune, 50 et 25 dans la `0.14.0-beta.1`). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
+Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
 
 - **Droit par canal vocal** : `playback` vaut `"everyone"` (par défaut), `"admins"` ou `"nobody"` (personne, admins compris).
 - **Interrupteur** : un admin coupe la fonction pour tout le serveur.
@@ -76,7 +76,10 @@ Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musiq
 
 Limites :
 
-- Pas de musique, de recherche ni de playlist avant la seconde livraison : seulement une vidéo par son lien.
+- Sans le programme de musique : ni musique, ni recherche par titre, ni playlist, seulement une vidéo par son lien. L'installer : [MUSIQUE.md](MUSIQUE.md).
+- YouTube peut refuser l'adresse de ce programme : plus aucune demande pendant 10 minutes, puis 30 (F564). Les vidéos par lien marchent toujours.
+- Pas de directs, de vidéos réservées aux adultes, ni de vidéos trop longues.
+- Une musique ne se joue que dans un canal vocal, jamais dans une conversation privée.
 - Sous Windows, le lecteur demande WebView2 115 ou plus ; sans lui, « Regarder » est grisé avec la raison.
 
 ## Exigences non fonctionnelles

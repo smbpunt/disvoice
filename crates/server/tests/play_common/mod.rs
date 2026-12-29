@@ -45,6 +45,9 @@ pub struct Bench {
     pub clock: Arc<ManualClock>,
     pub youtube: Youtube,
     pub root: Session,
+    admin: Client,
+    /// Channels of its file, kept for a restart.
+    channels: String,
     marks: u32,
 }
 
@@ -89,7 +92,24 @@ impl Bench {
     /// Same, with these channels in the file.
     pub async fn with_channels(channels: &str) -> Self {
         let data = tempfile::tempdir().unwrap();
-        let admin = Client::new();
+        Self::on(data, Client::new(), channels.to_owned()).await
+    }
+
+    /// The server stops, then starts again on the same data; everyone else has
+    /// to connect again. Its clock and its YouTube are new ones.
+    pub async fn restart(self) -> Self {
+        let Self {
+            server,
+            data,
+            admin,
+            channels,
+            ..
+        } = self;
+        server.shutdown().await;
+        Self::on(data, admin, channels).await
+    }
+
+    async fn on(data: TempDir, admin: Client, channels: String) -> Self {
         let timer = Arc::new(ManualTimer::default());
         let clock = Arc::new(ManualClock::new(Timestamp(1_700_000_000_000)));
         let youtube = Youtube::new();
@@ -97,7 +117,7 @@ impl Bench {
             playback_timer: timer.clone(),
             clock: clock.clone(),
             outbound: youtube.outbound(),
-            ..options(config_with_admin(&admin, channels), data.path())
+            ..options(config_with_admin(&admin, &channels), data.path())
         };
         let server = start(options).await.expect("server start");
         let root = Session::open(server.local_addr(), &admin, "root").await;
@@ -108,6 +128,8 @@ impl Bench {
             clock,
             youtube,
             root,
+            admin,
+            channels,
             marks: 0,
         }
     }

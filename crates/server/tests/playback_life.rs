@@ -12,11 +12,11 @@ mod raw_common;
 mod youtube_common;
 
 use disvoice_protocol::{
-    ErrorCode, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackOutcome, PlaybackState,
-    ServerMessage,
+    ErrorCode, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackOutcome, PlaybackQueueChange,
+    PlaybackState, ServerMessage,
 };
 use note_common::{Wrote, is_note, next_wrote};
-use play_common::{Bench, at, control, join, leave, plays, unwatch, watch};
+use play_common::{Bench, Shown, at, control, join, leave, playback_events, plays, unwatch, watch};
 
 const WAITING: PlaybackState = PlaybackState::Waiting;
 const LOADING: PlaybackState = PlaybackState::Loading;
@@ -230,5 +230,41 @@ async fn a_video_leaves_its_note_when_its_turn_comes() {
     // The notes are written in order: nothing came between these two.
     bench.launch(&mut alice, "repère").await.unwrap();
     assert_eq!(next_wrote(&mut reader).await.0, launched("repère"));
+    bench.server.shutdown().await;
+}
+
+/// F525: nothing is kept after a restart: neither what plays, nor what waits.
+#[tokio::test]
+async fn nothing_is_kept_after_a_restart() {
+    let mut bench = Bench::start().await;
+    let salon = bench.channel("salon");
+    let mut alice = bench.seated("alice", salon).await;
+    let entry = bench.play(&mut alice, salon, ("un", 600)).await;
+    assert_eq!(bench.launch(&mut alice, "deux").await, Ok(1));
+    assert_eq!(bench.state(salon).await.titles(), ["un", "deux"]);
+
+    let mut bench = bench.restart().await;
+    assert_eq!(bench.channel("salon"), salon);
+    assert_eq!(
+        bench.both(salon).await,
+        [Shown::default(), Shown::default()]
+    );
+    let mut bob = bench.seated("bob", salon).await;
+    assert_eq!(bob.server.playbacks, []);
+    let told = bench.told(&mut bob).await;
+    let empty = |event: &&PlaybackEvent| match event {
+        PlaybackEvent::PlaybackChanged { current, .. } => current.is_none(),
+        PlaybackEvent::PlaybackQueueChanged {
+            change: PlaybackQueueChange::Replaced { entries },
+            ..
+        } => entries.as_slice().is_empty(),
+        _ => false,
+    };
+    assert!(playback_events(&told).iter().all(empty), "{told:?}");
+    // The identifiers start again: "trois" takes the one of "un".
+    assert_eq!(watch(&mut bob, entry).await, Ok(()), "gone: no effect");
+    assert_eq!(bench.launch(&mut bob, "trois").await, Ok(0));
+    let shown = bench.state(salon).await;
+    assert_eq!((shown.titles(), shown.at()), (vec!["trois"], (WAITING, 0)));
     bench.server.shutdown().await;
 }

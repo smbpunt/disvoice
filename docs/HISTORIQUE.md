@@ -19,7 +19,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](FEUILLE-DE-ROUTE.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 n'est livrée que pour les vidéos (`0.14.0-beta.1`).
+Retirées de la [feuille de route](FEUILLE-DE-ROUTE.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en deux versions : les vidéos (`0.14.0-beta.1`), puis la musique, les corrections et l'interface (`0.14.0-beta.2`, codée le 29/12/2026, à publier).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
@@ -39,3 +39,18 @@ Retirées de la [feuille de route](FEUILLE-DE-ROUTE.md) le 28/12/2026. Avant la 
 | 1.13 | Thèmes personnalisés | Créer un thème avec la documentation et l'importer dans son client |
 | 1.13 | Thème de serveur | Un admin choisit un thème pour son serveur ; chaque membre peut le refuser |
 | 1.14 | Vidéo YouTube en commun | Une commande lance une vidéo dans le canal, regardée par tous en même temps |
+| 1.14 | Musique dans un canal | `!play` joue un morceau YouTube pour tout le canal ; tous les canaux peuvent en même temps |
+| 1.14 | Recherche par titre | Les 5 premiers résultats, à choisir, pour la musique et pour les vidéos |
+| 1.14 | Playlists | Une playlist YouTube ajoute ses morceaux à la file, 100 par personne, avec un seul message dans le chat |
+| 1.14 | Musique et vidéo séparées | Chacune sa file, les deux en même temps si l'on veut |
+| 1.14 | Boutons de la file | Vider, tout arrêter ; un admin change l'ordre |
+| 1.14 | YouTube qui bloque | 10 minutes sans aucune demande, puis 30 ; la file est gardée |
+| 1.14 | Écrans vidéo et musique | Barre sous la vidéo, cachée en plein écran ; un seul volume ; musique en bot (#21) |
+| 1.14 | « Aller voir la vidéo » | Bouton dans le message du chat, dès que la vidéo est lancée |
+| 1.14 | Bandeaux d'information | Couleur et durée selon le message |
+| 1.14 | Texte du chat | À sélectionner et à copier comme sur le web (#24) |
+| 1.14 | Anneau de parole | Visible seulement si l'on est dans le même vocal (#20) |
+| 1.14 | Vue d'appel | Avatars centrés ; pendant un partage, seules les webcams restent au-dessus (#23) |
+| 1.14 | Bouton des épinglés | Masqué sans message épinglé |
+| 1.14 | Réduction de bruit | « Standard » et la cause sont montrées quand « Avancée » s'arrête (#19) |
+| 1.14 | Corrections | Boutons de la fenêtre et curseurs, partage sous Windows 10 (#18, à confirmer), fausse erreur de webcam |
