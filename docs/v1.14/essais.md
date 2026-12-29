@@ -233,6 +233,11 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T236.5** — Fenêtre à part et plein écran : survoler un bouton, son nom s'écrit dans la barre. Aller vite sur la vidéo ou hors de la fenêtre : le titre revient. Repasser sur le même bouton : le nom revient.
 - **T236.6** — Vidéo regardée dans l'appel : survoler les boutons de l'en-tête et un bandeau long. La bulle s'ouvre au-dessus, entière.
 
+### Musique dans le vocal (T222)
+
+- **T222.1** — Après T224, avec le vrai programme : lancer une musique à deux dans un canal, parler dessus, mettre en pause, avancer, passer. Même effet chez les deux, voix intacte.
+- **T222.2** — Sur le NAS : `disvoice-cli loadtest --server-bin <serveur> --music --passers 2 --clients 50 --channels 5 --seconds 600 --max-loss-percent 0 --max-p95-delay-ms 5`. Mêmes seuils que sur le Mac.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows

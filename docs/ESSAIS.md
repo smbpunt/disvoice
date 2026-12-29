@@ -429,6 +429,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | T241.1 à T241.6 | Lecteur : barre du plein écran sans image noire (D18), deux écrans et 150 %, volume de YouTube retenu, casque coupé, publicité. | |
 | T229.1 à T229.5 | Boutons de la fenêtre sous Windows, curseurs, avatars centrés, rangée des webcams. | |
 | T236.1 à T236.6 | Écrans de la vidéo : petite fenêtre, avant et après « Regarder », pause chez soi, fenêtre à part, plein écran, textes au survol. | |
+| T222.1, T222.2 | Musique à deux avec la voix, puis charge de 50 clients sur le NAS. | |
 
 ## 12. Mesures chiffrées
 

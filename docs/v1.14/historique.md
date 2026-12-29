@@ -278,6 +278,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq ; l'orchestrateur a relu la place du lecteur.
   - **Limite** : à 860 × 600, il ne reste que 9 points de marge en hauteur. Un bandeau tout en haut (reconnexion, pseudo changé) ou plusieurs indicateurs de partage peuvent arrêter le lecteur ; le client le dit et propose « Ouvrir à part ».
 
+### Étape 133, suite
+
+- [x] **T222** — Serveur : musique dans le vocal, avec les mesures de T218 (sensible).
+  - **Fait le 29/12/2026** : la tâche de lecture décide, la tâche vocale demande les trames au programme et les envoie toutes les 20 ms, sur une piste à part (`server/src/voice/music/`, `voice/relay/music.rs`). L'horloge d'un morceau suit le son vraiment parti, sa fin est celle que dit le programme, le suivant est préparé 30 s avant. Un son non demandé ferme la connexion du programme.
+  - **T218, tous les seuils tenus** : 50 clients, 5 canaux, 10 minutes, machine au calme, musique et voix ensemble : 0 trame de voix perdue sur 6 750 000, délai p95 3,07 ms (2,77 ms sans musique), cadence p99 1,75 ms et 26,25 ms au pire, premier son en 93 ms au pire, aucun silence entre deux morceaux, aucune dérive sur une heure. Le repli prévu n'a pas servi. **Mesuré sur ce Mac seulement**, pas sur le NAS.
+  - **Un échec au calme, corrigé** : p99 5,08 ms et 53 ms au pire, car la musique attendait la fin d'un lot de paquets de voix.
+  - **Retard inexpliqué** : pendant une compilation lourde sur la même machine, la voix a pris jusqu'à 321 ms de retard sans musique et 817 ms avec, un essai chacun, sans trame de voix perdue. Il existe donc sans la musique ; trois essais plus courts ne permettent pas de dire si elle l'aggrave.
+  - **Exigences** : F544, F547, F548 (`server/tests/music_voice.rs`, `music_sound.rs`, `voice/music/player/tests`, `music/streams/tests.rs`). De bout en bout avec le vrai programme, sans YouTube.
+  - **Revue** : `code-review medium`, neuf remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
+  - **Défaut trouvé, plus ancien que la V1.14, non corrigé** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus. L'offre de la session vocale gagne une ligne à chaque arrivée et finit par dépasser sa taille permise. Piste : réutiliser les pistes libérées, ce que le protocole permet déjà.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
