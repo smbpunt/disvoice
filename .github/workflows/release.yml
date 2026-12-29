@@ -463,7 +463,7 @@ jobs:
           if-no-files-found: error
 
       # Bench of the "Advanced" reduction (DeepFilterNet), to be run by hand
-      # by Bastien (docs/v1.2/essais.md, « T22 et T33 »): built after the
+      # by Bastien (docs/v1.2/manual-tests.md, « T22 et T33 »): built after the
       # client archive, with the dependencies already built for it, then
       # `--help` with a maximum delay (no measurement on the runner).
       # Manual run only; its failure does not fail the job.

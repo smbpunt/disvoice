@@ -76,7 +76,7 @@ Chaque tâche qui en touche une la corrige :
 
 ## V1.10 — choix du cadrage
 
-Choix faits le 22/12/2026 en écrivant F429 à F447, là où `docs/v1.10/spec.md` ne dit rien. **Tous sont à valider par Bastien** ; ils sont repris dans [essais.md](essais.md#choix-à-valider-v110). Les choix de `docs/v1.10/spec.md` ne sont pas rouverts.
+Choix faits le 22/12/2026 en écrivant F429 à F447, là où `docs/v1.10/spec.md` ne dit rien. **Tous sont à valider par Bastien** ; ils sont repris dans [manual-tests.md](manual-tests.md#choix-à-valider-v110). Les choix de `docs/v1.10/spec.md` ne sont pas rouverts.
 
 Parole prioritaire :
 

@@ -120,7 +120,7 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 
 ## V1.14 — écrans de la vidéo et de la musique (28/12/2026)
 
-**[Maquettes validées par Bastien](https://claude.ai/code/artifact/4140aa79-6b82-4e69-82e5-8952ada24789)** : 1. vidéo en cours, 2. vidéo lancée avant « Regarder », 3. musique en cours, 4. volume du bot, 5. réponse dans le chat. Le lien est privé : il s'ouvre avec le compte de Bastien. Export à lire par les agents : [maquettes.html](maquettes.html). À coder dans la `0.14.0-beta.2`.
+**[Maquettes validées par Bastien](https://claude.ai/code/artifact/4140aa79-6b82-4e69-82e5-8952ada24789)** : 1. vidéo en cours, 2. vidéo lancée avant « Regarder », 3. musique en cours, 4. volume du bot, 5. réponse dans le chat. Le lien est privé : il s'ouvre avec le compte de Bastien. Export à lire par les agents : [mockups.html](mockups.html). À coder dans la `0.14.0-beta.2`.
 
 **Décidé par Bastien**
 
@@ -192,14 +192,14 @@ Les points « À prévoir en codant » sont tranchés dans les [choix techniques
 - **D33** — La phrase de YouTube est écrite dans le journal, et l'attente relue au démarrage est annoncée clairement (F565, #29).
 - **D34** — Le guide d'installation explique le passage au réseau de la machine (F566).
 - **D35** — D25 est gardé : 10 puis 30 minutes d'arrêt pour tous. Écarté : ne passer que le morceau refusé, idée née d'un test trompeur.
-- **D36** — La conversion de l'AAC en Opus est repoussée ([feuille de route](../FEUILLE-DE-ROUTE.md)).
+- **D36** — La conversion de l'AAC en Opus est repoussée ([feuille de route](../ROADMAP.md)).
 
 **Précisé en écrivant, confirmé par Bastien le 29/12/2026**
 
 - **D37** — Le conseil sur le réseau n'est donné dans le journal qu'à partir du deuxième refus de suite : un refus isolé arrive aussi avec un bon réseau (F565).
 - **D38** — Le réseau Docker reste celui du guide par défaut, car il isole mieux ; celui de la machine est la solution de repli (F566).
 
-**Constaté pendant les essais de Bastien** (29/12/2026, après-midi, [retours](essais.md#retours-à-corriger-dans-la-0140-beta3))
+**Constaté pendant les essais de Bastien** (29/12/2026, après-midi, [retours](manual-tests.md#retours-à-corriger-dans-la-0140-beta3))
 
 - Avec le réseau de la machine, YouTube a refusé une fois, à 15 h 58, après environ deux heures d'usage. Ce réseau aide, il n'empêche pas tout refus : le guide doit le dire (F566).
 - Après les 10 minutes d'attente, « Reprendre » a relancé la musique.
@@ -401,7 +401,7 @@ Lecture seule, par deux sous-agents (programme de musique ; client), puis contr�
 
 - **Direct sans le programme de musique** : aucun signe officiel ; un direct peut passer si le lecteur ne le trahit pas.
 - **« Made for Kids »** : non vérifié, faute de clé Google. Obligation de YouTube non tenue, à écrire dans la page de confidentialité.
-- **Serveur loué** : jamais essayé. La mesure de T203 se fait sur le NAS de Bastien ; `docs/MUSIQUE.md` dit que YouTube bloque souvent ces adresses.
+- **Serveur loué** : jamais essayé. La mesure de T203 se fait sur le NAS de Bastien ; `docs/MUSIC.md` dit que YouTube bloque souvent ces adresses.
 - **Écho** : sur haut-parleurs, le micro renvoie la vidéo aux autres. Le client ne l'écrit plus depuis le 28/12/2026 (D5).
 - **Sortie audio** : le lecteur suit celle du système, pas celle choisie dans Disvoice.
 - **Niveau** : un morceau peut être plus fort qu'un autre.
@@ -495,7 +495,7 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 | Idem avec QuickJS-NG | — | 2 sur 48, écarté ; surtout « Broken pipe », cause non cherchée |
 | Mémoire d'une demande | — | médiane 57 Mo, maximum 377 Mo |
 
-YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont des demandes non envoyées pendant la pause qui suit un refus. Cause de la lenteur des recherches non établie. Après chaque refus, l'essai a attendu environ 35 minutes et la première demande suivante a abouti ; une attente plus courte, comme les 10 minutes de F564, n'a pas été essayée. Fichiers de l'essai : [bilan](essai-nas/resultat.txt), [journal](essai-nas/journal.txt).
+YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont des demandes non envoyées pendant la pause qui suit un refus. Cause de la lenteur des recherches non établie. Après chaque refus, l'essai a attendu environ 35 minutes et la première demande suivante a abouti ; une attente plus courte, comme les 10 minutes de F564, n'a pas été essayée. Fichiers de l'essai : [bilan](nas-test/result.txt), [journal](nas-test/log.txt).
 
 **Décision de Bastien (28/12/2026)** : ces temps sont acceptés et la musique continue, sans moteur JavaScript. Quand YouTube ne répond pas, un message invite à réessayer plus tard ; l'usage réel dira si cela suffit.
 

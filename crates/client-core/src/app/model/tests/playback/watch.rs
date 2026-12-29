@@ -77,7 +77,7 @@ fn the_first_watch_says_what_youtube_learns() {
     assert_eq!(
         addresses.collect::<Vec<_>>(),
         [
-            "https://github.com/smbpunt/disvoice/blob/main/docs/CONFIDENTIALITE.md",
+            "https://github.com/smbpunt/disvoice/blob/main/docs/PRIVACY.md",
             "https://www.youtube.com/t/terms",
             "https://policies.google.com/privacy",
         ]

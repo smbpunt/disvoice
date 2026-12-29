@@ -1,10 +1,10 @@
 # Disvoice V1.9 — Plan d'implémentation
 
-Partie V1.9 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.9 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.9
 
-« Aperçus de liens » : sous un message, la carte ou l'image du premier lien, obtenue par le serveur. Exigences F381 à F428 de [v1.9/exigences.md](exigences.md) ; F33, F34, F61, F76, F90, F134, F135, F202, F255, F256, F258 à F260, F262, F316, F330, F340, F367 et F368 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.9/spec.md`, qui fait foi. Choix techniques et choix de cadrage à valider : [v1.9/decisions.md](decisions.md). Protocole 10, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T141. Version visée à la fin : `0.9.0-beta.1`.
+« Aperçus de liens » : sous un message, la carte ou l'image du premier lien, obtenue par le serveur. Exigences F381 à F428 de [v1.9/requirements.md](requirements.md) ; F33, F34, F61, F76, F90, F134, F135, F202, F255, F256, F258 à F260, F262, F316, F330, F340, F367 et F368 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.9/spec.md`, qui fait foi. Choix techniques et choix de cadrage à valider : [v1.9/decisions.md](decisions.md). Protocole 10, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T141. Version visée à la fin : `0.9.0-beta.1`.
 
 Le § 8 de la spec (F402 à F428) est exigé : chaque exigence porte ses tests, et une tâche n'est finie que si tous les tests de ses exigences existent et passent.
 
@@ -87,7 +87,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-T140 à T152 sont faites : [historique.md](historique.md).
+T140 à T152 sont faites : [history.md](history.md).
 
 ### Refus à la relecture
 

@@ -7,7 +7,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use super::error::OutboundError;
 use super::target::{HTTP_PORT, HTTPS_PORT, TargetRefusal};
 
-/// Refused IPv4 ranges (list of `docs/PLAN.md`, broadcast included).
+/// Refused IPv4 ranges (list of `docs/v1.9/plan.md`, broadcast included).
 const REFUSED_V4: [(Ipv4Addr, u8); 16] = [
     (Ipv4Addr::new(0, 0, 0, 0), 8),
     (Ipv4Addr::new(10, 0, 0, 0), 8),

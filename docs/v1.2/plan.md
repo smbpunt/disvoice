@@ -10,20 +10,20 @@ Les choix techniques viennent de deux études indépendantes (un agent Fable, un
 
 ### Reprise — état au 05/12/2026
 
-**Arrêt sur essais.** Toutes les tâches de code de la V1.2 (T19, T22 à T33) sont cochées et sur `main`. Il ne reste que les essais à la main de Bastien, tous dans [v1.2/essais.md](essais.md) (une séance : un Mac, un PC Windows 11, si possible Windows 10). T18, T20 et T21 restent non cochées jusqu'à ces essais ; les choix à valider sont au §6 du même document.
+**Arrêt sur essais.** Toutes les tâches de code de la V1.2 (T19, T22 à T33) sont cochées et sur `main`. Il ne reste que les essais à la main de Bastien, tous dans [v1.2/manual-tests.md](manual-tests.md) (une séance : un Mac, un PC Windows 11, si possible Windows 10). T18, T20 et T21 restent non cochées jusqu'à ces essais ; les choix à valider sont au §6 du même document.
 
 | Tâche | État | Où |
 | --- | --- | --- |
-| T19, T22 à T33 | cochées | `main`, détail dans [v1.2/historique.md](historique.md) |
-| T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [v1.2/essais.md](essais.md) |
-| T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/essais.md](essais.md) |
-| T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/essais.md](essais.md) |
+| T19, T22 à T33 | cochées | `main`, détail dans [v1.2/history.md](history.md) |
+| T21 | relu, corrigé, compilé et lancé (`--help`) par la CI ; **mesures à faire par Bastien** | `proto/v1.2` (poussée), consignes dans [v1.2/manual-tests.md](manual-tests.md) |
+| T18 | macOS mesuré ; mesure Windows à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/manual-tests.md](manual-tests.md) |
+| T20 | mesuré sans geste humain ; 5 essais à la main à faire par Bastien | `proto/v1.2`, consignes dans [v1.2/manual-tests.md](manual-tests.md) |
 
 Ordre de reprise :
 
-1. Essais à la main de Bastien ([v1.2/essais.md](essais.md)).
+1. Essais à la main de Bastien ([v1.2/manual-tests.md](manual-tests.md)).
 2. Selon leurs résultats : cocher T18, T20, T21, ou rouvrir la tâche concernée (replis dans « Prototypes et replis »).
-3. Trancher les points « à décider » de la recette V1.2 ([v1.2/recette.md](recette.md), « Écarts et limites connus »).
+3. Trancher les points « à décider » de la recette V1.2 ([v1.2/acceptance.md](acceptance.md), « Écarts et limites connus »).
 
 **Règle levée par Bastien le 29/11/2026** : une tâche peut démarrer sans attendre les mesures à la main du prototype dont elle dépend. On construit sur le choix principal ; Bastien fait tous les essais à la main (Windows T18 et T21, Mac T20, recette) en une seule séance à la fin. Les prototypes T18, T20 et T21 restent non cochés jusqu'à ses mesures, et rien de ce qui se vérifie à la main n'est déclaré vérifié. Si un essai échoue alors, le repli du tableau s'applique à la tâche concernée.
 
@@ -119,7 +119,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : le tableau de mesures de T18 rempli pour les deux systèmes, et le repli retenu s'il y en a un.
   - **Refusé si** : la mesure Windows manque ; la mémoire n'est pas relevée sur 10 min ; le compteur d'images affichées n'est pas comparé au compteur d'images produites.
   - **Dépend de** : rien.
-  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T18.
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/manual-tests.md](manual-tests.md), section T18.
 
 ### Étape 14 — Prototypes macOS et DeepFilterNet (2 agents)
 
@@ -129,7 +129,7 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **Sortie** : mesures de T20, versions exactes des crates à épingler (`screencapturekit`, liaisons VideoToolbox), autorisations demandées par macOS et leur tenue après une seconde version.
   - **Refusé si** : le son d'une fenêtre n'est pas vérifié avec une autre application qui joue du son en même temps ; l'essai de la touche n'est pas fait dans un jeu en plein écran.
   - **Dépend de** : T18 (affichage par `surface`).
-  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T20.
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/manual-tests.md](manual-tests.md), section T20.
 
 ### Étape 15 — Prototype Windows (1 agent, mesures par Bastien)
 
@@ -142,4 +142,4 @@ Le chef d'orchestre renvoie une tâche, sans la cocher, dans chacun de ces cas. 
   - **État au 04/12/2026** — relu par un agent indépendant, corrigé (double libération dans le bouclage audio par processus, chiffres qui pouvaient être flatteurs), fusionné dans `proto/v1.2` (commit `75ce2ec`) et poussé. Prouvé par la CI : compilation, édition de liens et lancement `--help` des quatre exemples sous Windows. **Rien n'est mesuré.**
     - Écart avec le plan : l'API `windows` 0.62.2 est utilisée directement, pas `windows-capture` 2.0.1 (qui rend des images BGRA en mémoire et ne partage pas le périphérique D3D11 avec Media Foundation). La chaîne reste sur le GPU : texture capturée → conversion NV12 par le processeur vidéo D3D11 → encodeur.
     - OpenH264 (repli de l'encodeur) n'est pas prototypé.
-  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/essais.md](essais.md), section T21.
+  - **Reste à faire par Bastien** : les mesures et essais à la main, décrits dans [v1.2/manual-tests.md](manual-tests.md), section T21.

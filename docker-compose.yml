@@ -61,7 +61,7 @@ services:
       # Bot configuration, read-only.
       - ./disvoice-bot.toml:/config/disvoice-bot.toml:ro
 
-  # Optional: music, search by title and playlists (docs/MUSIQUE.md, to read
+  # Optional: music, search by title and playlists (docs/MUSIC.md, to read
   # first: it goes against the terms of YouTube). Started only with the
   # `music` profile:
   #   docker compose --profile music up -d

@@ -1,6 +1,12 @@
 # Disvoice
 
-Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Architecture, tâches en cours et boucle de travail : `docs/PLAN.md`. Le suivi est rangé par version dans `docs/v1.x/` (`spec.md` pour les choix fonctionnels arrêtés avec Bastien, `exigences.md` pour les exigences F numérotées, `historique.md`, `decisions.md`, `essais.md`, `recette.md`, `plan.md` des versions passées) ; `docs/HISTORIQUE.md`, `DECISIONS.md` et `RECETTE.md` n'en sont que l'index. `docs/ESSAIS.md` est la liste unique de ce qui reste à essayer à la main. Une tâche ne lit que le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
+Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Travail en cours et architecture : `docs/PLAN.md`. Boucle de travail et règles de relecture : `docs/WORKFLOW.md`. Le suivi est rangé par version dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `requirements.md` (exigences F numérotées), `decisions.md`, `history.md`, `manual-tests.md` (essais), `acceptance.md` (recette), `plan.md` (livraisons publiées) ; `docs/HISTORY.md`, `DECISIONS.md` et `ACCEPTANCE.md` n'en sont que l'index. `docs/MANUAL-TESTS.md` est la liste unique de ce qui reste à essayer à la main. Une tâche ne lit que le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
+
+## Documents
+
+- `docs/PLAN.md` : la livraison en cours seulement, 200 lignes au plus. À chaque version publiée, ce qui est fini en sort (`docs/WORKFLOW.md`, « Ranger les documents »).
+- Un dossier par livraison, au lieu d'en empiler plusieurs dans le même.
+- Noms de fichiers en anglais, textes en français.
 
 ## Commandes
 

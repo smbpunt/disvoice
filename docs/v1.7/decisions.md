@@ -17,7 +17,7 @@ Six analyses en lecture seule, vérifiées dans les fichiers cités avant d'écr
 
 ## V1.7 — choix du cadrage
 
-Choix faits le 18/12/2026 en écrivant F277 à F314 et le protocole 8, là où `docs/v1.7/spec.md` ne dit rien. **Tous sont à valider par Bastien** ; ils sont repris, avec leur lettre, dans [essais.md](essais.md#choix-à-valider-v17). Les choix de `docs/v1.7/spec.md` lui-même ne sont pas rouverts.
+Choix faits le 18/12/2026 en écrivant F277 à F314 et le protocole 8, là où `docs/v1.7/spec.md` ne dit rien. **Tous sont à valider par Bastien** ; ils sont repris, avec leur lettre, dans [manual-tests.md](manual-tests.md#choix-à-valider-v17). Les choix de `docs/v1.7/spec.md` lui-même ne sont pas rouverts.
 
 Pseudo et mentions :
 

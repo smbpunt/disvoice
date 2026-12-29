@@ -49,26 +49,26 @@ Le client web viendra en V2 sur le même serveur : ne rien faire côté serveur 
 
 ## Exigences fonctionnelles
 
-Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/exigences.md` ; une exigence se retrouve par une recherche dans `docs/`. Celles de la version en cours s'écrivent dans `docs/v1.x/exigences.md` de son dossier.
+Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/requirements.md` ; une exigence se retrouve par une recherche dans `docs/`. Celles de la version en cours s'écrivent dans `docs/v1.x/requirements.md` de son dossier.
 
-- [V1](v1/exigences.md)
-- [V1.1](v1.1/exigences.md)
-- [V1.2](v1.2/exigences.md)
-- [V1.3](v1.3/exigences.md)
-- [V1.4](v1.4/exigences.md)
-- [V1.5](v1.5/exigences.md)
-- [V1.6](v1.6/exigences.md)
-- [V1.7](v1.7/exigences.md)
-- [V1.8](v1.8/exigences.md)
-- [V1.9](v1.9/exigences.md)
-- [V1.10](v1.10/exigences.md)
-- [V1.12](v1.12/exigences.md)
-- [V1.13](v1.13/exigences.md)
-- [V1.14](v1.14/exigences.md)
+- [V1](v1/requirements.md)
+- [V1.1](v1.1/requirements.md)
+- [V1.2](v1.2/requirements.md)
+- [V1.3](v1.3/requirements.md)
+- [V1.4](v1.4/requirements.md)
+- [V1.5](v1.5/requirements.md)
+- [V1.6](v1.6/requirements.md)
+- [V1.7](v1.7/requirements.md)
+- [V1.8](v1.8/requirements.md)
+- [V1.9](v1.9/requirements.md)
+- [V1.10](v1.10/requirements.md)
+- [V1.12](v1.12/requirements.md)
+- [V1.13](v1.13/requirements.md)
+- [V1.14](v1.14/requirements.md)
 
 ## Musique et vidéos YouTube (V1.14)
 
-Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
+Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [PRIVACY.md](PRIVACY.md).
 
 - **Droit par canal vocal** : `playback` vaut `"everyone"` (par défaut), `"admins"` ou `"nobody"` (personne, admins compris).
 - **Interrupteur** : un admin coupe la fonction pour tout le serveur.
@@ -76,7 +76,7 @@ Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musiq
 
 Limites :
 
-- Sans le programme de musique : ni musique, ni recherche par titre, ni playlist, seulement une vidéo par son lien. L'installer : [MUSIQUE.md](MUSIQUE.md).
+- Sans le programme de musique : ni musique, ni recherche par titre, ni playlist, seulement une vidéo par son lien. L'installer : [MUSIC.md](MUSIC.md).
 - YouTube peut refuser l'adresse de ce programme : plus aucune demande pendant 10 minutes, puis 30 (F564). Les vidéos par lien marchent toujours.
 - Pas de directs, de vidéos réservées aux adultes, ni de vidéos trop longues.
 - Une musique ne se joue que dans un canal vocal, jamais dans une conversation privée.

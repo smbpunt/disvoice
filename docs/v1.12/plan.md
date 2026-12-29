@@ -1,10 +1,10 @@
 # Disvoice V1.12 — Plan d'implémentation
 
-Partie V1.12 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.12 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.12
 
-« Partage d'écran et vidéo » : lanceur de partage, vue de son propre partage, mosaïque, webcam, menus déroulants. Exigences F448 à F489 de [v1.12/exigences.md](exigences.md) ; F65, F76, F90, F117, F118, F120 à F125, F129, F136, F154, F181, F185, F262 et F357 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.12/spec.md`, qui fait foi. Choix techniques et choix de cadrage, revus par Bastien le 24/12/2026 : [v1.12/decisions.md](decisions.md). Protocole 12, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T166. Version visée à la fin : `0.12.0-beta.1` (la V1.11 n'existe pas).
+« Partage d'écran et vidéo » : lanceur de partage, vue de son propre partage, mosaïque, webcam, menus déroulants. Exigences F448 à F489 de [v1.12/requirements.md](requirements.md) ; F65, F76, F90, F117, F118, F120 à F125, F129, F136, F154, F181, F185, F262 et F357 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.12/spec.md`, qui fait foi. Choix techniques et choix de cadrage, revus par Bastien le 24/12/2026 : [v1.12/decisions.md](decisions.md). Protocole 12, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T166. Version visée à la fin : `0.12.0-beta.1` (la V1.11 n'existe pas).
 
 Le premier jet a été comparé au code et à la documentation le 24/12/2026 : ce qui a changé et pourquoi est dans [v1.12/decisions.md](decisions.md). F487, F488, T184 et T186 viennent de là, F489 et T187 des réponses de Bastien ; les numéros de départ n'ont pas bougé, donc l'ordre des tâches est celui du tableau, pas celui des numéros.
 
@@ -52,7 +52,7 @@ Pas de nouveau crate, pas de nouveau binaire, pas de nouveau port. Une dépendan
 
 ### Prototypes et replis
 
-Code jetable, branche `proto/v1.12`, jamais fusionnée ; seules les mesures entrent dans [v1.12/decisions.md](decisions.md). Le générateur de charge à plusieurs pistes de T164 est repris par T182. Les parties à faire à la main ne bloquent aucune tâche (règle du 29/11/2026) : le code part sur le choix principal, et l'essai est rangé dans `essais.md`.
+Code jetable, branche `proto/v1.12`, jamais fusionnée ; seules les mesures entrent dans [v1.12/decisions.md](decisions.md). Le générateur de charge à plusieurs pistes de T164 est repris par T182. Les parties à faire à la main ne bloquent aucune tâche (règle du 29/11/2026) : le code part sur le choix principal, et l'essai est rangé dans `manual-tests.md`.
 
 Les seuils sans renvoi à une exigence sont des propositions : un dépassement se note et se discute, sauf pour la voix.
 
@@ -119,9 +119,9 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-T164 et T165 (prototypes) sont faites : [v1.12/historique.md](historique.md).
+T164 et T165 (prototypes) sont faites : [v1.12/history.md](history.md).
 
-Toutes les tâches sont faites : [historique.md](../historique.md).
+Toutes les tâches sont faites : [history.md](../history.md).
 
 ### Refus à la relecture
 

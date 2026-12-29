@@ -4,7 +4,7 @@ Partie V1.5 de [DECISIONS.md](../DECISIONS.md).
 
 ## V1.5 — choix du cadrage
 
-Choix faits le 09/12/2026 en écrivant F190 à F224, là où `docs/v1.5/spec.md` ne dit rien. **Tous sont à valider par Bastien** (liste à cocher dans [v1.5/essais.md](essais.md), écrite par T70). Les choix de `docs/v1.5/spec.md` lui-même ne sont pas rouverts.
+Choix faits le 09/12/2026 en écrivant F190 à F224, là où `docs/v1.5/spec.md` ne dit rien. **Tous sont à valider par Bastien** (liste à cocher dans [v1.5/manual-tests.md](manual-tests.md), écrite par T70). Les choix de `docs/v1.5/spec.md` lui-même ne sont pas rouverts.
 
 Mise en forme :
 
@@ -67,7 +67,7 @@ Saut à un message (F214) : le message visé reste en évidence jusqu'au saut su
 Arrêtés le 09/12/2026 en écrivant le plan. Ceux qui dépendent d'un prototype le disent.
 
 - **Le texte reste le texte.** Le serveur garde `MessageBody` tel qu'écrit ; la mise en forme est un affichage. Conséquences : l'option par canal (F199) ne touche aucun message et vaut pour les anciens sans migration ; un client sans mise en forme (bot, ligne de commande) lit toujours le message ; la limite de 2 000 caractères ne change pas.
-- **Analyseur maison plutôt que `pulldown-cmark`** ([PISTES.md](../PISTES.md) § 3 le proposait). CommonMark fait des titres, des tableaux, des images, du HTML et des liens `[texte](adresse)` qui cachent une adresse : tout cela est hors de `docs/v1.5/spec.md` et il faudrait le défaire. Il n'a pas de spoiler, et son italique `_` et ses règles de blancs ne sont pas celles de F190. Le serveur aurait aussi dû le compiler, pour les mentions hors du code. La grammaire de F190 et F191 est petite et sans emboîtement de blocs : une fonction pure, testée par propriétés.
+- **Analyseur maison plutôt que `pulldown-cmark`** ([IDEAS.md](../IDEAS.md) § 3 le proposait). CommonMark fait des titres, des tableaux, des images, du HTML et des liens `[texte](adresse)` qui cachent une adresse : tout cela est hors de `docs/v1.5/spec.md` et il faudrait le défaire. Il n'a pas de spoiler, et son italique `_` et ses règles de blancs ne sont pas celles de F190. Le serveur aurait aussi dû le compiler, pour les mentions hors du code. La grammaire de F190 et F191 est petite et sans emboîtement de blocs : une fonction pure, testée par propriétés.
 - **Nouveau crate `crates/text`.** Le serveur a besoin des plages de code (F198), du pliage et de la correspondance (F221) ; le client de tout. Ces règles ne doivent exister qu'une fois. `crates/protocol` reste réservé à ce qui voyage ; `client-core` n'est pas une dépendance du serveur. Dépendance : `unicode-normalization` 0.1.26, pour retirer les accents (décomposition NFD, marques retirées). Elle est déjà dans `Cargo.lock`, mais seulement pour le MCP (par `rmcp`) : elle est nouvelle pour le serveur et le client. Sans dépendance à elle. Poids **non mesuré** : T60 le relève, quand le serveur dépend de `crates/text`.
 - **Emojis : crate `emojis` 0.9.1**, dans `crates/protocol` (donc dans le serveur et le client). Table Unicode avec les noms courts de GitHub, cherchable sans allocation. Le serveur s'en sert pour refuser une réaction qui n'est pas un emoji ; le client pour le sélecteur et la complétion. Version relevée le 09/12/2026 par `cargo search`, épinglée exactement (`=0.9.1`) : client et serveur valident le type `Emoji` contre la même table, qui fait donc partie du protocole 5, et la changer demande une nouvelle version du protocole. Son poids dans le binaire du serveur est **non mesuré** : T59 le relève ; T60 mesure l'image Docker avec les deux dépendances (cible inchangée : < 50 Mo). Écarté : une table écrite à la main (à tenir à jour à chaque version d'Unicode) ; valider une réaction par « un seul graphème » (laisserait passer une lettre).
 - **Les emojis sont du texte.** Un message contient le caractère Unicode, dessiné par la police d'emojis du système ; aucune image d'emoji n'est embarquée. Rendu sous Windows : essai à la main (T56).
@@ -153,7 +153,7 @@ Relecture par un sous-agent Opus qui ne voyait que `docs/v1.5/spec.md`, `CLAUDE.
 
 ## V1.5 — en cours de route
 
-Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider par Bastien** (repris dans [v1.5/essais.md](essais.md) par T70).
+Choix faits par les tâches là où la spec ne dit rien. **Tous sont à valider par Bastien** (repris dans [v1.5/manual-tests.md](manual-tests.md) par T70).
 
 **T58 — crate `text`** (09/12/2026) :
 
@@ -315,7 +315,7 @@ Choix à valider par Bastien :
 
 **T70 — recette V1.5** (10/12/2026) :
 
-- **Mesures refaites, machine calme** (charge 1,8 à 2,9, Apple M3 Pro) : temps de recherche proches de T64 (mot fréquent 16,0 / 14,3 ms, pire cas des droits 22,9 / 23,6 ms, envoi p95 14,1 ms pendant les recherches) ; l'écart avec le prototype T57 ne vient donc pas de la charge. Image du serveur 18 704 328 octets, du bot 17 220 448. Détail dans [v1.5/recette.md](recette.md).
+- **Mesures refaites, machine calme** (charge 1,8 à 2,9, Apple M3 Pro) : temps de recherche proches de T64 (mot fréquent 16,0 / 14,3 ms, pire cas des droits 22,9 / 23,6 ms, envoi p95 14,1 ms pendant les recherches) ; l'écart avec le prototype T57 ne vient donc pas de la charge. Image du serveur 18 704 328 octets, du bot 17 220 448. Détail dans [v1.5/acceptance.md](acceptance.md).
 - **Index contre règle** : 0 écart sur 1 000 recherches tirées au hasard après 2 000 modifications et 1 000 suppressions, sur le vrai serveur (`search_bench --only-checks`). Le serveur rend des pages de 25 : la première page et `more` sont comparés, une recherche sur cinq est suivie jusqu'à 4 pages (T57 comparait la liste entière).
 - **Réactions d'une page d'historique** (suivi de T62) : 1,60 ms avec 3 emojis par message contre 1,26 ms sans, pour 50 messages. Les deux pages font leurs 50 requêtes SQLite : l'écart mesure la lecture et l'envoi des réactions, pas le coût des requêtes elles-mêmes. Laissé tel quel.
 - **Mémoire du client** (fil de 300 messages, sélecteur d'emojis ouvert) : non mesurée. À faire par Bastien, ESSAIS T70.2.

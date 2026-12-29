@@ -67,7 +67,7 @@ La V1.9 fait tomber des phrases écrites dans le code et les docs ; chaque tâch
 
 ## V1.9 — choix du cadrage
 
-Choix faits le 21/12/2026 en écrivant F381 à F428, là où `docs/v1.9/spec.md` ne dit rien ou ne colle pas à l'existant (R1 est le seul qui départage la spec et une exigence existante). **Tous sont à valider par Bastien** ; ils sont repris dans [essais.md](essais.md#choix-à-valider-v19). Les choix de `docs/v1.9/spec.md` ne sont pas rouverts.
+Choix faits le 21/12/2026 en écrivant F381 à F428, là où `docs/v1.9/spec.md` ne dit rien ou ne colle pas à l'existant (R1 est le seul qui départage la spec et une exigence existante). **Tous sont à valider par Bastien** ; ils sont repris dans [manual-tests.md](manual-tests.md#choix-à-valider-v19). Les choix de `docs/v1.9/spec.md` ne sont pas rouverts.
 
 Affichage :
 
@@ -177,7 +177,7 @@ Hôtes d'images contactés, une fois chacun (`i.ytimg.com` trois fois) : `thumb.
 
 **Dépendances retenues** (aucune nouvelle crate dans `Cargo.lock`, toutes en Rust pur) : `hyper` 1.13.0 avec `client`, `hyper-util` 0.1.21 (`tokio` seulement, pas de client à réserve), `http-body-util` 0.1.5, `tokio-rustls` 0.26.6, `rustls` 0.23.46 (`ring`), `webpki-roots` 1.0.12, `url` 2.5.9, `encoding_rs` 0.8.44, `flate2` 1.1.11, `image` 0.25.10 avec `webp`, `gif` 0.14.2.
 
-**Tranché par l'orchestrateur après T140** (à valider par Bastien, repris dans [essais.md](essais.md)) :
+**Tranché par l'orchestrateur après T140** (à valider par Bastien, repris dans [manual-tests.md](manual-tests.md)) :
 
 - **P1 — Page de plus de 1 Mo** : la spec dit « page trop lourde » parmi les échecs (§ 4) ; F390 reste donc telle quelle, pas d'aperçu. Conséquence mesurée : 3 pages d'accueil de presse sur 20 n'ont pas d'aperçu. Autre choix possible : lire le premier Mo et s'y arrêter (le titre y est toujours).
 - **P2 — Plafond de décodage à 8 millions de pixels** (repli du plan) : F412 et L2 sont modifiées. Une photo de plus de 8 mégapixels en lien direct n'a pas d'aperçu. Autre choix possible : 16 millions hors JPEG, et le JPEG borné à part.

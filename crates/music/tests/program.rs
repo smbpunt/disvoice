@@ -264,7 +264,7 @@ async fn a_data_folder_it_cannot_use_is_explained() {
     for expected in [
         format!("belongs to account {account}"),
         format!("runs as account {account}"),
-        "docs/MUSIQUE.md".to_owned(),
+        "docs/MUSIC.md".to_owned(),
     ] {
         assert!(logs.contains(&expected), "{expected} not in {logs}");
     }

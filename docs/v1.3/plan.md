@@ -10,9 +10,9 @@ La V1.3 est une version d'interface : pas de prototype, pas de changement audio,
 
 ### Reprise — état au 05/12/2026
 
-V1.3 terminée côté code : T34 à T42 sont cochées et sur `main`, version `0.3.0-beta.1` (détail dans [v1.3/historique.md](historique.md), recette dans [v1.3/recette.md](recette.md)). Aucune tâche en cours.
+V1.3 terminée côté code : T34 à T42 sont cochées et sur `main`, version `0.3.0-beta.1` (détail dans [v1.3/history.md](history.md), recette dans [v1.3/acceptance.md](acceptance.md)). Aucune tâche en cours.
 
-**Reste à Bastien** : la séance d'essais à la main ([v1.3/essais.md](essais.md), aucun essai fait) ; les « Choix à valider (V1.3) » à la fin de la même page ; le tag `v0.3.0-beta.1`, qui publie l'image et les binaires (changer alors l'image du README, encore en `0.2.0-beta.3`).
+**Reste à Bastien** : la séance d'essais à la main ([v1.3/manual-tests.md](manual-tests.md), aucun essai fait) ; les « Choix à valider (V1.3) » à la fin de la même page ; le tag `v0.3.0-beta.1`, qui publie l'image et les binaires (changer alors l'image du README, encore en `0.2.0-beta.3`).
 
 ### Architecture V1.3
 
@@ -48,4 +48,4 @@ Ceux de la V1.2 (section suivante) s'appliquent, avec `docs/v1.3/spec.md` comme 
 - Un changement visuel hors des icônes prévues (couleurs, polices, espacements, logo) : c'est la V1.4.
 - Une dépendance ajoutée au serveur, ou au client sans ligne dans [v1.3/decisions.md](decisions.md).
 - Un comportement décidé dans `crates/client` (tri des serveurs actifs, choix du canal, son d'un événement, validité d'un raccourci) au lieu d'une fonction pure testée de `client-core`.
-- Un essai à la main déclaré fait : il va dans [v1.3/essais.md](essais.md), section V1.3.
+- Un essai à la main déclaré fait : il va dans [v1.3/manual-tests.md](manual-tests.md), section V1.3.

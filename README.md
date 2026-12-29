@@ -38,7 +38,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
 - Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.
-- Vidéos YouTube regardées ensemble dans un canal vocal : pause et position communes, lecteur officiel de YouTube chez chacun, dans l'appel, dans une fenêtre à part ou en plein écran. On lance une vidéo par son lien, avec `!watch` ou « Regarder ensemble » sous un aperçu. Voir [ce que YouTube voit](docs/CONFIDENTIALITE.md).
+- Vidéos YouTube regardées ensemble dans un canal vocal : pause et position communes, lecteur officiel de YouTube chez chacun, dans l'appel, dans une fenêtre à part ou en plein écran. On lance une vidéo par son lien, avec `!watch` ou « Regarder ensemble » sous un aperçu. Voir [ce que YouTube voit](docs/PRIVACY.md).
 - Musique YouTube dans un canal vocal, avec `!play` : tout le canal l'entend, sans rien ouvrir, chacun à son volume. Elle demande un [programme à part, facultatif](#installer-la-musique), qui apporte aussi la recherche par titre et les playlists.
 - Une musique et une vidéo peuvent jouer en même temps, chacune avec sa file ; droit de lancer par canal, et interrupteur pour tout le serveur.
 - Texte des messages à sélectionner et à copier, comme sur une page web.
@@ -108,7 +108,7 @@ Facultatif : sans elle, les vidéos se lancent avec leur lien. Il faut :
 - l'image `smbpunt/disvoice-music`, dans la même version que le serveur ;
 - la clé que le programme affiche au premier démarrage, à recopier dans `[playback] companion_key`.
 
-Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/MUSIQUE.md).
+Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/MUSIC.md).
 
 ### Variables d'environnement
 
@@ -137,7 +137,7 @@ Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/M
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
 - Par canal vocal, `playback = "everyone" | "admins" | "nobody"` règle qui peut y lancer une musique ou une vidéo (`"everyone"` par défaut ; `"nobody"` vaut aussi pour les admins).
-- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe la musique et les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative ([installer la musique](docs/MUSIQUE.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
+- La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe la musique et les vidéos pour tout le serveur, admins compris, sans effacer le droit des canaux) et `companion_key`, la clé publique du programme de musique, facultative ([installer la musique](docs/MUSIC.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
 - `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
@@ -316,7 +316,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Documentation : [cahier des charges](docs/SPEC.md), [plan](docs/PLAN.md), [décisions et mesures](docs/DECISIONS.md), [recettes](docs/RECETTE.md), [protocole](docs/PROTOCOL.md), [règles de code](CLAUDE.md).
+Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Documentation : [cahier des charges](docs/SPEC.md), [plan](docs/PLAN.md), [méthode de travail](docs/WORKFLOW.md), [décisions et mesures](docs/DECISIONS.md), [recettes](docs/ACCEPTANCE.md), [protocole](docs/PROTOCOL.md), [règles de code](CLAUDE.md).
 
 ## Limites connues
 

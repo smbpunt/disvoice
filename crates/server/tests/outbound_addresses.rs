@@ -10,7 +10,7 @@ use common::fake_net::FakeWorld;
 use common::fake_site::Route;
 use disvoice_server::outbound::{Deadline, OutboundError, Rules};
 
-/// At least one address per range of the list of `docs/PLAN.md`.
+/// At least one address per range of the list of `docs/v1.9/plan.md`.
 const REFUSED: &[&str] = &[
     // 0.0.0.0/8
     "0.0.0.0",

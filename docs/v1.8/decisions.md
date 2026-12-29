@@ -20,7 +20,7 @@ Six analyses en lecture seule, vérifiées dans les fichiers cités avant d'écr
 
 ## V1.8 — choix du cadrage
 
-Choix faits le 19/12/2026 en écrivant F315 à F378 et le protocole 9, là où `docs/v1.8/spec.md` ne dit rien ou ne colle plus au produit. **Tous sont à valider par Bastien** ; ils sont repris, avec leur lettre, dans [essais.md](essais.md#choix-à-valider-v18). Les choix de `docs/v1.8/spec.md` lui-même ne sont pas rouverts.
+Choix faits le 19/12/2026 en écrivant F315 à F378 et le protocole 9, là où `docs/v1.8/spec.md` ne dit rien ou ne colle plus au produit. **Tous sont à valider par Bastien** ; ils sont repris, avec leur lettre, dans [manual-tests.md](manual-tests.md#choix-à-valider-v18). Les choix de `docs/v1.8/spec.md` lui-même ne sont pas rouverts.
 
 Conversations :
 

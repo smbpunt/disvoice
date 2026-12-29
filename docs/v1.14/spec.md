@@ -67,7 +67,7 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Ces actions valent **pour tout le monde**, faites avec nos boutons ou **directement dans l'image YouTube** : si celui qui a la main met en pause, c'est en pause pour tous.
 - **Un admin a toujours la main** : il fait tout cela sur n'importe quelle lecture, l'arrête ou vide sa file.
 - S'il quitte le canal, la lecture continue et **toutes les personnes du canal** peuvent la contrôler.
-- Tout se fait par des commandes et par des **boutons dans l'appel** : sous la vidéo, une barre avec l'avancement, la file, pause, suivant et vitesse ; pour la musique, la carte du bot. [Maquettes](maquettes.html) du 28/12/2026.
+- Tout se fait par des commandes et par des **boutons dans l'appel** : sous la vidéo, une barre avec l'avancement, la file, pause, suivant et vitesse ; pour la musique, la carte du bot. [Maquettes](mockups.html) du 28/12/2026.
 - La carte du bot a aussi une petite barre d'avancement. Tous ceux du canal y voient le bouton « File ».
 - **Dans chaque file**, des boutons, qui n'agissent que sur elle : « Suivant » pour ce qui joue ; pour un admin, « Vider la file », « Tout arrêter » et l'ordre, changé en faisant glisser une ligne ; pour un membre, « Retirer mes demandes ». Les commandes restent. `!pause`, `!skip` et les autres agissent sur ce qui joue ; si une musique et une vidéo sont lancées en même temps, on précise : `!skip musique` ou `!skip vidéo`. Une vidéo que personne ne regarde encore compte aussi.
 - **En plein écran**, la barre de la vidéo disparaît après 3 secondes sans bouger la souris et revient dès qu'elle bouge. Ailleurs, elle reste visible.

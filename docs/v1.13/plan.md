@@ -1,10 +1,10 @@
 # Disvoice V1.13 — Plan d'implémentation
 
-Partie V1.13 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.13 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.13
 
-« Thèmes » : trois thèmes de plus, thèmes importés, thème de serveur. Exigences F490 à F513 de [v1.13/exigences.md](exigences.md) ; F80, F81, F90, F156, F157, F159 à F161, F171, F176, F181, F255, F259, F262 et F439 étendues. Choix fonctionnels arrêtés : `docs/v1.13/spec.md`, qui fait foi. Choix techniques, valeurs des thèmes et choix de cadrage à valider : [v1.13/decisions.md](decisions.md). Commence quand la V1.12 est finie. Deux livraisons, chacune avec sa version : `0.13.0-beta.1` (thèmes et import, sans toucher au protocole ni au serveur), puis `0.13.0-beta.2` (thème de serveur, protocole 13).
+« Thèmes » : trois thèmes de plus, thèmes importés, thème de serveur. Exigences F490 à F513 de [v1.13/requirements.md](requirements.md) ; F80, F81, F90, F156, F157, F159 à F161, F171, F176, F181, F255, F259, F262 et F439 étendues. Choix fonctionnels arrêtés : `docs/v1.13/spec.md`, qui fait foi. Choix techniques, valeurs des thèmes et choix de cadrage à valider : [v1.13/decisions.md](decisions.md). Commence quand la V1.12 est finie. Deux livraisons, chacune avec sa version : `0.13.0-beta.1` (thèmes et import, sans toucher au protocole ni au serveur), puis `0.13.0-beta.2` (thème de serveur, protocole 13).
 
 F493 (« Clair » et « Sombre » ne bougent pas) et F511 (sortir d'un thème illisible) sont exigées avec leurs tests.
 

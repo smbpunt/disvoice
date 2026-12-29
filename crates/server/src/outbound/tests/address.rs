@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use crate::outbound::address::is_refused;
 use crate::outbound::{OutboundError, VerifiedAddress};
 
-/// Refused ranges, written from `docs/PLAN.md` and independent from the
+/// Refused ranges, written from `docs/v1.9/plan.md` and independent from the
 /// rule. IPv6: everything outside `2000::/3` is written as three ranges.
 const TABLE: &[&str] = &[
     "0.0.0.0/8",

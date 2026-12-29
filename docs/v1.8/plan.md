@@ -1,6 +1,6 @@
 # Disvoice V1.8 — Plan d'implémentation
 
-Partie V1.8 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.8 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.8
 
@@ -39,7 +39,7 @@ Code jetable, dans des `examples/` sur une branche `proto/v1.8` qui n'est pas fu
 | **T117** — coût des messages privés | Base générée : 2 000 membres, 1 000 conversations pour un même membre, 1 000 000 de messages privés et 1 000 000 de messages de canaux. (a) Première page de la liste des conversations (50). (b) Non-lus de ce membre à la connexion. (c) Passe de rétention qui retire 200 000 messages pendant qu'une autre connexion lit un historique : latence de cette lecture. (d) Octets par message privé et par message de canal (taille de la base divisée par le nombre de lignes, index compris). (e) Lecture de la disposition avec 100 000 conversations dans `channels`. | (a) Moins de 50 ms au p95. (b) Moins de 50 ms au p95. (c) Moins de 50 ms au p95 pendant toute la passe. (d) Moins de 1,2 fois. (e) Moins de 10 ms, comme sans conversation. | Les mesures (a) et (b) se font avec ce que le plan retient déjà : dernière activité gardée dans `conversations`, non-lus bornés aux 100 conversations les plus récentes (`MAX_UNREAD_CONVERSATIONS`). (a) Dernière activité recopiée par participant dans `conversation_members`, avec un index couvrant (membre, masquée, activité). (b) Compteur de non-lus tenu par participant, mis à jour à l'envoi, au lieu d'être compté à la connexion. (c) Lots de 500 messages par transaction, puis de 100, avec une pause entre deux lots. (d) Un index en moins, choisi d'après le plan des requêtes. (e) Index partiel sur `place = 'layout'`. Si (c) ou (e) ne tiennent toujours pas : tables de messages à part pour les conversations, et le plan est repris avant T120. |
 | **T118** — notifications système | macOS, exemple lancé depuis un `.app` signé ad hoc (script de `scripts/bundle-macos.sh`), code écrit avec `objc2-user-notifications`. (a) Demande d'autorisation : réponse reçue, accordée ou refusée, sans plantage ; état relu. (b) Si accordée : 20 notifications muettes, délai entre la demande et la fin de `add`. (c) Même exemple lancé hors paquet (`cargo run`) : pas de plantage, « indisponible ». (d) Le délégué reçoit l'ouverture d'une notification (déclenchée à la main, essai T118.2). Windows : toast WinRT par `CreateToastNotifierWithId`, identifiant d'application inscrit dans `HKCU\Software\Classes\AppUserModelId`, compilé par la CI seulement. | (a) Réponse en moins de 5 s après le choix, état relu identique. (b) Moins de 1 s au p95, 20 sur 20 sans erreur. (c) Aucun plantage. (d) Non mesuré par l'agent : vu à l'essai T118.2. La CI compile l'exemple Windows. | macOS, autorisation impossible avec la signature ad hoc : pas de notification sur macOS tant qu'il n'y a pas de Developer ID ; l'onglet affiche « Indisponible sur ce système. », la pastille et le son restent ; noté « à valider par Bastien ». Windows, toast non affiché ou clic non reçu client caché : bulle de l'icône (`Shell_NotifyIconW`, `NIF_INFO`), dont le clic est reçu par la fenêtre de l'icône. Aucune API dépréciée (`NSUserNotification`) n'est utilisée. |
 
-T116 et T118 sont mesurés sous macOS par l'agent, fenêtre ouverte le moins longtemps possible, sans clic ni frappe simulés, et sans répondre à une boîte du système : ce qui demande un clic (icône, menu, notification, autorisation) ne se vérifie qu'à la main ([v1.8/essais.md](essais.md)), comme tout le comportement sous Windows. Ces essais se font à la séance de fin, sur le client fini : T123 et T130 livrent donc, derrière le même trait, le chemin principal et le repli de chaque système (fenêtre réduite et bulle de l'icône sous Windows), et le choix entre les deux se fait d'après les essais, par une constante de `crates/platform`. T117 n'ouvre aucune fenêtre.
+T116 et T118 sont mesurés sous macOS par l'agent, fenêtre ouverte le moins longtemps possible, sans clic ni frappe simulés, et sans répondre à une boîte du système : ce qui demande un clic (icône, menu, notification, autorisation) ne se vérifie qu'à la main ([v1.8/manual-tests.md](manual-tests.md)), comme tout le comportement sous Windows. Ces essais se font à la séance de fin, sur le client fini : T123 et T130 livrent donc, derrière le même trait, le chemin principal et le repli de chaque système (fenêtre réduite et bulle de l'icône sous Windows), et le choix entre les deux se fait d'après les essais, par une constante de `crates/platform`. T117 n'ouvre aucune fenêtre.
 
 ### Ordre des tâches
 
@@ -86,40 +86,40 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](../v1.2/plan.md) à
 
 ### Étape 68 — Prototypes (2 agents)
 
-T116 et T117 sont faites : [historique.md](historique.md).
+T116 et T117 sont faites : [history.md](history.md).
 
 ### Étape 69 — Notifications (prototype), protocole (2 agents)
 
-T118 et T119 sont faites : [historique.md](historique.md).
+T118 et T119 sont faites : [history.md](history.md).
 
 ### Étape 70 — Messages privés côté serveur, sons côté client (2 agents)
 
-T120 et T121 sont faites : [historique.md](historique.md).
+T120 et T121 sont faites : [history.md](history.md).
 
 ### Étape 71 — Groupes côté serveur, arrière-plan côté client (2 agents)
 
-T122 et T123 sont faites : [historique.md](historique.md).
+T122 et T123 sont faites : [history.md](history.md).
 
 ### Étape 72 — Blocage côté serveur, messages privés côté client (2 agents)
 
-T124 et T125 sont faites : [historique.md](historique.md).
+T124 et T125 sont faites : [history.md](history.md).
 
 ### Étape 73 — Rétention côté serveur, groupes côté client (2 agents)
 
-T126 et T127 sont faites : [historique.md](historique.md).
+T126 et T127 sont faites : [history.md](history.md).
 
 ### Étape 74 — Photo du serveur côté serveur, blocage côté client (2 agents)
 
-T128 et T129 sont faites : [historique.md](historique.md).
+T128 et T129 sont faites : [history.md](history.md).
 
 ### Étape 75 — Notifications, outils (2 agents)
 
-T130 et T131 sont faites : [historique.md](historique.md).
+T130 et T131 sont faites : [history.md](history.md).
 
 ### Étape 76 — Photo du serveur, amis en ligne (2 agents)
 
-T132 et T133 sont faites : [historique.md](historique.md).
+T132 et T133 sont faites : [history.md](history.md).
 
 ### Étape 77 — Recette
 
-T134 est faite : [historique.md](historique.md).
+T134 est faite : [history.md](history.md).

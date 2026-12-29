@@ -1,6 +1,6 @@
 # Disvoice V1.7 — Plan d'implémentation
 
-Partie V1.7 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.7 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.7
 
@@ -34,7 +34,7 @@ Code jetable, dans des `examples/` sur une branche `proto/v1.7` qui n'est pas fu
 | **T99** — inactivité et verrouillage | macOS, binaire d'exemple lancé sans la permission « Surveillance de l'entrée » (état relevé par `CGPreflightListenEventAccess` et noté). (a) `CGEventSource::seconds_since_last_event_type` (état combiné de la session, tout type d'événement), lue toutes les secondes pendant 120 s. (b) Coût de 10 000 lectures. (c) `CGSessionCopyCurrentDictionary` (clé `CGSSessionScreenIsLocked`) et `CGDisplayIsAsleep` : lecture et coût de 10 000 lectures. Windows : le même exemple, écrit avec `GetLastInputInfo`, `GetTickCount64` et `WTSQuerySessionInformationW` (`WTSSessionInfoEx`), compilé par la CI seulement. | (a) Sans la permission, la valeur est lisible ; d'une lecture à l'autre elle monte d'environ 1 s ou retombe près de 0, jamais autre chose (120 lectures, 0 écart). (b) Moins de 1 ms par lecture au p99. (c) Session ouverte et écran allumé lus comme tels, moins de 1 ms au p99. La CI compile l'exemple Windows. | (a) ou (b) en échec : l'inactivité est celle de la fenêtre de Disvoice (événements reçus par GPUI), noté « à valider par Bastien », et F288 est précisée. (c) en échec sur un système : F289 n'y est pas livrée, seule la durée joue ; noté « à valider par Bastien » et dans les essais. Aucun observateur Objective-C, aucune fenêtre cachée de plus : si la lecture périodique ne suffit pas, on s'arrête là. |
 | **T100** — photos dans le fil et la liste | Fenêtre de 1440×900, fil en `list` virtualisée de 200 messages de 50 auteurs, un avatar de 36 px par message, et liste de 50 membres ; sources : 50 photos de 256 px (JPEG et PNG mêlés), par `PictureCache`. Même fil avec les initiales, en témoin. Défilement piloté de bout en bout, puis fil quitté. Mémoire lue par le processus lui-même. | Coût des photos au-dessus du témoin : pic < 20 Mo ; fil quitté : retour à moins de 5 Mo du témoin ; intervalle p95 entre deux dessins < 16,7 ms ; aucune photo absente d'une capture prise à l'arrêt ; avatar rond net (pas de carré, pas de bord crénelé visible sur la capture). | Dans l'ordre : (1) décoder chaque photo à deux fois sa taille d'affichage avant de la donner au cache (64, 88 ou 264 px) ; (2) une seule image décodée par membre, partagée par toutes ses apparitions ; (3) pas d'avatar dans le fil sur les messages qui suivent un message du même auteur, noté « à valider par Bastien », F300 précisée. Si aucun ne tient : pas d'avatar dans le fil, noté de même. |
 
-T100 est mesuré sous macOS par l'agent, fenêtre ouverte le moins longtemps possible, sans clic ni frappe simulés. T99 ne verrouille pas l'écran et ne met rien en veille : l'état « verrouillé » et l'état « écran en veille » ne se vérifient qu'à la main ([essais.md](essais.md)), comme tout le comportement sous Windows.
+T100 est mesuré sous macOS par l'agent, fenêtre ouverte le moins longtemps possible, sans clic ni frappe simulés. T99 ne verrouille pas l'écran et ne met rien en veille : l'état « verrouillé » et l'état « écran en veille » ne se vérifient qu'à la main ([manual-tests.md](manual-tests.md)), comme tout le comportement sous Windows.
 
 ### Ordre des tâches
 
@@ -83,40 +83,40 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](../v1.2/plan.md) à
 
 ### Étape 58 — Prototypes (2 agents)
 
-T99 est faite, T100 est faite sans ses mesures de dessin (à refaire machine libre, essai T100.3) : [v1.7/historique.md](historique.md). Pistes retenues : lecture périodique de l'inactivité du système ; photos décodées à deux fois leur taille d'affichage, une image par membre (replis 1 et 2 de T100).
+T99 est faite, T100 est faite sans ses mesures de dessin (à refaire machine libre, essai T100.3) : [v1.7/history.md](history.md). Pistes retenues : lecture périodique de l'inactivité du système ; photos décodées à deux fois leur taille d'affichage, une image par membre (replis 1 et 2 de T100).
 
 ### Étape 59 — Protocole
 
-T101 est faite : [v1.7/historique.md](historique.md).
+T101 est faite : [v1.7/history.md](history.md).
 
 ### Étape 60 — Pseudo côté serveur, inactivité côté client (2 agents)
 
-T102 et T103 sont faites : [v1.7/historique.md](historique.md).
+T102 et T103 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 61 — Mentions côté serveur, pseudo côté client (2 agents)
 
-T104 et T105 sont faites : [v1.7/historique.md](historique.md).
+T104 et T105 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 62 — Statut côté serveur, mentions côté client (2 agents)
 
-T106 et T107 sont faites : [v1.7/historique.md](historique.md).
+T106 et T107 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 63 — Photo côté serveur, statut côté client (2 agents)
 
-T108 et T109 sont faites : [v1.7/historique.md](historique.md).
+T108 et T109 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 64 — Page de profil, fiche d'un membre (2 agents)
 
-T110 et T111 sont faites : [v1.7/historique.md](historique.md).
+T110 et T111 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 65 — Fiche de partout, MCP (2 agents)
 
-T112 et T113 sont faites : [v1.7/historique.md](historique.md).
+T112 et T113 sont faites : [v1.7/history.md](history.md).
 
 ### Étape 66 — Photos partout
 
-T114 est faite : [v1.7/historique.md](historique.md).
+T114 est faite : [v1.7/history.md](history.md).
 
 ### Étape 67 — Recette
 
-T115 est faite : [v1.7/historique.md](historique.md).
+T115 est faite : [v1.7/history.md](history.md).

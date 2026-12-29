@@ -155,7 +155,7 @@ fn explained(error: io::Error, data: &Path) -> anyhow::Error {
     let what = match std::fs::metadata(data) {
         Ok(folder) if denied => format!(
             "data folder {}: it belongs to account {}, and this program runs as account {}, which \
-             cannot use it (see docs/MUSIQUE.md)",
+             cannot use it (see docs/MUSIC.md)",
             data.display(),
             folder.uid(),
             rustix::process::geteuid().as_raw(),

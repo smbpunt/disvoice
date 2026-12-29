@@ -8,9 +8,9 @@ Identité visuelle, navigation et traduction. Choix fonctionnels arrêtés : `do
 
 ### Reprise — état au 09/12/2026
 
-V1.4 terminée côté code : T43 à T55 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [v1.4/historique.md](historique.md), recette dans [v1.4/recette.md](recette.md)). T54 a corrigé les six écarts relevés par Bastien ([v1.4/essais.md](essais.md), « Retours de la séance », R1 à R6), T55 le septième (R7 : retour à l'appel depuis le chat d'un salon vocal). Aucune tâche en cours, aucune tâche bloquée.
+V1.4 terminée côté code : T43 à T55 sont cochées et sur `main`, version `0.4.0-beta.1` (détail dans [v1.4/history.md](history.md), recette dans [v1.4/acceptance.md](acceptance.md)). T54 a corrigé les six écarts relevés par Bastien ([v1.4/manual-tests.md](manual-tests.md), « Retours de la séance », R1 à R6), T55 le septième (R7 : retour à l'appel depuis le chat d'un salon vocal). Aucune tâche en cours, aucune tâche bloquée.
 
-**Reste à Bastien** : revoir R1 à R7 à l'écran (« Revu après T54 » et « Revu après T55 » dans [v1.4/essais.md](essais.md), avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8. Le tag `v0.4.0-beta.1` est posé (09/12/2026).
+**Reste à Bastien** : revoir R1 à R7 à l'écran (« Revu après T54 » et « Revu après T55 » dans [v1.4/manual-tests.md](manual-tests.md), avec les points non vérifiés à l'écran listés juste dessous) ; le reste de la séance d'essais à la main (déroulé en tête du § 8, mesures du client « non mesuré ») ; les « Choix à valider (V1.4) » à la fin du même § 8. Le tag `v0.4.0-beta.1` est posé (09/12/2026).
 
 ### Architecture V1.4
 
@@ -38,7 +38,7 @@ Code jetable, dans `crates/client/examples/` sur une branche `proto/v1.4` qui n'
 
 **Résultat (08/12/2026)** : piste B retenue (taches calculées en basse résolution et étirées, tuile de grain de 256 pixels répétée). Elle tient les quatre critères sur le Mac de l'essai ; la piste A échoue sur la mémoire. Chiffres, réserves et consignes d'intégration pour T47 dans [v1.4/decisions.md](decisions.md).
 
-Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette et le rendu sous Windows sont des essais à la main ([v1.4/essais.md](essais.md)) : la V1.4 ne les attend pas, et changer de piste après coup reste un changement de la seule entité du fond.
+Les mesures sont prises sous macOS par l'agent. La ressemblance avec la maquette et le rendu sous Windows sont des essais à la main ([v1.4/manual-tests.md](manual-tests.md)) : la V1.4 ne les attend pas, et changer de piste après coup reste un changement de la seule entité du fond.
 
 ### Ordre des tâches
 
@@ -69,4 +69,4 @@ Ceux de la V1.2 et de la V1.3 s'appliquent (sauf « un changement visuel hors de
 - Un comportement décidé dans `crates/client` (thème appliqué, langue choisie, accueil calme ou non, tri et rangement des serveurs, état affiché sous un avatar) au lieu d'une fonction pure testée de `client-core`.
 - Quelque chose qui se redessine en continu fenêtre au repos (fond, animation).
 - Une dépendance ajoutée sans ligne dans [v1.4/decisions.md](decisions.md).
-- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.4/essais.md](essais.md), chiffres « non mesuré » sinon.
+- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.4/manual-tests.md](manual-tests.md), chiffres « non mesuré » sinon.

@@ -1,6 +1,6 @@
 # Disvoice V1.9 — Spec fonctionnelle (choix arrêtés)
 
-Ce fichier rassemble les choix fonctionnels de la V1.9, arrêtés avec Bastien le 21/12/2026. Les exigences numérotées restent à écrire dans `docs/v1.9/exigences.md`, les tâches dans `docs/PLAN.md`.
+Ce fichier rassemble les choix fonctionnels de la V1.9, arrêtés avec Bastien le 21/12/2026. Les exigences numérotées restent à écrire dans `docs/v1.9/requirements.md`, les tâches dans `docs/PLAN.md`.
 
 La V1.9 porte sur les **aperçus de liens** : sous un message, titre, description et miniature du lien, comme sur Discord ou Slack. Elle ne touche ni au vocal, ni à la vidéo, ni au partage d'écran. Elle révise le principe « aucun service tiers contacté » de `docs/SPEC.md` et l'exigence F202 (« aucun aperçu n'est chargé »).
 

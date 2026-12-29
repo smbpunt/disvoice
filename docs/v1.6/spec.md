@@ -11,7 +11,7 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 ## 0. Avant et pendant la V1.6
 
 - **Code en anglais, en tout premier** : avant toute autre tâche de la V1.6, ce qui reste en français dans le code est traduit d'un coup (commentaires, journaux, erreurs internes, noms de tests), comme le demande `CLAUDE.md`. Environ 8 500 lignes de commentaires, réparties sur près de 900 fichiers (client-core 4 100, server 2 100, platform 900, client 700, le reste moins de 200 chacun). Une tâche par crate, en parallèle (les fichiers ne se croisent pas), et aucune autre tâche en route tant qu'elles ne sont pas toutes fusionnées. Rien d'autre ne change : ni le comportement, ni les textes affichés (catalogues `i18n`), ni les messages du protocole, ni le fichier de configuration. Les tests qui lisent un texte traduit suivent.
-- Les retours RS5 à RS7 de la séance du 10/12/2026 (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet sous Windows, voir `docs/v1.5/essais.md`) sont corrigés pendant la V1.6, par une tâche à part, client seul, une fois la traduction fusionnée.
+- Les retours RS5 à RS7 de la séance du 10/12/2026 (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet sous Windows, voir `docs/v1.5/manual-tests.md`) sont corrigés pendant la V1.6, par une tâche à part, client seul, une fois la traduction fusionnée.
 
 ## 1. Transport et stockage
 

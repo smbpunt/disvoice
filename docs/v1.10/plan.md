@@ -1,10 +1,10 @@
 # Disvoice V1.10 — Plan d'implémentation
 
-Partie V1.10 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [historique.md](historique.md).
+Partie V1.10 de [PLAN.md](../PLAN.md). Toutes les tâches sont faites : [history.md](history.md).
 
 ## V1.10
 
-« Vocal » : la parole prioritaire d'un admin, qui baisse les autres voix chez les auditeurs de son canal, et l'alerte micro coupé, qui prévient qu'on parle dans le vide. Exigences F429 à F447 de [v1.10/exigences.md](exigences.md) ; F20, F25, F59, F62, F65, F76, F90, F102, F138 à F140, F142, F145, F181, F262 et F357 étendues. Choix fonctionnels arrêtés : `docs/v1.10/spec.md`, qui fait foi. Choix techniques et choix de cadrage à valider : [v1.10/decisions.md](decisions.md). Protocole 11, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T153. Version visée à la fin : `0.10.0-beta.1`.
+« Vocal » : la parole prioritaire d'un admin, qui baisse les autres voix chez les auditeurs de son canal, et l'alerte micro coupé, qui prévient qu'on parle dans le vide. Exigences F429 à F447 de [v1.10/requirements.md](requirements.md) ; F20, F25, F59, F62, F65, F76, F90, F102, F138 à F140, F142, F145, F181, F262 et F357 étendues. Choix fonctionnels arrêtés : `docs/v1.10/spec.md`, qui fait foi. Choix techniques et choix de cadrage à valider : [v1.10/decisions.md](decisions.md). Protocole 11, décrit ci-dessous et écrit dans [PROTOCOL.md](../PROTOCOL.md) par T153. Version visée à la fin : `0.10.0-beta.1`.
 
 F447 (micro fermé, aucune voix ne quitte la machine) est exigée avec ses tests : T156 et T157 ne sont finies que s'ils existent tous et passent (sauf ceux de la touche de parole prioritaire, portés par T159), et aucune tâche suivante ne les affaiblit.
 
@@ -58,7 +58,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-Toutes faites : voir [v1.10/historique.md](historique.md).
+Toutes faites : voir [v1.10/history.md](history.md).
 
 
 ### Refus à la relecture

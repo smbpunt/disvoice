@@ -6,19 +6,19 @@ Partie V1.5 de [PLAN.md](../PLAN.md).
 
 Chat texte : mise en forme, liens, emojis et réactions, réponses, messages épinglés, recherche. Exigences F190 à F224 de [SPEC.md](../SPEC.md), F30, F32, F33, F34, F35, F76, F112, F114, F115, F152, F153, F164, F168 à F171, F174, F177, F180 et F183 modifiées. Choix fonctionnels arrêtés : `docs/v1.5/spec.md`. Protocole 5 : [PROTOCOL.md](../PROTOCOL.md). Version : `0.5.0-beta.1`, puis `0.5.0-beta.2` avec les corrections de la séance du 10/12/2026 (T71 à T73 : F220 modifiée, F225 à F227 ajoutées).
 
-Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [ESSAIS.md](../ESSAIS.md) (triée le 10/12/2026).
+Les essais à la main de la V1.2 à la V1.5 sont regroupés dans une seule liste, [MANUAL-TESTS.md](../MANUAL-TESTS.md) (triée le 10/12/2026).
 
 ### Reprise — état au 10/12/2026
 
-**La V1.5 est codée : T56 à T73 sont faits et sur `main`**, version `0.5.0-beta.2` dans `Cargo.toml`, tag `v0.5.0-beta.2` posé. Recette : [v1.5/recette.md](recette.md), « Recette V1.5 » (faite sur `0.5.0-beta.1`, avant T71 à T73). Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
+**La V1.5 est codée : T56 à T73 sont faits et sur `main`**, version `0.5.0-beta.2` dans `Cargo.toml`, tag `v0.5.0-beta.2` posé. Recette : [v1.5/acceptance.md](acceptance.md), « Recette V1.5 » (faite sur `0.5.0-beta.1`, avant T71 à T73). Aucune tâche en cours, aucune branche à fusionner (prototypes sur `proto/v1.5`, non fusionnée, à garder pour mémoire).
 
-**Retours de la séance du 10/12/2026** ([v1.5/essais.md](essais.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [PISTES.md](../PISTES.md) ; l'écran d'administration reste de côté. RS5 à RS7, relevés ensuite sous Windows sur la `0.5.0-beta.2` (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet), restent à corriger.
+**Retours de la séance du 10/12/2026** ([v1.5/manual-tests.md](manual-tests.md), « Retours de la séance ») : RS1, RS3 et RS4 sont corrigés par T71, T72 et T73. RS2 (bouton des épinglés) est reporté dans [IDEAS.md](../IDEAS.md) ; l'écran d'administration reste de côté. RS5 à RS7, relevés ensuite sous Windows sur la `0.5.0-beta.2` (boutons du partage qui débordent, boutons de la fenêtre qui flottent, « Plein écran » sans effet), restent à corriger.
 
 **Reste à Bastien** :
 
-- la séance d'essais à la main : [ESSAIS.md](../ESSAIS.md), dans l'ordre de la liste, **en commençant par T71.1 à T71.3** (la fenêtre n'a plus de barre de titre native : la déplacer, l'agrandir, la fermer, sur Mac puis sous Windows). Rien de T71 à T73 n'a été vu à l'écran ;
+- la séance d'essais à la main : [MANUAL-TESTS.md](../MANUAL-TESTS.md), dans l'ordre de la liste, **en commençant par T71.1 à T71.3** (la fenêtre n'a plus de barre de titre native : la déplacer, l'agrandir, la fermer, sur Mac puis sous Windows). Rien de T71 à T73 n'a été vu à l'écran ;
 - la mémoire du client avec un fil de 300 messages et le sélecteur d'emojis ouvert : non mesurée (T70.2) ;
-- les « Choix à valider (V1.5) », à la fin de [v1.5/essais.md](essais.md), et les choix de T71 à T73 dans [v1.5/decisions.md](decisions.md) ;
+- les « Choix à valider (V1.5) », à la fin de [v1.5/manual-tests.md](manual-tests.md), et les choix de T71 à T73 dans [v1.5/decisions.md](decisions.md) ;
 
 **À savoir pour la suite** :
 
@@ -57,9 +57,9 @@ Code jetable, dans des `examples/` sur une branche `proto/v1.5` qui n'est pas fu
 
 **Résultat de T57 (09/12/2026)** : piste A retenue (table FTS5 des mots pliés, `tokenize='ascii', detail=none, prefix='2'`, connexion unique), aucun repli. Tous les critères tenus sur un million de messages, juste après `optimize` comme sur un index qui a vécu sans. Chiffres, schéma, requête et consignes pour T58 et T64 dans [v1.5/decisions.md](decisions.md), « V1.5 — mesures des prototypes ».
 
-**Résultat de T56 (09/12/2026)** : fil en `list` virtualisée de GPUI (le conteneur défilant ordinaire échoue sur la mémoire et sur la frappe), saisie maison sans repli, saut par `ListState::scroll_to` (message visé en haut), italique par le fichier `Geist-Italic.ttf`, code en `GeistMono-Regular.ttf`. **Sélecteur d'emojis : critère de mémoire non tenu, et aucun repli du tableau ne le tient** (environ 70 Ko par emoji distinct dessiné, jamais rendus par GPUI 0.2.2 : +45 Mo pour la plus grosse catégorie, +134 Mo une fois tous les emojis vus). T66 applique « une catégorie à la fois, plus la recherche » et la limite est soumise à Bastien ([v1.5/essais.md](essais.md)). Chiffres et consignes pour T61, T63, T65 et T66 dans [v1.5/decisions.md](decisions.md), « V1.5 — mesures des prototypes ».
+**Résultat de T56 (09/12/2026)** : fil en `list` virtualisée de GPUI (le conteneur défilant ordinaire échoue sur la mémoire et sur la frappe), saisie maison sans repli, saut par `ListState::scroll_to` (message visé en haut), italique par le fichier `Geist-Italic.ttf`, code en `GeistMono-Regular.ttf`. **Sélecteur d'emojis : critère de mémoire non tenu, et aucun repli du tableau ne le tient** (environ 70 Ko par emoji distinct dessiné, jamais rendus par GPUI 0.2.2 : +45 Mo pour la plus grosse catégorie, +134 Mo une fois tous les emojis vus). T66 applique « une catégorie à la fois, plus la recherche » et la limite est soumise à Bastien ([v1.5/manual-tests.md](manual-tests.md)). Chiffres et consignes pour T61, T63, T65 et T66 dans [v1.5/decisions.md](decisions.md), « V1.5 — mesures des prototypes ».
 
-T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([v1.5/essais.md](essais.md)) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
+T56 est mesuré sous macOS par l'agent. Le rendu sous Windows (emojis en couleur, italique, police du code) et la composition au clavier (accent mort, `´` puis `e`) sont des essais à la main ([v1.5/manual-tests.md](manual-tests.md)) : la V1.5 ne les attend pas (règle du 29/11/2026), et le repli du tableau s'applique à la tâche concernée si un essai échoue.
 
 ### Ordre des tâches
 
@@ -92,17 +92,17 @@ Ceux de la V1.2, de la V1.3 et de la V1.4 s'appliquent ([v1.2/plan.md](../v1.2/p
 - Une mise en forme, un emoji ou une réaction hors de `docs/v1.5/spec.md` : titres, tableaux, images, couleurs dans le code, souligné, emoji personnalisé, aperçu de lien.
 - Une dépendance ajoutée, au serveur comme au client, sans ligne dans [v1.5/decisions.md](decisions.md) ; une dépendance du serveur autre que `emojis` et `unicode-normalization`, ou l'image Docker au-dessus de 50 Mo.
 - Une tâche construite sur un prototype sans ses chiffres, ou sur une piste que le prototype a écartée.
-- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.5/essais.md](essais.md), chiffres « non mesuré » sinon.
+- Un essai à la main, un rendu ou une mesure déclarés vérifiés sans l'avoir été : essais dans [v1.5/manual-tests.md](manual-tests.md), chiffres « non mesuré » sinon.
 
 ### Étape 37 — Prototypes (2 agents)
 
-T56 et T57 sont faits : voir [v1.5/historique.md](historique.md).
+T56 et T57 sont faits : voir [v1.5/history.md](history.md).
 
-T62 à T70 sont faits : voir [v1.5/historique.md](historique.md).
+T62 à T70 sont faits : voir [v1.5/history.md](history.md).
 
 ### Retours de la séance — T71 à T73
 
-Corrections des retours RS1, RS3 et RS4 de [v1.5/essais.md](essais.md). Client seul : ni `crates/protocol`, ni `crates/server`, ni `crates/text` ne changent. Version `0.5.0-beta.2` et tag `v0.5.0-beta.2` une fois les trois tâches fusionnées et la CI verte.
+Corrections des retours RS1, RS3 et RS4 de [v1.5/manual-tests.md](manual-tests.md). Client seul : ni `crates/protocol`, ni `crates/server`, ni `crates/text` ne changent. Version `0.5.0-beta.2` et tag `v0.5.0-beta.2` une fois les trois tâches fusionnées et la CI verte.
 
 | Étape | Agent 1 | Agent 2 |
 | --- | --- | --- |
@@ -113,4 +113,4 @@ Un worktree par agent. T72 ne croise personne (`text_field`, `keys.rs`, `text_in
 
 Refus à la relecture, en plus de ceux de la V1.5 : un changement dans `crates/protocol`, `crates/server` ou `crates/text` ; une règle (droit à une action, portée, découpage en mots, historique d'annulation) écrite dans `crates/client` ; un texte affiché hors des catalogues `i18n` ; RS2 ou l'écran d'administration touchés.
 
-T71, T72 et T73 sont faites : voir [v1.5/historique.md](historique.md). T73 a été lancée avant la fusion de T71, pour ne pas attendre ses corrections ; le seul conflit a été `icons.rs`.
+T71, T72 et T73 sont faites : voir [v1.5/history.md](history.md). T73 a été lancée avant la fusion de T71, pour ne pas attendre ses corrections ; le seul conflit a été `icons.rs`.

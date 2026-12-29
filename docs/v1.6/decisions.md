@@ -61,7 +61,7 @@ Bot, MCP, retours :
 Fait le 10/12/2026. Règle appliquée : seuls les commentaires, les journaux, les erreurs internes et les noms de tests sont traduits. Restent en français, **à valider par Bastien** :
 
 - **Tout texte lu par une personne hors des catalogues `i18n`** : aide et sorties des outils en ligne de commande (`disvoice-cli`, `disvoice-mcp init`, `disvoice-bot init`, aide `clap` du serveur et du client), textes postés par le bot, invite et outils donnés au LLM, instructions et descriptions du MCP, textes du plan de configuration (« supprime #général et ses 340 messages »), commentaires écrits dans le fichier de configuration, messages des scripts de `scripts/`, notes de version de `release.yml`. Les traduire change ce que voit l'utilisateur : hors de la tâche. Conséquence visible : un outil en ligne de commande affiche son aide en français et ses erreurs internes en anglais.
-- **Erreurs qui remontent à l'écran** : les textes de `MediaError`, `ShareError`, `AudioError`, `VoiceError`, `ConnectionError` et voisins, dans `crates/platform` et `client-core`, que `i18n/errors.rs` insère dans un texte affiché ; les erreurs de validation de `crates/protocol` et celles de l'analyse du fichier de configuration, que le serveur renvoie dans `invalid_config`. Elles ne passent pas par les catalogues : les y faire entrer est un travail à part, noté dans [PISTES.md](../PISTES.md).
+- **Erreurs qui remontent à l'écran** : les textes de `MediaError`, `ShareError`, `AudioError`, `VoiceError`, `ConnectionError` et voisins, dans `crates/platform` et `client-core`, que `i18n/errors.rs` insère dans un texte affiché ; les erreurs de validation de `crates/protocol` et celles de l'analyse du fichier de configuration, que le serveur renvoie dans `invalid_config`. Elles ne passent pas par les catalogues : les y faire entrer est un travail à part, noté dans [IDEAS.md](../IDEAS.md).
 - **Données de test** : textes, pseudos et noms de canaux en français.
 - **Champ `description` des `Cargo.toml`**, et les fichiers d'exemple (`crates/server/config/disvoice.toml`, `crates/bot/disvoice-bot.example.toml`).
 
@@ -483,14 +483,14 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 ### T94 — recette des retours et version `0.6.0-beta.3`
 
 - **Image du README** : `README.md` montre `smbpunt/disvoice-server:0.6.0-beta.3`, la version du code. Cette image n'existera qu'au push du tag `v0.6.0-beta.3`, que T94 ne pose pas ; d'ici là, l'exemple de `compose.yaml` ne se télécharge pas. Même choix que T88 pour `beta.1`. **À valider par Bastien** (Y1).
-- **Choix à valider** : la limite « Après T88 » (« Enregistrer sous » annulé pendant le renommage) n'était pas dans la liste de [essais.md](essais.md) ; ajoutée en V9.
+- **Choix à valider** : la limite « Après T88 » (« Enregistrer sous » annulé pendant le renommage) n'était pas dans la liste de [manual-tests.md](manual-tests.md) ; ajoutée en V9.
 
 ### T96 — envoi de fichiers refusé (B1)
 
 - **Le serveur du 18/12 tournait-il sous Docker ?** La cause corrigée ne joue que sans dossier temporaire inscriptible : c'est le cas de l'image Docker, pas d'un binaire macOS lancé à la main. Si la séance utilisait le binaire natif, B1 a une autre cause, que ni l'agent ni le relecteur n'ont trouvée dans le code. **À valider par Bastien** (Z1) ; l'essai T96.1 le dira.
 - **`temp_store = MEMORY`** plutôt qu'un dossier temporaire dans le dossier de données : rien à créer ni à nettoyer. Les journaux et les tris de SQLite restent en mémoire, bornés par une requête ou un point de sauvegarde ; les plus gros sont la suppression d'un canal et les classements de l'onglet « Stockage ». Mémoire sur une grosse base **non mesurée**. **À valider par Bastien** (Z2).
 - **Dockerfile non touché** : l'image n'a toujours pas de `/tmp`. SQLite n'en a plus besoin.
-- **Test d'intégration** : il vérifie que SQLite n'écrit plus de fichier temporaire pendant 60 envois d'image, pas le refus lui-même (voir [historique.md](historique.md)).
+- **Test d'intégration** : il vérifie que SQLite n'écrit plus de fichier temporaire pendant 60 envois d'image, pas le refus lui-même (voir [history.md](history.md)).
 - **`README.md`** garde l'image `smbpunt/disvoice-server:0.6.0-beta.3` : il n'y a pas de tag `beta.4`, donc pas d'image `beta.4`. À l'inverse du choix Y1. **À valider par Bastien** (Z3).
 
 ### T97 — visionneuse ajustée et centrée (B3)

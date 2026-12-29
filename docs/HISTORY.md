@@ -1,0 +1,56 @@
+# Disvoice — Historique des tâches terminées
+
+Tâches cochées, gardées pour mémoire, une page par version. Le travail en cours est dans [PLAN.md](PLAN.md). La V1.1 contient aussi son architecture.
+
+- [V1](v1/history.md)
+- [V1.1](v1.1/history.md)
+- [V1.2](v1.2/history.md)
+- [V1.3](v1.3/history.md)
+- [V1.4](v1.4/history.md)
+- [V1.5](v1.5/history.md)
+- [V1.6](v1.6/history.md)
+- [V1.7](v1.7/history.md)
+- [V1.8](v1.8/history.md)
+- [V1.9](v1.9/history.md)
+- [V1.10](v1.10/history.md)
+- [V1.12](v1.12/history.md)
+- [V1.13](v1.13/history.md)
+- [V1.14](v1.14/history.md)
+
+## Fonctionnalités livrées
+
+Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en deux versions : les vidéos (`0.14.0-beta.1`), puis la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026).
+
+| Version | Fonctionnalité | En bref |
+| --- | --- | --- |
+| 1.9 | Aperçu de lien | Sous un message, titre, description et miniature du lien (YouTube, articles…), comme sur les réseaux sociaux ; réglage admin pour les couper |
+| 1.10 | Parole prioritaire | La voix d'un admin baisse celle des autres |
+| 1.10 | Alerte micro coupé | Micro coupé et voix détectée un moment (pas une toux) : un son prévient qu'on parle dans le vide |
+| 1.12 | Lanceur de partage revu | Écrans et applications rangés à part, aperçu en direct de la source choisie avant de lancer le partage |
+| 1.12 | Voir son propre partage | Pendant le partage, voir ce que les autres reçoivent |
+| 1.12 | Mosaïque de partages | Regarder plusieurs partages d'écran à la fois |
+| 1.12 | Webcam | Dans l'appel, à la place de l'avatar ; en bulle sur le partage de la même personne |
+| 1.12 | Menus déroulants | Partout où un bouton fait défiler des valeurs, un vrai menu |
+| 1.13 | Thème Néon | Fond sombre bleuté, jaune discret, traits fins, titres de section en police à chasse fixe |
+| 1.13 | Thème Noir et rouge | Noir chaud élégant, rouge rare (salon actif, parole, « Quitter »), titres en serif |
+| 1.13 | Thème Lignes de lumière | Fond nuit, grille discrète, contours fins cyan lumineux, halo autour de qui parle |
+| 1.13 | Choix du thème | Menu déroulant dans « Apparence », avec l'aperçu du thème choisi |
+| 1.13 | Fond animé | Fond légèrement animé dans les trois thèmes, désactivable |
+| 1.13 | Thèmes personnalisés | Créer un thème avec la documentation et l'importer dans son client |
+| 1.13 | Thème de serveur | Un admin choisit un thème pour son serveur ; chaque membre peut le refuser |
+| 1.14 | Vidéo YouTube en commun | Une commande lance une vidéo dans le canal, regardée par tous en même temps |
+| 1.14 | Musique dans un canal | `!play` joue un morceau YouTube pour tout le canal ; tous les canaux peuvent en même temps |
+| 1.14 | Recherche par titre | Les 5 premiers résultats, à choisir, pour la musique et pour les vidéos |
+| 1.14 | Playlists | Une playlist YouTube ajoute ses morceaux à la file, 100 par personne, avec un seul message dans le chat |
+| 1.14 | Musique et vidéo séparées | Chacune sa file, les deux en même temps si l'on veut |
+| 1.14 | Boutons de la file | Vider, tout arrêter ; un admin change l'ordre |
+| 1.14 | YouTube qui bloque | 10 minutes sans aucune demande, puis 30 ; la file est gardée |
+| 1.14 | Écrans vidéo et musique | Barre sous la vidéo, cachée en plein écran ; un seul volume ; musique en bot (#21) |
+| 1.14 | « Aller voir la vidéo » | Bouton dans le message du chat, dès que la vidéo est lancée |
+| 1.14 | Bandeaux d'information | Couleur et durée selon le message |
+| 1.14 | Texte du chat | À sélectionner et à copier comme sur le web (#24) |
+| 1.14 | Anneau de parole | Visible seulement si l'on est dans le même vocal (#20) |
+| 1.14 | Vue d'appel | Avatars centrés ; pendant un partage, seules les webcams restent au-dessus (#23) |
+| 1.14 | Bouton des épinglés | Masqué sans message épinglé |
+| 1.14 | Réduction de bruit | « Standard » et la cause sont montrées quand « Avancée » s'arrête (#19) |
+| 1.14 | Corrections | Boutons de la fenêtre et curseurs, partage sous Windows 10 (#18, à confirmer), fausse erreur de webcam |

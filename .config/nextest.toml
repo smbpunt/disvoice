@@ -5,7 +5,7 @@
 load-sensitive = { max-threads = 1 }
 
 # Tests that wait for real time or for several tasks in a row, and that have
-# failed on a loaded machine (list kept in `docs/PLAN.md`, "Tests instables
+# failed on a loaded machine (list kept in `docs/WORKFLOW.md`, "Tests instables
 # sous charge"). The group runs them one after the other; `threads-required`
 # also keeps the rest of the suite from running next to them.
 [[profile.default.overrides]]

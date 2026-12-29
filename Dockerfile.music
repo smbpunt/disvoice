@@ -1,5 +1,5 @@
 # Image of the music program (disvoice-music, F545), optional and separate from
-# the server image (F553). docs/MUSIQUE.md says what installing it implies.
+# the server image (F553). docs/MUSIC.md says what installing it implies.
 #
 #   docker build -f Dockerfile.music -t disvoice-music .
 #   docker compose --profile music up -d

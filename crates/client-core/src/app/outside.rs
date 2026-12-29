@@ -6,7 +6,7 @@ use super::about::REPOSITORY;
 /// Page opened outside the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OutsidePage {
-    /// What YouTube learns and what Disvoice keeps (`docs/CONFIDENTIALITE.md`).
+    /// What YouTube learns and what Disvoice keeps (`docs/PRIVACY.md`).
     Privacy,
     /// Terms of YouTube.
     YoutubeTerms,
@@ -20,9 +20,7 @@ impl OutsidePage {
     /// Its address.
     pub fn address(self) -> &'static str {
         match self {
-            Self::Privacy => {
-                "https://github.com/smbpunt/disvoice/blob/main/docs/CONFIDENTIALITE.md"
-            }
+            Self::Privacy => "https://github.com/smbpunt/disvoice/blob/main/docs/PRIVACY.md",
             Self::YoutubeTerms => "https://www.youtube.com/t/terms",
             Self::GooglePrivacy => "https://policies.google.com/privacy",
             Self::WebComponent if cfg!(target_os = "windows") => {
