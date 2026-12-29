@@ -142,7 +142,7 @@ Pour les membres, rien ne change.
 
 **Ce qui s'est passé.** Essai de Bastien le 29/12/2026 : avec Windows à 100 et le bot à 5 %, la musique couvre déjà les voix. À 100 %, elle grésille presque.
 
-- La musique accompagne la conversation : à aucun réglage elle ne couvre quelqu'un qui parle normalement.
+- La musique accompagne la conversation : au volume de départ, on comprend quelqu'un qui parle normalement. Plus haut, elle peut couvrir les voix : c'est le choix de chacun.
 - **Le 5 % d'aujourd'hui devient le 100 %.** Le volume de départ est 50 %.
 - Le son reste propre jusqu'à 100 %. À 0 %, silence.
 - Le curseur reste sur la carte du bot, de 0 à 100 %, et chacun règle le sien. Le volume d'une vidéo ne change pas.

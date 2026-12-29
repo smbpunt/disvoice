@@ -194,7 +194,7 @@ Les points « À prévoir en codant » sont tranchés dans les [choix techniques
 - **D35** — D25 est gardé : 10 puis 30 minutes d'arrêt pour tous. Écarté : ne passer que le morceau refusé, idée née d'un test trompeur.
 - **D36** — La conversion de l'AAC en Opus est repoussée ([feuille de route](../FEUILLE-DE-ROUTE.md)).
 
-**Précisé en écrivant, à valider par Bastien**
+**Précisé en écrivant, confirmé par Bastien le 29/12/2026**
 
 - **D37** — Le conseil sur le réseau n'est donné dans le journal qu'à partir du deuxième refus de suite : un refus isolé arrive aussi avec un bon réseau (F565).
 - **D38** — Le réseau Docker reste celui du guide par défaut, car il isole mieux ; celui de la machine est la solution de repli (F566).
@@ -337,6 +337,65 @@ Présentés à Bastien et acceptés le 28/12/2026, sauf X80 et X87, annulés. X8
 - **X89** — Une musique et une vidéo en cours : `!pause`, `!skip`, `!queue`… demandent de préciser `musique` ou `vidéo` (F514). Une vidéo que personne ne regarde compte aussi : une seule règle, lancée et pas finie.
 - **X90** — Pendant qu'on regarde une vidéo, la carte de la musique s'ouvre depuis la liste des canaux, puisque la rangée d'avatars disparaît (D5, F527). Elle s'ouvre alors dans la colonne de droite : par-dessus l'appel, elle mettrait la vidéo en pause chez soi (F533).
 - **X91** — Le droit de lancer d'un canal et la limite de 10 lancements par minute restent communs aux deux (F519, F541).
+
+## V1.14 — ce que l'analyse de la `0.14.0-beta.3` a trouvé (29/12/2026)
+
+Lecture seule, par deux sous-agents (programme de musique ; client), puis contrôle des points critiques par la session principale. Aucun build du dépôt, aucun conteneur démarré, YouTube non contacté. **[V]** : lu dans le code ou une page officielle. **[C]** : calculé. **[S]** : supposé, à prouver.
+
+**Les deux causes à vérifier d'abord**
+
+- **[V] [C] « Retirer » hors du panneau : cause trouvée.** `uniform_list` met chaque ligne en page à part, avec la largeur du panneau comme place disponible, pas imposée. `taffy` n'étire une telle ligne que si elle est en `block` ; la nôtre est en `flex`, donc aussi large que son contenu. Refait avec `taffy` 0.9.0 : panneau de 300, titre de 200, le bouton finit à 316. Un titre court laisse à l'inverse le bouton au milieu. Avec une largeur de 100 %, il est au bord droit dans les 26 796 cas calculés. Pas encore vu dans le client.
+- **[C] Grésillement à 100 % : le limiteur est une cause plausible, pas prouvée.** Déformation d'un son pur : 1,9 % au niveau maximal, 4,4 % à 10 % au-dessus, 12,8 % à 3 dB au-dessus. Le son décodé dépasse souvent le maximum quand le morceau est très compressé (jusqu'à 2,8 dB sur un signal fabriqué). Aucun vrai morceau mesuré. Le nouveau niveau écarte cette cause : la musique seule sort à 0,07 au plus, le limiteur agit à partir de 0,8.
+- **[V] Autre défaut, que le niveau ne corrige pas** : une sortie qui n'est pas à 48 kHz passe par une conversion simple (`resample.rs`). À 44,1 kHz, elle ajoute des sons parasites dans les aigus, -22 dB pour un son de 10 kHz **[C]**. Ils suivent le volume : ils s'entendraient aussi à 50 %, ce que Bastien n'a pas noté. La fréquence de son casque n'est pas connue.
+
+**Musique**
+
+- **[C] Aucun niveau fixe ne garantit que la musique ne couvre personne** : aucune voix n'est mise à niveau par Disvoice. À 100 %, un morceau fort sort vers -34 dBFS ; une voix de casque va d'environ -25 à -40 **[S]**. Le nouveau 100 % est le niveau où Bastien a trouvé que la musique couvrait déjà les voix.
+- **[V] Le réglage gardé change de sens** : 5 % enregistré deviendrait presque muet (-52 dB).
+- **[V] `ListenVolume` sert aussi à la vidéo** : le nouveau niveau ne doit pas y entrer.
+- **[V] Les tests du volume ont des marges fixes** : à ce niveau, plusieurs passeraient sans rien prouver.
+
+**Programme de musique**
+
+- **[V] La phrase est perdue dès que le refus est classé** (`Reason::AddressRefused`). La fonction qui écrit les autres erreurs ne lit que les lignes `ERROR:`, alors que ce refus arrive aussi en avertissement ; elle garderait en plus le conseil d'utiliser des cookies.
+- **[V] « Deuxième refus de suite » pouvait ne jamais arriver.** Toute réponse de YouTube remet à zéro, recherche comprise, et la recherche passe souvent quand les morceaux sont refusés. Avec `!play titre`, chaque refus redevenait un premier refus, sans conseil.
+- **[V] #29 est juste** : le démarrage appelle le même message qu'un nouveau refus (`Gate::open`).
+- **[V] L'attente est aussi en mémoire** : effacer `/data/youtube-refused` sans redémarrer ne change rien.
+
+**Lignes et icône**
+
+- **[V] gpui 0.2.2 n'ouvre une bulle qu'à la souris** : « nommée au clavier » (F567) n'était pas tenable.
+- **[V] Animer une ligne redessine toute la fenêtre** : une vue à part salit aussi ses parents.
+- **[V] Hors vocal, l'icône montre aujourd'hui micro ou son coupé** (`TrayVoice::of`) : l'ordre des cas est à inverser (D45).
+- **[C] Le vert et l'orange actuels sont trop pâles sur une barre claire** (2,6 et 2,2 pour 1). À contraste égal sur les deux barres, les couleurs ont presque la même clarté : un daltonien confondrait des disques qui ne diffèrent que par la couleur.
+- **[V] Les images Windows font 32 points, sans bords lissés**, et le système les réduit.
+
+## V1.14 — choix techniques de la `0.14.0-beta.3` (29/12/2026)
+
+- **Protocole inchangé (15)**, serveur et base aussi. Le programme n'envoie rien de plus au serveur.
+- **Phrase du refus : une table de phrases connues**, la même qui sert à reconnaître un refus. Écarté : nettoyer le texte reçu, qui peut laisser passer un lien ou un texte cherché. La barrière l'écrit elle-même, donc une fois par attente. Message : `YouTube refuses the address of this machine ("Sign in to confirm you're not a bot"): nothing asked for 10 min`, dont le début ne change pas.
+- **Attente relue** : `YouTube refused this machine before the restart: nothing asked for 4 min more`. Fichier abîmé ou horloge changée : rien à changer.
+- **Conseil** : règle pure dans `gate/rule.rs`, qui garde la fin de la dernière attente en mémoire. Écrit au conditionnel : le programme ne sait pas sur quel réseau il est, et ne le cherche pas. Après une réponse de YouTube puis un redémarrage, cette fin est oubliée, sans gravité. Une attente déjà finie au démarrage ne compte pas comme une fin récente : le fichier relu ne dit plus quand elle a fini.
+- **Effacer une attente** : commandes du guide (`rm`, puis redémarrage). Écarté : une option du programme, qui annulerait F564 à chaque démarrage si on l'oubliait.
+- **Niveau de la musique** : une constante, 0,05, appliquée dans `heard_level`, courbe droite. 100 % : -26 dB, 50 % : -32, 10 % : -46. Si l'essai T247.1 échoue à 50 %, Bastien fixe la nouvelle valeur, et elle seule change. Le limiteur reste, pour les voix et les partages.
+- **Réglage gardé sous un autre nom** (`music_volume`) : l'ancien est ignoré, sans code de compatibilité.
+- **Fréquence de la sortie écrite dans le journal du client**, sans nom d'appareil. La conversion n'est corrigée que si l'essai T247.3 la met en cause : elle touche aussi les voix.
+- **Ligne de file** : largeur de 100 % sur `row`, qui dessine les deux files.
+- **Défilement du titre** : règle pure dans `client-core` (temps, dépassement, survol, glisser, moins d'animations → décalage et prochain réveil) ; un élément voisin de `one_line`. Survol lu au dessin, car gpui ne le signale qu'au mouvement de la souris. 30 dessins par seconde au plus, et seulement pendant qu'un titre défile. État gardé par élément, pas par rang. Repli si c'est trop lourd : une couche à part, comme le fond animé.
+- **Icône** : un seul dessin en pixels pour Windows et macOS, à la taille demandée par le système, bords lissés ; sous Windows, l'icône de Disvoice vient de `disvoice.ico`, déjà dans l'exe ; sous macOS, et sous Windows si elle manque, les trois barres et le point du logo sont dessinés en pixels, sans fichier à charger. Couleurs : vert `#00976E` (3,4 et 4,4 pour 1 sur barre claire et sombre), orange `#D55E00` (3,5 et 4,2), rouge `#D1344B` (4,4 et 3,3). Les symboles et le point disparaissent du code ; la pastille du Dock et de la barre des tâches garde le sien.
+
+## V1.14 — choix pris en préparant la `0.14.0-beta.3` (à valider par Bastien)
+
+- **X146** — Les quatre cercles : grand disque vert (je parle), anneau vert fin (je ne parle pas), anneau orange épais (micro coupé), petit disque rouge (son coupé). La forme change aussi, pour qui distingue mal les couleurs (F351).
+- **X147** — Sous macOS, hors vocal, le logo prend la couleur de la barre des menus, comme les icônes d'Apple : son point reste, mais plus en corail (F351).
+- **X148** — « Le refus continue » vaut aussi quand YouTube a répondu entre-temps, si le nouveau refus arrive moins de 30 minutes après l'attente (F565, précise D37).
+- **X149** — Le journal donne la phrase connue, pas le texte exact reçu : une variante s'affiche avec la phrase habituelle (F565, précise D33).
+- **X150** — Tout le monde repart à 50 % : l'ancien réglage ne veut plus dire la même chose (F526).
+- **X151** — Le pictogramme part aussi devant le titre de la vidéo en cours, en haut de sa file. En haut de la file de la musique, la carte du bot garde son disque, qui lui sert de photo. Rien ne change dans l'appel, la liste des canaux, la barre de la vidéo et les messages (F567).
+- **X152** — L'icône pour retirer est une croix ; la corbeille reste pour supprimer un message (F567).
+- **X153** — Le titre attend 1 seconde, défile à 40 points par seconde, s'arrête 1,5 seconde à la fin, revient au début et recommence (F567).
+- **X154** — Tranché par Bastien le 29/12/2026 : D39 est gardé, le 5 % de la `0.14.0-beta.2` est le maximum, pas plus fort. La musique peut couvrir les voix si la personne monte le curseur ; ce qui n'allait pas, c'est qu'elle les couvre dès 5 % (F526).
+- **X155** — Une ligne de file n'a de bulle que si son titre est coupé et que le système demande moins d'animations ; aujourd'hui, elles en ont toutes une (F567).
 
 ## V1.14 — limites connues d'avance
 

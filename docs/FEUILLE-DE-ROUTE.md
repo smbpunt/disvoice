@@ -15,7 +15,7 @@ Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux q
 
 ## `0.14.0-beta.3` — Refus de YouTube et retours d'essais
 
-Cadrée le 29/12/2026 ([spec, § 11](v1.14/spec.md)), partie technique à préparer :
+Cadrée le 29/12/2026 ([spec, § 11](v1.14/spec.md)), partie technique préparée ([plan](PLAN.md), T246 à T251) :
 
 - la phrase de YouTube dans le journal du programme de musique, et une attente annoncée clairement au démarrage ([#29](https://github.com/smbpunt/disvoice/issues/29)) ;
 - le guide d'installation : passer au réseau de la machine quand YouTube refuse presque tout ;

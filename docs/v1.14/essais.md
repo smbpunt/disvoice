@@ -242,13 +242,13 @@ T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause
 
 ## Retours à corriger dans la `0.14.0-beta.3`
 
-Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deux admins et un membre. Ce qui marche est noté sur chaque essai. Retenus par Bastien pour la `0.14.0-beta.3` : [spec, § 11](spec.md), D39 à D45 de [decisions.md](decisions.md). Causes lues dans le code, rien de corrigé.
+Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deux admins et un membre. Ce qui marche est noté sur chaque essai. Retenus par Bastien pour la `0.14.0-beta.3` : [spec, § 11](spec.md), D39 à D45 de [decisions.md](decisions.md). Causes contrôlées le 29/12/2026 ([analyse](decisions.md#v114--ce-que-lanalyse-de-la-0140-beta3-a-trouvé-29122026)), rien de corrigé ; tâches T246 à T251 du [plan](../PLAN.md).
 
 ### Musique trop forte
 
 - **Vu** (Windows seulement) : Windows à 100 et le bot à 5 %, la musique couvre déjà les voix. Seule, elle est agréable à 40 ou 50 %. À 100 %, elle grésille presque, alors que la même en vidéo YouTube au maximum reste propre. À 0 %, silence.
 - **Lu dans le code** : le pourcentage multiplie directement le signal (`heard_level`, `client-core/src/audio/music/volume.rs`) : 5 % ne font que -26 dB. Au-dessus de 80 % du niveau maximal, le limiteur commun déforme le son (`limit`, `mixer.rs`). Calculé sur un son pur : environ 2 % de déformation au niveau maximal, plus de 4 % s'il est dépassé de 10 %.
-- **Supposé** : le limiteur cause le grésillement ; YouTube baisse les morceaux trop forts dans son lecteur, pas nous.
+- **Supposé** : le limiteur cause le grésillement (plausible par le calcul, pas prouvé ; une sortie qui n'est pas à 48 kHz abîme aussi les aigus) ; YouTube baisse les morceaux trop forts dans son lecteur, pas nous.
 - **Demandé** : le 5 % d'aujourd'hui devient le 100 %, avec 50 % par défaut. Le bot reste en fond.
 - **À vérifier** : un morceau enregistré doucement, le Mac, un autre casque.
 
@@ -256,7 +256,7 @@ Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deu
 
 - **Vu** : le bouton sort souvent du panneau de droite.
 - **Lu dans le code** : la ligne (`row`, `client/src/views/queue.rs`) n'a pas de largeur imposée, et GPUI ne lui donne pas celle de la liste.
-- **Supposé** : un titre long élargit la ligne et pousse le bouton dehors. Non reproduit.
+- **Confirmé par le calcul** : un titre long élargit la ligne et pousse le bouton dehors. Refait hors du client avec le même moteur de mise en page. Un titre court laisse aussi le bouton au milieu de la ligne. T248.
 
 ### File : lignes à alléger
 

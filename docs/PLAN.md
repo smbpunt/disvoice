@@ -1,6 +1,6 @@
 # Disvoice — Plan d'implémentation
 
-La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T187, est faite le 25/12/2026. La V1.13, T188 à T201, est faite le 26/12/2026. La V1.14, T202 à T245, est en cours. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
+La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T187, est faite le 25/12/2026. La V1.13, T188 à T201, est faite le 26/12/2026. La V1.14, T202 à T251, est en cours. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
 
 Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `exigences.md` (exigences F numérotées), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Les exigences numérotées (F) sont dans `exigences.md` du dossier de leur version ; [SPEC.md](SPEC.md) ne garde que l'objectif, les principes, les choix techniques, les exigences non fonctionnelles et le périmètre. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
@@ -15,7 +15,7 @@ Quand une nouvelle version commence, la section de la version terminée part dan
 
 ## Versions cadrées
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; découpée ci-dessous, T202 à T245). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; découpée ci-dessous, T202 à T251). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15.
 
 ## Architecture
 
@@ -59,7 +59,7 @@ Décisions :
 - **Défaut du vocal à corriger, plus ancien que la V1.14** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus (trouvé par T222, [historique](v1.14/historique.md)). Hors du plan de la `0.14.0-beta.2` : à placer par Bastien.
 - **À signaler** : la liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
-**Suite : `0.14.0-beta.3`, refus de YouTube et retours d'essais.** Specs fonctionnelles écrites le 29/12/2026 : [spec § 11](v1.14/spec.md), D33 à D45 de [v1.14/decisions.md](v1.14/decisions.md), F565 à F567, F351, F354 et F526 modifiées (premier jet) ; F564 ne change pas. Causes trouvées : [retours](v1.14/essais.md#retours-à-corriger-dans-la-0140-beta3). Partie technique et tâches à préparer, à partir de T246.
+**Suite : `0.14.0-beta.3`, refus de YouTube et retours d'essais.** Specs fonctionnelles écrites le 29/12/2026 : [spec § 11](v1.14/spec.md), D33 à D45 de [v1.14/decisions.md](v1.14/decisions.md), F565 à F567, F351, F354 et F526 modifiées ; F564 ne change pas. Partie technique préparée le même jour par deux sous-agents, contrôlée et tranchée : [analyse et choix](v1.14/decisions.md#v114--ce-que-lanalyse-de-la-0140-beta3-a-trouvé-29122026). **Tâches T246 à T251, étapes 140 à 143, pas commencées.** Choix X146 à X155 à valider, sans bloquer le code.
 
 ### Avant la V1.14
 
@@ -145,7 +145,7 @@ Faite le 20/12/2026 : T135 à T139, les six points « À corriger » de la séan
 
 ## V1.14
 
-« Musique et vidéos YouTube ». Exigences F514 à F564 de [v1.14/exigences.md](v1.14/exigences.md) ; F118, F381, F385, F400, F427, F434, F435, F465, F467 et F489 étendues ; pour la `0.14.0-beta.2`, F126, F134, F136, F171, F181, F185, F218, F306, F440 et F481 modifiées. Choix fonctionnels arrêtés : `docs/v1.14/spec.md`, qui fait foi. Choix techniques, limites et choix à valider : [v1.14/decisions.md](v1.14/decisions.md). Commence quand la V1.13 est finie. Deux livraisons, chacune avec sa version : `0.14.0-beta.1` (vidéos par lien), puis `0.14.0-beta.2` (musique, recherche, playlists).
+« Musique et vidéos YouTube ». Exigences F514 à F567 de [v1.14/exigences.md](v1.14/exigences.md) ; F118, F381, F385, F400, F427, F434, F435, F465, F467 et F489 étendues ; pour la `0.14.0-beta.2`, F126, F134, F136, F171, F181, F185, F218, F306, F440 et F481 modifiées ; pour la `0.14.0-beta.3`, F351, F354 et F526. Choix fonctionnels arrêtés : `docs/v1.14/spec.md`, qui fait foi. Choix techniques, limites et choix à valider : [v1.14/decisions.md](v1.14/decisions.md). Commence quand la V1.13 est finie. Deux livraisons, chacune avec sa version : `0.14.0-beta.1` (vidéos par lien), puis `0.14.0-beta.2` (musique, recherche, playlists) ; la `0.14.0-beta.3` corrige après les premiers essais.
 
 F531 (rien vers YouTube sans accord), F533 (jamais de lecture cachée) et F548 (la voix n'y perd rien) sont exigées avec leurs tests.
 
@@ -156,7 +156,8 @@ F531 (rien vers YouTube sans accord), F533 (jamais de lecture cachée) et F548 (
 - T222, si une mesure de T218 échoue malgré son repli : la voix passe avant la musique ;
 - T233, si la sélection sur plusieurs messages ne tient pas (D17) ; les autres tâches continuent ;
 - T227 : levé le 29/12/2026, Docker Hub confirmé par Bastien ;
-- T241, si la vidéo clignote quand la barre du plein écran disparaît (D18) ; les autres tâches continuent, barre laissée visible.
+- T241, si la vidéo clignote quand la barre du plein écran disparaît (D18) ; les autres tâches continuent, barre laissée visible ;
+- T251 : le tag `v0.14.0-beta.3` attend l'accord de Bastien.
 
 ### Architecture V1.14
 
@@ -315,6 +316,10 @@ Si la sélection sur plusieurs messages ne tient pas, le dev s'arrête et Bastie
 | 137 | T242 — client : le bot et sa carte | T239 — réduction de bruit |
 | 138 | T243 — client : files et messages | — |
 | 139 | T227 — recette V1.14 et version `0.14.0-beta.2` | — |
+| 140 | T246 — programme de musique : journal des refus | T247 — client : niveau de la musique |
+| 141 | T248 — client : lignes des files | T249 — client : icône près de l'horloge |
+| 142 | T250 — guide d'installation de la musique | — |
+| 143 | T251 — recette et version `0.14.0-beta.3` | — |
 
 Les règles des étapes à deux agents s'appliquent (un worktree par agent, branche `v1.14/tNNN`). Aucune tâche ne dépend d'une tâche de sa propre étape. Croisements connus :
 
@@ -328,11 +333,14 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - Étape 137 : T242 a les vues de l'appel ; T239, la chaîne audio du micro et son réglage. T232 passe avant T222 (`voice/relay.rs`).
 - Étape 133 : T231 touche environ 35 fichiers de `client-core` ; T222 ne touche pas au client, sauf l'outil de charge.
 - Étape 135 : T224 a `audio/`, les préférences et le volume de la musique ; T229, la disposition et les vues.
+- Étape 140 : T246 est tout dans `crates/music` ; T247, dans `client-core/audio` et les préférences audio.
+- Étape 141 : T248 a `client/views` et un module de `client-core/app` ; T249, `client-core/desktop`, `model/desktop.rs` et `platform/tray`.
+- Étape 142 : T250 cite les messages exacts de T246, donc passe après.
 - Étape 136 : `views/playback.rs`, `view/banner.rs` et `model/playback/` sont à T236 ; T233 a le fil du chat et `rich_text`.
 
-**Niveaux** : T204, T205, T207, T209, T211, T213, T219 à T224 sont **sensibles** (protocole, droits, base, contenu reçu du réseau, exécution d'un programme extérieur, ce qui joue et s'entend). T206, T208, T210, T212, T214, T215, T225 et T226 sont **normales** ; pour T208 et T210, l'orchestrateur relit en plus l'`unsafe` et l'isolement de la page. T216 est **simple**. T232, T234, T235, T237 à T240 et T245 sont **sensibles** ; T229, T230, T231, T233, T236 et T241 à T244 sont **normales** ; pour T230 et T241, l'orchestrateur relit en plus l'`unsafe`, et pour T236 la place du lecteur (F532, F533). T202, T203, T217 et T227 vont à un dev senior.
+**Niveaux** : T204, T205, T207, T209, T211, T213, T219 à T224 sont **sensibles** (protocole, droits, base, contenu reçu du réseau, exécution d'un programme extérieur, ce qui joue et s'entend). T206, T208, T210, T212, T214, T215, T225 et T226 sont **normales** ; pour T208 et T210, l'orchestrateur relit en plus l'`unsafe` et l'isolement de la page. T216 est **simple**. T232, T234, T235, T237 à T240 et T245 sont **sensibles** ; T229, T230, T231, T233, T236 et T241 à T244 sont **normales** ; pour T230 et T241, l'orchestrateur relit en plus l'`unsafe`, et pour T236 la place du lecteur (F532, F533). T202, T203, T217 et T227 vont à un dev senior. T246 et T247 sont **sensibles** (texte reçu du réseau et règle de F564 ; chaîne audio) ; T248 et T249 sont **normales**, et pour T249 l'orchestrateur relit en plus l'`unsafe` ; T250 est **simple** ; T251 va à un dev senior.
 
-**Windows** : T210, T213, T229, T230 et T241 passent par une PR brouillon pour avoir la CI. GitHub n'a pas de Windows 10 : la preuve de T230 vient du testeur, et l'issue #18 reste ouverte jusque-là. **Fichiers proches de 400 lignes** : `messages/client.rs`, `messages/server.rs`, `server/view.rs`, `voice/relay.rs`, `rights.rs`, `config/describe.rs`, `config/parse.rs`, `provisioning/mod.rs`, `hub/roster.rs`, `model/chat.rs`, `model/events.rs`, `runtime/execute.rs`, `composer.rs`, `views/channels.rs` (relevé avant la V1.12). Relevé du 28/12/2026 : `playback/model.rs`, `voice/relay.rs`, `rights.rs`, `hub/roster.rs`, `hub/mod.rs`, `storage/memory/chat.rs`, `messages/client.rs`, `messages/server.rs`, `state/mod.rs`, `view/banner.rs`, `app/model/mod.rs`, `model/playback/mod.rs`, `model/alerts.rs`, `views/playback.rs`, `views/player.rs`, `views/member_card.rs`, `chat_list.rs`, `icons.rs`, `client/main.rs` ; chaque tâche découpe ceux qu'elle touche avant d'y ajouter.
+**Windows** : T210, T213, T229, T230, T241 et T249 passent par une PR brouillon pour avoir la CI. GitHub n'a pas de Windows 10 : la preuve de T230 vient du testeur, et l'issue #18 reste ouverte jusque-là. **Fichiers proches de 400 lignes** : `messages/client.rs`, `messages/server.rs`, `server/view.rs`, `voice/relay.rs`, `rights.rs`, `config/describe.rs`, `config/parse.rs`, `provisioning/mod.rs`, `hub/roster.rs`, `model/chat.rs`, `model/events.rs`, `runtime/execute.rs`, `composer.rs`, `views/channels.rs` (relevé avant la V1.12). Relevé du 28/12/2026 : `playback/model.rs`, `voice/relay.rs`, `rights.rs`, `hub/roster.rs`, `hub/mod.rs`, `storage/memory/chat.rs`, `messages/client.rs`, `messages/server.rs`, `state/mod.rs`, `view/banner.rs`, `app/model/mod.rs`, `model/playback/mod.rs`, `model/alerts.rs`, `views/playback.rs`, `views/player.rs`, `views/member_card.rs`, `chat_list.rs`, `icons.rs`, `client/main.rs`. Relevé du 29/12/2026 : `music/ytdlp/mod.rs`, `icons.rs`, `platform/tray/windows/window.rs`, et les deux `tests/desktop.rs` de `client-core` ; chaque tâche découpe ceux qu'elle touche avant d'y ajouter.
 
 ### Tâches
 
@@ -347,6 +355,25 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 
 **Fin de version**
+
+
+**Troisième livraison : refus de YouTube et retours d'essais (`0.14.0-beta.3`)**
+
+Causes, choix et valeurs : [decisions.md](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta3-29122026). Protocole, serveur et base ne changent pas. Les essais Tnnn.k sont à la main et ne bloquent rien.
+
+- [ ] **T246** — Programme de musique : journal des refus (F565, #29). Sensible. Une table unique : pour chacun des sept signes de `reason.rs`, le texte cherché et la phrase à écrire ; la phrase va jusqu'à la barrière, qui l'écrit une fois par attente. Message à part pour une attente relue au démarrage. Conseil quand le refus continue, en règle pure, qui nomme la section du guide « Quand YouTube refuse ». Durées de F564 inchangées. *Tests* : ceux de F565, avec horloge injectée ; le programme entier démarré avec un fichier d'attente en cours, puis finie ; attente finie avant le démarrage, réponse, puis refus : pas de conseil. *Fichiers* : `ytdlp/gate.rs`, `gate/rule.rs`, `reason.rs`, `answer.rs`, `health.rs`, `mod.rs` (379 lignes : à découper avant d'ajouter), `sound.rs`. *Essais* : T246.1, redémarrer pendant une attente : le journal dit « before the restart » et le temps restant ; T246.2, au premier vrai refus, noter la phrase écrite, et si le conseil vient quand le refus continue.
+- [ ] **T247** — Client : niveau de la musique (F526). Sensible. Constante 0,05 dans `heard_level`, pas dans `ListenVolume` ; préférence renommée `music_volume` ; fréquence de la sortie dans le journal du client. *Tests* : ceux de F526 ; marges relatives au niveau attendu dans les tests existants (`audio/music/tests.rs`, `audio/worker/tests/music.rs`, `audio/worker/tests/duck/music.rs`, `app/runtime/tests/music.rs`), où un silence passerait sinon ; baisse prioritaire toujours appliquée une fois ; ancien fichier de réglages : 50 %. *Fichiers* : `audio/music/volume.rs`, `audio/cpal_device.rs`, `app/audio_prefs.rs`, `model/voice.rs`, `model/settings/sliders.rs` et leurs tests. *Essais* : T247.1, à deux, voix normale, musique à 50 % : on la comprend, sinon Bastien fixe un maximum plus bas ; à 100 %, elle peut être couverte (X154) ; puis une voix faible, à noter ; T247.2, un morceau fort et un enregistré doucement, sous Windows et macOS, deux casques ; T247.3, à 100 %, plus de grésillement ; sinon, noter la fréquence écrite dans le journal.
+- [ ] **T248** — Client : lignes des files (F567). Normale. Dans l'ordre : largeur de la ligne ; croix à la place de « Retirer » ; pictogrammes retirés des lignes et du titre de la vidéo en cours (`heading` de `playback.rs`), pas de la carte du bot ; bulle selon X155 ; titre qui défile. Les trois premiers points sont livrés même si le dernier demande son repli. Glisser une ligne marche comme avant. *Tests* : règle pure du défilement (débordement, pauses, sortie de la souris, glisser, moins d'animations changé en cours, élément retiré) ; position du bouton avec le vrai moteur de mise en page, titre court et titre le plus long. Si gpui ne peut pas être dessiné dans un test, un test sur le code de la ligne, et le dire. *Mesure*, machine libre, sinon essai T248.4 : dessin pendant le défilement, 16 ms au plus au p95. *Fichiers* : `views/queue.rs`, `views/queue/`, `views/playback.rs`, `views/widgets/`, un module dans `client-core/app` ; `icons.rs` est à 397 lignes. *Essais* : T248.1, titres court et très long, panneau étroit, français et anglais, les deux files : croix visible, elle retire ; T248.2, titre long au survol, molette sous la souris immobile, titre arabe, émojis ; T248.3, glisser une ligne au titre long, puis avec « moins d'animations » : bulle, pas de défilement ; T248.4, client fluide pendant un défilement, avec une vidéo regardée.
+- [ ] **T249** — Client : icône près de l'horloge (F351, F354). Normale, PR brouillon pour la CI Windows. `TrayVoice::of` teste d'abord « hors vocal » ; quatre cercles ; hors vocal, icône de l'exe sous Windows, logo dessiné en pixels et d'une couleur sous macOS (géométrie de `client/assets/logo`), qui sert aussi de repli sous Windows ; image refaite à la bonne taille quand l'échelle de Windows change ; `TrayLook::dot`, l'onde, la barre et les symboles de macOS retirés. La pastille du Dock et de la barre des tâches ne change pas. Dessin de l'icône et de la pastille dans deux fichiers. Chaque icône Windows remplacée est libérée. *Tests* : ceux de F351 et F354 ; aucun appel au système si l'état ne change pas. *Fichiers* : `client-core/desktop/tray.rs`, `badge.rs`, `model/desktop.rs`, `platform/tray/`, `platform/Cargo.toml`, tests `desktop.rs` (394 lignes chacun). *Essais* : T249.1, Windows, les cinq images à 100, 125, 150 et 200 %, barres claire et sombre ; T249.2, la même chose sous macOS ; T249.3, couper micro et son hors vocal, puis entrer : l'icône change en moins d'une seconde ; T249.4, relancer l'Explorateur : l'icône revient ; T249.5, un message non lu : pastille seulement.
+- [ ] **T250** — Guide d'installation (F566). Simple, documentation. Section « Quand YouTube refuse » de [MUSIQUE.md](MUSIQUE.md) complétée, et trois phrases devenues fausses corrigées : « Ne le faites que dans ce cas », « installez le programme sur une autre connexion », et « Rien » dans le tableau du journal ; même correction dans le commentaire de `docker-compose.yml`. Le tableau du journal gagne `YouTube refused this machine before the restart` (#29). Contenu :
+  - lignes exactes dans trois cas : à côté du serveur, avec le dépôt, sur une autre machine (adresse inchangée) ; adresse selon le port publié ; pas de `networks:` ni de `ports:` avec `network_mode: host` ;
+  - Portainer : Stacks › la pile › Editor › « Update the stack » ; une pile venue de Git se change dans Git ;
+  - vérifier : `accepted by the server`, puis plusieurs morceaux différents sans nouveau refus ; un seul morceau qui passe ne prouve rien ;
+  - effacer une attente, une fois le réseau changé : `docker compose exec music rm /data/youtube-refused`, puis `docker compose restart music` ; avec le dépôt, `--profile music` après `docker compose` dans toutes les commandes, `up -d` compris, sinon le service est ignoré ; dans Portainer, console `/bin/ash`, puis Restart. « No such file » : pas d'attente. Dire d'abord qu'attendre 30 minutes au plus suffit ;
+  - isolement réduit, retour en arrière, et ce réseau n'empêche pas tout refus.
+
+  *Contrôle* : `docker compose config` sur chaque exemple ; les messages cités existent dans le code. *Essais*, sur le NAS : T250.1, suivre le guide avec Compose ; T250.2, avec Portainer ; T250.3, effacer une attente ; T250.4, revenir au réseau Docker.
+- [ ] **T251** — Recette et version `0.14.0-beta.3`. Dev senior. Traçabilité de F351, F354, F526 et F565 à F567 ; F564, F527, F562 et la pastille inchangées ; essais T246 à T250 rangés ; versions dans `Cargo.toml` et MUSIQUE.md. Issue #29 à fermer après la publication. Le tag attend l'accord de Bastien.
 
 
 ### Refus à la relecture
@@ -369,6 +396,8 @@ Ceux des versions précédentes s'appliquent, avec `docs/v1.14/spec.md` comme p�
 - La file entière renvoyée à chaque changement ; un déplacement donné par un rang.
 - Un message du chat qui dit à qui ne voit pas le vocal que sa vidéo est en cours.
 - Une opération sur la source de capture Windows hors de son fil ; un type de bandeau fixé par l'endroit du code plutôt que par le texte.
+- Un morceau du texte reçu de YouTube ou de `yt-dlp` écrit dans la ligne d'un refus ; un moyen d'effacer l'attente proposé avant de changer le réseau.
+- Le niveau de la musique changé ailleurs que dans `heard_level`, ou qui touche la vidéo ; un dessin répété sans titre qui défile.
 - Un champ ou un chemin gardé pour un ancien client.
 - Hors périmètre : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources, égalisation du niveau, droits par rôle (V1.15).
 
