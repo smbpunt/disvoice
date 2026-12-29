@@ -17,6 +17,7 @@ use gpui::{
 
 use super::controls::{accent_button, chip};
 use super::message::Painter;
+use super::thread_text::selectable;
 use super::widgets::link;
 use super::{Ctx, composer, composer_files, groups, message, pins};
 use crate::icons;
@@ -132,6 +133,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let intents = ctx.intents.clone();
     let (menu, title_zones) = (ctx.chat_list.menu_anchor().clone(), ctx.title_zones.clone());
     let (pictures, near) = (ctx.pictures.clone(), ctx.near.clone());
+    let text = ctx.chat_list.text().clone();
     let channel = chat.id;
     let lead: Arc<[String]> = chat.notices.clone().into();
     let thread = list(ctx.chat_list.state().clone(), move |index, _, cx| {
@@ -141,6 +143,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             lang,
             intents: &intents,
             menu: &menu,
+            text: &text,
             title_zones: &title_zones,
             pictures: &pictures,
             near: &near,
@@ -173,7 +176,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .min_h_0()
         .px(t.space.x2l)
         .py(t.space.md)
-        .child(thread)
+        .child(selectable(thread, ctx))
         .children(chat.back_to_latest.then(|| back_to_latest(ctx)))
 }
 
@@ -187,7 +190,9 @@ fn back_to_latest(ctx: &Ctx) -> impl IntoElement {
         Some(ctx.intents.on_click(Intent::BackToLatest)),
         t,
     )
-    .shadow(t.shadow.floating.clone());
+    .shadow(t.shadow.floating.clone())
+    // The text under it is neither clicked nor selected.
+    .occlude();
     div()
         .absolute()
         .bottom(t.space.xl)

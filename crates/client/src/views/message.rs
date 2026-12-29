@@ -1,7 +1,8 @@
 //! One message: the author's avatar (F300), author, date and time (F31),
 //! both opening the author's card on a left click (F308), formatted text
 //! with its
-//! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
+//! links, spoilers and highlighted mentions (F190 to F202, F112), which is
+//! selected with the mouse (F560), lit when
 //! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
 //! marks (F219), quoted message line (F212, F213), its images and files
 //! (F240 to F243), the note of a playback (F539), the preview of its first link (F384 to F386), and its
@@ -27,6 +28,7 @@ use super::pins;
 use super::reactions;
 use super::replies;
 use super::rich_text;
+use super::thread_text::ThreadText;
 use super::widgets::{AvatarSize, Face, avatar};
 use crate::intents::Intents;
 use crate::theme::Theme;
@@ -38,6 +40,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) intents: &'a Intents,
     /// Where the open menu of a message is drawn (F226).
     pub(crate) menu: &'a MenuAnchor,
+    /// Selected text of the thread (F560).
+    pub(crate) text: &'a ThreadText,
     /// Zones of the title bar, which an open menu lets through (F556).
     pub(crate) title_zones: &'a TitleZones,
     /// Picture cache of the window (F240 to F242).
@@ -120,7 +124,7 @@ fn content(message: &MessageView, ctx: &Painter<'_>) -> Div {
         None => div()
             .text_color(t.color.body)
             .whitespace_normal()
-            .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
+            .child(rich_text::render(message.id, &message.text, ctx.text, t)),
     }
 }
 

@@ -33,7 +33,7 @@ use crate::state::conversations::fixtures::{direct, participant, said};
 
 const SERVER: ServerId = ServerId(1);
 /// Conversation with bob.
-const BOB_PLACE: u64 = 40;
+pub(super) const BOB_PLACE: u64 = 40;
 
 fn place(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
@@ -46,7 +46,7 @@ fn with(other: u64, nickname: &str) -> (Participant, Participant) {
 
 /// Conversation with bob, active at `at`, with one unread message of his
 /// when `unread`.
-fn with_bob(at: i64, unread: bool) -> Conversation {
+pub(super) fn with_bob(at: i64, unread: bool) -> Conversation {
     let last = unread.then(|| said(70, BOB_PLACE, (BOB, "bob"), at));
     direct(BOB_PLACE, with(BOB, "bob"), at, (last, u64::from(unread)))
 }
@@ -104,7 +104,7 @@ fn listed(conversations: Vec<Conversation>) -> Harness {
     listed_as(Role::Member, conversations)
 }
 
-fn listed_as(role: Role, conversations: Vec<Conversation>) -> Harness {
+pub(super) fn listed_as(role: Role, conversations: Vec<Conversation>) -> Harness {
     let mut harness = Harness::new();
     let commands = harness.connect(1, "Chez nous", role);
     assert_eq!(asked_page(&commands), Some(None), "first page asked");

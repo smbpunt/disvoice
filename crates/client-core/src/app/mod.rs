@@ -39,6 +39,7 @@ mod panels;
 mod playback;
 mod reactions;
 mod runtime;
+mod selection;
 mod server_photos;
 mod sliders;
 mod states;
@@ -193,6 +194,11 @@ pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
     AppConfig, AppHandle, CameraImages, Closing, DesktopBackend, IDLE_PERIOD, LaunchError,
     ShareBackend, VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,
+};
+/// Text selected in the thread of the chat (F560).
+pub use selection::{
+    Pointed, Press, PressedOn, Release, SelectionUnit, ShownThread, TextPlace, ThreadSelection,
+    part_starts, scroll_speed, text_at_height, without_hidden,
 };
 pub use text_field::{Motion, TextField};
 /// No theme of Disvoice could be read at launch (F493).

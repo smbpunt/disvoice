@@ -4,17 +4,40 @@
 //! "Retirer" for an admin (F208, F210). The tooltip content comes from the
 //! model: hovering only opens and closes it.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use disvoice_client_core::app::{CardTarget, ChipView, ReactionsView, TipView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Corner, Div, InteractiveElement as _, InteractiveText, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
-    anchored, deferred, div,
+    AnyElement, App, Corner, Div, InteractiveElement as _, InteractiveText, IntoElement,
+    MouseButton, MouseUpEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, StyledText, Window, anchored, deferred, div,
 };
 
 use super::message::Painter;
-use super::rich_text::Released;
 use super::widgets::{TIP_LAYER, link, raised};
+
+/// Button of the last release over a text that holds clickable ranges.
+/// A range of an `InteractiveText` clicks with any button and only
+/// forgets its press when its own release handler runs: the release goes
+/// through untouched, and the click callback keeps the left button only.
+#[derive(Clone, Default)]
+struct Released(Rc<Cell<Option<MouseButton>>>);
+
+impl Released {
+    /// Handler to put, in capture, on what holds the text: it runs before
+    /// the click callback of the same release.
+    fn record(&self) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
+        let cell = Rc::clone(&self.0);
+        move |event, _, _| cell.set(Some(event.button))
+    }
+
+    /// Was the release that clicks the left button?
+    fn left(&self) -> bool {
+        self.0.get() == Some(MouseButton::Left)
+    }
+}
 
 /// Row of the badges of a message; nothing without reactions.
 pub(crate) fn chips(

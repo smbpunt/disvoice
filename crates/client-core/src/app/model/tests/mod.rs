@@ -105,6 +105,8 @@ mod search;
 mod search_events;
 mod search_follow;
 mod select;
+mod selection;
+mod selection_places;
 mod server_photo;
 mod server_theme;
 mod server_theme_image;

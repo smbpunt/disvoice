@@ -44,6 +44,47 @@ fn the_new_themes_are_readable_everywhere() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// F560: the selected text of a message is readable in every theme of
+/// Disvoice, on each background a message and its pieces can have.
+#[test]
+fn the_selected_text_of_a_message_is_readable_in_every_theme() {
+    let selection = crate::key::ColorKey::Selection.name();
+    for built_in in BuiltIn::ALL {
+        let theme = built_in.theme().unwrap();
+        let scenes = scene::scenes(&theme, None);
+        let selected: Vec<Pair> = pairs::pairs(&theme)
+            .into_iter()
+            .filter(|pair| pair.on == format!("colors.{selection}"))
+            // A field has no panel message under it: only the thread here.
+            .filter(|pair| pair.layers.first() == Some(&theme.colors.get(ColorKey::Panel)))
+            .collect();
+        assert!(selected.len() >= 20, "{built_in:?}: {}", selected.len());
+        let worst = selected
+            .iter()
+            .map(|pair| scene::worst(pair, &scenes))
+            .fold(f64::INFINITY, f64::min);
+        println!("{built_in:?}: selected text at {worst:.2} at worst");
+        assert!(worst >= TEXT_MINIMUM, "{built_in:?}: {worst:.2}");
+    }
+}
+
+/// F560, F501: a theme of a server or an imported one, whose selection hides
+/// the text, is warned about.
+#[test]
+fn a_selection_that_hides_a_message_is_warned_about() {
+    let hiding = neon_with(&[("selection = \"#F2D54B 28%\"", "selection = \"#FFFFFF 95%\"")]);
+    let warnings = hiding.contrast_warnings(None);
+    let text = warnings.iter().find(|w| w.text == "colors.text").unwrap();
+    assert_eq!(text.on, "colors.selection");
+    // On a code or a revealed spoiler alone, where a field has nothing.
+    let code = neon_with(&[
+        ("field = \"#1B1C22\"", "field = \"#000000\""),
+        ("selection = \"#F2D54B 28%\"", "selection = \"#F2D54B 34%\""),
+    ]);
+    let warnings = code.contrast_warnings(None);
+    assert!(warnings.iter().any(|w| w.on == "colors.selection"));
+}
+
 /// F490, F492: the texts the halo and the shadow of a panel reach are judged on
 /// them, and nothing is asked of a shadow that is not drawn.
 #[test]

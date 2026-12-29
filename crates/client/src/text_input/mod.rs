@@ -10,7 +10,7 @@ mod element;
 mod ime;
 mod lines_element;
 mod multiline;
-mod rows;
+pub(crate) mod rows;
 
 use std::ops::Range;
 
@@ -236,14 +236,23 @@ impl TextInput {
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+        if self.state.selection().is_empty() {
+            // The text selected in the thread, if there is some (F560).
+            cx.propagate();
+        } else {
+            self.copy_selection(cx);
+        }
+    }
+
+    fn copy_selection(&self, cx: &App) {
         if !self.masked && !self.state.selection().is_empty() {
             let text = self.state.selected_text().to_owned();
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
     }
 
-    fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        self.copy(&Copy, window, cx);
+    fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
+        self.copy_selection(cx);
         if !self.masked {
             self.change(cx, TextField::erase_selection);
         }

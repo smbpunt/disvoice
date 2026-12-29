@@ -7,8 +7,10 @@
 //! or after `SCENARIO_LIMIT`; the
 //! figures go to the file given with `--measure-out`.
 
+mod machine;
 mod photos;
 mod scenarios;
+mod selection;
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -56,6 +58,8 @@ pub(crate) enum Scenario {
     Initials,
     /// The same thread, each member with a picture of 256 px (T114).
     Photos,
+    /// Text selected over a thread of texts (T233, F560).
+    Selection,
 }
 
 /// Draws of the window, stamped.
@@ -63,6 +67,10 @@ pub(crate) enum Scenario {
 pub(crate) struct Probe {
     paints: Cell<u64>,
     stamps: RefCell<Vec<Instant>>,
+    /// Beginning of the current draw, then how long each one took, in ms:
+    /// from the render of the views to the end of their painting.
+    begun: Cell<Option<Instant>>,
+    draws: RefCell<Vec<f64>>,
 }
 
 /// The shell, and a mark painted at each draw.
@@ -74,12 +82,17 @@ struct Measured {
 impl Render for Measured {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let probe = Rc::clone(&self.probe);
+        probe.begun.set(Some(Instant::now()));
         div().size_full().child(self.shell.clone()).child(
             canvas(
                 |_, _, _| {},
                 move |_, _, _, _| {
                     probe.paints.set(probe.paints.get() + 1);
                     probe.stamps.borrow_mut().push(Instant::now());
+                    if let Some(begun) = probe.begun.take() {
+                        let took = begun.elapsed().as_secs_f64() * 1000.0;
+                        probe.draws.borrow_mut().push(took);
+                    }
                 },
             )
             .absolute()
@@ -163,6 +176,7 @@ pub(crate) fn run(scenario: Scenario, out: PathBuf) -> anyhow::Result<()> {
         Scenario::Gif => MeasureCase::Gif,
         Scenario::Initials => MeasureCase::Initials,
         Scenario::Photos => MeasureCase::Photos,
+        Scenario::Selection => MeasureCase::Texts,
     };
     record_to(&out)?;
     let launched = {
@@ -215,10 +229,11 @@ fn open(cx: &mut App, handle: AppHandle, memory: Memory, scenario: Scenario) {
     let parts = opened.and_then(|window| {
         window.update(cx, |measured, _, cx| {
             let root = measured.shell.read(cx).root();
-            (window, root.entity_id(), root.read(cx).measured())
+            let text = root.read(cx).measured_text();
+            (window, root.entity_id(), root.read(cx).measured(), text)
         })
     });
-    let Ok((window, root, parts)) = parts else {
+    let Ok((window, root, parts, text)) = parts else {
         cx.quit();
         return;
     };
@@ -230,6 +245,7 @@ fn open(cx: &mut App, handle: AppHandle, memory: Memory, scenario: Scenario) {
         intents,
         views,
         parts,
+        text,
     };
     cx.spawn(async move |cx| {
         run.scenario(scenario, cx).await;

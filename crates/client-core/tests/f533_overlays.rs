@@ -54,7 +54,7 @@ const KNOWN: &[(&str, usize, &str)] = &[
         4,
         "Overlay::ServerMenu, Overlay::LevelMenu; a bar inside a channel",
     ),
-    ("views/chat.rs", 1, CHAT),
+    ("views/chat.rs", 2, CHAT),
     (
         "views/controls.rs",
         1,
@@ -92,6 +92,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ),
     ("views/status_menu.rs", 2, "Overlay::StatusMenu"),
     ("views/theme_preview.rs", 1, "in the settings page"),
+    (
+        "views/thread_text/gestures.rs",
+        1,
+        "nothing is drawn: what listens to the mouse, the size of the thread",
+    ),
     ("views/title_zones.rs", 2, "nothing is drawn: markers"),
     ("views/top_bar.rs", 7, "the title bar, never over a page"),
     ("views/video.rs", 2, VIDEO),

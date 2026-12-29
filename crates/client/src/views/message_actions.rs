@@ -127,7 +127,7 @@ pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString)
         .child(more)
 }
 
-/// Menu of message `id`: every permitted action, icon and text,
+/// Menu of message `id`: "Copier" if text is selected, every permitted action, icon and text,
 /// "Supprimer" set apart at the end, in red. A press outside closes it; a
 /// left press does nothing else (it is stopped in the capture phase, before
 /// anything under it but the title bar, F556), while a right press goes on to open the menu of the
@@ -150,10 +150,11 @@ pub(crate) fn menu(
         .rounded(t.radius.xl)
         .font_family(t.font.ui)
         .text_size(t.text.md)
+        .children(copy_selection(ctx))
         .children(
             usual
                 .into_iter()
-                .map(|action| entry(id, action, t.color.text, ctx)),
+                .map(|action| action_entry(id, action, t.color.text, ctx)),
         )
         .when(!apart.is_empty(), |menu| {
             menu.child(
@@ -167,7 +168,7 @@ pub(crate) fn menu(
         .children(
             apart
                 .into_iter()
-                .map(|action| entry(id, action, t.color.danger_text, ctx)),
+                .map(|action| action_entry(id, action, t.color.danger_text, ctx)),
         )
         .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
             zones.press_outside(event, window, cx);
@@ -177,15 +178,44 @@ pub(crate) fn menu(
     menu_at(body, at, corner)
 }
 
+/// Entry of the menu for an action of the message.
+fn action_entry(
+    id: MessageId,
+    action: &MessageActionView,
+    ink: Hsla,
+    ctx: &Painter<'_>,
+) -> Stateful<Div> {
+    let id = format!("message-menu-{id}-{:?}", action.action);
+    let icon = icons::message_action(action.action);
+    entry(id, icon, action.label.clone(), ink, ctx).on_click(choose(action, ctx.intents))
+}
+
+/// "Copier", first in the menu while text is selected in the thread (F560):
+/// what is highlighted, and the menu closes. The selection stays.
+fn copy_selection(ctx: &Painter<'_>) -> Option<Stateful<Div>> {
+    let copied = ctx.text.copied()?;
+    let label = ActionLabel::Copy.text(ctx.lang).to_owned();
+    let ink = ctx.theme.color.text;
+    let choice = copy_and_close(copied, ctx.intents);
+    let entry = entry("message-menu-copy".to_owned(), icons::COPY, label, ink, ctx);
+    Some(entry.on_click(move |_, _, cx| {
+        cx.stop_propagation();
+        choice(cx);
+    }))
+}
+
 /// Entry of the menu: icon and text.
-fn entry(id: MessageId, action: &MessageActionView, ink: Hsla, ctx: &Painter<'_>) -> Stateful<Div> {
+fn entry(
+    id: String,
+    icon: &'static str,
+    label: String,
+    ink: Hsla,
+    ctx: &Painter<'_>,
+) -> Stateful<Div> {
     let t = ctx.theme;
     let hover = t.color.hover;
     div()
-        .id(SharedString::from(format!(
-            "message-menu-{id}-{:?}",
-            action.action
-        )))
+        .id(SharedString::from(id))
         .flex()
         .items_center()
         .gap(t.space.md)
@@ -197,13 +227,12 @@ fn entry(id: MessageId, action: &MessageActionView, ink: Hsla, ctx: &Painter<'_>
         .hover(move |style| style.bg(hover))
         .child(
             svg()
-                .path(icons::message_action(action.action))
+                .path(icon)
                 .size(t.size.icon)
                 .flex_none()
                 .text_color(ink),
         )
-        .child(SharedString::from(action.label.clone()))
-        .on_click(choose(action, ctx.intents))
+        .child(SharedString::from(label))
 }
 
 /// Icon button of the bar, with its tooltip.
@@ -240,11 +269,17 @@ fn choose(
         cx.stop_propagation();
         match &effect {
             ActionEffect::Send(intent) => intents.send(intent.clone()),
-            ActionEffect::Copy(text) => {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
-            }
+            ActionEffect::Copy(text) => copy_and_close(text.clone(), &intents)(cx),
         }
+    }
+}
+
+/// Puts `text` on the clipboard, then closes the menu.
+fn copy_and_close(text: String, intents: &Intents) -> impl Fn(&mut App) + 'static {
+    let intents = intents.clone();
+    move |cx| {
+        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
     }
 }
 

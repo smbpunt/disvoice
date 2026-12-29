@@ -10,7 +10,7 @@ mod cleaning;
 mod history;
 mod motion;
 mod positions;
-mod units;
+pub(super) mod units;
 
 use std::ops::Range;
 

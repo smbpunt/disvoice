@@ -9,7 +9,7 @@ use gpui::{
 };
 
 use super::Root;
-use crate::keys::{Cancel, FocusNext, FocusPrevious};
+use crate::keys::{Cancel, Copy, FocusNext, FocusPrevious, ROOT};
 use crate::text_input::{InputEvent, TextInput};
 use crate::views;
 
@@ -19,7 +19,7 @@ impl Root {
     pub(super) fn keys(&self, view: &AppView, cx: &mut Context<Self>) -> Stateful<Div> {
         div()
             .id("root")
-            .key_context("Root")
+            .key_context(ROOT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &Cancel, window, cx| {
                 if root.beside_the_field(window, cx) {
@@ -27,6 +27,13 @@ impl Root {
                     cx.notify();
                 } else {
                     root.intents.send(Intent::Cancel);
+                }
+            }))
+            // The text selected in the thread, unless a field copies its own
+            // (F560).
+            .on_action(cx.listener(|root, _: &Copy, _, cx| {
+                if !root.chat_list.text().copy(cx) {
+                    cx.propagate();
                 }
             }))
             // From the window itself, Tab goes to the videos of the call view,

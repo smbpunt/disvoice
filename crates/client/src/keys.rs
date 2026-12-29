@@ -52,6 +52,9 @@ actions!(
     ]
 );
 
+/// Context of the main window, outside its fields too.
+pub(crate) const ROOT: &str = "Root";
+
 /// Context of the input fields.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
 
@@ -104,6 +107,8 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("enter", Submit, input),
         KeyBinding::new("tab", FocusNext, input),
         KeyBinding::new("shift-tab", FocusPrevious, input),
+        // Outside the fields: the text selected in the thread (F560).
+        KeyBinding::new("secondary-c", Copy, Some(ROOT)),
         // Outside the fields: from video to video in the call view (F462).
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
@@ -246,10 +251,20 @@ mod tests {
     /// and their buttons; the fields keep theirs.
     #[test]
     fn tab_works_in_and_out_of_the_fields() {
-        for context in ["Root", TEXT_INPUT, MULTILINE_INPUT] {
+        for context in [ROOT, TEXT_INPUT, MULTILINE_INPUT] {
             assert_eq!(action("tab", context), Some(FocusNext.name()));
             assert_eq!(action("shift-tab", context), Some(FocusPrevious.name()));
         }
+    }
+
+    /// F560: the copy also works on the window itself, and stays that of the
+    /// fields in them.
+    #[test]
+    fn copy_works_in_and_out_of_the_fields() {
+        for context in [ROOT, TEXT_INPUT, MULTILINE_INPUT] {
+            assert_eq!(action("secondary-c", context), Some(Copy.name()));
+        }
+        assert_eq!(action("secondary-x", ROOT), None);
     }
 
     /// Typed `keys` give `expected` in every field, one line or several.

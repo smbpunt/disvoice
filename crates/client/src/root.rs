@@ -17,12 +17,16 @@ use gpui::{
 
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
+#[cfg(feature = "measure")]
+use crate::chat_list::ThreadScroll;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
 use crate::views::select::OpenList;
+#[cfg(feature = "measure")]
+use crate::views::thread_text::ThreadText;
 use crate::views::{self, Ctx, Places};
 
 /// Application window.
@@ -65,6 +69,13 @@ impl Root {
     pub(crate) fn measured(&self) -> (gpui::ListState, Entity<PictureCache>, NearPictures) {
         let list = self.chat_list.state().clone();
         (list, self.pictures.clone(), self.near.clone())
+    }
+
+    #[cfg(feature = "measure")]
+    /// The selection of the thread and what scrolls it (T233).
+    pub(crate) fn measured_text(&self) -> (ThreadText, ThreadScroll) {
+        let list = &self.chat_list;
+        (list.text().clone(), list.thread_scroll())
     }
 
     pub(crate) fn new(

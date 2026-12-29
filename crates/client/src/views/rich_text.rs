@@ -1,6 +1,6 @@
 //! Text of a formatted message (F190 to F202), as the model
-//! prepared it: each block becomes a `StyledText` (one font and style
-//! per piece) in an `InteractiveText` whose clickable ranges are
+//! prepared it: each block becomes a selectable text ([`ThreadPart`], F560),
+//! one font and style per piece, whose clickable ranges are
 //! the links, the hidden spoilers and the mentions of a member (F308).
 //! Nothing is decided here: a link opens the very text of its piece, a
 //! hidden spoiler sends the action the model gave it, a mention opens
@@ -9,28 +9,29 @@
 
 use std::cell::Cell;
 use std::ops::Range;
-use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    CardTarget, Emphasis, Intent, Look, MessageId, RichBlock, RichLine, RichText, Run,
+    CardTarget, Emphasis, Intent, Look, MessageId, RichBlock, RichLine, RichText, Run, part_starts,
 };
 use gpui::{
-    AnyElement, App, Div, ElementId, FontStyle, Hsla, InteractiveElement as _, InteractiveText,
-    IntoElement as _, MouseButton, MouseUpEvent, ParentElement as _, SharedString,
-    StrikethroughStyle, Styled as _, StyledText, TextRun, UnderlineStyle, Window, div, font,
+    AnyElement, App, Div, FontStyle, Hsla, IntoElement as _, ParentElement as _, Pixels, Point,
+    SharedString, StrikethroughStyle, Styled as _, TextRun, UnderlineStyle, Window, div, font,
 };
 
+use super::thread_text::{ThreadPart, ThreadText};
 use crate::intents::Intents;
 use crate::theme::Theme;
 
 /// Bullet of a list.
 const BULLET: &str = "\u{2022}";
 
-/// Clickable ranges of a text and what each does.
+/// Clickable ranges of a text and what each does; only a hidden spoiler
+/// sends an action.
 type Targets = Vec<(Range<usize>, Target)>;
 
 /// Effect of a click on a range.
-enum Target {
+#[derive(Clone)]
+pub(crate) enum Target {
     /// Opens this address, the displayed text of the link (F202).
     Open(SharedString),
     /// Model action (spoiler revealed).
@@ -39,75 +40,79 @@ enum Target {
     Card(CardTarget),
 }
 
-/// Button of the last release over a text that holds clickable ranges.
-/// A range of an `InteractiveText` clicks with any button and only
-/// forgets its press when its own release handler runs: the release goes
-/// through untouched, and the click callback keeps the left button only.
-#[derive(Clone, Default)]
-pub(crate) struct Released(Rc<Cell<Option<MouseButton>>>);
-
-impl Released {
-    /// Handler to put, in capture, on what holds the text: it runs before
-    /// the click callback of the same release.
-    pub(crate) fn record(&self) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
-        let cell = Rc::clone(&self.0);
-        move |event, _, _| cell.set(Some(event.button))
-    }
-
-    /// Was the release that clicks the left button?
-    pub(crate) fn left(&self) -> bool {
-        self.0.get() == Some(MouseButton::Left)
+/// Does what a click at `at` on a range does.
+pub(crate) fn act(
+    target: &Target,
+    at: Point<Pixels>,
+    intents: &Intents,
+    window: &Window,
+    cx: &mut App,
+) {
+    match target {
+        Target::Open(url) => cx.open_url(url),
+        Target::Send(intent) => intents.send(intent.clone()),
+        Target::Card(target) => {
+            cx.stop_propagation();
+            intents.open_card(*target, at, window);
+        }
     }
 }
 
-/// What a click on a range needs.
-struct Clicks {
-    intents: Intents,
-    released: Released,
+/// The texts of a message, each with its place in the text that is selected
+/// and copied (F560).
+struct Parts<'a> {
+    message: MessageId,
+    starts: Vec<usize>,
+    /// Rank of the next one, in the order of the screen.
+    next: Cell<usize>,
+    thread: &'a ThreadText,
+}
+
+impl Parts<'_> {
+    /// Place of the text drawn now.
+    fn place(&self) -> (MessageId, usize) {
+        let rank = self.next.replace(self.next.get() + 1);
+        let start = self.starts.get(rank).copied().unwrap_or_default();
+        (self.message, start)
+    }
 }
 
 /// Text of a message, block by block.
-pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &Intents) -> Div {
-    let place = |block: usize, item: usize| {
-        ElementId::Name(SharedString::from(format!("{message}-{block}-{item}")))
-    };
-    let clicks = Clicks {
-        intents: intents.clone(),
-        released: Released::default(),
+pub(crate) fn render(message: MessageId, text: &RichText, thread: &ThreadText, t: &Theme) -> Div {
+    let parts = Parts {
+        message,
+        starts: part_starts(text),
+        next: Cell::new(0),
+        thread,
     };
     div()
         .flex()
         .flex_col()
         .gap(t.space.xs)
-        .capture_any_mouse_up(clicks.released.record())
-        .children(text.blocks.iter().enumerate().map(|(index, block)| {
-            let id = |item: usize| place(index, item);
+        .children(text.blocks.iter().map(|block| {
             match block {
                 RichBlock::Paragraph(lines) => {
-                    styled(id(0), lines, t.color.body, t, &clicks).into_any_element()
+                    styled(lines, t.color.body, t, &parts).into_any_element()
                 }
-                RichBlock::Code(code) => code_block(code, t).into_any_element(),
+                RichBlock::Code(code) => code_block(code, t, &parts).into_any_element(),
                 RichBlock::Quote(lines) => div()
                     .border_l(t.size.border_thick)
                     .border_color(t.color.border_strong)
                     .pl(t.space.md)
-                    .child(styled(id(0), lines, t.color.secondary, t, &clicks))
+                    .child(styled(lines, t.color.secondary, t, &parts))
                     .into_any_element(),
                 RichBlock::BulletList(lines) => list(
-                    lines
-                        .iter()
-                        .enumerate()
-                        .map(|(item, line)| (SharedString::from(BULLET), id(item), line)),
+                    lines.iter().map(|line| (SharedString::from(BULLET), line)),
                     t,
-                    &clicks,
+                    &parts,
                 ),
                 RichBlock::NumberedList(items) => list(
-                    items.iter().enumerate().map(|(item, numbered)| {
+                    items.iter().map(|numbered| {
                         let number = SharedString::from(format!("{}.", numbered.number));
-                        (number, id(item), &numbered.line)
+                        (number, &numbered.line)
                     }),
                     t,
-                    &clicks,
+                    &parts,
                 ),
             }
         }))
@@ -115,25 +120,24 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
 
 /// List: the mark (bullet or number as written), then the line.
 fn list<'a>(
-    items: impl Iterator<Item = (SharedString, ElementId, &'a RichLine)>,
+    items: impl Iterator<Item = (SharedString, &'a RichLine)>,
     t: &Theme,
-    clicks: &Clicks,
+    parts: &Parts<'_>,
 ) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .children(items.map(|(mark, id, line)| {
+        .children(items.map(|(mark, line)| {
             div()
                 .flex()
                 .gap(t.space.md)
                 .pl(t.space.xs)
                 .child(div().flex_none().text_color(t.color.muted).child(mark))
                 .child(div().flex_1().min_w_0().child(styled(
-                    id,
                     std::slice::from_ref(line),
                     t.color.body,
                     t,
-                    clicks,
+                    parts,
                 )))
         }))
         .into_any_element()
@@ -141,43 +145,34 @@ fn list<'a>(
 
 /// Code block (F192): as is, monospace, distinct background, without
 /// colors.
-fn code_block(code: &str, t: &Theme) -> Div {
+fn code_block(code: &str, t: &Theme, parts: &Parts<'_>) -> Div {
+    let run = code_run(code.len(), t);
+    let text = ThreadPart::new(
+        parts.place(),
+        code.to_owned(),
+        vec![run],
+        &[],
+        parts.thread,
+        t,
+    );
     div()
         .bg(t.color.code)
         .rounded(t.radius.sm)
         .px(t.space.md)
         .py(t.space.sm)
-        .font_family(t.font.code)
-        .text_color(t.color.body)
-        .child(SharedString::from(code.to_owned()))
+        .child(text)
 }
 
 /// Lines of a block, joined by line breaks, in a single text;
 /// clickable links and hidden spoilers.
-fn styled(id: ElementId, lines: &[RichLine], ink: Hsla, t: &Theme, clicks: &Clicks) -> AnyElement {
+fn styled(lines: &[RichLine], ink: Hsla, t: &Theme, parts: &Parts<'_>) -> ThreadPart {
     let (text, runs, targets) = pieces(lines, ink, t);
-    let styled = StyledText::new(text).with_runs(runs);
-    if targets.is_empty() {
-        return styled.into_any_element();
-    }
-    let ranges = targets.iter().map(|(range, _)| range.clone()).collect();
-    let (intents, released) = (clicks.intents.clone(), clicks.released.clone());
-    InteractiveText::new(id, styled)
-        .on_click(ranges, move |index, window, cx| {
-            if !released.left() {
-                return;
-            }
-            match targets.get(index) {
-                Some((_, Target::Open(url))) => cx.open_url(url),
-                Some((_, Target::Send(intent))) => intents.send(intent.clone()),
-                Some((_, Target::Card(target))) => {
-                    cx.stop_propagation();
-                    intents.open_card(*target, window.mouse_position(), window);
-                }
-                None => {}
-            }
-        })
-        .into_any_element()
+    let hidden: Vec<Range<usize>> = targets
+        .iter()
+        .filter(|(_, target)| matches!(target, Target::Send(_)))
+        .map(|(range, _)| range.clone())
+        .collect();
+    ThreadPart::new(parts.place(), text, runs, &hidden, parts.thread, t).targets(targets)
 }
 
 /// Text of the lines, joined by line breaks, their runs, and the
@@ -235,8 +230,7 @@ fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
             out
         }
         Look::Code => {
-            let mut out = text_run(len, Emphasis::default(), t.color.body, t);
-            out.font.family = t.font.code.into();
+            let mut out = code_run(len, t);
             out.background_color = Some(t.color.code);
             out
         }
@@ -260,6 +254,13 @@ fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
         out.background_color = Some(t.color.spoiler_open);
     }
     out
+}
+
+/// Code, inline or in a block (F192).
+fn code_run(len: usize, t: &Theme) -> TextRun {
+    let mut run = text_run(len, Emphasis::default(), t.color.body, t);
+    run.font.family = t.font.code.into();
+    run
 }
 
 /// Text in the interface font, with its styles (F190).

@@ -22,20 +22,19 @@ use std::sync::Arc;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, ChannelId, HistoryView, Intent, MainView, MessageMenuIntent, MessageView, Reading,
-    ScrollOrder, ScrollReport, ScrollTo,
+    AppView, ChannelId, HistoryView, Intent, MainView, MessageMenuIntent, MessageView, ScrollOrder,
+    ScrollTo, ShownThread,
 };
-use gpui::{ListAlignment, ListOffset, ListState, Pixels, Point, px};
+use gpui::{Bounds, ListAlignment, ListOffset, ListState, Pixels, Point, point, px};
 
 use crate::intents::Intents;
 use crate::views::message_actions::MenuAnchor;
+use crate::views::thread_text::ThreadText;
 use place::{Changed, Top, changed, next_top};
+use report::{Reported, Trigger, near_bottom, report};
 
 mod place;
-
-/// Distance to the bottom of the thread, in points, under which a new message
-/// scrolls it and the thread counts as at the bottom (F35).
-const FOLLOW_MARGIN: f32 = 48.;
+mod report;
 
 /// Height drawn beyond the visible part, in points: the neighbouring
 /// messages are ready before they appear.
@@ -49,31 +48,6 @@ struct Shown {
     newer: HistoryView,
     messages: Arc<[MessageView]>,
     scroll: Option<ScrollOrder>,
-}
-
-/// What the list told the model: the last requested scroll
-/// it applied, the last reported place, and what is needed to know whether
-/// the measured place matches the drawn list.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Reported {
-    applied: Option<u64>,
-    sent: Option<Reading>,
-    /// Number of the list, changed on every reset, replacement
-    /// of items or set scroll: its items are only measured at the
-    /// next draw.
-    generation: u64,
-    /// Number of the list at the last draw.
-    drawn: u64,
-}
-
-/// What triggers a report.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Trigger {
-    /// Scroll by the user.
-    User,
-    /// Frame following the draw of the list with this number, after a reset
-    /// or a set scroll.
-    Frame(u64),
 }
 
 /// What `follow` did to the list.
@@ -104,6 +78,40 @@ pub(crate) struct ChatList {
     /// user moving the thread away from it closes the menu, which stays
     /// where it was opened (F226). `None` without an open menu.
     menu_at: Rc<Cell<Option<Point<Pixels>>>>,
+    /// Text selected in the thread (F560).
+    text: ThreadText,
+}
+
+/// The thread, scrolled by a selection that goes beyond its edges (F560).
+#[derive(Clone)]
+pub(crate) struct ThreadScroll {
+    list: ListState,
+    reported: Rc<Cell<Reported>>,
+    intents: Intents,
+}
+
+impl ThreadScroll {
+    /// Visible part of the thread, in the window.
+    pub(crate) fn viewport(&self) -> Bounds<Pixels> {
+        self.list.viewport_bounds()
+    }
+
+    /// Scrolls by `step`, downwards if positive; `false` at the end. The
+    /// place is reported like that of a wheel event: GPUI tells its scroll
+    /// handler nothing of this one. `scroll_by` would stay at the bottom,
+    /// where it counts from the end of the list and not from its visible top.
+    pub(crate) fn by(&self, step: Pixels) -> bool {
+        let last = self.list.max_offset_for_scrollbar().height;
+        let from = (-self.list.scroll_px_offset_for_scrollbar().y).min(last);
+        let to = (from + step).min(last).max(Pixels::ZERO);
+        if to == from {
+            return false;
+        }
+        self.list
+            .set_offset_from_scrollbar(point(Pixels::ZERO, -to));
+        report(&self.list, &self.reported, &self.intents, Trigger::User);
+        true
+    }
 }
 
 impl ChatList {
@@ -132,6 +140,21 @@ impl ChatList {
             recheck: false,
             menu: MenuAnchor::default(),
             menu_at,
+            text: ThreadText::default(),
+        }
+    }
+
+    /// Text selected in the thread (F560).
+    pub(crate) fn text(&self) -> &ThreadText {
+        &self.text
+    }
+
+    /// What scrolls the thread under a selection (F560).
+    pub(crate) fn thread_scroll(&self) -> ThreadScroll {
+        ThreadScroll {
+            list: self.state.clone(),
+            reported: Rc::clone(&self.reported),
+            intents: self.intents.clone(),
         }
     }
 
@@ -201,6 +224,7 @@ impl ChatList {
             .is_some_and(|new| new.messages.iter().any(MessageView::menu_open));
         self.menu_at
             .set(menu_open.then(|| self.state.scroll_px_offset_for_scrollbar()));
+        self.text.follow(ShownThread::of(view), menu_open);
         self.shown = next;
     }
 
@@ -279,13 +303,6 @@ impl ChatList {
     }
 }
 
-/// Is the thread at the bottom, within the margin?
-fn near_bottom(state: &ListState) -> bool {
-    let max = state.max_offset_for_scrollbar().height;
-    let offset = state.scroll_px_offset_for_scrollbar().y;
-    max + offset <= px(FOLLOW_MARGIN)
-}
-
 /// A wheel event over the thread: the open menu closes if the thread really
 /// moved. GPUI calls the scroll handler for every wheel event, those
 /// without a delta included (end of a trackpad gesture).
@@ -296,41 +313,6 @@ fn close_menu_if_moved(list: &ListState, menu_at: &Cell<Option<Point<Pixels>>>, 
         menu_at.set(None);
         intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
     }
-}
-
-/// Reports to the model the measured place of the thread (F35, F214).
-fn report(list: &ListState, known: &Cell<Reported>, intents: &Intents, trigger: Trigger) {
-    let now = if near_bottom(list) {
-        Reading::Bottom
-    } else {
-        Reading::Above
-    };
-    let reported = known.get();
-    if let Some(report) = decide(now, reported, trigger) {
-        known.set(Reported {
-            sent: Some(now),
-            ..reported
-        });
-        intents.send(Intent::ThreadScrolled(report));
-    }
-}
-
-/// Report to send for place `now`: always on the frame following the
-/// draw of a reset or a set scroll, otherwise only if
-/// it changes; never before the first requested scroll, to which it
-/// is tied. The place is only read on a list drawn as it
-/// is: if it changed since (items not yet measured), nothing
-/// goes out, the next draw will report it.
-fn decide(now: Reading, reported: Reported, trigger: Trigger) -> Option<ScrollReport> {
-    let serial = reported.applied?;
-    let send = match trigger {
-        Trigger::Frame(drawn) => drawn == reported.generation,
-        Trigger::User => reported.drawn == reported.generation && reported.sent != Some(now),
-    };
-    send.then_some(ScrollReport {
-        serial,
-        reading: now,
-    })
 }
 
 /// Chat thread displayed, if there is one.

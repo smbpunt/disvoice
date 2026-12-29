@@ -10,6 +10,7 @@
 
 mod assets;
 mod photos;
+mod texts;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -58,6 +59,8 @@ pub enum MeasureCase {
     Initials,
     /// The same thread, each of the 50 members with a picture of 256 px.
     Photos,
+    /// Texts only, long and formatted, for the selection (T233, F560).
+    Texts,
 }
 
 /// The measuring server; `SelectServer` with it opens the thread.
@@ -316,7 +319,14 @@ fn message(
         author_id: UserId::new(author).ok()?,
         author_nickname: Nickname::new(nickname).ok()?,
         author_avatar: photos::avatar(case, author),
-        content: TextContent::new(None, vec![attachment]).ok()?.into(),
+        content: match case {
+            MeasureCase::Texts => TextContent::text(texts::body(index)?).into(),
+            MeasureCase::Witness
+            | MeasureCase::Pictures
+            | MeasureCase::Gif
+            | MeasureCase::Initials
+            | MeasureCase::Photos => TextContent::new(None, vec![attachment]).ok()?.into(),
+        },
         created_at: Timestamp(1_795_784_709_000 + i64::try_from(index).ok()? * 60_000),
         edited_at: None,
         pin: PinState::Unpinned,

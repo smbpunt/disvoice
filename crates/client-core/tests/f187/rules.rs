@@ -44,7 +44,7 @@ const WIDGETS: [&str; 7] = [
 
 /// Proper names, units, log format levels and texts never
 /// displayed, as they are in all languages.
-pub const NAMES: [&str; 23] = [
+pub const NAMES: [&str; 24] = [
     // Name of the application and its licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
@@ -71,8 +71,9 @@ pub const NAMES: [&str; 23] = [
     "INFO",
     "WARN",
     "ERROR",
-    // GPUI keyboard contexts of the input fields: single-line
-    // field, multi-line writing area.
+    // GPUI keyboard contexts: main window, then the input fields:
+    // single-line field, multi-line writing area.
+    "Root",
     "TextInput",
     "Multiline",
     "TextInput Multiline",
