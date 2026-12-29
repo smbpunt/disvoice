@@ -20,8 +20,13 @@ pub(crate) fn label(label: SettingsLabel) -> &'static str {
         SettingsLabel::GainSlider => "Mic gain",
         SettingsLabel::CueVolumeSlider => "Interface sounds volume",
         SettingsLabel::UserVolumeSlider => "Volume",
-        SettingsLabel::AdvancedUnavailable => {
-            "“Advanced” is not available on this machine: “Standard” is used."
+        SettingsLabel::AdvancedTooSlow => {
+            "Advanced stopped: your computer could no longer keep up. Standard is used. \
+             Close some applications, then click Advanced to try again."
+        }
+        SettingsLabel::AdvancedFailed => {
+            "Advanced does not work on this computer at the moment. Standard is used. \
+             Click Advanced to try again."
         }
         SettingsLabel::ChooseKey => "Choose a key: without one, the mic stays closed.",
         SettingsLabel::ChangeKey => "Change the key",

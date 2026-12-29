@@ -230,9 +230,7 @@ fn stage_of(reducer: BuildStandard) -> NoiseStage {
         NoiseReduction::Standard,
         reducer,
         #[cfg(feature = "deepfilter")]
-        crate::audio::denoise::fakes::failing().build,
-        #[cfg(feature = "deepfilter")]
-        crate::audio::denoise::REPLY_TIMEOUT,
+        crate::audio::denoise::fakes::absent(),
     )
 }
 

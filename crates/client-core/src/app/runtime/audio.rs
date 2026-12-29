@@ -7,6 +7,8 @@
 //! the keys that open the microphone.
 
 mod running;
+#[cfg(all(test, feature = "deepfilter"))]
+mod tests;
 
 use std::sync::Arc;
 
@@ -44,7 +46,7 @@ pub(super) enum AudioEvent {
     Priority(PriorityVoice),
     /// Microphone test step (F127).
     MicTest(MicTestPhase),
-    /// "Advanced" unavailable, or available again as chosen (F126).
+    /// "Advanced" unavailable and why, or being tried again (F126).
     Noise(NoiseStatus),
     /// I speak and nobody hears me (F443): for the interface alone, never for
     /// a server (F447).
@@ -230,6 +232,16 @@ impl AudioDriver {
             && let Err(error) = running.engine.drive_mic_test(action)
         {
             tracing::debug!("microphone test: {error}");
+        }
+    }
+
+    /// Has the chain apply its noise reduction level again (F126); without a
+    /// running chain, its start will.
+    pub(super) fn retry_noise_reduction(&self) {
+        if let Some(running) = self.running.as_ref()
+            && let Err(error) = running.engine.retry_noise_reduction()
+        {
+            tracing::debug!("noise reduction: {error}");
         }
     }
 

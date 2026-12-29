@@ -110,9 +110,11 @@ impl CapturePipeline {
         self.unheard.set(settings);
     }
 
-    /// Another voice channel: microphone closed or not, a new cut (F444).
+    /// Another voice channel: microphone closed or not, a new cut (F444); an
+    /// unavailable "Advanced" is tried again (F126).
     pub(crate) fn change_channel(&mut self) {
         self.unheard.new_cut();
+        self.denoise.retry();
     }
 
     pub(crate) fn set_noise_reduction(&mut self, level: NoiseReduction) {
@@ -200,9 +202,11 @@ impl CapturePipeline {
         self.gate.priority_voice()
     }
 
-    /// New microphone: open, its first sound is that of an opening (F447).
+    /// New microphone: open, its first sound is that of an opening (F447);
+    /// an unavailable "Advanced" is tried again (F126).
     pub(crate) fn restart(&mut self) {
         self.gate.restart();
+        self.denoise.retry();
     }
 
     /// To call before each batch of blocks, all the changes of state applied:

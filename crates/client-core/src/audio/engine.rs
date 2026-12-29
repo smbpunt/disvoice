@@ -205,6 +205,11 @@ impl AudioEngine {
         Ok(())
     }
 
+    /// Applies the level again: an unavailable "Advanced" is retried (F126).
+    pub(crate) fn retry_noise_reduction(&self) -> Result<(), AudioError> {
+        self.command(Command::NoiseReduction(self.settings.noise_reduction))
+    }
+
     /// Voice activation or push-to-talk (F99).
     pub fn set_activation(&mut self, activation: Activation) -> Result<(), AudioError> {
         self.command(Command::Activation(activation))?;

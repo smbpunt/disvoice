@@ -6,10 +6,16 @@
 use disvoice_protocol::{Role, ServerMessage};
 
 use super::{Harness, ME, user};
+#[cfg(feature = "deepfilter")]
+use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab};
 use crate::app::view::{AudioView, ModalView, ServerMenuItem, SettingsView};
-use crate::audio::{MicTestAction, MicTestPhase, NoiseStatus};
+use crate::audio::{MicTestAction, MicTestPhase};
+#[cfg(feature = "deepfilter")]
+use crate::audio::{NoiseReduction, NoiseStatus};
+#[cfg(feature = "deepfilter")]
+use crate::i18n::LanguageChoice;
 use crate::servers::ServerId;
 
 fn page(harness: &Harness) -> SettingsView {
@@ -128,29 +134,100 @@ fn server_menu_follows_the_role() {
     assert_eq!(harness.server_view().menu, None);
 }
 
-/// F126: "Advanced" unavailable on this machine (published by the audio
-/// chain): the audio tab says so, until the chain stops.
+/// What the audio tab says of an unavailable "Advanced".
+#[cfg(feature = "deepfilter")]
+const CAUSES: [(NoiseStatus, LanguageChoice, &str); 4] = [
+    (
+        NoiseStatus::AdvancedTooSlow,
+        LanguageChoice::Fr,
+        "Avancée s'est arrêtée : votre ordinateur n'arrivait plus à suivre. Standard est \
+     utilisé. Fermez des applications, puis cliquez sur Avancée pour réessayer.",
+    ),
+    (
+        NoiseStatus::AdvancedFailed,
+        LanguageChoice::Fr,
+        "Avancée ne fonctionne pas sur cet ordinateur pour le moment. Standard est \
+     utilisé. Cliquez sur Avancée pour réessayer.",
+    ),
+    (
+        NoiseStatus::AdvancedTooSlow,
+        LanguageChoice::En,
+        "Advanced stopped: your computer could no longer keep up. Standard is used. \
+     Close some applications, then click Advanced to try again.",
+    ),
+    (
+        NoiseStatus::AdvancedFailed,
+        LanguageChoice::En,
+        "Advanced does not work on this computer at the moment. Standard is used. \
+     Click Advanced to try again.",
+    ),
+];
+
+/// F126: "Advanced" unavailable (published by the audio chain): the audio tab
+/// shows "Standard" as the active level and says why, in both languages, until
+/// the chain stops. The choice itself is kept.
+#[cfg(feature = "deepfilter")]
 #[test]
-fn an_unavailable_advanced_level_is_shown() {
-    let notice = |harness: &Harness| match page(harness) {
-        SettingsView::Audio(audio) => audio.noise_notice,
-        other => panic!("audio tab expected, got {other:?}"),
-    };
+fn an_unavailable_advanced_level_shows_standard_and_the_cause() {
     let mut harness = Harness::new();
+    harness.intent(Intent::SetNoiseReduction(NoiseReduction::Advanced));
     harness.intent(Intent::OpenSettings);
-    assert_eq!(notice(&harness), None);
+    let shown = |harness: &Harness| {
+        let audio = audio(harness);
+        (audio.noise_reduction, audio.noise_notice)
+    };
+    let as_chosen = (NoiseReduction::Advanced, None);
+    assert_eq!(shown(&harness), as_chosen);
+    for (status, language, cause) in CAUSES {
+        harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
+        harness.intent(Intent::SetLanguage(language));
+        harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));
+        harness.model.noise_status_changed(status);
+        let expected = (NoiseReduction::Standard, Some(cause.to_owned()));
+        assert_eq!(shown(&harness), expected);
+        harness.model.noise_status_changed(NoiseStatus::AsChosen);
+        assert_eq!(shown(&harness), as_chosen);
+    }
     harness
         .model
-        .noise_status_changed(NoiseStatus::AdvancedUnavailable);
-    let shown = notice(&harness).expect("avertissement");
-    assert!(shown.contains("indisponible") && shown.contains("« Standard » est appliqué"));
-    harness.model.noise_status_changed(NoiseStatus::AsChosen);
-    assert_eq!(notice(&harness), None);
-    harness
-        .model
-        .noise_status_changed(NoiseStatus::AdvancedUnavailable);
+        .noise_status_changed(NoiseStatus::AdvancedFailed);
     harness.model.audio_stopped();
-    assert_eq!(notice(&harness), None);
+    assert_eq!(shown(&harness), as_chosen);
+}
+
+/// F126: "Advanced" clicked again, though it is still the choice, is tried
+/// again; another level chosen instead takes its message away. Saved, the
+/// choice is what the next launch asks the audio chain for.
+#[cfg(feature = "deepfilter")]
+#[test]
+fn an_unavailable_advanced_level_stays_chosen_and_is_tried_again() {
+    let mut harness = Harness::new();
+    let advanced = Intent::SetNoiseReduction(NoiseReduction::Advanced);
+    harness.intent(Intent::OpenSettings);
+    assert!(matches!(
+        harness.intent(advanced.clone()).as_slice(),
+        [Command::SaveAudio(_)]
+    ));
+    harness
+        .model
+        .noise_status_changed(NoiseStatus::AdvancedTooSlow);
+    assert!(matches!(
+        harness.intent(advanced).as_slice(),
+        [Command::SaveAudio(_), Command::RetryNoiseReduction]
+    ));
+
+    let dir = tempfile::tempdir().unwrap();
+    harness.model.prefs.save(dir.path()).unwrap();
+    let mut relaunched = Harness::new();
+    relaunched.model.prefs = AudioPrefs::load(dir.path()).unwrap();
+    relaunched.intent(Intent::OpenSettings);
+    let plan = relaunched.model.audio_plan(&relaunched.states).unwrap();
+    assert_eq!(plan.settings.noise_reduction, NoiseReduction::Advanced);
+
+    harness.intent(Intent::SetNoiseReduction(NoiseReduction::Off));
+    let audio = audio(&harness);
+    assert_eq!(audio.noise_reduction, NoiseReduction::Off);
+    assert_eq!(audio.noise_notice, None);
 }
 
 /// F127: the test button follows the step published by the audio chain.

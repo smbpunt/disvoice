@@ -331,8 +331,6 @@ fn delaying_stage() -> NoiseStage {
         NoiseReduction::Standard,
         || Box::new(Delayed::new(FAKE_BLOCKS)),
         #[cfg(feature = "deepfilter")]
-        crate::audio::denoise::fakes::failing().build,
-        #[cfg(feature = "deepfilter")]
-        crate::audio::denoise::REPLY_TIMEOUT,
+        crate::audio::denoise::fakes::absent(),
     )
 }
