@@ -320,6 +320,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Rien n'a été écouté à l'oreille.**
   - **Limites** : avec l'annulation d'écho, le début de la parole prend 90 à 97 ms (une fois 111) quand une musique sort du haut-parleur, contre 67 sans ; une voix ou un partage le retarde déjà de 20 à 40 ms. Le serveur retient encore 300 ms de la voix reçue après une perte (`server/src/voice/peer.rs`).
 
+### Étape 137
+
+- [x] **T242** — Client : le bot et sa carte (normale).
+  - **Fait le 29/12/2026** : la musique est un participant de plus, étiqueté « Bot », non compté, dans l'appel, les webcams et la liste des canaux. Un clic ouvre sa carte : titre, demandeur, volume, avancement, « File », et pour qui contrôle « Pause » et « Suivant ». Pendant une vidéo regardée dans l'appel, la carte s'ouvre à droite. Le bandeau provisoire de la musique est supprimé.
+  - **Exigences** : F526, F527, F533, F549, F564 (`client-core/src/app/model/tests/playback/card.rs`, `card_place.rs`, `banner.rs`, `both.rs`, `client/src/views/tests/playback.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées. 6 527 tests réussis, aucun échec.
+  - **Aucune fenêtre n'a été ouverte** : le rendu n'est vérifié ni sous macOS ni sous Windows.
+  - **Limites** : la tuile et la ligne de la musique s'ouvrent à la souris seulement ; carte ouverte, Tab parcourt aussi la page dessous.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
