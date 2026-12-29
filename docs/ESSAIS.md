@@ -426,6 +426,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | T240.1 à T240.4 (NAS) | Programme de musique : 8 demandes à la fois, NAS sans Internet pour les conteneurs, vrai refus de YouTube, ancien volume. | |
 | T238.1 à T238.3 | Messages du chat : vidéo refusée après coup, playlist, message supprimé pendant la vidéo. | |
 | T231.1 à T231.7 | Bandeaux : durée et couleur de chaque type, retour du message important, bandeau caché ou survolé, vidéo qui ne bouge pas. | |
+| T241.1 à T241.6 | Lecteur : barre du plein écran sans image noire (D18), deux écrans et 150 %, volume de YouTube retenu, casque coupé, publicité. | |
 
 ## 12. Mesures chiffrées
 

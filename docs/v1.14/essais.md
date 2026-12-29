@@ -207,6 +207,15 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T231.6** — À 860 × 600, vidéo dans l'appel, copier un lien : la vidéo ne bouge pas, le bandeau prend la place du titre de l'appel, puis le titre revient.
 - **T231.7** — Les quatre types en « Clair », « Sombre » et avec un autre thème : tout se lit.
 
+### Lecteur : volume et souris (T241)
+
+- **T241.1** — Après T236, macOS et Windows : vidéo en plein écran, attendre 3 s, bouger la souris, dix fois de suite. La barre part et revient sans image noire, pause ni saut. Sinon, barre laissée visible, au choix de Bastien (D18).
+- **T241.2** — Après T236, même essai avec deux écrans, puis à 150 % sous Windows : retour en moins de 200 ms ; bouger sur l'autre écran ne ramène pas la barre ; souris posée dessus, elle reste.
+- **T241.3** — macOS et Windows : régler le volume avec le curseur de YouTube, relancer Disvoice. Même volume.
+- **T241.4** — Couper le son dans YouTube (touche M) : la vidéo suivante est muette ; après un relancement, le son est là.
+- **T241.5** — Couper puis rendre le casque pendant une vidéo : silence, puis même volume. Un prioritaire parle : la vidéo ne baisse pas.
+- **T241.6** — Pendant une publicité, couper puis rendre le casque : silence, puis le volume choisi revient pour la vidéo.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows
