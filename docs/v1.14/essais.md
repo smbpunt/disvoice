@@ -275,6 +275,13 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T242.5** — Deux comptes, dont un sans le contrôle : il lit la carte sans bouton, et sa barre ne se tire pas.
 - **T242.6** — Refus de YouTube : le décompte avance chaque seconde, puis « Reprendre » redevient cliquable.
 
+### Réduction de bruit « Avancée » (T239)
+
+- **T239.1** — Sous Windows, en vocal avec « Avancée », lancer un jeu ou une grosse compilation : la voix n'a pas de trou, et on entend toujours les autres.
+- **T239.2** — Saturer le processeur jusqu'à l'arrêt : « Standard » active et message « n'arrivait plus à suivre ». Fermer les applications, cliquer « Avancée » : elle revient et le message part.
+- **T239.3** — Après un arrêt, quitter et relancer : « Avancée » est encore choisie et réessayée.
+- **T239.4** — Avec le testeur de l'issue 19 : chercher `"Advanced" noise reduction` dans son journal, la cause y est écrite.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows

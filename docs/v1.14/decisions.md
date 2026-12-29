@@ -574,3 +574,6 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X136** (T242) — La carte s'ouvre pour tout canal visible ; le volume n'y est que pour le canal où l'on est.
 - **X137** (T242) — Pendant l'attente de YouTube, le bouton grisé dit « Reprendre dans m:ss » ; sans le contrôle, c'est la phrase de la carte qui le dit. Musique retenue : la barre ne se tire plus, « Suivant » marche.
 - **X138** (T242) — La carte reste ouverte pendant une coupure du serveur, et se ferme si la connexion est abandonnée (exclusion, serveur fermé).
+- **X139** (T239) — « Avancée » s'arrête après 10 retards en 5 secondes, un à-coup comptant une fois par 50 ms. En dessous, elle reste montrée active, même quand « Standard » remplace un bloc.
+- **X140** (T239) — « Avancée » est aussi réessayée au changement de canal vocal, en plus de F126.
+- **X141** (T239) — Une panne en plein appel affiche « ne fonctionne pas sur cet ordinateur pour le moment ».
