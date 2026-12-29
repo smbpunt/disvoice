@@ -262,8 +262,8 @@ async fn after_a_move_the_key_must_be_pressed_again() {
 }
 
 /// F431, F447: admin role lost with the key held, or never had: in
-/// push-to-talk, no frame leaves and nothing is asked for, however loud the
-/// voice. Witness: admin again, the key opens the microphone.
+/// push-to-talk, no frame leaves and nothing is asked for, but perhaps the end
+/// of the priority as the role is lost, however loud the voice. Witness: admin again, the key opens the microphone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_key_of_a_member_sends_neither_a_frame_nor_a_request() {
     let data = tempfile::tempdir().expect("temporary folder");
@@ -277,6 +277,11 @@ async fn the_key_of_a_member_sends_neither_a_frame_nor_a_request() {
     stage.set_role(Role::Member).await;
     stage.speak(400).await;
     assert_eq!(stage.speak(1_000).await, 0, "key still held");
+    // The microphone may close before the model learns the role (F447): it then
+    // ends the priority it asked for, which the server has already done.
+    let ended = stage.asked();
+    let at_most_the_end = matches!(ended.as_slice(), [] | [PriorityState::Normal]);
+    assert!(at_most_the_end, "at the loss of the role: {ended:?}");
     stage.key(InputEvent::Released);
     stage.speak(300).await;
     stage.key(InputEvent::Pressed);
