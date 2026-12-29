@@ -175,6 +175,48 @@ Les points « À prévoir en codant » sont tranchés dans les [choix techniques
 - **D29** — Un morceau de playlist refusé est sauté sans message : sinon une playlist abîmée remplirait le chat (F563).
 - **D30** — « Vider la file » demande une confirmation, « Tout arrêter » non (F562).
 
+## V1.14 — cadrage de la `0.14.0-beta.3` (29/12/2026)
+
+**Constaté sur le NAS de Bastien**, `yt-dlp` 2026.12.22.232701, avec les options du programme pour YouTube :
+
+- Réseau Docker (`172.25.0.0/16`, sans IPv6) : 5 vidéos sur 5 refusées (« Sign in to confirm you're not a bot »), dont 3 qui passaient pendant l'essai T203.1. Seule `dQw4w9WgXcQ` passait, à chaque fois : elle ne prouve donc rien.
+- `network_mode: host`, comme pendant l'essai T203.1 : la musique marche, d'après Bastien, et le journal ne montre plus de refus.
+- Depuis le Mac de Bastien, deux des vidéos refusées passent, en IPv4 comme en IPv6.
+- La première demande après l'attente de 10 minutes a été refusée.
+- `yt-dlp` donne ce refus en avertissement ; le programme l'a bien reconnu, mais n'a écrit que `AddressRefused`.
+- **Pas établi** : pourquoi le réseau change tout. L'IPv6 est une piste, non vérifiée.
+- `xAPERgAsUaA` n'est proposée qu'en AAC, sans Opus : elle ne peut pas être jouée en musique.
+
+**Décidé par Bastien**
+
+- **D33** — La phrase de YouTube est écrite dans le journal, et l'attente relue au démarrage est annoncée clairement (F565, #29).
+- **D34** — Le guide d'installation explique le passage au réseau de la machine (F566).
+- **D35** — D25 est gardé : 10 puis 30 minutes d'arrêt pour tous. Écarté : ne passer que le morceau refusé, idée née d'un test trompeur.
+- **D36** — La conversion de l'AAC en Opus est repoussée ([feuille de route](../FEUILLE-DE-ROUTE.md)).
+
+**Précisé en écrivant, à valider par Bastien**
+
+- **D37** — Le conseil sur le réseau n'est donné dans le journal qu'à partir du deuxième refus de suite : un refus isolé arrive aussi avec un bon réseau (F565).
+- **D38** — Le réseau Docker reste celui du guide par défaut, car il isole mieux ; celui de la machine est la solution de repli (F566).
+
+**Constaté pendant les essais de Bastien** (29/12/2026, après-midi, [retours](essais.md#retours-à-corriger-dans-la-0140-beta3))
+
+- Avec le réseau de la machine, YouTube a refusé une fois, à 15 h 58, après environ deux heures d'usage. Ce réseau aide, il n'empêche pas tout refus : le guide doit le dire (F566).
+- Après les 10 minutes d'attente, « Reprendre » a relancé la musique.
+
+**Décidé par Bastien après ces essais**
+
+- **D39** — La musique reste en fond : le 5 % de la `0.14.0-beta.2` devient le 100 %, 50 % au départ (F526).
+- **D40** — Lignes des files : bouton pour retirer toujours visible, en icône, et plus de note de musique (F567).
+- **D41** — Un titre trop long défile au survol (F567).
+- **D42** — Icône près de l'horloge : un cercle à quatre états (je parle, je ne parle pas, micro coupé, son coupé), sans notification (F351, F354).
+- **D44** — Hors vocal, l'icône près de l'horloge est celle de Disvoice (F351).
+
+**Précisé en écrivant, validé par Bastien le 29/12/2026**
+
+- **D43** — D40 et D41 valent aussi pour la file des vidéos. Avec « moins d'animations », le titre ne défile pas : une bulle le donne en entier (F567).
+- **D45** — Hors vocal, l'icône de Disvoice reste affichée même micro ou son coupé. Mêmes règles sous macOS ; la pastille du Dock et de la barre des tâches reste (F351, F354).
+
 ## V1.14 — ce que l'analyse de la `0.14.0-beta.2` a trouvé (28/12/2026)
 
 Lecture seule, par quatre sous-agents (serveur et protocole ; musique et bruit ; système ; interface), puis relecture des points critiques par la session principale. Aucun build, aucun test, YouTube non contacté. **[V]** : lu dans le code ou une page officielle. **[C]** : calculé. **[S]** : supposé, à prouver.

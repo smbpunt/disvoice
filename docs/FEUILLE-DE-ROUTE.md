@@ -6,12 +6,22 @@ Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [
 
 Musique YouTube, corrections et interface : tout est publié depuis le 29/12/2026, et rangé dans [HISTORIQUE.md](HISTORIQUE.md#fonctionnalités-livrées). Il reste :
 
-- les essais à la main, les plus importants d'abord ([essais](v1.14/essais.md)) ;
+- la suite des essais à la main, commencés le 29/12/2026 ([essais](v1.14/essais.md)) ;
 - le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
 - la charge à mesurer sur le NAS (T222.2) ;
 - la musique à installer en suivant [la page](MUSIQUE.md).
 
 Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/recette.md#limites-connues-de-la-0140-beta2)).
+
+## `0.14.0-beta.3` — Refus de YouTube et retours d'essais
+
+Cadrée le 29/12/2026 ([spec, § 11](v1.14/spec.md)), partie technique à préparer :
+
+- la phrase de YouTube dans le journal du programme de musique, et une attente annoncée clairement au démarrage ([#29](https://github.com/smbpunt/disvoice/issues/29)) ;
+- le guide d'installation : passer au réseau de la machine quand YouTube refuse presque tout ;
+- la musique en fond : le 5 % d'aujourd'hui devient le 100 % ;
+- les lignes des files : bouton pour retirer toujours visible, en icône, sans note de musique, titre long qui défile au survol ;
+- l'icône près de l'horloge : celle de Disvoice hors vocal, un cercle à quatre états en vocal, sans notification.
 
 ## 1.15 — Rôles et salons
 
@@ -38,6 +48,7 @@ Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux q
 | -------------------------- | ----------------------------------------------------------------------------- | --------- |
 | Filtres de recherche       | Auteur, date, pièce jointe, lien, mention ([#25](https://github.com/smbpunt/disvoice/issues/25)) | Plus tard |
 | Écran d'administration     | Trop chargé, surtout l'onglet « Canaux » ([Pistes](PISTES.md)) | Plus tard |
+| Musique sans Opus          | Quelques vidéos YouTube n'ont leur son qu'en AAC et ne se jouent pas en musique : le convertir en Opus dans le programme de musique | Plus tard |
 | Spoiler sur une image      | Image ou GIF joint masqué jusqu'au clic, marqué par l'auteur à l'envoi (comme Discord) ; le spoiler de texte `\|\|…\|\|` existe déjà (F190) | Plus tard |
 | Sélecteur de sons du partage | Choisir les applications dont on partage le son, chacune avec son volume (comme TeamSpeak) | Plus tard |
 | Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | À décider |

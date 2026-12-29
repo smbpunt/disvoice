@@ -1,8 +1,8 @@
 # Disvoice V1.14 — Essais à la main
 
-Partie V1.14 de [ESSAIS.md](../ESSAIS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord. 185 essais à faire. Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
+Partie V1.14 de [ESSAIS.md](../ESSAIS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord. 166 lignes d'essais : 10 faites et 30 en partie le 29/12/2026, 156 encore ouvertes. Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
 
-**Rien de cette version n'a encore été vu ni entendu dans le vrai client.** Seuls les prototypes ont joué une vidéo : sous macOS (T202) et sous Windows (T202.1).
+**Première séance dans le vrai client** le 29/12/2026, par Bastien, sous Windows 11 surtout. Ses remarques sont dans [Retours à corriger dans la `0.14.0-beta.3`](#retours-à-corriger-dans-la-0140-beta3).
 
 Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md).
 
@@ -17,16 +17,16 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 
 Dans cet ordre. S'il faut choisir, s'arrêter là.
 
-- **T213.1, T216.1** — Premier « Regarder » : la fenêtre d'accord et ses trois liens. « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo. Comparer à [CONFIDENTIALITE.md](../CONFIDENTIALITE.md) : chaque phrase est vraie.
+- **T213.1, T216.1** — Premier « Regarder » : la fenêtre d'accord et ses trois liens. « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo. Comparer à [CONFIDENTIALITE.md](../CONFIDENTIALITE.md) : chaque phrase est vraie. *(en partie le 29/12, Windows : accord et lecture bons ; restent les trois liens, « Annuler » et la page de confidentialité)*
 - **T226.1** — Une fois la `0.14.0-beta.2` publiée, suivre [MUSIQUE.md](../MUSIQUE.md) à la lettre à côté d'un serveur : « Connecté » et la version de `yt-dlp` dans Administration › Serveur.
-- **T224.1** — Un vrai morceau stéréo, au casque : gauche et droite justes, aucun craquement.
+- **T224.1** — Un vrai morceau stéréo, au casque : gauche et droite justes, aucun craquement. *(en partie le 29/12, Windows : son propre, sans craquement ; grésille presque au volume maximal (voir les retours) ; reste gauche et droite)*
 - **T224.3** — Parler pendant la musique, au casque puis sur haut-parleurs avec l'annulation d'écho : la voix n'est pas coupée au début, et les autres n'entendent pas la musique revenir par le micro.
-- **T222.1** — Avec le vrai programme : lancer une musique à deux dans un canal, parler dessus, mettre en pause, avancer, passer. Même effet chez les deux, voix intacte.
-- **T244.1** — À deux, une musique et une vidéo regardée : on entend les deux ; pause, « Suivant » et fin de l'une ne changent rien à l'autre.
+- **T222.1** — Avec le vrai programme : lancer une musique à deux dans un canal, parler dessus, mettre en pause, avancer, passer. Même effet chez les deux, voix intacte. *(en partie le 29/12, Windows : lancer, pause, avancer, passer : bon ; reste la voix par-dessus)*
+- **T244.1** — À deux, une musique et une vidéo regardée : on entend les deux ; pause, « Suivant » et fin de l'une ne changent rien à l'autre. *(en partie le 29/12, Windows : on entend les deux, « Suivant » bon ; restent la pause et la fin de l'une)*
 - **T230.1** — **Windows 10, testeur** : partager un écran. Aperçu visible, « Suivant » actif, image reçue par les autres, sans le son.
-- **T229.1** — Windows : réduire, agrandir et fermer, clic lent puis rapide, et déplacer la fenêtre par la barre du haut ; avec un thème animé, un partage regardé, une vidéo YouTube, puis chacun des cinq menus ouvert. Un seul clic suffit, le menu se ferme.
-- **T215.5** — Passer la fenêtre principale devant la fenêtre à part : pause. La dégager : reprise. Une autre application devant : elle continue.
-- **T228.1** — Windows : partager VLC, puis le Bloc-notes, et fermer la fenêtre. Arrêt en 2 s au plus pour tous, message chez le partageur, son pour lui et le canal.
+- **T229.1** — Windows : réduire, agrandir et fermer, clic lent puis rapide, et déplacer la fenêtre par la barre du haut ; avec un thème animé, un partage regardé, une vidéo YouTube, puis chacun des cinq menus ouvert. Un seul clic suffit, le menu se ferme. *(en partie le 29/12, Windows : réduire, agrandir, fermer et déplacer : bon au premier clic ; reste à préciser avec thème animé, partage, vidéo et chaque menu)*
+- **T215.5** — Passer la fenêtre principale devant la fenêtre à part : pause. La dégager : reprise. Une autre application devant : elle continue. *(en partie le 29/12, Windows : pause et reprise bonnes ; reste une autre application devant)*
+- **T228.1** — Windows : partager VLC, puis le Bloc-notes, et fermer la fenêtre. Arrêt en 2 s au plus pour tous, message chez le partageur, son pour lui et le canal. *(en partie le 29/12, Windows : fermer la fenêtre arrête le partage ; restent le délai, le message et le son)*
 - **T228.2** — Windows : réduire, déplacer, agrandir, changer de bureau virtuel. Le partage continue, sans son.
 - **T228.3** — Windows : fermer une application qui reste près de l'horloge. Arrêt en 2 s au plus.
 
@@ -37,7 +37,7 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 ### Lancer une vidéo
 
 - **T212.1** — Taper `!`, flèches, Entrée : liste lisible, commande complétée, rien de publié.
-- **T211.1, T212.2, T214.1** — `!watch <lien>` en vocal, vidéo publique : vrai titre, ligne « Vidéo » dans la liste des canaux, barre en bas de l'appel avec « Regarder », nombre de participants inchangé. Le message paraît aussitôt, sans attendre un spectateur ; un titre long reste lisible sur plusieurs lignes, et un clic sur le titre ouvre l'avertissement avec l'adresse YouTube.
+- **T211.1, T212.2, T214.1** — `!watch <lien>` en vocal, vidéo publique : vrai titre, ligne « Vidéo » dans la liste des canaux, barre en bas de l'appel avec « Regarder », nombre de participants inchangé. Le message paraît aussitôt, sans attendre un spectateur ; un titre long reste lisible sur plusieurs lignes, et un clic sur le titre ouvre l'avertissement avec l'adresse YouTube. *(en partie le 29/12, Windows : lancement et message bons ; reste le détail)*
 - **T211.2, T214.2** — Une vidéo privée, puis une interdite hors de YouTube : « introuvable », puis « illisible hors de YouTube ». Si YouTube ne refuse qu'à la lecture, le message déjà là devient « Non lue : … ».
 - **T238.1** — Lancer une vidéo bloquée puis « Regarder » : le message paraît dès son tour, puis le même dit « Non lue : … », sans « modifié », ni son, ni non-lu.
 - **T238.3** — Supprimer le message d'une vidéo en cours : elle continue, le message ne revient pas.
@@ -49,11 +49,11 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 ### Le lecteur
 
 - **T213.3** — Pendant la lecture, ouvrir chaque menu, carte et fenêtre depuis l'appel : la vidéo disparaît et se tait, puis reprend où en sont les autres. Seule la carte de la musique passe à droite sans l'arrêter (T242.1).
-- **T213.4** — Chat, accueil, réglages, autre serveur, fenêtre réduite : pareil. Une autre application par-dessus : elle continue.
+- **T213.4** — Chat, accueil, réglages, autre serveur, fenêtre réduite : pareil. Une autre application par-dessus : elle continue. *(en partie le 29/12, Windows : arrêt chez soi seulement, puis rattrapage : bon ; reste une autre application par-dessus)*
 - **T213.2** — Réglages, Apparence, « Retirer mon accord » pendant une vidéo : elle se ferme, et l'accord est redemandé.
 - **T236.1** — Fenêtre à 860 × 600, en vocal, regarder une vidéo : lecteur visible en entier, barre dessous sur trois lignes, aucun bouton coupé. Refaire en anglais.
 - **T236.2** — Avant « Regarder » puis après : la barre ne bouge pas. Survoler « Regarder » : « Casque conseillé… ».
-- **T236.3** — Mettre en pause dans le lecteur : « En pause chez vous seulement. » et « Rejoindre », qui relance avec les autres.
+- [x] **T236.3** — Mettre en pause dans le lecteur : « En pause chez vous seulement. » et « Rejoindre », qui relance avec les autres. *(fait le 29/12, Windows)*
 - **T213.6** — Réduire la fenêtre jusqu'à 860 × 600 pendant une vidéo : la rangée des webcams s'efface s'il le faut, le lecteur reste, sans clignotement. S'il manque de place, « Ouvrir à part » est proposé.
 - **T241.3** — macOS et Windows : régler le volume avec le curseur de YouTube, relancer Disvoice. Même volume.
 - **T241.4** — Couper le son dans YouTube (touche M) : la vidéo suivante est muette ; après un relancement, le son est là.
@@ -71,13 +71,13 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 
 ### Fenêtre à part et plein écran
 
-- **T241.1** — macOS et Windows : vidéo en plein écran, attendre 3 s, bouger la souris, dix fois de suite. La barre part et revient sans image noire, pause ni saut. Sinon, barre laissée visible, au choix de Bastien (D18).
+- **T241.1** — macOS et Windows : vidéo en plein écran, attendre 3 s, bouger la souris, dix fois de suite. La barre part et revient sans image noire, pause ni saut. Sinon, barre laissée visible, au choix de Bastien (D18). *(en partie le 29/12, Windows : 5 ou 6 fois de suite, bon ; reste macOS)*
 - **T241.2** — Même essai avec deux écrans, puis à 150 % sous Windows : retour en moins de 200 ms ; bouger sur l'autre écran ne ramène pas la barre ; souris posée dessus, elle reste.
 - **T215.1** — Ouvrir à part, puis « Ramener » : la vidéo reprend en quelques secondes où en sont les autres.
-- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : la barre est sous l'image, disparaît après 3 secondes sans mouvement de la souris et revient au premier mouvement ; rien ne passe sur l'image, et le retour se fait au point de départ.
-- **T215.3** — En plein écran, cliquer dans la vidéo puis Échap : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé.
+- **T215.2** — Plein écran depuis l'appel, puis depuis la fenêtre à part : la barre est sous l'image, disparaît après 3 secondes sans mouvement de la souris et revient au premier mouvement ; rien ne passe sur l'image, et le retour se fait au point de départ. *(en partie le 29/12, Windows : barre et retour bons ; reste à préciser depuis la fenêtre à part)*
+- **T215.3** — En plein écran, cliquer dans la vidéo puis Échap : un seul appui sort, rien d'autre ne se ferme. Refaire en gardant Échap enfoncé. *(en partie le 29/12, Windows : un appui sur Échap : bon ; reste Échap gardé enfoncé)*
 - **T215.4** — Deux écrans : vidéo à part sur le second, chat sur le premier, elle joue. Son plein écran s'ouvre sur le second.
-- **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue.
+- **T215.6** — Réduire la fenêtre à part : pause, puis reprise au retour. Réduire la principale : la vidéo continue. *(en partie le 29/12, Windows : réduire la fenêtre à part : bon ; reste la principale)*
 - **T215.7** — Fermer la fenêtre à part : tout s'arrête chez moi. Fermer la principale : tout se ferme, et la vidéo revient dans l'appel à la réouverture.
 - **T215.8** — macOS : quitter le plein écran par le bouton vert ramène au point de départ.
 - **T215.9** — Fenêtre à part à sa taille minimale : la vidéo joue et tout se lit.
@@ -90,10 +90,10 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 
 - **T212.3** — Barre de la vidéo en fenêtre minimale puis large, thèmes clair et sombre : rien ne déborde, titre long coupé et lisible au survol.
 - **T212.5** — Double clic sur « Suivant » : un seul élément passé.
-- **T243.1** — Admin, file de 5 éléments : glisser une ligne vers le haut, vers le bas, puis sous la dernière. Un trait montre la place, et l'ordre change pour tous.
+- **T243.1** — Admin, file de 5 éléments : glisser une ligne vers le haut, vers le bas, puis sous la dernière. Un trait montre la place, et l'ordre change pour tous. *(en partie le 29/12, Windows : ordre et trait bons ; reste sous la dernière ligne et chez les autres)*
 - **T243.2** — Admin, longue file : tenir la dernière ligne près du haut. La liste défile seule, le dépôt met la ligne en premier, sans saccade.
 - **T243.3** — Lâcher une ligne au-dessus du lecteur YouTube : la vidéo continue, rien ne bouge dans la file.
-- **T243.4** — « Vider la file » pendant qu'on regarde une vidéo : la question est dans la colonne, la vidéo continue ; « Annuler », Échap et « Vider » font ce qu'ils disent.
+- **T243.4** — « Vider la file » pendant qu'on regarde une vidéo : la question est dans la colonne, la vidéo continue ; « Annuler », Échap et « Vider » font ce qu'ils disent. *(en partie le 29/12, Windows : question posée, file vidée : bon ; reste pendant une vidéo, « Annuler » et Échap)*
 - **T243.5** — Fenêtre à sa taille minimale, file de la musique ouverte avec sa carte : boutons lisibles, quelques lignes visibles, la colonne défile.
 - **T243.6** — Vidéo ouverte à part, cachée puis réduite, cliquer « Aller voir la vidéo » : sa fenêtre revient devant et la lecture continue.
 - **T243.7** — Hors du vocal, « Rejoindre et voir la vidéo » depuis le fil, la recherche et les épinglés : on entre dans le vocal, l'appel montre « Regarder », rien ne se lance.
@@ -105,13 +105,13 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 
 ### Appel, bandeaux et partage
 
-- **T229.3** — Chaque curseur au début, au milieu et à la fin, en français et en anglais, en grand et à 860 × 600, pendant un partage : il suit sur toute sa longueur.
-- **T229.4** — Appel seul, à plusieurs, puis assez nombreux pour défiler, avec et sans webcam, avec la barre d'une vidéo : avatars centrés, ou défilement avec le premier et le dernier entiers.
-- **T229.5** — Partage puis vidéo, sans webcam, avec une webcam, puis webcam masquée : ni rangée ni vide sans webcam, sinon seulement ceux qui filment.
+- **T229.3** — Chaque curseur au début, au milieu et à la fin, en français et en anglais, en grand et à 860 × 600, pendant un partage : il suit sur toute sa longueur. *(en partie le 29/12, Windows : volume des voix, en grand et en petit : bon ; restent les autres curseurs, l'anglais et pendant un partage)*
+- **T229.4** — Appel seul, à plusieurs, puis assez nombreux pour défiler, avec et sans webcam, avec la barre d'une vidéo : avatars centrés, ou défilement avec le premier et le dernier entiers. *(en partie le 29/12, Windows : avatars centrés : bon ; restent le défilement, les webcams et la barre d'une vidéo)*
+- **T229.5** — Partage puis vidéo, sans webcam, avec une webcam, puis webcam masquée : ni rangée ni vide sans webcam, sinon seulement ceux qui filment. *(en partie le 29/12, Windows : partage sans webcam, plus de rangée d'avatars : bon, #23 ; restent la vidéo et les webcams)*
 - **T229.2** — macOS : un menu ouvert, déplacer la fenêtre par la barre du haut. Le menu se ferme et la fenêtre bouge.
-- **T231.1** — Copier un lien d'invitation : bandeau vert avec une coche, parti après 2 s.
+- [x] **T231.1** — Copier un lien d'invitation : bandeau vert avec une coche, parti après 2 s. *(fait le 29/12, Windows)*
 - **T231.2** — Partager sans être en vocal, puis provoquer un échec : neutre 4 s, puis rouge 5 s, chacun son icône.
-- **T231.3** — Se faire couper le micro par un admin, puis copier un lien : le vert passe devant, le rouge revient jusqu'à « Fermer ». Micro rétabli : le rouge ne revient pas.
+- **T231.3** — Se faire couper le micro par un admin, puis copier un lien : le vert passe devant, le rouge revient jusqu'à « Fermer ». Micro rétabli : le rouge ne revient pas. *(en partie le 29/12, Windows : le rouge reste jusqu'à « Fermer », le vert passe devant puis le rouge revient : bon ; reste le micro rétabli)*
 - **T231.4** — Souris sur un bandeau long : il reste, texte entier lisible sans sortir de la fenêtre ; souris retirée, il part.
 - **T231.5** — Un bandeau arrivé pendant un jeu ou sous les réglages est encore là au retour, puis part.
 - **T231.6** — À 860 × 600, vidéo dans l'appel, copier un lien : la vidéo ne bouge pas, le bandeau prend la place du titre de l'appel, puis le titre revient.
@@ -122,14 +122,14 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 
 ### Sélection du texte
 
-- **T233.1** — Glisser sur plusieurs messages, à la souris et au pavé tactile : la surbrillance suit sans saccade, aucune lettre ne bouge.
-- **T233.2** — Glisser au-dessus puis au-dessous du chat : il défile, plus vite quand on s'éloigne.
+- [x] **T233.1** — Glisser sur plusieurs messages, à la souris et au pavé tactile : la surbrillance suit sans saccade, aucune lettre ne bouge. *(fait le 29/12, Windows ; macOS aussi)*
+- [x] **T233.2** — Glisser au-dessus puis au-dessous du chat : il défile, plus vite quand on s'éloigne. *(fait le 29/12, Windows ; macOS aussi)*
 - **T233.3** — Partir d'un lien et glisser, puis cliquer dessus aussitôt : le geste n'ouvre rien, le clic ouvre une fois.
-- **T233.4** — Double puis triple clic sur un mot, un lien, du chinois : le mot, puis le paragraphe.
+- **T233.4** — Double puis triple clic sur un mot, un lien, du chinois : le mot, puis le paragraphe. *(en partie le 29/12, Windows : mot et paragraphe : bon, macOS aussi ; restent le lien et le chinois)*
 - **T233.5** — `Cmd+C`, puis « Copier » du clic droit, et coller ailleurs : seul le texte surligné arrive.
 - **T233.6** — Molette et changement de taille de la fenêtre pendant le geste : aucun plantage.
 - **T233.7** — Mention, spoiler, image, réaction, « Revenir aux derniers messages », barre du haut : comme avant.
-- **T233.9** — Changer de canal avec une sélection : elle disparaît, et ne revient pas au retour.
+- [x] **T233.9** — Changer de canal avec une sélection : elle disparaît, et ne revient pas au retour. *(fait le 29/12, Windows ; macOS aussi)*
 
 ## Musique
 
@@ -137,13 +137,13 @@ Il faut le programme de musique ([MUSIQUE.md](../MUSIQUE.md)). À écouter au ca
 
 ### Lancer et écouter
 
-- **T225.1** — Avec le programme de musique, `!play daft punk` : « Recherche… », cinq résultats, choix aux flèches et à Entrée, puis « Lancement en cours… » et la place obtenue.
-- **T225.2** — La même chose à la souris, puis avec Échap : un clic lance une seule fois ; Échap ferme sans rendre le texte.
+- [x] **T225.1** — Avec le programme de musique, `!play daft punk` : « Recherche… », cinq résultats, choix aux flèches et à Entrée, puis « Lancement en cours… » et la place obtenue. *(fait le 29/12, Windows)*
+- **T225.2** — La même chose à la souris, puis avec Échap : un clic lance une seule fois ; Échap ferme sans rendre le texte. *(en partie le 29/12, Windows : souris : bon ; reste Échap)*
 - **T225.3** — Résultats ouverts pendant qu'une vidéo joue, fenêtre petite : la liste ne couvre jamais le lecteur, un titre long est coupé proprement.
-- **T227.1** — `!play <lien>`, puis une playlist, puis un lien privé : le message du morceau paraît quand on l'entend, celui de la playlist dès son ajout, une seule fois, et le refus dit pourquoi.
-- **T224.2** — Pause, reprise, saut, « Suivant » : pas de claquement, le son repart vite.
-- **T224.6** — Couper puis rétablir le casque : silence aussitôt, puis la musique au point où elle en est.
-- **T224.5** — Changer vite de canal, puis de serveur : la musique du canal quitté s'arrête, celle du nouveau démarre, les voix passent.
+- **T227.1** — `!play <lien>`, puis une playlist, puis un lien privé : le message du morceau paraît quand on l'entend, celui de la playlist dès son ajout, une seule fois, et le refus dit pourquoi. *(en partie le 29/12, Windows : message d'un morceau : bon ; restent celui de la playlist et le lien privé)*
+- [x] **T224.2** — Pause, reprise, saut, « Suivant » : pas de claquement, le son repart vite. *(fait le 29/12, Windows)*
+- **T224.6** — Couper puis rétablir le casque : silence aussitôt, puis la musique au point où elle en est. *(en partie le 29/12, Windows : silence : bon ; reste le retour du son)*
+- **T224.5** — Changer vite de canal, puis de serveur : la musique du canal quitté s'arrête, celle du nouveau démarre, les voix passent. *(en partie le 29/12, Windows : quitter puis revenir dans le canal : bon ; restent le changement rapide et l'autre serveur)*
 - **T221.1** — Avec le vrai `yt-dlp`, jouer un morceau court, puis un de plus de 10 minutes, et sauter en avant et en arrière : son complet, sauts justes, aucun « format non pris en charge ». Trames bonnes sous macOS le 26/12/2026 (T223) ; reste l'écoute.
 - **T224.7** — Plus d'une heure d'écoute, dont un jeu au premier plan : ni coupure ni retard qui grandit.
 - **T219.2, T220.1** — Avec le vrai `yt-dlp` : une recherche, un lien de musique, une vidéo privée et une playlist qui en contient. Résultats ou raison juste, et ni titre cherché ni lien dans le journal.
@@ -153,20 +153,20 @@ Il faut le programme de musique ([MUSIQUE.md](../MUSIQUE.md)). À écouter au ca
 - **T242.1** — Vidéo regardée, clic sur la musique dans la liste des canaux : la carte s'ouvre à droite, la vidéo continue.
 - **T242.2** — Tuile, ligne et carte en thèmes clair et sombre, fenêtre étroite, avec et sans webcams, sous macOS et Windows : rien ne déborde.
 - **T242.3** — Ouvrir la carte près du clic, puis « Regarder » une vidéo : la carte passe à droite et la vidéo démarre.
-- **T242.4** — Volume, barre, « Pause », « Suivant » et « File », à la souris puis avec Tab : tout répond.
-- **T242.5** — Deux comptes, dont un sans le contrôle : il lit la carte sans bouton, et sa barre ne se tire pas.
+- **T242.4** — Volume, barre, « Pause », « Suivant » et « File », à la souris puis avec Tab : tout répond. *(en partie le 29/12, Windows : à la souris : bon, sauf le niveau du volume (voir les retours) ; reste Tab)*
+- [x] **T242.5** — Deux comptes, dont un sans le contrôle : il lit la carte sans bouton, et sa barre ne se tire pas. *(fait le 29/12, Windows)*
 - **T244.3** — Vidéo regardée à 860 × 600, puis `!play <lien>` : la vidéo continue, la musique paraît dans la liste des canaux.
-- **T244.4** — Les deux en cours, `!skip` puis `!skip musique` : un message demande laquelle, puis seule la musique passe.
+- **T244.4** — Les deux en cours, `!skip` puis `!skip musique` : un message demande laquelle, puis seule la musique passe. *(en partie le 29/12, Windows : `!skip musique` : bon ; reste `!skip` seul)*
 - **T244.5** — Vidéo à part, fenêtre principale sur un canal texte, tirer la barre d'avancement : la vidéo se déplace pour tous.
 
 ### Coupures et refus de YouTube
 
 - **T225.4** — Admin, onglet « Serveur », programme absent, connecté, puis en panne : l'état et les versions sont justes.
-- **T235.1** — Couper le programme de musique 5 s pendant un morceau : rien ne s'entend.
+- **T235.1** — Couper le programme de musique 5 s pendant un morceau : rien ne s'entend. *(en partie le 29/12, Windows : redémarrage du programme : la musique s'est coupée, puis a repris seule en 5 s environ, file gardée. L'essai attend qu'on n'entende rien : durée exacte de la coupure à noter)*
 - **T235.2** — Le couper 30 s : la musique s'arrête, puis reprend seule au même endroit.
 - **T225.5, T235.3, T235.4** — Arrêter le programme en plein morceau, plusieurs morceaux en file. 2 minutes : elle attend, puis « Reprendre » la relance au même endroit. 11 minutes : tout part d'un coup, avec un seul avis dans l'appel, qui se ferme.
-- **T242.6** — Refus de YouTube : le décompte avance chaque seconde, puis « Reprendre » redevient cliquable.
-- **T240.3** — Au premier vrai refus : l'admin voit « YouTube refuse », redémarrer le programme ne raccourcit pas l'attente. Noter si la première demande après 10 minutes aboutit.
+- [x] **T242.6** — Refus de YouTube : le décompte avance chaque seconde, puis « Reprendre » redevient cliquable. *(fait le 29/12, Windows)*
+- **T240.3** — Au premier vrai refus : l'admin voit « YouTube refuse », redémarrer le programme ne raccourcit pas l'attente. Noter si la première demande après 10 minutes aboutit. *(en partie le 29/12, Windows : refus à 15 h 58 malgré le réseau de la machine ; après 10 minutes, « Reprendre » a relancé la musique ; restent l'affichage chez l'admin et le redémarrage pendant l'attente)*
 
 ### Installation, NAS et mises à jour
 
@@ -222,15 +222,15 @@ Windows 10, sauf T239.4. La preuve de F558 ne peut venir que de là.
 - **T202.4, T213.7** — Partager un écran avec le son, puis regarder : les spectateurs n'entendent pas la vidéo, et le son revient environ 2 s après « Ne plus regarder ».
 - **T212.8** — Partage d'écran et vidéo regardés ensemble : la barre reste en bas de l'appel et ne passe jamais sur une image.
 - **T211.3** — Une vidéo bloquée chez un seul, ni demandeur ni admin : elle continue pour l'autre, même s'il ouvre ses réglages un moment.
-- **T232.1** — À deux dans le même vocal, l'un parle : anneau dans l'appel, la liste des canaux et l'accueil. D'un autre vocal ou hors vocal, même en admin : aucun anneau, participants toujours affichés.
+- [x] **T232.1** — À deux dans le même vocal, l'un parle : anneau dans l'appel, la liste des canaux et l'accueil. D'un autre vocal ou hors vocal, même en admin : aucun anneau, participants toujours affichés. *(fait le 29/12, Windows)*
 - **T232.2** — Rejoindre pendant que quelqu'un parle : l'anneau est là aussitôt. Partir pendant sa phrase : plus aucun anneau de ce vocal.
-- **T232.3** — Canal sans épinglé : pas de bouton. En épingler un : il apparaît chez tous. Liste ouverte, retirer le dernier : elle se ferme et le bouton disparaît. Refaire dans une conversation privée.
+- **T232.3** — Canal sans épinglé : pas de bouton. En épingler un : il apparaît chez tous. Liste ouverte, retirer le dernier : elle se ferme et le bouton disparaît. Refaire dans une conversation privée. *(en partie le 29/12, Windows : pas de bouton sans épinglé : bon ; reste la suite)*
 - **T244.2** — Pendant les deux, parole prioritaire d'un admin : la musique baisse, la vidéo non. Casque coupé : silence complet, puis chaque volume revient.
 - **T224.4** — Une parole prioritaire baisse la musique, puis le volume choisi revient en douceur.
 - **T234.1** — Tout le monde sort du canal puis revient avant 30 secondes : les deux reprennent.
 - **T238.2** — Playlist de vidéos dont certaines privées : un seul message, le bon nombre d'ajouts, aucun autre pendant la lecture.
 - **T245.3** — Changer de pseudo avec des éléments en attente : le nouveau pseudo paraît dans la file des autres sans la rouvrir.
-- **T228.8** — Windows et macOS : « Changer de source ou de qualité ». La liste s'ouvre avec la source choisie, sans le sélecteur de macOS ; changer la seule qualité ne coupe pas l'image chez l'autre ; un clic sur l'onglet déjà ouvert ramène la liste.
+- **T228.8** — Windows et macOS : « Changer de source ou de qualité ». La liste s'ouvre avec la source choisie, sans le sélecteur de macOS ; changer la seule qualité ne coupe pas l'image chez l'autre ; un clic sur l'onglet déjà ouvert ramène la liste. *(en partie le 29/12, Windows : Windows, source et qualité changées sans erreur ni coupure : bon ; reste macOS)*
 - **T228.9** — En partageant : changer de canal, se faire déplacer, puis couper le réseau. Aucun « Arrêt du partage impossible ».
 
 T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause.
@@ -240,9 +240,38 @@ T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause
 - **T213.5** — Vidéo avec un, puis trois partages et une webcam : rien ne passe sous le lecteur.
 - **T245.2** — À deux dans le canal, ajouter une playlist, retirer un élément, puis faire entrer une troisième personne : la même file chez les trois.
 
+## Retours à corriger dans la `0.14.0-beta.3`
+
+Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deux admins et un membre. Ce qui marche est noté sur chaque essai. Retenus par Bastien pour la `0.14.0-beta.3` : [spec, § 11](spec.md), D39 à D45 de [decisions.md](decisions.md). Causes lues dans le code, rien de corrigé.
+
+### Musique trop forte
+
+- **Vu** (Windows seulement) : Windows à 100 et le bot à 5 %, la musique couvre déjà les voix. Seule, elle est agréable à 40 ou 50 %. À 100 %, elle grésille presque, alors que la même en vidéo YouTube au maximum reste propre. À 0 %, silence.
+- **Lu dans le code** : le pourcentage multiplie directement le signal (`heard_level`, `client-core/src/audio/music/volume.rs`) : 5 % ne font que -26 dB. Au-dessus de 80 % du niveau maximal, le limiteur commun déforme le son (`limit`, `mixer.rs`). Calculé sur un son pur : environ 2 % de déformation au niveau maximal, plus de 4 % s'il est dépassé de 10 %.
+- **Supposé** : le limiteur cause le grésillement ; YouTube baisse les morceaux trop forts dans son lecteur, pas nous.
+- **Demandé** : le 5 % d'aujourd'hui devient le 100 %, avec 50 % par défaut. Le bot reste en fond.
+- **À vérifier** : un morceau enregistré doucement, le Mac, un autre casque.
+
+### File : bouton « Retirer » caché
+
+- **Vu** : le bouton sort souvent du panneau de droite.
+- **Lu dans le code** : la ligne (`row`, `client/src/views/queue.rs`) n'a pas de largeur imposée, et GPUI ne lui donne pas celle de la liste.
+- **Supposé** : un titre long élargit la ligne et pousse le bouton dehors. Non reproduit.
+
+### File : lignes à alléger
+
+- Plus de note de musique devant les titres.
+- « Retirer » en icône, toujours visible.
+- Un titre long défile quand la souris est dessus.
+
+### Icône près de l'horloge
+
+- **Demandé** : un simple cercle, à quatre états : je parle, je ne parle pas, micro coupé, son coupé (donc micro aussi). Hors vocal, l'icône de Disvoice. Pas de point de notification.
+- **Aujourd'hui** : cinq états (hors vocal et en vocal sont distincts), une onde ou une barre dessinée dessus, et un point rouge pour les non-lus (F351, F354 ; `platform/src/tray/picture.rs`). Conforme à la V1.8 : choix à revoir, pas un bug.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
-**Tous codés, aucun essayé.** Gardés pour les causes trouvées ; ce qui suit décrit l'état d'avant la correction. Les essais sont plus haut : boutons (T229.1), curseurs (T229.3), avatars (T229.4), bandeaux (T231.1 à T231.7), partage sous Windows 10 (T230.1 à T230.3), réduction de bruit (T239.1 à T239.4), anneau et épinglés (T232.1 à T232.3), rangée d'avatars (T229.5), sélection (T233.1 à T233.9), webcam (T230.5), barre de la vidéo (T236.1 à T236.6). Restent à faire dans une autre version ceux marqués « hors de cette version ».
+**Tous codés ; essais commencés le 29/12/2026, notés plus haut.** Gardés pour les causes trouvées ; ce qui suit décrit l'état d'avant la correction. Les essais sont plus haut : boutons (T229.1), curseurs (T229.3), avatars (T229.4), bandeaux (T231.1 à T231.7), partage sous Windows 10 (T230.1 à T230.3), réduction de bruit (T239.1 à T239.4), anneau et épinglés (T232.1 à T232.3), rangée d'avatars (T229.5), sélection (T233.1 à T233.9), webcam (T230.5), barre de la vidéo (T236.1 à T236.6). Restent à faire dans une autre version ceux marqués « hors de cette version ».
 
 ### Boutons de la fenêtre sous Windows
 

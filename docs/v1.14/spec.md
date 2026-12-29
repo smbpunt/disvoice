@@ -1,6 +1,6 @@
 # V1.14 — Musique et vidéos YouTube
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, revus avec lui le 28/12/2026 : musique revalidée sujet par sujet, corrections et interface de la `0.14.0-beta.2` ajoutées (§ 10), musique et vidéo séparées (§ 1).
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, revus avec lui le 28/12/2026 : musique revalidée sujet par sujet, corrections et interface de la `0.14.0-beta.2` ajoutées (§ 10), musique et vidéo séparées (§ 1). `0.14.0-beta.3` cadrée le 29/12/2026, complétée le même jour après les essais de Bastien (§ 11).
 
 ## 1. Principe
 
@@ -83,7 +83,7 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - Lancer une vidéo quand aucune vidéo n'est en cours fait **un son dans le canal**, comme un partage. Les suivantes de la file n'en font pas.
 - **Chacun a sa propre qualité** : c'est le lecteur YouTube qui la gère.
 - La vidéo **s'ajoute** aux trois partages du canal, elle ne prend pas une de leurs places.
-- **Chacun règle son volume**, personne celui des autres : dans le lecteur YouTube pour une vidéo, sur la carte du bot pour la musique (changé par Bastien le 28/12/2026 ; il y avait aussi un volume commun). La musique baisse pour la parole prioritaire d'un admin, comme la voix d'une personne, pas quand un membre parle. **Disvoice ne touche jamais au volume d'une vidéo** : c'est la personne qui décide. Seule exception, le casque coupé dans Disvoice : on n'entend plus rien.
+- **Chacun règle son volume**, personne celui des autres : dans le lecteur YouTube pour une vidéo, sur la carte du bot pour la musique (changé par Bastien le 28/12/2026 ; il y avait aussi un volume commun). La musique reste en fond, même au maximum (§ 11). La musique baisse pour la parole prioritaire d'un admin, comme la voix d'une personne, pas quand un membre parle. **Disvoice ne touche jamais au volume d'une vidéo** : c'est la personne qui décide. Seule exception, le casque coupé dans Disvoice : on n'entend plus rien.
 
 ## 7. Messages dans le chat
 
@@ -120,6 +120,51 @@ Vérifié le 24/12/2026 dans les [règles de YouTube](https://developers.google.
 - **Texte du chat** : il se sélectionne et se copie comme sur une page web, y compris sur plusieurs messages.
 - **Messages épinglés** : le bouton n'apparaît que si le canal en a au moins un.
 - **Webcam** : plus de fausse erreur à la déconnexion.
+
+## 11. `0.14.0-beta.3`
+
+### Comprendre un refus de YouTube
+
+**Ce qui s'est passé.** Le 29/12/2026, sur le NAS de Bastien, YouTube refusait presque tous les morceaux (« not a bot »). Avec le réseau du NAS au lieu du réseau Docker, la musique marche. Rien ne menait à cette solution : ni le journal, ni la documentation.
+
+**La règle ne change pas** : quand YouTube refuse, plus aucune demande pendant 10 minutes, puis 30 si le refus continue (§ 3). La file est gardée, en pause.
+
+**Ce qui change, pour l'admin qui installe la musique :**
+
+- **Le journal du programme de musique donne la phrase de YouTube** à chaque refus, au lieu d'un simple « refusé ».
+- **Au démarrage**, une attente commencée avant est annoncée comme telle, avec le temps restant. Elle ne ressemble plus à un nouveau refus ([#29](https://github.com/smbpunt/disvoice/issues/29)).
+- **Si le refus continue** après une première attente, le journal conseille d'essayer le réseau de la machine et renvoie au guide.
+- **Le guide d'installation** explique quoi faire quand YouTube refuse presque tout : donner au programme le réseau de la machine, avec les lignes exactes à changer, y compris dans Portainer, et comment vérifier que ça marche. Il dit aussi que le programme est alors moins isolé, et comment effacer une attente en cours une fois le réseau changé.
+
+Pour les membres, rien ne change.
+
+### La musique reste en fond
+
+**Ce qui s'est passé.** Essai de Bastien le 29/12/2026 : avec Windows à 100 et le bot à 5 %, la musique couvre déjà les voix. À 100 %, elle grésille presque.
+
+- La musique accompagne la conversation : à aucun réglage elle ne couvre quelqu'un qui parle normalement.
+- **Le 5 % d'aujourd'hui devient le 100 %.** Le volume de départ est 50 %.
+- Le son reste propre jusqu'à 100 %. À 0 %, silence.
+- Le curseur reste sur la carte du bot, de 0 à 100 %, et chacun règle le sien. Le volume d'une vidéo ne change pas.
+
+### Les lignes des files
+
+Pour la file de la musique et celle des vidéos :
+
+- **Le bouton pour retirer un élément est toujours visible**, quelle que soit la longueur du titre. C'est une petite icône, avec « Retirer » au survol.
+- **Plus de note de musique** devant les titres, ni de pictogramme pour les vidéos : on sait déjà dans quelle file on est.
+- **Un titre trop long défile** quand la souris est sur la ligne. Sinon, il finit par « … ». Si le système demande moins d'animations, il ne défile pas et se lit en entier dans une bulle.
+
+### L'icône près de l'horloge
+
+**Hors vocal, c'est l'icône de Disvoice**, même micro ou son coupé. En vocal, un simple cercle, sans rien dessiné dessus, à quatre états, sous Windows et macOS :
+
+- je parle ;
+- je ne parle pas ;
+- micro coupé ;
+- son coupé, donc micro aussi.
+
+**Aucune notification dessus**, ce n'est pas son rôle. Le nombre de mentions et de messages privés reste sur l'icône de la barre des tâches ou du Dock.
 
 ## Hors de la V1.14
 
