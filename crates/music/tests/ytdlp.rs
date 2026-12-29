@@ -310,7 +310,7 @@ async fn the_engine_is_tried_last() {
 
     let without = fake.extractor().await;
     let answer = without.describe(&video()).await;
-    assert_eq!(answer, Err(CompanionFailure::NotPlayable));
+    assert_eq!(answer, Err(CompanionFailure::UnsupportedAudio));
     assert_eq!(fake.runs().len(), 3);
 
     let private = fails("[youtube] a: Private video");
@@ -338,11 +338,11 @@ async fn a_failing_engine_keeps_the_best_reason() {
         ),
         (
             fails("[youtube] a: Something new"),
-            CompanionFailure::NotPlayable,
+            CompanionFailure::UnsupportedAudio,
         ),
         (
             "/bin/sleep 1000\n".to_owned(),
-            CompanionFailure::NotPlayable,
+            CompanionFailure::UnsupportedAudio,
         ),
     ] {
         let second = second.trim_end().replace('\n', "; ");

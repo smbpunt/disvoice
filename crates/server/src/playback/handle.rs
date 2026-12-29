@@ -12,6 +12,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::channels::AddRefusal;
 use super::reports::Finding;
+use crate::music::sound::Supply;
 use crate::voice::{Participant, SoundReport, VoiceEvent};
 
 /// The music, or the videos, of a voice channel: each has its queue and its
@@ -158,6 +159,7 @@ pub(super) type AddReply = oneshot::Sender<Result<Added, AddRefusal>>;
 pub(super) enum Command {
     Voice(VoiceEvent),
     Sounded(SoundReport),
+    Supplied(Supply),
     Run {
         asker: Asker,
         order: Order,
@@ -230,6 +232,12 @@ impl PlaybackHandle {
     pub(crate) fn sounded(&self, report: SoundReport) {
         // Task stopped: the server is stopping.
         let _ = self.commands.send(Command::Sounded(report));
+    }
+
+    /// Says what the music program gives from now on, without waiting.
+    pub(crate) fn supplied(&self, supply: Supply) {
+        // Task stopped: the server is stopping.
+        let _ = self.commands.send(Command::Supplied(supply));
     }
 
     /// Everything that plays, music and videos, each with its clock at this

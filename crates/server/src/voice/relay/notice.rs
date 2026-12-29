@@ -3,6 +3,7 @@
 use disvoice_protocol::{ChannelId, ServerMessage, UserId};
 
 use super::Relay;
+use crate::music::sound::Supply;
 use crate::rights::SessionKey;
 use crate::voice::music::SoundReport;
 use crate::voice::screen::VoiceEvent;
@@ -49,6 +50,8 @@ pub(crate) enum Notice {
     Seat(VoiceEvent),
     /// What happens to the music of a channel, for the playback task.
     Sound(SoundReport),
+    /// What the music program can give from now on, for the playback task.
+    Supply(Supply),
 }
 
 impl Relay {

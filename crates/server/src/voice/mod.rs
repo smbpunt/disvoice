@@ -56,18 +56,17 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::clock::Timer;
-use crate::hub::{HubHandle, Scope};
+use crate::hub::{HubClosed, HubHandle, Scope};
 use crate::music::sound::SoundInbox;
 use crate::playback::PlaybackHandle;
 use demux::Datagram;
 pub(crate) use handle::VoiceHandle;
 use handle::{Command, Reply};
 use link::Endpoint;
-use music::Music;
 use outbox::Outbox;
 
 use crate::announce::Announced;
-pub(crate) use music::{Cue, CueId, Motion, PATIENCE, Piece, SoundReport, Sounded};
+pub(crate) use music::{Cue, CueId, Motion, Music, PATIENCE, Piece, SoundReport, Sounded};
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
 pub(crate) use orders::{Eviction, Moderation, PriorityOrder, VideoOrder, VoiceSnapshot};
 use orders::{moderate, priority, seat, video};
@@ -292,49 +291,54 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
 /// and the music to the playback task, without waiting for it.
 async fn deliver(hub: &HubHandle, playback: &PlaybackHandle, notices: Vec<Notice>) {
     for notice in notices {
-        let sent = match notice {
-            Notice::Channel(channel, message) => {
-                hub.broadcast(Scope::Channel(channel), message).await
-            }
-            Notice::Departure(channel, user, message) => {
-                hub.broadcast(Scope::Departure { channel, user }, message)
-                    .await
-            }
-            Notice::Present {
-                channel,
-                sessions,
-                message,
-            } => hub.tell_present(channel, sessions, message).await,
-            Notice::Watchers {
+        if pass(hub, playback, notice).await.is_err() {
+            tracing::warn!("session registry stopped: voice signaling lost");
+            return;
+        }
+    }
+}
+
+async fn pass(hub: &HubHandle, playback: &PlaybackHandle, notice: Notice) -> Result<(), HubClosed> {
+    match notice {
+        Notice::Channel(channel, message) => hub.broadcast(Scope::Channel(channel), message).await,
+        Notice::Departure(channel, user, message) => {
+            hub.broadcast(Scope::Departure { channel, user }, message)
+                .await
+        }
+        Notice::Present {
+            channel,
+            sessions,
+            message,
+        } => hub.tell_present(channel, sessions, message).await,
+        Notice::Watchers {
+            channel,
+            sharer,
+            reader,
+            message,
+        } => {
+            let scope = Scope::Watchers {
                 channel,
                 sharer,
                 reader,
-                message,
-            } => {
-                let scope = Scope::Watchers {
-                    channel,
-                    sharer,
-                    reader,
-                };
-                hub.broadcast(scope, message).await
-            }
-            Notice::To(user, message) => hub.send_to(user, message).await,
-            Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,
-            Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
-            Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
-            Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
-            Notice::Seat(event) => {
-                playback.notify(event);
-                Ok(())
-            }
-            Notice::Sound(report) => {
-                playback.sounded(report);
-                Ok(())
-            }
-        };
-        if sent.is_err() {
-            tracing::warn!("session registry stopped: voice signaling lost");
-            return;
+            };
+            hub.broadcast(scope, message).await
+        }
+        Notice::To(user, message) => hub.send_to(user, message).await,
+        Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,
+        Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
+        Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
+        Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
+        Notice::Seat(event) => {
+            playback.notify(event);
+            Ok(())
+        }
+        Notice::Sound(report) => {
+            playback.sounded(report);
+            Ok(())
+        }
+        Notice::Supply(supply) => {
+            playback.supplied(supply);
+            Ok(())
         }
     }
 }

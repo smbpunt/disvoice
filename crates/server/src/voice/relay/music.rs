@@ -27,7 +27,8 @@ impl Relay {
 
     /// Takes what comes from the music program.
     pub(crate) fn hear_music(&mut self, event: SoundEvent) {
-        self.music.hear(event);
+        let supply = self.music.hear(event);
+        self.notices.extend(supply.map(Notice::Supply));
     }
 
     /// Sends the frames that are due to those of their channel, and only to

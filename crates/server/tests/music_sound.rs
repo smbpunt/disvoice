@@ -13,9 +13,11 @@ use std::fmt::Write;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::companion::{CompanionFailure, FromCompanion, StreamId, ToCompanion};
-use disvoice_protocol::{ChannelId, PlaybackAction, PlaybackMedia, PlaybackState, RetryDelay};
+use disvoice_protocol::{
+    ChannelId, PlaybackAction, PlaybackHold, PlaybackMedia, PlaybackState, RetryDelay,
+};
 use files_common::Session;
-use music_common::{KEY, Program, TOC, connected, key, launched, raw_block, sound_frame};
+use music_common::{KEY, Program, TOC, connected, key, launched, pass, raw_block, sound_frame};
 use play_common::{Bench, CHANNELS, Shown, at, control, plays, watch};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -42,6 +44,13 @@ async fn until(bench: &mut Bench, channel: ChannelId, done: impl Fn(&Shown) -> b
 
 fn is(state: PlaybackState) -> impl Fn(&Shown) -> bool {
     move |music| music.current.is_some() && music.at().0 == state
+}
+
+const LOST: Option<PlaybackHold> = Some(PlaybackHold::Lost);
+
+/// What holds the music back.
+fn hold(music: &Shown) -> Option<PlaybackHold> {
+    music.current.as_ref()?.hold
 }
 
 /// Alice, in "salon", launched these pieces; the first one is asked for.
@@ -147,8 +156,8 @@ async fn sound_that_was_not_asked_for_ends_the_connection() {
         program.send_raw(message(stream)).await;
         let closed = tokio::time::timeout(PATIENCE, program.closed()).await;
         assert!(closed.is_ok(), "{what}");
-        let [music, _] = bench.both(salon).await;
-        assert_eq!(music.at(), (Loading, 0), "{what}");
+        let music = until(&mut bench, salon, is(Paused)).await;
+        assert_eq!((music.at().1, hold(&music)), (0, LOST), "{what}");
         program = Program::connect(bench.server.local_addr(), &key()).await;
     }
     // Asked for once, a block is taken once.
@@ -234,9 +243,9 @@ async fn a_skipped_piece_is_not_asked_for() {
     bench.server.shutdown().await;
 }
 
-/// F549, as far as T222 goes: the program is lost, the ten seconds in advance
-/// play on, then the music waits where it is; the program that comes back is
-/// asked for the rest only.
+/// F549: the program is lost, the ten seconds in advance play on, then the
+/// music waits where it is; the program that comes back is asked for the rest
+/// only.
 #[tokio::test]
 async fn the_music_goes_on_where_a_lost_program_left_it() {
     let (mut bench, program, _alice, salon, _) = alice_hears(&["un"]).await;
@@ -248,12 +257,17 @@ async fn the_music_goes_on_where_a_lost_program_left_it() {
         // The voice task looks at the time every 20 ms.
         tokio::time::sleep(Duration::from_millis(60)).await;
     }
-    bench.advance(2).await;
-    until(&mut bench, salon, is(Loading)).await;
+    // Two seconds, one at a time: a longer one would be a voice task that slept.
+    for _ in 0..2 {
+        bench.advance(1).await;
+        tokio::time::sleep(Duration::from_millis(60)).await;
+    }
+    let music = until(&mut bench, salon, is(Paused)).await;
+    assert_eq!(hold(&music), LOST);
     let mut program = Program::connect(bench.server.local_addr(), &key()).await;
     let stream = program.asked_open().await;
     let (from, _) = program.asked_read(stream).await;
-    assert!((500..=550).contains(&from), "{from}");
+    assert_eq!(from, 500);
     program.play(stream, 1, (from, 50)).await;
     until(&mut bench, salon, is(Playing)).await;
     bench.server.shutdown().await;
@@ -281,15 +295,23 @@ async fn a_music_and_a_video_play_together() {
             break stream;
         }
     };
-    let retry_in_ms = RetryDelay::new(600_000).unwrap();
+    let retry_in_ms = RetryDelay::new(300_000).unwrap();
     let reason = CompanionFailure::AddressRefused { retry_in_ms };
     let failed = FromCompanion::StreamFailed { stream, reason };
     program.send(&failed).await;
     let music = until(&mut bench, salon, is(Paused)).await;
     assert_eq!(music.titles(), ["deux"]);
+    assert_eq!(hold(&music), Some(PlaybackHold::Refused { retry_in_ms }));
     let [_, video] = bench.both(salon).await;
     assert_eq!(video.at(), (Playing, 2));
-    // « Reprendre » asks for it again.
+    // Once the wait is over, « Reprendre » asks for it again.
+    pass(&mut bench, &mut program, 300).await;
+    let music = until(&mut bench, salon, |music| {
+        hold(music) == Some(PlaybackHold::Ready)
+    })
+    .await;
+    let [_, video] = bench.both(salon).await;
+    assert_eq!(video.at(), (Playing, 302));
     let position_ms = at(0);
     let resume = PlaybackAction::Resume { position_ms };
     control(&mut alice, music.id(), resume).await.unwrap();

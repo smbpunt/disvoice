@@ -45,11 +45,13 @@ pub(super) async fn start(
         voice_channel,
         text_channel,
     };
-    match (&wanted, context.music.presence()) {
-        // Only a video does without the music program (F546).
-        (Wanted::Video(_), _) | (_, Presence::Connected) => {}
-        (Wanted::Music(_) | Wanted::Playlist(..), Presence::Absent) => {
-            return without_music(context, caller, request_id).await;
+    match &wanted {
+        // It does without the music program (F546).
+        Wanted::Video(_) => {}
+        Wanted::Music(_) | Wanted::Playlist(..) => {
+            if let Some(reason) = nothing_found(context).await? {
+                return fail(context, caller, request_id, reason).await;
+            }
         }
     }
     let what = What::Launch(place, wanted);
@@ -67,9 +69,9 @@ pub(super) async fn search(
         FeatureState::Enabled => {}
         FeatureState::Disabled => return Err(ErrorCode::InvalidState),
     }
-    match context.music.presence() {
-        Presence::Connected => send(context, caller, request_id, What::Search(text)).await,
-        Presence::Absent => without_music(context, caller, request_id).await,
+    match nothing_found(context).await? {
+        None => send(context, caller, request_id, What::Search(text)).await,
+        Some(reason) => fail(context, caller, request_id, reason).await,
     }
 }
 
@@ -87,17 +89,29 @@ async fn send(
     context.launches.send(demand).await
 }
 
-/// Answers a request that needs the music program, which is not there. It does
-/// not count for the rate of the member.
-async fn without_music(
+/// Why the music program would find nothing now: it is not there, or YouTube
+/// refuses its address (F564). `None`: it can be asked.
+async fn nothing_found(context: &Context) -> Result<Option<PlaybackFailure>, ErrorCode> {
+    match context.music.presence() {
+        Presence::Connected => {
+            let refusal = context.music.refusal();
+            Ok(refusal.map(|retry_in_ms| PlaybackFailure::YoutubeRefuses { retry_in_ms }))
+        }
+        Presence::Absent => Ok(Some(match current(context).await?.companion_key {
+            Some(_) => PlaybackFailure::MusicUnavailable,
+            None => PlaybackFailure::MusicNotInstalled,
+        })),
+    }
+}
+
+/// Answers at once a request that needs the music program, without asking it.
+/// It does not count for the rate of the member.
+async fn fail(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
+    reason: PlaybackFailure,
 ) -> Result<(), ErrorCode> {
-    let reason = match current(context).await?.companion_key {
-        Some(_) => PlaybackFailure::MusicUnavailable,
-        None => PlaybackFailure::MusicNotInstalled,
-    };
     let event = PlaybackEvent::PlaybackFailed { request_id, reason };
     let message = ServerMessage::Playback(event);
     let sent = context.hub.answer(caller.session(), message);

@@ -140,6 +140,7 @@ fn silent(playbacks: &mut Playbacks) -> bool {
     let untold = playbacks.take_untold();
     untold.current.is_empty()
         && untold.queues.is_empty()
+        && untold.stopped.is_empty()
         && untold.asked.is_empty()
         && untold.all.is_empty()
         && untold.notes.is_empty()
@@ -372,7 +373,9 @@ fn a_departure_leaves_the_word_to_the_others() {
 }
 
 mod apart;
+mod chain;
 mod follow;
 mod notes;
 mod order;
 mod sound;
+mod supply;

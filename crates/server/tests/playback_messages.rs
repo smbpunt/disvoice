@@ -191,7 +191,7 @@ async fn a_playlist_has_a_single_message() {
         }
     }
     // Neither do the pieces of music that are given up.
-    music_common::pass(&mut bench, &mut program, 60).await;
+    music_common::pass(&mut bench, &mut program, 660).await;
     assert_eq!(bench.music(salon).await.current, None);
     let mark = (PlaybackMedia::Video, "repère");
     let queued = music_common::launched(&bench, &mut program, &mut alice, mark).await;

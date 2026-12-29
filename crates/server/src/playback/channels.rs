@@ -3,7 +3,8 @@
 //! (`model`); what is launched enters by `additions`. The music and the videos
 //! of a channel are apart (F521): only the seats are common. What there is to
 //! tell is gathered in [`Untold`], that the task sends; what the voice task is
-//! to play follows from the queues (`sound`).
+//! to play follows from the queues (`sound`). What the music program gives is
+//! common to them all (`supply`).
 //!
 //! An entry that is over, or no longer the current one, makes a request
 //! succeed without effect: it only came too late.
@@ -11,6 +12,7 @@
 mod additions;
 mod orders;
 mod sound;
+mod supply;
 mod told;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -18,10 +20,11 @@ use std::time::Duration;
 
 use disvoice_protocol::{ChannelId, ErrorCode, MessageId, Nickname, PlaybackEntryId, UserId};
 
-pub(super) use told::{Untold, change_messages};
+pub(super) use told::{Untold, change_messages, stopped_message};
 
 use super::handle::{Asker, Deck, Launched};
 use super::model::{Outcome, Queue, QueueFull};
+use crate::music::sound::Supply;
 use crate::rights::playback::may_control;
 use crate::voice::{Cue, Participant};
 
@@ -53,6 +56,8 @@ pub(super) struct Playbacks {
     untold: Untold,
     /// What the voice task was last ordered to play in each channel.
     cues: BTreeMap<ChannelId, Cue>,
+    /// What the music program gives.
+    supply: Supply,
 }
 
 impl Playbacks {
@@ -186,15 +191,25 @@ impl Playbacks {
 
     /// When something happens by itself, in any channel.
     pub(super) fn deadline(&self) -> Option<Duration> {
-        self.queues.values().filter_map(Queue::deadline).min()
+        let queues = self.queues.values().filter_map(Queue::deadline);
+        queues.chain(self.supply_deadline()).min()
     }
 
     /// Everything that had to happen by itself until `now`, each at its own
     /// time: a late wake-up shifts nothing.
     pub(super) fn expire(&mut self, now: Duration) {
+        while let Some(at) = self.supply_deadline().filter(|at| *at <= now) {
+            self.expire_queues(at);
+            self.supply_due(at);
+        }
+        self.expire_queues(now);
+    }
+
+    fn expire_queues(&mut self, now: Duration) {
+        let supply = self.supply;
         for deck in self.decks() {
             while let Some(at) = self.due(deck, now) {
-                self.change(deck, |queue| queue.expire(at));
+                self.change(deck, |queue| queue.expire(at, supply));
             }
         }
     }

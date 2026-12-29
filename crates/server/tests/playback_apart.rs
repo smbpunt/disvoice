@@ -196,12 +196,12 @@ async fn an_end_or_a_failure_stays_on_its_side() {
     let position_ms = at(3);
     let resume = PlaybackAction::Resume { position_ms };
     control(&mut alice, music.id(), resume).await.unwrap();
-    pass(&mut bench, &mut program, 30).await;
+    pass(&mut bench, &mut program, 330).await;
     let (music, video) = read(&mut bench, Music).await;
     assert_eq!(music.titles(), ["deux", "trois"]);
     assert_eq!(
         (video.id(), video.at()),
-        (entry, (PlaybackState::Playing, 30))
+        (entry, (PlaybackState::Playing, 330))
     );
     bench.server.shutdown().await;
 }

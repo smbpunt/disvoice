@@ -1,6 +1,7 @@
 //! The music or the videos of one voice channel, pure logic: the current entry,
 //! those that wait (F519, F523 to F525), the life of a video (F534, F536:
-//! `players`) and the sound of the music (F544: `sound`).
+//! `players`), the sound of the music (F544: `sound`) and what holds it back
+//! (F549, F564: `held`).
 //! The rights are checked before (`channels`); the time is given by the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
@@ -13,15 +14,19 @@ use disvoice_protocol::{
     PlaybackMedia, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace, UserId,
 };
 
+mod held;
 mod players;
 mod sound;
 mod told;
+
+pub(super) use held::Held;
 
 use super::changes::Changes;
 use super::entry::{Current, Entry, Hold};
 use super::notes::NoteOrder;
 use super::reports;
 use super::waiting::Waiting;
+use crate::music::sound::Supply;
 use sound::Opening;
 
 /// Entries of one person in a queue, the current one included (F519).
@@ -31,8 +36,10 @@ const MAX_ENTRIES_PER_MEMBER: usize = 100;
 const GRACE: Duration = Duration::from_secs(30);
 
 /// How long a piece of music may load before it is given up: a queue is never
-/// stuck on one whose sound does not come.
-const MUSIC_LOADING: Duration = Duration::from_secs(30);
+/// stuck on one whose sound does not come. Only a safety net, longer than the
+/// five minutes after which the program says it itself (`OPEN_LIMIT` of
+/// `disvoice-music`): it can wait for its turn behind five downloads.
+const MUSIC_LOADING: Duration = Duration::from_secs(5 * 60 + 30);
 
 /// The queue, or the share of the person in it, is full (F519).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -66,6 +73,9 @@ pub(super) struct Queue {
     empty_since: Option<Duration>,
     /// Note of an entry just given up (F536, F549), until it is taken.
     given_up: Option<NoteOrder>,
+    /// Pieces of music in a row that failed for a reason that is not their own
+    /// (F544).
+    failures: u32,
 }
 
 impl Queue {
@@ -76,6 +86,7 @@ impl Queue {
             waiting: Waiting::default(),
             empty_since: None,
             given_up: None,
+            failures: 0,
         }
     }
 
@@ -105,7 +116,8 @@ impl Queue {
 
     /// Acts on the current entry (F523), for someone who controls it. The
     /// second of two people who pause, or go on, at the same time changes
-    /// nothing.
+    /// nothing, nor does anyone but by a skip while the music is held back;
+    /// once it is ready, resuming it asks for its sound again.
     pub(super) fn control(
         &mut self,
         action: PlaybackAction,
@@ -117,15 +129,22 @@ impl Queue {
                 self.current.hold = Hold::Paused;
                 self.go_to(position_ms, now)
             }
-            (PlaybackAction::Resume { position_ms }, Hold::Paused) => {
+            (PlaybackAction::Resume { position_ms }, Hold::Paused | Hold::Held(Held::Ready)) => {
                 self.current.hold = Hold::Running;
                 self.go_to(position_ms, now)
             }
-            (PlaybackAction::Seek { position_ms }, _) => self.go_to(position_ms, now),
+            (
+                PlaybackAction::Seek { position_ms },
+                Hold::Running | Hold::Paused | Hold::Held(Held::Ready),
+            ) => self.go_to(position_ms, now),
             (PlaybackAction::Skip, _) => self.next(now, Opening::Later),
             (PlaybackAction::SetSpeed { speed }, _) => return self.set_speed(speed, now),
-            (PlaybackAction::Pause { .. }, Hold::Paused)
+            (PlaybackAction::Pause { .. }, Hold::Paused | Hold::Held(_))
             | (PlaybackAction::Resume { .. }, Hold::Running)
+            | (
+                PlaybackAction::Resume { .. } | PlaybackAction::Seek { .. },
+                Hold::Held(Held::Refused { .. } | Held::Lost { .. }),
+            )
             // It no longer waits: too late to remove it.
             | (PlaybackAction::Remove, _) => Outcome::Unchanged,
         })
@@ -216,7 +235,7 @@ impl Queue {
     /// if it changed.
     fn settle(&mut self, now: Duration) -> bool {
         let state = match (self.current.hold, self.empty_since) {
-            (Hold::Paused, _) => PlaybackState::Paused,
+            (Hold::Paused | Hold::Held(_), _) => PlaybackState::Paused,
             (Hold::Running, Some(_)) => PlaybackState::Waiting,
             (Hold::Running, None) => self.current.ready(),
         };
@@ -242,11 +261,11 @@ impl Queue {
     }
 
     /// The deadline is reached: `at` is its time, not that of the wake-up,
-    /// which can be late.
-    pub(super) fn expire(&mut self, at: Duration) -> Outcome {
+    /// which can be late. `supply`: what the music program gives then.
+    pub(super) fn expire(&mut self, at: Duration, supply: Supply) -> Outcome {
         match self.empty_since {
             Some(_) => Outcome::Over,
-            None if self.sound_awaited() => self.give_up(at),
+            None if self.sound_awaited() => self.fail_again(at, supply),
             None => self.next(at, Opening::AtOnce),
         }
     }

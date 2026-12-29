@@ -154,7 +154,7 @@ pub enum CompanionFailure {
     AdultsOnly,
     /// Longer than `MAX_PLAYBACK_MS`, or than `MAX_MUSIC_MS` for a stream.
     TooLong,
-    /// No Opus sound in frames of 20 ms.
+    /// No sound at all, or not in Opus frames of 20 ms.
     UnsupportedAudio,
     /// YouTube refuses the address of this machine: nothing more is asked of
     /// it for a while (F564).

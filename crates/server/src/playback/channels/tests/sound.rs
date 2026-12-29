@@ -3,7 +3,7 @@
 use super::*;
 use crate::voice::{Motion, SoundReport, Sounded};
 
-fn music_of(place: u64) -> Deck {
+pub(super) fn music_of(place: u64) -> Deck {
     let media = PlaybackMedia::Music;
     Deck {
         channel: channel(place),
@@ -11,7 +11,7 @@ fn music_of(place: u64) -> Deck {
     }
 }
 
-fn song(requester: u64, place: u64) -> NewEntry {
+pub(super) fn song(requester: u64, place: u64) -> NewEntry {
     NewEntry {
         deck: music_of(place),
         ..new_entry(requester, place)

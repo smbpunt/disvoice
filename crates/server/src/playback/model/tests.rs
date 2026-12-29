@@ -6,8 +6,14 @@ use disvoice_protocol::{
 };
 
 use super::*;
+use crate::music::sound::Supply;
 use crate::playback::entry::Trace;
 use crate::playback::notes::NoteOrigin;
+
+/// A music program for which nothing is wrong.
+const THERE: Supply = Supply::There {
+    refused_until: None,
+};
 
 /// Position on the wire.
 fn at(seconds: u64) -> PlaybackPosition {
@@ -251,7 +257,7 @@ fn a_position_past_the_end_passes_to_the_next_one() {
 fn the_end_passes_to_the_next_one_until_none_is_left() {
     let mut queue = playing();
     assert_eq!(queue.deadline(), Some(s(100)));
-    assert_eq!(queue.expire(s(100)), Outcome::Next);
+    assert_eq!(queue.expire(s(100), THERE), Outcome::Next);
     assert_eq!(current(&queue), 2);
     assert_eq!(told(&queue, 500), (PlaybackState::Waiting, 0));
     assert_eq!(queue.deadline(), None, "an unwatched video never ends");
@@ -318,7 +324,7 @@ fn an_empty_channel_keeps_its_queue_for_a_while() {
     assert_eq!(waiting(&queue), [2, 3]);
     let _ = queue.emptied(s(50));
     assert_eq!(told(&queue, 79), (PlaybackState::Waiting, 21));
-    assert_eq!(queue.expire(s(80)), Outcome::Over);
+    assert_eq!(queue.expire(s(80), THERE), Outcome::Over);
 }
 
 /// F524, F541: what is removed, from the waiting ones or from all.
@@ -350,6 +356,7 @@ fn a_new_nickname_reaches_the_entries() {
     assert_eq!(names.collect::<Vec<_>>(), ["alicia", "alicia", "alice"]);
 }
 
+mod held;
 mod kinds;
 mod notes;
 mod refused;

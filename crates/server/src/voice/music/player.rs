@@ -106,22 +106,35 @@ impl Player {
         self.ask(cue.opens_at, now, desk);
     }
 
-    /// Asks for the sound of what is to be heard, once it can be opened.
+    /// Asks for the sound of what is to be heard, once it can be opened. What
+    /// is already heard is asked again even while YouTube refuses the address
+    /// of the program, which may have it.
     fn ask(&mut self, opens_at: Duration, now: Duration, desk: &mut Desk) {
         let opened = self.current.source != Source::Closed;
-        if self.phase != Phase::Silent && (opened || opens_at <= now) {
+        let hopeless = self.phase == Phase::Filling && self.is_cut(now, desk);
+        if self.phase != Phase::Silent && !hopeless && (opened || opens_at <= now) {
             self.current.ask(self.rank, desk);
         }
     }
 
+    /// Is there nothing to hear, nor any way to get it for now?
+    fn is_cut(&self, now: Duration, desk: &Desk) -> bool {
+        let lost = self.current.source == Source::Closed && !self.current.is_settled(self.rank);
+        lost && !desk.finds(now)
+    }
+
     /// Another program, or none: what is there goes on, the rest is asked
-    /// again where it was.
+    /// again where it was. While nothing plays, the next piece is only asked
+    /// for again once the music goes on (`prepare`).
     pub(super) fn reconnect(&mut self, now: Duration, desk: &mut Desk) {
         self.current.lose(self.rank);
         self.ask(self.cue.opens_at, now, desk);
         if let Some(next) = &mut self.next {
             next.lose(0);
-            next.ask(0, desk);
+            match self.phase {
+                Phase::Ready | Phase::Flowing => next.ask(0, desk),
+                Phase::Silent | Phase::Filling => {}
+            }
         }
     }
 
@@ -160,6 +173,11 @@ impl Player {
         told: &mut Vec<Told>,
     ) -> Option<Beat> {
         if self.phase == Phase::Filling {
+            if self.is_cut(now, desk) {
+                self.phase = Phase::Silent;
+                told.push((self.cue.id(), now, Sounded::Cut));
+                return None;
+            }
             self.ask(self.cue.opens_at, now, desk);
             if !self.current.is_settled(self.rank) {
                 return None;
@@ -208,6 +226,8 @@ impl Player {
             (Phase::Silent, Sounded::Over)
         } else if let Source::Failed(reason) = self.current.source {
             (Phase::Silent, Sounded::Failed(reason))
+        } else if self.is_cut(at, desk) {
+            (Phase::Silent, Sounded::Cut)
         } else {
             (Phase::Filling, Sounded::Dry)
         };
@@ -231,8 +251,14 @@ impl Player {
     }
 
     /// Opens the next piece when the current one is almost over: a prepared
-    /// one follows without a silence.
+    /// one follows without a silence. One lost while nothing played is asked for
+    /// again.
     fn prepare(&mut self, at: Duration, desk: &mut Desk) {
+        if let Some(next) = &mut self.next
+            && next.source == Source::Closed
+        {
+            next.ask(0, desk);
+        }
         let (None, Some(piece)) = (&self.next, &self.cue.next) else {
             return;
         };

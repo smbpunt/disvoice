@@ -7,9 +7,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::ErrorCode;
+use disvoice_protocol::{ChannelId, ErrorCode, PlaybackCount};
 
-use super::channels::{AddRefusal, Playbacks, Untold, change_messages};
+use super::channels::{AddRefusal, Playbacks, Untold, change_messages, stopped_message};
 use super::handle::{AddReply, Added, Command, Inbox, Reply};
 use super::notes::writing::{self, Notes};
 use crate::clock::Timer;
@@ -94,6 +94,7 @@ impl Task {
         match command {
             Command::Voice(event) => self.on_voice(event, now),
             Command::Sounded(report) => playbacks.sounded(report),
+            Command::Supplied(supply) => playbacks.supplied(supply, now),
             Command::Run {
                 asker,
                 order,
@@ -144,13 +145,15 @@ impl Task {
 
     /// Hands what changed to the registry, each clock read as it leaves
     /// (F534): the current entries to those who see the channel, what changed
-    /// in the queues to those inside and to the admins (F543). Whoever is to
-    /// be told a whole state gets it after these changes, that it already
-    /// holds, and in one block, that no other can cut in two.
+    /// in the queues to those inside and to the admins (F543), what was given
+    /// up to those inside (F549). Whoever is to be told a whole state gets it
+    /// after these changes, that it already holds, and in one block, that no
+    /// other can cut in two.
     async fn tell(&mut self, now: Duration) -> Result<(), HubClosed> {
         let Untold {
             current,
             queues,
+            stopped,
             asked,
             all,
             notes,
@@ -167,6 +170,7 @@ impl Task {
             let present = playbacks.present(channel);
             self.hub.broadcast_queue(channel, present, messages).await?;
         }
+        self.tell_stopped(stopped).await?;
         for (user, channel) in asked {
             let messages = playbacks.whole(channel, now);
             self.hub.tell_playback(user, channel, messages).await?;
@@ -179,6 +183,20 @@ impl Task {
         }
         for (deck, order) in notes {
             self.notes.order(deck, order);
+        }
+        Ok(())
+    }
+
+    /// Tells those inside that their music was given up (F549).
+    async fn tell_stopped(
+        &self,
+        stopped: Vec<(ChannelId, PlaybackCount)>,
+    ) -> Result<(), HubClosed> {
+        for (channel, removed) in stopped {
+            for user in self.playbacks.present(channel) {
+                let messages = vec![stopped_message(channel, removed)];
+                self.hub.tell_playback(user, channel, messages).await?;
+            }
         }
         Ok(())
     }

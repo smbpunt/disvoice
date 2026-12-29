@@ -6,7 +6,7 @@ use std::net::IpAddr;
 use std::time::Instant;
 
 use disvoice_protocol::companion::{
-    CompanionRefusal, FromCompanion, MusicBlock, StreamId, ToCompanion,
+    CompanionHealth, CompanionRefusal, FromCompanion, MusicBlock, StreamId, ToCompanion,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -207,6 +207,14 @@ impl Session<'_, '_> {
         Ok(())
     }
 
+    async fn status(&mut self, health: CompanionHealth) -> Result<(), End> {
+        self.pace().await;
+        if self.context.music.set_health(self.serial, health) {
+            tell(self.context, ProgramChange::State).await;
+        }
+        Ok(())
+    }
+
     async fn read(&mut self, message: FromCompanion) -> Result<(), End> {
         let (request_id, answer) = match message {
             FromCompanion::Opened { stream, .. } => return self.sound(stream, Said::Opened).await,
@@ -214,15 +222,10 @@ impl Session<'_, '_> {
                 return self.sound(stream, Said::End(frames)).await;
             }
             FromCompanion::StreamFailed { stream, reason } => {
+                self.context.music.failed(self.serial, reason);
                 return self.sound(stream, Said::Failed(reason)).await;
             }
-            FromCompanion::Status(health) => {
-                self.pace().await;
-                if self.context.music.set_health(self.serial, health) {
-                    tell(self.context, ProgramChange::State).await;
-                }
-                return Ok(());
-            }
+            FromCompanion::Status(health) => return self.status(health).await,
             FromCompanion::Described {
                 request_id,
                 title,
@@ -247,7 +250,10 @@ impl Session<'_, '_> {
                 };
                 (request_id, Answer::Listed(part))
             }
-            FromCompanion::Failed { request_id, reason } => (request_id, Answer::Failed(reason)),
+            FromCompanion::Failed { request_id, reason } => {
+                self.context.music.failed(self.serial, reason);
+                (request_id, Answer::Failed(reason))
+            }
             // Already in: once is enough.
             FromCompanion::Auth(_) => return Err(End::Unreadable),
         };
