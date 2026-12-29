@@ -5,16 +5,7 @@
 //! video that changes size under a still mouse is not a move.
 
 use super::PlayerFrame;
-
-/// Where the mouse is. A window of another application over ours is not told
-/// apart: a move in it is one over ours.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PointerSeen {
-    /// Over all the screens, in the unit of the system.
-    pub on_screens: (f64, f64),
-    /// In the window, in points from its top left corner; `None`: out of it.
-    pub in_window: Option<(f32, f32)>,
-}
+use crate::desktop::PointerSeen;
 
 /// Did the mouse move?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -26,8 +26,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-use disvoice_client_core::desktop::WindowLook;
-use disvoice_client_core::player::PointerSeen;
+use disvoice_client_core::desktop::{PointerSeen, WindowLook};
 use raw_window_handle::HasWindowHandle;
 
 #[cfg(target_os = "macos")]

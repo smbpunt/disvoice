@@ -37,7 +37,8 @@ pub use tray::{
     TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
 };
 pub use window::{
-    ScreenSpaces, WindowArea, WindowFacts, WindowLook, WindowPresence, WindowSeen, look,
+    PointerSeen, ScreenSpaces, WindowArea, WindowFacts, WindowLook, WindowPresence, WindowSeen,
+    look,
 };
 
 /// Desktop system.

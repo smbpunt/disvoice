@@ -4,8 +4,9 @@
 
 use std::ffi::c_void;
 
-use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
-use disvoice_client_core::player::PointerSeen;
+use disvoice_client_core::desktop::{
+    PointerSeen, ScreenSpaces, WindowArea, WindowFacts, WindowPresence,
+};
 use raw_window_handle::RawWindowHandle;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{

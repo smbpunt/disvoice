@@ -1,8 +1,9 @@
 //! The `NSWindow` behind GPUI's view (T116), and what AppKit says of it
 //! (T177).
 
-use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
-use disvoice_client_core::player::PointerSeen;
+use disvoice_client_core::desktop::{
+    PointerSeen, ScreenSpaces, WindowArea, WindowFacts, WindowPresence,
+};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
