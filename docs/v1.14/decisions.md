@@ -566,7 +566,14 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X128** (T235) — Vidéo introuvable, interdite, en direct, pour adultes ou trop longue : passée, sans compter dans les trois échecs ni remettre le compte à zéro. Une vidéo sans aucun son compte : trois de suite veulent plutôt dire que `yt-dlp` ne marche plus.
 - **X129** (T235) — Pendant l'attente, un morceau déjà récupéré ou déjà préparé joue quand même. `!play`, une playlist et une recherche refusés pendant l'attente ne comptent pas dans la limite par minute.
 - **X130** (T235) — Une musique mise en pause par quelqu'un est retirée elle aussi après 10 minutes sans programme.
-- **X131** (T224) — La musique garde 100 ms d'avance, et jusqu'à 200 ms si le réseau est irrégulier. Elle y reste jusqu'au changement de canal.
+- **X131** (T224) — La musique garde 100 ms d'avance, et jusqu'à 200 ms si le réseau est irrégulier. Elle y reste jusqu'au changement de canal, ou jusqu'à 10 secondes de silence.
 - **X132** (T224) — Un trou de 60 ms au plus est comblé ; au-delà, la musique s'éteint en fondu, puis reprend. Rien n'est joué plus vite pour rattraper : 20 ms sont ajoutés ou retirés de temps en temps.
 - **X133** (T224) — Couper le casque coupe la musique net, comme les voix et les partages. Quitter le canal l'éteint en fondu.
 - **X134** (T224) — Le début de parole un peu plus lent avec l'annulation d'écho et de la musique sur haut-parleurs est laissé tel quel : il existe déjà avec une voix ou un partage. À juger à l'essai T224.3.
+- **X135** (T242) — La carte de la musique passe dans la colonne de droite dès qu'on regarde une vidéo dans l'appel, et y reste ensuite. « File » ouverte depuis la carte prend sa place ; la carte est reprise en haut de la file.
+- **X136** (T242) — La carte s'ouvre pour tout canal visible ; le volume n'y est que pour le canal où l'on est.
+- **X137** (T242) — Pendant l'attente de YouTube, le bouton grisé dit « Reprendre dans m:ss » ; sans le contrôle, c'est la phrase de la carte qui le dit. Musique retenue : la barre ne se tire plus, « Suivant » marche.
+- **X138** (T242) — La carte reste ouverte pendant une coupure du serveur, et se ferme si la connexion est abandonnée (exclusion, serveur fermé).
+- **X139** (T239) — « Avancée » s'arrête après 10 retards en 5 secondes, un à-coup comptant une fois par 50 ms. En dessous, elle reste montrée active, même quand « Standard » remplace un bloc.
+- **X140** (T239) — « Avancée » est aussi réessayée au changement de canal vocal, en plus de F126.
+- **X141** (T239) — Une panne en plein appel affiche « ne fonctionne pas sur cet ordinateur pour le moment ».

@@ -1,21 +1,18 @@
 //! Tests of the noise reduction stage: level choice, crossfade at
-//! the change. "Advanced" is tested in `tests/advanced.rs`.
+//! the change. "Advanced" is tested in `tests/advanced.rs`
+//! and, when it is late or given up, in `tests/late.rs`.
 
 #[cfg(feature = "deepfilter")]
 mod advanced;
+#[cfg(feature = "deepfilter")]
+mod late;
 
 use super::fakes::{Delayed, Scale};
 use super::*;
 
 #[cfg(feature = "deepfilter")]
 fn plain_stage(level: NoiseReduction) -> NoiseStage {
-    let fake = fakes::FakeBuild::new(|| Ok(Box::new(Scale(0.25))));
-    NoiseStage::with(
-        level,
-        || Box::new(Scale(0.5)),
-        fake.build,
-        hosted::REPLY_TIMEOUT,
-    )
+    NoiseStage::with(level, || Box::new(Scale(0.5)), fakes::absent())
 }
 
 #[cfg(not(feature = "deepfilter"))]
@@ -69,9 +66,7 @@ fn remembering_stage() -> NoiseStage {
         NoiseReduction::Standard,
         || Box::new(Delayed::new(3)),
         #[cfg(feature = "deepfilter")]
-        fakes::failing().build,
-        #[cfg(feature = "deepfilter")]
-        hosted::REPLY_TIMEOUT,
+        fakes::absent(),
     )
 }
 

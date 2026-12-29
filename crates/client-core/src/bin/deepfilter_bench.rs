@@ -175,22 +175,26 @@ fn run(filter: &mut DeepFilter, input: &[f32]) -> Pass {
 
 /// Noisy voice passed through the reducer thread, as in the client:
 /// one block every 10 ms, round trip measured. A block with no answer
-/// within the client's delay stops the run (the client would give up
-/// "Advanced") and is noted.
+/// within the client's delay is late ("Standard" would stand in for it); the
+/// run stops when the client would give up "Advanced", and it is noted.
 fn run_hosted(input: &[f32]) -> Result<Value> {
     let start = Instant::now();
     let mut hosted = HostedDeepFilter::start()?;
     let load_ms = ms_since(start);
     let mut times_us = Vec::with_capacity(input.len() / BLOCK);
     let mut abandoned = None;
+    let mut late = 0;
     let mut next = Instant::now();
     for (index, chunk) in input.as_chunks::<BLOCK>().0.iter().enumerate() {
         next += Duration::from_millis(10);
         let mut block = *chunk;
         let start = Instant::now();
-        if let Err(error) = hosted.process(&mut block) {
-            abandoned = Some(format!("bloc {index} : {error}"));
-            break;
+        match hosted.process(&mut block) {
+            Ok(in_time) => late += usize::from(!in_time),
+            Err(error) => {
+                abandoned = Some(format!("block {index}: {error}"));
+                break;
+            }
         }
         times_us.push(start.elapsed().as_secs_f64() * 1e6);
         std::thread::sleep(next.saturating_duration_since(Instant::now()));
@@ -199,6 +203,7 @@ fn run_hosted(input: &[f32]) -> Result<Value> {
         "seconds": input.len() / RATE,
         "model_load_ms": load_ms,
         "timing": stats(&times_us),
+        "late": late,
         "abandoned": abandoned,
     }))
 }
@@ -330,11 +335,12 @@ fn print_summary(report: &Value) {
     );
     let hosted = &report["hosted"];
     println!(
-        "par le thread du réducteur ({} s, comme le client) : médiane {} ms, p99 {} ms, max {} ms ; abandon : {}",
+        "through the reducer thread ({} s, like the client): median {} ms, p99 {} ms, max {} ms; late blocks: {}; given up: {}",
         hosted["seconds"],
         hosted["timing"]["median_ms"],
         hosted["timing"]["p99_ms"],
         hosted["timing"]["max_ms"],
+        hosted["late"],
         hosted["abandoned"]
     );
     println!(

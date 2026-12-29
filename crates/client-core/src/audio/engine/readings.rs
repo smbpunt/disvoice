@@ -25,7 +25,7 @@ impl AudioEngine {
         self.mic_test.clone()
     }
 
-    /// State of the noise reduction: "Advanced" unavailable (F126).
+    /// State of the noise reduction: "Advanced" unavailable and why (F126).
     pub(crate) fn noise_status(&self) -> watch::Receiver<NoiseStatus> {
         self.noise.clone()
     }

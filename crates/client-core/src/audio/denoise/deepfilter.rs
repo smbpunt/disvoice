@@ -11,10 +11,16 @@
 //! `hosted`), never in an audio callback. Its construction (decompression and
 //! optimisation of the model) takes there as long as it needs.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use df::tract::{DfParams, DfTract, RuntimeParams};
 use tract_onnx::prelude::tract_ndarray::Array2;
 
 use super::Denoiser;
+use super::advanced::Advanced;
+use super::hosted::ThreadHost;
+use super::lateness::REPLY_PATIENCE;
 use crate::audio::{AudioError, BLOCK_SAMPLES, SAMPLE_RATE};
 
 /// DeepFilterNet 3 reducer on 10 ms blocks at 48 kHz.
@@ -26,9 +32,8 @@ pub struct DeepFilter {
     model: DfTract,
     noisy: Array2<f32>,
     enhanced: Array2<f32>,
-    /// A libDF error has already been reported: it is not repeated at
-    /// each block.
-    failed: bool,
+    /// First libDF error: it is not reported again at each block.
+    failure: Option<String>,
 }
 
 impl DeepFilter {
@@ -49,7 +54,7 @@ impl DeepFilter {
             model,
             noisy: Array2::zeros((1, BLOCK_SAMPLES)),
             enhanced: Array2::zeros((1, BLOCK_SAMPLES)),
-            failed: false,
+            failure: None,
         })
     }
 
@@ -70,8 +75,9 @@ impl DeepFilter {
             .model
             .process(self.noisy.view(), self.enhanced.view_mut())
         {
-            if !std::mem::replace(&mut self.failed, true) {
+            if self.failure.is_none() {
                 tracing::warn!("\"Advanced\" noise reduction: {error}");
+                self.failure = Some(error.to_string());
             }
             return;
         }
@@ -103,36 +109,48 @@ fn model_input(sample: f32) -> f32 {
     }
 }
 
-/// Construction of the reducer for the stage, called on its thread.
-pub(super) fn build() -> Result<Box<dyn Denoiser>, AudioError> {
-    Ok(Box::new(DeepFilter::new()?))
+/// The reducer on its thread, not asked for yet, each block awaited at most
+/// `patience`.
+pub(super) fn advanced(patience: Duration) -> Advanced {
+    let build = || Ok(Box::new(DeepFilter::new()?) as Box<dyn Denoiser>);
+    Advanced::new(Box::new(ThreadHost(Arc::new(build))), patience)
 }
 
 /// DeepFilterNet on its thread, exactly as the client uses it
-/// (round trip per block, bounded response delay). Public for the
-/// measurement bench, which thus quantifies the product's path.
+/// (round trip per block, bounded response delay, given up if it no longer
+/// keeps up). Public for the measurement bench, which thus quantifies the
+/// product's path.
 pub struct HostedDeepFilter {
-    remote: super::hosted::Remote,
+    advanced: Advanced,
 }
 
 impl HostedDeepFilter {
     /// Starts the thread and waits for the model construction (slow: not on
     /// an audio path).
     pub fn start() -> Result<Self, AudioError> {
-        let (remote, built) =
-            super::hosted::spawn(std::sync::Arc::new(build), super::hosted::REPLY_TIMEOUT)
-                .map_err(AudioError::denoise)?;
-        built
-            .recv()
-            .map_err(|_| AudioError::denoise("construction interrompue"))??;
-        Ok(Self { remote })
+        let mut advanced = advanced(REPLY_PATIENCE);
+        advanced.request();
+        while !advanced.is_ready() {
+            if let Some(cause) = advanced.cause() {
+                return Err(AudioError::denoise(cause));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+            advanced.poll();
+        }
+        Ok(Self { advanced })
     }
 
-    /// Denoises a 10 ms block through the reducer thread; error if the
-    /// response takes longer than the client waits, or if the thread has
-    /// stopped (this side is then no longer used).
-    pub fn process(&mut self, block: &mut [f32; BLOCK_SAMPLES]) -> Result<(), AudioError> {
-        self.remote.denoise(block).map_err(AudioError::denoise)
+    /// Denoises a 10 ms block through the reducer thread; `false` if its
+    /// answer is late, the block being then left as is, and an error once the
+    /// client would have given the reducer up.
+    pub fn process(&mut self, block: &mut [f32; BLOCK_SAMPLES]) -> Result<bool, AudioError> {
+        if let Some(denoised) = self.advanced.denoise(block) {
+            *block = denoised;
+            return Ok(true);
+        }
+        self.advanced
+            .cause()
+            .map_or(Ok(false), |cause| Err(AudioError::denoise(cause)))
     }
 }
 
@@ -143,6 +161,10 @@ impl Denoiser for DeepFilter {
 
     fn delay(&self) -> usize {
         self.latency_samples()
+    }
+
+    fn failure(&self) -> Option<&str> {
+        self.failure.as_deref()
     }
 }
 

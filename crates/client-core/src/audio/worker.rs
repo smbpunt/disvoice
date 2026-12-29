@@ -101,6 +101,9 @@ pub(crate) enum Command {
     Cue(CueKind),
     /// Volume of the interface sounds (F60).
     CueVolume(CueVolume),
+    /// Fake reducers in the running chain.
+    #[cfg(all(test, feature = "deepfilter"))]
+    NoiseStage(Box<super::denoise::NoiseStage>),
     /// Stop as soon as the current sound has played: nothing is captured or
     /// sent any more, no voice is played any more.
     Finish,
@@ -205,21 +208,7 @@ impl Worker {
         if let Some(deadline) = self.finish_by {
             return self.finish_step(now, deadline);
         }
-        while let Ok(frame) = self.links.incoming.try_recv() {
-            if let Err(error) = self.playback.push(frame, now) {
-                tracing::warn!("voice reception: {error}");
-            }
-        }
-        while let Ok(frame) = self.links.share.try_recv() {
-            if let Err(error) = self.playback.push_share(frame, now) {
-                tracing::warn!("share sound reception: {error}");
-            }
-        }
-        while let Ok(frame) = self.links.music.try_recv() {
-            if let Err(error) = self.playback.push_music(frame, now) {
-                tracing::warn!("music reception: {error}");
-            }
-        }
+        self.receive(now);
         self.play(now);
         self.capture(now);
         self.publish_states();
@@ -292,6 +281,8 @@ impl Worker {
             Command::Output(link) => self.output = OutputPath::new(link),
             Command::Cue(kind) => self.playback.play_cue(kind),
             Command::CueVolume(volume) => self.playback.set_cue_volume(volume),
+            #[cfg(all(test, feature = "deepfilter"))]
+            Command::NoiseStage(stage) => self.capture.replace_noise_stage(*stage),
             Command::Finish => {
                 self.playback.forget_voices();
                 self.finish_by = Some(self.clock.now() + FINISH_LIMIT);
@@ -367,6 +358,11 @@ impl Worker {
             self.last_block = now;
             let output = self.capture.process(block);
             self.publish(output);
+            // "Advanced" may have been awaited: several blocks in a row would
+            // leave the speaker without sound.
+            let now = self.clock.now();
+            self.receive(now);
+            self.play(now);
         }
         if now.saturating_sub(self.last_block) >= RELEASE_HOLD {
             self.capture.end_holds();
@@ -390,5 +386,6 @@ impl Worker {
 }
 
 mod paths;
+mod receive;
 #[cfg(test)]
 mod tests;

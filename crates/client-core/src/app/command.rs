@@ -278,6 +278,9 @@ pub(crate) enum Command {
     ListDevices,
     /// Start or stop the microphone test (F127).
     MicTest(MicTestAction),
+    /// The noise reduction level already chosen is clicked again: apply it
+    /// again, which tries an unavailable "Advanced" again (F126).
+    RetryNoiseReduction,
     /// Export the identity to this file (F03).
     ExportIdentity(PathBuf),
     /// Import the identity from this file, which replaces the current one (F03).

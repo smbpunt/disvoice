@@ -32,8 +32,10 @@ pub enum SettingsLabel {
     CueVolumeSlider,
     /// Curseur du volume d'un utilisateur, dans sa fiche (F24).
     UserVolumeSlider,
-    /// « Avancée » choisie mais indisponible (F126).
-    AdvancedUnavailable,
+    /// "Advanced" stopped: the machine did not keep up (F126).
+    AdvancedTooSlow,
+    /// "Advanced" could not start, or broke down (F126).
+    AdvancedFailed,
     /// Push-to-talk sans touche (F100).
     ChooseKey,
     /// Lien vers l'onglet « Raccourcis » (F142).

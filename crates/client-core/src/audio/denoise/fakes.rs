@@ -45,21 +45,29 @@ impl Denoiser for Delayed {
 
 #[cfg(feature = "deepfilter")]
 pub(crate) use advanced::*;
+#[cfg(feature = "deepfilter")]
+pub(crate) use simulated::Simulated;
+
+#[cfg(feature = "deepfilter")]
+mod simulated;
 
 #[cfg(feature = "deepfilter")]
 mod advanced {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, mpsc};
+    use std::time::Duration;
 
     use super::{Denoiser, Scale};
-    use crate::audio::denoise::Build;
+    use crate::audio::clock::Clock;
+    use crate::audio::denoise::advanced::Advanced;
+    use crate::audio::denoise::hosted::{Build, ThreadHost};
     use crate::audio::{AudioError, BLOCK_SAMPLES};
 
     /// Construction of a test "Advanced" reducer.
     pub(crate) struct FakeBuild {
-        pub(crate) build: Build,
+        build: Build,
         /// Number of constructions started.
-        pub(crate) builds: Arc<AtomicUsize>,
+        builds: Arc<AtomicUsize>,
     }
 
     impl FakeBuild {
@@ -93,10 +101,29 @@ mod advanced {
             (fake, go)
         }
 
+        /// On a real thread, each block being awaited at most `patience`.
+        pub(crate) fn advanced(&self, patience: Duration) -> Advanced {
+            Advanced::new(self.host(), patience)
+        }
+
+        /// Same, the lates being dated by `clock`.
+        pub(crate) fn on_clock(&self, patience: Duration, clock: Arc<dyn Clock>) -> Advanced {
+            Advanced::on_clock(self.host(), patience, clock)
+        }
+
+        pub(crate) fn host(&self) -> Box<ThreadHost> {
+            Box::new(ThreadHost(Arc::clone(&self.build)))
+        }
+
         /// Constructions started so far.
         pub(crate) fn count(&self) -> usize {
             self.builds.load(Ordering::SeqCst)
         }
+    }
+
+    /// "Advanced" for the tests that do not choose it.
+    pub(crate) fn absent() -> Advanced {
+        failing().advanced(Duration::ZERO)
     }
 
     /// Failed construction (unreadable model).

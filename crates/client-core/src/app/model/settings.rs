@@ -182,10 +182,15 @@ impl AppModel {
         vec![self.save_audio()]
     }
 
-    /// Noise reduction level (F126).
+    /// Noise reduction level (F126); chosen again, it is tried again.
     pub(super) fn set_noise_reduction(&mut self, level: NoiseReduction) -> Vec<Command> {
+        let again = self.prefs.audio.noise_reduction == level;
         self.prefs.audio.noise_reduction = level;
-        vec![self.save_audio()]
+        let mut commands = vec![self.save_audio()];
+        if again {
+            commands.push(Command::RetryNoiseReduction);
+        }
+        commands
     }
 
     /// Microphone activation mode (F99).

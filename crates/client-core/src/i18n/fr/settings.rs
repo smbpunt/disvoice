@@ -20,8 +20,14 @@ pub(crate) fn label(label: SettingsLabel) -> &'static str {
         SettingsLabel::GainSlider => "Gain du micro",
         SettingsLabel::CueVolumeSlider => "Volume des sons",
         SettingsLabel::UserVolumeSlider => "Volume",
-        SettingsLabel::AdvancedUnavailable => {
-            "« Avancée » indisponible sur cette machine : « Standard » est appliqué."
+        SettingsLabel::AdvancedTooSlow => {
+            "Avancée s'est arrêtée : votre ordinateur n'arrivait plus à suivre. \
+             Standard est utilisé. Fermez des applications, puis cliquez sur Avancée \
+             pour réessayer."
+        }
+        SettingsLabel::AdvancedFailed => {
+            "Avancée ne fonctionne pas sur cet ordinateur pour le moment. \
+             Standard est utilisé. Cliquez sur Avancée pour réessayer."
         }
         SettingsLabel::ChooseKey => "Choisissez une touche : sans elle, le micro reste fermé.",
         SettingsLabel::ChangeKey => "Changer la touche",

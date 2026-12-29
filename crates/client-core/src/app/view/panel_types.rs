@@ -109,10 +109,11 @@ pub struct AudioView {
     pub gain: SliderView,
     /// Microphone level, when the audio chain runs.
     pub level: Option<LevelView>,
-    /// Noise reduction level.
+    /// Noise reduction level applied: "Standard" when "Advanced" is chosen
+    /// but unavailable (F126).
     pub noise_reduction: NoiseReduction,
-    /// The chosen level is not the applied one ("Advanced" unavailable
-    /// on this machine): sentence to display under the choice.
+    /// The chosen level is not the applied one: why, and how to try again,
+    /// to display under the choice.
     pub noise_notice: Option<String>,
     /// Microphone test.
     pub mic_test: MicTestView,

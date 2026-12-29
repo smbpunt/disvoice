@@ -320,6 +320,24 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Rien n'a été écouté à l'oreille.**
   - **Limites** : avec l'annulation d'écho, le début de la parole prend 90 à 97 ms (une fois 111) quand une musique sort du haut-parleur, contre 67 sans ; une voix ou un partage le retarde déjà de 20 à 40 ms. Le serveur retient encore 300 ms de la voix reçue après une perte (`server/src/voice/peer.rs`).
 
+### Étape 137
+
+- [x] **T242** — Client : le bot et sa carte (normale).
+  - **Fait le 29/12/2026** : la musique est un participant de plus, étiqueté « Bot », non compté, dans l'appel, les webcams et la liste des canaux. Un clic ouvre sa carte : titre, demandeur, volume, avancement, « File », et pour qui contrôle « Pause » et « Suivant ». Pendant une vidéo regardée dans l'appel, la carte s'ouvre à droite. Le bandeau provisoire de la musique est supprimé.
+  - **Exigences** : F526, F527, F533, F549, F564 (`client-core/src/app/model/tests/playback/card.rs`, `card_place.rs`, `banner.rs`, `both.rs`, `client/src/views/tests/playback.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées. 6 527 tests réussis, aucun échec.
+  - **Aucune fenêtre n'a été ouverte** : le rendu n'est vérifié ni sous macOS ni sous Windows.
+  - **Limites** : la tuile et la ligne de la musique s'ouvrent à la souris seulement ; carte ouverte, Tab parcourt aussi la page dessous.
+
+### Étape 137, suite
+
+- [x] **T239** — Réduction de bruit « Avancée » (sensible).
+  - **Fait le 29/12/2026** : un bloc en retard de plus de 8 ms est remplacé par « Standard », calé sur le même instant ; la voix n'a pas de trou. 10 retards en 5 secondes arrêtent « Avancée » : « Standard » est montrée active, avec le message de la cause. « Avancée » est réessayée au clic, au démarrage du micro et au changement de canal vocal. La vraie cause est écrite dans le journal.
+  - **Seuils mesurés sur ce Mac** (M3 Pro, `client-core/src/audio/denoise/lateness.rs`) : 3 retards au pire en 5 secondes jusqu'à une charge de 100 ; 25 à 61 à partir de 135. Dans un premier passage, avec d'autres compilations en cours, un arrêt était possible dès 27 à 31 de charge. L'attente a été réécrite ensuite, sans nouvelle mesure sous charge.
+  - **Exigence** : F126 (`audio/denoise/tests/late.rs`, `audio/denoise/tests/advanced.rs`, `audio/denoise/lateness.rs`, `audio/worker/tests/noise.rs`, `app/runtime/audio/tests.rs`, `app/model/tests/settings_page.rs`) ; F447 toujours tenue.
+  - **Revue** : `code-review medium`, sept remarques corrigées, puis relecture du code par l'orchestrateur. 6 556 tests réussis, aucun échec. Délai de la voix jouée seule : 67,2 ms en médiane.
+  - **Limites** : rien écouté, rien essayé sous Windows ; la cause chez le testeur de l'issue 19 reste inconnue. Un réducteur bloqué pour de bon garde son fil jusqu'à la fermeture. La ligne qui relie le clic au pilote audio n'a pas de test.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

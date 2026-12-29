@@ -89,8 +89,8 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
             permille: sliders::level_permille(level),
             above_threshold: level.exceeds(audio.threshold),
         }),
-        noise_reduction: audio.noise_reduction,
-        noise_notice: noise_notice(model.noise_status, lang),
+        noise_reduction: model.noise_status.applied(audio.noise_reduction),
+        noise_notice: noise_notice(model, lang),
         mic_test: mic_test_view(model.mic_test, lang),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
         unheard: super::unheard::settings(model),
@@ -104,14 +104,19 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
     }
 }
 
-/// Warning when "Advanced" is chosen but unavailable (F126).
-fn noise_notice(status: NoiseStatus, lang: Lang) -> Option<String> {
-    match status {
-        NoiseStatus::AsChosen => None,
-        NoiseStatus::AdvancedUnavailable => {
-            Some(SettingsLabel::AdvancedUnavailable.text(lang).to_owned())
-        }
+/// Why the chosen "Advanced" is not the level applied (F126); nothing once
+/// another level is chosen, even before the audio chain has followed.
+fn noise_notice(model: &AppModel, lang: Lang) -> Option<String> {
+    let chosen = model.prefs.audio.noise_reduction;
+    if model.noise_status.applied(chosen) == chosen {
+        return None;
     }
+    let label = match model.noise_status {
+        NoiseStatus::AsChosen => return None,
+        NoiseStatus::AdvancedTooSlow => SettingsLabel::AdvancedTooSlow,
+        NoiseStatus::AdvancedFailed => SettingsLabel::AdvancedFailed,
+    };
+    Some(label.text(lang).to_owned())
 }
 
 /// Chosen key, link to the "Shortcuts" tab where it is changed

@@ -225,3 +225,22 @@ async fn an_unknown_device_prevents_the_start() {
     .await;
     assert!(matches!(result, Err(AudioError::UnknownDevice(_))));
 }
+
+#[cfg(feature = "deepfilter")]
+impl AudioEngine {
+    /// Replaces the reducers by those of a simulated machine, where "Advanced",
+    /// chosen, does not start.
+    pub(crate) fn simulate_noise_reduction(&mut self) -> crate::audio::denoise::fakes::Simulated {
+        use crate::audio::denoise::fakes::{Scale, Simulated};
+        let machine = Simulated::new(Default::default(), || Box::new(Scale(1.0)));
+        machine.breaks_the_model(true);
+        self.settings.noise_reduction = NoiseReduction::Advanced;
+        let stage = crate::audio::denoise::NoiseStage::with(
+            NoiseReduction::Advanced,
+            || Box::new(Scale(1.0)),
+            machine.advanced(),
+        );
+        let _ = self.command(Command::NoiseStage(Box::new(stage)));
+        machine
+    }
+}

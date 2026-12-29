@@ -254,7 +254,7 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 
 - **T235.1** — Couper le programme de musique 5 s pendant un morceau : rien ne s'entend.
 - **T235.2** — Le couper 30 s : la musique s'arrête, puis reprend seule au même endroit.
-- **T235.3** — Après T242, le couper 2 minutes : elle attend « Reprendre ».
+- **T235.3** — Le couper 2 minutes : elle attend « Reprendre ».
 - **T235.4** — Le couper 11 minutes, plusieurs morceaux en file : tout part d'un coup, avec un seul avis.
 
 ### Écouter la musique (T224)
@@ -266,6 +266,21 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T224.5** — Changer vite de canal, puis de serveur : la musique du canal quitté s'arrête, celle du nouveau démarre, les voix passent.
 - **T224.6** — Couper puis rétablir le casque : silence aussitôt, puis la musique au point où elle en est.
 - **T224.7** — Plus d'une heure d'écoute, dont un jeu au premier plan : ni coupure ni retard qui grandit.
+
+### Le bot et sa carte (T242)
+
+- **T242.2** — Tuile, ligne et carte en thèmes clair et sombre, fenêtre étroite, avec et sans webcams, sous macOS et Windows : rien ne déborde.
+- **T242.3** — Ouvrir la carte près du clic, puis « Regarder » une vidéo : la carte passe à droite et la vidéo démarre.
+- **T242.4** — Volume, barre, « Pause », « Suivant » et « File », à la souris puis avec Tab : tout répond.
+- **T242.5** — Deux comptes, dont un sans le contrôle : il lit la carte sans bouton, et sa barre ne se tire pas.
+- **T242.6** — Refus de YouTube : le décompte avance chaque seconde, puis « Reprendre » redevient cliquable.
+
+### Réduction de bruit « Avancée » (T239)
+
+- **T239.1** — Sous Windows, en vocal avec « Avancée », lancer un jeu ou une grosse compilation : la voix n'a pas de trou, et on entend toujours les autres.
+- **T239.2** — Saturer le processeur jusqu'à l'arrêt : « Standard » active et message « n'arrivait plus à suivre ». Fermer les applications, cliquer « Avancée » : elle revient et le message part.
+- **T239.3** — Après un arrêt, quitter et relancer : « Avancée » est encore choisie et réessayée.
+- **T239.4** — Avec le testeur de l'issue 19 : chercher `"Advanced" noise reduction` dans son journal, la cause y est écrite.
 
 ## Retours à corriger dans la `0.14.0-beta.2`
 

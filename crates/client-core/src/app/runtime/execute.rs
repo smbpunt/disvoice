@@ -102,6 +102,7 @@ impl Engine {
             Command::SaveAudio(prefs) => self.save_audio(*prefs).await,
             Command::SaveInterface(prefs) => self.save_interface(prefs).await,
             Command::MicTest(action) => self.audio.mic_test(action),
+            Command::RetryNoiseReduction => self.audio.retry_noise_reduction(),
             Command::ListDevices => {
                 let devices = list_devices(self.audio.devices()).await;
                 self.model.devices_listed(devices);
