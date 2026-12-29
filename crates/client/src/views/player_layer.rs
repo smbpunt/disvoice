@@ -77,6 +77,7 @@ impl PlayerLayer {
     fn carry_out(&mut self, command: PlayerCommand, main: &Window, cx: &mut App) {
         let at = match &command {
             PlayerCommand::Open(_, at, _) => *at,
+            PlayerCommand::Front(at) => return self.windows.front(*at, cx),
             // These name a player, wherever it is.
             PlayerCommand::Order(..) | PlayerCommand::Show(..) | PlayerCommand::Close(_) => {
                 PlayerWindow::Main

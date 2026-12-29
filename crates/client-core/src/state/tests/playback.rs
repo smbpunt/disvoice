@@ -313,3 +313,27 @@ fn the_music_program_is_for_the_admins() {
     });
     assert_eq!(state.music_program(), None);
 }
+
+/// F539: the message of the video that plays leads to its channel, whether it
+/// was told in the snapshot or since; that of the music leads nowhere.
+#[test]
+fn a_note_leads_to_the_channel_of_its_video() {
+    let noted = |note| CurrentPlayback {
+        note: Some(id(note)),
+        ..current(7, 0)
+    };
+    let mut welcome = voice_welcome();
+    welcome.server.playbacks = vec![ChannelPlayback {
+        channel_id: id(3),
+        media: VIDEO,
+        current: noted(50),
+    }];
+    let mut state = ServerState::from_welcome(&welcome);
+    assert_eq!(state.video_of_note(id(50)), Some(id(3)));
+    assert_eq!(state.video_of_note(id(51)), None);
+    state.apply(&says(MUSIC, Some(noted(51))));
+    assert_eq!(state.video_of_note(id(51)), None, "music");
+    state.apply(&changed(Some(noted(52))));
+    assert_eq!(state.video_of_note(id(50)), None, "over");
+    assert_eq!(state.video_of_note(id(52)), Some(id(3)));
+}

@@ -96,7 +96,8 @@ pub use disvoice_protocol::Emoji;
 pub use disvoice_protocol::LinkSite;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, Status, UserId,
+    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, Role,
+    Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
@@ -120,8 +121,6 @@ pub use intent::MusicCardIntent;
 pub use intent::PinIntent;
 /// Player of the YouTube videos (F530 to F536).
 pub use intent::PlaybackIntent;
-/// What plays, for everyone (F523, F528).
-pub use intent::PlaybackOrder;
 /// Profile (F278 to F283).
 pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
@@ -157,6 +156,8 @@ pub use intent::{HoverSpot, PointerMove, ReactIntent};
 pub use intent::{LauncherIntent, LauncherTab};
 /// Notifications (F341 to F349).
 pub use intent::{LevelTarget, NotifyIntent};
+/// What plays, for everyone (F523, F528).
+pub use intent::{PlaybackOrder, QueueOrder};
 /// Recherche (F220, F222).
 pub use intent::{SearchIntent, SearchScopeChoice};
 /// Dropdown (F484).
@@ -187,7 +188,7 @@ pub use notice::NoticeId;
 pub use outside::OutsidePage;
 /// Place of the player of the videos (F532).
 pub use playback::{
-    BarShown, Neighbours, PlaybackRefusal, PlayerFill, StageLayout, StageRoom, StageRow,
+    BarShown, DropSide, Neighbours, PlaybackRefusal, PlayerFill, StageLayout, StageRoom, StageRow,
     stage_layout,
 };
 /// Measuring entry point of the pictures (T83).
@@ -267,7 +268,8 @@ pub use view::{
 /// What a voice channel plays, its banner and its queue (F527, F528).
 pub use view::{
     BarLine, PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
-    QueueItemView, QueueView, SharedSliderView, SpeedView, TimeView, VideoBar,
+    QueueButtonsView, QueueClearView, QueueId, QueueItemView, QueueView, SharedSliderView,
+    SpeedView, TimeView, VideoBar, queue_drop_side,
 };
 /// Webcam over the share of the same person (F482), and in the channel list
 /// (F477).
@@ -326,7 +328,7 @@ pub use view::{LookupView, MusicLostView, MusicProgramView, ResultView};
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 /// Note of a playback in the chat (F539), and "Watch together" on a preview
 /// (F518).
-pub use view::{NoteView, WatchTogetherView};
+pub use view::{NoteView, SeeVideoView, WatchTogetherView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
 /// Watching the video of a voice channel (F530 to F538).

@@ -37,6 +37,7 @@ pub(super) fn view(
     state: &ServerState,
     states: &dyn ServerStates,
 ) -> SideView {
+    let voice = states.active_voice();
     let queue = model.side.shown.queue();
     if let Some(of) = queue.filter(|((server, _), _)| *server == slot.id)
         && let Some(queue) = queue::view(model, states, of)
@@ -53,11 +54,11 @@ pub(super) fn view(
     if let Some(panel) = model.side.shown.pins()
         && Some(panel.place()) == chat
     {
-        return SideView::Pins(pins::list(model, panel, state));
+        return SideView::Pins(pins::list(model, panel, (state, voice)));
     }
     match model.side.shown.search() {
         Some(panel) if panel.server() == slot.id => {
-            SideView::Search(Box::new(search::list(model, panel, state)))
+            SideView::Search(Box::new(search::list(model, panel, (state, voice))))
         }
         Some(_) | None => SideView::Members,
     }

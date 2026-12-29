@@ -6,9 +6,11 @@ use disvoice_protocol::ChatMessage;
 
 use super::super::intent::{CardTarget, Intent, SearchIntent, SearchScopeChoice};
 use super::super::model::AppModel;
+use super::super::model::playback::Place;
 use super::super::model::search::{Fetch, Lookup, Running, SearchPanel};
 use super::channels::kind;
 use super::excerpt::{ExcerptPart, parts, result_parts, shown_of};
+use super::note::{SeeVideoView, see_video};
 use super::{ChannelKindView, FieldView, field_view};
 use crate::i18n::{ConnectionText, SearchLabel, SearchText};
 use crate::servers::{RequestError, ServerId};
@@ -103,6 +105,8 @@ pub struct SearchItemView {
     pub excerpt: Vec<ExcerptPart>,
     /// Click action: jump to the message, opening its channel (F214).
     pub jump: Intent,
+    /// The message is the note of a video that plays (F539).
+    pub video: Option<SeeVideoView>,
 }
 
 /// Search bar of the open server, named `server`.
@@ -113,13 +117,17 @@ pub(super) fn bar(model: &AppModel, server: &str) -> SearchBarView {
     }
 }
 
+/// What the results depend on besides the model: their server, and the active
+/// voice all servers combined.
+type Around<'a> = (&'a ServerState, Option<Place>);
+
 /// Results open on the shown server, the scope at the top.
-pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -> SearchView {
+pub(super) fn list(model: &AppModel, panel: &SearchPanel, around: Around<'_>) -> SearchView {
     let lang = model.lang();
     let (body, more) = match &panel.lookup {
         Lookup::TooShort => (SearchBody::TooShort, SearchMore::Complete),
         Lookup::Sent(running) => (
-            body(model, panel.server(), running, state),
+            body(model, panel.server(), running, around),
             more(model, running),
         ),
     };
@@ -145,7 +153,7 @@ pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -
 
 /// Content: waiting, failure or no result as long as nothing has
 /// arrived, otherwise the results.
-fn body(model: &AppModel, server: ServerId, running: &Running, state: &ServerState) -> SearchBody {
+fn body(model: &AppModel, server: ServerId, running: &Running, around: Around<'_>) -> SearchBody {
     let list = &running.list;
     if !list.loaded() {
         return match &running.fetch {
@@ -156,7 +164,7 @@ fn body(model: &AppModel, server: ServerId, running: &Running, state: &ServerSta
     }
     let items: Vec<_> = list
         .messages()
-        .map(|message| item(model, server, running, state, message))
+        .map(|message| item(model, server, running, around, message))
         .collect();
     if items.is_empty() && list.next_page().is_none() {
         SearchBody::Empty
@@ -193,7 +201,7 @@ fn item(
     model: &AppModel,
     server: ServerId,
     running: &Running,
-    state: &ServerState,
+    (state, voice): Around<'_>,
     message: &ChatMessage,
 ) -> SearchItemView {
     let channel = state.channel(message.channel_id);
@@ -217,5 +225,6 @@ fn item(
             model.lang(),
         ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
+        video: see_video((server, state), message.id, voice, model.lang()),
     }
 }

@@ -11,7 +11,9 @@
 //! What I ask for everyone is in [`commands`] (written in the chat), [`search`]
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
 //! (previews of the chat), what a launch became in [`launch`]; the queues, the
-//! banners and the loss of the music, in [`queue`]; the card of the music, in
+//! banners and the loss of the music, in [`queue`], the buttons of a whole queue
+//! and its order in [`queue_orders`]; the way from a note to its video, in
+//! [`see_video`]; the card of the music, in
 //! [`card`]. [`share_sound`] keeps the player out of my own share; [`windows`]
 //! says which window carries it, [`bar`] whether that of the fullscreen is
 //! drawn. [`sound`] keeps the volume chosen.
@@ -28,7 +30,9 @@ mod launch;
 mod orders;
 mod page;
 mod queue;
+mod queue_orders;
 mod search;
+mod see_video;
 mod share_sound;
 mod sound;
 mod together;
@@ -49,7 +53,6 @@ use disvoice_protocol::{
 
 use super::super::command::{Command, Purpose};
 use super::super::intent::{PlaybackIntent, SharedSlider};
-use super::super::interface_prefs::YoutubeAgreement;
 use super::super::playback::{FullscreenBar, Out, Viewer, ViewerSound};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
@@ -118,7 +121,9 @@ pub(crate) struct PlaybackModel {
     pub(crate) lost: Option<(Place, PlaybackCount)>,
     /// Sliders that hold for everyone, held or on their way.
     held: HashMap<SharedSlider, orders::Held>,
-    /// Last "Next" or "Remove" pressed.
+    /// "Empty the queue" was clicked: the question is in the queue (F562).
+    pub(crate) clearing: Option<QueueOf>,
+    /// Last button pressed among those a double click must not press twice.
     pressed: Option<(orders::Pressed, Instant)>,
     /// Muted in the player of YouTube: the next ones are too, until the client
     /// is closed (F526).
@@ -210,12 +215,7 @@ impl AppModel {
                 self.playback.asked = None;
                 Vec::new()
             }
-            PlaybackIntent::WithdrawAgreement => {
-                self.interface.youtube = YoutubeAgreement::NotGiven;
-                let mut commands = vec![Command::SaveInterface(self.interface.clone())];
-                commands.extend(self.stop_watching());
-                commands
-            }
+            PlaybackIntent::WithdrawAgreement => self.withdraw_agreement(),
             PlaybackIntent::Rejoin => self.with_viewer(|viewer| viewer.rejoin(now)),
             PlaybackIntent::Resynchronize => self.with_viewer(|viewer| viewer.resynchronize(now)),
             PlaybackIntent::Move(action) => self.move_player(action, states),
@@ -247,6 +247,7 @@ impl AppModel {
                 self.playback.lost = None;
                 Vec::new()
             }
+            PlaybackIntent::SeeVideo(server, note) => self.see_video(server, note, states),
         }
     }
 

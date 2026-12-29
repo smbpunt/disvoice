@@ -220,6 +220,8 @@ pub(crate) struct Sizes {
     pub(crate) ring: Pixels,
     /// Width of the online members column (F183).
     pub(crate) members_column: Pixels,
+    /// Least height of the rows of a queue, under what plays (F562).
+    pub(crate) queue_rows_min: Pixels,
 }
 
 /// Opacities of a whole element.
@@ -362,6 +364,7 @@ impl Sizes {
             avatar_badge: px(34.),
             ring: px(3.),
             members_column: px(248.),
+            queue_rows_min: px(120.),
         }
     }
 }

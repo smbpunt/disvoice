@@ -46,6 +46,22 @@ pub enum PlaybackLabel {
     QueueEmpty,
     /// Button of an item that waits.
     Remove,
+    /// Admin's button: removes all that waits, once confirmed (F562).
+    ClearQueue,
+    /// Its question.
+    ClearQuestion,
+    /// Its answer.
+    ClearConfirm,
+    /// Member's button: removes what they asked for and waits (F562).
+    ClearMine,
+    /// Admin's button: what plays and its queue (F562).
+    StopAll,
+    /// Under the note of a video, in its voice channel (F539).
+    SeeVideo,
+    /// The same, out of it.
+    JoinVideo,
+    /// Beside them; the voice channel is never named.
+    InVoiceNow,
     /// Button of the preview of a video (F518).
     WatchTogether,
     /// A launch is on its way, until the server answers.
@@ -119,6 +135,10 @@ pub enum PlaybackText {
     /// Start of the note of a playback, before its title: music or video, and
     /// who asked for it (F539).
     NoteLead(PlaybackMedia, String),
+    /// The same for a playlist (F563).
+    PlaylistLead(PlaybackMedia, String),
+    /// How many of its items were added (F563).
+    PlaylistAdded(u64),
     /// Why the item of a note was not played (F539).
     NotPlayed(NotPlayed),
     /// Before the title of a note, in an excerpt.
@@ -223,6 +243,26 @@ mod tests {
             let said = format!("YouTube refuse les demandes pour le moment. {expected}");
             assert_eq!(text, said, "{ms}");
         }
+    }
+
+    /// F563: a playlist of music or of videos, one item alone included.
+    #[test]
+    fn the_note_of_a_playlist_says_how_many_were_added() {
+        let (music, video) = (PlaybackMedia::Music, PlaybackMedia::Video);
+        let lead = |media, lang| PlaybackText::PlaylistLead(media, "bob".to_owned()).text(lang);
+        assert_eq!(
+            lead(music, Lang::Fr),
+            "Playlist de musiques demandée par bob :"
+        );
+        assert_eq!(
+            lead(video, Lang::Fr),
+            "Playlist de vidéos demandée par bob :"
+        );
+        assert_eq!(lead(video, Lang::En), "Video playlist requested by bob:");
+        let added = |count, lang| PlaybackText::PlaylistAdded(count).text(lang);
+        assert_eq!(added(1, Lang::Fr), "1 élément ajouté à la file");
+        assert_eq!(added(25, Lang::Fr), "25 éléments ajoutés à la file");
+        assert_eq!(added(1, Lang::En), "1 item added to the queue");
     }
 
     /// F546: the words of the specification.

@@ -235,7 +235,7 @@ impl AppModel {
     /// Esc: launcher, password or confirmation window,
     /// form, panel (first what it has in progress), each drawn over the
     /// image viewer, then the image viewer (F242),
-    /// emoji picker (F203), then, displayed chat, results of a title (F517),
+    /// emoji picker (F203), the question over a queue (F562), then, displayed chat, results of a title (F517),
     /// edit of a message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.launcher.is_some() {
@@ -275,7 +275,7 @@ impl AppModel {
         if self.screen == Screen::Servers && self.shelf.cancel() {
             return Vec::new();
         }
-        if self.reacting.close_picker() {
+        if self.reacting.close_picker() || self.playback.clearing.take().is_some() {
             return Vec::new();
         }
         // Results of a title (F517), edit, then reply band (F211): nothing

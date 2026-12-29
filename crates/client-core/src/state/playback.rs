@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, CompanionState, CurrentPlayback, PlaybackClock, PlaybackEntry,
-    PlaybackEvent, PlaybackHold, PlaybackMedia, PlaybackQueue, PlaybackQueueChange, Role, UserId,
+    ChannelId, ChannelPlayback, CompanionState, CurrentPlayback, MessageId, PlaybackClock,
+    PlaybackEntry, PlaybackEvent, PlaybackHold, PlaybackMedia, PlaybackQueue, PlaybackQueueChange,
+    Role, UserId,
 };
 
 use super::ServerState;
@@ -28,6 +29,9 @@ pub(crate) struct PlayingNow {
     pub(crate) media: PlaybackMedia,
     pub(crate) entry: PlaybackEntry,
     pub(crate) clock: HeardClock,
+    /// Message of the chat that says it was launched, that of its playlist if
+    /// it comes from one (F539, F563).
+    pub(crate) note: Option<MessageId>,
     /// What holds this music back, as told with the clock (F549, F564).
     pub(crate) hold: Option<PlaybackHold>,
 }
@@ -50,6 +54,7 @@ impl PlayingNow {
                 clock: current.clock,
                 heard_at: now,
             },
+            note: current.note,
             hold: current.hold,
         }
     }
@@ -137,6 +142,16 @@ impl ServerState {
         PlaybackMedia::ALL
             .into_iter()
             .filter_map(move |media| self.playing(channel, media))
+    }
+
+    /// The voice channel whose current video this message is the note of (F539),
+    /// if I see that channel. Music has nothing to be seen.
+    pub(crate) fn video_of_note(&self, note: MessageId) -> Option<ChannelId> {
+        let mut playing = self.playbacks.playing.iter();
+        playing.find_map(|((channel, media), playing)| match media {
+            PlaybackMedia::Video => (playing.note == Some(note)).then_some(*channel),
+            PlaybackMedia::Music => None,
+        })
     }
 
     /// What waits there in this queue, in order: known for my voice channel,

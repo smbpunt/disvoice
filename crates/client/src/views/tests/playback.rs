@@ -8,6 +8,7 @@ const PLAYBACK: &str = include_str!("../playback.rs");
 const PLAYING: &str = include_str!("../playing.rs");
 const MUSIC_CARD: &str = include_str!("../music_card.rs");
 const QUEUE: &str = include_str!("../queue.rs");
+const DRAG: &str = include_str!("../queue/drag.rs");
 const LOOKUP: &str = include_str!("../lookup.rs");
 const COMPOSER: &str = include_str!("../composer.rs");
 
@@ -23,7 +24,7 @@ fn nothing_of_what_plays_goes_over_a_video() {
     ] {
         assert!(!source.contains("banner(") && !source.contains("music_card::"));
     }
-    for source in [PLAYBACK, PLAYING, QUEUE, MUSIC_CARD] {
+    for source in [PLAYBACK, PLAYING, QUEUE, DRAG, MUSIC_CARD] {
         assert!(!source.contains(".absolute()") && !source.contains("deferred"));
     }
 }
@@ -110,7 +111,14 @@ fn the_banner_and_the_queue_are_reached_by_tab() {
     let progress = section(PLAYBACK, "fn track(", "\n}");
     assert!(progress.contains("if bar.movable") && progress.contains("slider::still("));
     assert!(section(QUEUE, "fn title(", "\n}").contains("by_tab(close, t)"));
-    assert!(section(QUEUE, "fn row(", "\n}").contains("by_tab(chip("));
+    for name in ["fn row(", "fn buttons("] {
+        assert!(
+            section(QUEUE, name, "\n}").contains("by_tab(chip("),
+            "{name}"
+        );
+    }
+    let question = section(QUEUE, "fn clearing(", "\n}");
+    assert!(question.contains("by_tab(keep, t)") && question.contains("by_tab(clear, t)"));
     let by_tab = section(include_str!("../controls.rs"), "fn by_tab(", "\n}");
     assert!(by_tab.contains(".tab_index(0)") && by_tab.contains("keep_focus"));
     let keyboard = include_str!("../../root/keyboard.rs");
@@ -205,4 +213,38 @@ fn the_admin_sees_the_music_program() {
     assert!(tab.contains("music_program(view, ctx)"));
     let block = section(admin, "fn music_program(", "\n}");
     assert!(block.contains("view.lines") && block.contains("view.fault"));
+}
+
+/// F528, F562: only the rows on screen are built, each named by its item, and
+/// only those of whoever may change the order are dragged.
+#[test]
+fn a_long_queue_is_drawn_by_its_visible_rows() {
+    let rows = section(QUEUE, "fn rows(", "\n}");
+    assert!(rows.contains("uniform_list(") && rows.contains("items.get(range)"));
+    assert!(rows.contains("if movable {"));
+    assert!(section(QUEUE, "fn row(", "\n}").contains("queue-item-{}\", item.entry"));
+    let movable = section(DRAG, "fn movable(", "\n}");
+    for part in ["queue_drop_side(", "id.dropped(dragged.entry, onto)"] {
+        assert!(movable.contains(part), "{part}");
+    }
+    // Let go beyond the rows, it goes to that end.
+    assert!(section(QUEUE, "fn list(", "\n}").contains(".on_drop(drag::dropped_beyond("));
+}
+
+/// F539: the way to the video is the same wherever its message is shown; its
+/// click never reaches the row, which would jump to the message.
+#[test]
+fn the_way_to_the_video_is_drawn_under_each_message() {
+    let button = include_str!("../see_video.rs");
+    assert!(button.contains("on_click_here(view.intent.clone())"));
+    assert!(button.contains("view.label") && button.contains("view.state"));
+    for source in [
+        include_str!("../note.rs"),
+        include_str!("../search_results.rs"),
+        include_str!("../pins.rs"),
+    ] {
+        assert_eq!(source.matches("see_video::render(").count(), 1);
+    }
+    let layer = include_str!("../player_layer.rs");
+    assert!(layer.contains("PlayerCommand::Front(at) => return self.windows.front(*at, cx)"));
 }

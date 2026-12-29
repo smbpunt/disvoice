@@ -31,8 +31,30 @@ const POSITION_STEP: Duration = Duration::from_secs(10);
 pub(super) enum Pressed {
     Next(QueueOf),
     Remove(QueueOf),
+    /// A button of the whole queue (F562).
+    Whole(QueueOf),
     /// "Watch together" under this message (F518).
     Together(Place, MessageId),
+}
+
+impl Pressed {
+    /// Could a double click on `before` press this one? The buttons of the
+    /// whole queue come and go: they take the place of "Next", and the rows
+    /// move up when their question closes.
+    fn follows(self, before: Self) -> bool {
+        let same_queue = self.queue().is_some() && self.queue() == before.queue();
+        let whole = [self, before]
+            .iter()
+            .any(|one| matches!(one, Self::Whole(_)));
+        self == before || (same_queue && whole)
+    }
+
+    fn queue(self) -> Option<QueueOf> {
+        match self {
+            Self::Next(of) | Self::Remove(of) | Self::Whole(of) => Some(of),
+            Self::Together(..) => None,
+        }
+    }
 }
 
 /// Slider that holds for everyone, held or just released: it is drawn there,
@@ -85,6 +107,9 @@ impl AppModel {
                 self.close_queue();
                 return Vec::new();
             }
+            PlaybackOrder::Whole(media, asked) => {
+                return self.queue_order((place, media), asked, states);
+            }
             PlaybackOrder::Skip(media, entry)
                 if self.first_press(Pressed::Next((place, media))) =>
             {
@@ -131,7 +156,10 @@ impl AppModel {
     /// `false` for the second press of a double click.
     pub(super) fn first_press(&mut self, button: Pressed) -> bool {
         let now = self.storage.clock.now();
-        let before = self.playback.pressed.filter(|(same, _)| *same == button);
+        let before = self
+            .playback
+            .pressed
+            .filter(|(before, _)| button.follows(*before));
         if before.is_some_and(|(_, at)| now.saturating_duration_since(at) < DOUBLE_CLICK) {
             return false;
         }

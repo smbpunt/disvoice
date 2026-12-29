@@ -28,6 +28,16 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::QueueShort => "File",
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
         PlaybackLabel::Remove => "Retirer",
+        PlaybackLabel::ClearQueue => "Vider la file",
+        PlaybackLabel::ClearQuestion => {
+            "Vider la file ? Tout ce qui attend sera retiré, pour tout le monde."
+        }
+        PlaybackLabel::ClearConfirm => "Vider",
+        PlaybackLabel::ClearMine => "Retirer mes demandes",
+        PlaybackLabel::StopAll => "Tout arrêter",
+        PlaybackLabel::SeeVideo => "Aller voir la vidéo",
+        PlaybackLabel::JoinVideo => "Rejoindre et voir la vidéo",
+        PlaybackLabel::InVoiceNow => "En cours dans le salon vocal",
         PlaybackLabel::WatchTogether => "Regarder ensemble",
         PlaybackLabel::Launching => "Lancement en cours…",
         PlaybackLabel::HeldRefused => "YouTube refuse les demandes pour le moment.",
@@ -45,6 +55,14 @@ pub(crate) fn text(text: &PlaybackText) -> String {
         PlaybackText::NoteLead(PlaybackMedia::Video, name) => {
             format!("Vidéo demandée par {name} :")
         }
+        PlaybackText::PlaylistLead(PlaybackMedia::Music, name) => {
+            format!("Playlist de musiques demandée par {name} :")
+        }
+        PlaybackText::PlaylistLead(PlaybackMedia::Video, name) => {
+            format!("Playlist de vidéos demandée par {name} :")
+        }
+        PlaybackText::PlaylistAdded(1) => "1 élément ajouté à la file".to_owned(),
+        PlaybackText::PlaylistAdded(count) => format!("{count} éléments ajoutés à la file"),
         PlaybackText::NotPlayed(why) => not_played(*why).to_owned(),
         PlaybackText::NotePrefix(PlaybackMedia::Music) => "Musique : ".to_owned(),
         PlaybackText::NotePrefix(PlaybackMedia::Video) => "Vidéo : ".to_owned(),

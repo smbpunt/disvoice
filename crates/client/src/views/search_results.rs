@@ -13,10 +13,10 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
-use super::Ctx;
 use super::controls::chip;
 use super::pins::excerpt;
 use super::widgets::{caption, channel_sign, keep_focus, link, section_label};
+use super::{Ctx, Pen, see_video};
 use crate::icons;
 use crate::keys::Cancel;
 
@@ -141,6 +141,9 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
 fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
+    let video = item.video.as_ref();
+    let video = video
+        .map(|video| see_video::render(format!("search-video-{index}"), video, Pen::from(ctx)));
     let mark = channel_sign(item.channel_kind);
     div()
         .id(SharedString::from(format!("search-result-{index}")))
@@ -166,6 +169,7 @@ fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
                 .text_size(t.text.sm)
                 .child(excerpt(&item.excerpt, t)),
         )
+        .children(video)
         .on_mouse_down(MouseButton::Left, keep_focus)
         .on_click(ctx.intents.on_click(item.jump.clone()))
 }

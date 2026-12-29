@@ -2,7 +2,7 @@
 //! to F534), and what the interface reports of it; apart, what holds for
 //! everyone ([`PlaybackOrder`]).
 
-use disvoice_protocol::{ChannelId, PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
+use disvoice_protocol::{ChannelId, MessageId, PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
 
 use super::CardAnchor;
 use crate::app::model::share_viewer::ViewerMove;
@@ -52,6 +52,10 @@ pub enum PlaybackIntent {
     CloseSearch,
     /// Closes the notice of the music lost (F549).
     DismissMusicLost,
+    /// "Go to the video" under this message of this server (F539): its voice
+    /// channel is joined, and its call or its window shown. Nothing is
+    /// launched, nor watched.
+    SeeVideo(ServerId, MessageId),
 }
 
 /// Button of a banner, of the card of the music or of a queue of a voice channel (F523, F528): what it
@@ -74,6 +78,30 @@ pub enum PlaybackOrder {
     OpenQueue(PlaybackMedia),
     /// Closes it.
     CloseQueue,
+    /// Acts on what waits in this queue, or on all of it (F562).
+    Whole(PlaybackMedia, QueueOrder),
+}
+
+/// Button of a whole queue, or row dragged in it (F562).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueueOrder {
+    /// "Empty the queue": asks first (admins).
+    AskClear,
+    /// Not after all.
+    Keep,
+    /// The answer: removes what waits.
+    Clear,
+    /// "Remove my requests": those that wait (members).
+    ClearMine,
+    /// "Stop everything": what plays, and its queue (admins).
+    Stop,
+    /// A row dropped on another takes its place (admins).
+    Move {
+        /// The one that was dragged.
+        entry: PlaybackEntryId,
+        /// The one under the pointer.
+        onto: PlaybackEntryId,
+    },
 }
 
 /// Card of the music of a voice channel (F527), for me alone: what its buttons
@@ -108,7 +136,8 @@ impl PlaybackIntent {
             | Self::Resynchronize
             | Self::PickResult(..)
             | Self::CloseSearch
-            | Self::DismissMusicLost => false,
+            | Self::DismissMusicLost
+            | Self::SeeVideo(..) => false,
         }
     }
 }

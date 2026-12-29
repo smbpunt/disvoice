@@ -52,6 +52,14 @@ impl AppModel {
         }
     }
 
+    /// The agreement is taken back: the player closes with it.
+    pub(super) fn withdraw_agreement(&mut self) -> Vec<Command> {
+        self.interface.youtube = YoutubeAgreement::NotGiven;
+        let mut commands = vec![Command::SaveInterface(self.interface.clone())];
+        commands.extend(self.stop_watching());
+        commands
+    }
+
     pub(super) fn agree(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(asked) = self.playback.asked.take() else {
             return Vec::new();

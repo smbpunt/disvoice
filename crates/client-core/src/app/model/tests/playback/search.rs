@@ -292,6 +292,7 @@ fn a_search_that_never_left_gives_its_text_back() {
         request_id: RequestId(1),
         reason,
     };
+    let retry_in_ms = disvoice_protocol::RetryDelay::new(30 * 60_000).unwrap();
     for (answer, kept, said) in [
         (
             Err(RequestError::NotConnected),
@@ -308,6 +309,12 @@ fn a_search_that_never_left_gives_its_text_back() {
             Ok(failed(PlaybackFailure::MusicNotInstalled)),
             "",
             "Fonctionnalité",
+        ),
+        // F564: like a link.
+        (
+            Ok(failed(PlaybackFailure::YoutubeRefuses { retry_in_ms })),
+            "",
+            "YouTube refuse les demandes pour le moment. Réessayez dans 30 minutes.",
         ),
     ] {
         let mut rig = ready();

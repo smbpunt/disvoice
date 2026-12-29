@@ -59,7 +59,7 @@ pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};
 pub use pins::PinIntent;
-pub use playback::{MusicCardIntent, PlaybackIntent, PlaybackOrder};
+pub use playback::{MusicCardIntent, PlaybackIntent, PlaybackOrder, QueueOrder};
 pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;

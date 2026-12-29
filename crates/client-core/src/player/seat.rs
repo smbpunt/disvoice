@@ -38,6 +38,8 @@ pub enum PlayerCommand {
     Show(PlayerId, PlayerShown),
     /// Frees it.
     Close(PlayerId),
+    /// Brings this window before the others: the player stays as it is.
+    Front(PlayerWindow),
 }
 
 /// Where the seat sends what its players say, each with its number.
@@ -119,6 +121,8 @@ impl<H: PlayerHost> PlayerSeat<H> {
                 self.awaited.take_if(|awaited| awaited.id == id);
                 self.seated.take_if(|seated| seated.asked.id == id);
             }
+            // For whoever holds the windows.
+            PlayerCommand::Front(_) => {}
         }
     }
 

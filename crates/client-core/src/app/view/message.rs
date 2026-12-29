@@ -5,7 +5,7 @@
 use disvoice_protocol::{ChatMessage, MessageId};
 
 use super::super::intent::CardTarget;
-use super::super::model::playback::Together;
+use super::super::model::playback::{Place as Voice, Together};
 use super::super::model::replies::notifies_me;
 use super::super::model::{AppModel, Place};
 use super::actions::{self, MessageActionView, Standing};
@@ -81,17 +81,20 @@ pub struct MessageView {
     pub notices: Vec<String>,
 }
 
-/// One message of the chat `place`, as `marks` and `together` say of it.
+/// One message of the chat `place`, as `marks` and `together` say of it;
+/// `voice` is the active voice, all servers combined.
 pub(super) fn message_view(
     model: &AppModel,
     state: &ServerState,
     message: &ChatMessage,
-    (place, online, together): (Place, bool, Together),
+    (place, online, together, voice): (Place, bool, Together, Option<Voice>),
     marks: &marks::Marks,
 ) -> MessageView {
     let (body, spans) = written(&message.content);
     let shown = state.shown(body, spans);
-    let note = note::view(message, model.lang());
+    let lang = model.lang();
+    let video = note::see_video((place.0, state), message.id, voice, lang);
+    let note = note::view(message, video, lang);
     let body = match &note {
         Some(note) => note.copied(),
         None => shown.text.to_string(),

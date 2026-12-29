@@ -88,6 +88,8 @@ fn a_note_says_what_was_launched_and_by_whom() {
         address: ADDRESS.to_owned(),
         open: Intent::LinkPreview(LinkPreviewIntent::Ask(message_id(201))),
         refusal: None,
+        added: None,
+        video: None,
     };
     assert_eq!(drawn(&harness), expected);
     let body = shown(&harness, 201).body;
@@ -128,6 +130,11 @@ fn the_note_of_a_playlist_shows_its_name_or_its_link() {
             (title, address)
         );
         assert_eq!(note.refusal, None);
+        assert_eq!(note.lead, "Playlist de musiques demandée par bob :");
+        let added = "100 éléments ajoutés à la file";
+        assert_eq!(note.added.as_deref(), Some(added));
+        assert!(shown(&harness, 201).body.ends_with(added), "copied too");
+        assert_eq!(note.video, None);
         assert!(harness.intent(note.open).is_empty(), "nothing opened");
         match harness.view().modal {
             Some(ModalView::OpenLink(warning)) => assert_eq!(warning.address, address),

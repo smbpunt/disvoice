@@ -13,9 +13,9 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, div, font, svg,
 };
 
-use super::Ctx;
 use super::message::Painter;
 use super::widgets::{caption, clickable, link};
+use super::{Ctx, Pen, see_video};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -148,6 +148,9 @@ pub(crate) fn list(pins: &PinsView, ctx: &Ctx) -> impl IntoElement {
 fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
+    let video = item.video.as_ref();
+    let video = video
+        .map(|video| see_video::render(format!("pinned-video-{index}"), video, Pen::from(ctx)));
     div()
         .id(SharedString::from(format!("pinned-{index}")))
         .flex()
@@ -190,6 +193,7 @@ fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
                 .text_size(t.text.sm)
                 .child(excerpt(&item.excerpt, t)),
         )
+        .children(video)
         .on_click(ctx.intents.on_click(item.jump.clone()))
 }
 

@@ -72,6 +72,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ("views/modals.rs", 2, "Overlay::Window"),
     ("views/notifications.rs", 1, "Overlay::LevelMenu"),
     ("views/player_layer.rs", 1, "nothing is drawn: a marker"),
+    (
+        "views/queue/drag.rs",
+        1,
+        "the title of a dragged row: over the player it goes under it",
+    ),
     ("views/reactions.rs", 3, "Overlay::ReactionTip"),
     ("views/select.rs", 4, "Overlay::Dropdown"),
     (

@@ -24,6 +24,7 @@ use crate::text_input::TextInput;
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
+use crate::views::queue::QueueScroll;
 use crate::views::select::OpenList;
 #[cfg(feature = "measure")]
 use crate::views::thread_text::ThreadText;
@@ -55,6 +56,8 @@ pub(crate) struct Root {
     near: NearPictures,
     /// Thumbnails of the launcher (F452).
     thumbnails: Thumbnails,
+    /// Scroll of the queue in the right column (F562).
+    queue_scroll: QueueScroll,
     /// Backdrop of the window, for the preview of the theme (F494).
     backdrop: Entity<Backdrop>,
     _engine: AppHandle,
@@ -120,6 +123,7 @@ impl Root {
             pictures,
             near: NearPictures::default(),
             thumbnails: Thumbnails::default(),
+            queue_scroll: QueueScroll::default(),
             backdrop,
             _engine: engine,
             _views: stream,
@@ -275,6 +279,7 @@ impl Render for Root {
             pictures: &self.pictures,
             near: &self.near,
             thumbnails: &self.thumbnails,
+            queue_scroll: &self.queue_scroll,
             backdrop: &self.backdrop,
         };
         self.keys(&view, cx)

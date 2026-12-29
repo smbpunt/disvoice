@@ -155,7 +155,7 @@ pub use music_card::{
     FloatingMusicView, MusicCardView, MusicControlsView, MusicToggleView, MusicView,
 };
 pub use navigation::{CallBarView, NavTab, TitleBarView};
-pub use note::NoteView;
+pub use note::{NoteView, SeeVideoView};
 pub use notifications::{LevelMenuView, LevelOption, NotificationsView};
 pub use panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
@@ -170,7 +170,10 @@ pub use player_window::PlayerWindowView;
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 /// The queues of a voice channel (F528).
-pub use queue::{QueueButtonView, QueueItemView, QueueView};
+pub use queue::{
+    QueueButtonView, QueueButtonsView, QueueClearView, QueueId, QueueItemView, QueueView,
+    queue_drop_side,
+};
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,

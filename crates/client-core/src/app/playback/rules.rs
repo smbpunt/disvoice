@@ -185,7 +185,7 @@ impl<'a> ChannelFacts<'a> {
             CommandWord::Queue => self.playing(media).map(|_| ()),
             CommandWord::Remove => self.may_remove(media),
             CommandWord::Clear => self.may_clear(media),
-            CommandWord::Stop => self.admin().and_then(|()| self.playing(media).map(|_| ())),
+            CommandWord::Stop => self.may_stop(media),
         }
     }
 
@@ -222,7 +222,13 @@ impl<'a> ChannelFacts<'a> {
         }
     }
 
-    fn admin(&self) -> Result<(), PlaybackRefusal> {
+    /// All of it, what plays and its queue (F524)?
+    pub(crate) fn may_stop(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
+        self.admin().and_then(|()| self.playing(media).map(|_| ()))
+    }
+
+    /// Admins alone stop it, empty it or change its order (F524, F562).
+    pub(crate) fn admin(&self) -> Result<(), PlaybackRefusal> {
         match self.state.role() {
             Role::Admin => Ok(()),
             Role::Member => Err(PlaybackRefusal::AdminOnly),
@@ -241,7 +247,8 @@ impl<'a> ChannelFacts<'a> {
         }
     }
 
-    fn may_clear(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
+    /// Would "clear" remove something, of all for an admin, of mine otherwise?
+    pub(crate) fn may_clear(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
         self.playing(media)?;
         let me = self.state.user_id();
         let goes = |entry: &PlaybackEntry| match self.state.role() {

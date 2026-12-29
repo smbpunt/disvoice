@@ -1,19 +1,20 @@
 //! The queues of a voice channel (F528), that of its music and that of its
 //! videos: one at a time in the right column, each with its own numbers.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{PlaybackEntry, PlaybackMedia};
+use disvoice_protocol::{PlaybackEntry, PlaybackEntryId, PlaybackMedia, Role};
 
-use super::super::intent::{Intent, PlaybackOrder};
+use super::super::intent::{Intent, PlaybackOrder, QueueOrder};
 use super::super::model::AppModel;
 use super::super::model::playback::{QueueOf, sees_queue};
-use super::super::playback::ChannelFacts;
+use super::super::playback::{ChannelFacts, DropSide, drop_side};
 use super::super::states::ServerStates;
 use super::banner::{PlaybackBannerView, PlayingView, banner, item};
 use super::music_card::{self, MusicCardView};
 use super::playback::clock;
-use crate::i18n::{Lang, PlaybackLabel, PlaybackText};
+use crate::i18n::{CommonLabel, Lang, PlaybackLabel, PlaybackText};
 use crate::state::ServerState;
 
 /// Button of a queue.
@@ -33,6 +34,8 @@ pub struct QueueButtonView {
 /// column (F528).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueView {
+    /// Which one it is.
+    pub id: QueueId,
     /// "File de la musique" or "File des vidéos".
     pub title: String,
     /// Name of the voice channel.
@@ -43,15 +46,79 @@ pub struct QueueView {
     pub banner: Option<Box<PlaybackBannerView>>,
     /// The music that plays, as on its card (F527).
     pub music: Option<Box<MusicCardView>>,
-    /// What waits, in order.
-    pub items: Vec<QueueItemView>,
+    /// Its buttons (F562).
+    pub buttons: QueueButtonsView,
+    /// The question of "Vider la file", in the place of the buttons.
+    pub clearing: Option<QueueClearView>,
+    /// What waits, in order. Shared with the list, which draws only the rows on
+    /// screen.
+    pub items: Arc<[QueueItemView]>,
+    /// The order changes by dragging a row (admins, F562).
+    pub movable: bool,
     /// Said in place of the items: nothing waits, or the queue is awaited.
     pub note: Option<String>,
+}
+
+/// The music, or the videos, of a voice channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QueueId(QueueOf);
+
+impl QueueId {
+    /// What a row dropped on another sends.
+    pub fn dropped(self, entry: PlaybackEntryId, onto: PlaybackEntryId) -> Intent {
+        self.order(QueueOrder::Move { entry, onto })
+    }
+
+    fn order(self, order: QueueOrder) -> Intent {
+        let ((server, channel), media) = self.0;
+        Intent::PlaybackOrder(server, channel, PlaybackOrder::Whole(media, order))
+    }
+}
+
+/// Buttons of a queue, which act on it alone (F562): the text and the action.
+/// Absent for whoever may not, or when they would do nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueButtonsView {
+    /// "Suivant", unless what plays is shown over the queue with its own.
+    pub next: Option<(String, Intent)>,
+    /// "Vider la file", which asks first, or "Retirer mes demandes".
+    pub clear: Option<(String, Intent)>,
+    /// "Tout arrêter".
+    pub stop: Option<(String, Intent)>,
+}
+
+impl QueueButtonsView {
+    /// Is there none?
+    pub fn is_empty(&self) -> bool {
+        self.next.is_none() && self.clear.is_none() && self.stop.is_none()
+    }
+}
+
+/// The question of "Vider la file" (F562).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueClearView {
+    /// What goes, and what does not.
+    pub question: String,
+    /// "Annuler".
+    pub keep: (String, Intent),
+    /// "Vider".
+    pub clear: (String, Intent),
+}
+
+/// Where a dragged row goes, dropped on another of `items`; `None`: nowhere.
+pub fn queue_drop_side(
+    items: &[QueueItemView],
+    entry: PlaybackEntryId,
+    onto: PlaybackEntryId,
+) -> Option<DropSide> {
+    drop_side(items.iter().map(|item| item.entry), entry, onto)
 }
 
 /// An item that waits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueItemView {
+    /// Itself: its number changes with the queue.
+    pub entry: PlaybackEntryId,
     /// Its number, the one of `!remove`, from 1.
     pub number: usize,
     /// Title and kind.
@@ -101,6 +168,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
         let remove = PlaybackOrder::Remove(media, entry.entry_id);
         let remove = Intent::PlaybackOrder(server, channel, remove);
         QueueItemView {
+            entry: entry.entry_id,
             number,
             playing: item((media, entry), lang),
             details: details(entry, lang),
@@ -110,7 +178,13 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
         }
     });
     let (banner, music) = top(model, states, of);
+    let id = QueueId(of);
+    let topped = banner.is_some() || music.is_some();
     Some(QueueView {
+        id,
+        buttons: buttons(id, state.role(), (&facts, topped), lang),
+        clearing: (model.playback.clearing == Some(of)).then(|| clearing(id, lang)),
+        movable: facts.admin().is_ok(),
         title: PlaybackLabel::Queue(media).text(lang).to_owned(),
         channel: info.name.to_string(),
         close: Intent::PlaybackOrder(server, channel, PlaybackOrder::CloseQueue),
@@ -123,6 +197,42 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
         },
         items: items.collect(),
     })
+}
+
+/// `topped`: what plays is over the queue, with its own "Suivant".
+fn buttons(
+    id: QueueId,
+    role: Role,
+    (facts, topped): (&ChannelFacts<'_>, bool),
+    lang: Lang,
+) -> QueueButtonsView {
+    let QueueId(((server, channel), media)) = id;
+    let button = |label: PlaybackLabel, intent| (label.text(lang).to_owned(), intent);
+    let playing = facts.controlled(media).ok().filter(|_| !topped);
+    let (label, clear) = match role {
+        Role::Admin => (PlaybackLabel::ClearQueue, QueueOrder::AskClear),
+        Role::Member => (PlaybackLabel::ClearMine, QueueOrder::ClearMine),
+    };
+    QueueButtonsView {
+        next: playing.map(|playing| {
+            let skip = PlaybackOrder::Skip(media, playing.entry.entry_id);
+            let skip = Intent::PlaybackOrder(server, channel, skip);
+            button(PlaybackLabel::Next, skip)
+        }),
+        clear: (facts.may_clear(media).ok()).map(|()| button(label, id.order(clear))),
+        stop: (facts.may_stop(media).ok())
+            .map(|()| button(PlaybackLabel::StopAll, id.order(QueueOrder::Stop))),
+    }
+}
+
+fn clearing(id: QueueId, lang: Lang) -> QueueClearView {
+    let keep = CommonLabel::Cancel.text(lang).to_owned();
+    let clear = PlaybackLabel::ClearConfirm.text(lang).to_owned();
+    QueueClearView {
+        question: PlaybackLabel::ClearQuestion.text(lang).to_owned(),
+        keep: (keep, id.order(QueueOrder::Keep)),
+        clear: (clear, id.order(QueueOrder::Clear)),
+    }
 }
 
 /// What plays, over what waits: the banner of the video, or the card of the

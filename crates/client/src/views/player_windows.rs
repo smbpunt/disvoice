@@ -120,6 +120,16 @@ impl PlayerWindows {
         }
     }
 
+    /// Before the others, and on screen again if it was minimized. The main one
+    /// is where this is asked from.
+    pub(super) fn front(&self, at: PlayerWindow, cx: &mut App) {
+        if let Some(handle) = self.open.get(&at)
+            && let Err(error) = handle.update(cx, |_, window, _| window.activate_window())
+        {
+            tracing::debug!("window of the video not brought to the front: {error}");
+        }
+    }
+
     /// New state for an open window, or opens it; `false` if the system
     /// refuses it.
     pub(super) fn follow(

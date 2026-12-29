@@ -7,8 +7,10 @@ use disvoice_protocol::{ChannelId, ChatMessage, PinState};
 use super::super::intent::{CardTarget, Intent};
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
+use super::super::model::playback::Place;
 use super::HistoryView;
 use super::excerpt::{ExcerptPart, message_parts};
+use super::note::{SeeVideoView, see_video};
 use crate::state::{PlacePins, ServerState};
 
 /// Button of the pinned list, in the header of the chat (F218).
@@ -69,6 +71,8 @@ pub struct PinItemView {
     pub excerpt: Vec<ExcerptPart>,
     /// Click action: jump to the message (F214).
     pub jump: Intent,
+    /// The message is the note of a video that plays (F539).
+    pub video: Option<SeeVideoView>,
 }
 
 /// Button of the header of `channel`. An open list keeps it, even while its
@@ -104,8 +108,13 @@ pub(super) fn message_pin(
 }
 
 /// Open list: the first page awaited, unavailable, empty, or its
-/// pinned messages. Without a page and nothing more on the way, it is unavailable.
-pub(super) fn list(model: &AppModel, panel: &PinsPanel, state: &ServerState) -> PinsView {
+/// pinned messages. Without a page and nothing more on the way, it is
+/// unavailable. `voice`: the active voice, all servers combined.
+pub(super) fn list(
+    model: &AppModel,
+    panel: &PinsPanel,
+    (state, voice): (&ServerState, Option<Place>),
+) -> PinsView {
     let waiting = model.side.pins.waiting(panel.place());
     let list = &panel.list;
     let empty = list.messages().next().is_none();
@@ -118,7 +127,7 @@ pub(super) fn list(model: &AppModel, panel: &PinsPanel, state: &ServerState) -> 
     } else {
         PinsBody::Items(
             list.messages()
-                .map(|message| item(model, panel, state, message))
+                .map(|message| item(model, panel, (state, voice), message))
                 .collect(),
         )
     };
@@ -133,7 +142,7 @@ pub(super) fn list(model: &AppModel, panel: &PinsPanel, state: &ServerState) -> 
 fn item(
     model: &AppModel,
     panel: &PinsPanel,
-    state: &ServerState,
+    (state, voice): (&ServerState, Option<Place>),
     message: &ChatMessage,
 ) -> PinItemView {
     PinItemView {
@@ -144,5 +153,6 @@ fn item(
         time: model.zone.format_in(message.created_at, model.lang()),
         excerpt: message_parts(panel.excerpts.get(message.id), state, message, model.lang()),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
+        video: see_video((panel.place().0, state), message.id, voice, model.lang()),
     }
 }

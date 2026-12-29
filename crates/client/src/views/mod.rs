@@ -60,11 +60,12 @@ mod player_window;
 pub(crate) mod player_windows;
 mod playing;
 pub(crate) mod profile;
-mod queue;
+pub(crate) mod queue;
 pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
+mod see_video;
 pub(crate) mod select;
 mod server_photo;
 pub(crate) mod servers;
@@ -161,6 +162,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) near: &'a attachments::NearPictures,
     /// Thumbnails of the launcher, owned by the root (F452).
     pub(crate) thumbnails: &'a launcher::Thumbnails,
+    /// Scroll of the queue in the right column, owned by the root (F562).
+    pub(crate) queue_scroll: &'a queue::QueueScroll,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).
     pub(crate) backdrop: &'a Entity<Backdrop>,
 }

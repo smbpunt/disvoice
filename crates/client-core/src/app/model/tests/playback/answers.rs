@@ -1,19 +1,28 @@
 //! What the server answers to the commands of the chat (F519, F520).
 
 use disvoice_protocol::{
-    ErrorCode, PlaybackCount, PlaybackEvent, PlaybackFailure, QueuePlace, RequestId, Role,
-    ServerMessage,
+    ErrorCode, FeatureState, PlaybackCount, PlaybackEvent, PlaybackFailure, QueuePlace, RequestId,
+    Role, ServerMessage,
 };
 
 use super::super::alerts::notice;
-use super::commands::{LINK, chatting, draft, enter};
+use super::commands::{LINK, chatting, draft, enter, features};
 use super::*;
 use crate::app::command::{Asked, Purpose};
 use crate::servers::RequestError;
 
 /// Launches a video, and answers it.
 fn launched(rig: &mut Rig, answer: Result<PlaybackEvent, RequestError>) -> Option<String> {
-    let commands = enter(rig, &format!("!watch {LINK}"));
+    answered(rig, &format!("!watch {LINK}"), answer)
+}
+
+/// Writes this command, which launches, and answers it.
+fn answered(
+    rig: &mut Rig,
+    text: &str,
+    answer: Result<PlaybackEvent, RequestError>,
+) -> Option<String> {
+    let commands = enter(rig, text);
     let [
         Command::Ask {
             asked: Asked::Launch(ticket),
@@ -60,6 +69,25 @@ fn a_launch_says_what_it_became() {
     let said = launched(&mut rig, Err(refused));
     assert!(said.unwrap().starts_with("Le droit de ce canal vocal"));
     assert_eq!(draft(&rig), "", "the request had left");
+}
+
+/// F564: while YouTube refuses, the answer says how long to wait, and the queue
+/// stays.
+#[test]
+fn a_launch_while_youtube_refuses_says_how_long_to_wait() {
+    let mut rig = chatting(Role::Member);
+    features(&mut rig, FeatureState::Enabled, FeatureState::Enabled);
+    let retry_in_ms = disvoice_protocol::RetryDelay::new(9 * 60_000 + 1).unwrap();
+    let refused = PlaybackEvent::PlaybackFailed {
+        request_id: RequestId(1),
+        reason: PlaybackFailure::YoutubeRefuses { retry_in_ms },
+    };
+    for text in [LINK, "https://www.youtube.com/playlist?list=PLqW3eRtY"] {
+        let said = answered(&mut rig, &format!("!play {text}"), Ok(refused.clone()));
+        let wait = "YouTube refuse les demandes pour le moment. Réessayez dans 10 minutes.";
+        assert_eq!(said.as_deref(), Some(wait));
+        assert_eq!(draft(&rig), "", "the request had left");
+    }
 }
 
 /// D7: what starts at once is said by its message in the chat only; a playlist

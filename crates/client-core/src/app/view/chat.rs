@@ -48,7 +48,10 @@ pub(super) fn view(
         newer,
         messages: loaded
             .iter()
-            .map(|message| message_view(model, state, message, (place, online, together), &marks))
+            .map(|message| {
+                let context = (place, online, together, voice);
+                message_view(model, state, message, context, &marks)
+            })
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
