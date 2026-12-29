@@ -19,7 +19,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en deux versions : les vidéos (`0.14.0-beta.1`), puis la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026).
+Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, codée le 29/12/2026, à publier).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
@@ -54,3 +54,7 @@ Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `sp
 | 1.14 | Bouton des épinglés | Masqué sans message épinglé |
 | 1.14 | Réduction de bruit | « Standard » et la cause sont montrées quand « Avancée » s'arrête (#19) |
 | 1.14 | Corrections | Boutons de la fenêtre et curseurs, partage sous Windows 10 (#18, à confirmer), fausse erreur de webcam |
+| 1.14 | Refus de YouTube expliqués | Le journal du programme de musique donne la raison et dit si l'attente date d'avant le redémarrage (#29) ; le guide dit quoi changer |
+| 1.14 | Musique en fond | Le 5 % d'avant devient le 100 % ; départ à 50 % |
+| 1.14 | Lignes des files | Croix toujours visible pour retirer, plus de pictogramme, titre long qui défile sous la souris |
+| 1.14 | Icône près de l'horloge | Celle de Disvoice hors vocal, un cercle à quatre états en vocal, sans notification |

@@ -148,3 +148,11 @@ V1.14, seconde livraison (musique, corrections, interface), à tester à la main
 - Le programme coupé ou refusé par YouTube (T235.1 à T235.4, T240.3).
 - La charge et une longue playlist sur le NAS (T222.2, T240.1, T245.1).
 - Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.
+
+V1.14, troisième livraison (refus de YouTube et retours d'essais), à tester à la main (recette T251 dans [v1.14/acceptance.md](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)) :
+
+- Le niveau de la musique à l'oreille : on comprend quelqu'un qui parle à 50 %, aucun grésillement à 100 % (T247.1 à T247.3).
+- L'icône près de l'horloge, à toutes les tailles, sur une barre claire et une sombre (T249.1 à T249.5).
+- Les lignes des files : croix, titre qui défile, glisser, moins d'animations (T248.1 à T248.4).
+- Le guide suivi sur un NAS, avec Compose puis Portainer (T250.1 à T250.4).
+- Le journal devant un vrai refus de YouTube (T246.1, T246.2).

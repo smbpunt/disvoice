@@ -2,9 +2,9 @@
 
 Partie V1.14 de [ACCEPTANCE.md](../ACCEPTANCE.md).
 
-Deux livraisons, deux parties : les **vidéos** (`0.14.0-beta.1`, T217), ci-dessous, et la **musique, avec les corrections et l'interface** (`0.14.0-beta.2`, T227), [plus bas](#recette-de-la-musique-0140-beta2).
+Trois livraisons, trois parties : les **vidéos** (`0.14.0-beta.1`, T217), ci-dessous ; la **musique, avec les corrections et l'interface** (`0.14.0-beta.2`, T227), [plus bas](#recette-de-la-musique-0140-beta2) ; les **retours d'essais** (`0.14.0-beta.3`, T251), [à la fin](#recette-des-retours-dessais-0140-beta3).
 
-Le premier tableau (F514 à F543, F554, F555) a été **remis à jour par T227** : il dit l'état de la `0.14.0-beta.2`. Le reste de cette première partie (mutations, mesures, limites, résultats) décrit la `0.14.0-beta.1`.
+Le premier tableau (F514 à F543, F554, F555) a été **remis à jour par T227** : il dit l'état de la `0.14.0-beta.2`. F526 a changé depuis : voir la troisième partie. Le reste de cette première partie (mutations, mesures, limites, résultats) décrit la `0.14.0-beta.1`.
 
 ## Recette des vidéos (0.14.0-beta.1)
 
@@ -319,7 +319,7 @@ for line in open("docs/v1.14/acceptance.md", encoding="utf-8"):
                     continue
                 cited.append((toks[0], name))
                 m = re.search(r"((?:[^\n]*\n){0,4})[^\n]*\bfn " + re.escape(name) + r"\s*\(", src)
-                if not m or not re.search(r"#\[(tokio::)?test\b", m.group(1)):
+                if not m or not re.search(r"#\[((tokio|gpui)::)?test\b", m.group(1)):
                     missing.append((toks[0], name))
 print(len(cited), len(set(cited)), len(cited) - len(missing), missing)
 ```
@@ -491,6 +491,8 @@ X92 à X145, les plus visibles d'abord. Détail dans [decisions.md](decisions.md
 
 ### Limites connues de la 0.14.0-beta.2
 
+État à la publication, avant la première séance d'essais du 29/12/2026. Ce qui reste vrai est repris dans les [limites de la `0.14.0-beta.3`](#limites-connues-de-la-0140-beta3).
+
 **Pas encore vu ni entendu**
 
 - Rien n'a été écouté : ni la musique, ni la voix par-dessus.
@@ -554,3 +556,183 @@ Mutation du troisième : dans `client-core/src/app/model/playback/together.rs`, 
 | Liens et ancres de toute la documentation | tous bons, hors trois exemples de syntaxe dans les pages V1.5 |
 
 Passage complet du workspace, lancé par l'orchestrateur : 6 584 réussis, 0 échec, 5 ignorés.
+
+## Recette des retours d'essais (0.14.0-beta.3)
+
+Passe T251, le 29/12/2026 sur macOS 27.2 (Apple M3 Pro, 11 cœurs, 18 Go), branche partie de `main` à `5b67097e` (T246 à T250 comprises), plus le passage de version (`0.14.0-beta.3`, protocole 15, inchangé).
+
+- **Aucun défaut du produit trouvé.**
+- **Tous les tests demandés par F351, F354, F526, F565 et F567 existent.** Un seul était plus faible que son texte, celui du texte cherché dans le journal (F565). T251 l'a renforcé.
+- **F566 n'a pas de test** : c'est un guide, seul un essai sur un NAS peut le prouver.
+- **Rien n'a été écouté, aucun écran n'a été regardé, rien n'a été essayé sur le NAS** dans cette version. Le client n'a pas été lancé et YouTube n'a pas été contacté.
+- **Le serveur, la base et le protocole n'ont pas changé.**
+
+### Traçabilité exigence → test (0.14.0-beta.3)
+
+Même règle que plus haut : chaque test cité existe sous ce nom, chemins depuis `crates/`, et a été lu en face du texte de l'exigence.
+
+**F351 : icône près de l'horloge**
+
+| Phrase | Tests | À savoir |
+| --- | --- | --- |
+| Hors vocal, l'icône de Disvoice, même micro ou son coupé | `client-core/src/app/model/tests/desktop_icon.rs` `the_icon_shows_what_is_muted_in_voice_only` ; `client-core/src/app/runtime/tests/desktop_icon.rs` `the_icon_is_only_called_when_its_image_changes` ; `platform/src/tray/picture.rs` `only_out_of_voice_has_no_circle` | Sous Windows, l'image vient de l'exe : aucun test ne la voit (T249.1) |
+| Sous macOS, le logo dans la couleur de la barre des menus | `platform/src/tray/macos.rs` `each_voice_state_has_its_image` ; `platform/src/tray/picture.rs` `the_logo_keeps_its_bars_and_its_dot_apart` | Le test vérifie que l'image est donnée comme modèle ; la couleur est celle du système |
+| Quatre états ; le son coupé l'emporte, puis le micro coupé, par moi ou par un admin | `client-core/src/desktop/tray.rs` `the_image_follows_the_voice_state` ; `client-core/src/app/model/tests/desktop_icon.rs` `the_icon_lights_up_while_i_speak`, `the_menu_greys_the_microphone_muted_by_an_admin` | Les douze cas, hors vocal compris |
+| Un simple cercle ; formes et couleurs différentes, aussi en niveaux de gris | `platform/src/tray/picture.rs` `each_circle_has_its_shape`, `the_images_differ_in_shades_of_grey` | À 16, 20, 24 et 32 pixels, sur les deux barres |
+| Contraste d'au moins 3 pour 1 | `platform/src/tray/picture.rs` `every_image_stands_out_of_both_bars` | Deux couleurs de barre supposées, pas un vrai fond d'écran |
+| Le même dessin sous Windows et macOS | `platform/src/tray/macos.rs` `the_bitmap_holds_the_picture` ; `platform/src/tray/canvas.rs` `each_system_gets_its_order_of_bytes` ; `platform/src/tray/windows/state.rs` `an_image_is_drawn_again_only_when_it_changes`, `a_replaced_icon_is_freed` | Les deux derniers ne tournent que sous Windows, en CI |
+| Elle change en moins d'une seconde | Aucun | **Sans mesure.** Les tests vérifient qu'elle change, pas en combien de temps (T249.3) |
+
+**F354 : aucune notification sur cette icône**
+
+| Phrase | Tests | À savoir |
+| --- | --- | --- |
+| Des non-lus ne changent pas l'icône, et changent toujours la pastille | `client-core/src/app/model/tests/desktop_icon.rs` `unreads_change_the_badge_and_not_the_icon` ; `client-core/src/app/runtime/tests/desktop_icon.rs` `the_badge_follows_a_real_unread` | Hors vocal et en vocal ; le second avec un vrai serveur (T249.5) |
+
+**F526 : niveau de la musique**
+
+| Phrase | Tests | À savoir |
+| --- | --- | --- |
+| 100 % vaut les 5 % d'avant, 50 % la moitié, 0 % le silence | `client-core/src/audio/music/volume.rs` `the_scale_goes_from_silence_to_the_background` ; `client-core/src/audio/worker/tests/music.rs` `the_music_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened` ; `client-core/src/app/runtime/tests/music.rs` `the_music_of_the_channel_is_heard` | 0, 1, 50 et 100 % |
+| Départ à 50 %, gardé d'un lancement à l'autre ; l'ancien réglage n'est pas repris | `client-core/src/audio/music/volume.rs` `my_volume_starts_at_half_and_is_bounded` ; `client-core/src/app/audio_prefs/tests.rs` `the_playback_volumes_are_kept_after_a_relaunch`, `a_music_volume_from_before_starts_again_at_half` ; `client-core/src/app/model/tests/playback/card.rs` `the_volume_is_set_on_the_card` | |
+| Seule, la musique n'atteint jamais le limiteur | `client-core/src/audio/playback/tests.rs` `the_loudest_music_alone_never_reaches_the_limiter` | Au niveau maximal et 40 % au-dessus, avec un son pur, pas un vrai morceau |
+| Baissée une seule fois par la parole prioritaire, puis le volume revient | `client-core/src/audio/worker/tests/duck/music.rs` `the_music_is_lowered_once_and_the_priority_speaker_is_not`, `my_volume_of_the_music_still_applies` ; `client-core/src/audio/music/tests.rs` `a_priority_speaker_lowers_the_music_once` | |
+| Le volume d'une vidéo n'est jamais changé | `client-core/src/app/model/tests/playback/sound.rs` `nothing_of_disvoice_changes_the_volume_of_a_video`, `the_volume_of_the_music_goes_to_the_audio_chain_alone`, `the_volume_chosen_in_the_player_is_kept` ; `client-core/src/app/playback/sound.rs` `a_volume_changed_in_the_player_is_kept_and_left_alone` | Avec un lecteur simulé |
+| Lecteur, cas par cas : ouverture, geste, casque coupé, son coupé dans YouTube, publicité, page muette | `client-core/src/app/playback/sound.rs` `the_volume_kept_is_given_once_at_the_opening`, `a_volume_changed_in_the_player_is_kept_and_left_alone`, `a_muted_headset_mutes_the_player_and_no_choice_is_made_of_it`, `a_sound_muted_in_the_player_stays_so`, `an_advertisement_says_nothing_of_the_choice`, `a_page_that_says_nothing_changes_nothing` | Inchangés depuis la `0.14.0-beta.2` |
+| À 50 %, on comprend quelqu'un qui parle | Aucun | **À l'oreille seulement** (T247.1 à T247.3) |
+
+**F565 : journal des refus de YouTube**
+
+| Phrase | Tests | À savoir |
+| --- | --- | --- |
+| La phrase connue, en avertissement, en erreur, ou avant un arrêt pour durée ; rien d'autre du texte reçu | `music/tests/refusal_logs.rs` `a_refusal_is_written_with_its_known_words_only` ; `music/src/ytdlp/reason/tests.rs` `phrases_are_those_of_youtube`, `the_refusal_of_the_error_is_the_one_kept` | Lien, identifiant, adresse, conseil sur les cookies et texte cherché. **Renforcé par T251** pour ce dernier |
+| Une seule fois par attente ; cinq refus simultanés, une ligne | `music/tests/refusal_logs.rs` `five_refusals_at_the_same_time_write_one_line` ; `music/src/ytdlp/gate/rule.rs` `simultaneous_refusals_count_once` | |
+| Attente d'avant le démarrage annoncée comme telle, avec le temps restant ; finie, elle ne l'est pas (#29) | `music/tests/refusal_logs.rs` `a_wait_from_before_the_restart_is_said_as_such` ; `music/tests/program.rs` `a_wait_from_the_previous_start_is_said_as_such` ; `music/src/ytdlp/gate/tests.rs` `minutes_are_rounded_up` | Le second lance le vrai programme |
+| Conseil sur le réseau : pas au premier refus, mais au deuxième de suite | `music/tests/refusal_logs.rs` `the_advice_comes_with_the_second_refusal` ; `music/src/ytdlp/gate/rule.rs` `youtube_goes_on_refusing_from_the_second_refusal`, `a_wait_known_from_the_previous_start_counts` | |
+| Recherche réussie, puis refus à 29 minutes avec, à 31 sans | `music/tests/refusal_logs.rs` `the_advice_comes_when_youtube_refuses_again_soon` ; `music/src/ytdlp/gate/rule.rs` `a_refusal_soon_after_a_wait_goes_on` | |
+| La durée des attentes ne change pas | `music/src/ytdlp/gate/rule.rs` `the_waits_follow_each_other` | |
+
+Tous ces tests parlent à un faux `yt-dlp`. Aucun vrai refus n'a été vu avec ce journal (T246.1, T246.2).
+
+**F566 : guide quand YouTube refuse**
+
+Pas de test, comme prévu. Relu par T251 phrase par phrase : [MUSIC.md](../MUSIC.md#quand-youtube-refuse) contient les lignes à changer dans chaque cas, le moyen de vérifier, l'isolement réduit, le retour en arrière, l'effacement d'une attente et l'aveu qu'on ne sait pas pourquoi ce réseau aide. Les messages cités sont ceux du code. **Personne n'a suivi ce guide**, et les boutons de Portainer sont nommés sans avoir été vérifiés (T250.1 à T250.4).
+
+**F567 : lignes des files**
+
+| Phrase | Tests | À savoir |
+| --- | --- | --- |
+| Toute la largeur, bouton entier au bord droit, titre court ou le plus long permis | `client/src/views/queue/tests.rs` `the_button_is_at_the_right_edge` | Vraies lignes mises en page par gpui, à deux largeurs, avec des lettres toutes de même largeur |
+| Bouton pour qui en a le droit ; atteint avec Tab, déclenché par Entrée | `client-core/src/app/model/tests/playback/queue.rs` `the_queue_lists_what_waits_and_removes_mine` ; `client/src/views/queue/tests.rs` `the_button_takes_the_keyboard_and_the_click` | |
+| Cadre visible au clavier ; « Retirer » au survol | `client/src/views/tests/playback.rs` `the_banner_and_the_queue_are_reached_by_tab` | **Plus faible** : le cadre est lu dans le code, pas dessiné. Le texte au survol n'a pas de test (T248.1) |
+| Pas de pictogramme devant les titres | `client/src/views/tests/playback.rs` `the_titles_of_a_queue_have_no_pictogram` | Lit le code |
+| Le titre trop long défile sous la souris, jamais sans elle | `client-core/src/app/title_scroll.rs` `it_waits_slides_stops_and_starts_again`, `nothing_slides_without_the_pointer`, `a_title_that_fits_stays_still` ; `client/src/views/queue/tests.rs` `a_long_title_slides_under_the_pointer`, `nothing_is_drawn_again_when_nothing_slides`, `a_title_stops_when_the_pointer_leaves_the_window` | |
+| Rien ne défile pendant qu'on glisse une ligne | `client-core/src/app/title_scroll.rs` `nothing_slides_during_a_drag` ; `client/src/views/queue/tests.rs` `nothing_slides_while_a_row_is_dragged` | |
+| Moins d'animations : pas de défilement, une bulle ; aucune autre ligne n'en a | `client-core/src/app/title_scroll.rs` `fewer_animations_stop_it_at_once` ; `client/src/views/queue/tests.rs` `fewer_animations_stop_the_title`, `only_a_cut_title_that_cannot_slide_has_a_tooltip` ; `client-core/src/app/model/tests/playback/queue_orders.rs` `the_queue_says_which_animations_the_system_asks_for` | |
+| Titre en arabe | `client/src/views/widgets/sliding_line.rs` `the_start_of_a_title_is_where_it_is_read_from` | Le côté de départ seulement ; l'aspect reste à voir (T248.2) |
+
+### Ce qui ne devait pas changer
+
+Ces tests existaient dans la `0.14.0-beta.2`, sauf mention contraire, et passent encore.
+
+| Exigence | Tests | Touché depuis |
+| --- | --- | --- |
+| F564 attente de 10 puis 30 minutes | `music/tests/refusal.rs` `nothing_is_asked_during_the_wait`, `what_waits_for_a_place_does_not_leave_after_a_refusal`, `five_refusals_at_the_same_time_are_one`, `one_request_goes_first_after_the_wait`, `a_restart_does_not_end_the_wait`, `a_download_in_progress_goes_on` ; `music/src/ytdlp/gate/rule.rs` `the_waits_follow_each_other` ; `server/src/playback/channels/tests/chain.rs` `refusals_lose_no_piece` | La règle porte en plus la phrase et le conseil ; les durées sont les mêmes |
+| F527 le bot et sa carte | `client-core/src/app/model/tests/playback/card.rs` `everyone_reads_the_card_and_who_controls_acts`, `the_card_says_what_the_music_does`, `the_card_says_what_holds_the_music_back` ; `client-core/src/app/model/tests/playback/card_place.rs` `it_opens_near_the_click_and_closes`, `while_watching_it_opens_beside_the_player` ; `client/src/views/tests/playback.rs` `the_card_of_the_music_draws_what_it_is_given` | Le nom du réglage du volume |
+| F562 boutons et ordre des files | `server/src/playback/channels/tests/order.rs` `an_admin_changes_the_order`, `a_member_does_not_change_the_order`, `a_move_that_makes_no_sense_changes_nothing` ; `client-core/src/app/model/tests/playback/queue_orders.rs` `the_buttons_depend_on_the_role`, `a_row_goes_from_one_end_to_the_other_in_one_gesture`, `the_queue_changes_during_the_gesture` ; `client/src/views/queue/tests.rs` `nothing_slides_while_a_row_is_dragged` | Le dessin des lignes ; le dernier test, nouveau, dépose une ligne sur une autre |
+| **F531** rien vers YouTube sans accord | `client-core/src/app/model/tests/playback/opening.rs` `nothing_is_opened_without_the_agreement`, `no_window_goes_round_the_agreement`, `the_agreement_taken_back_closes_the_player` ; `client-core/src/app/model/tests/playback/watch.rs` `the_first_watch_says_what_youtube_learns`, `every_way_out_of_the_agreement_loads_nothing` ; `client/src/views/tests/outbound.rs` `no_image_comes_from_an_address` | L'adresse de la page de confidentialité, renommée |
+| **F533** jamais de lecture cachée | `client-core/src/app/video_plan/player.rs` `the_player_never_plays_unseen`, `it_plays_only_with_everything_right`, `apart_only_its_own_window_counts` ; `client-core/src/app/model/tests/playback/visibility.rs` `each_overlay_that_reaches_the_player_hides_it` ; `client-core/tests/f533_overlays.rs` `all_that_opens_over_a_page_is_known_to_the_rule`, `a_tooltip_is_only_text` | Une bulle de plus déclarée, celle d'un titre coupé ; ce n'est que du texte |
+| **F548** la voix n'y perd rien | `client-cli/tests/loadtest.rs` `the_music_takes_nothing_from_the_voice` ; `client-core/src/audio/worker/tests/music.rs` `the_music_changes_nothing_to_the_voices` | Le niveau attendu de la musique dans le second. La mesure de 10 minutes n'a pas été refaite |
+| Pastille du Dock et de la barre des tâches | `client-core/src/desktop/badge.rs` `the_badge_counts_then_dots_then_hides` ; `client-core/src/app/desktop/tests.rs` `the_badge_comes_from_the_unreads` ; `client-core/src/app/model/tests/direct/counts.rs` `the_app_badge_counts_an_unread_direct_message` ; `client-core/src/app/runtime/tests/desktop_icon.rs` `the_badge_and_the_menu_follow_the_engine` ; `platform/src/tray/badge.rs` `the_badge_writes_its_label`, `every_label_character_has_a_glyph` | Son dessin a changé de fichier. La pose sur le vrai Dock et la vraie barre des tâches n'a pas de test |
+
+### Choix de la 0.14.0-beta.3 à valider
+
+X146 à X163, les plus visibles d'abord. X154 est déjà tranché. Détail dans [decisions.md](decisions.md#v114--choix-pris-en-préparant-la-0140-beta3-à-valider-par-bastien).
+
+**À regarder en premier**
+
+- **X146** : Les quatre cercles : grand disque vert (je parle), anneau vert fin (je ne parle pas), anneau orange épais (micro coupé), petit disque rouge (son coupé).
+- **X147** : Sous macOS, hors vocal, le logo prend la couleur de la barre des menus. Son point n'est plus corail.
+- **X162** : Sous Windows, fenêtre cachée près de l'horloge, plus rien de permanent ne signale les non-lus.
+- **X150** : Tout le monde repart à 50 % : l'ancien réglage ne veut plus dire la même chose.
+- **X154** : Tranché le 29/12/2026 : le 5 % d'avant est le maximum. Monter le curseur peut couvrir les voix, c'est le choix de chacun.
+
+**Files**
+
+- **X152** : L'icône pour retirer est une croix. La corbeille reste pour supprimer un message.
+- **X151** : Le pictogramme part aussi devant la vidéo en cours, en haut de sa file. La carte du bot garde son disque.
+- **X153** : Le titre attend 1 seconde, défile à 40 points par seconde, s'arrête 1,5 seconde à la fin, puis recommence.
+- **X155** : Une ligne n'a de bulle que si son titre est coupé et que le système demande moins d'animations.
+- **X159** : Le titre de la vidéo en cours garde sa bulle et ne défile pas.
+- **X160** : Le titre défile aussi quand la souris est sur la croix ou le numéro. Un titre arabe part de la droite.
+- **X161** : La bulle d'une ligne ne donne que le titre, sans « · Musique ».
+
+**Journal du programme de musique**
+
+- **X148** : « Le refus continue » vaut aussi quand YouTube a répondu entre-temps, si le nouveau refus arrive moins de 30 minutes après l'attente.
+- **X149** : Le journal donne la phrase connue, pas le texte exact reçu.
+- **X156** : Plusieurs phrases de refus à la fois : celle de la dernière erreur, sinon celle du dernier avertissement.
+- **X157** : Attente finie avant un redémarrage, puis refus sans réponse entre-temps : le conseil est donné. À 30 minutes pile, il ne l'est pas.
+
+**Client, peu visible**
+
+- **X163** : Sous Windows, si l'icône de l'exe manque, le logo dessiné est gris.
+- **X158** : La fréquence de la sortie est écrite dans le journal du client à chaque ouverture du haut-parleur, même pour un son d'interface hors vocal.
+
+### Limites connues de la 0.14.0-beta.3
+
+**Pas encore vu ni entendu**
+
+- Le niveau de la musique n'a pas été écouté. Rien ne garantit qu'elle ne couvre personne : Disvoice ne met aucune voix à niveau.
+- Le grésillement à 100 % a une cause plausible, le limiteur, désormais écartée. Elle n'a jamais été prouvée. Une sortie qui n'est pas à 48 kHz abîme toujours un peu les aigus (T247.3).
+- L'icône et les lignes des files n'ont pas été regardées. À 125 % sous Windows, l'icône de Disvoice peut être floue.
+- Le coût d'un titre qui défile n'est pas mesuré : chaque pas redessine la fenêtre, 30 fois par seconde au plus (T248.4).
+
+**Musique**
+
+- Le réseau de la machine aide sans empêcher tout refus : YouTube a refusé une fois avec lui, après environ deux heures. On ne sait pas pourquoi il aide.
+- Après une réponse de YouTube puis un redémarrage, le programme oublie la fin de la dernière attente. Le conseil peut alors venir un refus plus tard.
+- Une vidéo qui n'a son son qu'en AAC ne se joue pas en musique.
+- Le premier son et la recherche dépassent leur cible sur le NAS. La charge n'y est pas mesurée.
+
+**Interface**
+
+- Sous macOS, un titre ne défile pas si la fenêtre de Disvoice n'est pas active.
+- Si l'Explorateur de Windows refuse une mise à jour de l'icône, l'image reste fausse jusqu'au changement suivant. Déjà le cas avant.
+- L'ordre d'une file ne se change pas au clavier.
+
+**Plus anciennes, toujours là**
+
+- **Après environ 90 arrivées dans un même canal, ceux qui y sont restés n'entendent plus les nouveaux venus.**
+- Le partage sous Windows 10 (#18) et l'arrêt d'« Avancée » (#19) attendent le testeur.
+- Les autres limites de la [`0.14.0-beta.2`](#limites-connues-de-la-0140-beta2) sur la vidéo, la voix sur haut-parleurs et la sélection du texte ne changent pas.
+- Un client `0.14.0-beta.2` ouvre une page de confidentialité qui n'existe plus : elle a changé de nom. La `0.14.0-beta.3` ouvre la bonne.
+
+### Essais de la 0.14.0-beta.3
+
+Aucun n'est fait. Les 18 essais T246.1 à T250.4 sont dans [manual-tests.md](manual-tests.md#nouveautés-de-la-0140-beta3), avec ceux qui restent de la `0.14.0-beta.2`. T251 n'en ajoute pas.
+
+### Vérifié par la CI seulement, 0.14.0-beta.3
+
+- L'icône sous Windows : pose, changement d'échelle, libération. CI verte sur la [PR 32](https://github.com/smbpunt/disvoice/pull/32) de T249, Windows, Linux et macOS.
+- Le programme de musique sous Linux et les images Docker.
+
+T251 n'a pas de CI à elle : la sienne est à lire après la fusion.
+
+### Test renforcé par T251
+
+`music/tests/refusal_logs.rs`, `a_refusal_is_written_with_its_known_words_only` : le faux `yt-dlp` ne répétait jamais le texte cherché, comme le vrai peut le faire. Le test ne voyait donc que le texte écrit par le programme lui-même. Le faux le répète maintenant, dans l'avertissement et dans l'erreur. Mutation : le journal écrit aussi les mots simples de l'erreur reçue. Le test tombe, le fichier a été remis. L'ancien serait tombé aussi, sur le mot « cookies ».
+
+### Résultats de T251
+
+| Commande | Résultat |
+| --- | --- |
+| `cargo fmt --all --check` | aucune différence |
+| Les trois `cargo clippy` de [WORKFLOW.md](../WORKFLOW.md#à-savoir), workspace compris | aucun avertissement sur notre code |
+| `cargo-nextest` sur `disvoice-music`, `-client-core`, `-client`, `-platform`, `-server` et `-client-cli` | 6 019 réussis, 0 échec, 4 ignorés |
+| `cargo test -p disvoice-client-core --test f156_style --test f187_texts` | 22 réussis, 0 échec |
+| `cargo check --workspace`, puis lecture de `Cargo.lock` | seules les 11 versions du projet ont changé |
+| Script de vérification des tests cités (plus haut), qui reconnaît maintenant `#[gpui::test]` | 804 citations, 682 couples fichier et test distincts, tous trouvés |
+| Liens et ancres de toute la documentation | tous bons, hors deux exemples de syntaxe dans les pages V1.5 |
+
+Le passage complet du workspace n'a pas été fait par T251 : c'est l'orchestrateur qui le lance.

@@ -61,7 +61,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.14.0-beta.2
+    image: smbpunt/disvoice-server:0.14.0-beta.3
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -82,7 +82,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.14.0-beta.2. Cette version change le protocole (version 15) : un client 0.14.0-beta.2 ne se connecte pas à un serveur 0.14.0-beta.1 ou plus ancien, et l'inverse non plus ; mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.14.0-beta.3. Le protocole est le même que dans la 0.14.0-beta.2 (version 15). Un client 0.14.0-beta.1 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -340,8 +340,8 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
 - **Après environ 90 arrivées dans un même canal vocal, ceux qui y sont restés n'entendent plus les nouveaux venus.** Défaut ancien, pas encore corrigé.
-- Version 0.14.0-beta.2 : rien de ce qu'elle ajoute n'a encore été écouté, vu à l'écran ni essayé sous Windows. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
-- Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30.
+- Version 0.14.0-beta.3 : rien de ce qu'elle change (niveau de la musique, lignes des files, icône près de l'horloge, guide quand YouTube refuse) n'a encore été écouté, vu à l'écran ni essayé sur un NAS. La 0.14.0-beta.2 n'a eu qu'une première séance d'essais, surtout sous Windows 11. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
+- Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30. Si presque tout est refusé, le guide dit [quoi changer](docs/MUSIC.md#quand-youtube-refuse), sans garantie.
 - Avec l'annulation d'écho et de la musique sur haut-parleurs, votre voix peut partir un peu plus tard au début d'une phrase.
 - Vidéos YouTube : aucune publicité n'est encore passée dans les essais. Un direct ou une vidéo réservée aux adultes n'est reconnu qu'à l'ouverture du lecteur. Sans casque, votre micro peut renvoyer le son de la vidéo aux autres ; ce son sort par la sortie audio du système, pas par celle choisie dans Disvoice. Pendant que vous regardez, le partage d'un écran part sans son. Dans la plus petite fenêtre, le lecteur tient tout juste : un bandeau de reconnexion peut l'arrêter.
 - Hors périmètre : client web, client Linux, flou ou image de fond pour la webcam, webcam en message privé, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.

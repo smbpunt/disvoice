@@ -394,6 +394,15 @@ Partie V1.14 de [HISTORY.md](../HISTORY.md).
   - **Revue** : `code-review medium` par un agent Opus, cinq remarques corrigées.
   - **Limites** : aucun conteneur démarré ; les libellés de Portainer ne sont pas vérifiés.
 
+### Étape 143
+
+- [x] **T251** — Recette et version `0.14.0-beta.3` (normale).
+  - **Fait le 29/12/2026** : F351, F354, F526 et F565 à F567 sont reliées à leur test ou à leur essai dans [acceptance.md](acceptance.md#recette-des-retours-dessais-0140-beta3). F564, F527, F562, F531, F533, F548 et la pastille n'ont pas changé. Version, README, feuille de route et essais à jour. Aucun défaut du produit trouvé.
+  - **Test renforcé** : `a_refusal_is_written_with_its_known_words_only` (F565), où le faux `yt-dlp` répète aussi le texte cherché.
+  - **Dernier passage complet** : 6 627 tests réussis, 0 échec, 5 ignorés. Délai de la voix joué seul : 66,7 ms en médiane.
+  - **Sans preuve automatique**, sans test exigé : F566 (guide), F351 (moins d'une seconde, icône de l'exe sous Windows), F526 (écoute), F567 (cadre au clavier, texte au survol), F565 (vrai refus). Essais T246.1 à T250.4.
+  - **Limite relevée** : le client `0.14.0-beta.2` ouvre une page de confidentialité renommée depuis ; ce lien y est mort, il est bon dans la `0.14.0-beta.3`.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

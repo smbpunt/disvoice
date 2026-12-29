@@ -2,26 +2,16 @@
 
 Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées).
 
-## Prochaine étape — Essayer la `0.14.0-beta.2`
+## Prochaine étape — Publier la `0.14.0-beta.3`
 
-Musique YouTube, corrections et interface : tout est publié depuis le 29/12/2026, et rangé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
+Refus de YouTube et retours d'essais : tout est codé depuis le 29/12/2026, et rangé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
 
-- la suite des essais à la main, commencés le 29/12/2026 ([essais](v1.14/manual-tests.md)) ;
+- la publication, qui attend l'accord de Bastien ; elle ferme [#29](https://github.com/smbpunt/disvoice/issues/29) ;
+- les essais à la main de cette version, puis la suite de ceux de la `0.14.0-beta.2` ([essais](v1.14/manual-tests.md)) ;
 - le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
-- la charge à mesurer sur le NAS (T222.2) ;
-- la musique à installer en suivant [la page](MUSIC.md).
+- la charge à mesurer sur le NAS (T222.2).
 
-Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/acceptance.md#limites-connues-de-la-0140-beta2)).
-
-## `0.14.0-beta.3` — Refus de YouTube et retours d'essais
-
-Cadrée le 29/12/2026 ([spec, § 11](v1.14/spec.md)), partie technique préparée ([plan](PLAN.md), T246 à T251) :
-
-- la phrase de YouTube dans le journal du programme de musique, et une attente annoncée clairement au démarrage ([#29](https://github.com/smbpunt/disvoice/issues/29)) ;
-- le guide d'installation : passer au réseau de la machine quand YouTube refuse presque tout ;
-- la musique en fond : le 5 % d'aujourd'hui devient le 100 % ;
-- les lignes des files : bouton pour retirer toujours visible, en icône, sans note de musique, titre long qui défile au survol ;
-- l'icône près de l'horloge : celle de Disvoice hors vocal, un cercle à quatre états en vocal, sans notification.
+Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/acceptance.md#limites-connues-de-la-0140-beta3)).
 
 ## 1.15 — Rôles et salons
 

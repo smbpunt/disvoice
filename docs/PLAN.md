@@ -13,8 +13,8 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 29/12/2026
 
 - **Publiée** : `0.14.0-beta.2`, tag sur `16d861f8`. Dernier passage complet sur `415a609e` : 6 584 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan et état de la version](v1.14/plan.md).
-- **En cours** : `0.14.0-beta.3`, étapes 140 à 142 faites (T246 à T250).
-- **Prochaine étape** : 143.
+- **En cours** : `0.14.0-beta.3`, codée et recettée (T246 à T251). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés. [Recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3).
+- **Prochaine étape** : CI verte sur le commit de T251, accord de Bastien, tag `v0.14.0-beta.3`, puis fermer l'issue #29 et sortir la livraison du plan.
 
 ## `0.14.0-beta.3` — refus de YouTube et retours d'essais
 
@@ -46,7 +46,7 @@ Causes, choix et valeurs : [decisions.md](v1.14/decisions.md#v114--choix-techniq
 - [x] **T246**, **T247** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-140)).
 - [x] **T248**, **T249** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-141)).
 - [x] **T250** — Faite le 29/12/2026 ([historique](v1.14/history.md#étape-142)).
-- [ ] **T251** — Recette et version `0.14.0-beta.3`. Normale. Traçabilité de F351, F354, F526 et F565 à F567 ; F564, F527, F562 et la pastille inchangées ; essais T246 à T250 rangés ; versions dans `Cargo.toml` et MUSIC.md. Issue #29 à fermer après la publication. Le tag attend l'accord de Bastien.
+- [x] **T251** — Faite le 29/12/2026 ([historique](v1.14/history.md#étape-143)).
 
 ## En attente
 

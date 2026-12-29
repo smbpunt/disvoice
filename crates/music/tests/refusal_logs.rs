@@ -73,7 +73,8 @@ fn assert_times(logs: &str, expected: &str, times: usize) {
 async fn a_refusal_is_written_with_its_known_words_only() {
     let logs = Logs::start();
     let warning = format!(
-        "echo 'WARNING: [youtube] {VIDEO}: {SAID} 192.0.2.7 https://x/?sig=secretlink' >&2\n"
+        "echo 'WARNING: [youtube] {VIDEO}: {SAID} 192.0.2.7 https://x/?sig=secretlink \
+         {SEARCH}' >&2\n"
     );
     let limits = RunLimits {
         duration: Duration::from_secs(4),
@@ -81,7 +82,10 @@ async fn a_refusal_is_written_with_its_known_words_only() {
     };
     for behaviour in [
         format!("{warning}{}", refused()),
-        format!("{warning}{}", fails("[youtube] a: Something new")),
+        format!(
+            "{warning}{}",
+            fails(&format!("[youtube] a: Something new, {SEARCH}"))
+        ),
         format!("{warning}/bin/sleep 1000\n"),
     ] {
         let fake = FakeYtDlp::new(&behaviour);

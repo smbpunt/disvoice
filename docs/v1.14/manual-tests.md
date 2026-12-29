@@ -1,14 +1,14 @@
 # Disvoice V1.14 — Essais à la main
 
-Partie V1.14 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord. 166 lignes d'essais : 10 faites et 30 en partie le 29/12/2026, 156 encore ouvertes. Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
+Partie V1.14 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord ; complétée le même jour par T251 pour la `0.14.0-beta.3`. 184 lignes d'essais : 10 faites et 30 en partie le 29/12/2026, 174 encore ouvertes. Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
 
-**Première séance dans le vrai client** le 29/12/2026, par Bastien, sous Windows 11 surtout. Ses remarques sont dans [Retours à corriger dans la `0.14.0-beta.3`](#retours-à-corriger-dans-la-0140-beta3).
+**Première séance dans le vrai client** le 29/12/2026, par Bastien, avec la `0.14.0-beta.2`, sous Windows 11 surtout. Rien de la `0.14.0-beta.3` n'a encore été essayé. Ses remarques sont dans [Retours à corriger dans la `0.14.0-beta.3`](#retours-à-corriger-dans-la-0140-beta3).
 
 Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md).
 
 ## Préparation
 
-- Client, serveur et programme de musique en `0.14.0-beta.2`. Protocole 15 : une version plus ancienne est refusée.
+- Client, serveur et programme de musique en `0.14.0-beta.3`. Protocole 15, comme la `0.14.0-beta.2` : une version plus ancienne est refusée.
 - Le programme de musique s'installe avec [MUSIC.md](../MUSIC.md). T217.1 se fait avant. Tant que l'image n'est pas publiée, le dépôt la construit : `docker compose --profile music up -d --build`.
 - Une vidéo publique de plusieurs minutes, une privée, une interdite hors de YouTube, et si possible une bloquée dans un seul pays. Une playlist de plus de 200 titres, et une qui contient des vidéos privées.
 - Un casque, puis des haut-parleurs. Sans casque, le micro peut renvoyer le son de la vidéo.
@@ -18,7 +18,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 Dans cet ordre. S'il faut choisir, s'arrêter là.
 
 - **T213.1, T216.1** — Premier « Regarder » : la fenêtre d'accord et ses trois liens. « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo. Comparer à [PRIVACY.md](../PRIVACY.md) : chaque phrase est vraie. *(en partie le 29/12, Windows : accord et lecture bons ; restent les trois liens, « Annuler » et la page de confidentialité)*
-- **T226.1** — Une fois la `0.14.0-beta.2` publiée, suivre [MUSIC.md](../MUSIC.md) à la lettre à côté d'un serveur : « Connecté » et la version de `yt-dlp` dans Administration › Serveur.
+- **T226.1** — Une fois la `0.14.0-beta.3` publiée, suivre [MUSIC.md](../MUSIC.md) à la lettre à côté d'un serveur : « Connecté » et la version de `yt-dlp` dans Administration › Serveur.
 - **T224.1** — Un vrai morceau stéréo, au casque : gauche et droite justes, aucun craquement. *(en partie le 29/12, Windows : son propre, sans craquement ; grésille presque au volume maximal (voir les retours) ; reste gauche et droite)*
 - **T224.3** — Parler pendant la musique, au casque puis sur haut-parleurs avec l'annulation d'écho : la voix n'est pas coupée au début, et les autres n'entendent pas la musique revenir par le micro.
 - **T222.1** — Avec le vrai programme : lancer une musique à deux dans un canal, parler dessus, mettre en pause, avancer, passer. Même effet chez les deux, voix intacte. *(en partie le 29/12, Windows : lancer, pause, avancer, passer : bon ; reste la voix par-dessus)*
@@ -277,7 +277,7 @@ T215.1 se refait à deux : ouvrir à part et ramener ne met pas l'autre en pause
 
 ## Retours à corriger dans la `0.14.0-beta.3`
 
-Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deux admins et un membre. Ce qui marche est noté sur chaque essai. Retenus par Bastien pour la `0.14.0-beta.3` : [spec, § 11](spec.md), D39 à D45 de [decisions.md](decisions.md). Causes contrôlées le 29/12/2026 ([analyse](decisions.md#v114--ce-que-lanalyse-de-la-0140-beta3-a-trouvé-29122026)), rien de corrigé ; tâches T246 à T251 du [plan](../PLAN.md).
+Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deux admins et un membre. Ce qui marche est noté sur chaque essai. Retenus par Bastien pour la `0.14.0-beta.3` : [spec, § 11](spec.md), D39 à D45 de [decisions.md](decisions.md). Causes contrôlées le 29/12/2026 ([analyse](decisions.md#v114--ce-que-lanalyse-de-la-0140-beta3-a-trouvé-29122026)), tous corrigés le même jour par T247 ([étape 140](history.md#étape-140)), T248 et T249 ([étape 141](history.md#étape-141)), essais à faire [plus haut](#nouveautés-de-la-0140-beta3). Ce qui suit décrit l'état d'avant la correction.
 
 ### Musique trop forte
 
@@ -285,24 +285,27 @@ Séance de Bastien du 29/12/2026, trois clients : deux Windows 11 et un Mac, deu
 - **Lu dans le code** : le pourcentage multiplie directement le signal (`heard_level`, `client-core/src/audio/music/volume.rs`) : 5 % ne font que -26 dB. Au-dessus de 80 % du niveau maximal, le limiteur commun déforme le son (`limit`, `mixer.rs`). Calculé sur un son pur : environ 2 % de déformation au niveau maximal, plus de 4 % s'il est dépassé de 10 %.
 - **Supposé** : le limiteur cause le grésillement (plausible par le calcul, pas prouvé ; une sortie qui n'est pas à 48 kHz abîme aussi les aigus) ; YouTube baisse les morceaux trop forts dans son lecteur, pas nous.
 - **Demandé** : le 5 % d'aujourd'hui devient le 100 %, avec 50 % par défaut. Le bot reste en fond.
-- **À vérifier** : un morceau enregistré doucement, le Mac, un autre casque.
+- **Corrigé** par T247 (F526). À écouter : T247.1 à T247.3.
 
 ### File : bouton « Retirer » caché
 
 - **Vu** : le bouton sort souvent du panneau de droite.
 - **Lu dans le code** : la ligne (`row`, `client/src/views/queue.rs`) n'a pas de largeur imposée, et GPUI ne lui donne pas celle de la liste.
-- **Confirmé par le calcul** : un titre long élargit la ligne et pousse le bouton dehors. Refait hors du client avec le même moteur de mise en page. Un titre court laisse aussi le bouton au milieu de la ligne. T248.
+- **Confirmé par le calcul** : un titre long élargit la ligne et pousse le bouton dehors. Refait hors du client avec le même moteur de mise en page. Un titre court laisse aussi le bouton au milieu de la ligne.
+- **Corrigé** par T248 (F567). À regarder : T248.1.
 
 ### File : lignes à alléger
 
 - Plus de note de musique devant les titres.
 - « Retirer » en icône, toujours visible.
 - Un titre long défile quand la souris est dessus.
+- **Corrigé** par T248 (F567). À regarder : T248.1 à T248.4.
 
 ### Icône près de l'horloge
 
 - **Demandé** : un simple cercle, à quatre états : je parle, je ne parle pas, micro coupé, son coupé (donc micro aussi). Hors vocal, l'icône de Disvoice. Pas de point de notification.
-- **Aujourd'hui** : cinq états (hors vocal et en vocal sont distincts), une onde ou une barre dessinée dessus, et un point rouge pour les non-lus (F351, F354 ; `platform/src/tray/picture.rs`). Conforme à la V1.8 : choix à revoir, pas un bug.
+- **Avant** : cinq états (hors vocal et en vocal sont distincts), une onde ou une barre dessinée dessus, et un point rouge pour les non-lus (F351, F354 ; `platform/src/tray/picture.rs`). Conforme à la V1.8 : choix revu, pas un bug.
+- **Refait** par T249 (F351, F354). À regarder : T249.1 à T249.5.
 
 ## Retours à corriger dans la `0.14.0-beta.2`
 
