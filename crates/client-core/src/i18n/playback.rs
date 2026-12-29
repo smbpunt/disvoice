@@ -13,6 +13,8 @@ pub enum PlaybackLabel {
     Music,
     /// What plays is a video (F527).
     Video,
+    /// Tag of the music among the participants: not a person (F527).
+    Bot,
     /// Nobody watches yet.
     Waiting,
     /// The item is being prepared, or the queue is awaited.
@@ -23,17 +25,23 @@ pub enum PlaybackLabel {
     Pause,
     /// Button: play again.
     Resume,
+    /// The same two on the card of the music, short (F527).
+    PauseShort,
+    /// Greyed as long as the music cannot be played again (F549, F564).
+    ResumeShort,
     /// Button: next item.
     Next,
     /// Speed of a video.
     Speed,
     /// Progress bar.
     Progress,
-    /// My own volume of the playbacks (F526).
+    /// My own volume of the music, on its card (F526).
     MyVolume,
     /// Title of the queue of the music or of the videos, and the button that
     /// opens it (F528).
     Queue(PlaybackMedia),
+    /// The button that opens it on the card of the music, short.
+    QueueShort,
     /// Nothing waits.
     QueueEmpty,
     /// Button of an item that waits.
@@ -42,8 +50,12 @@ pub enum PlaybackLabel {
     WatchTogether,
     /// A launch is on its way, until the server answers.
     Launching,
-    /// The music was cut and will go on where it was (F549).
-    Resuming,
+    /// The music is held back: YouTube refuses the requests (F564).
+    HeldRefused,
+    /// The music is held back: its program is away (F549).
+    HeldLost,
+    /// Held back until someone plays it again (F549, F564).
+    HeldReady,
 }
 
 impl PlaybackLabel {
@@ -136,6 +148,10 @@ pub enum PlaybackText {
     Results(String),
     /// No result for this title.
     NothingFound(String),
+    /// "Resume", greyed for this long, as `9:32` (F564).
+    ResumeIn(String),
+    /// The same wait, for whoever has no such button.
+    HeldRefusedFor(String),
     /// The music is lost, and this many items with it (F549).
     MusicLost(u64),
     /// The server refused a launch, for this reason.

@@ -5,6 +5,8 @@ mod answers;
 mod banner;
 mod bar;
 mod both;
+mod card;
+mod card_place;
 mod commands;
 mod launched;
 mod leaving;

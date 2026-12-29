@@ -9,10 +9,11 @@ use disvoice_protocol::{
 };
 
 use super::super::{DISCUSSION, slide};
+use super::card::{card, open};
 use super::commands::queued;
 use super::windows::{apart, go, page, place};
 use super::*;
-use crate::app::intent::{PlaybackOrder, SharedSlider, Slider, Step};
+use crate::app::intent::{MusicCardIntent, PlaybackOrder, SharedSlider, Slider, Step};
 use crate::app::model::share_viewer::ViewerMove;
 use crate::app::view::{CallView, CenterView, PlaybackBannerView, PlayingKind, SideView};
 
@@ -26,12 +27,21 @@ fn call(rig: &Rig) -> CallView {
     }
 }
 
-/// The banners of the music and of the video.
-fn banners(rig: &Rig) -> [PlaybackBannerView; 2] {
-    let banners: [_; 2] = call(rig).banners.try_into().expect("two banners");
-    let kinds = banners.each_ref().map(|banner| banner.playing.kind);
-    assert_eq!(kinds, [PlayingKind::Music, PlayingKind::Video]);
-    banners
+/// The bar of the video, in the call.
+fn bar(rig: &Rig) -> PlaybackBannerView {
+    call(rig).video.expect("the bar of the video")
+}
+
+/// What "Next" sends for the music, then for the video.
+fn nexts(rig: &Rig) -> [Intent; 2] {
+    let music = card(rig).controls.expect("the music is mine").next.1;
+    [music, bar(rig).controls.expect("the video is mine").next.1]
+}
+
+/// Where the bar of each is.
+fn places(rig: &Rig) -> [u16; 2] {
+    let progress = [card(rig).progress, bar(rig).progress];
+    progress.map(|progress| progress.expect("a length").slider.permille)
 }
 
 /// Item `id` of `media`, 200 s long, at 60 s.
@@ -41,11 +51,12 @@ fn plays(rig: &mut Rig, id: u64, media: PlaybackMedia, state: PlaybackState) {
     rig.changed(Some(current(long, state, 60)));
 }
 
-/// Music 7 and video 8 play; I am an admin, in the call.
+/// Music 7, whose card is open, and video 8 play; I am an admin, in the call.
 fn both() -> Rig {
     let mut rig = Rig::new(Role::Admin);
     plays(&mut rig, 7, MUSIC, PlaybackState::Playing);
     plays(&mut rig, 8, VIDEO, PlaybackState::Playing);
+    open(&mut rig);
     rig
 }
 
@@ -104,24 +115,31 @@ fn the_end_of_the_videos_closes_the_player_during_a_music() {
     rig.told(ended(SALON, VIDEO));
     assert_eq!((rig.host.open_now(), rig.status()), (0, None));
     let shown = call(&rig);
-    assert_eq!((shown.banners.len(), shown.watch), (1, None));
+    assert!(shown.music.is_some());
+    assert_eq!((shown.video, shown.watch), (None, None));
 }
 
-/// F521: paused, passed or over, a video leaves the banner of the music as it
-/// was, and the other way round.
+/// F521: paused, passed or over, a video leaves the card of the music as it was,
+/// and the music leaves the bar of the video.
 #[test]
 fn one_changes_and_the_other_stays() {
-    for (moving, stays, at) in [(VIDEO, MUSIC, 0), (MUSIC, VIDEO, 1)] {
+    type Shown = fn(&Rig) -> String;
+    let cases: [(PlaybackMedia, PlaybackMedia, Shown); 2] = [
+        (VIDEO, MUSIC, |rig| format!("{:?}", card(rig))),
+        (MUSIC, VIDEO, |rig| format!("{:?}", bar(rig))),
+    ];
+    for (moving, stays, shown) in cases {
         let mut rig = both();
-        let before = banners(&rig)[at].clone();
+        let before = shown(&rig);
         plays(&mut rig, 20, moving, PlaybackState::Paused);
-        assert_eq!(banners(&rig)[at], before, "{moving:?} paused");
+        assert_eq!(shown(&rig), before, "{moving:?} paused");
         plays(&mut rig, 21, moving, PlaybackState::Playing);
-        assert_eq!(banners(&rig)[at], before, "{moving:?} passed");
+        assert_eq!(shown(&rig), before, "{moving:?} passed");
         rig.told(ended(SALON, moving));
-        assert_eq!(call(&rig).banners, [before], "{moving:?} over");
+        assert_eq!(shown(&rig), before, "{moving:?} over");
         let state = rig.harness.states.servers.get(&A).unwrap();
         assert!(state.playing(channel(SALON), stays).is_some());
+        assert!(state.playing(channel(SALON), moving).is_none());
     }
 }
 
@@ -130,8 +148,7 @@ fn one_changes_and_the_other_stays() {
 #[test]
 fn next_on_each_counts_twice() {
     let mut rig = both();
-    let nexts = banners(&rig).map(|banner| banner.controls.unwrap().next.1);
-    for next in nexts {
+    for next in nexts(&rig) {
         rig.intent(next);
         advance(&mut rig.harness, Duration::from_millis(50));
     }
@@ -142,7 +159,8 @@ fn next_on_each_counts_twice() {
     assert_eq!(rig.sent, skips);
     // The next video has just come under the pointer.
     plays(&mut rig, 9, VIDEO, PlaybackState::Playing);
-    rig.intent(banners(&rig)[1].controls.clone().unwrap().next.1);
+    let [_, video] = nexts(&rig);
+    rig.intent(video);
     assert_eq!(rig.sent, skips);
 }
 
@@ -160,9 +178,11 @@ fn each_banner_acts_on_its_own() {
         PlaybackState::Paused,
         90,
     )));
-    for banner in banners(&rig) {
-        rig.intent(banner.controls.unwrap().toggle.1);
-    }
+    open(&mut rig);
+    let music = card(&rig).controls.unwrap().toggle.intent;
+    rig.intent(music.expect("nothing holds it back"));
+    let video = bar(&rig).controls.unwrap().toggle.1;
+    rig.intent(video);
     let at = |seconds: u64| PlaybackPosition::new(seconds * 1000).unwrap();
     let pause = PlaybackAction::Pause {
         position_ms: at(30),
@@ -180,8 +200,7 @@ fn the_bar_held_is_that_of_one_of_them() {
     let mut rig = both();
     let bar = |media| Slider::Shared(SharedSlider::Position(A, channel(SALON), media));
     rig.intent(slide(bar(MUSIC), 500));
-    let places = banners(&rig).map(|banner| banner.progress.unwrap().slider.permille);
-    assert_eq!(places, [500, 300]);
+    assert_eq!(places(&rig), [500, 300]);
     plays(&mut rig, 9, VIDEO, PlaybackState::Playing);
     rig.intent(Intent::ReleaseSlider(bar(VIDEO)));
     assert_eq!(rig.sent, []);
@@ -207,29 +226,32 @@ fn a_place_on_its_way_does_not_forget_the_other() {
 }
 
 /// F521, F532: while I watch in the call, the music takes no room there: its
-/// banner is in its queue, and back in the call once I stop.
+/// queue has all of its card, and it is back among the avatars once I stop.
 #[test]
 fn the_music_takes_no_room_from_the_player() {
     let mut rig = Rig::watching(Role::Admin);
     rig.music(9, PlaybackState::Playing);
-    let kinds = |rig: &Rig| -> Vec<_> {
-        let banners = call(rig).banners.into_iter();
-        banners.map(|banner| banner.playing.kind).collect()
+    let beside = |rig: &Rig| {
+        let call = call(rig);
+        assert!(call.video.is_some());
+        call.row_music().is_some()
     };
-    assert_eq!(kinds(&rig), [PlayingKind::Video]);
+    assert!(!beside(&rig));
     let open = PlaybackOrder::OpenQueue(MUSIC);
     rig.intent(Intent::PlaybackOrder(A, channel(SALON), open));
     let SideView::Queue(queue) = rig.harness.server_view().side else {
         panic!("a queue expected");
     };
-    let banner = queue.banner.expect("the banner of the music");
-    assert!(banner.controls.is_some());
+    let top = queue.music.expect("the music at the top");
+    assert!(top.controls.is_some() && top.volume.is_some());
+    assert_eq!((top.queue, top.close, queue.banner), (None, None, None));
+    assert_eq!(rig.status(), Some(PlayerStatus::Playing));
     // Apart, the call has the room again.
     go(&mut rig, ViewerMove::OpenWindow);
-    assert_eq!(kinds(&rig), [PlayingKind::Music, PlayingKind::Video]);
+    assert!(beside(&rig));
     go(&mut rig, ViewerMove::BringBack);
     rig.act(PlaybackIntent::Stop);
-    assert_eq!(kinds(&rig), [PlayingKind::Music, PlayingKind::Video]);
+    assert!(beside(&rig));
 }
 
 /// F528, F535: the bar of the separate window moves, whatever the main window
@@ -247,12 +269,15 @@ fn the_bar_of_the_separate_window_moves() {
     assert_eq!(rig.sent, [acted(7, PlaybackAction::Seek { position_ms })]);
 }
 
-/// F528: what moves first is drawn first, and a still one wakes nothing.
+/// F528: what moves first is drawn first, and a still one wakes nothing; nor
+/// does the music without its card.
 #[test]
-fn both_banners_are_drawn_when_they_move() {
+fn both_are_drawn_when_they_move() {
     let mut rig = Rig::new(Role::Member);
     let due = |rig: &Rig| rig.harness.model.banner_moves_in(&rig.harness.states);
     plays(&mut rig, 7, MUSIC, PlaybackState::Playing);
+    assert_eq!(due(&rig), None);
+    open(&mut rig);
     advance(&mut rig.harness, Duration::from_millis(400));
     plays(&mut rig, 8, VIDEO, PlaybackState::Playing);
     assert_eq!(due(&rig), Some(Duration::from_millis(600)));
@@ -273,8 +298,9 @@ fn each_queue_has_its_numbers() {
         item(22, VIDEO, BOB),
     ];
     queued(&mut rig, &waiting);
-    let counts = banners(&rig).map(|banner| banner.queue.unwrap().count);
+    let counts = [card(&rig).queue, bar(&rig).queue].map(|queue| queue.unwrap().count);
     assert_eq!(counts.map(Option::unwrap), ["1", "2"]);
+    rig.intent(Intent::MusicCard(MusicCardIntent::Close));
     rig.intent(Intent::SelectChannel(channel(DISCUSSION)));
     for (media, title, kind, numbers) in [
         (MUSIC, "File de la musique", PlayingKind::Music, &[1][..]),
@@ -290,7 +316,9 @@ fn each_queue_has_its_numbers() {
         assert_eq!(shown, numbers);
         let own = |item: &crate::app::view::QueueItemView| item.playing.kind == kind;
         assert!(queue.items.iter().all(own));
-        assert_eq!(queue.banner.unwrap().playing.kind, kind);
+        let top = queue.music.map(|card| card.playing);
+        let top = top.or(queue.banner.map(|banner| banner.playing));
+        assert_eq!(top.unwrap().kind, kind);
     }
     // The music over, the queue of the videos stays open.
     rig.told(ended(SALON, MUSIC));

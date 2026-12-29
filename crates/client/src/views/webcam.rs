@@ -29,8 +29,8 @@ pub(crate) fn gallery(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let people = call.participants.iter();
     let people = people.map(|one| call::person(one, &call.webcams, ctx));
-    let playing = call.playing.iter();
-    let people = people.chain(playing.map(|playing| playing::tile(playing, true, ctx)));
+    let music = call.music.iter();
+    let people = people.chain(music.map(|music| playing::tile(music, true, ctx)));
     let people: Vec<Stateful<Div>> = people.collect();
     let noted = call.webcams.seats.iter();
     let noted = noted.map(|seat| &seat.face).any(|face| match face {

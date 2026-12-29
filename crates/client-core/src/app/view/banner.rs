@@ -1,6 +1,6 @@
-//! What a voice channel plays, on screen: the mark of the music and of the
-//! video among the participants (F527), and the banner of each (F528). Two
-//! lines and two banners, until each has its own screens.
+//! What a voice channel plays, on screen: its mark in the list of the channels
+//! (F527), and what the bar of its video says (F528). The music is on its card
+//! ([`super::music_card`]), which draws its progress like here.
 
 use std::fmt;
 use std::time::Duration;
@@ -9,13 +9,12 @@ use disvoice_protocol::{ChannelId, PlaybackEntry, PlaybackMedia, PlaybackSpeed, 
 
 use super::super::intent::{Intent, PlaybackOrder, SharedSlider, Slider};
 use super::super::model::AppModel;
-use super::super::model::playback::QueueOf;
 use super::super::playback::{ChannelFacts, drawn};
 use super::super::sliders;
 use super::super::states::ServerStates;
+use super::SliderView;
 use super::playback::clock;
 use super::queue::{self, QueueButtonView};
-use super::{SliderView, panels};
 use crate::i18n::{Lang, PlaybackLabel, PlaybackText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -41,7 +40,7 @@ impl PlayingKind {
 }
 
 /// What a voice channel plays, among its participants (F527): not a person,
-/// neither counted nor clickable.
+/// never counted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayingView {
     /// Its pictogram.
@@ -52,7 +51,7 @@ pub struct PlayingView {
     pub title: String,
 }
 
-/// Banner of the music or of the video of a voice channel (F528). It never goes over a video:
+/// Banner of the video of a voice channel (F528). It never goes over a video:
 /// whoever draws a player gives it a place of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaybackBannerView {
@@ -68,9 +67,6 @@ pub struct PlaybackBannerView {
     pub progress: Option<SharedSliderView>,
     /// Buttons of whoever controls the item (F522); absent for the others.
     pub controls: Option<PlaybackControlsView>,
-    /// My own volume of the music; absent for a channel where I am not, and for
-    /// a video, whose volume is that of the player of YouTube (F526).
-    pub my_volume: Option<SliderView>,
     /// Opens or closes its queue: how many wait, and the action. Absent at the
     /// top of the queue itself.
     pub queue: Option<QueueButtonView>,
@@ -103,7 +99,7 @@ pub struct SharedSliderView {
     pub movable: bool,
 }
 
-/// Buttons on what plays, for everyone.
+/// Buttons on the video that plays, for everyone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaybackControlsView {
     /// It is paused: the first button plays it again.
@@ -113,7 +109,7 @@ pub struct PlaybackControlsView {
     /// "Suivant".
     pub next: (String, Intent),
     /// Speeds of a video, side by side: a list that opens would pause the
-    /// player it could cover (F533). Empty for music.
+    /// player it could cover (F533).
     pub speeds: Vec<SpeedView>,
 }
 
@@ -130,12 +126,11 @@ pub struct SpeedView {
     pub intent: Intent,
 }
 
-/// What this channel plays, the music then the video, for the list of the
-/// channels and the call view.
-pub(super) fn playing(state: &ServerState, channel: ChannelId, lang: Lang) -> Vec<PlayingView> {
-    let playing = state.all_playing(channel);
-    let shown = playing.map(|playing| item((playing.media, &playing.entry), lang));
-    shown.collect()
+/// The video of this channel, for the list of the channels: watched or not, it
+/// is nowhere else among the participants (F527).
+pub(super) fn video(state: &ServerState, channel: ChannelId, lang: Lang) -> Option<PlayingView> {
+    let playing = state.playing(channel, PlaybackMedia::Video)?;
+    Some(item((playing.media, &playing.entry), lang))
 }
 
 pub(super) fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) -> PlayingView {
@@ -150,58 +145,57 @@ pub(super) fn item((media, entry): (PlaybackMedia, &PlaybackEntry), lang: Lang) 
     }
 }
 
-/// The banners of the call view: that of its music, then that of its video.
-pub(super) fn banners(model: &AppModel, states: &dyn ServerStates) -> Vec<PlaybackBannerView> {
-    let shown = model.banners_in_call(states).into_iter();
-    shown.filter_map(|of| banner(model, states, of)).collect()
+/// What the bar of the call view says of its video.
+pub(super) fn in_call(model: &AppModel, states: &dyn ServerStates) -> Option<PlaybackBannerView> {
+    banner(model, states, model.video_in_call(states)?)
 }
 
-/// Banner of the music, or of the video, of a channel; `None` when it plays
-/// none.
+/// Banner of the video of a channel; `None` when it plays none.
 pub(super) fn banner(
     model: &AppModel,
     states: &dyn ServerStates,
-    (place, media): QueueOf,
+    place: (ServerId, ChannelId),
 ) -> Option<PlaybackBannerView> {
     let (server, channel) = place;
     let state = states.state(server)?;
+    let media = PlaybackMedia::Video;
     let playing = state.playing(channel, media)?;
     let lang = model.lang();
     let entry = &playing.entry;
     let mine = ChannelFacts::of(state, channel).controls(entry);
-    let requester = PlaybackText::RequestedBy(entry.requester.nickname.to_string());
-    let progress = shared(
-        model,
-        states,
-        SharedSlider::Position(server, channel, media),
-    );
-    let time = time(model, playing, progress.as_ref());
+    let (time, progress) = progress(model, states, (place, playing), mine);
     Some(PlaybackBannerView {
         playing: item((media, entry), lang),
-        requester: requester.text(lang),
-        state: state_label(
-            playing.clock.clock.state,
-            media,
-            state.voice_participants(channel).is_empty(),
-        )
-        .map(|label| label.text(lang).to_owned()),
-        progress: progress.map(|slider| SharedSliderView {
-            slider: SliderView {
-                value: time.to_string(),
-                ..slider
-            },
-            movable: mine,
-        }),
+        requester: requester(entry, lang),
+        state: state_label(playing.clock.clock.state).map(|label| label.text(lang).to_owned()),
+        progress,
         time,
         controls: mine.then(|| controls(model, playing, place)),
-        my_volume: (media == PlaybackMedia::Music && states.active_voice() == Some(place)).then(
-            || {
-                let label = PlaybackLabel::MyVolume.text(lang);
-                panels::slider(model, Slider::PlaybackVolume, label)
-            },
-        ),
         queue: queue::button(model, state, (place, media)),
     })
+}
+
+/// "Demandé par …".
+pub(super) fn requester(entry: &PlaybackEntry, lang: Lang) -> String {
+    PlaybackText::RequestedBy(entry.requester.nickname.to_string()).text(lang)
+}
+
+/// The time of this item, and its bar once its length is known.
+pub(super) fn progress(
+    model: &AppModel,
+    states: &dyn ServerStates,
+    ((server, channel), playing): ((ServerId, ChannelId), &PlayingNow),
+    movable: bool,
+) -> (TimeView, Option<SharedSliderView>) {
+    let position = SharedSlider::Position(server, channel, playing.media);
+    let bar = shared(model, states, position);
+    let time = time(model, playing, bar.as_ref());
+    let value = time.to_string();
+    let progress = bar.map(|slider| SharedSliderView {
+        slider: SliderView { value, ..slider },
+        movable,
+    });
+    (time, progress)
 }
 
 /// A slider that holds for everyone, where it is held or where the server
@@ -240,14 +234,10 @@ fn time(model: &AppModel, playing: &PlayingNow, progress: Option<&SliderView>) -
     }
 }
 
-/// Music that waits lost its program (F549), unless nobody is left to hear it
-/// (F525).
-fn state_label(state: PlaybackState, media: PlaybackMedia, empty: bool) -> Option<PlaybackLabel> {
+/// Nothing while it plays.
+pub(super) fn state_label(state: PlaybackState) -> Option<PlaybackLabel> {
     match state {
-        PlaybackState::Waiting => Some(match media {
-            PlaybackMedia::Music if !empty => PlaybackLabel::Resuming,
-            PlaybackMedia::Music | PlaybackMedia::Video => PlaybackLabel::Waiting,
-        }),
+        PlaybackState::Waiting => Some(PlaybackLabel::Waiting),
         PlaybackState::Loading => Some(PlaybackLabel::Loading),
         PlaybackState::Paused => Some(PlaybackLabel::Paused),
         PlaybackState::Playing => None,
@@ -275,18 +265,15 @@ fn controls(
             PlaybackLabel::Next.text(lang).to_owned(),
             order(PlaybackOrder::Skip(playing.media, entry)),
         ),
-        speeds: match playing.media {
-            PlaybackMedia::Video => PlaybackSpeed::ALL
-                .into_iter()
-                .map(|speed| SpeedView {
-                    label: speed_label(speed, lang),
-                    hint: PlaybackLabel::Speed.text(lang).to_owned(),
-                    chosen: speed == playing.clock.clock.speed,
-                    intent: order(PlaybackOrder::SetSpeed(entry, speed)),
-                })
-                .collect(),
-            PlaybackMedia::Music => Vec::new(),
-        },
+        speeds: PlaybackSpeed::ALL
+            .into_iter()
+            .map(|speed| SpeedView {
+                label: speed_label(speed, lang),
+                hint: PlaybackLabel::Speed.text(lang).to_owned(),
+                chosen: speed == playing.clock.clock.speed,
+                intent: order(PlaybackOrder::SetSpeed(entry, speed)),
+            })
+            .collect(),
     }
 }
 

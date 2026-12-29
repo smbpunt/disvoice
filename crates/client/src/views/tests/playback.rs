@@ -6,39 +6,39 @@ use super::section;
 const CALL: &str = include_str!("../call.rs");
 const PLAYBACK: &str = include_str!("../playback.rs");
 const PLAYING: &str = include_str!("../playing.rs");
+const MUSIC_CARD: &str = include_str!("../music_card.rs");
 const QUEUE: &str = include_str!("../queue.rs");
 const LOOKUP: &str = include_str!("../lookup.rs");
 const COMPOSER: &str = include_str!("../composer.rs");
 
-/// F528: the banner has its own strip, above what the call view shows: never
-/// in the place of a video, nor floating.
+/// F527, F528: the call has neither the banner of the video nor the card of the
+/// music in its flow, and nothing of what plays floats there.
 #[test]
-fn the_banner_never_goes_over_a_video() {
-    let render = section(CALL, "fn render(", "\n}");
-    let strip = render.find("playback::strip(view, ctx)").expect("strip");
-    let body = render.find(".child(body.").expect("body");
-    assert!(strip < body);
+fn nothing_of_what_plays_goes_over_a_video() {
     for source in [
+        CALL,
         include_str!("../mosaic.rs"),
         include_str!("../video_tile.rs"),
+        include_str!("../player.rs"),
     ] {
-        assert!(!source.contains("banner"));
+        assert!(!source.contains("banner(") && !source.contains("music_card::"));
     }
-    for source in [PLAYBACK, PLAYING, QUEUE] {
+    for source in [PLAYBACK, PLAYING, QUEUE, MUSIC_CARD] {
         assert!(!source.contains(".absolute()") && !source.contains("deferred"));
     }
 }
 
-/// F527: beside the participants wherever they are drawn, without a click.
+/// F527: beside the participants wherever they are drawn, tagged as a bot, and
+/// a click anywhere on it opens its card.
 #[test]
-fn what_plays_is_beside_the_participants_and_not_clickable() {
+fn the_music_is_beside_the_participants_and_opens_its_card() {
     for (source, drawn) in [
-        (CALL, "playing::tile(playing, false, ctx)"),
+        (CALL, "playing::tile(music, false, ctx)"),
         (
             include_str!("../webcam.rs"),
-            "playing::tile(playing, true, ctx)",
+            "playing::tile(music, true, ctx)",
         ),
-        (include_str!("../call_row.rs"), "playing::small(one, ctx)"),
+        (include_str!("../call_row.rs"), "playing::small(music, ctx)"),
         (
             include_str!("../channels.rs"),
             "playing::rows(channel, ctx)",
@@ -46,28 +46,59 @@ fn what_plays_is_beside_the_participants_and_not_clickable() {
     ] {
         assert!(source.contains(drawn), "{drawn}");
     }
-    for name in ["fn row(", "fn tile(", "fn small("] {
+    for name in ["fn music_row(", "fn tile(", "fn small("] {
         let drawn = section(PLAYING, name, "\n}");
-        assert!(
-            !drawn.contains("on_click") && !drawn.contains("cursor_pointer"),
-            "{name}"
-        );
+        assert!(drawn.contains("on_open_music(music)"), "{name}");
+        assert!(drawn.contains("cursor_pointer()"), "{name}");
         assert!(drawn.contains("playing.title.clone()"), "{name}");
+    }
+    for name in ["fn music_row(", "fn under(", "fn small("] {
+        assert!(section(PLAYING, name, "\n}").contains("tag(ctx)"), "{name}");
+    }
+    let video = section(PLAYING, "fn video_row(", "\n}");
+    assert!(video.contains("playing.title.clone()"));
+    assert!(!video.contains("on_click") && !video.contains("cursor_pointer"));
+}
+
+/// F521: the music and the video of a channel are told apart by GPUI: two
+/// elements of the same name would share their state. So are two cards of the
+/// music on screen together.
+#[test]
+fn what_is_drawn_together_has_its_own_names() {
+    let rows = section(PLAYING, "fn rows(", "\n}");
+    assert!(rows.contains("-music\"") && rows.contains("-video\""));
+    let spots = ["Spot(\"floating\")", "Spot(\"column\")", "Spot(\"queue\")"];
+    for spot in spots {
+        assert_eq!(MUSIC_CARD.matches(spot).count(), 1, "{spot}");
+    }
+    for name in ["toggle", "next", "queue", "close", "position", "volume"] {
+        let id = format!("spot.id(\"{name}\")");
+        assert_eq!(MUSIC_CARD.matches(&id).count(), 1, "{name}");
     }
 }
 
-/// F521: the music and the video are both drawn, and told apart by GPUI: two
-/// elements of the same name would share their state.
+/// F527, F564: the card draws what the view gives, its buttons take the
+/// keyboard, and a greyed "Reprendre" takes neither click nor keyboard.
 #[test]
-fn the_music_and_the_video_are_both_drawn() {
-    let render = section(CALL, "fn render(", "\n}");
-    assert!(render.contains("call.music_banner()") && render.contains("call.video_bar()"));
-    for name in ["fn rows(", "fn tile(", "fn small("] {
-        let drawn = section(PLAYING, name, "\n}");
-        assert!(drawn.contains("kind_id(playing.kind)"), "{name}");
+fn the_card_of_the_music_draws_what_it_is_given() {
+    let body = section(MUSIC_CARD, "fn body(", "\n}");
+    for drawn in ["view.playing.title", "view.state", "progress(", "buttons("] {
+        assert!(body.contains(drawn), "{drawn}");
     }
-    let banner = section(PLAYBACK, "fn banner<'a>(", "\n}");
-    assert!(banner.contains("kind_id(view.playing.kind)"));
+    assert!(section(MUSIC_CARD, "fn header(", "\n}").contains("view.requester.clone()"));
+    assert!(section(MUSIC_CARD, "fn volume(", "\n}").contains("slider::reachable("));
+    assert!(section(MUSIC_CARD, "fn progress(", "\n}").contains("track(bar,"));
+    for name in ["fn buttons(", "fn queue_button("] {
+        assert!(
+            section(MUSIC_CARD, name, "\n}").contains("by_tab("),
+            "{name}"
+        );
+    }
+    assert!(section(MUSIC_CARD, "fn header(", "\n}").contains("by_tab(cross"));
+    let toggle = section(MUSIC_CARD, "fn toggle(", "\n}");
+    let greyed = section(toggle, "None =>", ",");
+    assert!(greyed.contains("opacity(t.opacity.disabled)"));
+    assert!(!greyed.contains("by_tab") && !greyed.contains("on_click"));
 }
 
 /// F528: every button and every bar that can be moved takes the keyboard.
@@ -76,14 +107,15 @@ fn the_banner_and_the_queue_are_reached_by_tab() {
     for name in ["fn button(", "fn speed(", "fn queue_button("] {
         assert!(section(PLAYBACK, name, "\n}").contains("by_tab("), "{name}");
     }
-    let progress = section(PLAYBACK, "fn progress(", "\n}");
+    let progress = section(PLAYBACK, "fn track(", "\n}");
     assert!(progress.contains("if bar.movable") && progress.contains("slider::still("));
     assert!(section(QUEUE, "fn title(", "\n}").contains("by_tab(close, t)"));
     assert!(section(QUEUE, "fn row(", "\n}").contains("by_tab(chip("));
     let by_tab = section(include_str!("../controls.rs"), "fn by_tab(", "\n}");
     assert!(by_tab.contains(".tab_index(0)") && by_tab.contains("keep_focus"));
     let keyboard = include_str!("../../root/keyboard.rs");
-    assert!(keyboard.contains("view.reached_by_tab() && !view.covered()"));
+    // Under a window nothing is: see `reached_by_tab` in `client-core`.
+    assert!(keyboard.contains(".when(view.reached_by_tab(), "));
 }
 
 /// F529: a command is offered with what it does.

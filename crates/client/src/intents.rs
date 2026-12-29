@@ -1,6 +1,8 @@
 //! Sending the user's actions to the application engine.
 
-use disvoice_client_core::app::{CardAnchor, CardTarget, FriendView, Intent, MemberCardIntent};
+use disvoice_client_core::app::{
+    CardAnchor, CardTarget, FriendView, Intent, MemberCardIntent, MusicView,
+};
 use gpui::{App, ClickEvent, MouseDownEvent, Pixels, Point, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -74,6 +76,21 @@ impl Intents {
     pub(crate) fn open_card(&self, target: CardTarget, at: Point<Pixels>, window: &Window) {
         let anchor = anchor(at, window);
         self.send(Intent::MemberCard(MemberCardIntent::Open(target, anchor)));
+    }
+
+    /// Click handler on the music of a channel: opens its card (F527), near the
+    /// click unless a video is watched. The click goes no further: the channel
+    /// it is drawn in is not joined.
+    pub(crate) fn on_open_music(
+        &self,
+        music: &MusicView,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let intents = self.clone();
+        let music = music.clone();
+        move |event, window, cx| {
+            cx.stop_propagation();
+            intents.send(music.opened_from(anchor(event.position(), window)));
+        }
     }
 
     /// Click handler on a member of "Amis en ligne": our direct message,

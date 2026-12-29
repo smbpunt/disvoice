@@ -11,14 +11,16 @@
 //! What I ask for everyone is in [`commands`] (written in the chat), [`search`]
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
 //! (previews of the chat), what a launch became in [`launch`]; the queues, the
-//! banners and the loss of the music, in [`queue`]. [`share_sound`] keeps the
-//! player out of my own share; [`windows`] says which window carries it, [`bar`]
-//! whether that of the fullscreen is drawn. [`sound`] keeps the volume chosen.
+//! banners and the loss of the music, in [`queue`]; the card of the music, in
+//! [`card`]. [`share_sound`] keeps the player out of my own share; [`windows`]
+//! says which window carries it, [`bar`] whether that of the fullscreen is
+//! drawn. [`sound`] keeps the volume chosen.
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
 
 mod bar;
+mod card;
 mod commands;
 mod facts;
 mod follow;
@@ -33,6 +35,7 @@ mod together;
 mod watching;
 mod windows;
 
+pub(crate) use card::MusicCard;
 pub(crate) use queue::sees_queue;
 pub(crate) use search::Search;
 pub(crate) use together::{Together, shows_a_video};
@@ -64,7 +67,7 @@ const POLL: Duration = Duration::from_millis(250);
 const FREED_AFTER: Duration = Duration::from_secs(60);
 
 /// A voice channel, and its server.
-type Place = (ServerId, ChannelId);
+pub(crate) type Place = (ServerId, ChannelId);
 
 /// The music of a voice channel, or its videos: each has its queue, its banner
 /// and its buttons (F521).

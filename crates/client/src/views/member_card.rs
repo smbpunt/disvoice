@@ -4,8 +4,8 @@
 //! drawn comes from [`MemberCardView`]: no right is decided here.
 
 use disvoice_client_core::app::{
-    CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView, Field,
-    Intent, MemberCardView,
+    CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardPlacement,
+    CardStepView, Field, Intent, MemberCardView,
 };
 use gpui::{
     AnyElement, App, Corner, Div, InteractiveElement as _, IntoElement as _, MouseButton,
@@ -23,11 +23,20 @@ use crate::site_icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// The card, painted over the page where [`CardEdge`] says. A press
-/// outside it is reported to the model, and only reaches what it falls on if
-/// that is the title bar (F306, F556).
+/// The card, painted over the page where [`CardEdge`] says.
 pub(crate) fn render(card: &MemberCardView, ctx: &Ctx, cx: &App) -> AnyElement {
-    let placed = card.placement;
+    floating("member-card", card.placement, content(card, ctx, cx), ctx)
+}
+
+/// `content` in a card near the click that opened it. A press outside it is
+/// reported to the model, and only reaches what it falls on if that is the
+/// title bar (F306, F556).
+pub(super) fn floating(
+    id: &'static str,
+    placed: CardPlacement,
+    content: Div,
+    ctx: &Ctx,
+) -> AnyElement {
     let (at, corner) = match placed.edge {
         CardEdge::Top(top) => (top, Corner::TopLeft),
         CardEdge::Bottom(bottom) => (bottom, Corner::BottomLeft),
@@ -35,11 +44,11 @@ pub(crate) fn render(card: &MemberCardView, ctx: &Ctx, cx: &App) -> AnyElement {
     let position = point(px(points(placed.left)), px(points(at)));
     let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = div()
-        .id("member-card")
+        .id(id)
         .w(px(points(placed.width)))
         .max_h(px(points(placed.max_height)))
         .overflow_y_scroll()
-        .child(content(card, ctx, cx));
+        .child(content);
     let floating = raised(ctx.theme)
         .occlude()
         // The click that closes the card does nothing else (F306): another
@@ -111,17 +120,7 @@ fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
         Some(status) => status_avatar(face, status, size, ctx.pictures, t),
         None => avatar(face, size, ctx.pictures, t),
     };
-    let close = div()
-        .id("card-close")
-        .cursor_pointer()
-        .child(
-            svg()
-                .path(crate::icons::WINDOW_CLOSE)
-                .size(t.size.icon)
-                .text_color(t.color.secondary),
-        )
-        .tooltip(Tooltip::text(card.close.label.clone()))
-        .on_click(ctx.intents.on_click(card.close.intent.clone()));
+    let close = cross("card-close", &card.close.label, &card.close.intent, ctx);
     div()
         .flex()
         .items_center()
@@ -143,6 +142,28 @@ fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
                 .child(caption(card.status_label.clone(), t)),
         )
         .child(close)
+}
+
+/// The cross of a card.
+pub(super) fn cross(
+    id: impl Into<gpui::ElementId>,
+    label: &str,
+    close: &Intent,
+    ctx: &Ctx,
+) -> gpui::Stateful<Div> {
+    let t = ctx.theme;
+    div()
+        .id(id.into())
+        .flex_none()
+        .cursor_pointer()
+        .child(
+            svg()
+                .path(crate::icons::WINDOW_CLOSE)
+                .size(t.size.icon)
+                .text_color(t.color.secondary),
+        )
+        .tooltip(Tooltip::text(label.to_owned()))
+        .on_click(ctx.intents.on_click(close.clone()))
 }
 
 /// Each link: icon of its site and handle; the click asks first (F295).

@@ -85,7 +85,13 @@ impl AppModel {
     pub(crate) fn wants_logs(&self) -> bool {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.logs_shown(),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
+            Some(
+                Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_)
+                | Panel::Group(_),
+            )
             | None => false,
         }
     }
@@ -149,7 +155,13 @@ impl AppModel {
     pub(super) fn settings_tab(&self) -> Option<SettingsTab> {
         match &self.panel {
             Some(Panel::Settings(settings)) => Some(settings.tab()),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
+            Some(
+                Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_)
+                | Panel::Group(_),
+            )
             | None => None,
         }
     }

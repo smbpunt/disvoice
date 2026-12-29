@@ -1,10 +1,11 @@
 //! Right column of a server (F183): the online members, the list
 //! of pinned messages of the displayed chat (F218), the results of a search
-//! in this server (F222) or the queue of a voice channel (F528), only one at a
-//! time, according to the model's state.
+//! in this server (F222), the queue of a voice channel (F528) or the card of its
+//! music (F527), only one at a time, according to the model's state.
 
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
+use super::music_card::{self, MusicCardView};
 use super::pins::{self, PinsView};
 use super::queue::{self, QueueView};
 use super::search::{self, SearchView};
@@ -22,6 +23,9 @@ pub enum SideView {
     Search(Box<SearchView>),
     /// A queue of a voice channel (F528).
     Queue(Box<QueueView>),
+    /// The card of the music of a voice channel (F527), while a video is
+    /// watched in the call when it was opened.
+    Music(Box<MusicCardView>),
 }
 
 /// Right column of the displayed server: the pinned list if it
@@ -38,6 +42,12 @@ pub(super) fn view(
         && let Some(queue) = queue::view(model, states, of)
     {
         return SideView::Queue(Box::new(queue));
+    }
+    let music = model.side.shown.music();
+    if let Some(place) = music.filter(|(server, _)| *server == slot.id)
+        && let Some(card) = music_card::closable(model, states, place)
+    {
+        return SideView::Music(Box::new(card));
     }
     let chat = slot.channel.map(|channel| (slot.id, channel));
     if let Some(panel) = model.side.shown.pins()

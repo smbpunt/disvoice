@@ -4,8 +4,8 @@
 //! headset and a single state under the name. A click on an avatar
 //! opens the profile (F24). A webcam takes the place of the avatar of its
 //! owner ([`super::webcam`], F478); the watched videos, that of them all
-//! ([`super::mosaic`], F185). What the channel plays is beside them (F527), the
-//! banner of the music above, and the bar of the video at the bottom
+//! ([`super::mosaic`], F185). The music is beside them, like one more
+//! (F527), and the bar of the video at the bottom
 //! ([`super::video_bar`], F528), under the player of who watches, which takes
 //! the place of the avatars ([`super::player`], F530). Everything is computed
 //! by `client-core`.
@@ -40,7 +40,6 @@ pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> D
         (None, None) if call.webcams.any_picture() => webcam::gallery(call, ctx),
         (None, None) => avatars(call, ctx),
     };
-    let music = call.music_banner();
     let bar = call.video_bar();
     // Over the player, nothing takes room: it is then in the header.
     let lost = call.music_lost.as_ref();
@@ -52,7 +51,6 @@ pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> D
         .min_w_0()
         .h_full()
         .child(header(call, said, ctx))
-        .children(music.map(|view| playback::strip(view, ctx)))
         .children(lost.map(|view| playback::music_lost(view, ctx)))
         .child(body.flex_1().min_h_0())
         .children(bar.map(|bar| video_bar::in_call(bar, ctx)))
@@ -63,8 +61,8 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let people = call.participants.iter();
     let people = people.map(|one| person(one, &call.webcams, ctx));
-    let playing = call.playing.iter();
-    let people = people.chain(playing.map(|playing| playing::tile(playing, false, ctx)));
+    let music = call.music.iter();
+    let people = people.chain(music.map(|music| playing::tile(music, false, ctx)));
     let people = div()
         .gap(t.space.x5l)
         .p(t.space.x4l)

@@ -3,8 +3,8 @@
 //! server (F70), invitation link contradicted by the known fingerprint
 //! (F107), the warning before opening the link of a preview (F387), the
 //! agreement of the YouTube videos (F531), and
-//! the panels (settings page, administration, admin token); the member
-//! card floats near the click (F306).
+//! the panels (settings page, administration, admin token); the card of
+//! a member (F306) and that of the music (F527) float near the click.
 
 use disvoice_client_core::app::{
     AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView, RemoveServerView,
@@ -18,7 +18,8 @@ use disvoice_client_core::i18n::{CommonLabel, DialogLabel, ServersLabel, Servers
 
 use super::widgets::{ButtonKind, button, capitals, caption, error_text, raised, title_text};
 use super::{
-    Ctx, admin, groups, link_warning, member_card, profile, server_photo, settings, watch_notice,
+    Ctx, admin, groups, link_warning, member_card, music_card, profile, server_photo, settings,
+    watch_notice,
 };
 use crate::theme::Theme;
 
@@ -36,6 +37,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::Admin(view) => admin::render(view, ctx, cx),
         ModalView::AdminToken(view) => profile::token(view, ctx, cx),
         ModalView::MemberCard(view) => return member_card::render(view, ctx, cx),
+        ModalView::MusicCard(view) => return music_card::floating(view, ctx),
         ModalView::MemberPicker(view) => groups::picker(view, ctx, cx),
         ModalView::GroupName(view) => groups::name(view, ctx, cx),
         ModalView::LeaveGroup(view) => groups::leave(view, ctx),

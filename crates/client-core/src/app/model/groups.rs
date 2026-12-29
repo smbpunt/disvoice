@@ -95,7 +95,13 @@ impl AppModel {
     pub(crate) fn group_panel(&self) -> Option<&GroupPanel> {
         match &self.panel {
             Some(Panel::Group(panel)) => Some(panel),
-            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_))
+            Some(
+                Panel::Settings(_)
+                | Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_),
+            )
             | None => None,
         }
     }
@@ -103,7 +109,13 @@ impl AppModel {
     pub(super) fn group_panel_mut(&mut self) -> Option<&mut GroupPanel> {
         match &mut self.panel {
             Some(Panel::Group(panel)) => Some(panel),
-            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_))
+            Some(
+                Panel::Settings(_)
+                | Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_),
+            )
             | None => None,
         }
     }

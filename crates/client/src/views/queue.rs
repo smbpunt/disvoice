@@ -1,5 +1,5 @@
 //! A queue of a voice channel in the right column (F528): what plays, when
-//! the call view does not already show it, then what waits, with "Retirer"
+//! nothing else on screen shows it, the music as on its card (F527), then what waits, with "Retirer"
 //! for whoever may. Clicks in the column leave the focus where it is.
 
 use disvoice_client_core::app::{QueueItemView, QueueView};
@@ -9,11 +9,11 @@ use gpui::{
     Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::Ctx;
 use super::controls::{by_tab, chip};
 use super::playback::banner;
 use super::playing::pictogram;
 use super::widgets::{caption, keep_focus, link, one_line, section_label};
+use super::{Ctx, music_card};
 use crate::tooltip::Tooltip;
 
 /// Column title: which queue it is, and the button that closes it.
@@ -42,7 +42,9 @@ pub(crate) fn title(queue: &QueueView, ctx: &Ctx) -> Div {
 pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let playing = queue.banner.as_ref();
-    let playing = playing.map(|view| banner(view, "queue", ctx));
+    let playing = playing.map(|view| banner(view, ctx));
+    let music = queue.music.as_ref();
+    let music = music.map(|view| music_card::in_queue(view, ctx));
     let note = queue.note.clone();
     let items = queue.items.iter().map(|item| row(item, ctx));
     div()
@@ -62,6 +64,7 @@ pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
                 .text_color(t.color.secondary),
         )
         .children(playing)
+        .children(music)
         .children(note.map(|note| caption(note, t).px(t.space.md)))
         .children(items)
 }

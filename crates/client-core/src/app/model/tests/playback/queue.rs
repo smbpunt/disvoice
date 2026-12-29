@@ -21,7 +21,7 @@ fn order(rig: &mut Rig, of: u64, order: PlaybackOrder) {
 fn queue(rig: &Rig) -> Option<QueueView> {
     match rig.harness.server_view().side {
         SideView::Queue(queue) => Some(*queue),
-        SideView::Members | SideView::Pins(_) | SideView::Search(_) => None,
+        SideView::Members | SideView::Pins(_) | SideView::Search(_) | SideView::Music(_) => None,
     }
 }
 
@@ -127,7 +127,7 @@ fn an_admin_opens_the_queue_of_another_channel() {
     }
     let banner = queue(&rig).unwrap().banner.unwrap();
     assert!(banner.controls.is_some());
-    assert_eq!((banner.my_volume, banner.queue), (None, None));
+    assert_eq!(banner.queue, None);
 }
 
 /// Out of the channel, a member no longer sees its queue.

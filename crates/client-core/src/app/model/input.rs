@@ -179,6 +179,7 @@ impl AppModel {
                 Some(Panel::Admin(admin)) => Some(admin.form()),
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
                 Some(Panel::MemberCard(card)) => card.form(),
+                Some(Panel::Music(_)) => None,
                 Some(Panel::Group(group)) => Some(match group.as_ref() {
                     GroupPanel::Pick(_) => Form::MemberPicker,
                     GroupPanel::Name(_) => Form::GroupName,
@@ -298,7 +299,7 @@ impl AppModel {
             Some(Panel::Admin(admin)) => admin.cancel() || self.cancel_server_theme(),
             Some(Panel::Settings(settings)) => settings.cancel() || self.cancel_theme_question(),
             Some(Panel::MemberCard(card)) => card.cancel(),
-            Some(Panel::Token(_) | Panel::Group(_)) | None => false,
+            Some(Panel::Token(_) | Panel::Music(_) | Panel::Group(_)) | None => false,
         };
         if !handled {
             self.close_panel();

@@ -58,7 +58,7 @@ fn the_photo_stays_until_the_first_frame() {
 fn without_a_webcam_the_row_is_not_drawn() {
     let render = section(ROW, "fn render(", "\n}");
     assert!(render.contains("call.row().peekable()") && render.contains("people.peek()?"));
-    assert!(!render.contains("call.participants") && !render.contains("call.playing"));
+    assert!(!render.contains("call.participants") && !render.contains("call.music"));
     for view in [include_str!("../mosaic.rs"), include_str!("../player.rs")] {
         assert!(view.contains("row: call_row::render(call, ctx).map("));
         assert!(view.contains("row: Option<AnyElement>,"));

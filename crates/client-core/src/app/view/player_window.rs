@@ -2,8 +2,6 @@
 //! fills a screen. Both show the same: the player, then the bar under it, never
 //! one over another.
 
-use disvoice_protocol::PlaybackMedia;
-
 use super::super::model::AppModel;
 use super::super::model::playback::video_of;
 use super::super::model::share_viewer::ViewerPlace;
@@ -53,7 +51,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Player
         bar: model.playback.bar_shown(model.storage.clock.now()),
         banner: PlaybackBannerView {
             queue: None,
-            ..banner::banner(model, states, (channel, PlaybackMedia::Video))?
+            ..banner::banner(model, states, channel)?
         },
         watch: watch::watched(status, place, lang),
         behind: ViewerLabel::ShownFullscreen.text(lang).to_owned(),

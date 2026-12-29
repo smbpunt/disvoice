@@ -109,7 +109,7 @@ fn a_theme_changes_no_size() {
         (
             (theme.text, theme.weight, theme.radius, theme.space),
             (theme.size, theme.opacity, theme.emoji, theme.search),
-            (theme.viewer, theme.launcher, theme.pictures, theme.banner),
+            (theme.viewer, theme.launcher, theme.pictures),
         )
     };
     let light = sizes(built_in(BuiltIn::Light));

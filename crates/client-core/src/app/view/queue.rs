@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::PlaybackEntry;
+use disvoice_protocol::{PlaybackEntry, PlaybackMedia};
 
 use super::super::intent::{Intent, PlaybackOrder};
 use super::super::model::AppModel;
@@ -11,6 +11,7 @@ use super::super::model::playback::{QueueOf, sees_queue};
 use super::super::playback::ChannelFacts;
 use super::super::states::ServerStates;
 use super::banner::{PlaybackBannerView, PlayingView, banner, item};
+use super::music_card::{self, MusicCardView};
 use super::playback::clock;
 use crate::i18n::{Lang, PlaybackLabel, PlaybackText};
 use crate::state::ServerState;
@@ -38,8 +39,10 @@ pub struct QueueView {
     pub channel: String,
     /// Closes the queue.
     pub close: Intent,
-    /// What plays of it, unless the call view already shows it.
+    /// The video that plays, unless the call view already has its bar.
     pub banner: Option<Box<PlaybackBannerView>>,
+    /// The music that plays, as on its card (F527).
+    pub music: Option<Box<MusicCardView>>,
     /// What waits, in order.
     pub items: Vec<QueueItemView>,
     /// Said in place of the items: nothing waits, or the queue is awaited.
@@ -106,19 +109,13 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
                 .then(|| (PlaybackLabel::Remove.text(lang).to_owned(), remove)),
         }
     });
-    // Already in the call view, it would be there twice.
-    let here = !model.banners_in_call(states).contains(&of);
-    let banner = here.then(|| banner(model, states, of)).flatten();
+    let (banner, music) = top(model, states, of);
     Some(QueueView {
         title: PlaybackLabel::Queue(media).text(lang).to_owned(),
         channel: info.name.to_string(),
         close: Intent::PlaybackOrder(server, channel, PlaybackOrder::CloseQueue),
-        banner: banner.map(|banner| {
-            Box::new(PlaybackBannerView {
-                queue: None,
-                ..banner
-            })
-        }),
+        banner,
+        music,
         note: match (known, waiting.is_empty()) {
             (false, _) => Some(PlaybackLabel::Loading.text(lang).to_owned()),
             (true, true) => Some(PlaybackLabel::QueueEmpty.text(lang).to_owned()),
@@ -126,6 +123,33 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
         },
         items: items.collect(),
     })
+}
+
+/// What plays, over what waits: the banner of the video, or the card of the
+/// music. Neither has a button to the queue it is already in.
+fn top(
+    model: &AppModel,
+    states: &dyn ServerStates,
+    (place, media): QueueOf,
+) -> (Option<Box<PlaybackBannerView>>, Option<Box<MusicCardView>>) {
+    match media {
+        // Already in the call view, it would be there twice.
+        PlaybackMedia::Video if model.video_in_call(states) == Some(place) => (None, None),
+        PlaybackMedia::Video => {
+            let banner = banner(model, states, place).map(|banner| PlaybackBannerView {
+                queue: None,
+                ..banner
+            });
+            (banner.map(Box::new), None)
+        }
+        PlaybackMedia::Music => {
+            let card = music_card::card(model, states, place).map(|card| MusicCardView {
+                queue: None,
+                ..card
+            });
+            (None, card.map(Box::new))
+        }
+    }
 }
 
 /// "Demandé par Alice · 3:32".

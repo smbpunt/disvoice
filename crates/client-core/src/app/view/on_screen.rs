@@ -3,7 +3,7 @@
 
 use super::{
     AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, ModalView, MosaicView,
-    QueueView, SideView, TileStage, TileView, ViewerFeed,
+    SideView, TileStage, TileView, ViewerFeed,
 };
 
 /// Does the root paint something over the main window:
@@ -59,27 +59,41 @@ impl AppView {
             || !self.share.viewers.is_empty()
     }
 
-    /// Is a banner of what plays drawn (F528), in the call view or at the top
-    /// of the queue?
+    /// Is the time of what plays drawn (F528): the bar in the call view, the top
+    /// of the queue, or the card of the music (F527)?
     pub fn shows_a_banner(&self) -> bool {
-        let in_call = self
-            .call_view()
-            .is_some_and(|call| !call.banners.is_empty());
-        in_call || self.queue().is_some_and(|queue| queue.banner.is_some())
+        let in_call = self.call_view().is_some_and(|call| call.video.is_some());
+        let floating = matches!(self.modal, Some(ModalView::MusicCard(_)));
+        in_call
+            || floating
+            || match self.side() {
+                Some(SideView::Queue(queue)) => queue.banner.is_some() || queue.music.is_some(),
+                Some(SideView::Music(_)) => true,
+                Some(SideView::Members | SideView::Pins(_) | SideView::Search(_)) | None => false,
+            }
     }
 
     /// Something of the page takes the keyboard by Tab: the videos (F461),
-    /// the banner of what plays or its queue (F528).
+    /// the bar of what plays, its card or its queue (F527, F528), and nothing is
+    /// over it.
     pub fn reached_by_tab(&self) -> bool {
-        self.mosaic().is_some() || self.shows_a_banner() || self.queue().is_some()
+        // The card of the music floats over the page without closing it; any
+        // other window keeps the keyboard for itself.
+        let card = matches!(self.modal, Some(ModalView::MusicCard(_)));
+        if card && self.launcher.is_none() {
+            return true;
+        }
+        if self.covered() {
+            return false;
+        }
+        self.mosaic().is_some()
+            || self.shows_a_banner()
+            || matches!(self.side(), Some(SideView::Queue(_)))
     }
 
-    fn queue(&self) -> Option<&QueueView> {
+    fn side(&self) -> Option<&SideView> {
         match &self.main {
-            MainView::Server(server) => match &server.side {
-                SideView::Queue(queue) => Some(queue),
-                SideView::Members | SideView::Pins(_) | SideView::Search(_) => None,
-            },
+            MainView::Server(server) => Some(&server.side),
             MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
                 None
             }

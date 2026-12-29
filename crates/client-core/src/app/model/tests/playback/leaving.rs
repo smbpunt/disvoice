@@ -46,7 +46,7 @@ fn the_voice_taken_away_closes_the_player() {
     over(&mut rig, "kicked");
 }
 
-fn cut() -> ServerEventKind {
+pub(super) fn cut() -> ServerEventKind {
     ServerEventKind::Status(ConnectionStatus::Reconnecting {
         attempt: 1,
         retry_in: Duration::from_secs(1),

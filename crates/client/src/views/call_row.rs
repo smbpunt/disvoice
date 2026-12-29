@@ -27,11 +27,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Option<Stateful<Div>> {
         .pt(t.space.hair)
         .overflow_x_scroll()
         .children(people.map(|one| small(one, call.webcams.seat(one.user), ctx)))
-        .children(
-            call.row_playing()
-                .iter()
-                .map(|one| playing::small(one, ctx)),
-        );
+        .children(call.row_music().map(|music| playing::small(music, ctx)));
     Some(row)
 }
 

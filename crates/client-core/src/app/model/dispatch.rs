@@ -134,6 +134,7 @@ impl AppModel {
             Intent::ServerTheme(action) => self.admin_theme_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
             Intent::MemberCard(action) => self.member_card_intent(action, states),
+            Intent::MusicCard(action) => self.music_card_intent(action, states),
             Intent::LinkPreview(action) => self.link_preview_intent(action, states),
             Intent::Direct(action) => self.direct_intent(action, states),
             Intent::Desktop(action) => self.desktop_intent(action, states),

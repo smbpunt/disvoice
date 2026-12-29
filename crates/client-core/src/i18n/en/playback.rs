@@ -11,22 +11,28 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
     match label {
         PlaybackLabel::Music => "Music",
         PlaybackLabel::Video => "Video",
+        PlaybackLabel::Bot => "Bot",
         PlaybackLabel::Waiting => "Waiting",
         PlaybackLabel::Loading => "Loading…",
         PlaybackLabel::Paused => "Paused",
         PlaybackLabel::Pause => "Pause for everyone",
         PlaybackLabel::Resume => "Resume for everyone",
+        PlaybackLabel::PauseShort => "Pause",
+        PlaybackLabel::ResumeShort => "Resume",
         PlaybackLabel::Next => "Next",
         PlaybackLabel::Speed => "Speed for everyone",
         PlaybackLabel::Progress => "Progress",
-        PlaybackLabel::MyVolume => "My volume",
+        PlaybackLabel::MyVolume => "Volume",
         PlaybackLabel::Queue(PlaybackMedia::Music) => "Music queue",
         PlaybackLabel::Queue(PlaybackMedia::Video) => "Video queue",
+        PlaybackLabel::QueueShort => "Queue",
         PlaybackLabel::QueueEmpty => "Nothing is waiting in the queue.",
         PlaybackLabel::Remove => "Remove",
         PlaybackLabel::WatchTogether => "Watch together",
         PlaybackLabel::Launching => "Launching…",
-        PlaybackLabel::Resuming => "Interrupted, waiting to resume…",
+        PlaybackLabel::HeldRefused => "YouTube is refusing requests for now.",
+        PlaybackLabel::HeldLost => "Interrupted: the server no longer receives the music.",
+        PlaybackLabel::HeldReady => "Interrupted, ready to resume.",
     }
 }
 
@@ -54,6 +60,10 @@ pub(crate) fn text(text: &PlaybackText) -> String {
         PlaybackText::Searching(title) => format!("Searching for “{title}”…"),
         PlaybackText::Results(title) => format!("Results for “{title}”"),
         PlaybackText::NothingFound(title) => format!("No result for “{title}”"),
+        PlaybackText::ResumeIn(left) => format!("Resume in {left}"),
+        PlaybackText::HeldRefusedFor(left) => {
+            format!("YouTube is refusing requests for now. It can resume in {left}.")
+        }
         PlaybackText::MusicLost(1) => {
             "The music stopped, the server no longer receives it: 1 track removed from the queue"
                 .to_owned()

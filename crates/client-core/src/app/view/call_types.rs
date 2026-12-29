@@ -4,8 +4,8 @@
 use disvoice_protocol::{ChannelId, UserId, VideoKind};
 
 use super::{
-    MosaicView, MusicLostView, ParticipantView, PlaybackBannerView, PlayingView, TileView,
-    WatchView, WebcamsView,
+    MosaicView, MusicLostView, MusicView, ParticipantView, PlaybackBannerView, TileView, WatchView,
+    WebcamsView,
 };
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
@@ -32,13 +32,11 @@ pub struct CallView {
     pub mosaic: Option<MosaicView>,
     /// Webcams at the place of the photos (F478, F481).
     pub webcams: WebcamsView,
-    /// What the room plays, music then video, beside the participants and not
-    /// among them: it is not counted (F527).
-    pub playing: Vec<PlayingView>,
-    /// What the bar of the video (F528) and the banner of the music say, each at
-    /// a place of its own, never over a video; the video alone while it is
-    /// watched here.
-    pub banners: Vec<PlaybackBannerView>,
+    /// The music of the room, like one more participant and not counted (F527);
+    /// a click opens its card.
+    pub music: Option<MusicView>,
+    /// What the bar of its video says (F528), at a place of its own.
+    pub video: Option<PlaybackBannerView>,
     /// Its video, for me: "Watch", or the player (F530 to F538).
     pub watch: Option<WatchView>,
     /// The music of the room was lost (F549), in a strip of its own too.
@@ -55,13 +53,10 @@ impl CallView {
         people.filter(move |one| all || self.webcams.on.contains(&one.user))
     }
 
-    /// What the room plays, in that row: only where everyone is.
-    pub fn row_playing(&self) -> &[PlayingView] {
-        if self.keeps_webcams_only() {
-            &[]
-        } else {
-            &self.playing
-        }
+    /// The music, in that row: only where everyone is.
+    pub fn row_music(&self) -> Option<&MusicView> {
+        let music = self.music.as_ref();
+        music.filter(|_| !self.keeps_webcams_only())
     }
 
     fn keeps_webcams_only(&self) -> bool {

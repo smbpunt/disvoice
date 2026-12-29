@@ -187,27 +187,27 @@ fn everything_is_read_under_the_pointer() {
     );
 }
 
-/// F521: the music has its banner, and is never taken for the video.
+/// F521, F528: the music has no bar, and is never taken for the video.
 #[test]
 fn the_music_has_no_bar_of_the_video() {
     let mut rig = Rig::new(Role::Member);
     rig.music(9, PlaybackState::Playing);
     let alone = call(&rig);
     assert_eq!(alone.video_bar(), None);
-    assert!(alone.music_banner().is_some());
+    assert!(alone.music.is_some());
     rig.play(7);
     let both = call(&rig);
     let video = PlaybackMedia::Video;
     let orders = both.video_bar().expect("a bar").banner.queue.clone();
     assert!(format!("{orders:?}").contains(&format!("{video:?}")));
-    assert!(both.music_banner().is_some() && !both.seats_the_player());
+    assert!(both.music.is_some() && !both.seats_the_player());
     let watching = {
         rig.harness.model.interface.youtube = YoutubeAgreement::Given;
         rig.act(PlaybackIntent::Watch);
         call(&rig)
     };
     assert!(watching.seats_the_player());
-    assert!(watching.video_bar().is_some() && watching.music_banner().is_none());
+    assert!(watching.video_bar().is_some() && watching.row_music().is_none());
 }
 
 /// F528: the bar of the fullscreen is gone, then back at the first move; that

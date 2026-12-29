@@ -44,6 +44,7 @@ mod modal;
 mod modal_types;
 mod moderation;
 mod mosaic;
+mod music_card;
 mod navigation;
 mod note;
 pub(crate) mod notification;
@@ -149,6 +150,10 @@ pub use modal_types::{
 pub use moderation::{ModerationAction, ModerationView};
 /// Videos watched in the call view (F461, F462).
 pub use mosaic::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
+/// The music of a voice channel and its card (F527).
+pub use music_card::{
+    FloatingMusicView, MusicCardView, MusicControlsView, MusicToggleView, MusicView,
+};
 pub use navigation::{CallBarView, NavTab, TitleBarView};
 pub use note::NoteView;
 pub use notifications::{LevelMenuView, LevelOption, NotificationsView};

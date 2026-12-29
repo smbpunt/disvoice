@@ -8,7 +8,8 @@ use super::super::home;
 use super::super::intent::{Intent, LevelTarget, NotifyIntent};
 use super::super::model::{AppModel, Slot};
 use super::{
-    ChannelGroup, ChannelItem, ChannelKindView, badge, banner, share, voice, webcam_items,
+    ChannelGroup, ChannelItem, ChannelKindView, badge, banner, music_card, share, voice,
+    webcam_items,
 };
 use crate::notify;
 use crate::state::ServerState;
@@ -84,7 +85,8 @@ fn item(
         in_voice,
         watch_all: share::watch_all(&shares),
         shares,
-        playing: banner::playing(state, channel.id, model.lang()),
+        music: music_card::mark(model, state, (slot.id, channel.id)),
+        video: banner::video(state, channel.id, model.lang()),
         webcams: webcam_items::items(model, state, channel.id),
         // A clicked voice room is joined, or brings back its call view if
         // one is already in it (F184).

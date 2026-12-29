@@ -3,9 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{MAX_PLAYBACK_MS, PlaybackDuration, PlaybackPosition, PlaybackState};
+use disvoice_protocol::{
+    MAX_PLAYBACK_MS, PlaybackDuration, PlaybackHold, PlaybackPosition, PlaybackState,
+};
 
-use crate::state::playback::HeardClock;
+use crate::state::playback::{HeardClock, PlayingNow};
 
 /// Where everybody is at `now`, never past the end once the length is known.
 pub(crate) fn position(
@@ -42,7 +44,7 @@ pub(crate) fn drawn(
 }
 
 /// Time left before the position drawn moves; `None` as long as it does not.
-pub(crate) fn moves_in(
+fn moves_in(
     heard: &HeardClock,
     duration: Option<PlaybackDuration>,
     now: Instant,
@@ -51,16 +53,40 @@ pub(crate) fn moves_in(
         drawn(heard, Some(duration), now) >= Duration::from_millis(duration.get())
     });
     match heard.clock.state {
-        PlaybackState::Playing if !over => {
-            let elapsed = now.saturating_duration_since(heard.heard_at);
-            let part = Duration::from_nanos(elapsed.subsec_nanos().into());
-            Some(DRAWN_EVERY.saturating_sub(part))
-        }
+        PlaybackState::Playing if !over => Some(next_second(heard, now)),
         PlaybackState::Playing
         | PlaybackState::Waiting
         | PlaybackState::Loading
         | PlaybackState::Paused => None,
     }
+}
+
+/// What is left of the wait YouTube imposes (F564), in whole seconds, never too
+/// few: the server says it once, the client counts. `None` without a wait.
+pub(crate) fn wait_left(playing: &PlayingNow, now: Instant) -> Option<Duration> {
+    let Some(PlaybackHold::Refused { retry_in_ms }) = playing.hold else {
+        return None;
+    };
+    let elapsed = now.saturating_duration_since(playing.clock.heard_at);
+    let left = retry_in_ms
+        .get()
+        .saturating_sub(elapsed.as_secs().saturating_mul(1000));
+    Some(Duration::from_secs(left.div_ceil(1000)))
+}
+
+/// Time left before what is drawn of this item changes by itself: its position,
+/// or the wait of a music held back.
+pub(crate) fn changes_in(playing: &PlayingNow, now: Instant) -> Option<Duration> {
+    let waits = wait_left(playing, now).filter(|left| !left.is_zero());
+    let wait = waits.map(|_| next_second(&playing.clock, now));
+    wait.or_else(|| moves_in(&playing.clock, playing.entry.duration_ms, now))
+}
+
+/// Seconds are counted from the last message heard.
+fn next_second(heard: &HeardClock, now: Instant) -> Duration {
+    let elapsed = now.saturating_duration_since(heard.heard_at);
+    let part = Duration::from_nanos(elapsed.subsec_nanos().into());
+    DRAWN_EVERY.saturating_sub(part)
 }
 
 /// Position as it is sent, cut to what the protocol takes; always there, the

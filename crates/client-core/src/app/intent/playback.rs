@@ -2,11 +2,13 @@
 //! to F534), and what the interface reports of it; apart, what holds for
 //! everyone ([`PlaybackOrder`]).
 
-use disvoice_protocol::{PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
+use disvoice_protocol::{ChannelId, PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
 
+use super::CardAnchor;
 use crate::app::model::share_viewer::ViewerMove;
 use crate::app::video_plan::PlayerRoom;
 use crate::player::{PlayerEvent, PlayerId, PlayerWindow, PointerReport};
+use crate::servers::ServerId;
 
 /// User action on the player, or report of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +54,7 @@ pub enum PlaybackIntent {
     DismissMusicLost,
 }
 
-/// Button of a banner or of a queue of a voice channel (F523, F528): what it
+/// Button of a banner, of the card of the music or of a queue of a voice channel (F523, F528): what it
 /// does holds for everyone, and for the music or the videos alone (F521). An item is named by its number, that of the
 /// screen: two people who go to the next one skip only one. The
 /// positions come from their slider ([`SharedSlider`](super::SharedSlider)).
@@ -72,6 +74,18 @@ pub enum PlaybackOrder {
     OpenQueue(PlaybackMedia),
     /// Closes it.
     CloseQueue,
+}
+
+/// Card of the music of a voice channel (F527), for me alone: what its buttons
+/// do is in [`PlaybackOrder`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MusicCardIntent {
+    /// Click on the music of this channel: its card, near the click, or in the
+    /// right column while a video is watched in the call, which it would
+    /// otherwise pause (F533).
+    Open(ServerId, ChannelId, CardAnchor),
+    /// Its cross.
+    Close,
 }
 
 impl PlaybackIntent {

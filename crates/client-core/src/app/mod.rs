@@ -114,6 +114,8 @@ pub use intent::FriendsIntent;
 pub use intent::GifIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
 pub use intent::MessageMenuIntent;
+/// Card of the music of a voice channel (F527).
+pub use intent::MusicCardIntent;
 /// Pinned messages (F217, F218).
 pub use intent::PinIntent;
 /// Player of the YouTube videos (F530 to F536).
@@ -219,8 +221,8 @@ pub use view::BackdropView;
 /// What becomes of the player of the videos (F530 to F536).
 pub use view::PlayerStatus;
 pub use view::member_card::{
-    CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView,
-    MemberCardView,
+    CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardPlacement,
+    CardStepView, MemberCardView,
 };
 /// "Profile" tab of the settings (F304).
 pub use view::profile::{
@@ -296,6 +298,8 @@ pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run}
 pub use view::{
     ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsButton, PinsView, SideView,
 };
+/// The music of a voice channel and its card (F527).
+pub use view::{FloatingMusicView, MusicCardView, MusicControlsView, MusicToggleView, MusicView};
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 /// "Amis en ligne" of the home (F372 to F375).
 pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};

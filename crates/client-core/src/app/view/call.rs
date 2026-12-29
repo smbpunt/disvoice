@@ -11,7 +11,7 @@ use super::super::states::ServerStates;
 use super::voice::PriorityMark;
 use super::{
     CallStatus, CallView, MemberView, MembersView, MosaicView, SpeakingView, WebcamsView, banner,
-    playback, voice, watch,
+    music_card, playback, voice, watch,
 };
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::ServerId;
@@ -74,8 +74,8 @@ pub(super) fn view(
         participants,
         mosaic,
         webcams,
-        playing: banner::playing(state, channel, lang),
-        banners: banner::banners(model, states),
+        music: music_card::mark(model, state, (server, channel)),
+        video: banner::in_call(model, states),
         watch: watch::view(model, states, (server, channel)),
         music_lost: playback::music_lost(model, (server, channel)),
     }

@@ -243,11 +243,13 @@ impl AppModel {
         let kept = held.filter_map(|(slider, held)| {
             let of = queue_of(slider);
             let ((server, channel), media) = of;
-            let shown = self.banners(states).contains(&of) || self.banner_apart(states) == Some(of);
+            let shown =
+                self.drawn_here(states).contains(&of) || self.banner_apart(states) == Some(of);
             let state = states.state(server);
             let mine = state.is_some_and(|state| {
                 let facts = ChannelFacts::of(state, channel);
-                facts.controlled(media).is_ok()
+                let controlled = facts.controlled(media);
+                controlled.is_ok_and(|playing| !playing.is_stuck())
             });
             let same = entry_under(slider, states) == held.entry;
             let phase = match held.phase {

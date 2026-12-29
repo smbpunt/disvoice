@@ -433,6 +433,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | T233.1 à T233.9 | Sélection du texte : geste, défilement, liens, mots, copie, changement de canal, puis sous Windows. | |
 | T235.1 à T235.4 | Programme de musique coupé 5 s, 30 s, 2 minutes, 11 minutes. | |
 | T224.1 à T224.7 | Écouter la musique : stéréo, pause et saut, parole avec et sans haut-parleurs, priorité, changement de canal, casque, longue durée. | |
+| T242.2 à T242.6 | Le bot et sa carte : affichage, passage à droite, boutons, sans le contrôle, décompte. | |
 
 ## 12. Mesures chiffrées
 
