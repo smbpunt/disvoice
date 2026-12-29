@@ -1,10 +1,12 @@
 //! Life of one queue of a channel, with a clock moved by hand.
 
 use disvoice_protocol::{
-    ChannelId, EntryNote, PlaybackDuration, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
+    ChannelId, PlaybackDuration, PlaybackEntry, PlaybackRequester, PreviewTitle, VideoId,
 };
 
 use super::*;
+use crate::playback::entry::Trace;
+use crate::playback::notes::NoteOrigin;
 
 /// Position on the wire.
 fn at(seconds: u64) -> PlaybackPosition {
@@ -36,7 +38,9 @@ fn entry(id: u64, requester: u64) -> Entry {
             },
             duration_ms: None,
         },
-        origin: Some(NoteOrigin::new(user(requester), ChannelId::new(1).unwrap())),
+        launch: PlaybackEntryId::new(id).unwrap(),
+        trace: Trace::Due(NoteOrigin::new(user(requester), ChannelId::new(1).unwrap())),
+        note: None,
     }
 }
 
@@ -267,7 +271,7 @@ fn the_end_passes_to_the_next_one_until_none_is_left() {
 }
 
 /// F534: the length of an advertisement, then the right one; at a length
-/// already passed, the entry is due to end, its note left (F539).
+/// already passed, the entry is due to end.
 #[test]
 fn a_wrong_length_is_corrected() {
     let mut queue = queue();
@@ -280,7 +284,6 @@ fn a_wrong_length_is_corrected() {
     assert_eq!(told.entry.duration_ms, Some(length(200)));
     assert_eq!(plays(&mut queue, 1, 5, 0, 20), Ok(Outcome::Current));
     assert!(queue.deadline().is_some_and(|at| at <= s(20)));
-    assert!(queue.take_note().is_some());
 }
 
 /// F522, F534: whoever does not watch tells nothing, and nobody moves the
@@ -335,33 +338,6 @@ fn entries_are_removed_by_name() {
     assert_eq!((current(&queue), waiting(&queue)), (3, vec![]));
 }
 
-/// What the note of an entry says became of it.
-fn outcome_of(note: PlaybackNote) -> PlaybackOutcome {
-    match note {
-        PlaybackNote::Entry(EntryNote { outcome, .. }) => outcome,
-        PlaybackNote::Playlist(_) => panic!("note of an entry expected"),
-    }
-}
-
-/// F539: the note leaves once, when the entry really plays; never for one
-/// that is skipped before.
-#[test]
-fn the_note_leaves_once_when_it_really_plays() {
-    let mut queue = queue();
-    let _ = queue.watch(user(1), s(0));
-    assert!(queue.take_note().is_none());
-    let _ = plays(&mut queue, 1, 100, 0, 1);
-    let (origin, note) = queue.take_note().unwrap();
-    assert_eq!(origin, NoteOrigin::new(user(1), ChannelId::new(1).unwrap()));
-    assert_eq!(outcome_of(note), PlaybackOutcome::Launched);
-    let position_ms = at(3);
-    let _ = queue.control(PlaybackAction::Pause { position_ms }, s(3));
-    let _ = queue.control(PlaybackAction::Resume { position_ms }, s(4));
-    assert!(queue.take_note().is_none());
-    let _ = queue.control(PlaybackAction::Skip, s(5));
-    assert!(queue.take_note().is_none());
-}
-
 /// A new nickname is carried by the entries of the person.
 #[test]
 fn a_new_nickname_reaches_the_entries() {
@@ -374,4 +350,5 @@ fn a_new_nickname_reaches_the_entries() {
 }
 
 mod kinds;
+mod notes;
 mod refused;

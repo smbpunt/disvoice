@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, CurrentPlayback, ErrorCode, MessageBody, OutgoingContent,
+    ChannelId, ClientMessage, CurrentPlayback, ErrorCode, MessageBody, MessageId, OutgoingContent,
     PlaybackAction, PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackEvent, PlaybackMedia,
     PlaybackPosition, PlaybackQueue, PlaybackQueueChange, PlaybackReport, PlaybackRequest,
     PlaybackState, PlaybackTarget, SelfVoice, ServerMessage, Timestamp,
@@ -158,9 +158,25 @@ impl Bench {
     ) -> PlaybackEntryId {
         assert_eq!(self.launch(session, title).await, Ok(0));
         let entry = self.state(channel).await.id();
+        self.noted(channel).await;
         watch(session, entry).await.unwrap();
         plays(session, entry, seconds, 0).await.unwrap();
         entry
+    }
+
+    /// The message of the video that plays in this channel, once its note is
+    /// written and told: until then, `playback_changed` can come at any time.
+    pub async fn noted(&mut self, channel: ChannelId) -> MessageId {
+        let written = async {
+            loop {
+                let [_, videos] = self.both(channel).await;
+                if let Some(note) = videos.current.expect("a video").note {
+                    return note;
+                }
+            }
+        };
+        let limit = Duration::from_secs(15);
+        tokio::time::timeout(limit, written).await.expect("a note")
     }
 
     /// The videos of this channel now, read by the admin; it has no music.

@@ -3,12 +3,13 @@
 
 use disvoice_protocol::{
     BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, EntryNote, FilePolicy,
-    HistoryMode, MessageContent, Nickname, PlaybackMedia, PlaybackOutcome, Position, PreviewTitle,
-    PublicKey, Retention, VideoId,
+    HistoryMode, MessageContent, Nickname, PlaybackCount, PlaybackMedia, PlaybackOutcome,
+    PlaylistId, PlaylistNote, Position, PreviewTitle, PublicKey, Retention, VideoId,
 };
 
 use super::*;
 use crate::auth::login::UserWriter;
+use crate::chat::MessageWriter;
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::storage::SqliteStore;
@@ -20,6 +21,7 @@ trait Store:
     + BanLookup
     + ChannelLookup
     + MessageReader
+    + MessageWriter
     + NoteWriter
     + Atomic
     + UserWriter
@@ -34,6 +36,7 @@ impl<S> Store for S where
         + BanLookup
         + ChannelLookup
         + MessageReader
+        + MessageWriter
         + NoteWriter
         + Atomic
         + UserWriter
@@ -113,6 +116,42 @@ fn a_note_is_signed_by_who_launched<S: Store>(mut store: S) {
     assert_eq!(sent.content, MessageContent::Playback(note));
 }
 
+/// F539: only what became of the entry changes, without a mark of an edit; a
+/// note deleted in between does not come back, and that of a playlist stays.
+fn a_note_is_corrected_unless_it_is_gone<S: Store>(mut store: S) {
+    let (alice, public, _) = prepare(&mut store);
+    let blocked = PlaybackOutcome::Blocked;
+    let sent = write(&mut store, &draft(alice, public)).unwrap().unwrap();
+    let corrected = corrected(&mut store, sent.id, blocked).unwrap();
+    let mut expected = sent.clone();
+    let MessageContent::Playback(PlaybackNote::Entry(note)) = &mut expected.content else {
+        panic!("note of an entry expected")
+    };
+    note.outcome = blocked;
+    assert_eq!(corrected.as_ref(), Some(&expected));
+    assert_eq!(store.message(sent.id).unwrap(), Some(expected));
+
+    let playlist = NoteDraft {
+        note: PlaybackNote::Playlist(PlaylistNote {
+            media: PlaybackMedia::Video,
+            playlist_id: PlaylistId::new("PLune-liste").unwrap(),
+            title: None,
+            added: PlaybackCount::new(3).unwrap(),
+        }),
+        ..draft(alice, public)
+    };
+    let playlist = write(&mut store, &playlist).unwrap();
+    let id = playlist.as_ref().unwrap().id;
+    assert_eq!(super::corrected(&mut store, id, blocked).unwrap(), playlist);
+
+    store.delete_message(sent.id).unwrap();
+    assert_eq!(
+        super::corrected(&mut store, sent.id, blocked).unwrap(),
+        None
+    );
+    assert_eq!(store.message(sent.id).unwrap(), None);
+}
+
 /// F539: the right to write is that of the moment of the note.
 fn no_note_without_the_right_to_write<S: Store>(mut store: S) {
     let (alice, public, reserved) = prepare(&mut store);
@@ -158,6 +197,16 @@ fn a_note_is_signed_by_who_launched_in_memory() {
 #[test]
 fn a_note_is_signed_by_who_launched_in_sqlite() {
     a_note_is_signed_by_who_launched(SqliteStore::open_in_memory().unwrap());
+}
+
+#[test]
+fn a_note_is_corrected_unless_it_is_gone_in_memory() {
+    a_note_is_corrected_unless_it_is_gone(MemoryStore::default());
+}
+
+#[test]
+fn a_note_is_corrected_unless_it_is_gone_in_sqlite() {
+    a_note_is_corrected_unless_it_is_gone(SqliteStore::open_in_memory().unwrap());
 }
 
 #[test]

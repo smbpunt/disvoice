@@ -339,16 +339,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : la musique**
 
-- [ ] **T245** — Serveur : files longues et playlists (sensible, après T234).
-  - 200 éléments dont 100 par personne ; différences ; ordre changé par un admin (`rights/playback.rs`) ; playlist de 200, du programme au serveur, par paquets de 50.
-  - Exigences : F519, F562. Tests : 1 000 changements au hasard, même file chez le client ; arrivée au milieu d'un ajout ; un membre ne change pas l'ordre ; un voisin de l'autre file, sans effet.
-- [ ] **T238** — Serveur : messages de lecture (sensible, après T245).
-  - Message dès le tour d'une vidéo, corrigé si YouTube refuse après ; message unique d'une playlist ; numéro du message dans la lecture en cours ; recherche, rétention, stockage en mémoire.
-  - Exigences : F539, F540, F543, F563. Tests : ordre créer puis corriger ; message supprimé entre les deux ; une playlist donne un seul message, avec le bon nombre d'ajouts, même si des éléments sont refusés ; même vidéo lancée deux fois ; vocal que le lecteur du message ne voit pas.
-- [ ] **T240** — Programme de musique : refus de YouTube et processus (sensible, après T245).
-  - Attente de 10 puis 30 minutes, partagée avec les essais de mise à jour, gardée dans `/data` ; `address_refused` ; compte propre à l'image et limite du système sur les processus.
-  - [MUSIQUE.md](MUSIQUE.md) et `docker-compose.yml` : NAS dont les conteneurs n'ont pas Internet (`network_mode: host`, adresse `127.0.0.1:7443` au lieu de `disvoice:7443`, moins d'isolement, à n'utiliser que dans ce cas), `pids_limit` ignoré par certains noyaux, l'attente.
-  - Exigences : F547, F550, F564 (programme). Tests : horloge injectée, faux `yt-dlp` qui compte ses lancements ; mise à jour reportée sans marquer la version refusée.
 - [ ] **T222** — Serveur : musique dans le vocal (sensible, après T220, T232 et T238). **T218 d'abord** : tableau ci-dessus.
   - Demandes de trames au programme, blocs hors de la limite de messages, `voice/music.rs`, `TrackSource`, cadence, vérification des trames, fin donnée par le programme, morceau suivant préparé, une seconde avant d'ouvrir après un passage ou un échec.
   - Exigences : F544, F547, F548. Tests : horloge injectée ; trame trop grosse, trop longue ou non demandée ; musique et vidéo en même temps ; auditeurs du canal seulement ; charge de F548. Si la tâche déborde, la couper entre `music/` (demandes, blocs) et `voice/music.rs` (piste, cadence).
@@ -376,8 +366,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T229** — Client : corrections d'affichage (normale). Causes et pistes déjà trouvées : [essais.md](v1.14/essais.md#retours-à-corriger-dans-la-0140-beta2).
   - Boutons de la fenêtre : zones réinscrites à chaque image, clic laissé passer par les cinq menus. Curseurs : `track` en `flex`. Avatars : `centred`. Rangée sans webcam : ni place, ni écart (`stage.rs`, `mosaic.rs`).
   - Exigences : F181, F185, F306, F481, F556, F557. Tests : sans webcam, ni rangée ni écart ; avec une webcam pas encore vue, la rangée reste ; ce qui laisse passer le clic ; gardes sur le code des vues pour `track` et `centred`, faute de test de rendu.
-- [ ] **T231** — Client : bandeaux d'information (normale). Un type par texte ([classement](v1.14/decisions.md#v114--choix-techniques-de-la-0140-beta2-28122026)), horloge injectée de `runtime/run.rs`, bandeau d'une ligne. Exigences : F134, F559. Tests : type de chaque texte de F134, retour du message important, bandeau caché, vidéo à 860 × 600.
-- [ ] **T232** — Anneau de parole et bouton des épinglés (sensible, après T237). Le serveur retient qui parle ; le client l'oublie en partant ; épinglés lisibles donnés avec l'historique. Exigences : F171, F181, F218, F440.
 - [ ] **T239** — Réduction de bruit (sensible : chaîne audio, client seul). Un retard isolé ne compte pas, la cause est gardée, le niveau montré est celui appliqué, recliquer réessaie. Seuils à régler : départ à 10 retards en 5 secondes. Le fil audio n'attend jamais 30 ms à chaque bloc. Exigence : F126.
 - [ ] **T233** — Client : sélection du texte du chat (normale, après T229). Tableau ci-dessus d'abord. Contraste de la sélection vérifié dans chaque thème. Exigence : F560.
 

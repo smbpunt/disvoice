@@ -3,14 +3,14 @@
 //! their order, and wakes up when an entry ends. It waits for the registry
 //! only, which itself waits for no client; the notes are written apart.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, PlaybackNote};
+use disvoice_protocol::ErrorCode;
 
 use super::channels::{AddRefusal, Playbacks, Untold, change_messages};
 use super::handle::{AddReply, Added, Command, Inbox, Reply};
-use super::notes::{self, NoteOrigin};
+use super::notes::writing::{self, Notes};
 use crate::clock::Timer;
 use crate::hub::{HubClosed, HubHandle, Scope};
 use crate::net::Context;
@@ -22,7 +22,7 @@ pub(crate) fn spawn(context: &Arc<Context>, inbox: Inbox, timer: Arc<dyn Timer>)
     let task = Task {
         playbacks: Playbacks::default(),
         hub: context.hub.clone(),
-        context: Arc::downgrade(context),
+        notes: writing::spawn(Arc::downgrade(context)),
     };
     tokio::spawn(run(task, inbox, timer));
 }
@@ -30,7 +30,7 @@ pub(crate) fn spawn(context: &Arc<Context>, inbox: Inbox, timer: Arc<dyn Timer>)
 struct Task {
     playbacks: Playbacks,
     hub: HubHandle,
-    context: Weak<Context>,
+    notes: Notes,
 }
 
 async fn run(mut task: Task, mut inbox: Inbox, timer: Arc<dyn Timer>) {
@@ -97,9 +97,10 @@ impl Task {
                 playbacks.remove(&entries, now);
                 return Some(Answer::Done(reply, Ok(())));
             }
-            Command::Add { entries, reply } => {
-                return Some(Answer::Added(reply, playbacks.add_all(entries, now)));
+            Command::Add { addition, reply } => {
+                return Some(Answer::Added(reply, playbacks.add_all(addition, now)));
             }
+            Command::Noted { launch, message } => playbacks.noted(launch, message),
             // Whoever asked may have given up.
             Command::Launched { reply } => {
                 let _ = reply.send(playbacks.launched().collect());
@@ -162,18 +163,9 @@ impl Task {
                 self.hub.tell_playback(user, deck.channel, messages).await?;
             }
         }
-        for (origin, note) in notes {
-            self.leave_note(origin, note);
+        for (deck, order) in notes {
+            self.notes.order(deck, order);
         }
         Ok(())
-    }
-
-    /// Leaves the note of an entry (F539) without waiting: it goes through the
-    /// database.
-    fn leave_note(&self, origin: NoteOrigin, note: PlaybackNote) {
-        // Gone: the server is stopping.
-        if let Some(context) = self.context.upgrade() {
-            tokio::spawn(async move { notes::leave(&context, origin, note).await });
-        }
     }
 }

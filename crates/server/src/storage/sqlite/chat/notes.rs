@@ -8,7 +8,7 @@ use rusqlite::{Connection, params};
 
 use crate::playback::notes::{NoteDraft, NoteWriter};
 use crate::storage::StoreError;
-use crate::storage::sqlite::{SqliteStore, id_from_sql, search};
+use crate::storage::sqlite::{SqliteStore, id_from_sql, id_to_sql, search};
 
 /// Media as written in the column `media`, the value of the protocol.
 fn media_to_sql(media: PlaybackMedia) -> &'static str {
@@ -78,5 +78,15 @@ impl NoteWriter for SqliteStore {
         search::index(&transaction, id, title.unwrap_or_default())?;
         transaction.commit()?;
         id_from_sql(id)
+    }
+
+    /// Its title does not change: nothing to index again.
+    fn correct_note(&mut self, id: MessageId, outcome: PlaybackOutcome) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE playback_notes SET outcome = ?2
+             WHERE message_id = ?1 AND outcome IS NOT NULL",
+            params![id_to_sql(id)?, outcome_to_sql(outcome)],
+        )?;
+        Ok(())
     }
 }

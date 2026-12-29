@@ -5,12 +5,12 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    EntryNote, Nickname, PlaybackDuration, PlaybackEntry, PlaybackMedia, PlaybackNote,
-    PlaybackOutcome, PlaybackState, UserId,
+    EntryNote, MessageId, Nickname, PlaybackDuration, PlaybackEntry, PlaybackEntryId,
+    PlaybackMedia, PlaybackNote, PlaybackOutcome, PlaybackState, UserId,
 };
 
 use super::clock::EntryClock;
-use super::notes::NoteOrigin;
+use super::notes::{NoteOrder, NoteOrigin};
 use super::reports::{self, Finding, Lengths, Word};
 
 /// Entry of a queue.
@@ -18,8 +18,24 @@ use super::reports::{self, Finding, Lengths, Word};
 pub(super) struct Entry {
     /// What is told of it.
     pub(super) shown: PlaybackEntry,
-    /// Where its note goes, until it leaves (F539).
-    pub(super) origin: Option<NoteOrigin>,
+    /// First entry launched with it: itself, or that of its playlist. They all
+    /// have the same note (F563).
+    pub(super) launch: PlaybackEntryId,
+    /// What there still is to write of it in the chat.
+    pub(super) trace: Trace,
+    /// The message of its note, once written.
+    pub(super) note: Option<MessageId>,
+}
+
+/// What an entry still has to write in the chat (F539).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Trace {
+    /// Its note, there.
+    Due(NoteOrigin),
+    /// Its note is left; if it is refused, the note will say so.
+    Left,
+    /// Nothing: its note is right, or is that of its playlist (F563).
+    Settled,
 }
 
 impl Entry {
@@ -29,6 +45,16 @@ impl Entry {
         if requester.user_id == user {
             requester.nickname = nickname.clone();
         }
+    }
+
+    /// The note of what was launched with `launch` is this message; is it that
+    /// of this entry?
+    pub(super) fn noted(&mut self, launch: PlaybackEntryId, message: MessageId) -> bool {
+        let its_own = self.launch == launch;
+        if its_own {
+            self.note = Some(message);
+        }
+        its_own
     }
 }
 
@@ -113,20 +139,58 @@ impl Current {
         reports::given_up(shown.chain(self.played.iter().map(|_| None)))
     }
 
-    /// Its note, if it did not leave it yet (F539).
-    pub(super) fn take_note(
-        &mut self,
-        outcome: PlaybackOutcome,
-    ) -> Option<(NoteOrigin, PlaybackNote)> {
-        let origin = self.entry.origin.take()?;
+    /// The note it leaves, once: a video as soon as its turn comes, watched or
+    /// not; a piece of music when it really plays (F539).
+    pub(super) fn turn_note(&mut self) -> Option<NoteOrder> {
+        let after = match self.media {
+            PlaybackMedia::Video => Trace::Left,
+            PlaybackMedia::Music if self.clock.state() == PlaybackState::Playing => Trace::Settled,
+            PlaybackMedia::Music => return None,
+        };
+        match std::mem::replace(&mut self.entry.trace, Trace::Settled) {
+            Trace::Due(origin) => {
+                self.entry.trace = after;
+                Some(self.leave(origin, PlaybackOutcome::Launched))
+            }
+            other => {
+                self.entry.trace = other;
+                None
+            }
+        }
+    }
+
+    /// It is given up: its note says why, the one it already left included
+    /// (F536, F539).
+    pub(super) fn refusal_note(&mut self, outcome: PlaybackOutcome) -> Option<NoteOrder> {
+        match std::mem::replace(&mut self.entry.trace, Trace::Settled) {
+            Trace::Due(origin) => Some(self.leave(origin, outcome)),
+            Trace::Left => Some(NoteOrder::Correct {
+                entry_id: self.entry.shown.entry_id,
+                outcome,
+            }),
+            Trace::Settled => None,
+        }
+    }
+
+    /// Someone really watched it: whatever happens next, it was not refused.
+    pub(super) fn settle_note(&mut self) {
+        if self.entry.trace == Trace::Left {
+            self.entry.trace = Trace::Settled;
+        }
+    }
+
+    fn leave(&self, origin: NoteOrigin, outcome: PlaybackOutcome) -> NoteOrder {
         let shown = &self.entry.shown;
-        let note = PlaybackNote::Entry(EntryNote {
-            media: self.media,
-            video_id: shown.video_id.clone(),
-            title: shown.title.clone(),
-            outcome,
-        });
-        Some((origin, note))
+        NoteOrder::Leave {
+            launch: self.entry.launch,
+            origin,
+            note: PlaybackNote::Entry(EntryNote {
+                media: self.media,
+                video_id: shown.video_id.clone(),
+                title: shown.title.clone(),
+                outcome,
+            }),
+        }
     }
 
     /// Its length, once it is known.

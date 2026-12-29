@@ -81,11 +81,13 @@ async fn the_queue_is_told_inside_only() {
         launched.unwrap();
         told.extend(meanwhile);
     }
+    // What plays, then the number of its note (F539).
+    bench.noted(salon).await;
     told.extend(bench.told(&mut alice).await);
     let (current, queues) = told_channels(&told);
-    assert_eq!((current, queues), (vec![salon], vec![salon, salon]));
+    assert_eq!((current, queues), (vec![salon; 2], vec![salon, salon]));
     let (current, queues) = told_channels(&bench.told(&mut bob).await);
-    assert_eq!((current, queues), (vec![salon], vec![]));
+    assert_eq!((current, queues), (vec![salon; 2], vec![]));
 
     // A newcomer learns what plays from `welcome`; the queue on arrival.
     let mut dave = bench.member("dave").await;

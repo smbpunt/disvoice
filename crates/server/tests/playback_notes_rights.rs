@@ -16,10 +16,10 @@ mod youtube_common;
 use direct_common::{direct_with, list};
 use disvoice_protocol::{
     BanDuration, ChannelAudience, ChannelId, CleanupAction, ClientMessage, ErrorCode,
-    PlaybackTarget, Retention, Role, ServerMessage,
+    PlaybackOutcome, PlaybackTarget, Retention, Role, ServerMessage,
 };
 use files_common::Session;
-use note_common::{Bench, is_note, next_note, play, rows_left, skip, video_id};
+use note_common::{Bench, Wrote, is_note, next_wrote, play, rows_left, skip, video_id};
 use play_common::{Refused, join, launch, video};
 use preview_common::received;
 use storage_common::{DAY, apply, history, messages_of, messages_until, pin, set_retention};
@@ -44,6 +44,17 @@ async fn set_role(admin: &mut Session, target: &Session, role: Role) {
     admin.ask(request).await.0.unwrap();
 }
 
+/// The admin reads the notes up to this one: those ordered before are written,
+/// or never will be.
+async fn read_until(admin: &mut Session, title: &str) {
+    loop {
+        let (Wrote::Left(read, _) | Wrote::Corrected(read, _)) = next_wrote(admin).await.0;
+        if read == title {
+            return;
+        }
+    }
+}
+
 /// F539: the channel reserved since the launch, the admin demoted since: no
 /// note, for nobody; the right back, the notes too. A reserved channel tells
 /// its notes to the admins only.
@@ -51,36 +62,41 @@ async fn set_role(admin: &mut Session, target: &Session, role: Role) {
 async fn no_note_where_the_requester_no_longer_writes() {
     let mut bench = Bench::start().await;
     let general = bench.general;
+    let other = bench.admin.channel("autre");
     let reserve = |audience| ClientMessage::SetChannelAudience {
         channel_id: general,
         audience,
     };
+    let first = bench.launch(general, "public").await;
     let entry = bench.launch(general, "réservé").await;
+    let mark = bench.launch(other, "repère un").await;
     let reserved = reserve(ChannelAudience::Admins);
     bench.admin.ask(reserved).await.0.unwrap();
-    play(&mut bench.alice, entry).await;
+    skip(&mut bench.alice, first).await;
     skip(&mut bench.alice, entry).await;
+    read_until(&mut bench.admin, "repère un").await;
+    skip(&mut bench.alice, mark).await;
+
     set_role(&mut bench.admin, &bench.alice, Role::Admin).await;
-    bench.leave(general, "admin").await;
+    let first = bench.launch(general, "admin").await;
+    read_until(&mut bench.admin, "admin").await;
     let entry = bench.launch(general, "rétrogradée").await;
+    let mark = bench.launch(other, "repère deux").await;
     set_role(&mut bench.admin, &bench.alice, Role::Member).await;
-    play(&mut bench.alice, entry).await;
+    skip(&mut bench.alice, first).await;
     skip(&mut bench.alice, entry).await;
+    read_until(&mut bench.admin, "repère deux").await;
+    skip(&mut bench.alice, mark).await;
 
     let open = reserve(ChannelAudience::Everyone);
     bench.admin.ask(open).await.0.unwrap();
     bench.leave(general, "rouvert").await;
-    let seen = next_note(&mut bench.bob).await;
-    let disvoice_protocol::MessageContent::Playback(first) = seen.content else {
-        unreachable!()
-    };
-    assert_eq!(
-        note_common::left(&first).0,
-        "rouvert",
-        "nothing told before"
-    );
+    for title in ["public", "repère un", "repère deux", "rouvert"] {
+        let launched = Wrote::Left(title.to_owned(), PlaybackOutcome::Launched);
+        assert_eq!(next_wrote(&mut bench.bob).await.0, launched);
+    }
     let left = titles(&mut bench.admin, general).await;
-    assert_eq!(left, ["admin", "rouvert"]);
+    assert_eq!(left, ["public", "admin", "rouvert"]);
     bench.previews.server.shutdown().await;
 }
 
@@ -91,23 +107,24 @@ async fn a_requester_gone_leaves_a_note_unless_banned() {
     let mut bench = Bench::start().await;
     let (alice, general) = (bench.alice.user_id, bench.general);
     join(&mut bench.bob, bench.voice).await.unwrap();
-    let first = bench.launch(general, "partie").await;
-    let second = bench.launch(general, "bannie").await;
+    let first = bench.launch(general, "présente").await;
+    let second = bench.launch(general, "partie").await;
+    bench.launch(general, "bannie").await;
     let kick = ClientMessage::Kick { user_id: alice };
     bench.admin.ask(kick).await.0.unwrap();
-    play(&mut bench.bob, first).await;
-    next_note(&mut bench.admin).await;
     skip(&mut bench.bob, first).await;
+    read_until(&mut bench.admin, "partie").await;
     let ban = ClientMessage::Ban {
         user_id: alice,
         duration: BanDuration::Permanent,
     };
     bench.admin.ask(ban).await.0.unwrap();
-    play(&mut bench.bob, second).await;
+    skip(&mut bench.bob, second).await;
     let quiet = std::time::Duration::from_millis(300);
     let told = received(&mut bench.admin, quiet).await;
     assert!(!told.iter().any(is_note), "{told:?}");
-    assert_eq!(titles(&mut bench.admin, general).await, ["partie"]);
+    let left = titles(&mut bench.admin, general).await;
+    assert_eq!(left, ["présente", "partie"]);
     bench.previews.server.shutdown().await;
 }
 
@@ -122,17 +139,22 @@ async fn no_note_in_a_conversation_nor_a_deleted_channel() {
     let request = video(direct, PlaybackTarget::Video { video_id });
     let refused = launch(&mut bench.alice, request).await.0;
     assert_eq!(refused, Err(Refused::Error(ErrorCode::InvalidState)));
+    let first = bench.launch(other, "avant").await;
+    read_until(&mut bench.admin, "avant").await;
     let entry = bench.launch(other, "supprimé").await;
     let delete = ClientMessage::DeleteChannel { channel_id: other };
     bench.admin.ask(delete).await.0.unwrap();
+    skip(&mut bench.alice, first).await;
     play(&mut bench.alice, entry).await;
     assert_eq!(history(&mut bench.alice, direct).await, []);
-    // The conversation did not even appear for the other member (F322).
-    assert_eq!(list(&mut bench.bob).await.conversations, []);
+    let avant = Wrote::Left("avant".into(), PlaybackOutcome::Launched);
+    assert_eq!(next_wrote(&mut bench.bob).await.0, avant);
     let quiet = std::time::Duration::from_millis(300);
     for session in [&mut bench.alice, &mut bench.bob, &mut bench.admin] {
         assert!(!received(session, quiet).await.iter().any(is_note));
     }
+    // The conversation did not even appear for the other member (F322).
+    assert_eq!(list(&mut bench.bob).await.conversations, []);
     bench.previews.server.shutdown().await;
     assert_eq!(rows_left(bench.previews.data.path()), (0, 0));
 }

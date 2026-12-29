@@ -1,10 +1,10 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelPlayback, DirectPeers, FeatureState,
-    FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures,
-    Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits,
-    ThemeId, UnreadCount, VideoLimits, VoiceState, WebcamInfo,
+    AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChannelPlayback, DirectPeers,
+    FeatureState, FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation,
+    ProfileFeatures, Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo,
+    StorageAlert, StorageLimits, ThemeId, UnreadCount, VideoLimits, VoiceState, WebcamInfo,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -103,9 +103,10 @@ pub(crate) trait LayoutStore {
     fn layout(&self) -> Result<Layout, StoreError>;
 }
 
-/// Most playbacks held by a snapshot: with the longest titles, more of them
-/// would not leave room for the rest in a frame. Whoever receives that many is
-/// told all of them right after (`PlaybackHandle::tell_all`).
+/// Most playbacks held by a snapshot, those of the voice channel of its reader
+/// first: with the longest titles, more of them would not leave room for the
+/// rest in a frame. Whoever receives that many is told all of them right after
+/// (`PlaybackHandle::tell_all`).
 pub(crate) const MAX_SNAPSHOT_PLAYBACKS: usize = 16;
 
 /// The whole server state, before filtering according to what a session sees.
@@ -130,6 +131,8 @@ pub(crate) struct ServerView {
     pub(crate) shares: Vec<ShareInfo>,
     /// Webcams on, all channels combined.
     pub(crate) webcams: Vec<WebcamInfo>,
+    /// Voice channel where the user of the session is.
+    pub(crate) seat: Option<ChannelId>,
     /// What plays, all channels combined, by channel.
     pub(crate) playbacks: Vec<ChannelPlayback>,
     /// Unread counts of the session, all channels combined.
@@ -166,7 +169,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     webcams.retain(|webcam| visible(webcam.channel_id));
     let mut playbacks = view.playbacks;
     playbacks.retain(|playback| visible(playback.channel_id));
-    playbacks.truncate(MAX_SNAPSHOT_PLAYBACKS);
+    keep_closest(&mut playbacks, view.seat);
     let unread = view
         .unread
         .into_iter()
@@ -201,13 +204,20 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     }
 }
 
+/// Bounds what a snapshot tells of the playbacks, that of their own voice
+/// channel first: left out, its video would be over for its viewer.
+fn keep_closest(playbacks: &mut Vec<ChannelPlayback>, seat: Option<ChannelId>) {
+    playbacks.sort_by_key(|playback| Some(playback.channel_id) != seat);
+    playbacks.truncate(MAX_SNAPSHOT_PLAYBACKS);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::rights::HistoryFloor;
     use disvoice_protocol::{
-        ChannelAudience, ChannelId, ChannelKind, ChannelName, HistoryMode, Position, Role,
-        ServerMute, ShareAudio, ShareSource, UserId, VideoBitrate,
+        ChannelAudience, ChannelKind, ChannelName, HistoryMode, Position, Role, ServerMute,
+        ShareAudio, ShareSource, UserId, VideoBitrate,
     };
 
     fn view() -> ServerView {
@@ -278,6 +288,7 @@ mod tests {
                     channel_id,
                 })
                 .to_vec(),
+            seat: None,
             playbacks: Vec::new(),
             unread: channels
                 .map(|channel_id| UnreadCount {

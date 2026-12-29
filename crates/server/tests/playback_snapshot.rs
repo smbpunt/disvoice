@@ -1,5 +1,6 @@
-//! `welcome` while a great many channels play (F543): it stays within a
-//! frame, and nothing is missing once the messages that follow are read.
+//! The state of the server while a great many channels play (F543): it stays
+//! within a frame, and nothing is missing once the messages that follow are
+//! read.
 
 mod common;
 mod files_common;
@@ -12,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use common::Client;
 use disvoice_protocol::{
-    CurrentPlayback, MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent,
-    PlaybackMedia, Status,
+    ClientMessage, CurrentPlayback, MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS,
+    PlaybackEvent, PlaybackMedia, Role, ServerMessage, Status,
 };
 use files_common::Session;
 use music_common::{Program, declared, key, launched};
@@ -128,5 +129,47 @@ async fn a_welcome_too_short_for_both_is_completed() {
         seen.insert((*channel_id, *media), title(current));
     }
     assert_eq!(seen, expected);
+    bench.server.shutdown().await;
+}
+
+/// F533, F543: too many play for a refreshed state to hold them all: it holds
+/// those of the voice channel of its reader first, whose player would close
+/// without its video, even told right after.
+#[tokio::test]
+async fn a_refreshed_state_holds_ones_own_channel_first() {
+    let mut channels = declared();
+    for n in 0..9 {
+        channels += &format!("[[channels]]\nname = \"v{n}\"\ntype = \"voice\"\n");
+    }
+    let mut bench = Bench::with_channels(&channels).await;
+    let mut program = Program::connect(bench.server.local_addr(), &key()).await;
+    let mut alice = bench.member("alice").await;
+    // She stays in the last one, the ninth.
+    for n in 0..9 {
+        let channel = bench.channel(&format!("v{n}"));
+        join(&mut alice, channel).await.unwrap();
+        for media in PlaybackMedia::ALL {
+            let launch = (media, "Un titre");
+            let queued = launched(&bench, &mut program, &mut alice, launch).await;
+            assert_eq!(queued, Ok((0, 1, 1)));
+        }
+    }
+    let promotion = ClientMessage::SetRole {
+        user_id: alice.user_id,
+        role: Role::Admin,
+    };
+    bench.root.ask(promotion).await.0.unwrap();
+    let refreshed = |message: &_| matches!(message, ServerMessage::ViewRefreshed { .. });
+    let ServerMessage::ViewRefreshed { server } = alice.wait_for(refreshed).await else {
+        unreachable!()
+    };
+    let held = server
+        .playbacks
+        .iter()
+        .map(|one| (one.channel_id, one.media));
+    let held: Vec<_> = held.collect();
+    assert_eq!(held.len(), 16);
+    let hers = PlaybackMedia::ALL.map(|media| (bench.channel("v8"), media));
+    assert_eq!(held[..2], hers);
     bench.server.shutdown().await;
 }

@@ -1,6 +1,8 @@
-//! The note an entry leaves in the chat once it really plays, or once it is
-//! refused (F539, F540): a message in the name of the person who asked for
-//! it, without text, in the text channel they launched it from. It holds
+//! The notes that the music and the videos leave in the chat: that of an entry,
+//! as soon as its turn comes for a video, once it really plays for a piece of
+//! music, or when it is refused (F539, F540); or the only one of a playlist, as
+//! soon as it is added (F563). A message in the name of the person who asked
+//! for it, without text, in the text channel they launched it from. It holds
 //! data only: each client writes the sentence in its own language, and the
 //! voice channel is never named.
 //!
@@ -8,20 +10,23 @@
 //! entry is launched: the person may have disconnected, lost their role, been
 //! banned, and the channel may be reserved or gone since.
 
-use disvoice_protocol::{ChannelId, ChatMessage, MessageId, PlaybackNote, Timestamp, UserId};
+pub(super) mod writing;
+
+use disvoice_protocol::{
+    ChannelId, ChatMessage, MessageId, PlaybackEntryId, PlaybackNote, PlaybackOutcome, Timestamp,
+    UserId,
+};
 
 use crate::auth::login::{BanLookup, RoleLookup};
-use crate::chat::{ChannelLookup, ChatPlace, MessageDraft, MessageReader, broadcast_chat};
-use crate::hub::ChatEvent;
+use crate::chat::{ChannelLookup, ChatPlace, MessageDraft, MessageReader};
 use crate::moderation::UserDirectory;
-use crate::net::Context;
 use crate::provisioning::Atomic;
 use crate::rights::{self, Action};
 use crate::storage::StoreError;
 
-/// Where the note of an entry goes: kept with the entry from its launch,
-/// apart from what the voice channel is told of it (F543). Neither `Clone`
-/// nor `Copy`: [`leave`] takes it, so that an entry leaves one note at most
+/// Where a note goes: kept with the entry from its launch, apart from what the
+/// voice channel is told of it (F543). Neither `Clone` nor `Copy`:
+/// [`NoteOrder::Leave`] takes it, so that an entry leaves one note at most
 /// (F539).
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct NoteOrigin {
@@ -70,30 +75,45 @@ pub(crate) trait NoteWriter {
     /// Stores a message with its note, found by its title (F540); its
     /// identifier grows with time.
     fn insert_note(&mut self, draft: &NoteDraft) -> Result<MessageId, StoreError>;
+
+    /// Changes what the note of an entry says became of it; a message that is
+    /// gone, or is no such note, is left as it is.
+    fn correct_note(&mut self, id: MessageId, outcome: PlaybackOutcome) -> Result<(), StoreError>;
 }
 
-/// Leaves the note of an entry in the chat, then sends it to those who read
-/// the channel. No note if the person can no longer write there (F539).
-/// A failure is logged: it never stops what plays.
-pub(crate) async fn leave(context: &Context, origin: NoteOrigin, note: PlaybackNote) {
-    let draft = NoteDraft {
-        channel_id: origin.text_channel,
-        author_id: origin.requester,
-        note,
-        created_at: context.clock.now(),
-    };
-    let written = context.database.call(move |db| write(db, &draft)).await;
-    let message = match written {
-        Ok(Ok(Some(message))) => message,
-        Ok(Ok(None)) => return,
-        Ok(Err(error)) | Err(error) => {
-            tracing::warn!("note of a playback not written: {error}");
-            return;
-        }
-    };
-    if let Err(error) = broadcast_chat(context, ChatEvent::Created, message).await {
-        tracing::warn!("note of a playback not sent: {error:?}");
-    }
+/// Something to write in the chat: the queues order it, [`writing`] does it, one
+/// after the other.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum NoteOrder {
+    /// Leaves this note, that of everything launched with the entry `launch`:
+    /// itself, or its playlist (F563).
+    Leave {
+        launch: PlaybackEntryId,
+        origin: NoteOrigin,
+        note: PlaybackNote,
+    },
+    /// The last entry of its queue to have left a note is refused after all:
+    /// the note says so (F539).
+    Correct {
+        entry_id: PlaybackEntryId,
+        outcome: PlaybackOutcome,
+    },
+}
+
+/// Corrects the note `id` and returns its message, `None` if it is gone. It is
+/// no edit: the message does not say that it was edited.
+fn corrected<S>(
+    store: &mut S,
+    id: MessageId,
+    outcome: PlaybackOutcome,
+) -> Result<Option<ChatMessage>, StoreError>
+where
+    S: MessageReader + NoteWriter + Atomic,
+{
+    store.atomically(|store| {
+        store.correct_note(id, outcome)?;
+        store.message(id)
+    })
 }
 
 /// Stores the note of `draft` and returns its message; `None` if its author

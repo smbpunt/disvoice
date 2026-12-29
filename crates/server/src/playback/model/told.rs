@@ -12,7 +12,7 @@ impl Queue {
         CurrentPlayback {
             entry: self.current().shown.clone(),
             clock: self.current.clock.told(now),
-            note: None,
+            note: self.current().note,
             hold: None,
         }
     }

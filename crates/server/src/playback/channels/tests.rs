@@ -2,13 +2,14 @@
 //! hand.
 
 use disvoice_protocol::{
-    EntryNote, PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackNote,
-    PlaybackOutcome, PlaybackPosition, PlaybackRequester, PlaybackState, PreviewTitle, Role,
+    PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
+    PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle, QueuePlace, Role,
     ServerMessage, VideoId,
 };
 
 use super::*;
-use crate::playback::handle::{Order, Played};
+use crate::playback::handle::{Added, Addition, NewEntry, Order, Played, Playlist};
+use crate::playback::notes::NoteOrder;
 use crate::playback::reports::Finding;
 
 const ALICE: u64 = 1;
@@ -62,6 +63,20 @@ fn new_entry(requester: u64, place: u64) -> NewEntry {
         video_id: VideoId::new("dQw4w9WgXcQ").unwrap(),
         title: PreviewTitle::new("Un titre").unwrap(),
         length: None,
+    }
+}
+
+impl Playbacks {
+    /// Launches this entry alone; its place.
+    fn add(&mut self, new: NewEntry, now: Duration) -> Result<QueuePlace, AddRefusal> {
+        self.place(new, None, now)
+    }
+
+    /// Launches the entries of a playlist without a name.
+    fn add_playlist(&mut self, entries: Vec<NewEntry>, now: Duration) -> Result<Added, AddRefusal> {
+        let id = PlaylistId::new("PLune-liste").unwrap();
+        let playlist = Some(Playlist { id, title: None });
+        self.add_all(Addition { entries, playlist }, now)
     }
 }
 
@@ -230,7 +245,6 @@ fn the_players_are_those_of_the_channel() {
     assert_eq!(playbacks.run(member(BOB), watch(1), s(2)), Ok(()));
     assert_eq!(playbacks.run(member(BOB), plays(1), s(3)), Ok(()));
     assert_eq!(state(&playbacks, 1, 3), Some(PlaybackState::Playing));
-    assert_eq!(playbacks.take_untold().notes.len(), 1);
     // Moving to another channel is leaving this one.
     playbacks.seated(who(BOB), channel(2), s(4));
     assert_eq!(state(&playbacks, 1, 4), Some(PlaybackState::Waiting));
@@ -310,13 +324,6 @@ fn the_entries_no_longer_allowed_are_removed() {
     assert_eq!(state(&playbacks, 1, 1), Some(PlaybackState::Waiting));
 }
 
-fn outcome_of(note: &PlaybackNote) -> PlaybackOutcome {
-    match note {
-        PlaybackNote::Entry(EntryNote { outcome, .. }) => *outcome,
-        PlaybackNote::Playlist(_) => panic!("note of an entry expected"),
-    }
-}
-
 fn blocked(entry: u64) -> Order {
     Order::Refuses {
         entry_id: id(entry),
@@ -337,9 +344,12 @@ fn who_passes_a_refused_video() {
         assert_eq!(playbacks.run(asker, blocked(1), s(2)), Ok(()));
         assert_eq!(entries(&playbacks), [], "{asker:?}");
         let untold = playbacks.take_untold();
-        assert_eq!(untold.notes.len(), 1);
-        assert_eq!(outcome_of(&untold.notes[0].1), PlaybackOutcome::Blocked);
-        // Too late for the other one: nothing to refuse, no second note.
+        let refused = NoteOrder::Correct {
+            entry_id: id(1),
+            outcome: PlaybackOutcome::Blocked,
+        };
+        assert_eq!(untold.notes, [(videos_of(1), refused)]);
+        // Too late for the other one: nothing to refuse, nothing to write.
         assert_eq!(playbacks.run(member(BOB), blocked(1), s(3)), Ok(()));
         assert!(silent(&mut playbacks));
     }
@@ -358,10 +368,10 @@ fn a_departure_leaves_the_word_to_the_others() {
     assert_eq!(entries(&playbacks), [(1, 1)]);
     playbacks.left(user(ALICE), s(3));
     assert_eq!(entries(&playbacks), []);
-    let outcome = outcome_of(&playbacks.take_untold().notes[0].1);
-    assert_eq!(outcome, PlaybackOutcome::Blocked);
+    assert!(!silent(&mut playbacks));
 }
 
 mod apart;
 mod follow;
+mod notes;
 mod order;

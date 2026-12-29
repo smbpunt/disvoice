@@ -213,6 +213,7 @@ impl Work {
             place,
             media,
             items: found.items,
+            playlist: found.playlist,
         };
         match launch(&context, entries).await {
             Ok(added) => {

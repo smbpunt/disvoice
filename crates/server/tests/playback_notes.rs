@@ -18,10 +18,13 @@ use std::time::Duration;
 
 use direct_common::mark_read;
 use disvoice_protocol::{
-    ClientMessage, EntryNote, ErrorCode, MessageContent, PlaybackDuration, PlaybackNote,
-    PlaybackOutcome, PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
+    ChatMessage, ClientMessage, ErrorCode, MessageContent, PlaybackDuration, PlaybackOutcome,
+    PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
 };
-use note_common::{Bench, delete, is_note, next_note, note, reply, search, skip, unread, video_id};
+use note_common::Wrote::{Corrected, Left};
+use note_common::{
+    Bench, delete, is_note, next_wrote, note, reply, search, skip, unread, video_id,
+};
 use play_common::{at, report, watch};
 use preview_common::received;
 use profile_common::fetch_profile;
@@ -29,7 +32,8 @@ use storage_common::{history, pin};
 use youtube_common::oembed_path;
 
 /// F539, F536: signed by the person who launched, data only; neither a
-/// sentence nor the voice channel, whatever became of the video.
+/// sentence nor the voice channel. Refused later, the same message says why, as
+/// if it always had: no mark of an edit.
 #[tokio::test]
 async fn a_note_holds_data_only() {
     let mut bench = Bench::start().await;
@@ -38,32 +42,33 @@ async fn a_note_holds_data_only() {
         duration_ms: PlaybackDuration::new(600_000).unwrap(),
         position_ms: at(0),
     };
-    for (said, outcome) in [
-        (played, PlaybackOutcome::Launched),
-        (PlaybackReport::Blocked, PlaybackOutcome::Blocked),
-        (PlaybackReport::Live, PlaybackOutcome::Live),
+    for (said, corrected) in [
+        (played, None),
+        (PlaybackReport::Blocked, Some(PlaybackOutcome::Blocked)),
+        (PlaybackReport::Live, Some(PlaybackOutcome::Live)),
     ] {
-        let PlaybackNote::Entry(launched) = note("Un titre") else {
-            unreachable!()
-        };
-        let left = PlaybackNote::Entry(EntryNote {
-            outcome,
-            ..launched
-        });
         let entry = bench.launch(general, "Un titre").await;
-        watch(&mut bench.alice, entry).await.unwrap();
-        report(&mut bench.alice, entry, said).await.unwrap();
-        skip(&mut bench.alice, entry).await;
-        let read = next_note(&mut bench.bob).await;
-        assert_eq!(read.content, MessageContent::Playback(left));
-        assert_eq!((read.author_id, read.channel_id), (alice, general));
-        assert_eq!(read.author_nickname.as_str(), "alice");
-        assert_eq!((&read.link_preview, &read.reply), (&None, &None));
-        assert_eq!(read.edited_at, None);
-        let frame = serde_json::to_string(&read).unwrap();
+        let (wrote, left) = next_wrote(&mut bench.bob).await;
+        assert_eq!(wrote, Left("Un titre".into(), PlaybackOutcome::Launched));
+        assert_eq!(left.content, MessageContent::Playback(note("Un titre")));
+        assert_eq!((left.author_id, left.channel_id), (alice, general));
+        assert_eq!(left.author_nickname.as_str(), "alice");
+        assert_eq!((&left.link_preview, &left.reply), (&None, &None));
+        assert_eq!(left.edited_at, None);
+        let frame = serde_json::to_string(&left).unwrap();
         for absent in ["salon-vocal", "body", "attachments"] {
             assert!(!frame.contains(absent), "{absent} in {frame}");
         }
+
+        watch(&mut bench.alice, entry).await.unwrap();
+        report(&mut bench.alice, entry, said).await.unwrap();
+        skip(&mut bench.alice, entry).await;
+        let Some(outcome) = corrected else { continue };
+        let (wrote, now) = next_wrote(&mut bench.bob).await;
+        assert_eq!(wrote, Corrected("Un titre".into(), outcome));
+        let content = now.content.clone();
+        assert_eq!(ChatMessage { content, ..left }, now, "nothing else changes");
+        assert_eq!(history(&mut bench.bob, general).await[0], now);
     }
     bench.previews.server.shutdown().await;
 }
