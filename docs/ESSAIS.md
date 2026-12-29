@@ -435,6 +435,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | T224.1 à T224.7 | Écouter la musique : stéréo, pause et saut, parole avec et sans haut-parleurs, priorité, changement de canal, casque, longue durée. | |
 | T242.2 à T242.6 | Le bot et sa carte : affichage, passage à droite, boutons, sans le contrôle, décompte. | |
 | T239.1 à T239.4 | Réduction de bruit « Avancée » : ordinateur chargé sous Windows, arrêt et reprise, relance, journal du testeur. | |
+| T243.1 à T243.9 | Files et messages : glisser, longue file, « Vider la file », retour à la vidéo depuis le chat, puis sous Windows. | |
 
 ## 12. Mesures chiffrées
 

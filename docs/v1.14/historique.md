@@ -338,6 +338,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, sept remarques corrigées, puis relecture du code par l'orchestrateur. 6 556 tests réussis, aucun échec. Délai de la voix jouée seule : 67,2 ms en médiane.
   - **Limites** : rien écouté, rien essayé sous Windows ; la cause chez le testeur de l'issue 19 reste inconnue. Un réducteur bloqué pour de bon garde son fil jusqu'à la fermeture. La ligne qui relie le clic au pilote audio n'a pas de test.
 
+### Étape 138
+
+- [x] **T243** — Client : files et messages (normale).
+  - **Fait le 29/12/2026** : les deux files s'ouvrent depuis le menu du canal. Un admin y change l'ordre en faisant glisser, et a « Suivant », « Vider la file » (avec confirmation) et « Tout arrêter » ; un membre retire les siens. Une file de 200 éléments ne dessine que ses lignes visibles. Dans le chat, « Aller voir la vidéo » ou « Rejoindre et voir la vidéo » sous le message de la vidéo en cours. Une playlist a son message, avec le nombre d'éléments ajoutés. Pendant l'attente de YouTube, `!play` dit combien de temps attendre.
+  - **Exigences** : F528, F539, F562, F563, F564 (`client-core/src/app/model/tests/playback/queue_orders.rs`, `see_video.rs`, `answers.rs`, `search.rs`, `app/playback/reorder.rs`, `client/src/views/tests/playback.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées sur cinq, sans seconde relecture. 6 581 tests réussis, aucun échec.
+  - **Aucune fenêtre n'a été ouverte** : le glisser et les mises en page ne sont pas vérifiés à l'écran.
+  - **Limites** : l'ordre ne se change pas au clavier et s'affiche après la réponse du serveur ; Tab n'atteint « Retirer » que sur les lignes visibles. Si la carte de la musique se ferme pendant qu'on règle son volume, le nouveau volume peut ne pas être gardé (défaut plus ancien, relevé par la revue, non vérifié).
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

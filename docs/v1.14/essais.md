@@ -282,6 +282,18 @@ Rien à faire pour la `0.14.0-beta.1`. T227 range cette partie.
 - **T239.3** — Après un arrêt, quitter et relancer : « Avancée » est encore choisie et réessayée.
 - **T239.4** — Avec le testeur de l'issue 19 : chercher `"Advanced" noise reduction` dans son journal, la cause y est écrite.
 
+### Files et messages (T243)
+
+- **T243.1** — Admin, file de 5 éléments : glisser une ligne vers le haut, vers le bas, puis sous la dernière. Un trait montre la place, et l'ordre change pour tous.
+- **T243.2** — Admin, longue file : tenir la dernière ligne près du haut. La liste défile seule, le dépôt met la ligne en premier, sans saccade.
+- **T243.3** — Lâcher une ligne au-dessus du lecteur YouTube : la vidéo continue, rien ne bouge dans la file.
+- **T243.4** — « Vider la file » pendant qu'on regarde une vidéo : la question est dans la colonne, la vidéo continue ; « Annuler », Échap et « Vider » font ce qu'ils disent.
+- **T243.5** — Fenêtre à sa taille minimale, file de la musique ouverte avec sa carte : boutons lisibles, quelques lignes visibles, la colonne défile.
+- **T243.6** — Vidéo ouverte à part, cachée puis réduite, cliquer « Aller voir la vidéo » : sa fenêtre revient devant et la lecture continue.
+- **T243.7** — Hors du vocal, « Rejoindre et voir la vidéo » depuis le fil, la recherche et les épinglés : on entre dans le vocal, l'appel montre « Regarder », rien ne se lance.
+- **T243.8** — Messages d'une vidéo et d'une playlist, en français et en anglais : comme la maquette 5, sans débordement.
+- **T243.9** — T243.1 à T243.6 sous Windows.
+
 ## Retours à corriger dans la `0.14.0-beta.2`
 
 ### Boutons de la fenêtre sous Windows

@@ -577,3 +577,7 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X139** (T239) — « Avancée » s'arrête après 10 retards en 5 secondes, un à-coup comptant une fois par 50 ms. En dessous, elle reste montrée active, même quand « Standard » remplace un bloc.
 - **X140** (T239) — « Avancée » est aussi réessayée au changement de canal vocal, en plus de F126.
 - **X141** (T239) — Une panne en plein appel affiche « ne fonctionne pas sur cet ordinateur pour le moment ».
+- **X142** (T243) — La question de « Vider la file » prend la place des boutons, dans la colonne : une fenêtre par-dessus l'appel mettrait la vidéo en pause (F533).
+- **X143** (T243) — Une ligne déposée prend la place de celle qu'elle vise ; au-delà d'un bout de la file, elle va à ce bout.
+- **X144** (T243) — « Suivant » n'est dans les boutons de la file que si rien au-dessus ne le propose déjà.
+- **X145** (T243) — Vidéo regardée à part ou en plein écran : le bouton du chat ramène sa fenêtre devant, et la fenêtre principale garde le chat. Si la vidéo est finie au moment du clic, on ne rejoint pas le vocal.
