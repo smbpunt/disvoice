@@ -544,3 +544,6 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X100** (T231) — Un message important devenu faux ne revient pas : « micro coupé » après « micro rétabli », « rôle admin retiré » après « nommé admin ».
 - **X101** (T231) — Un message important arrivé pendant un court attend sa fin. Le même, déjà en attente, n'est pas ajouté deux fois.
 - **X102** (T231) — Classés importants aussi : droit de partager ou de filmer perdu, caméra débranchée, import ou export d'identité raté.
+- **X109** (T241) — « Mon volume » disparaît du bandeau pour une vidéo, dont le volume est celui du lecteur YouTube ; il reste pour la musique.
+- **X110** (T241) — En plein écran, la barre reste tant que le lecteur attend quelque chose de la personne (clic à faire, « Rejoindre ») ou affiche un problème. Seule la souris au-dessus de cette fenêtre la ramène, pas un mouvement sur un autre écran.
+- **X111** (T241) — Un volume ou un muet annoncé par YouTube juste après l'ouverture, ou pendant une publicité, n'est pas pris pour un choix.

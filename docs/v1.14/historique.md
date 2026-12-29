@@ -249,6 +249,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, cinq remarques corrigées sur sept.
   - **Limite** : un micro rétabli pendant que je suis hors ligne ne retire pas l'ancien « micro coupé », à fermer à la main.
 
+### Étape 134
+
+- [x] **T241** — Lecteur : volume et souris (normale).
+  - **Fait le 29/12/2026** : le volume de la vidéo est celui du lecteur YouTube, donné une fois à l'ouverture puis laissé à la personne, retenu 1 s après le dernier geste ; casque coupé par `mute()` ; plus de baisse prioritaire (D32) ; préférence `player_volume` à part de celle de la musique. Règle des 3 secondes de la barre du plein écran et position de la souris ; le dessin de la barre cachée est à T236.
+  - **Mesuré sous macOS**, par un programme jetable, pas dans le vrai plein écran : 30 changements de taille, aucune image noire ni pause, 47 ms au plus sans nouvelle image, 0,01 s d'écart. Volume changé vu en 262 ms au plus. **Windows, publicités, deux écrans et 150 % non mesurés.**
+  - **Exigences** : F526 (`app/playback/sound.rs`, `app/model/tests/playback/sound.rs`), F528 (`app/playback/bar.rs`, `app/model/tests/playback/bar.rs`, `player/pointer.rs`).
+  - **Revue** : `code-review medium`, trois remarques corrigées ; l'orchestrateur a relu l'`unsafe`. PR #27, CI verte.
+  - **Limite** : une touche tapée quand le clavier est dans le lecteur YouTube ne ramène pas la barre ; la souris, toujours.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
