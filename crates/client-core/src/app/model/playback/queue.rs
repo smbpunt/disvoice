@@ -9,7 +9,7 @@ use disvoice_protocol::{
 
 use super::super::super::command::Command;
 use super::super::super::panels::Panel;
-use super::super::super::playback;
+use super::super::super::playback::{self, BarShown};
 use super::super::super::states::ServerStates;
 use super::super::super::window_follow::WindowOf;
 use super::super::AppModel;
@@ -135,7 +135,11 @@ impl AppModel {
         } else {
             Vec::new()
         };
-        let apart = self.banner_apart(states);
+        // The bar of the fullscreen may be gone, not that of the separate window
+        // left behind.
+        let bar =
+            self.playback.bar_shown(now) == BarShown::Shown || self.playback.place().window_open();
+        let apart = self.banner_apart(states).filter(|_| bar);
         let due = banners.into_iter().chain(apart).filter_map(|of| {
             let playing = playing(of, states)?;
             playback::moves_in(&playing.clock, playing.entry.duration_ms, now)

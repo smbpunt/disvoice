@@ -40,6 +40,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
         2,
         "the backdrop and the page itself, all under the player",
     ),
+    (
+        "tooltip.rs",
+        1,
+        "a tooltip that opens over the pointer, away from the player, and under it",
+    ),
     ("views/attachments.rs", 1, CHAT),
     ("views/bubble.rs", 6, VIDEO),
     ("views/call.rs", 1, INSIDE),
@@ -111,8 +116,13 @@ const KNOWN: &[(&str, usize, &str)] = &[
 ];
 
 /// Tooltips given otherwise than by `Tooltip::text` on the same line, and how
-/// many: they still are that one.
-const OTHER_TOOLTIPS: [(&str, usize); 1] = [("views/playback.rs", 1)];
+/// many: they still are that one. `Tooltip::on` is that one too, on the side of
+/// the pointer where the player is not.
+const OTHER_TOOLTIPS: [(&str, usize); 3] = [
+    ("views/controls.rs", 1),
+    ("views/notice.rs", 1),
+    ("views/playback.rs", 2),
+];
 
 /// Lines of code of `source` that hold one of `patterns`.
 fn lines<'a>(source: &'a str, patterns: &'a [&str]) -> impl Iterator<Item = &'a str> {

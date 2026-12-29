@@ -81,7 +81,7 @@ fn a_webcam_not_seen_says_why_and_what_to_do() {
     }
     assert!(!WEBCAM.contains("VideoIntent::"));
     let header = section(CALL, "fn header_buttons(", "\n}");
-    assert!(header.contains("webcam::header_button(call, ctx)"));
+    assert!(header.contains("webcam::header_button(call, side, ctx)"));
 }
 
 /// F465, F467, F480: the windows are read as long as the model says that they

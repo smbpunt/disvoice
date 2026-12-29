@@ -62,15 +62,23 @@ impl PointerReports {
 
 /// Without a place for the video, nothing of the window is known to be the bar.
 fn over(seen: PointerSeen, video: Option<PlayerFrame>) -> PointerOver {
-    let Some(((x, y), video)) = seen.in_window.zip(video) else {
-        return PointerOver::Elsewhere;
-    };
-    let across = (video.x..video.x + video.width).contains(&x);
-    if across && (video.y..video.y + video.height).contains(&y) {
+    if video.is_none() || off_the_bar(seen, video) {
         PointerOver::Elsewhere
     } else {
         PointerOver::Bar
     }
+}
+
+/// Is the mouse surely not on the bar: out of the window, or on the video laid
+/// there? GPUI is told of neither.
+pub fn off_the_bar(seen: PointerSeen, video: Option<PlayerFrame>) -> bool {
+    let Some((x, y)) = seen.in_window else {
+        return true;
+    };
+    video.is_some_and(|video| {
+        (video.x..video.x + video.width).contains(&x)
+            && (video.y..video.y + video.height).contains(&y)
+    })
 }
 
 #[cfg(test)]
@@ -129,6 +137,22 @@ mod tests {
         assert_eq!(came, report(Still, Bar));
         let went = mouse.read(at(11.0, 950.0), Some(WHOLE));
         assert_eq!(went, report(Still, Elsewhere));
+    }
+
+    /// F528: what the bar says of a button goes with the mouse, in the separate
+    /// window too, even without a video laid there.
+    #[test]
+    fn the_mouse_is_off_the_bar_on_the_video_or_out_of_the_window() {
+        let away = PointerSeen {
+            on_screens: (0.0, 0.0),
+            in_window: None,
+        };
+        for video in [Some(WITH_BAR), None] {
+            assert!(off_the_bar(away, video));
+            assert!(!off_the_bar(at(10.0, 950.0), video));
+        }
+        assert!(off_the_bar(at(10.0, 10.0), Some(WITH_BAR)));
+        assert!(!off_the_bar(at(10.0, 10.0), None));
     }
 
     /// The mouse used on another screen leaves the fullscreen alone.

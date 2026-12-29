@@ -18,6 +18,7 @@ mod server;
 mod share_sound;
 mod sound;
 mod together;
+mod video_bar;
 mod visibility;
 mod watch;
 mod which_one;

@@ -25,9 +25,7 @@ impl AppView {
     /// while a video is watched there: it never takes room from the player,
     /// which would stop (F532, F559).
     pub fn notice_over_the_call(&self) -> bool {
-        self.call_view()
-            .and_then(|call| call.watch.as_ref())
-            .is_some_and(|watch| watch.place.is_some())
+        self.call_view().is_some_and(CallView::seats_the_player)
     }
 
     /// The videos watched in the call view on screen (F185, F461). Outside

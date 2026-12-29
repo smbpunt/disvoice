@@ -6,7 +6,7 @@
 use crate::app::TileRect;
 
 /// Least width and height of a player, in points.
-const LEAST: f32 = 200.0;
+pub(super) const LEAST: f32 = 200.0;
 
 /// Shape of the pictures.
 const SCREEN: f32 = 16.0 / 9.0;

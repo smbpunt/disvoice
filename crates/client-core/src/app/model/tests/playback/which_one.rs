@@ -149,6 +149,10 @@ fn a_speed_is_that_of_the_video() {
     let mut rig = with(&[(MUSIC, playing)]);
     refused(&mut rig, "!speed 2", music);
     refused(&mut rig, "!speed vidéo 2", NO_VIDEO);
+    // Without a music, that is what is wrong.
+    let mut rig = with(&[(VIDEO, playing)]);
+    refused(&mut rig, "!speed musique 2", NO_MUSIC);
+    refused(&mut with(&[]), "!speed musique 2", NO_MUSIC);
 }
 
 /// F514: each queue has its numbers, and `!clear` looks at that one alone.

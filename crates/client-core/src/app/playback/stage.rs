@@ -2,22 +2,34 @@
 //! the small row of the webcams if there are some (F481), the player, then the
 //! shares beside it. The row makes way when the player would otherwise be too
 //! small; without room for the player at all, everything else is laid as if
-//! there were none, and the client says to make the window larger.
+//! there were none, and the client says to make the window larger. In a window
+//! of its own, the player has it all: the page of YouTube centres the picture.
 
-use super::layout::{Neighbours, PlayerLayout, player_layout};
+use super::layout::{LEAST, Neighbours, PlayerLayout, player_layout};
 use crate::app::TileRect;
 
 /// The room of the call view and what is laid in it, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StageRoom {
-    /// Width and height, without the header, the banner and the buttons of the
-    /// player.
+    /// Width and height, without the header and the bar of the video.
     pub size: (f32, f32),
     /// Height of the row of the webcams; `None`: nobody in it, and neither its
     /// place nor the gap under it are kept (F481).
     pub row: Option<f32>,
     /// Room between two things.
     pub gap: f32,
+    /// Shape of the player.
+    pub fill: PlayerFill,
+}
+
+/// What the player does of the room it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PlayerFill {
+    /// Shaped like a screen, in the middle: the call view.
+    Screen,
+    /// Takes it all: its own windows, where whatever is beside the player is
+    /// the bar (F528).
+    Room,
 }
 
 /// Is the row of the webcams drawn?
@@ -50,6 +62,9 @@ pub fn stage_layout(room: StageRoom, neighbours: Neighbours) -> StageLayout {
         None => (StageRow::LeftOut, 0.0),
     };
     let below = |top: f32| (width, height - top);
+    if room.fill == PlayerFill::Room {
+        return whole(room.size);
+    }
     let player = |row, top| {
         let laid = player_layout(below(top), neighbours, room.gap)?;
         Some(placed(row, top, laid))
@@ -66,6 +81,21 @@ pub fn stage_layout(room: StageRoom, neighbours: Neighbours) -> StageLayout {
                 height: height - under_row,
             }),
         })
+}
+
+/// The player alone, everywhere; none under its least size (F532).
+fn whole((width, height): (f32, f32)) -> StageLayout {
+    let fits = width >= LEAST && height >= LEAST;
+    StageLayout {
+        row: StageRow::LeftOut,
+        player: fits.then_some(TileRect {
+            left: 0.0,
+            top: 0.0,
+            width,
+            height,
+        }),
+        others: None,
+    }
 }
 
 /// A layout of the room under `top`, in the whole room.
@@ -97,6 +127,7 @@ mod tests {
             size,
             row,
             gap: GAP,
+            fill: PlayerFill::Screen,
         };
         stage_layout(room, neighbours)
     }
@@ -156,6 +187,27 @@ mod tests {
         assert_eq!((laid.row, laid.player), (StageRow::LeftOut, None));
         let others = laid.others.unwrap();
         assert_eq!((others.top, others.height), (0.0, 190.0));
+    }
+
+    /// F528, F532: in its own window the player fills the room, whatever its
+    /// shape; too small, there is none.
+    #[test]
+    fn in_its_window_the_player_fills_the_room() {
+        for size in [(560.0, 334.0), (1920.0, 1080.0), (200.0, 900.0)] {
+            let room = StageRoom {
+                size,
+                row: None,
+                gap: 0.0,
+                fill: PlayerFill::Room,
+            };
+            let player = stage_layout(room, Neighbours::None).player.unwrap();
+            assert_eq!((player.left, player.top), (0.0, 0.0));
+            assert_eq!((player.width, player.height), size);
+            for size in [(199.0, size.1), (size.0, 199.0)] {
+                let small = StageRoom { size, ..room };
+                assert_eq!(stage_layout(small, Neighbours::None).player, None);
+            }
+        }
     }
 
     /// F532: no room at all, no player; the shares keep theirs.

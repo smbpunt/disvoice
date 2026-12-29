@@ -12,13 +12,13 @@ fn bar(rig: &Rig) -> BarShown {
     page(rig).expect("a window of the player").bar
 }
 
-fn moves(rig: &mut Rig, over: PointerOver) {
+pub(super) fn moves(rig: &mut Rig, over: PointerOver) {
     let step = PointerStep::Moved;
     rig.act(PlaybackIntent::Pointer(PointerReport { step, over }));
 }
 
 /// In fullscreen, playing with the others, nothing wrong.
-fn fullscreen(role: Role) -> Rig {
+pub(super) fn fullscreen(role: Role) -> Rig {
     let mut rig = Rig::watching(role);
     go(&mut rig, ToggleFullscreen);
     rig.run(3);

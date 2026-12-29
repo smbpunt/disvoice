@@ -84,6 +84,7 @@ mod title_zones;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;
 pub(crate) mod video;
+mod video_bar;
 mod video_places;
 mod video_tile;
 pub(crate) mod viewer;

@@ -1,6 +1,6 @@
 //! The windows of the YouTube player (F535): the separate one and the one that
-//! fills a screen. Both show the same: the banner, the buttons, then the
-//! player, never one over another.
+//! fills a screen. Both show the same: the player, then the bar under it, never
+//! one over another.
 
 use disvoice_protocol::PlaybackMedia;
 
@@ -20,11 +20,11 @@ pub struct PlayerWindowView {
     pub place: ViewerPlace,
     /// Title of the video, and of the windows.
     pub title: String,
-    /// Is what goes beside the video drawn? In fullscreen, it leaves by itself
-    /// (F528).
+    /// Is the bar of the fullscreen drawn? It leaves by itself (F528); that of
+    /// the separate window stays, even left behind.
     pub bar: BarShown,
-    /// What plays, without the button of the queue: it opens in the main
-    /// window.
+    /// What plays, for the bar under the video, without the button of the
+    /// queue: it opens in the main window.
     pub banner: PlaybackBannerView,
     /// Buttons, what to know, and what is read as long as the player is not
     /// there.

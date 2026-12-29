@@ -198,7 +198,10 @@ fn each_step_says_what_to_do() {
     rig.harness.model.interface.youtube = YoutubeAgreement::Given;
     let advice = "Casque conseillé : sans lui, votre micro peut renvoyer le son de la vidéo.";
     let before = shown(&rig);
-    assert_eq!(before.note.as_deref(), Some(advice));
+    assert_eq!(
+        (before.note.as_deref(), before.advice.as_deref()),
+        (None, Some(advice))
+    );
     assert_eq!((before.stop, before.place), (None, None));
 
     let step = |rig: &Rig| {
@@ -226,7 +229,9 @@ fn each_step_says_what_to_do() {
     assert!(step(&rig).1.starts_with("Cliquez dans la vidéo"));
     rig.ready();
     rig.run(8);
-    assert_eq!(step(&rig), (None, advice.to_owned(), place("")));
+    // D5: nothing is said while it plays, not even the advice.
+    assert_eq!(step(&rig), (None, String::new(), place("")));
+    assert_eq!(shown(&rig).advice, None);
     rig.playing = false;
     rig.run(2);
     let (main, note, _) = step(&rig);

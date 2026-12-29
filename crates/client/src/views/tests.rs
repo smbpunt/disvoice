@@ -13,6 +13,7 @@ mod player;
 mod theme_page;
 mod themes;
 mod title_zones;
+mod video_bar;
 mod webcams;
 
 /// R4: the server header no longer has the "Retirer" link; the channels

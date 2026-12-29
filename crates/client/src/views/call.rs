@@ -4,9 +4,11 @@
 //! headset and a single state under the name. A click on an avatar
 //! opens the profile (F24). A webcam takes the place of the avatar of its
 //! owner ([`super::webcam`], F478); the watched videos, that of them all
-//! ([`super::mosaic`], F185). What the channel plays is beside them, each with its
-//! banner above (F527, F528), and the player of who watches takes the place of
-//! the avatars ([`super::player`], F530). Everything is computed by `client-core`.
+//! ([`super::mosaic`], F185). What the channel plays is beside them (F527), the
+//! banner of the music above, and the bar of the video at the bottom
+//! ([`super::video_bar`], F528), under the player of who watches, which takes
+//! the place of the avatars ([`super::player`], F530). Everything is computed
+//! by `client-core`.
 
 use disvoice_client_core::app::{
     CallView, Intent, NoticeView, ParticipantView, SeatFace, StatusTone, TileView, WebcamsView,
@@ -21,10 +23,10 @@ use super::controls::square_button;
 use super::widgets::{
     AvatarSize, Face, avatar, one_line, raised, speaking_halo, speaking_ring, title_text,
 };
-use super::{Ctx, mosaic, notice, participants, playback, player, playing, webcam};
+use super::{Ctx, mosaic, notice, participants, playback, player, playing, video_bar, webcam};
 use crate::icons;
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
+use crate::tooltip::{TipSide, Tooltip};
 
 /// Call view, in place of the chat: the large avatars, or the watched
 /// videos with the small webcams above (F185, F481). `said`: the information banner,
@@ -38,7 +40,11 @@ pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> D
         (None, None) if call.webcams.any_picture() => webcam::gallery(call, ctx),
         (None, None) => avatars(call, ctx),
     };
+    let music = call.music_banner();
+    let bar = call.video_bar();
+    // Over the player, nothing takes room: it is then in the header.
     let lost = call.music_lost.as_ref();
+    let lost = lost.filter(|_| !call.seats_the_player());
     div()
         .flex()
         .flex_col()
@@ -46,10 +52,10 @@ pub(crate) fn render(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> D
         .min_w_0()
         .h_full()
         .child(header(call, said, ctx))
-        .children(call.banners.iter().map(|view| playback::strip(view, ctx)))
-        .children(watch.map(|view| player::strip(view, ctx)))
+        .children(music.map(|view| playback::strip(view, ctx)))
         .children(lost.map(|view| playback::music_lost(view, ctx)))
         .child(body.flex_1().min_h_0())
+        .children(bar.map(|bar| video_bar::in_call(bar, ctx)))
 }
 
 /// The participants, large.
@@ -92,7 +98,8 @@ pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
 /// Channel name, participant count, the button that opens the chat of the
 /// channel without leaving the call (F184) and "Plus d'options", without action
 /// for now (R3). The information banner takes their place, in the same height:
-/// what is under it does not move, nor the player lose its room (F559).
+/// what is under it does not move, nor the player lose its room (F559); so does
+/// the notice of the lost music (F549) while the player is under it.
 fn header(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let row = div()
@@ -103,9 +110,13 @@ fn header(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
         .flex_none()
         .h(t.size.call_header)
         .px(t.space.md);
-    match said {
-        Some(said) => row.child(notice::bar(said, ctx).flex_1().min_w_0()),
-        None => row.child(title(call, t)).child(header_buttons(call, ctx)),
+    let lost = call.music_lost.as_ref();
+    let lost = lost.filter(|_| call.seats_the_player());
+    match (said, lost) {
+        // The player is just under: it would hide a tooltip.
+        (Some(said), _) => row.child(notice::bar(said, TipSide::Above, ctx).flex_1().min_w_0()),
+        (None, Some(lost)) => row.child(playback::music_lost_line(lost, ctx).flex_1().min_w_0()),
+        (None, None) => row.child(title(call, t)).child(header_buttons(call, ctx)),
     }
 }
 
@@ -137,22 +148,28 @@ fn title(call: &CallView, t: &Theme) -> Div {
 /// Square buttons of the header: the webcams (F478), the channel chat, then
 /// "Plus d'options".
 fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
+    // The player is then just under.
+    let side = if call.seats_the_player() {
+        TipSide::Above
+    } else {
+        TipSide::Below
+    };
     div()
         .flex()
         .flex_none()
         .gap(ctx.theme.space.md)
-        .children(webcam::header_button(call, ctx))
+        .children(webcam::header_button(call, side, ctx))
         .child(square_button(
             "call-open-chat",
             icons::MESSAGE_SQUARE,
-            VoiceLabel::OpenChat.text(ctx.lang),
+            (VoiceLabel::OpenChat.text(ctx.lang), side),
             Some(Intent::SelectChannel(call.channel)),
             ctx,
         ))
         .child(square_button(
             "call-more-options",
             icons::ELLIPSIS,
-            CommonLabel::MoreOptionsSoon.text(ctx.lang),
+            (CommonLabel::MoreOptionsSoon.text(ctx.lang), side),
             None,
             ctx,
         ))

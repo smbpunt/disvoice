@@ -16,7 +16,7 @@ use super::Ctx;
 use super::widgets::{clickable, icon_button, keep_focus, raised};
 use crate::icons;
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
+use crate::tooltip::{TipSide, Tooltip};
 
 /// Small borderless icon button of the composer and the file cards
 /// (emoji, "+", "Show in folder"): the hint in its tooltip; the caller
@@ -285,7 +285,7 @@ fn mute_button(
 pub(crate) fn square_button(
     id: impl Into<ElementId>,
     icon: &'static str,
-    hint: &str,
+    (hint, side): (&str, TipSide),
     intent: Option<Intent>,
     ctx: &Ctx,
 ) -> Stateful<Div> {
@@ -307,7 +307,7 @@ pub(crate) fn square_button(
                 .size(t.size.square_icon)
                 .text_color(t.color.text),
         )
-        .tooltip(Tooltip::text(hint.to_owned()));
+        .tooltip(Tooltip::on(side, hint.to_owned()));
     match intent {
         Some(intent) => {
             let hover = t.color.hover;
@@ -356,7 +356,7 @@ pub(crate) fn settings_gear(id: &'static str, ctx: &Ctx) -> impl IntoElement {
     square_button(
         id,
         icons::SETTINGS,
-        CommonLabel::Settings.text(ctx.lang),
+        (CommonLabel::Settings.text(ctx.lang), TipSide::Below),
         Some(Intent::OpenSettings),
         ctx,
     )

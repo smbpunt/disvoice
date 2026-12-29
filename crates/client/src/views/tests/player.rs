@@ -14,6 +14,8 @@ use crate::views::player_layer::refused;
 use crate::views::player_window::closed_by_system;
 
 const CALL: &str = include_str!("../call.rs");
+const BAR: &str = include_str!("../video_bar.rs");
+const PARTS: &str = include_str!("../video_bar/parts.rs");
 const PLAYER: &str = include_str!("../player.rs");
 const LAYER: &str = include_str!("../player_layer.rs");
 const PAGE: &str = include_str!("../player_window.rs");
@@ -80,38 +82,32 @@ fn only_the_layer_holds_the_web_component() {
 }
 
 /// F532: nothing of ours is laid over the player: what goes in its place is
-/// one element, under it, and the buttons have their strip above.
+/// one element, under it, and the bar has its strip below.
 #[test]
 fn nothing_goes_over_the_player() {
     let render = section(CALL, "fn render(", "\n}");
-    let banner = render.find("playback::strip(view, ctx)").expect("banner");
-    let strip = render.find("player::strip(view, ctx)").expect("strip");
     let body = render.find(".child(body.").expect("body");
-    assert!(banner < strip && strip < body);
+    let bar = render.find("video_bar::in_call(bar, ctx)").expect("bar");
+    assert!(body < bar);
+    // The strips above are not drawn while the player is there.
+    let lost = section(render, "let lost", "div()");
+    assert!(lost.contains(".filter(|_| !call.seats_the_player())"));
     // Whatever else the call shows, who watches has the stage.
     assert!(render.contains("(Some(said), _) => player::stage(call, said, ctx)"));
     for floats in [".absolute()", "deferred", "anchored", ".occlude()"] {
-        assert!(!PLAYER.contains(floats), "{floats}");
+        for source in [PLAYER, BAR, PARTS] {
+            assert!(!source.contains(floats), "{floats}");
+        }
     }
     assert!(!section(PLAYER, "fn prepaint(", "\n    }").contains("absolute"));
 }
 
-/// F532: the strip keeps its height whatever it says, or the player would gain
-/// and lose its room in turn.
-#[test]
-fn the_strip_is_always_one_line() {
-    let strip = section(PLAYER, "fn strip<", "\n}");
-    assert!(!strip.contains("flex_wrap") && !strip.contains("whitespace_normal"));
-    assert!(section(PLAYER, "fn note(", "\n}").contains(".truncate()"));
-    assert!(section(PLAYER, "fn action(", "\n}").contains("button.flex_none()"));
-}
-
 /// F533, F445: "nobody hears me" is written above the buttons of the call bar,
-/// over the bottom of the call view: the stage keeps that room free.
+/// over the bottom of the call view: the bar of the video keeps that room free.
 #[test]
 fn the_player_does_not_hide_that_nobody_hears_me() {
-    let stage = section(PLAYER, "pub(crate) fn stage(", "\n}");
-    assert!(stage.contains(".pb(t.space.x4l)"));
+    let bar = section(BAR, "fn in_call(", "\n}");
+    assert!(bar.contains(".pb(t.space.x4l)"));
     let controls = include_str!("../controls.rs");
     let text = section(controls, "fn unheard_text(", "\n}");
     assert!(text.contains(".mb(t.space.sm)") && text.contains(".py(t.space.xs)"));
@@ -121,27 +117,10 @@ fn the_player_does_not_hide_that_nobody_hears_me() {
         // Lines of GPUI are 1.618 times as high as their text.
         let line = t.text.sm * 1.618;
         let text = line + (t.space.xs + t.size.border) * 2. + t.space.sm;
-        // Bottom of the stage, room above the call bar, top of the call bar.
+        // Under the bar of the video, room above the call bar, top of the call bar.
         let free = t.space.x4l + t.space.md + t.size.border + t.space.md;
         assert!(free >= text, "{free:?} {text:?}");
     }
-}
-
-/// F530, F538: greyed, "Watch" does nothing; the strip says why, with the help.
-#[test]
-fn a_greyed_button_does_nothing_and_help_is_beside() {
-    let action = section(PLAYER, "fn action(", "\n}");
-    assert!(action.contains("if on_click.is_some()") && action.contains("by_tab("));
-    assert!(action.contains(".opacity(t.opacity.disabled)"));
-    let strip = section(PLAYER, "fn strip<", "\n}");
-    for shown in ["buttons(view, ctx)", "view.note", "view.help"] {
-        assert!(strip.contains(shown), "{shown}");
-    }
-    let buttons = section(PLAYER, "fn buttons(", "\n}");
-    for shown in ["view.main", "view.stop", "view.moves"] {
-        assert!(buttons.contains(shown), "{shown}");
-    }
-    assert!(!buttons.contains("flex_wrap"));
 }
 
 /// F531: the window says each sentence and gives each link of the model, and
@@ -164,15 +143,14 @@ fn the_agreement_is_drawn_whole() {
     }
 }
 
-/// F532, F535: in its own windows too, the banner and the buttons are above the
-/// player, in their own room; the layer learns its place after the draw.
+/// F532, F535: in its own windows too, the bar is under the player, in its own
+/// room; the layer learns its place after the draw.
 #[test]
 fn a_window_of_the_player_has_nothing_over_it() {
     let render = section(PAGE, "impl Render for PlayerPage", "\n}");
     let parts = [
-        ".child(banner)",
-        ".child(player::strip(&view.watch, pen))",
         ".child(stage.flex_1().min_h_0())",
+        ".children(bar)",
         ".child(laid.",
     ];
     let at = parts.map(|part| render.find(part).unwrap_or_else(|| panic!("{part}")));
@@ -182,26 +160,6 @@ fn a_window_of_the_player_has_nothing_over_it() {
     for floats in [".absolute()", "deferred", "anchored", ".occlude()"] {
         assert!(!PAGE.contains(floats), "{floats}");
     }
-}
-
-/// F532: at its smallest, the separate window leaves 200 × 200 points under the
-/// banner, its controls on three lines, and under the buttons.
-#[test]
-fn the_smallest_window_has_room_for_the_player() {
-    for theme in [BuiltIn::Light, BuiltIn::Dark] {
-        let t = built_in(theme);
-        let (width, height) = t.size.player_window_min;
-        let line = t.text.sm * 1.618;
-        let button = line.max(t.size.icon_sm) + (t.space.xs + t.size.border) * 2.;
-        let controls = button * 3. + t.space.sm * 2.;
-        let banner = line * 2. + t.space.xs * 2. + controls;
-        let banner = banner + (t.space.sm + t.size.border + t.space.md) * 2.;
-        let strip = button + t.space.md;
-        let left = height - banner - strip;
-        assert!(left >= px(200.), "{left:?}");
-        assert!(width >= px(200.));
-    }
-    assert!(section(WINDOWS, "fn separate_options(", "\n}").contains("player_window_min"));
 }
 
 /// F535: a window is only closed once its player is out of it, and only by

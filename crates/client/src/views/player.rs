@@ -1,33 +1,29 @@
-//! "Watch" and the place of the player in the call view (F530 to F535): the
-//! buttons, in a strip under the banner, then the stage of someone who
-//! watches: the small row of the webcams, if any, the player, the shares beside
-//! it. Where each goes is the rule of `client-core` ([`stage_layout`]). The
-//! player goes in front of everything drawn here, so nothing of ours is laid
-//! over its place, which is only recorded ([`PlayerPlace`]) for the layer that
-//! holds it ([`super::player_layer`]).
+//! The place of the player (F530 to F535): the stage of someone who watches in
+//! the call view, with the small row of the webcams, if any, the player and the
+//! shares beside it, and that of its own windows. The bar is under it, in a
+//! strip of its own ([`super::video_bar`]). Where each goes is the rule of
+//! `client-core` ([`stage_layout`]). The player goes in front of everything
+//! drawn here, so nothing of ours is laid over its place, which is only
+//! recorded ([`PlayerPlace`]) for the layer that holds it
+//! ([`super::player_layer`]).
 
 use std::cell::Cell;
 use std::panic::Location;
 use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    CallView, MosaicShape, MosaicSizes, Neighbours, PlayerRoom, StageRoom, StageRow, TileRect,
-    WatchActionView, WatchView, mosaic_tiles, stage_layout,
+    CallView, MosaicShape, MosaicSizes, Neighbours, PlayerFill, PlayerRoom, StageRoom, StageRow,
+    TileRect, mosaic_tiles, stage_layout,
 };
 use disvoice_client_core::player::PlayerFrame;
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId,
-    InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
-    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Style,
+    InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, SharedString, Style,
     Styled as _, Window, div, relative, size,
 };
 
-use super::controls::{by_tab, chip};
-use super::widgets::{caption, keep_focus};
-use super::{Ctx, Pen, call_row, mosaic, playback, watch_notice};
-use crate::playback_icons;
+use super::{Ctx, call_row, mosaic};
 use crate::theme::Theme;
-use crate::tooltip::Tooltip;
 
 /// Where a window last laid the player, in the coordinates of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -85,71 +81,6 @@ impl PlayerPlace {
     }
 }
 
-/// The strip under the banner: what I can do, then what to know. Always one
-/// line, whatever it says: were its height to change, the player would gain
-/// and lose its room in turn.
-pub(crate) fn strip<'a>(view: &WatchView, ctx: impl Into<Pen<'a>>) -> Div {
-    let ctx = ctx.into();
-    let t = ctx.theme;
-    let help = view.help.as_ref();
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(t.space.md)
-        .px(t.space.md)
-        .pb(t.space.md)
-        // A press in it leaves the keyboard where it is.
-        .on_mouse_down(MouseButton::Left, keep_focus)
-        // The middle of the smallest window is narrow: nothing goes past it.
-        .overflow_hidden()
-        .child(buttons(view, ctx))
-        .children(view.note.as_ref().map(|text| note(text, ctx)))
-        .children(help.map(|help| watch_notice::page_link("watch-help", help, ctx).flex_none()))
-}
-
-/// What I can do: for the video, then to another window (F535).
-fn buttons(view: &WatchView, ctx: Pen) -> Div {
-    let main = view.main.as_ref();
-    let stop = view.stop.as_ref();
-    div()
-        .flex()
-        .flex_none()
-        .gap(ctx.theme.space.xs)
-        .children(main.map(|main| action("watch-main", main, true, ctx)))
-        .children(stop.map(|stop| action("watch-stop", stop, false, ctx)))
-        .children(view.moves.iter().map(|to| {
-            let shown = (to.label.clone(), to.intent());
-            let id = format!("watch-{:?}", to.goes);
-            playback::button(id, playback_icons::watch_move(to.goes), &shown, ctx)
-        }))
-}
-
-/// Button; greyed, it does nothing and the keyboard goes past it.
-fn action(id: &'static str, view: &WatchActionView, first: bool, ctx: Pen) -> Stateful<Div> {
-    let t = ctx.theme;
-    let label = view.label.clone();
-    let on_click = view.intent.clone();
-    let on_click = on_click.map(|intent| ctx.intents.on_click_here(intent));
-    let button = if on_click.is_some() {
-        by_tab(chip(id, label, first, on_click, t), t)
-    } else {
-        chip(id, label, false, on_click, t).opacity(t.opacity.disabled)
-    };
-    button.flex_none()
-}
-
-/// Cut on its line; whole in its tooltip.
-fn note(text: &str, ctx: Pen) -> Stateful<Div> {
-    let t = ctx.theme;
-    caption(SharedString::from(text.to_owned()), t)
-        .id("watch-note")
-        .min_w_0()
-        .truncate()
-        .text_color(t.color.secondary)
-        .tooltip(Tooltip::text(text.to_owned()))
-}
-
 /// The call view of someone who watches. `said`: read in the place of the
 /// player as long as it is not there.
 pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
@@ -159,15 +90,14 @@ pub(crate) fn stage(call: &CallView, said: &str, ctx: &Ctx) -> Div {
     let tiles = tiles.iter().map(|tile| mosaic::place(tile, ctx));
     let mine = shares.and_then(|shares| shares.mine.as_ref());
     let mine = mine.map(|tile| mosaic::place(tile, ctx).into_any_element());
-    // Room for what the call bar says above its buttons (F445): it would be
-    // hidden by the player.
-    div().px(t.space.md).pb(t.space.x4l).child(Stage {
+    div().px(t.space.md).child(Stage {
         row: call_row::render(call, ctx).map(IntoElement::into_any_element),
         under: under(said, t).into_any_element(),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
         mine,
         shape: shares.map(|shares| shares.shape),
         sizes: mosaic::sizes(t),
+        fill: PlayerFill::Screen,
         place: ctx.player_place.clone(),
     })
 }
@@ -184,6 +114,7 @@ pub(super) fn alone(said: &str, place: &PlayerPlace, t: &Theme) -> Div {
             gap: 0.,
             ..mosaic::sizes(t)
         },
+        fill: PlayerFill::Room,
         place: place.clone(),
     })
 }
@@ -215,6 +146,7 @@ struct Stage {
     /// The shares; `None`: the player is alone.
     shape: Option<MosaicShape>,
     sizes: MosaicSizes,
+    fill: PlayerFill,
     place: PlayerPlace,
 }
 
@@ -308,6 +240,7 @@ impl Element for Stage {
             size: (bounds.size.width.into(), bounds.size.height.into()),
             row: row.map(Pixels::into),
             gap: self.sizes.gap,
+            fill: self.fill,
         };
         let neighbours = match self.shape {
             Some(_) => Neighbours::Videos,

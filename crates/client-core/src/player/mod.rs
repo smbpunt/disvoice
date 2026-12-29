@@ -22,7 +22,7 @@ use std::time::Duration;
 use disvoice_protocol::{PlaybackSpeed, VideoId};
 
 pub use page::{PageMessage, PlayerEvent, PlayerFault, PlayerSample, PlayerState};
-pub use pointer::{PointerOver, PointerReport, PointerReports, PointerStep};
+pub use pointer::{PointerOver, PointerReport, PointerReports, PointerStep, off_the_bar};
 pub use seat::{PlayerCommand, PlayerId, PlayerSeat, PlayerWindow, SeatEvents};
 
 /// Volume of the player, as YouTube counts it: 0 to 100 % (F526).

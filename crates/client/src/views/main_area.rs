@@ -18,6 +18,7 @@ use super::controls::chip;
 use super::widgets::{ButtonKind, button, link, panel, two_tone};
 use super::{Ctx, call, call_bar, channels, chat, home, notice, servers, side_panel, top_bar};
 use crate::theme::Theme;
+use crate::tooltip::TipSide;
 
 /// Everything under the top bar, or the whole screen of a server.
 pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
@@ -47,7 +48,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .flex_1()
         .h_full()
         .min_w_0()
-        .children(said.map(|said| notice::bar(said, ctx)))
+        .children(said.map(|said| notice::bar(said, TipSide::Below, ctx)))
         .children(
             view.nickname_notes
                 .iter()

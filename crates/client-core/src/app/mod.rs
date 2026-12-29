@@ -184,7 +184,8 @@ pub use notice::NoticeId;
 pub use outside::OutsidePage;
 /// Place of the player of the videos (F532).
 pub use playback::{
-    BarShown, Neighbours, PlaybackRefusal, StageLayout, StageRoom, StageRow, stage_layout,
+    BarShown, Neighbours, PlaybackRefusal, PlayerFill, StageLayout, StageRoom, StageRow,
+    stage_layout,
 };
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
@@ -255,6 +256,11 @@ pub use view::{
     AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, ViewerFileView,
     WholeView,
 };
+/// What a voice channel plays, its banner and its queue (F527, F528).
+pub use view::{
+    BarLine, PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
+    QueueItemView, QueueView, SharedSliderView, SpeedView, TimeView, VideoBar,
+};
 /// Webcam over the share of the same person (F482), and in the channel list
 /// (F477).
 pub use view::{BubbleView, WebcamItemView};
@@ -317,11 +323,6 @@ pub use view::{OpenSelectView, SelectOptionView, SelectView};
 pub use view::{
     PageLinkView, PlayerWindowView, VideoReminderView, WatchActionView, WatchAgreementView,
     WatchMoveView, WatchSettingsView, WatchView,
-};
-/// What a voice channel plays, its banner and its queue (F527, F528).
-pub use view::{
-    PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
-    QueueItemView, QueueView, SharedSliderView, SpeedView,
 };
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{

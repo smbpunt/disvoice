@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 
 use crate::player::{PointerOver, PointerReport, PointerStep};
 
-/// Time it stays once nothing calls for it.
-const STAYS: Duration = Duration::from_secs(3);
+/// Time it stays once nothing calls for it. The one place to change should the
+/// picture blink when it leaves or comes back (D18): with `None`, it never
+/// leaves.
+const STAYS: Option<Duration> = Some(Duration::from_secs(3));
 
 /// Is the bar of the window drawn?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -36,15 +38,22 @@ pub(crate) struct FullscreenBar {
     called: Instant,
     pointer: PointerOver,
     needed: BarNeeded,
+    /// [`STAYS`].
+    stays: Option<Duration>,
 }
 
 impl FullscreenBar {
     /// The fullscreen opens: the bar is seen first.
     pub(crate) fn new(now: Instant) -> Self {
+        Self::staying(now, STAYS)
+    }
+
+    fn staying(now: Instant, stays: Option<Duration>) -> Self {
         Self {
             called: now,
             pointer: PointerOver::Elsewhere,
             needed: BarNeeded::No,
+            stays,
         }
     }
 
@@ -71,7 +80,7 @@ impl FullscreenBar {
     }
 
     pub(crate) fn shown(&self, now: Instant) -> BarShown {
-        if self.held() || self.left(now) > Duration::ZERO {
+        if self.held() || self.left(now) != Some(Duration::ZERO) {
             BarShown::Shown
         } else {
             BarShown::Hidden
@@ -80,15 +89,18 @@ impl FullscreenBar {
 
     /// Time left before it leaves; `None`: it stays, or is gone.
     pub(crate) fn leaves_in(&self, now: Instant) -> Option<Duration> {
-        Some(self.left(now)).filter(|left| !self.held() && *left > Duration::ZERO)
+        self.left(now)
+            .filter(|left| !self.held() && *left > Duration::ZERO)
     }
 
     fn held(&self) -> bool {
         self.pointer == PointerOver::Bar || self.needed == BarNeeded::Now
     }
 
-    fn left(&self, now: Instant) -> Duration {
-        STAYS.saturating_sub(now.saturating_duration_since(self.called))
+    /// Time left without anything that calls for it; `None`: it never leaves.
+    fn left(&self, now: Instant) -> Option<Duration> {
+        let since = now.saturating_duration_since(self.called);
+        self.stays.map(|stays| stays.saturating_sub(since))
     }
 }
 
@@ -115,7 +127,7 @@ mod tests {
     fn it_leaves_after_three_seconds_and_a_move_brings_it_back() {
         let start = Instant::now();
         let mut bar = FullscreenBar::new(start);
-        assert_eq!(bar.leaves_in(start), Some(STAYS));
+        assert_eq!(bar.leaves_in(start), Some(Duration::from_secs(3)));
         assert_eq!(bar.shown(after(start, 2_999)), Shown);
         assert_eq!(bar.shown(after(start, 3_000)), Hidden);
         assert_eq!(bar.leaves_in(after(start, 3_000)), None, "no wake-up left");
@@ -152,6 +164,15 @@ mod tests {
         bar.needed(after(start, 61_000), BarNeeded::No);
         assert_eq!(bar.shown(after(start, 62_999)), Shown);
         assert_eq!(bar.shown(after(start, 63_000)), Hidden);
+    }
+
+    /// D18: the other choice, should the picture blink, is one value.
+    #[test]
+    fn it_can_be_told_never_to_leave() {
+        let start = Instant::now();
+        let bar = FullscreenBar::staying(start, None);
+        assert_eq!(bar.shown(after(start, 3_600_000)), Shown);
+        assert_eq!(bar.leaves_in(start), None, "nothing to wake for");
     }
 
     /// F528: a key brings it back too.

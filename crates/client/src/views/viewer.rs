@@ -49,7 +49,7 @@ use crate::theme;
 /// Time between two readings of the windows: with the time a change must last,
 /// one is followed in less than half a second. GPUI does not say when a window
 /// is hidden, and nothing tells it of a change in the stack on Windows.
-const READ_EVERY: Duration = Duration::from_millis(100);
+pub(super) const READ_EVERY: Duration = Duration::from_millis(100);
 
 /// Watched videos: the images in the call view, the windows of each.
 pub(crate) struct ShareViewer {

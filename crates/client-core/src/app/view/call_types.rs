@@ -35,8 +35,9 @@ pub struct CallView {
     /// What the room plays, music then video, beside the participants and not
     /// among them: it is not counted (F527).
     pub playing: Vec<PlayingView>,
-    /// Banner of each (F528), of its own, never over a video; the video alone
-    /// while it is watched here.
+    /// What the bar of the video (F528) and the banner of the music say, each at
+    /// a place of its own, never over a video; the video alone while it is
+    /// watched here.
     pub banners: Vec<PlaybackBannerView>,
     /// Its video, for me: "Watch", or the player (F530 to F538).
     pub watch: Option<WatchView>,
@@ -64,10 +65,10 @@ impl CallView {
     }
 
     fn keeps_webcams_only(&self) -> bool {
-        let watching = self.watch.as_ref().is_some_and(|one| one.place.is_some());
         let share = |tile: &TileView| tile.viewer.video.kind == VideoKind::Share;
         let mosaic = self.mosaic.as_ref();
-        watching || mosaic.is_some_and(|one| one.mine.is_some() || one.tiles.iter().any(share))
+        self.seats_the_player()
+            || mosaic.is_some_and(|one| one.mine.is_some() || one.tiles.iter().any(share))
     }
 }
 
