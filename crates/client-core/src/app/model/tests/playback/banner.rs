@@ -117,7 +117,8 @@ fn the_banner_shows_only_what_i_may_do() {
     let progress = shown.progress.unwrap();
     assert_eq!((progress.slider.permille, progress.movable), (300, false));
     assert_eq!(shown.controls, None);
-    assert!(shown.my_volume.is_some() && shown.queue.is_some());
+    // F526: the volume of a video is that of the player of YouTube.
+    assert!(shown.my_volume.is_none() && shown.queue.is_some());
 
     plays(&mut rig, ME, PlaybackState::Paused);
     let shown = banner(&rig);

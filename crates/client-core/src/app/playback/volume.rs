@@ -1,11 +1,13 @@
-//! What is heard of a playback (F526): one function for the music and for the
-//! player of the videos.
+//! What is heard of the music (F526), and the volumes kept: that of the music
+//! and that of the player of the videos, apart. The sound of the player itself
+//! is in [`sound`](super::sound).
 
 use serde::{Deserialize, Serialize};
 
 use crate::audio::MuteState;
+use crate::player::PlayerVolume;
 
-/// My own volume of the playbacks, in percent, from 0 to 100%; 50% by default,
+/// My own volume of the music, or that of the player, in percent, from 0 to 100%; 50% by default,
 /// kept from one launch to the next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
@@ -55,7 +57,22 @@ impl From<ListenVolume> for u16 {
     }
 }
 
+impl From<ListenVolume> for PlayerVolume {
+    fn from(volume: ListenVolume) -> Self {
+        Self::from_level(f32::from(volume.0) / 100.0)
+    }
+}
+
+impl From<PlayerVolume> for ListenVolume {
+    fn from(volume: PlayerVolume) -> Self {
+        // At most 100, like ours.
+        Self(volume.percent().into())
+    }
+}
+
 /// Everything the level depends on.
+// The music is heard by T224.
+#[cfg_attr(not(test), expect(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Heard {
     /// The volume I chose.
@@ -67,8 +84,10 @@ pub(crate) struct Heard {
     pub(crate) headset: MuteState,
 }
 
-/// Level of the playback, from 0 (silent) to 1 (as it was made). Headset
+/// Level of the music, from 0 (silent) to 1 (as it was made). Headset
 /// muted: nothing is heard, and the playback goes on.
+// The music is heard by T224.
+#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn heard_level(heard: Heard) -> f32 {
     match heard.headset {
         MuteState::Deafened => 0.0,
@@ -81,7 +100,6 @@ pub(crate) fn heard_level(heard: Heard) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::player::PlayerVolume;
 
     fn percent(mine: u16, priority: f32, headset: MuteState) -> u8 {
         PlayerVolume::from_level(heard_level(Heard {

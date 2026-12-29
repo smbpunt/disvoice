@@ -37,6 +37,35 @@ pub enum PlayerStatus {
     Broken,
 }
 
+impl PlayerStatus {
+    /// Something to read or to do beside the video, that does not pass by
+    /// itself.
+    fn is_trouble(self) -> bool {
+        match self {
+            Self::Loading | Self::Playing | Self::Hidden(PlayerHidden::NotLaid) => false,
+            Self::AwaitsAgreement
+            | Self::Hidden(
+                PlayerHidden::NoRoom
+                | PlayerHidden::Overlay
+                | PlayerHidden::WindowReduced
+                | PlayerHidden::BehindFullscreen
+                | PlayerHidden::UnderWindow
+                | PlayerHidden::CallNotShown,
+            )
+            | Self::NeedsClick
+            | Self::Alone
+            | Self::Behind
+            | Self::Refused
+            | Self::Broken => true,
+        }
+    }
+}
+
+/// Does the window of the player say that something is wrong (F528)?
+pub(in super::super) fn player_in_trouble(model: &AppModel, states: &dyn ServerStates) -> bool {
+    status(model, states).is_some_and(PlayerStatus::is_trouble)
+}
+
 pub(super) fn status(model: &AppModel, states: &dyn ServerStates) -> Option<PlayerStatus> {
     let Some(watch) = &model.playback.watch else {
         let asked = model.playback.asked.is_some();

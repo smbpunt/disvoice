@@ -78,7 +78,7 @@ impl Sim {
             PlayerOrder::Pause => self.pause(),
             PlayerOrder::Seek(to) => self.seek(to.as_secs_f64()),
             PlayerOrder::SetSpeed(speed) => self.speed = speed.percent(),
-            PlayerOrder::SetVolume(_) | PlayerOrder::Sample => {}
+            PlayerOrder::Mute | PlayerOrder::Unmute | PlayerOrder::Sample => {}
         }
     }
 
@@ -111,6 +111,7 @@ impl Sim {
             duration: (length > 0.0).then(|| Duration::from_secs_f64(length)),
             state,
             speed: self.speed,
+            sound: None,
         }
     }
 }

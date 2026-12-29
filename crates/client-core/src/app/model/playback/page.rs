@@ -25,17 +25,22 @@ impl AppModel {
             PlayerEvent::Ready { duration } => {
                 self.playback.component = Component::Usable;
                 // The server first learns that I watch, then what I see; and
-                // nothing is heard at a volume changed since the opening.
+                // nothing is heard under a headset muted since the opening.
                 let mut commands = self.with_viewer(|viewer| viewer.player_ready(now, duration));
                 commands.splice(0..0, self.tell_watched(states));
-                let volume = self.player_volume(states);
+                let headset = self.prefs.audio.mute;
                 let watch = self.playback.watch.as_mut();
                 let open = watch.and_then(|watch| watch.player.as_mut());
-                commands.splice(0..0, open.and_then(|open| open.set_volume(volume)));
+                let muted = open.and_then(|open| {
+                    open.sound.ready(now);
+                    open.follow_headset(now, headset)
+                });
+                commands.splice(0..0, muted);
                 commands
             }
             PlayerEvent::Sample(sample) => {
-                let commands = self.with_viewer(|viewer| viewer.sampled(now, &sample));
+                let mut commands = self.with_viewer(|viewer| viewer.sampled(now, &sample));
+                commands.extend(self.sound_seen(sample.sound));
                 self.forget_click_needed();
                 commands
             }

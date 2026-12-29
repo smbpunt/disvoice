@@ -7,6 +7,7 @@ use disvoice_protocol::PlaybackMedia;
 use super::super::model::AppModel;
 use super::super::model::playback::video_of;
 use super::super::model::share_viewer::ViewerPlace;
+use super::super::playback::BarShown;
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::{PlaybackBannerView, WatchView, banner, playback, watch};
@@ -19,6 +20,9 @@ pub struct PlayerWindowView {
     pub place: ViewerPlace,
     /// Title of the video, and of the windows.
     pub title: String,
+    /// Is what goes beside the video drawn? In fullscreen, it leaves by itself
+    /// (F528).
+    pub bar: BarShown,
     /// What plays, without the button of the queue: it opens in the main
     /// window.
     pub banner: PlaybackBannerView,
@@ -46,6 +50,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Player
     Some(PlayerWindowView {
         place,
         title: playing.entry.title.to_string(),
+        bar: model.playback.bar_shown(model.storage.clock.now()),
         banner: PlaybackBannerView {
             queue: None,
             ..banner::banner(model, states, (channel, PlaybackMedia::Video))?

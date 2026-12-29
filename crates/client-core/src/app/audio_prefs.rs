@@ -2,7 +2,8 @@
 //! personal settings (interface sounds and their switches, activation mode, push-to-talk
 //! key and microphone and headset shortcuts included) and per-user volumes, kept per server
 //! since user identifiers are specific to each server.
-//! The volumes of the call bar's voices (F182) and of the playbacks (F526)
+//! The volumes of the call bar's voices (F182), of the music and of the player
+//! of the videos (F526)
 //! are there too.
 //! Two display settings are added: the places of the windows of the
 //! watched videos (F154, F464) and the advanced audio settings open or collapsed
@@ -116,10 +117,14 @@ pub(crate) struct AudioPrefs {
     /// other settings.
     #[serde(deserialize_with = "lenient")]
     pub(crate) voice_volume: VoiceVolume,
-    /// My own volume of the music and videos (F526), kept from one launch to
-    /// the next. Unreadable, absent or above 100%: 50%.
+    /// My own volume of the music (F526), kept from one launch to the next.
+    /// Unreadable, absent or above 100%: 50%.
     #[serde(deserialize_with = "lenient")]
     pub(crate) playback_volume: ListenVolume,
+    /// The volume chosen in the player of YouTube (F526), which keeps nothing
+    /// itself: given to the next one. Read back like that of the music.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) player_volume: ListenVolume,
     /// Volumes of each user, by server address.
     volumes: BTreeMap<String, Volumes>,
 }

@@ -5,16 +5,19 @@
 use std::ffi::c_void;
 
 use disvoice_client_core::desktop::{ScreenSpaces, WindowArea, WindowFacts, WindowPresence};
+use disvoice_client_core::player::PointerSeen;
 use raw_window_handle::RawWindowHandle;
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
     DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_USE_IMMERSIVE_DARK_MODE,
     DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
-use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
+use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow, ScreenToClient};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_STYLE, GetWindowLongW, IsIconic, IsWindowVisible, SW_HIDE, SW_MINIMIZE,
-    SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow, WS_THICKFRAME,
+    EnumWindows, GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, IsIconic, IsWindowVisible,
+    SW_HIDE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    USER_DEFAULT_SCREEN_DPI, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -80,6 +83,32 @@ impl Native {
         }
     }
 
+    /// `None` on the secure desktop (Ctrl+Alt+Del, a locked session), where
+    /// Windows does not say.
+    pub(super) fn pointer(&self) -> Option<PointerSeen> {
+        let mut on_screens = POINT::default();
+        // SAFETY: writes in a local value, alive during the call.
+        unsafe { GetCursorPos(&mut on_screens) }.ok()?;
+        let (mut at, mut room) = (on_screens, RECT::default());
+        // SAFETY: conversions and readings of GPUI's window, in local values
+        // alive during the calls; they accept any handle, and say so for a
+        // window already gone.
+        let (converted, measured, dpi) = unsafe {
+            (
+                ScreenToClient(self.window, &mut at).as_bool(),
+                GetClientRect(self.window, &mut room).is_ok(),
+                GetDpiForWindow(self.window),
+            )
+        };
+        if !converted || !measured || dpi == 0 {
+            return None;
+        }
+        Some(PointerSeen {
+            on_screens: (f64::from(on_screens.x), f64::from(on_screens.y)),
+            in_window: in_points((at.x, at.y), (room.right, room.bottom), dpi),
+        })
+    }
+
     /// `stack`: every top-level window, the front one first.
     fn facts(&self, stack: &[isize]) -> WindowFacts {
         // SAFETY: reads that accept any handle, even that of a window just
@@ -114,6 +143,14 @@ impl Native {
             }),
         }
     }
+}
+
+/// A place of the client area of a window, in points, as GPUI counts them;
+/// `None` out of it.
+fn in_points((x, y): (i32, i32), (width, height): (i32, i32), dpi: u32) -> Option<(f32, f32)> {
+    let scale = dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32;
+    let inside = (0..width).contains(&x) && (0..height).contains(&y);
+    inside.then(|| (x as f32 / scale, y as f32 / scale))
 }
 
 /// What the system says of these windows; a fullscreen never leaves its
@@ -181,4 +218,47 @@ fn frameless(window: HWND) -> bool {
     // SAFETY: a read that accepts any handle.
     let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
     style & WS_THICKFRAME.0 == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+    };
+    use windows::core::w;
+
+    use super::*;
+
+    /// F528: read for a window there, without moving it; nothing for one
+    /// already gone.
+    #[test]
+    fn the_mouse_is_read_for_a_window() {
+        // SAFETY: a window of a class of the system, of this thread, destroyed
+        // below.
+        let window = unsafe {
+            let (style, look) = (WINDOW_EX_STYLE(0), WS_OVERLAPPEDWINDOW);
+            let (class, title) = (w!("STATIC"), w!("Disvoice"));
+            CreateWindowExW(
+                style, class, title, look, 0, 0, 300, 200, None, None, None, None,
+            )
+        };
+        let native = Native {
+            window: window.unwrap(),
+        };
+        assert!(native.pointer().is_some());
+        // SAFETY: the window created above, by its thread.
+        unsafe { DestroyWindow(native.window) }.unwrap();
+        assert_eq!(native.pointer(), None);
+    }
+
+    /// F528: at 150 %, the mouse is where GPUI lays the bar.
+    #[test]
+    fn a_place_in_pixels_is_given_in_points() {
+        let screen = (2560, 1440);
+        assert_eq!(in_points((300, 1350), screen, 96), Some((300.0, 1350.0)));
+        assert_eq!(in_points((300, 1350), screen, 144), Some((200.0, 900.0)));
+        for out in [(-1, 10), (2560, 10), (10, 1440)] {
+            assert_eq!(in_points(out, screen, 144), None, "{out:?}");
+        }
+    }
 }

@@ -5,13 +5,12 @@
 use std::time::{Duration, Instant};
 
 use super::super::super::command::Command;
-use super::super::super::playback::{Control, Viewer};
+use super::super::super::playback::{Control, Viewer, ViewerSound};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::{Player, player, video_of};
 use crate::player::{
-    PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerSetup, PlayerShown, PlayerVolume,
-    PlayerWindow,
+    PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerSetup, PlayerShown, PlayerWindow,
 };
 use crate::state::playback::PlayingNow;
 
@@ -21,6 +20,7 @@ impl AppModel {
     pub(crate) fn follow_playback(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = self.follow_player(states);
         commands.splice(0..0, self.follow_share_sound());
+        self.follow_bar(states);
         commands
     }
 
@@ -65,11 +65,13 @@ impl AppModel {
         commands
     }
 
-    /// Opens the player, shows or hides it, gives it the clock and the volume.
+    /// Opens the player, shows or hides it, gives it the clock and the
+    /// headset.
     fn follow_video(&mut self, playing: &PlayingNow, states: &dyn ServerStates) -> Vec<Command> {
         let now = self.storage.clock.now();
         let hidden = self.player_hidden(states).is_some();
-        let (control, volume) = (self.control(playing, states), self.player_volume(states));
+        let (control, headset) = (self.control(playing, states), self.prefs.audio.mute);
+        let sound = self.new_sound();
         let Some(watch) = &mut self.playback.watch else {
             return Vec::new();
         };
@@ -83,14 +85,14 @@ impl AppModel {
             let mut open = opened(
                 (PlayerId(self.playback.opened), window),
                 playing,
-                (control, volume, self.playback.lead),
+                (control, sound, self.playback.lead),
             );
             if watch.alone == Some(entry) {
                 open.viewer.stay_alone();
             }
             let setup = PlayerSetup {
                 video: playing.entry.video_id.clone(),
-                volume,
+                sound: open.sound.opening(),
             };
             commands.push(player(PlayerCommand::Open(open.id, window, setup)));
             commands.push(player(PlayerCommand::Show(open.id, PlayerShown::Shown)));
@@ -101,7 +103,7 @@ impl AppModel {
             return commands;
         };
         open.viewer.set_control(control);
-        commands.extend(open.set_volume(volume));
+        commands.extend(open.follow_headset(now, headset));
         if open.heard != playing.clock {
             open.heard = playing.clock;
             let duration = playing.entry.duration_ms;
@@ -169,15 +171,19 @@ impl AppModel {
         let watch = self.playback.watch.as_ref();
         let open = watch.and_then(|watch| watch.player.as_ref());
         let due = open.map(|open| [open.poll_in(now), open.freed_in(now)]);
-        let sound = self.share_sound_back_in(now);
-        due.into_iter().flatten().flatten().chain(sound).min()
+        let due = due.into_iter().flatten().flatten();
+        due.chain(self.share_sound_back_in(now))
+            .chain(self.playback.volume_saved_in(now))
+            .chain(self.playback.bar_leaves_in(now))
+            .min()
     }
 
     /// That time is over: the page is asked where it is, the component is freed,
-    /// or my share is heard again.
+    /// my share is heard again, the volume chosen is saved, or the bar of the
+    /// fullscreen only has to be drawn no more.
     pub(crate) fn playback_tick(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let now = self.storage.clock.now();
-        let mut commands = Vec::new();
+        let mut commands: Vec<_> = self.save_player_volume(false).into_iter().collect();
         let mut due = self.share_sound_back_in(now);
         let watch = self.playback.watch.as_mut();
         if let Some(open) = watch.and_then(|watch| watch.player.as_mut()) {
@@ -197,7 +203,7 @@ impl AppModel {
 fn opened(
     (id, window): (PlayerId, PlayerWindow),
     playing: &PlayingNow,
-    (control, volume, lead): (Control, PlayerVolume, Option<f64>),
+    (control, sound, lead): (Control, ViewerSound, Option<f64>),
 ) -> Player {
     Player {
         id,
@@ -205,7 +211,7 @@ fn opened(
         window,
         viewer: Viewer::new(playing.clock, playing.entry.duration_ms, control, lead),
         heard: playing.clock,
-        volume,
+        sound,
         hidden: None,
         needs_click: false,
         polled: None,

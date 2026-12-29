@@ -67,7 +67,8 @@ pub struct PlaybackBannerView {
     pub progress: Option<SharedSliderView>,
     /// Buttons of whoever controls the item (F522); absent for the others.
     pub controls: Option<PlaybackControlsView>,
-    /// My own volume; absent for a channel where I am not.
+    /// My own volume of the music; absent for a channel where I am not, and for
+    /// a video, whose volume is that of the player of YouTube (F526).
     pub my_volume: Option<SliderView>,
     /// Opens or closes its queue: how many wait, and the action. Absent at the
     /// top of the queue itself.
@@ -174,10 +175,12 @@ pub(super) fn banner(
         }),
         time,
         controls: mine.then(|| controls(model, playing, place)),
-        my_volume: (states.active_voice() == Some(place)).then(|| {
-            let label = PlaybackLabel::MyVolume.text(lang);
-            panels::slider(model, Slider::PlaybackVolume, label)
-        }),
+        my_volume: (media == PlaybackMedia::Music && states.active_voice() == Some(place)).then(
+            || {
+                let label = PlaybackLabel::MyVolume.text(lang);
+                panels::slider(model, Slider::PlaybackVolume, label)
+            },
+        ),
         queue: queue::button(model, state, (place, media)),
     })
 }

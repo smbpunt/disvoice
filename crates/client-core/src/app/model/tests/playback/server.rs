@@ -1,13 +1,11 @@
-//! What the player and the server tell each other (F522, F526, F534), and
+//! What the player and the server tell each other (F522, F534), and
 //! what is left of it after a cut.
 
-use disvoice_protocol::{ErrorCode, PlaybackAction, PriorityEvent, PriorityState};
+use disvoice_protocol::{ErrorCode, PlaybackAction};
 
-use super::super::{slide, welcome};
+use super::super::welcome;
 use super::*;
 use crate::app::command::Purpose;
-use crate::app::intent::Slider;
-use crate::player::PlayerVolume;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, VoiceStatus};
 use crate::state::ServerState;
 
@@ -53,69 +51,6 @@ fn a_refused_gesture_is_put_back() {
     let commands = model.request_answered(A, Purpose::Playback, refused, &rig.harness.states);
     rig.carry_out(commands);
     assert!(rig.playing);
-}
-
-/// F526: my volume, a priority speaker, my headset: each is given
-/// to the player, and only when it changes.
-#[test]
-fn every_volume_reaches_the_player() {
-    let mut rig = Rig::watching(Role::Member);
-    let ordered = |rig: &mut Rig| {
-        let calls = std::mem::take(&mut rig.calls);
-        let volumes = calls.into_iter().filter_map(|call| match call {
-            FakeCall::Ordered(PlayerOrder::SetVolume(volume)) => Some(volume.percent()),
-            _ => None,
-        });
-        volumes.collect::<Vec<_>>()
-    };
-    rig.intent(slide(Slider::PlaybackVolume, 800));
-    rig.intent(Intent::ReleaseSlider(Slider::PlaybackVolume));
-    assert_eq!(ordered(&mut rig).last(), Some(&80));
-    let speaks = |state| {
-        ServerMessage::Priority(PriorityEvent::PrioritySpeakerChanged {
-            user_id: user(BOB),
-            channel_id: channel(SALON),
-            state,
-        })
-    };
-    rig.message(speaks(PriorityState::Priority));
-    let lowered = ordered(&mut rig);
-    assert!(lowered.len() == 1 && lowered[0] < 80, "{lowered:?}");
-    rig.message(speaks(PriorityState::Normal));
-    assert_eq!(ordered(&mut rig), [80]);
-    rig.intent(Intent::ToggleDeafen);
-    assert_eq!(ordered(&mut rig), [0]);
-    rig.intent(Intent::ToggleDeafen);
-    assert_eq!(ordered(&mut rig), [80]);
-    rig.settle();
-    rig.intent(Intent::HoverNotice(false));
-    assert!(ordered(&mut rig).is_empty());
-}
-
-/// F526: the page loses what it is told before it is ready; a headset cut in
-/// the meantime stays cut, from the first sound.
-#[test]
-fn a_volume_changed_while_it_opens_is_given_before_it_plays() {
-    let mut rig = Rig::new(Role::Member);
-    rig.harness.model.interface.youtube = YoutubeAgreement::Given;
-    rig.play(7);
-    rig.act(PlaybackIntent::Watch);
-    rig.intent(Intent::ToggleDeafen);
-    let ordered = |rig: &mut Rig| {
-        let mut calls = std::mem::take(&mut rig.calls);
-        calls.retain(|call| matches!(call, FakeCall::Ordered(_)));
-        calls
-    };
-    assert_eq!(ordered(&mut rig), [], "the page would lose it");
-    rig.ready();
-    let silent = PlayerOrder::SetVolume(PlayerVolume::from_level(0.0));
-    let calls = ordered(&mut rig);
-    assert_eq!(calls.first(), Some(&FakeCall::Ordered(silent)));
-    assert!(calls.contains(&FakeCall::Ordered(PlayerOrder::Play)));
-    let volumes = calls
-        .iter()
-        .filter(|call| **call == FakeCall::Ordered(silent));
-    assert_eq!(volumes.count(), 1);
 }
 
 /// F535: the clock heard again after a voice cut is a fresh one, asked for
@@ -175,8 +110,13 @@ fn the_server_is_told_again_after_a_cut() {
     assert_eq!(rig.sent, [PlaybackRequest::WatchPlayback { entry_id }]);
     rig.run(3);
     assert_eq!(rig.host.opened(), 1, "the same player all along");
-    let louder = |call: &FakeCall| matches!(call, FakeCall::Ordered(PlayerOrder::SetVolume(_)));
-    assert!(!rig.calls.iter().any(louder), "{:?}", rig.calls);
+    let sound = |call: &FakeCall| {
+        matches!(
+            call,
+            FakeCall::Ordered(PlayerOrder::Mute | PlayerOrder::Unmute)
+        )
+    };
+    assert!(!rig.calls.iter().any(sound), "{:?}", rig.calls);
     assert_eq!(rig.status(), Some(PlayerStatus::Playing));
 }
 

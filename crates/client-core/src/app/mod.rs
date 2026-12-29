@@ -183,7 +183,9 @@ pub use notice::NoticeId;
 /// Pages of the help and of the agreement of the videos (F531, F538).
 pub use outside::OutsidePage;
 /// Place of the player of the videos (F532).
-pub use playback::{Neighbours, PlaybackRefusal, StageLayout, StageRoom, StageRow, stage_layout};
+pub use playback::{
+    BarShown, Neighbours, PlaybackRefusal, StageLayout, StageRoom, StageRow, stage_layout,
+};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};

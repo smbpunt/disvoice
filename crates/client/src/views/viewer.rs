@@ -26,7 +26,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppView, Intent, LauncherView, TileStage, TileView, VideoId, VideoIntent, ViewerView,
+    AppView, Intent, LauncherView, PlaybackIntent, TileStage, TileView, VideoId, VideoIntent,
+    ViewerView,
 };
 use disvoice_client_core::i18n::Lang;
 use gpui::{
@@ -275,6 +276,10 @@ impl ShareViewer {
     fn read_system(&mut self) {
         for change in self.windows.changes() {
             self.act(change);
+        }
+        if let Some(report) = self.windows.pointer() {
+            let moved = Intent::Playback(PlaybackIntent::Pointer(report));
+            self.videos.intents.send(moved);
         }
     }
 

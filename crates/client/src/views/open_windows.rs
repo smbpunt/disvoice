@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use disvoice_client_core::app::{
     VideoId, VideoIntent, ViewerPlace, ViewerView, WindowOf, WindowReports,
 };
+use disvoice_client_core::player::{PointerReport, PointerReports};
 use disvoice_platform::window::{SystemWindow, look};
 use gpui::{App, DisplayId, Render, Window, WindowHandle};
 
@@ -44,6 +45,8 @@ pub(super) struct OpenWindows {
     /// another.
     player: PlayerSystems,
     reports: WindowReports,
+    /// The mouse over the fullscreen of the player.
+    pointer: PointerReports,
 }
 
 impl OpenWindows {
@@ -55,6 +58,7 @@ impl OpenWindows {
             fullscreen: HashMap::new(),
             player,
             reports: WindowReports::default(),
+            pointer: PointerReports::default(),
         }
     }
 
@@ -170,6 +174,20 @@ impl OpenWindows {
         let open = windows.into_iter().zip(looks).collect();
         changes.extend(self.reports.changes(open));
         changes
+    }
+
+    /// The mouse over the fullscreen of the YouTube player, only read while it
+    /// is open (F528): what to tell the model, nothing if it did not move.
+    pub(super) fn pointer(&mut self) -> Option<PointerReport> {
+        let open = self.player.open();
+        let mut windows = open.iter();
+        let fullscreen = windows.find(|(window, _)| *window == WindowOf::PlayerFullscreen);
+        let Some((_, system)) = fullscreen else {
+            self.pointer = PointerReports::default();
+            return None;
+        };
+        self.pointer
+            .read(system.pointer()?, self.player.in_fullscreen())
     }
 
     /// Nothing is watched any more: no window is followed, the main one

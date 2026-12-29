@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::player::{
-    PlayerError, PlayerEvent, PlayerEvents, PlayerFault, PlayerFrame, PlayerSetup, PlayerVolume,
+    PlayerError, PlayerEvent, PlayerEvents, PlayerFault, PlayerFrame, PlayerMute, PlayerSetup,
+    PlayerSound, PlayerVolume,
 };
 use disvoice_protocol::VideoId;
 use raw_window_handle::{
@@ -128,7 +129,10 @@ impl Bench {
     pub(super) fn link(&self) -> PageLink {
         let setup = PlayerSetup {
             video: VideoId::new("dQw4w9WgXcQ").unwrap(),
-            volume: PlayerVolume::from_level(0.5),
+            sound: PlayerSound {
+                volume: PlayerVolume::from_level(0.5),
+                mute: PlayerMute::Off,
+            },
         };
         let sink = Rc::clone(&self.heard);
         let events: PlayerEvents = Box::new(move |event| sink.borrow_mut().push(event));

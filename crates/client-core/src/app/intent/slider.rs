@@ -18,7 +18,8 @@ pub enum Slider {
     /// Volume of the call bar's voices, applied on top of the volume
     /// of each user (F182).
     VoiceVolume,
-    /// My own volume of the music and videos of the voice channels (F526).
+    /// My own volume of the music of the voice channels (F526): that of a video
+    /// is in the player of YouTube.
     PlaybackVolume,
     /// One that holds for everyone.
     Shared(SharedSlider),

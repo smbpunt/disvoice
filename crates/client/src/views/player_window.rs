@@ -107,6 +107,14 @@ impl PlayerPage {
         }
     }
 
+    /// F528: a key brings the bar of the fullscreen back.
+    fn key(&self) {
+        if self.at == PlayerWindow::Fullscreen {
+            let pressed = PlaybackIntent::FullscreenKey;
+            self.intents.send(Intent::Playback(pressed));
+        }
+    }
+
     fn escape(&self) {
         if self.at == PlayerWindow::Fullscreen {
             let left = PlaybackIntent::Move(ViewerMove::ExitFullscreen);
@@ -155,8 +163,17 @@ impl Render for PlayerPage {
             .id("player-window")
             .track_focus(&self.focus)
             .on_action(cx.listener(|page, _: &Cancel, _, _| page.escape()))
-            .on_action(|_: &FocusNext, window, _| window.focus_next())
-            .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
+            // Before the progress bar, which keeps its arrows; a key bound to an
+            // action does not come here.
+            .capture_key_down(cx.listener(|page, _, _, _| page.key()))
+            .on_action(cx.listener(|page, _: &FocusNext, window, _| {
+                page.key();
+                window.focus_next();
+            }))
+            .on_action(cx.listener(|page, _: &FocusPrevious, window, _| {
+                page.key();
+                window.focus_prev();
+            }))
             .flex()
             .flex_col()
             .size_full()

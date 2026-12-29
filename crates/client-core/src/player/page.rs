@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use super::{PlayerMute, PlayerSound, PlayerVolume};
+
 /// Longest message read, in bytes; a sample takes about a hundred.
 const MAX_TEXT: usize = 4096;
 
@@ -63,6 +65,8 @@ pub struct PlayerSample {
     pub state: PlayerState,
     /// Speed, in percent of the normal one.
     pub speed: u32,
+    /// Its sound; `None` while the player does not say it.
+    pub sound: Option<PlayerSound>,
 }
 
 /// Why a player cannot go on.
@@ -119,6 +123,8 @@ enum Raw {
         d: Option<f64>,
         s: Option<i64>,
         r: Option<f64>,
+        v: Option<f64>,
+        m: Option<bool>,
     },
     Blocked,
     Error {
@@ -131,7 +137,7 @@ enum Raw {
 
 impl PageMessage {
     /// Reads a message: `{"k": "loaded"}`, `{"k": "ready", "d"}`,
-    /// `{"k": "sample", "t", "d", "s", "r"}`, `{"k": "blocked"}` (the system
+    /// `{"k": "sample", "t", "d", "s", "r", "v", "m"}`, `{"k": "blocked"}` (the system
     /// refuses to start by itself), `{"k": "error", "code"}` or
     /// `{"k": "log", "m"}`; other fields are ignored. `None` for anything
     /// else.
@@ -144,12 +150,15 @@ impl PageMessage {
             Raw::Ready { d } => Some(Self::Player(PlayerEvent::Ready {
                 duration: length(d),
             })),
-            Raw::Sample { t, d, s, r } => Some(Self::Player(PlayerEvent::Sample(PlayerSample {
-                position: seconds(t?)?,
-                duration: length(d),
-                state: PlayerState::from_code(s?)?,
-                speed: speed(r)?,
-            }))),
+            Raw::Sample { t, d, s, r, v, m } => {
+                Some(Self::Player(PlayerEvent::Sample(PlayerSample {
+                    position: seconds(t?)?,
+                    duration: length(d),
+                    state: PlayerState::from_code(s?)?,
+                    speed: speed(r)?,
+                    sound: sound(v, m),
+                })))
+            }
             Raw::Blocked => Some(Self::Player(PlayerEvent::NeedsClick)),
             Raw::Error { code } => Some(Self::Player(PlayerEvent::Failed(fault(code)))),
             Raw::Log { m } => Some(Self::Log(log_line(&m))),
@@ -186,6 +195,19 @@ fn speed(value: Option<f64>) -> Option<u32> {
         .then(|| (value * 100.0).round() as u32)
 }
 
+/// Both or nothing: a volume that makes no sense says nothing.
+fn sound(volume: Option<f64>, muted: Option<bool>) -> Option<PlayerSound> {
+    let volume = volume.filter(|volume| (0.0..=100.0).contains(volume))?;
+    Some(PlayerSound {
+        volume: PlayerVolume::from_level(volume as f32 / 100.0),
+        mute: if muted? {
+            PlayerMute::On
+        } else {
+            PlayerMute::Off
+        },
+    })
+}
+
 fn log_line(text: &str) -> String {
     let printable = text.chars().filter(|one| !one.is_control());
     printable.take(MAX_LOG).collect()
@@ -215,12 +237,16 @@ mod tests {
             })
         );
         assert_eq!(
-            event(r#"{"k":"sample","t":61.25,"d":212,"s":1,"r":1.25,"q":"hd"}"#),
+            event(r#"{"k":"sample","t":61.25,"d":212,"s":1,"r":1.25,"v":37,"m":true,"q":"hd"}"#),
             Some(PlayerEvent::Sample(PlayerSample {
                 position: Duration::from_millis(61_250),
                 duration: Some(Duration::from_secs(212)),
                 state: PlayerState::Playing,
                 speed: 125,
+                sound: Some(PlayerSound {
+                    volume: PlayerVolume::from_level(0.37),
+                    mute: PlayerMute::On,
+                }),
             }))
         );
         assert_eq!(event(r#"{"k":"blocked"}"#), Some(PlayerEvent::NeedsClick));
@@ -262,6 +288,24 @@ mod tests {
             long.as_str(),
         ] {
             assert_eq!(PageMessage::read(text), None, "{text}");
+        }
+    }
+
+    /// F526: a sound that is none leaves the position readable.
+    #[test]
+    fn an_odd_sound_is_not_said() {
+        for odd in [
+            r#""v":-1,"m":false"#,
+            r#""v":101,"m":false"#,
+            r#""v":null,"m":false"#,
+            r#""v":50,"m":null"#,
+            r#""v":50"#,
+        ] {
+            let text = format!(r#"{{"k":"sample","t":1,"d":10,"s":1,{odd}}}"#);
+            let Some(PlayerEvent::Sample(sample)) = event(&text) else {
+                panic!("{odd}");
+            };
+            assert_eq!(sample.sound, None, "{odd}");
         }
     }
 

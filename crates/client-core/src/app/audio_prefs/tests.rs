@@ -294,24 +294,29 @@ fn the_voice_volume_is_kept_after_a_relaunch() {
     );
 }
 
-/// F526: my volume of the playbacks is 50% at first, then kept from one
-/// launch to the next; unreadable or above 100%, 50%, without losing the
-/// rest.
+/// F526: the volumes of the music and of the player are apart, 50% at first,
+/// then kept from one launch to the next; unreadable or above 100%, 50%,
+/// without losing the rest.
 #[test]
-fn the_playback_volume_is_kept_after_a_relaunch() {
+fn the_playback_volumes_are_kept_after_a_relaunch() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(AUDIO_FILE);
     let mut prefs = AudioPrefs::default();
     assert_eq!(prefs.playback_volume.percent(), 50);
+    assert_eq!(prefs.player_volume.percent(), 50);
     prefs.advanced = Disclosure::Expanded;
     prefs.playback_volume = ListenVolume::from_percent(35).unwrap();
+    prefs.player_volume = ListenVolume::from_percent(80).unwrap();
     prefs.save(dir.path()).unwrap();
     assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
     for value in ["101", "-1", r#""fort""#, "null"] {
-        let file = format!(r#"{{"advanced":"expanded","playback_volume":{value}}}"#);
+        let file = format!(
+            r#"{{"advanced":"expanded","playback_volume":{value},"player_volume":{value}}}"#
+        );
         std::fs::write(&path, file).unwrap();
         let read = AudioPrefs::load(dir.path()).unwrap();
         assert_eq!(read.playback_volume.percent(), 50, "{value}");
+        assert_eq!(read.player_volume.percent(), 50, "{value}");
         assert_eq!(read.advanced, Disclosure::Expanded, "{value}");
     }
 }

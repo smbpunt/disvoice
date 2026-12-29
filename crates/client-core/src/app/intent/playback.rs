@@ -6,7 +6,7 @@ use disvoice_protocol::{PlaybackEntryId, PlaybackMedia, PlaybackSpeed};
 
 use crate::app::model::share_viewer::ViewerMove;
 use crate::app::video_plan::PlayerRoom;
-use crate::player::{PlayerEvent, PlayerId, PlayerWindow};
+use crate::player::{PlayerEvent, PlayerId, PlayerWindow, PointerReport};
 
 /// User action on the player, or report of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,11 @@ pub enum PlaybackIntent {
     /// The main window was put away by its close button: nothing stays open
     /// nor plays without it. A report.
     MainWindowClosed,
+    /// The mouse over the fullscreen of the player (F528): a report, sent only
+    /// when [`PointerReports`](crate::player::PointerReports) gives one.
+    Pointer(PointerReport),
+    /// A key was pressed there: a report.
+    FullscreenKey,
     /// What this player says: a report of the interface.
     Player(PlayerId, PlayerEvent),
     /// Launches the result at this rank of this search (F517): one of a list
@@ -74,7 +79,11 @@ impl PlaybackIntent {
     /// nothing.
     pub(crate) fn is_report(&self) -> bool {
         match self {
-            Self::Room(..) | Self::MainWindowClosed | Self::Player(..) => true,
+            Self::Room(..)
+            | Self::MainWindowClosed
+            | Self::Pointer(_)
+            | Self::FullscreenKey
+            | Self::Player(..) => true,
             Self::Watch
             | Self::Move(_)
             | Self::Stop

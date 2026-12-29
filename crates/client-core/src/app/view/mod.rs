@@ -155,6 +155,7 @@ pub use panel_types::{
     SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsButton, PinsView};
+pub(super) use playback::player_in_trouble;
 pub use playback::{MusicLostView, PlayerStatus};
 pub use playback_admin::MusicProgramView;
 /// Its windows outside the main one (F535).

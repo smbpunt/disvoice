@@ -165,12 +165,11 @@ impl AppModel {
             return Vec::new();
         }
         self.desktop.quitting = Quitting::Asked;
+        // A volume just chosen in the player would be lost.
+        let mut commands: Vec<_> = self.save_player_volume(true).into_iter().collect();
         // The engine then disconnects every server, after this wake-up.
-        if states.active_voice().is_some() {
-            vec![Command::LeaveVoice]
-        } else {
-            Vec::new()
-        }
+        commands.extend(states.active_voice().map(|_| Command::LeaveVoice));
+        commands
     }
 
     /// Whether "Quit" was asked and the engine has yet to disconnect.

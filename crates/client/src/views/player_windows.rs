@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use disvoice_client_core::app::{PlayerWindowView, WindowOf};
-use disvoice_client_core::player::PlayerWindow;
+use disvoice_client_core::player::{PlayerFrame, PlayerWindow};
 use disvoice_platform::window::SystemWindow;
 use gpui::{App, DisplayId, WeakEntity, Window, WindowHandle, WindowOptions, size};
 
@@ -29,6 +29,8 @@ struct Systems {
     open: Vec<(WindowOf, SystemWindow)>,
     /// Closed since the last reading.
     closed: Vec<WindowOf>,
+    /// Where the fullscreen lays the video: beside it is the bar (F528).
+    fullscreen: Option<PlayerFrame>,
 }
 
 impl PlayerSystems {
@@ -38,6 +40,10 @@ impl PlayerSystems {
 
     pub(super) fn take_closed(&self) -> Vec<WindowOf> {
         std::mem::take(&mut self.0.borrow_mut().closed)
+    }
+
+    pub(super) fn in_fullscreen(&self) -> Option<PlayerFrame> {
+        self.0.borrow().fullscreen
     }
 
     fn add(&self, window: WindowOf, system: SystemWindow) {
@@ -76,6 +82,13 @@ impl PlayerWindows {
 
     pub(super) fn intents(&self) -> &Intents {
         &self.intents
+    }
+
+    /// Where this window now lays the video.
+    pub(super) fn laid(&self, at: PlayerWindow, video: Option<PlayerFrame>) {
+        if at == PlayerWindow::Fullscreen {
+            self.systems.0.borrow_mut().fullscreen = video;
+        }
     }
 
     pub(super) fn is_open(&self, at: PlayerWindow) -> bool {
@@ -144,6 +157,7 @@ impl PlayerWindows {
 
     /// Closes a window; its player is already freed.
     pub(super) fn close(&mut self, at: PlayerWindow, cx: &mut App) {
+        self.laid(at, None);
         if let Some(handle) = self.open.remove(&at) {
             if let Some(window) = followed(at) {
                 self.systems.remove(window);
