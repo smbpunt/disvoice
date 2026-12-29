@@ -258,6 +258,16 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, trois remarques corrigées ; l'orchestrateur a relu l'`unsafe`. PR #27, CI verte.
   - **Limite** : une touche tapée quand le clavier est dans le lecteur YouTube ne ramène pas la barre ; la souris, toujours.
 
+### Étape 135
+
+- [x] **T229** — Client : corrections d'affichage (normale).
+  - **Fait le 29/12/2026** : zones des boutons de la fenêtre réinscrites à chaque image sans redessiner le chat (`views/title_zones.rs`), clic laissé passer sur la barre du haut par les cinq menus, curseurs qui gardent leur longueur, avatars centrés, ni rangée ni écart sans webcam.
+  - **Causes** : les trois annoncées dans [essais.md](essais.md#retours-à-corriger-dans-la-0140-beta2) sont justes, celles des curseurs et des avatars reproduites hors du client. **Rien n'a été essayé à l'écran ni sous Windows.**
+  - **Exigences** : F181, F185, F306, F481, F556, F557 (`views/tests/title_zones.rs`, `app/model/tests/webcam_row.rs`, `app/playback/stage.rs`). Le dessin n'est tenu que par des gardes sur le code des vues.
+  - **Test instable corrigé** : `the_key_of_a_member_sends_neither_a_frame_nor_a_request`, rouge une fois dans la CI de T241. Quand un admin perd son rôle touche enfoncée, le micro se ferme avant que le client l'apprenne, et une fin de priorité de trop peut partir. Prouvé en forçant l'ordre ; aucune voix ne part.
+  - **Revue** : `code-review medium`, cinq remarques, toutes suivies. PR #28, CI verte.
+  - **Limite** : pendant une coupure du vocal, la rangée des webcams devrait disparaître jusqu'au retour (lu dans le code, pas essayé).
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

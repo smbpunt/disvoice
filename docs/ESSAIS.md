@@ -427,6 +427,7 @@ Essais ajoutés au fil des tâches ; T227 les range. Texte entier : [V1.14](v1.1
 | T238.1 à T238.3 | Messages du chat : vidéo refusée après coup, playlist, message supprimé pendant la vidéo. | |
 | T231.1 à T231.7 | Bandeaux : durée et couleur de chaque type, retour du message important, bandeau caché ou survolé, vidéo qui ne bouge pas. | |
 | T241.1 à T241.6 | Lecteur : barre du plein écran sans image noire (D18), deux écrans et 150 %, volume de YouTube retenu, casque coupé, publicité. | |
+| T229.1 à T229.5 | Boutons de la fenêtre sous Windows, curseurs, avatars centrés, rangée des webcams. | |
 
 ## 12. Mesures chiffrées
 

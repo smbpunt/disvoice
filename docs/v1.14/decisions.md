@@ -547,3 +547,6 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X109** (T241) — « Mon volume » disparaît du bandeau pour une vidéo, dont le volume est celui du lecteur YouTube ; il reste pour la musique.
 - **X110** (T241) — En plein écran, la barre reste tant que le lecteur attend quelque chose de la personne (clic à faire, « Rejoindre ») ou affiche un problème. Seule la souris au-dessus de cette fenêtre la ramène, pas un mouvement sur un autre écran.
 - **X111** (T241) — Un volume ou un muet annoncé par YouTube juste après l'ouverture, ou pendant une publicité, n'est pas pris pour un choix.
+- **X112** (T229) — Pendant un partage ou une vidéo, une personne dont je vois la webcam ailleurs (bulle, en grand, fenêtre à part) reste dans la rangée, avec sa photo.
+- **X113** (T229) — Une webcam mise en grand sans partage ni vidéo garde tout le monde au-dessus. Mon propre partage affiché suit la règle d'un partage regardé.
+- **X114** (T229) — Un menu ouvert, un clic sur le champ de recherche ou les onglets de la barre du haut ferme seulement le menu ; les boutons de la fenêtre et le déplacement marchent du premier coup.
