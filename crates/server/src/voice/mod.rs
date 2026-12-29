@@ -1,7 +1,7 @@
 //! Voice: presence in channels (F12), "who speaks" (F25), WebRTC
 //! SFU relay (str0m) on a single UDP port, voice moderation (F108 to
-//! F111), screen shares (F117 to F125), webcams (F470) and what everyone
-//! watches (F461).
+//! F111), music of the channels (F544), screen shares (F117 to F125),
+//! webcams (F470) and what everyone watches (F461).
 //!
 //! These tasks share the UDP port:
 //! - the receive loop, the only one to read the port: it routes each
@@ -11,16 +11,19 @@
 //!   `voice` sessions). The WebSocket sessions talk to it by messages;
 //!   it answers through the session registry (`hub`), keeps the
 //!   screen tasks informed of the seats, videos and views, and the playback
-//!   task (`playback`) of the seats;
+//!   task (`playback`) of the seats. It sends the frames of music at their
+//!   beat (`music`), as the playback task orders;
 //! - the screen tasks (`screen`) own the `screen` sessions and relay
 //!   the videos, in a runtime of their own: video never goes through the
 //!   voice task nor holds its threads, and thus does not delay voice.
 //!
-//! The server never decodes anything: it relays the frames.
+//! The server never decodes anything: it relays the frames, those of the voices
+//! and those of the music program.
 
 mod demux;
 mod handle;
 mod link;
+mod music;
 mod mutes;
 mod orders;
 mod outbox;
@@ -52,15 +55,19 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
+use crate::clock::Timer;
 use crate::hub::{HubHandle, Scope};
+use crate::music::sound::SoundInbox;
 use crate::playback::PlaybackHandle;
 use demux::Datagram;
 pub(crate) use handle::VoiceHandle;
 use handle::{Command, Reply};
 use link::Endpoint;
+use music::Music;
 use outbox::Outbox;
 
 use crate::announce::Announced;
+pub(crate) use music::{Cue, CueId, Motion, PATIENCE, Piece, SoundReport, Sounded};
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
 pub(crate) use orders::{Eviction, Moderation, PriorityOrder, VideoOrder, VoiceSnapshot};
 use orders::{moderate, priority, seat, video};
@@ -110,14 +117,23 @@ impl VoiceTask {
     }
 }
 
+/// Music of the channels: where its sound comes from, and what paces it.
+pub(crate) struct MusicSetup {
+    /// Sound of the music program.
+    pub(crate) inbox: SoundInbox,
+    /// That of the playback task: both speak of the same time.
+    pub(crate) timer: Arc<dyn Timer>,
+}
+
 /// Starts the voice tasks on the already opened UDP port. `announced`
 /// is the public address to announce to clients, kept up to date (NAT,
-/// Docker); `playback` learns the seats; `muted`: the mutes kept in the
-/// database (F109); `limits`: those of the videos (F125, F474).
+/// Docker); `playback` learns the seats and what happens to the `music`;
+/// `muted`: the mutes kept in the database (F109); `limits`: those of the videos (F125, F474).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Announced,
     (hub, playback): (HubHandle, PlaybackHandle),
+    music: MusicSetup,
     muted: HashSet<UserId>,
     limits: VideoLimits,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
@@ -138,17 +154,17 @@ pub(crate) fn spawn(
     };
     let (screen, screen_datagrams, screen_tasks) = screen::spawn(screen_setup)?;
     let webcams = Webcams::new(limits.webcams_per_channel);
-    let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone(), webcams);
+    let kept = (webcams, Music::new(music.timer));
+    let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone(), kept);
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     let outbox = Outbox::new(Arc::clone(&socket));
-    let voice_task = tokio::spawn(run(
-        outbox,
-        voice_inbox,
-        receiver,
+    let inboxes = Inboxes {
+        datagrams: voice_inbox,
+        commands: receiver,
         lowered_views,
-        relay,
-        (hub, playback),
-    ));
+        sound: music.inbox,
+    };
+    let voice_task = tokio::spawn(run(outbox, inboxes, relay, (hub, playback)));
     let (stop, stopped) = oneshot::channel();
     let targets = receive::Targets {
         voice: voice_datagrams,
@@ -163,11 +179,17 @@ pub(crate) fn spawn(
     Ok((VoiceHandle { commands, screen }, task))
 }
 
+/// What the voice task listens to.
+struct Inboxes {
+    datagrams: mpsc::Receiver<Datagram>,
+    commands: mpsc::Receiver<Command>,
+    lowered_views: mpsc::UnboundedReceiver<ViewsLowered>,
+    sound: SoundInbox,
+}
+
 async fn run(
     mut outbox: Outbox,
-    mut datagrams: mpsc::Receiver<Datagram>,
-    mut commands: mpsc::Receiver<Command>,
-    mut lowered_views: mpsc::UnboundedReceiver<ViewsLowered>,
+    mut inboxes: Inboxes,
     mut relay: Relay,
     (hub, playback): (HubHandle, PlaybackHandle),
 ) {
@@ -181,26 +203,29 @@ async fn run(
             .map_or(next_look, |next| next.min(next_look));
         let mut answered = None;
         tokio::select! {
-            datagram = datagrams.recv() => {
+            datagram = inboxes.datagrams.recv() => {
                 // Receive loop stopped: end of the task.
                 let Some(datagram) = datagram else { break };
                 relay.receive(&mut outbox, datagram);
                 for _ in 0..DATAGRAM_BATCH {
-                    let Ok(datagram) = datagrams.try_recv() else { break };
+                    let Ok(datagram) = inboxes.datagrams.try_recv() else { break };
+                    // A batch may take longer than a beat, which does not wait.
+                    relay.play_music(&mut outbox);
                     relay.receive(&mut outbox, datagram);
                 }
             },
             () = outbox.writable(), if !outbox.is_empty() => outbox.drain(Instant::now()),
-            command = commands.recv() => {
+            command = inboxes.commands.recv() => {
                 let Some(command) = command else { break };
                 answered = execute(&mut relay, command);
                 relay.announce_views(Instant::now());
                 relay.flush(&mut outbox);
             }
-            Some(lowered) = lowered_views.recv() => {
+            Some(lowered) = inboxes.lowered_views.recv() => {
                 relay.lower_views(lowered);
                 relay.announce_views(Instant::now());
             }
+            Some(event) = inboxes.sound.recv() => relay.hear_music(event),
             () = tokio::time::sleep_until(deadline.into()) => {
                 let now = Instant::now();
                 relay.tick(&mut outbox, now);
@@ -208,6 +233,8 @@ async fn run(
                 next_look = now + IDLE_WAKEUP;
             }
         }
+        // At each turn, whatever woke the task up.
+        relay.play_music(&mut outbox);
         deliver(&hub, &playback, relay.take_notices()).await;
         // The response goes out after the messages it caused.
         if let Some((reply, result)) = answered {
@@ -254,11 +281,15 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             let _ = reply.send(relay.seat_channel(who));
             None
         }
+        Command::Music { channel, cue } => {
+            relay.follow_cue(channel, cue);
+            None
+        }
     }
 }
 
-/// Passes the signaling messages on to the session registry, and the seats to
-/// the playback task, without waiting for it.
+/// Passes the signaling messages on to the session registry, and the seats
+/// and the music to the playback task, without waiting for it.
 async fn deliver(hub: &HubHandle, playback: &PlaybackHandle, notices: Vec<Notice>) {
     for notice in notices {
         let sent = match notice {
@@ -294,6 +325,10 @@ async fn deliver(hub: &HubHandle, playback: &PlaybackHandle, notices: Vec<Notice
             Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
             Notice::Seat(event) => {
                 playback.notify(event);
+                Ok(())
+            }
+            Notice::Sound(report) => {
+                playback.sounded(report);
                 Ok(())
             }
         };

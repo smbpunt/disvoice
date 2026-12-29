@@ -26,13 +26,13 @@ pub(super) struct SpawnedServer {
 
 impl SpawnedServer {
     /// Starts `binary` with a configuration where `admin` is admin and which
-    /// accepts `max_users` users and these videos, then waits for its
-    /// WebSocket port.
+    /// accepts `max_users` users, these videos and the music program that has
+    /// this key, then waits for its WebSocket port.
     pub(super) fn start(
         binary: &Path,
         admin: PublicKey,
         max_users: usize,
-        video: &VideoArgs,
+        (video, music): (&VideoArgs, Option<PublicKey>),
     ) -> anyhow::Result<Self> {
         let stamp = crate::synthetic::now_us();
         let dir =
@@ -43,9 +43,10 @@ impl SpawnedServer {
             "config_version = 2\nname = \"Test de charge\"\nmax_users = {max_users}\ndefault_bitrate_kbps = 64\n\
              {}\
              admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
-             websocket_port = {websocket_port}\naudio_port = {audio_port}\n",
+             websocket_port = {websocket_port}\naudio_port = {audio_port}\n{}",
             video_keys(video),
-            admin.to_hex()
+            admin.to_hex(),
+            music.map_or_else(String::new, music_keys)
         );
         let config_path = dir.join("disvoice.toml");
         std::fs::write(&config_path, config)?;
@@ -121,6 +122,11 @@ fn video_keys(video: &VideoArgs) -> String {
         share.clamp(DEFAULT_VIDEO_BITRATE_KBPS, MAX_VIDEO_BITRATE_KBPS),
         webcam.clamp(DEFAULT_WEBCAM_BITRATE_KBPS, MAX_WEBCAM_BITRATE_KBPS)
     )
+}
+
+/// Keys of the configuration that let this music program in.
+fn music_keys(key: PublicKey) -> String {
+    format!("[playback]\ncompanion_key = \"{}\"\n", key.to_hex())
 }
 
 /// Two free ports on the loopback interface (TCP and UDP).

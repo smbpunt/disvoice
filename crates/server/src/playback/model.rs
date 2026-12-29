@@ -1,6 +1,6 @@
 //! The music or the videos of one voice channel, pure logic: the current entry,
-//! those that wait (F519, F523 to F525), and the life of a video (F534, F536:
-//! `players`).
+//! those that wait (F519, F523 to F525), the life of a video (F534, F536:
+//! `players`) and the sound of the music (F544: `sound`).
 //! The rights are checked before (`channels`); the time is given by the caller.
 //!
 //! The state of the clock is never set directly: it follows from the pause
@@ -10,11 +10,11 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ErrorCode, MAX_PLAYBACK_QUEUE, MessageId, Nickname, PlaybackAction, PlaybackEntryId,
-    PlaybackMedia, PlaybackOutcome, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace,
-    UserId,
+    PlaybackMedia, PlaybackPosition, PlaybackSpeed, PlaybackState, QueuePlace, UserId,
 };
 
 mod players;
+mod sound;
 mod told;
 
 use super::changes::Changes;
@@ -22,6 +22,7 @@ use super::entry::{Current, Entry, Hold};
 use super::notes::NoteOrder;
 use super::reports;
 use super::waiting::Waiting;
+use sound::Opening;
 
 /// Entries of one person in a queue, the current one included (F519).
 const MAX_ENTRIES_PER_MEMBER: usize = 100;
@@ -71,7 +72,7 @@ impl Queue {
     /// Starts a queue of this kind.
     pub(super) fn starting(media: PlaybackMedia, entry: Entry, now: Duration) -> Self {
         Self {
-            current: Current::new(media, entry, now),
+            current: Current::new(media, entry, (now, now)),
             waiting: Waiting::default(),
             empty_since: None,
             given_up: None,
@@ -121,7 +122,7 @@ impl Queue {
                 self.go_to(position_ms, now)
             }
             (PlaybackAction::Seek { position_ms }, _) => self.go_to(position_ms, now),
-            (PlaybackAction::Skip, _) => self.next(now),
+            (PlaybackAction::Skip, _) => self.next(now, Opening::Later),
             (PlaybackAction::SetSpeed { speed }, _) => return self.set_speed(speed, now),
             (PlaybackAction::Pause { .. }, Hold::Paused)
             | (PlaybackAction::Resume { .. }, Hold::Running)
@@ -134,9 +135,10 @@ impl Queue {
     fn go_to(&mut self, position: PlaybackPosition, now: Duration) -> Outcome {
         let position = Duration::from_millis(position.get());
         if reports::is_over(position, self.current.length()) {
-            return self.next(now);
+            return self.next(now, Opening::Later);
         }
         self.current.clock.go_to(position, now);
+        self.current.restart(now);
         self.settle(now);
         Outcome::Current
     }
@@ -153,12 +155,12 @@ impl Queue {
     }
 
     /// The next entry becomes the current one. Nobody watches it yet: each
-    /// player says so again.
-    fn next(&mut self, now: Duration) -> Outcome {
+    /// player says so again. `opening`: when its sound may be asked for.
+    fn next(&mut self, now: Duration, opening: Opening) -> Outcome {
         let Some(entry) = self.waiting.pop() else {
             return Outcome::Over;
         };
-        self.current = Current::new(self.current.media, entry, now);
+        self.current = Current::new(self.current.media, entry, (now, opening.at(now)));
         self.settle(now);
         Outcome::Next
     }
@@ -187,7 +189,7 @@ impl Queue {
     pub(super) fn remove(&mut self, gone: impl Fn(&Entry) -> bool, now: Duration) -> Outcome {
         let removed = self.remove_waiting(&gone);
         if gone(self.current()) {
-            self.next(now)
+            self.next(now, Opening::Later)
         } else {
             removed
         }
@@ -197,12 +199,16 @@ impl Queue {
     /// a while (F525).
     pub(super) fn emptied(&mut self, now: Duration) -> Outcome {
         self.empty_since = Some(now);
-        changed(self.settle(now), Outcome::Current)
+        let changed = self.settle(now);
+        self.current.restart(now);
+        self::changed(changed, Outcome::Current)
     }
 
     /// Someone is in the channel.
     pub(super) fn joined(&mut self, now: Duration) -> Outcome {
-        self.empty_since = None;
+        if self.empty_since.take().is_some() {
+            self.current.restart(now);
+        }
         changed(self.settle(now), Outcome::Current)
     }
 
@@ -217,25 +223,21 @@ impl Queue {
         self.current.clock.enter(state, now)
     }
 
-    /// When something happens by itself: the end of the current entry, that of
-    /// the patience for a piece of music that loads, or that of the grace of
-    /// an empty channel, where nothing plays.
+    /// When something happens by itself: the end of a video, that of the
+    /// patience for a piece of music that loads, or that of the grace of an
+    /// empty channel, where nothing plays. The end of a piece of music is the
+    /// one of its sound, that the voice task tells.
     pub(super) fn deadline(&self) -> Option<Duration> {
         match self.empty_since {
             Some(since) => Some(since + GRACE),
             None if self.sound_awaited() => Some(self.current.clock.entered() + MUSIC_LOADING),
-            None => {
-                let end = Duration::from_millis(self.current.length()?.get());
-                self.current.clock.reaches(end)
-            }
-        }
-    }
-
-    /// Is the current entry a piece of music that loads?
-    fn sound_awaited(&self) -> bool {
-        match self.current.media {
-            PlaybackMedia::Music => self.current.clock.state() == PlaybackState::Loading,
-            PlaybackMedia::Video => false,
+            None => match self.current.media {
+                PlaybackMedia::Music => None,
+                PlaybackMedia::Video => {
+                    let end = Duration::from_millis(self.current.length()?.get());
+                    self.current.clock.reaches(end)
+                }
+            },
         }
     }
 
@@ -244,12 +246,8 @@ impl Queue {
     pub(super) fn expire(&mut self, at: Duration) -> Outcome {
         match self.empty_since {
             Some(_) => Outcome::Over,
-            None => {
-                if self.sound_awaited() {
-                    self.given_up = self.current.refusal_note(PlaybackOutcome::Failed);
-                }
-                self.next(at)
-            }
+            None if self.sound_awaited() => self.give_up(at),
+            None => self.next(at, Opening::AtOnce),
         }
     }
 

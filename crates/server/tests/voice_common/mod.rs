@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+mod music;
 mod payload;
 
 use std::collections::HashMap;
@@ -20,6 +21,9 @@ use tempfile::TempDir;
 
 use crate::common::{Client, config, config_with_admin, start_server};
 
+use music::{is_music_track, with_music};
+
+pub use music::MusicHeard;
 pub use payload::{payload_sender, payload_sequence, synthetic_payload};
 
 /// Maximum wait time for a message.
@@ -248,6 +252,10 @@ pub struct Speaker {
     pub session: VoiceSession,
     pub state: ServerState,
     pub received: HashMap<UserId, usize>,
+    /// Music received, in order.
+    pub music: Vec<MusicHeard>,
+    /// Tracks of music announced.
+    pub music_tracks: usize,
     /// Holes in what was received of the others.
     pub missed: usize,
     /// Next frame expected from each.
@@ -279,6 +287,8 @@ impl Speaker {
             session,
             state,
             received: HashMap::new(),
+            music: Vec::new(),
+            music_tracks: 0,
             missed: 0,
             expected: HashMap::new(),
             sequence: 0,
@@ -329,12 +339,18 @@ impl Speaker {
                 message = self.member.connection.next_message() => {
                     let message = message.unwrap();
                     self.state.apply(&message);
+                    self.music_tracks += usize::from(is_music_track(&message));
+                    let message = with_music(message);
                     if let Some(reply) = self.session.handle_server_message(&message).await.unwrap() {
                         self.member.connection.send(reply).await.unwrap();
                     }
                 }
                 frame = self.session.next_frame() => {
                     let frame = frame.expect("voice session closed");
+                    if let Some(heard) = MusicHeard::of(&frame) {
+                        self.music.push(heard);
+                        continue;
+                    }
                     assert_eq!(
                         payload_sender(&frame.payload),
                         Some(frame.user_id.get()),

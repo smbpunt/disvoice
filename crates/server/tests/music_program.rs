@@ -9,6 +9,9 @@ mod music_common;
 mod play_common;
 mod playback_common;
 mod raw_common;
+#[path = "../../music/tests/common/webm.rs"]
+#[allow(dead_code)]
+mod webm;
 mod youtube_common;
 
 use std::sync::Arc;
@@ -20,8 +23,8 @@ use disvoice_music::sounds::{SoundLimits, Sounds};
 use disvoice_music::{CompanionKey, Description, Extractor, Listing, SoundPart};
 use disvoice_protocol::companion::{CompanionFailure, CompanionHealth, FoundVideos};
 use disvoice_protocol::{
-    CompanionState, FeatureState, PlaybackCount, PlaybackFailure, PlaybackMedia, PlaybackSearch,
-    PlaylistId, VideoId,
+    CompanionState, FeatureState, PlaybackCount, PlaybackEvent, PlaybackFailure, PlaybackMedia,
+    PlaybackSearch, PlaybackState, PlaylistId, ServerMessage, VideoId,
 };
 use disvoice_server::{ManualClock, start as start_server};
 use files_common::Session;
@@ -34,6 +37,9 @@ use tokio::sync::{mpsc, watch};
 
 /// Video that does not exist.
 const UNKNOWN: &str = "unknownunkn";
+
+/// Video whose sound lasts two seconds, far less than its duration.
+const SHORT: &str = "shortsound1";
 
 /// Answers without `yt-dlp`.
 struct FakeExtractor(watch::Sender<CompanionHealth>);
@@ -66,9 +72,19 @@ impl Extractor for FakeExtractor {
         })
     }
 
-    /// The server does not ask for any sound yet (T222).
-    async fn sound(&self, _: &VideoId, _: mpsc::Sender<SoundPart>) -> Result<(), CompanionFailure> {
-        Err(CompanionFailure::Internal)
+    /// A whole WebM file, of the sixty seconds that are shown.
+    async fn sound(
+        &self,
+        video: &VideoId,
+        parts: mpsc::Sender<SoundPart>,
+    ) -> Result<(), CompanionFailure> {
+        let frames = if video.as_str() == SHORT { 100 } else { 3_000 };
+        let start = SoundPart::Start(lasts(60));
+        for part in [start, SoundPart::Bytes(webm::file(frames))] {
+            let sent = parts.send(part).await;
+            sent.map_err(|_| CompanionFailure::Internal)?;
+        }
+        Ok(())
     }
 
     fn health(&self) -> watch::Receiver<CompanionHealth> {
@@ -81,6 +97,23 @@ async fn until(root: &mut Session, state: &CompanionState) {
     let expected = (ON, state.clone());
     root.wait_for(|m| status_of(m).as_ref() == Some(&expected))
         .await;
+}
+
+/// Waits until the music of the channel plays this video.
+async fn until_heard(member: &mut Session, video: &str) {
+    let plays = |message: &ServerMessage| {
+        let ServerMessage::Playback(PlaybackEvent::PlaybackChanged {
+            media: PlaybackMedia::Music,
+            current: Some(current),
+            ..
+        }) = message
+        else {
+            return false;
+        };
+        let state = current.clock.state;
+        state == PlaybackState::Playing && current.entry.video_id.as_str() == video
+    };
+    member.wait_for(plays).await;
 }
 
 #[tokio::test]
@@ -131,11 +164,23 @@ async fn the_real_program_serves_the_real_server() {
     assert_eq!(results[0].title.as_str(), "un titre");
     let id = accepted(&mut alice, music(general, "aaaaaaaaaaa")).await;
     assert_eq!(queued(&mut alice, id).await, Ok((0, 1, 1)));
+    // F544: its sound is read, sent and played.
+    until_heard(&mut alice, "aaaaaaaaaaa").await;
     let id = accepted(&mut alice, music(general, UNKNOWN)).await;
     assert_eq!(queued(&mut alice, id).await, Err(PlaybackFailure::NotFound));
     let id = accepted(&mut alice, start(general, PlaybackMedia::Music, playlist())).await;
     // Her share, out of the 200 videos listed (F519).
     assert_eq!(queued(&mut alice, id).await, Ok((1, 99, 480)));
+
+    // Bob, elsewhere: a piece ends with its sound, and the next one follows.
+    let jeu = root.channel("jeu");
+    let mut bob = Session::open(address, &Client::new(), "bob").await;
+    join(&mut bob, jeu).await.unwrap();
+    for (video, place) in [(SHORT, 0), ("aaaaaaaaaaa", 1)] {
+        let id = accepted(&mut bob, music(general, video)).await;
+        assert_eq!(queued(&mut bob, id).await, Ok((place, 1, 1)));
+    }
+    until_heard(&mut bob, "aaaaaaaaaaa").await;
 
     program.abort();
     until(&mut root, &CompanionState::Absent).await;

@@ -5,8 +5,8 @@
 //! F476) and ends their priority (F441).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, UserId,
-    VoiceJoinReason, VoiceLeaveReason,
+    ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, TrackSource,
+    UserId, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::{Notice, Relay, voice_key};
@@ -184,7 +184,8 @@ impl Relay {
         let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
         for listener in listeners {
             if let Some(peer) = self.peers.get_mut(&listener) {
-                peer.tracks_mut().open(user);
+                peer.tracks_mut()
+                    .open(TrackSource::Member { user_id: user });
             }
             self.renegotiate(listener);
         }
@@ -231,7 +232,8 @@ impl Relay {
         self.stop_videos_of(user, ShareStopReason::LeftVoice);
         for member in self.presence.members(channel) {
             if let Some(peer) = self.peers.get_mut(&member) {
-                peer.tracks_mut().stop(user);
+                peer.tracks_mut()
+                    .stop(TrackSource::Member { user_id: user });
             }
             self.renegotiate(member);
         }

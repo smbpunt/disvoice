@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use disvoice_protocol::companion::ToCompanion;
 use futures_util::{SinkExt, StreamExt};
-use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
+use tokio_tungstenite::tungstenite::{Bytes, Message, Utf8Bytes};
 
 use crate::clock::Timer;
 use crate::net::transport::Ws;
@@ -20,8 +20,8 @@ const SEND_LIMIT: Duration = Duration::from_secs(10);
 pub(super) enum Heard {
     /// A text, not decoded yet.
     Text(Utf8Bytes),
-    /// Frames of music.
-    Binary,
+    /// Frames of music, not decoded yet.
+    Binary(Bytes),
     /// A sign of life, already answered.
     Sign,
 }
@@ -54,7 +54,7 @@ impl<'a> Link<'a> {
         self.heard = self.timer.elapsed();
         match message {
             Some(Ok(Message::Text(text))) => Ok(Heard::Text(text)),
-            Some(Ok(Message::Binary(_))) => Ok(Heard::Binary),
+            Some(Ok(Message::Binary(frames))) => Ok(Heard::Binary(frames)),
             // The library answers a ping by itself.
             Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => Ok(Heard::Sign),
             Some(Ok(Message::Close(_)) | Err(_)) | None => Err(Lost),
@@ -70,7 +70,7 @@ impl<'a> Link<'a> {
             loop {
                 match self.receive().await? {
                     Heard::Sign => {}
-                    heard @ (Heard::Text(_) | Heard::Binary) => return Ok(Some(heard)),
+                    heard @ (Heard::Text(_) | Heard::Binary(_)) => return Ok(Some(heard)),
                 }
             }
         };

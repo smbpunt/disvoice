@@ -1,8 +1,8 @@
 //! Outgoing tracks of a participant: one per other member of the channel, which
-//! carries their voice. Pure negotiation logic, without `Rtc` or network;
-//! it is the "who → who" routing table seen from a listener.
+//! carries their voice, and one for the music of the channel. Pure negotiation
+//! logic, without `Rtc` or network; it is the "who → who" routing table seen from a listener.
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::TrackSource;
 use str0m::media::Mid;
 
 /// Stage of an outgoing track.
@@ -22,14 +22,14 @@ enum Stage {
 
 #[derive(Debug, Clone, Copy)]
 struct Track {
-    source: UserId,
+    source: TrackSource,
     stage: Stage,
 }
 
 /// Changes to carry in an SDP offer.
 pub(crate) trait OfferBuilder {
     /// Adds an audio sending track for `source`; returns its `mid`.
-    fn add_track(&mut self, source: UserId) -> Mid;
+    fn add_track(&mut self, source: TrackSource) -> Mid;
     /// Removes track `mid`.
     fn stop_track(&mut self, mid: Mid);
 }
@@ -41,8 +41,8 @@ pub(crate) struct OutgoingTracks {
 }
 
 impl OutgoingTracks {
-    /// Requests a track for the voice of `source`.
-    pub(crate) fn open(&mut self, source: UserId) {
+    /// Requests a track for the sound of `source`.
+    pub(crate) fn open(&mut self, source: TrackSource) {
         let wanted = self.tracks.iter().any(|track| {
             track.source == source
                 && matches!(
@@ -59,7 +59,7 @@ impl OutgoingTracks {
     }
 
     /// Removes the track of `source` (they left the channel).
-    pub(crate) fn stop(&mut self, source: UserId) {
+    pub(crate) fn stop(&mut self, source: TrackSource) {
         self.tracks
             .retain(|track| !(track.source == source && track.stage == Stage::ToOpen));
         for track in self.tracks.iter_mut().filter(|t| t.source == source) {
@@ -78,7 +78,7 @@ impl OutgoingTracks {
 
     /// Carries the pending changes in an offer; returns the added
     /// tracks (source, `mid`) to announce them through `voice_track`.
-    pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder) -> Vec<(UserId, Mid)> {
+    pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder) -> Vec<(TrackSource, Mid)> {
         let mut added = Vec::new();
         for track in &mut self.tracks {
             match track.stage {
@@ -119,8 +119,8 @@ impl OutgoingTracks {
         }
     }
 
-    /// Negotiated track that carries the voice of `source`.
-    pub(crate) fn route(&self, source: UserId) -> Option<Mid> {
+    /// Negotiated track that carries the sound of `source`.
+    pub(crate) fn route(&self, source: TrackSource) -> Option<Mid> {
         self.tracks.iter().find_map(|track| match track.stage {
             Stage::Open(mid) if track.source == source => Some(mid),
             Stage::Open(_)
@@ -134,6 +134,8 @@ impl OutgoingTracks {
 
 #[cfg(test)]
 mod tests {
+    use disvoice_protocol::UserId;
+
     use super::*;
 
     /// Fake offer: numbers the `mid`s and notes the removals.
@@ -144,7 +146,7 @@ mod tests {
     }
 
     impl OfferBuilder for FakeOffer {
-        fn add_track(&mut self, _: UserId) -> Mid {
+        fn add_track(&mut self, _: TrackSource) -> Mid {
             self.next += 1;
             Mid::from(self.next.to_string().as_str())
         }
@@ -153,8 +155,9 @@ mod tests {
         }
     }
 
-    fn user(id: u64) -> UserId {
-        UserId::new(id).unwrap()
+    fn user(id: u64) -> TrackSource {
+        let user_id = UserId::new(id).unwrap();
+        TrackSource::Member { user_id }
     }
 
     #[test]
@@ -208,5 +211,24 @@ mod tests {
         tracks.rollback();
         assert!(tracks.has_changes());
         assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
+    }
+
+    /// F544: the music has its own track, that nobody's departure touches.
+    #[test]
+    fn the_music_has_a_track_of_its_own() {
+        let mut tracks = OutgoingTracks::default();
+        tracks.open(user(2));
+        tracks.open(TrackSource::Music);
+        let mut offer = FakeOffer::default();
+        assert_eq!(tracks.plan(&mut offer).len(), 2);
+        tracks.confirm();
+        tracks.stop(user(2));
+        assert_eq!(tracks.route(user(2)), None);
+        assert_eq!(tracks.route(TrackSource::Music), Some(Mid::from("2")));
+        // Other music: the same track.
+        let _ = tracks.plan(&mut offer);
+        tracks.confirm();
+        tracks.open(TrackSource::Music);
+        assert!(!tracks.has_changes());
     }
 }

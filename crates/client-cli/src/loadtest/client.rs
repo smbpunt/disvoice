@@ -9,11 +9,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
-    ConnectRequest, Connection, Identity, KnownServers, OutgoingFrame, VoiceSession, connect,
+    ConnectRequest, Connection, Identity, IncomingFrame, KnownServers, OutgoingFrame, VoiceSession,
+    connect,
 };
 use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, UserId, VideoKind};
 use tokio::sync::{Semaphore, mpsc, watch};
 
+use super::music::{self, HeardMusic, MusicPart, is_music, with_music};
 use super::sharing::{ClientScreen, ScreenPart, ScreenResult, ScreenSettings};
 use super::stats::{Counts, ListenerStats, WARMUP_FLAG};
 use crate::synthetic::{self, Header};
@@ -80,6 +82,7 @@ pub(super) struct ClientPlan {
     pub(super) bitrate: Bitrate,
     pub(super) part: Part,
     pub(super) screen: ScreenPart,
+    pub(super) music: MusicPart,
 }
 
 /// What all simulated clients share.
@@ -94,6 +97,8 @@ pub(super) struct ClientShared {
     pub(super) frames: u64,
     /// Settings of the synthetic videos.
     pub(super) screen: ScreenSettings,
+    /// Text channel the music is launched from; `None`: no music.
+    pub(super) music_from: Option<ChannelId>,
 }
 
 /// Result of a client.
@@ -105,6 +110,8 @@ pub(super) struct ClientResult {
     pub(super) delays_us: Vec<u64>,
     /// Result of its `screen` session, if it opened one.
     pub(super) screen: Option<ScreenResult>,
+    /// Music it heard during the measurement.
+    pub(super) music: HeardMusic,
 }
 
 /// Connected client, in its channel.
@@ -120,6 +127,8 @@ struct ClientState {
     me: UserId,
     screen: ClientScreen,
     stats: ListenerStats,
+    /// Music it hears; `None`: there is none.
+    music: Option<HeardMusic>,
     phase: Phase,
     /// Frames sent (RTP numbering).
     sent: u64,
@@ -154,7 +163,7 @@ pub(super) async fn run(
             }
             frame = client.session.next_frame() => {
                 let frame = frame.context("voice session closed")?;
-                client.state.hear(frame.user_id, &frame.payload, &mut phase)?
+                client.state.receive(&frame, &mut phase)?
             }
             changed = phase.changed() => {
                 changed.context("orchestrator stopped")?;
@@ -174,24 +183,18 @@ pub(super) async fn run(
 impl Simulated {
     /// Connects (a limited number at a time), then joins the channel.
     async fn join(plan: ClientPlan, shared: &ClientShared) -> anyhow::Result<Self> {
-        let identity = Identity::generate()?;
-        let mut request = shared.request.clone();
-        request.nickname = Nickname::new(format!("charge-{}-{:02}", shared.tag, plan.index))?;
-        let mut known = shared.known.clone();
-        let mut connection = {
-            let _slot = shared.connect_slots.acquire().await?;
-            connect(&request, &identity, &mut known)
-                .await
-                .with_context(|| format!("connecting client {}", plan.index))?
-        };
+        let mut connection = connect_as(shared, &format!("{:02}", plan.index)).await?;
         let me = connection.welcome().user_id;
         let session = VoiceSession::join(&mut connection, plan.channel).await?;
         let mut screen = ClientScreen::new(plan.screen, shared.screen, me);
         screen.after_join(&mut connection).await?;
+        music::after_join(&plan, shared, &mut connection).await?;
+        let mut state = ClientState::new(plan, me, screen, shared.frames);
+        state.music = shared.music_from.map(|_| HeardMusic::default());
         Ok(Self {
             connection,
             session,
-            state: ClientState::new(plan, me, screen, shared.frames),
+            state,
         })
     }
 
@@ -210,7 +213,8 @@ impl Simulated {
     }
 
     async fn on_message(&mut self, message: &ServerMessage) -> anyhow::Result<()> {
-        if let Some(reply) = self.session.handle_server_message(message).await? {
+        let told = with_music(message)?;
+        if let Some(reply) = self.session.handle_server_message(&told).await? {
             self.connection.send(reply).await?;
         }
         self.state.screen.on_message(message).await?;
@@ -232,8 +236,21 @@ impl Simulated {
             counts,
             delays_us: self.state.stats.into_delays(),
             screen,
+            music: self.state.music.unwrap_or_default(),
         })
     }
+}
+
+/// Connects a new identity under this name (a limited number at a time).
+pub(super) async fn connect_as(shared: &ClientShared, name: &str) -> anyhow::Result<Connection> {
+    let identity = Identity::generate()?;
+    let mut request = shared.request.clone();
+    request.nickname = Nickname::new(format!("charge-{}-{name}", shared.tag))?;
+    let mut known = shared.known.clone();
+    let _slot = shared.connect_slots.acquire().await?;
+    connect(&request, &identity, &mut known)
+        .await
+        .with_context(|| format!("connecting client {name}"))
 }
 
 impl ClientState {
@@ -243,11 +260,28 @@ impl ClientState {
             me,
             screen,
             stats: ListenerStats::new(frames),
+            music: None,
             phase: Phase::Joining,
             sent: 0,
             measured: 0,
             frames,
             ready: false,
+        }
+    }
+
+    /// Records a frame of a speaker, or of the music; returns `true` if the
+    /// client has just become ready.
+    fn receive(
+        &mut self,
+        frame: &IncomingFrame,
+        phase: &mut watch::Receiver<Phase>,
+    ) -> anyhow::Result<bool> {
+        match &mut self.music {
+            Some(music) if is_music(frame.user_id) => {
+                music.record(&frame.payload, frame.rtp_time, synthetic::now_us());
+                Ok(self.warmed_up())
+            }
+            Some(_) | None => self.hear(frame.user_id, &frame.payload, phase),
         }
     }
 
@@ -296,17 +330,21 @@ impl ClientState {
         }
         if matches!(phase, Phase::Measure) {
             self.screen.measure_started(Instant::now());
+            if let Some(music) = &mut self.music {
+                music.restart();
+            }
         }
         self.phase = phase;
         self.warmed_up()
     }
 
-    /// True the first time the client hears all its speakers.
+    /// True the first time the client hears all its speakers, and the music.
     fn warmed_up(&mut self) -> bool {
         if self.ready
             || !matches!(self.phase, Phase::WarmUp(_))
             || !self.stats.is_warm()
             || !self.screen.is_ready()
+            || self.music.as_ref().is_some_and(|music| !music.is_heard())
         {
             return false;
         }

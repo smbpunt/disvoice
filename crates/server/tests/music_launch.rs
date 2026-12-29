@@ -222,9 +222,9 @@ async fn the_eleventh_launch_of_the_minute_reaches_no_program() {
     bench.server.shutdown().await;
 }
 
-/// F521, F549, until the sound comes (T222): a piece of music never says that
-/// it plays; it is given up after thirty seconds, with a note, and its queue
-/// goes on; the video of the channel plays all along.
+/// F521: a piece of music whose sound does not come never says that it plays;
+/// it is given up after thirty seconds, with a note, and its queue goes on; the
+/// video of the channel plays all along.
 #[tokio::test]
 async fn a_piece_without_sound_does_not_block_the_queue() {
     let (mut bench, mut program) = connected().await;

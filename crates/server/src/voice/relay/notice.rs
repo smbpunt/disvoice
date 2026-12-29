@@ -4,6 +4,7 @@ use disvoice_protocol::{ChannelId, ServerMessage, UserId};
 
 use super::Relay;
 use crate::rights::SessionKey;
+use crate::voice::music::SoundReport;
 use crate::voice::screen::VoiceEvent;
 
 /// Signaling message to send.
@@ -46,6 +47,8 @@ pub(crate) enum Notice {
     /// that tell the registry what this user sees from there (F110), for its
     /// own to be filtered accordingly.
     Seat(VoiceEvent),
+    /// What happens to the music of a channel, for the playback task.
+    Sound(SoundReport),
 }
 
 impl Relay {

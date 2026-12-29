@@ -2,11 +2,12 @@
 //! of each per channel, apart, its clock held by the server, who controls it, the rights and the
 //! settings (F541, F542, F546), and the notes left in the chat (F539, F540).
 //! A video is launched by its link (F515); music, searches and playlists go
-//! through the music program (`crate::music`, F545). Its sound comes later
-//! (T222): until then, a piece of music never plays, and is given up.
+//! through the music program (`crate::music`, F545), whose sound the voice task
+//! plays (`crate::voice`, F544).
 //!
 //! - `model`, `waiting`, `entry`, `clock` and `reports`: rules of one queue,
-//!   pure; `changes`: the differences by which it is told.
+//!   pure, with the orders of the music to the voice task; `changes`: the
+//!   differences by which it is told.
 //! - `channels`: the queues of all of them and the seats, pure.
 //! - `task`: owns them, tells what changes; `handle`: the way to it.
 //! - `requests`, `launch`, `allowed`: what reaches it.

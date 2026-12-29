@@ -1,7 +1,8 @@
 //! Reduced end-to-end load test: a real server on a free port and
 //! `disvoice-cli loadtest` with 8 clients on 2 channels for a few seconds,
-//! then with screen shares (`--screen`) and with webcams (`--webcams`). The 50-client test remains a
-//! manual command (see `disvoice-cli loadtest --help`).
+//! then with screen shares (`--screen`), with webcams (`--webcams`) and, with
+//! 50 clients, with music (`--music`). The full 50-client tests remain manual
+//! commands (see `disvoice-cli loadtest --help`).
 //!
 //! The tests with videos tolerate a relay p95 of 250 ms: on CI, audio
 //! relay exceeds the 40 ms criterion there without any loss. The delay
@@ -13,6 +14,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use disvoice_server::{Config, ServerOptions, start};
+use ed25519_dalek::SigningKey;
 
 const CLI: &str = env!("CARGO_BIN_EXE_disvoice-cli");
 
@@ -53,10 +55,18 @@ async fn public_key(dir: &Path) -> String {
 
 /// Test server whose admin is the identity of the `client` directory.
 async fn server_for(client: &Path) -> (disvoice_server::RunningServer, tempfile::TempDir) {
+    server_with(client, "").await
+}
+
+/// The same, with these more keys at the end of its configuration.
+async fn server_with(
+    client: &Path,
+    keys: &str,
+) -> (disvoice_server::RunningServer, tempfile::TempDir) {
     let key = public_key(client).await;
     let config = Config::from_toml(&format!(
-        "name = \"Charge\"\nmax_users = 20\ndefault_bitrate_kbps = 64\nadmins = [\"{key}\"]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+        "name = \"Charge\"\nmax_users = 60\ndefault_bitrate_kbps = 64\nadmins = [\"{key}\"]\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{keys}"
     ))
     .unwrap();
     let data = tempfile::tempdir().unwrap();
@@ -236,6 +246,61 @@ async fn a_slow_connection_disturbs_nobody() {
     let stdout = loadtest(client.path(), &server, &options).await;
     let lowered = "Connexions lentes : 1, dont 1 baissées par le serveur";
     assert!(stdout.contains(lowered), "{stdout}");
+    server.shutdown().await;
+}
+
+/// Server that lets in the music program of the load test run from `client`:
+/// its key is written there first.
+async fn server_with_music(client: &Path) -> (disvoice_server::RunningServer, tempfile::TempDir) {
+    let secret = [0x2a; 32];
+    std::fs::write(client.join("loadtest-music.key"), hex::encode(secret)).unwrap();
+    let public = SigningKey::from_bytes(&secret).verifying_key();
+    let declared = hex::encode(public.to_bytes());
+    let keys = format!("[playback]\ncompanion_key = \"{declared}\"\n");
+    server_with(client, &keys).await
+}
+
+/// F548: 5 channels of 10 people, a music and voices in each, a queue of 200
+/// entries that never stops changing, a piece that jumps, and someone who comes
+/// and goes: not a frame of voice is lost, nor of music. The delays, which
+/// depend on what else this machine does, are measured by hand (T218).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_music_takes_nothing_from_the_voice() {
+    let client = tempfile::tempdir().unwrap();
+    let (server, _data) = server_with_music(client.path()).await;
+    let options = [
+        "--clients",
+        "50",
+        "--channels",
+        "5",
+        "--speakers-per-channel",
+        "2",
+        "--seconds",
+        "12",
+        "--music",
+        "--piece-seconds",
+        "30",
+        "--max-loss-percent",
+        "0",
+        "--max-p95-delay-ms",
+        SCREEN_LOAD_P95_DELAY_MS,
+        "--max-cadence-p99-ms",
+        "250",
+        "--max-cadence-ms",
+        "2000",
+        "--max-silence-ms",
+        "1000",
+        "--max-first-sound-ms",
+        FIRST_PICTURE_MS,
+    ];
+    let stdout = loadtest(client.path(), &server, &options).await;
+    // 10 speakers, 9 listeners each, 600 frames.
+    assert!(
+        stdout.contains("Trames : 54000 attendues, 54000 reçues, 0 perdues"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("Musique : 50 auditeurs"), "{stdout}");
+    eprintln!("{stdout}");
     server.shutdown().await;
 }
 

@@ -2190,14 +2190,20 @@ dependencies = [
  "disvoice-client-core",
  "disvoice-protocol",
  "disvoice-server",
+ "ed25519-dalek",
  "flate2",
+ "futures-util",
+ "getrandom 0.4.3",
+ "hex",
  "rcgen",
  "rustls",
  "serde_json",
+ "sha2 0.11.2",
  "str0m",
  "tempfile",
  "tokio",
  "tokio-rustls",
+ "tokio-tungstenite",
 ]
 
 [[package]]

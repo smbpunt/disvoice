@@ -3,7 +3,7 @@
 use super::*;
 
 /// F523: the same controls, but no player to watch and no other speed, for
-/// each of its entries. Its sound comes later (T222).
+/// each of its entries. Its sound is not there yet.
 #[test]
 fn a_queue_of_music_has_neither_viewers_nor_speed() {
     let mut queue = music(entry(1, 1));

@@ -144,7 +144,7 @@ impl Delays {
 }
 
 /// Percentile `p` (nearest rank) of a sorted non-empty list.
-fn percentile(sorted: &[u64], p: usize) -> u64 {
+pub(super) fn percentile(sorted: &[u64], p: usize) -> u64 {
     let rank = (sorted.len() * p).div_ceil(100).max(1);
     sorted[rank.min(sorted.len()) - 1]
 }

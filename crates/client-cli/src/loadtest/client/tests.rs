@@ -26,6 +26,7 @@ fn listener() -> ClientState {
         bitrate: Bitrate::from_kbps(64).unwrap(),
         part: Part::Listener,
         screen: ScreenPart::default(),
+        music: MusicPart::Hears,
     };
     let screen = ClientScreen::new(plan.screen, ScreenSettings::of(&args), user(ME));
     ClientState::new(plan, user(ME), screen, FRAMES)

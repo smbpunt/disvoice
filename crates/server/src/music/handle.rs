@@ -1,6 +1,6 @@
 //! The only music program connected (F545), seen from the rest of the server:
 //! its state for the admins (F546), the requests it is asked, and the key that
-//! lets it stay.
+//! lets it stay. The voice task learns there who to ask the sound of.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,6 +14,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use super::answer::Description;
 use super::listing::Listing;
 use super::pending::{Ask, Reply};
+use super::sound::{SoundAsk, SoundEvent, SoundInbox, SoundOutlet};
 use crate::clock::Timer;
 use crate::playback::settings::CompanionKey;
 
@@ -72,6 +73,8 @@ pub(super) struct Program {
     pub(super) health: CompanionHealth,
     /// Requests, read by its session.
     pub(super) asks: mpsc::Sender<Ask>,
+    /// What the voice task asks, read by its session.
+    pub(super) sounds: mpsc::UnboundedSender<SoundAsk>,
     /// Ends its session.
     pub(super) dismissal: oneshot::Sender<Dismissal>,
 }
@@ -126,19 +129,37 @@ impl Place {
 #[derive(Clone)]
 pub(crate) struct Music {
     place: Arc<watch::Sender<Place>>,
+    outlet: SoundOutlet,
     timer: Arc<dyn Timer>,
     certificate: [u8; 32],
 }
 
 impl Music {
     /// No program yet; each will prove its key over this certificate
-    /// fingerprint, and has its delays counted by `timer`.
-    pub(crate) fn new(certificate: [u8; 32], timer: Arc<dyn Timer>) -> Self {
-        Self {
+    /// fingerprint, and has its delays counted by `timer`. The sound of the
+    /// pieces comes out of the inbox, for the voice task.
+    pub(crate) fn new(certificate: [u8; 32], timer: Arc<dyn Timer>) -> (Self, SoundInbox) {
+        let (outlet, inbox) = mpsc::unbounded_channel();
+        let music = Self {
             place: Arc::default(),
+            outlet,
             timer,
             certificate,
-        }
+        };
+        (music, inbox)
+    }
+
+    /// Way of the sound to the voice task.
+    pub(super) fn outlet(&self) -> &SoundOutlet {
+        &self.outlet
+    }
+
+    /// Tells the voice task who to ask from now on. Called with the place
+    /// held, so that it learns each change in its turn.
+    fn tell_voice(&self, program: Option<&Program>) {
+        let sounds = program.map(|program| program.sounds.clone());
+        // The voice task ends with the server.
+        let _ = self.outlet.send(SoundEvent::Program(sounds));
     }
 
     /// Fingerprint of the certificate that a program must have seen.
@@ -200,6 +221,7 @@ impl Music {
                 None => Arrival::First,
             };
             place.last += 1;
+            self.tell_voice(Some(&program));
             place.program = Some(program);
             installed = Ok((Serial(place.last), arrival));
         });
@@ -216,6 +238,7 @@ impl Music {
                 return false;
             }
             kept = Kept::SentAway;
+            self.tell_voice(None);
             place.dismiss(Dismissal::KeyWithdrawn).is_some()
         });
         kept
@@ -240,6 +263,7 @@ impl Music {
         self.place.send_if_modified(|place| {
             let held = place.holds(serial);
             if held {
+                self.tell_voice(None);
                 place.program = None;
             }
             held
@@ -317,6 +341,7 @@ mod tests {
             version: version.clone(),
             health: CompanionHealth::Ready { yt_dlp: version },
             asks: mpsc::channel(1).0,
+            sounds: mpsc::unbounded_channel().0,
             dismissal,
         };
         (program, dismissed)
@@ -327,17 +352,23 @@ mod tests {
     /// wrong.
     #[test]
     fn the_place_is_refused_for_what_it_is() {
-        let music = Music::new([0; 32], Arc::new(ManualTimer::default()));
+        let (music, mut heard) = Music::new([0; 32], Arc::new(ManualTimer::default()));
+        let mut told = || match heard.try_recv() {
+            Ok(SoundEvent::Program(program)) => Some(program.is_some()),
+            Ok(SoundEvent::Stream(..)) | Err(_) => None,
+        };
         let declared = CompanionKey::new(key()).ok();
         let withdrawn = music.install(None, program().0);
         assert_eq!(withdrawn, Err(NoPlace::UnknownKey));
         let (one, mut dismissed) = program();
         let (first, arrival) = music.install(declared, one).unwrap();
         assert_eq!(arrival, Arrival::First);
+        assert_eq!((told(), told()), (Some(true), None), "to the voice task");
         let (_, arrival) = music.install(declared, program().0).unwrap();
         assert_eq!(arrival, Arrival::Replaces);
         assert_eq!(dismissed.try_recv(), Ok(Dismissal::Replaced));
         assert!(!music.left(first), "the place is no longer its own");
+        assert_eq!((told(), told()), (Some(true), None), "only the new one");
         assert_eq!(music.presence(), Presence::Connected);
         music.stop();
         let stopping = music.install(declared, program().0);

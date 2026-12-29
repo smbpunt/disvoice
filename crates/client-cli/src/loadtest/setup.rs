@@ -23,6 +23,14 @@ pub(super) struct TestChannel {
     pub(super) bitrate: Bitrate,
 }
 
+/// Channels of the test.
+#[derive(Debug, Clone)]
+pub(super) struct TestChannels {
+    pub(super) voice: Vec<TestChannel>,
+    /// Where the music is launched from; `None`: no music.
+    pub(super) text: Option<ChannelId>,
+}
+
 /// Connects as admin, prepares the channels, then disconnects (so as not to
 /// take one of the maximum user slots).
 pub(super) async fn prepare_channels(
@@ -30,7 +38,7 @@ pub(super) async fn prepare_channels(
     identity: &Identity,
     known: &mut KnownServers,
     args: &LoadtestArgs,
-) -> anyhow::Result<Vec<TestChannel>> {
+) -> anyhow::Result<TestChannels> {
     let mut connection = connect(request, identity, known)
         .await
         .map_err(|error| crate::explain(error, &request.address))?;
@@ -43,13 +51,21 @@ pub(super) async fn prepare_channels(
     }
     let mut state = ServerState::from_welcome(connection.welcome());
     check_limits(&state.video_limits(), &args.video)?;
-    let channels = if connection.welcome().role == Role::Admin {
+    let admin = connection.welcome().role == Role::Admin;
+    if args.music.music && !admin {
+        bail!("--music needs an admin: it moves the entries of a queue");
+    }
+    let text = match args.music.music {
+        true => Some(text_channel(&mut connection, &mut state).await?),
+        false => None,
+    };
+    let voice = if admin {
         create_missing(&mut connection, &mut state, args.channels).await?
     } else {
         existing_voice_channels(&state, args.channels)?
     };
     connection.close().await?;
-    Ok(channels)
+    Ok(TestChannels { voice, text })
 }
 
 /// The server would refuse webcams beyond its number, and cut what goes beyond
@@ -122,6 +138,32 @@ async fn create_missing(
         .iter()
         .map(|name| find(state, name).context("channel vanished"))
         .collect()
+}
+
+/// The « charge-texte » channel, created if it is missing.
+async fn text_channel(
+    connection: &mut Connection,
+    state: &mut ServerState,
+) -> anyhow::Result<ChannelId> {
+    let name = ChannelName::new("charge-texte")?;
+    let find = |state: &ServerState| {
+        let mut channels = state.channels().iter();
+        let found = channels.find(|channel| channel.name == name)?;
+        Some(found.id)
+    };
+    if find(state).is_none() {
+        connection
+            .create_channel(None, name.clone(), ChannelType::Text)
+            .await
+            .with_context(|| format!("creating channel {name}"))?;
+    }
+    loop {
+        if let Some(id) = find(state) {
+            return Ok(id);
+        }
+        let message = connection.next_message().await?;
+        state.apply(&message);
+    }
 }
 
 fn find(state: &ServerState, name: &ChannelName) -> Option<TestChannel> {

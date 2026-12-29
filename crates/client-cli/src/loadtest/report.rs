@@ -1,12 +1,13 @@
 //! Load test report: one line per listener, the totals, the relay delay, the
-//! memory and processor time of the server, the video summary and the verdict.
+//! memory and processor time of the server, the video and music summaries and
+//! the verdict.
 
 use anyhow::bail;
 
 use super::client::Part;
 use super::memory::MemorySource;
 use super::stats::{self, Counts, Delays, Failure, Limits, MemoryReading, mib, ms};
-use super::{LoadtestArgs, Measured, video};
+use super::{LoadtestArgs, Measured, music, video};
 
 /// Prints the report; error (non-zero exit code) if a threshold is crossed.
 pub(super) fn print(
@@ -33,6 +34,9 @@ pub(super) fn print(
         };
         let crossed = video::verdict(&summary, limits);
         failures.extend(crossed.iter().map(|failure| failure.describe(limits)));
+    }
+    if let Some(summary) = &measured.music {
+        failures.extend(music::print(summary, &args.music, args.seconds));
     }
     if failures.is_empty() {
         println!("Verdict : RÉUSSI");

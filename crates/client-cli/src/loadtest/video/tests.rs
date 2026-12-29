@@ -4,6 +4,7 @@ use disvoice_protocol::{Bitrate, ChannelId, UserId};
 
 use super::*;
 use crate::loadtest::client::{ClientPlan, Part};
+use crate::loadtest::music::{HeardMusic, MusicPart};
 use crate::loadtest::stats::Counts;
 use crate::screen::ScreenReport;
 
@@ -27,10 +28,12 @@ fn viewer(slow: bool, view: ViewReport) -> ClientResult {
             bitrate: Bitrate::from_kbps(64).unwrap(),
             part: Part::Listener,
             screen,
+            music: MusicPart::Hears,
         },
         user: UserId::new(1).unwrap(),
         counts: Counts::default(),
         delays_us: Vec::new(),
+        music: HeardMusic::default(),
         screen: Some(ScreenResult {
             report: ScreenReport {
                 views: vec![view],

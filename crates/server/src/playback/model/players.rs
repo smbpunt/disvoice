@@ -6,6 +6,7 @@ use disvoice_protocol::{
     ErrorCode, PlaybackDuration, PlaybackMedia, PlaybackPosition, PlaybackState, UserId,
 };
 
+use super::sound::Opening;
 use super::{Outcome, Queue, changed};
 use crate::playback::entry::Player;
 use crate::playback::reports::{self, Finding, Word};
@@ -63,7 +64,7 @@ impl Queue {
         match self.current.given_up() {
             Some(finding) => {
                 self.given_up = self.current.refusal_note(finding.into());
-                self.next(now)
+                self.next(now, Opening::Later)
             }
             None => changed(self.settle(now), Outcome::Current),
         }

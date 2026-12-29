@@ -11,7 +11,7 @@ mod roles;
 
 use disvoice_protocol::{
     ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MAX_SCREEN_TRACKS,
-    OfferedTracks, UserId,
+    OfferedTracks, TrackSource,
 };
 use str0m::change::{SdpAnswer, SdpApi, SdpOffer};
 use str0m::media::{Direction, MediaKind, Mid};
@@ -170,12 +170,15 @@ fn audio_formats_allowed(section: &Section<'_>) -> bool {
 }
 
 /// Changes of a server offer: one audio sending track per
-/// speaker, labeled with their identifier.
+/// speaker, labeled with their identifier, and one for the music.
 pub(crate) struct SdpChanges<'a>(pub(crate) SdpApi<'a>);
 
 impl OfferBuilder for SdpChanges<'_> {
-    fn add_track(&mut self, source: UserId) -> Mid {
-        let stream = Some(format!("user-{source}"));
+    fn add_track(&mut self, source: TrackSource) -> Mid {
+        let stream = Some(match source {
+            TrackSource::Member { user_id } => format!("user-{user_id}"),
+            TrackSource::Music => "music".to_owned(),
+        });
         self.0
             .add_media(MediaKind::Audio, Direction::SendOnly, stream, None, None)
     }

@@ -96,12 +96,7 @@ impl Presence {
 
     /// Members of `channel`, by ascending identifier.
     pub(crate) fn members(&self, channel: ChannelId) -> Vec<UserId> {
-        let mut members: Vec<UserId> = self
-            .seats
-            .iter()
-            .filter(|(_, seat)| seat.channel == channel)
-            .map(|(user, _)| *user)
-            .collect();
+        let mut members: Vec<UserId> = self.seated(channel).collect();
         members.sort();
         members
     }
@@ -126,6 +121,14 @@ impl Presence {
             .iter()
             .filter(move |(user, seat)| Some(seat.channel) == channel && **user != source)
             .map(|(user, _)| *user)
+    }
+
+    /// Those seated in `channel`, in no order. Without allocation, as it is
+    /// called for each frame of music.
+    pub(crate) fn seated(&self, channel: ChannelId) -> impl Iterator<Item = UserId> + '_ {
+        let seats = self.seats.iter();
+        let there = seats.filter(move |(_, seat)| seat.channel == channel);
+        there.map(|(user, _)| *user)
     }
 
     /// Presences, by increasing user (for `welcome`), with the

@@ -15,11 +15,15 @@
 //! the measurement starts. Those channels have more members than the others,
 //! but every channel keeps its speakers: the number of relayed audio frames
 //! stays `Σ speakers × (members − 1)`.
+//!
+//! With `--music`, a piece of music in every channel at the same time
+//! (`music`), heard by all from the warm-up on.
 
 mod args;
 mod client;
 mod cpu;
 mod memory;
+mod music;
 mod plans;
 mod report;
 mod server;
@@ -33,8 +37,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
-use disvoice_client_core::{ConnectRequest, KnownServers, ServerAddress};
-use disvoice_protocol::{Nickname, ServerPassword};
+use disvoice_client_core::{ConnectRequest, Identity, KnownServers, ServerAddress};
+use disvoice_protocol::{ChannelId, Nickname, ServerPassword};
 use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::task::JoinSet;
 
@@ -42,6 +46,7 @@ pub(crate) use args::LoadtestArgs;
 use client::{ClientPlan, ClientResult, ClientShared, Part, Phase, Progress, Roster};
 use cpu::CpuReading;
 use memory::{MemorySource, MemoryWatch};
+use music::{Bustle, MusicKey, MusicProgram};
 use server::SpawnedServer;
 use sharing::ScreenSettings;
 use stats::MemoryReading;
@@ -59,16 +64,17 @@ const DRAIN: Duration = Duration::from_secs(2);
 pub(crate) fn run(dir: &Path, args: LoadtestArgs) -> anyhow::Result<()> {
     args.check()?;
     let identity = crate::load_identity(dir)?;
+    let music = music::key(&args.music, dir)?;
     let spawned = match &args.server_bin {
         Some(binary) => Some(SpawnedServer::start(
             binary,
             identity.public_key(),
-            args.clients + 1,
-            &args.video,
+            args.clients + args.music.people() + 1,
+            (&args.video, music.as_ref().map(MusicKey::public)),
         )?),
         None => None,
     };
-    let outcome = run_against(dir, &args, identity, spawned.as_ref());
+    let outcome = run_against(dir, &args, (identity, music), spawned.as_ref());
     if let Some(server) = spawned {
         server.stop();
     }
@@ -78,7 +84,7 @@ pub(crate) fn run(dir: &Path, args: LoadtestArgs) -> anyhow::Result<()> {
 fn run_against(
     dir: &Path,
     args: &LoadtestArgs,
-    identity: disvoice_client_core::Identity,
+    (identity, music): (Identity, Option<MusicKey>),
     spawned: Option<&SpawnedServer>,
 ) -> anyhow::Result<()> {
     let (address, known_dir, memory) = match spawned {
@@ -107,8 +113,12 @@ fn run_against(
             .context("invalid password")?,
     };
     let runtime = tokio::runtime::Runtime::new()?;
-    let measured =
-        runtime.block_on(orchestrate(args, request, identity, known, memory.as_ref()))?;
+    let measured = runtime.block_on(orchestrate(
+        args,
+        (request, identity, known),
+        music,
+        memory.as_ref(),
+    ))?;
     report::print(args, &measured, memory.as_ref())
 }
 
@@ -128,27 +138,28 @@ pub(crate) struct Measured {
     /// Processor time of the server, in percent of one core.
     cpu_percent: Option<f64>,
     frames_per_speaker: u64,
+    /// What was heard of the music, if there was some.
+    music: Option<music::Summary>,
 }
 
 /// Prepares the channels, starts the clients and advances the phases.
 async fn orchestrate(
     args: &LoadtestArgs,
-    admin: ConnectRequest,
-    identity: disvoice_client_core::Identity,
-    mut known: KnownServers,
+    (admin, identity, mut known): (ConnectRequest, Identity, KnownServers),
+    music: Option<MusicKey>,
     memory: Option<&MemorySource>,
 ) -> anyhow::Result<Measured> {
     let started = Instant::now();
     let channels = setup::prepare_channels(&admin, &identity, &mut known, args).await?;
-    let watch = match memory.cloned() {
-        Some(source) => {
-            Some(tokio::task::spawn_blocking(move || MemoryWatch::start(&source)).await??)
-        }
+    let watch = watch_memory(memory).await?;
+    let frames = args.seconds * 50;
+    let program = match &music {
+        Some(key) => Some(MusicProgram::start(&args.music, &admin.address, key).await?),
         None => None,
     };
-    let frames = args.seconds * 50;
-    let shared = Arc::new(shared(args, admin, known, frames));
-    let plans = plans::of(args, &channels)?;
+    let conductor = (admin.clone(), identity, known.clone());
+    let shared = Arc::new(shared(args, admin, known, (frames, channels.text)));
+    let plans = plans::of(args, &channels.voice)?;
     let (phase, phase_rx) = watch::channel(Phase::Joining);
     let (progress_tx, mut progress) = mpsc::channel(args.clients * 2);
     let mut tasks = spawn_clients(&plans, &shared, &phase_rx, &progress_tx);
@@ -164,15 +175,47 @@ async fn orchestrate(
         args.seconds
     );
     phase.send_replace(Phase::Measure);
+    let bustle = program
+        .is_some()
+        .then(|| Bustle::start(&args.music, conductor, &channels, &shared));
     let cpu_percent = measure_cpu(args, memory).await?;
     tokio::time::sleep(DRAIN).await;
     phase.send_replace(Phase::Done);
+    let clients = collect(tasks).await?;
+    let music = end_music(bustle, program, &clients).await?;
     Ok(Measured {
         memory: peak_memory(watch).await?,
-        clients: collect(tasks).await?,
+        clients,
+        music,
         setup,
         cpu_percent,
         frames_per_speaker: frames,
+    })
+}
+
+/// Ends the music, if there was some; what was heard of it.
+async fn end_music(
+    bustle: Option<Bustle>,
+    program: Option<MusicProgram>,
+    clients: &[ClientResult],
+) -> anyhow::Result<Option<music::Summary>> {
+    let summary = match bustle {
+        Some(bustle) => Some(music::summarize(clients, bustle.finish().await?)),
+        None => None,
+    };
+    if let Some(program) = program {
+        program.stop().await?;
+    }
+    Ok(summary)
+}
+
+/// Starts to watch the memory of the server, if there is a way to it.
+async fn watch_memory(memory: Option<&MemorySource>) -> anyhow::Result<Option<MemoryWatch>> {
+    Ok(match memory.cloned() {
+        Some(source) => {
+            Some(tokio::task::spawn_blocking(move || MemoryWatch::start(&source)).await??)
+        }
+        None => None,
     })
 }
 
@@ -207,7 +250,7 @@ fn shared(
     args: &LoadtestArgs,
     request: ConnectRequest,
     known: KnownServers,
-    frames: u64,
+    (frames, music_from): (u64, Option<ChannelId>),
 ) -> ClientShared {
     ClientShared {
         request,
@@ -216,6 +259,7 @@ fn shared(
         connect_slots: Semaphore::new(CONNECT_SLOTS),
         frames,
         screen: ScreenSettings::of(args),
+        music_from,
     }
 }
 
