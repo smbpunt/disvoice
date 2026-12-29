@@ -4,7 +4,6 @@ Serveur vocal self-hosted (Rust). Spec : `docs/SPEC.md`. Travail en cours et arc
 
 ## Documents
 
-- `docs/PLAN.md` : la livraison en cours seulement, 200 lignes au plus. À chaque version publiée, ce qui est fini en sort (`docs/WORKFLOW.md`, « Ranger les documents »).
 - Un dossier par livraison, au lieu d'en empiler plusieurs dans le même.
 - Noms de fichiers en anglais, textes en français.
 

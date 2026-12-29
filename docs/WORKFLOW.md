@@ -23,7 +23,8 @@ Chaque vérification ne se fait qu'une fois : la revue du dev (`code-review`, la
 
 ## Ranger les documents
 
-- [PLAN.md](PLAN.md) ne contient que la livraison en cours, l'architecture et ce qui attend. **200 lignes au plus.**
+- [PLAN.md](PLAN.md) ne contient que la livraison en cours, l'architecture et ce qui attend.
+- **200 lignes et 30 000 caractères au plus** pour les documents à lire : `PLAN.md`, `WORKFLOW.md`, `ROADMAP.md`, `SPEC.md`, `IDEAS.md` et le `spec.md` de chaque version. Vérifié à chaque commit par `.githooks/pre-commit`.
 - À chaque version publiée, ce qui est fini sort du plan : tâches dans `history.md`, architecture et ordre des étapes dans `plan.md` du dossier de la version. La « Reprise » est réécrite, pas allongée : 10 lignes au plus.
 - Un dossier par livraison, à partir de la suivante : `docs/v1.14-beta.4/`, par exemple.
 - Noms de fichiers en anglais ; textes en français.
