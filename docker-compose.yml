@@ -65,7 +65,7 @@ services:
   # first: it goes against the terms of YouTube). Started only with the
   # `music` profile:
   #   docker compose --profile music up -d
-  #   docker compose logs music   # key to declare in the server file
+  #   docker compose --profile music logs music   # key to declare in the server file
   music:
     profiles: ["music"]
     build:
@@ -74,8 +74,10 @@ services:
     image: disvoice-music
     restart: unless-stopped
     # Only if the containers of this machine have no access to the Internet, as
-    # on some NAS: the network of the machine instead of one apart, so less
-    # isolation. Uncomment, and set DISVOICE_MUSIC_SERVER to 127.0.0.1:7443.
+    # on some NAS, or if YouTube refuses almost everything (docs/MUSIC.md,
+    # "Quand YouTube refuse"): the network of the machine instead of one apart,
+    # so less isolation. Uncomment, and set DISVOICE_MUSIC_SERVER to 127.0.0.1
+    # and the port published for the server (127.0.0.1:7443 here).
     # network_mode: host
     environment:
       DISVOICE_MUSIC_SERVER: disvoice:7443

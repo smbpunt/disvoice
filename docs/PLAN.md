@@ -13,8 +13,8 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 29/12/2026
 
 - **Publiée** : `0.14.0-beta.2`, tag sur `16d861f8`. Dernier passage complet sur `415a609e` : 6 584 tests réussis, 0 échec, 5 ignorés, CI verte. [Plan et état de la version](v1.14/plan.md).
-- **En cours** : `0.14.0-beta.3`, étapes 140 et 141 faites (T246 à T249).
-- **Prochaine étape** : 142.
+- **En cours** : `0.14.0-beta.3`, étapes 140 à 142 faites (T246 à T250).
+- **Prochaine étape** : 143.
 
 ## `0.14.0-beta.3` — refus de YouTube et retours d'essais
 
@@ -45,14 +45,7 @@ Causes, choix et valeurs : [decisions.md](v1.14/decisions.md#v114--choix-techniq
 
 - [x] **T246**, **T247** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-140)).
 - [x] **T248**, **T249** — Faites le 29/12/2026 ([historique](v1.14/history.md#étape-141)).
-- [ ] **T250** — Guide d'installation (F566). Simple, documentation. Section « Quand YouTube refuse » de [MUSIC.md](MUSIC.md) complétée, et trois phrases devenues fausses corrigées : « Ne le faites que dans ce cas », « installez le programme sur une autre connexion », et « Rien » dans le tableau du journal ; même correction dans le commentaire de `docker-compose.yml`. Le tableau du journal gagne `YouTube refused this machine before the restart` (#29). Contenu :
-  - lignes exactes dans trois cas : à côté du serveur, avec le dépôt, sur une autre machine (adresse inchangée) ; adresse selon le port publié ; pas de `networks:` ni de `ports:` avec `network_mode: host` ;
-  - Portainer : Stacks › la pile › Editor › « Update the stack » ; une pile venue de Git se change dans Git ;
-  - vérifier : `accepted by the server`, puis plusieurs morceaux différents sans nouveau refus ; un seul morceau qui passe ne prouve rien ;
-  - effacer une attente, une fois le réseau changé : `docker compose exec music rm /data/youtube-refused`, puis `docker compose restart music` ; avec le dépôt, `--profile music` après `docker compose` dans toutes les commandes, `up -d` compris, sinon le service est ignoré ; dans Portainer, console `/bin/ash`, puis Restart. « No such file » : pas d'attente. Dire d'abord qu'attendre 30 minutes au plus suffit ;
-  - isolement réduit, retour en arrière, et ce réseau n'empêche pas tout refus.
-
-  *Contrôle* : `docker compose config` sur chaque exemple ; les messages cités existent dans le code. *Essais*, sur le NAS : T250.1, suivre le guide avec Compose ; T250.2, avec Portainer ; T250.3, effacer une attente ; T250.4, revenir au réseau Docker.
+- [x] **T250** — Faite le 29/12/2026 ([historique](v1.14/history.md#étape-142)).
 - [ ] **T251** — Recette et version `0.14.0-beta.3`. Normale. Traçabilité de F351, F354, F526 et F565 à F567 ; F564, F527, F562 et la pastille inchangées ; essais T246 à T250 rangés ; versions dans `Cargo.toml` et MUSIC.md. Issue #29 à fermer après la publication. Le tag attend l'accord de Bastien.
 
 ## En attente

@@ -53,6 +53,13 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 - **T248.3** — Glisser une ligne au titre long : rien ne défile, le dépôt marche. Avec « moins d'animations » : une bulle, pas de défilement.
 - **T248.4** — Dessin pendant un défilement, avec une vidéo regardée : client fluide, 16 ms au plus au p95. Sinon, repli : dessiner le titre dans une couche à part.
 
+### Guide d'installation, sur le NAS
+
+- **T250.1** — Suivre « Quand YouTube refuse » de [MUSIC.md](../MUSIC.md) avec Docker Compose : `accepted by the server`, puis plusieurs morceaux différents sans nouveau refus.
+- **T250.2** — La même chose avec Portainer ; noter tout libellé différent du guide.
+- **T250.3** — Effacer une attente en cours : la musique repart sans attendre.
+- **T250.4** — Revenir au réseau Docker en suivant le guide : le programme se connecte de nouveau.
+
 ### Journal des refus de YouTube
 
 - **T246.1** — Redémarrer le programme de musique pendant une attente : le journal dit `before the restart` et le temps restant, sans ligne `YouTube refuses`.

@@ -385,6 +385,15 @@ Partie V1.14 de [HISTORY.md](../HISTORY.md).
   - **Limites** : rien regardé à l'écran. Si l'Explorateur refuse une mise à jour, l'image reste fausse jusqu'au prochain changement d'état (déjà le cas avant). Les tests Windows n'ont pas l'icône de l'exe : son affichage se vérifie avec T249.1.
 - **Vérification de l'étape** : 6 627 tests réussis, 0 échec, 5 ignorés, `clippy` verts, délai de la voix joué seul : 66,8 ms en médiane.
 
+### Étape 142
+
+- [x] **T250** — Guide d'installation de la musique (simple, documentation).
+  - **Fait le 29/12/2026** : [MUSIC.md](../MUSIC.md), « Quand YouTube refuse », dit comment donner au programme le réseau de la machine (à côté du serveur, avec le dépôt, sur une autre machine, dans Portainer), vérifier, revenir en arrière et effacer une attente. Phrases devenues fausses corrigées, tableau du journal complété.
+  - **Exigence** : F566 (essais T250.1 à T250.4).
+  - **Contrôle** : `docker compose config` accepte chaque exemple, avant et après le changement ; les messages cités sont ceux de `gate.rs`.
+  - **Revue** : `code-review medium` par un agent Opus, cinq remarques corrigées.
+  - **Limites** : aucun conteneur démarré ; les libellés de Portainer ne sont pas vérifiés.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

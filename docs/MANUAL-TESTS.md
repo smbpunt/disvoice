@@ -392,6 +392,7 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | **T247.1** à **T247.3** | `0.14.0-beta.3`, musique en fond : à 50 %, on comprend quelqu'un qui parle ; morceaux fort et doux, Windows et macOS ; à 100 %, pas de grésillement. | |
 | **T249.1** à T249.5 | `0.14.0-beta.3`, icône près de l'horloge : cinq images, toutes les échelles, barres claire et sombre, Windows et macOS ; aucune notification dessus. | |
 | **T248.1** à T248.4 | `0.14.0-beta.3`, lignes des files : croix toujours visible, titre long qui défile, glisser, moins d'animations, client fluide. | |
+| **T250.1** à T250.4 | `0.14.0-beta.3`, sur le NAS : réseau de la machine en suivant le guide, avec Compose puis Portainer ; effacer une attente ; revenir en arrière. | |
 | T246.1, T246.2 | `0.14.0-beta.3`, journal du programme de musique : redémarrage pendant une attente, phrase d'un vrai refus. | |
 | **T213.1**, T216.1 | Premier « Regarder » : fenêtre d'accord et ses trois liens ; « Annuler » n'ouvre rien ; la page de confidentialité dit vrai. | 29/12, Windows, en partie : T213.1, T216.1 |
 | **T226.1** | Installer la musique en suivant la documentation à la lettre : « Connecté » dans l'administration. | |

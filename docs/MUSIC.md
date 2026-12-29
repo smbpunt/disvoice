@@ -71,7 +71,7 @@ Le programme de musique (`disvoice-music`) est facultatif et à part du serveur.
 
 4. Le journal dit `accepted by the server` et donne la version de `yt-dlp`, dans un ordre ou dans l'autre. Dans le client, Administration › Serveur affiche « Connecté ».
 
-Avec le dépôt et son [`docker-compose.yml`](../docker-compose.yml), le service existe déjà : `docker compose --profile music up -d --build`, puis `docker compose logs music`. Le fichier du serveur est alors dans le volume `disvoice-data`.
+Avec le dépôt et son [`docker-compose.yml`](../docker-compose.yml), le service existe déjà : `docker compose --profile music up -d --build`, puis `docker compose --profile music logs music`. Le fichier du serveur est alors dans le volume `disvoice-data`. Ajoutez `--profile music` après `docker compose` dans toutes les commandes de ce guide, `up -d` compris : sinon le service `music` peut être ignoré.
 
 ## Sur une autre machine
 
@@ -91,15 +91,7 @@ Sur certains NAS, un conteneur joint le serveur Disvoice, mais pas Internet. `yt
 docker compose exec music wget -q -T 10 --spider https://github.com && echo "Internet : oui"
 ```
 
-Si rien ne s'affiche, cherchez d'abord du côté du pare-feu du NAS. En dernier recours, donnez au service `music` le réseau de la machine, et l'adresse du serveur vue de là :
-
-```yaml
-    network_mode: host
-    environment:
-      DISVOICE_MUSIC_SERVER: 127.0.0.1:7443
-```
-
-Puis `docker compose up -d`. Le programme est alors moins isolé : il voit tout le réseau de la machine. Ne le faites que dans ce cas.
+Si rien ne s'affiche, cherchez d'abord du côté du pare-feu du NAS. En dernier recours, donnez au service `music` le réseau de la machine : suivez [Passer au réseau de la machine](#passer-au-réseau-de-la-machine). Faites-le seulement dans ce cas, ou si YouTube refuse presque tout.
 
 ## Quand YouTube refuse
 
@@ -109,6 +101,99 @@ YouTube peut refuser l'adresse de la machine pendant un moment. Le programme arr
 - cela vaut pour la musique, la recherche, les playlists et l'essai d'une nouvelle version de `yt-dlp`, reporté d'au moins une heure ;
 - les morceaux déjà récupérés continuent, et les vidéos lancées avec un lien marchent toujours ;
 - redémarrer le programme ne raccourcit pas l'attente.
+
+Le journal (`docker compose logs music`) donne la raison du refus. La phrase entre guillemets et la durée (10 ou 30 minutes) changent :
+
+```text
+YouTube refuses the address of this machine ("Sign in to confirm you're not a bot"): nothing asked for 10 min
+```
+
+Un refus de temps en temps est normal : attendez. Si les refus continuent, le journal ajoute ce conseil :
+
+```text
+YouTube keeps refusing: if this program is on a Docker network, using the network of the machine could help (see "Quand YouTube refuse" in docs/MUSIC.md)
+```
+
+Après un redémarrage pendant une attente, il dit ceci. Ce n'est pas un nouveau refus, et le nombre de minutes change :
+
+```text
+YouTube refused this machine before the restart: nothing asked for 4 min more
+```
+
+### Passer au réseau de la machine
+
+Si YouTube refuse presque tout, donnez au programme le réseau de la machine au lieu du réseau de Docker. Cela aide, mais n'empêche pas tout refus, et on ne sait pas pourquoi cela change quelque chose.
+
+Le programme est alors moins isolé : il voit tout le réseau de la machine, y compris les services qu'elle seule peut joindre.
+
+1. Ouvrez le fichier Compose et changez le service `music`. Choisissez votre cas. Avec `network_mode: host`, le service ne doit avoir ni `networks:` ni `ports:` : retirez ces lignes s'il en a.
+
+   **À côté du serveur** (votre `compose.yaml`). Ajoutez la ligne `network_mode` et changez l'adresse :
+
+   ```yaml
+     music:
+       # … les autres lignes ne changent pas …
+       network_mode: host
+       environment:
+         DISVOICE_MUSIC_SERVER: 127.0.0.1:7443
+   ```
+
+   **Avec le dépôt** (`docker-compose.yml`). La ligne `network_mode` existe déjà : retirez le `#` et l'espace qui le suit, puis changez l'adresse. Vous obtenez :
+
+   ```yaml
+     music:
+       # … les autres lignes ne changent pas …
+       network_mode: host
+       environment:
+         DISVOICE_MUSIC_SERVER: 127.0.0.1:7443
+         RUST_LOG: ${RUST_LOG:-info}
+   ```
+
+   `7443` est le port publié par le serveur : le nombre de gauche sous `ports:` dans le service `disvoice`. Avec `8443:7443/tcp`, écrivez `127.0.0.1:8443`. Si une adresse IP précède le port (`192.168.1.10:7443:7443/tcp`), mettez-la à la place de `127.0.0.1`.
+
+   **Sur une autre machine**. Ajoutez seulement `network_mode: host`. L'adresse ne change pas :
+
+   ```yaml
+     music:
+       # … les autres lignes ne changent pas …
+       network_mode: host
+       environment:
+         DISVOICE_MUSIC_SERVER: exemple.fr:7443
+   ```
+
+2. Appliquez le changement.
+   - Avec Docker Compose : `docker compose up -d` (avec le dépôt : `docker compose --profile music up -d`).
+   - Avec Portainer : **Stacks**, puis votre pile, onglet **Editor**, faites le changement de l'étape 1, puis **Update the stack**. Si la pile vient de Git, changez le fichier dans Git, puis redéployez-la.
+
+3. Vérifiez. Le journal doit dire `accepted by the server` (dans Portainer : le conteneur `music`, puis **Logs**). Une attente en cours reste après le changement : laissez-la finir ou [effacez-la](#effacer-une-attente-en-cours). Lancez ensuite plusieurs morceaux différents : aucun nouveau refus ne doit apparaître. Un seul morceau qui passe ne prouve rien.
+
+Pour revenir en arrière, retirez la ligne `network_mode: host` (avec le dépôt, remettez `# ` devant), remettez l'ancienne adresse (`disvoice:7443` à côté du serveur ou avec le dépôt), puis refaites l'étape 2. Remettez aussi les lignes `networks:` ou `ports:` retirées à l'étape 1, s'il y en avait.
+
+### Effacer une attente en cours
+
+Vous n'êtes pas obligé : attendre 30 minutes au plus suffit. Ne le faites qu'après avoir changé de réseau, sinon YouTube risque de refuser encore.
+
+Avec Docker Compose :
+
+```bash
+docker compose exec music rm /data/youtube-refused
+docker compose restart music
+```
+
+Avec le dépôt :
+
+```bash
+docker compose --profile music exec music rm /data/youtube-refused
+docker compose --profile music restart music
+```
+
+Avec Portainer :
+
+1. Ouvrez le conteneur `music`, puis **Console**. Choisissez `/bin/ash` et connectez-vous.
+2. Tapez `rm /data/youtube-refused`.
+3. Revenez au conteneur et cliquez sur **Restart**.
+
+Si la réponse est « No such file », aucune attente n'est en cours. Le redémarrage est nécessaire : sans lui, le programme continue d'attendre.
 
 ## Débit
 
@@ -144,7 +229,7 @@ L'état est dans Administration › Serveur, « Programme de musique ». Le dét
 | « Déclaré, mais pas connecté » | Lisez le journal : voir le tableau suivant |
 | « yt-dlp n'est pas là » | Normal pendant le premier téléchargement. Si cela dure : GitHub injoignable (voir « NAS dont les conteneurs n'ont pas Internet »), disque plein, ou volume sur un disque monté en `noexec` |
 | « yt-dlp n'arrive plus à lire YouTube » | YouTube a changé. Le programme cherche une nouvelle version après une heure, puis de moins en moins souvent ; il n'y a souvent qu'à attendre |
-| « YouTube refuse les demandes de la machine » | Il attend de lui-même 10 à 30 minutes : voir « Quand YouTube refuse ». Si cela revient sans cesse, installez le programme sur une autre connexion. Une mise à jour n'y change rien |
+| « YouTube refuse les demandes de la machine » | Il attend de lui-même 10 à 30 minutes : voir [Quand YouTube refuse](#quand-youtube-refuse). Si presque tout est refusé, [passez au réseau de la machine](#passer-au-réseau-de-la-machine) ; si cela ne suffit pas, essayez une autre connexion. Une mise à jour n'y change rien |
 | « La dernière mise à jour de yt-dlp a échoué » | La musique marche encore. Le programme réessaie seul |
 | « Plus de place pour les sons » | Libérez de la place sur le disque du volume |
 
@@ -155,7 +240,9 @@ Au démarrage, Docker peut dire que le noyau ne connaît pas la limite de proces
 | `key not declared` | La clé du fichier du serveur n'est pas celle affichée au démarrage : recopiez-la |
 | `not the version of the server` | Mettez les deux images à la même version |
 | `server not reached` | Vérifiez `DISVOICE_MUSIC_SERVER`, le port TCP et le pare-feu |
-| `YouTube refuses the address of this machine` | Rien : voir « Quand YouTube refuse » |
+| `YouTube refuses the address of this machine` | Si c'est rare, rien : le programme attend seul. Sinon, voir [Quand YouTube refuse](#quand-youtube-refuse) |
+| `YouTube keeps refusing` | [Passez au réseau de la machine](#passer-au-réseau-de-la-machine). S'il est déjà en place, essayez une autre connexion |
+| `YouTube refused this machine before the restart` | Ce n'est pas un nouveau refus : l'attente commencée avant continue. Voir [Quand YouTube refuse](#quand-youtube-refuse) |
 | `data folder /data: it belongs to account …` | Le volume vient d'une ancienne image ou d'un autre compte. Le plus simple est de repartir d'un volume neuf : « Retirer la musique », puis refaites l'installation, avec la nouvelle clé. Pour un dossier de la machine, donnez-le au compte du programme : `chown -R 10002:10002 <dossier>` |
 | `yt-dlp does not run`, ou des échecs sans raison claire quand plusieurs personnes s'en servent | Peut-être trop de processus. Ajoutez `DISVOICE_MUSIC_MAX_PROCESSES: 512` sous `environment:` et mettez `pids_limit: 512` |
 | `wrong signature` | Un proxy s'intercale dans la connexion chiffrée entre le programme et le serveur : retirez-le |
