@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, PlaybackEvent, PlaybackQueueChange, ServerMessage, UserId,
+    ChannelId, ChannelPlayback, PlaybackCount, PlaybackEvent, PlaybackQueueChange,
+    PlaybackStopReason, ServerMessage, UserId,
 };
 
 use super::Playbacks;
@@ -22,6 +23,9 @@ pub(in crate::playback) struct Untold {
     pub(in crate::playback) current: BTreeSet<Deck>,
     /// What changed in each queue among the entries that wait.
     pub(in crate::playback) queues: BTreeMap<Deck, Changes>,
+    /// Channels whose music was given up, and how many entries went with it
+    /// (F549).
+    pub(in crate::playback) stopped: Vec<(ChannelId, PlaybackCount)>,
     /// People to tell the states and the queues of this channel: they just
     /// arrived there, or asked for it.
     pub(in crate::playback) asked: Vec<(UserId, ChannelId)>,
@@ -103,6 +107,18 @@ impl Playbacks {
         let queues = decks.into_iter().flat_map(|deck| self.queue_messages(deck));
         current.into_iter().chain(queues).collect()
     }
+}
+
+/// `playback_stopped`: the music of this channel was given up.
+pub(in crate::playback) fn stopped_message(
+    channel_id: ChannelId,
+    removed: PlaybackCount,
+) -> ServerMessage {
+    ServerMessage::Playback(PlaybackEvent::PlaybackStopped {
+        channel_id,
+        reason: PlaybackStopReason::MusicLost,
+        removed,
+    })
 }
 
 /// `playback_queue_changed` for each of these changes of a queue, in order.

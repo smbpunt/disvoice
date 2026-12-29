@@ -29,6 +29,7 @@ fn piece(id: u64) -> Piece {
     Piece {
         entry: PlaybackEntryId::new(id).unwrap(),
         video: VideoId::new(format!("video-{id:05}")).unwrap(),
+        attempt: 0,
     }
 }
 
@@ -82,7 +83,7 @@ impl Bench {
     fn new(cue: Cue, lengths: &[(u64, u32)]) -> Self {
         let (program, asks) = mpsc::unbounded_channel();
         let mut desk = Desk::default();
-        desk.connect(Some(program));
+        desk.arrived(program, None);
         Self {
             player: Player::starting(cue, Duration::ZERO, &mut desk),
             desk,
@@ -169,6 +170,23 @@ impl Bench {
             self.wake();
         }
         self.now = at;
+    }
+
+    /// The program leaves.
+    fn lose(&mut self) {
+        self.desk.left(self.now);
+        self.player.reconnect(self.now, &mut self.desk);
+        self.wake();
+    }
+
+    /// Another one comes, which knows nothing, YouTube refusing its address
+    /// until then.
+    fn regain(&mut self, refused_until: Option<Duration>) {
+        let (program, asks) = mpsc::unbounded_channel();
+        self.asks = asks;
+        self.desk.arrived(program, refused_until);
+        self.player.reconnect(self.now, &mut self.desk);
+        self.wake();
     }
 
     fn follow(&mut self, cue: Cue) {

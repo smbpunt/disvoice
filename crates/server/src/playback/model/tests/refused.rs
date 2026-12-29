@@ -107,7 +107,8 @@ fn music_is_never_refused() {
     assert_eq!(refused, Err(ErrorCode::InvalidState));
 }
 
-/// F549: a piece whose sound does not come is given up after a while, however
+/// F544: a piece whose sound does not come is given up after a while, longer
+/// than the five minutes that the program takes to say it itself, however
 /// often someone moves in it; it says so once.
 #[test]
 fn music_that_does_not_load_is_given_up() {
@@ -116,9 +117,9 @@ fn music_that_does_not_load_is_given_up() {
     let position_ms = at(3);
     let moved = queue.control(PlaybackAction::Seek { position_ms }, s(20));
     assert_eq!(moved, Ok(Outcome::Current));
-    assert_eq!(queue.deadline(), Some(s(30)));
-    assert_eq!(queue.expire(s(30)), Outcome::Next);
+    assert_eq!(queue.deadline(), Some(s(330)));
+    assert_eq!(queue.expire(s(330), THERE), Outcome::Next);
     assert_eq!(written(&mut queue), [Note(1, PlaybackOutcome::Failed)]);
     assert_eq!(written(&mut queue), []);
-    assert_eq!((current(&queue), queue.deadline()), (2, Some(s(60))));
+    assert_eq!((current(&queue), queue.deadline()), (2, Some(s(660))));
 }

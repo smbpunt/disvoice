@@ -2,6 +2,8 @@
 //! its state for the admins (F546), the requests it is asked, and the key that
 //! lets it stay. The voice task learns there who to ask the sound of.
 
+mod refusal;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -106,6 +108,8 @@ pub(super) enum NoPlace {
 struct Place {
     last: u64,
     program: Option<Program>,
+    /// Until when YouTube refuses the address of this program (F564).
+    refused_until: Option<Duration>,
     /// The server stops: nobody comes in any more.
     closed: bool,
 }
@@ -154,12 +158,18 @@ impl Music {
         &self.outlet
     }
 
-    /// Tells the voice task who to ask from now on. Called with the place
-    /// held, so that it learns each change in its turn.
-    fn tell_voice(&self, program: Option<&Program>) {
-        let sounds = program.map(|program| program.sounds.clone());
+    /// Tells the voice task what changed. Called with the place held, so that
+    /// it learns each change in its turn.
+    fn tell_voice(&self, event: SoundEvent) {
         // The voice task ends with the server.
-        let _ = self.outlet.send(SoundEvent::Program(sounds));
+        let _ = self.outlet.send(event);
+    }
+
+    /// The program is gone, as the voice task is told.
+    fn gone(&self) -> SoundEvent {
+        SoundEvent::Left {
+            at: self.timer.elapsed(),
+        }
     }
 
     /// Fingerprint of the certificate that a program must have seen.
@@ -221,7 +231,11 @@ impl Music {
                 None => Arrival::First,
             };
             place.last += 1;
-            self.tell_voice(Some(&program));
+            place.refused_until = self.refusal_in(&program.health);
+            self.tell_voice(SoundEvent::Arrived {
+                line: program.sounds.clone(),
+                refused_until: place.refused_until,
+            });
             place.program = Some(program);
             installed = Ok((Serial(place.last), arrival));
         });
@@ -238,7 +252,8 @@ impl Music {
                 return false;
             }
             kept = Kept::SentAway;
-            self.tell_voice(None);
+            place.refused_until = None;
+            self.tell_voice(self.gone());
             place.dismiss(Dismissal::KeyWithdrawn).is_some()
         });
         kept
@@ -251,6 +266,7 @@ impl Music {
             if !place.holds(serial) {
                 return false;
             }
+            self.heed(place, &health);
             let program = place.program.as_mut();
             program.is_some_and(|program| {
                 std::mem::replace(&mut program.health, health) != program.health
@@ -263,7 +279,8 @@ impl Music {
         self.place.send_if_modified(|place| {
             let held = place.holds(serial);
             if held {
-                self.tell_voice(None);
+                place.refused_until = None;
+                self.tell_voice(self.gone());
                 place.program = None;
             }
             held
@@ -321,58 +338,4 @@ impl Music {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::clock::ManualTimer;
-
-    /// The first public key of RFC 8032.
-    fn key() -> PublicKey {
-        let hex = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
-        let mut bytes = [0; 32];
-        hex::decode_to_slice(hex, &mut bytes).unwrap();
-        PublicKey::from_bytes(bytes)
-    }
-
-    fn program() -> (Program, oneshot::Receiver<Dismissal>) {
-        let (dismissal, dismissed) = oneshot::channel();
-        let version = CompanionVersion::new("1.0").unwrap();
-        let program = Program {
-            key: key(),
-            version: version.clone(),
-            health: CompanionHealth::Ready { yt_dlp: version },
-            asks: mpsc::channel(1).0,
-            sounds: mpsc::unbounded_channel().0,
-            dismissal,
-        };
-        (program, dismissed)
-    }
-
-    /// F545: a key withdrawn while the program comes in is told as such; a
-    /// server that stops is not, or the program would wait as if its key were
-    /// wrong.
-    #[test]
-    fn the_place_is_refused_for_what_it_is() {
-        let (music, mut heard) = Music::new([0; 32], Arc::new(ManualTimer::default()));
-        let mut told = || match heard.try_recv() {
-            Ok(SoundEvent::Program(program)) => Some(program.is_some()),
-            Ok(SoundEvent::Stream(..)) | Err(_) => None,
-        };
-        let declared = CompanionKey::new(key()).ok();
-        let withdrawn = music.install(None, program().0);
-        assert_eq!(withdrawn, Err(NoPlace::UnknownKey));
-        let (one, mut dismissed) = program();
-        let (first, arrival) = music.install(declared, one).unwrap();
-        assert_eq!(arrival, Arrival::First);
-        assert_eq!((told(), told()), (Some(true), None), "to the voice task");
-        let (_, arrival) = music.install(declared, program().0).unwrap();
-        assert_eq!(arrival, Arrival::Replaces);
-        assert_eq!(dismissed.try_recv(), Ok(Dismissal::Replaced));
-        assert!(!music.left(first), "the place is no longer its own");
-        assert_eq!((told(), told()), (Some(true), None), "only the new one");
-        assert_eq!(music.presence(), Presence::Connected);
-        music.stop();
-        let stopping = music.install(declared, program().0);
-        assert_eq!(stopping, Err(NoPlace::Stopping));
-        assert_eq!(music.presence(), Presence::Absent);
-    }
-}
+mod tests;

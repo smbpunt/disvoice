@@ -289,6 +289,25 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, neuf remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
   - **Défaut trouvé, plus ancien que la V1.14, non corrigé** : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus. L'offre de la session vocale gagne une ligne à chaque arrivée et finit par dépasser sa taille permise. Piste : réutiliser les pistes libérées, ce que le protocole permet déjà.
 
+### Étape 136, suite
+
+- [x] **T233** — Client : sélection du texte du chat (normale, arrêt prévu D17).
+  - **Fait le 29/12/2026** : glisser, double clic, triple clic, sur plusieurs messages, copie par le clavier ou le clic droit. Règles dans `client-core/src/app/selection/`, dessin dans `client/src/views/thread_text/`.
+  - **D17 ne s'applique pas** : la sélection sur plusieurs messages tient, sans aucun repli.
+  - **Mesuré sous macOS** : hauteur identique avec et sans sélection (21 messages) ; image pendant le geste, p95 3,27 ms pour 16 permis (600 dessins, sans carte graphique ni écran) ; lien après un geste, 20 sur 20 ; copie exacte des émojis composés, accents et chinois ; la liste défile au-delà du bord et la sélection suit. **Ni vraie souris, ni Windows.** Les essais de défilement et de clics en mémoire ne sont pas rejouables : les garder ajoutait 91 paquets.
+  - **Exigence** : F560 (`app/model/tests/selection.rs`, `selection_places.rs`, `app/selection/tests.rs`, `client/src/views/thread_text/inks/tests.rs`). Contraste vérifié dans chaque thème, ceux du serveur compris : 4,55 au pire pour 4,5 demandé.
+  - **Revue** : `code-review medium`, cinq remarques corrigées sur six, sans seconde relecture.
+  - **Limite** : dans un texte écrit de droite à gauche, la surbrillance peut être mal placée.
+
+### Étape 134, suite
+
+- [x] **T235** — Serveur : musique retenue (sensible).
+  - **Fait le 29/12/2026** : une seule machine d'états, `refused`, `lost`, `ready` (`server/src/playback/model/held.rs`) ; ce que donne le programme est commun à tous les canaux (`playback/channels/supply.rs`). Réponse immédiate à `!play` pendant l'attente, arrêt au troisième échec général de suite, chargement abandonné après 5 min 30 au lieu de 30 s. `hold` et `playback_stopped` sont envoyés.
+  - **Coupures, dix morceaux en file** : 5 s, aucun trou à 11 moments différents (l'avance de 30 s ne sert pas) ; 30 s, un seul silence puis reprise seule ; 90 s, « Reprendre » ; 11 minutes, dix gardés jusqu'à 10 minutes, puis un seul avis. **Programme toujours simulé**, jamais le vrai ni YouTube.
+  - **Exigences** : F525, F544, F549, F564 côté serveur. Chaque ligne du tableau des passages a son test (`playback/model/tests/held.rs`, `playback/channels/tests/supply.rs` et `chain.rs`, `server/tests/music_held.rs`).
+  - **Revue** : `code-review medium`, quatre remarques corrigées ; l'orchestrateur a lu tout le code du serveur.
+  - **Limite** : un programme qui se tait sans fermer sa connexion n'est vu comme perdu qu'après 30 s.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

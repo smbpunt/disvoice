@@ -223,7 +223,7 @@ async fn the_eleventh_launch_of_the_minute_reaches_no_program() {
 }
 
 /// F521: a piece of music whose sound does not come never says that it plays;
-/// it is given up after thirty seconds, with a note, and its queue goes on; the
+/// it is given up after five minutes and a half, with a note, and its queue goes on; the
 /// video of the channel plays all along.
 #[tokio::test]
 async fn a_piece_without_sound_does_not_block_the_queue() {
@@ -243,7 +243,7 @@ async fn a_piece_without_sound_does_not_block_the_queue() {
     watch(&mut alice, video.id()).await.unwrap();
     plays(&mut alice, video.id(), 600, 0).await.unwrap();
 
-    pass(&mut bench, &mut program, 29).await;
+    pass(&mut bench, &mut program, 329).await;
     let [music, _] = bench.both(salon).await;
     assert_eq!(music.titles(), ["Une chanson", "Une autre"]);
     assert_eq!(music.at(), (PlaybackState::Loading, 0));
@@ -257,14 +257,17 @@ async fn a_piece_without_sound_does_not_block_the_queue() {
     pass(&mut bench, &mut program, 100).await;
     let [later, _] = bench.both(salon).await;
     assert_eq!(later.id(), music.id());
+    // Back to its start: it has to last until the end of the test.
+    let again = PlaybackAction::Seek { position_ms };
+    control(&mut alice, video.id(), again).await.unwrap();
     let resume = PlaybackAction::Resume { position_ms };
     control(&mut alice, music.id(), resume).await.unwrap();
-    pass(&mut bench, &mut program, 30).await;
+    pass(&mut bench, &mut program, 330).await;
 
     let [music, video] = bench.both(salon).await;
     assert_eq!(music.current, None);
     assert_eq!(video.titles(), ["Une vidéo"]);
-    assert_eq!(video.at(), (PlaybackState::Playing, 160));
+    assert_eq!(video.at(), (PlaybackState::Playing, 330));
     let mut left = Vec::new();
     while left.len() < 3 {
         if let ServerMessage::MessageCreated { message } = reader.next().await

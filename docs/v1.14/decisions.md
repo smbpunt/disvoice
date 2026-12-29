@@ -557,3 +557,12 @@ YouTube a refusé l'adresse trois fois (« not a bot »). 15 des 17 échecs sont
 - **X119** (T222) — Un son que le serveur n'a pas demandé ferme la connexion du programme ; un son en retard, d'un morceau déjà fermé, est ignoré.
 - **X120** (T222) — La piste de la musique reste ouverte après le dernier morceau : chaque piste ouverte allonge l'offre de la session pour toujours.
 - **X121** (T222) — L'attente d'une seconde avant de demander un morceau vaut aussi pour un saut jusqu'à la fin, et quand la file change pendant la préparation du suivant.
+- **X122** (T233) — Le texte sélectionné prend une seule couleur, celle du thème : les liens et citations surlignés se lisaient mal (contraste de 3,08).
+- **X123** (T233) — Les puces et numéros de liste ne se sélectionnent pas. Un triple clic prend la ligne telle qu'elle a été écrite.
+- **X124** (T233) — La sélection reste après la copie et sous le menu du clic droit ; « … » l'enlève. Moins de 4 points de mouvement reste un clic. Un double clic sur un lien l'ouvre une seule fois.
+- **X125** (T233) — `Ctrl+C` ou `Cmd+C` dans un champ sans sélection copie celle du chat. Ni `Maj`+clic, ni « Tout sélectionner » dans le chat.
+- **X126** (T235) — Une musique déjà retenue par YouTube quand le programme part ne reprend jamais seule, même s'il revient en moins d'une minute.
+- **X127** (T235) — Une musique prête à reprendre est de nouveau retenue si YouTube refuse encore l'adresse, même à cause d'un autre canal.
+- **X128** (T235) — Vidéo introuvable, interdite, en direct, pour adultes ou trop longue : passée, sans compter dans les trois échecs ni remettre le compte à zéro. Une vidéo sans aucun son compte : trois de suite veulent plutôt dire que `yt-dlp` ne marche plus.
+- **X129** (T235) — Pendant l'attente, un morceau déjà récupéré ou déjà préparé joue quand même. `!play`, une playlist et une recherche refusés pendant l'attente ne comptent pas dans la limite par minute.
+- **X130** (T235) — Une musique mise en pause par quelqu'un est retirée elle aussi après 10 minutes sans programme.

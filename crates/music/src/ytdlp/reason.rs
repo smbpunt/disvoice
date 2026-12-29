@@ -87,7 +87,10 @@ impl Reason {
     pub(super) fn failure(self, retry_in_ms: RetryDelay) -> CompanionFailure {
         match self {
             Reason::NotFound => CompanionFailure::NotFound,
-            Reason::NotPlayable | Reason::NoSound => CompanionFailure::NotPlayable,
+            Reason::NotPlayable => CompanionFailure::NotPlayable,
+            // Told apart: three in a row, and the server stops the queue
+            // instead of emptying it (F544).
+            Reason::NoSound => CompanionFailure::UnsupportedAudio,
             Reason::Live => CompanionFailure::Live,
             Reason::AdultsOnly => CompanionFailure::AdultsOnly,
             Reason::TooLong => CompanionFailure::TooLong,

@@ -12,11 +12,14 @@ use disvoice_protocol::{ChannelId, PlaybackEntryId, VideoId};
 /// playlist asks YouTube for each.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(1);
 
-/// Entry of a queue, and the video whose sound it is.
+/// Entry of a queue, and the video whose sound it is. Another attempt is
+/// another piece: nothing that came of the one before is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Piece {
     pub(crate) entry: PlaybackEntryId,
     pub(crate) video: VideoId,
+    /// How many times it failed and kept its place.
+    pub(crate) attempt: u32,
 }
 
 /// Does the piece advance?
@@ -69,6 +72,10 @@ pub(crate) enum Sounded {
     Started { position: Duration },
     /// The sound does not come fast enough: it will start again by itself.
     Dry,
+    /// Nothing is left to hear, and the program cannot give more for now: it
+    /// is away, or YouTube refuses its address (F549, F564). Silent until the
+    /// next order.
+    Cut,
     /// The last frame left.
     Over,
     /// Its sound does not come any more, and all that did was played.

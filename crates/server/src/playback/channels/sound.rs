@@ -32,9 +32,9 @@ impl Playbacks {
 
     /// What the voice task says of the music of a channel.
     pub(in crate::playback) fn sounded(&mut self, report: SoundReport) {
-        let deck = Deck::music(report.channel);
+        let (deck, supply) = (Deck::music(report.channel), self.supply);
         self.change(deck, |queue| {
-            queue.sounded(report.id, report.what, report.at)
+            queue.sounded(report.id, (report.what, report.at), supply)
         });
     }
 }

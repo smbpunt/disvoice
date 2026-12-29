@@ -30,7 +30,7 @@ fn an_empty_channel_holds_both_for_a_return() {
     playbacks.seated(who(ALICE), channel(1), s(39));
     playbacks.run(member(ALICE), watch(1), s(39)).unwrap();
     let played = Played {
-        length: PlaybackDuration::new(100_000).unwrap(),
+        length: PlaybackDuration::new(1_000_000).unwrap(),
         position: seconds(10),
     };
     let entry_id = id(1);
@@ -39,7 +39,7 @@ fn an_empty_channel_holds_both_for_a_return() {
     let found = states(&playbacks, 49);
     assert_eq!(found, [(Music, Loading, 0), (Video, Playing, 20)]);
     // The patience for the sound starts again with the loading.
-    assert_eq!(playbacks.deadline(), Some(s(69)));
+    assert_eq!(playbacks.deadline(), Some(s(39 + 330)));
     assert_eq!(listed(&playbacks, Music), [2, 4, 6]);
     assert_eq!(listed(&playbacks, Video), [1, 3, 5]);
 }

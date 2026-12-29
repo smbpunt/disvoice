@@ -258,11 +258,20 @@ fn an_end_or_a_failure_of_one_leaves_the_other_unchanged() {
     assert_eq!(listed(&playbacks, Video), [3, 5]);
 
     let mut playbacks = both();
-    let before = told(&playbacks, Video, 30);
-    assert_eq!(playbacks.deadline(), Some(s(30)));
-    playbacks.expire(s(30));
+    // A longer video, which still plays by then.
+    let played = Played {
+        length: PlaybackDuration::new(1_000_000).unwrap(),
+        position: seconds(20),
+    };
+    let entry_id = id(1);
+    let longer = Order::Plays { entry_id, played };
+    playbacks.run(member(ALICE), longer, s(20)).unwrap();
+    let _ = playbacks.take_untold();
+    let before = told(&playbacks, Video, 330);
+    assert_eq!(playbacks.deadline(), Some(s(330)));
+    playbacks.expire(s(330));
     only_told(&mut playbacks, Music, "failed");
-    assert_eq!(told(&playbacks, Video, 30), before);
+    assert_eq!(told(&playbacks, Video, 330), before);
     assert_eq!(listed(&playbacks, Music), [4, 6]);
     assert_eq!(listed(&playbacks, Video), [1, 3, 5]);
 }

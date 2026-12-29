@@ -1,7 +1,6 @@
 //! The music of a channel, as the voice task is ordered to play it and as it
 //! says it does (F523, F525, F544).
 
-use disvoice_protocol::RetryDelay;
 use disvoice_protocol::companion::CompanionFailure;
 
 use super::notes::{Written, written};
@@ -9,7 +8,7 @@ use super::*;
 use crate::voice::{Cue, Motion, Sounded};
 
 /// A queue of music started at 0, whose pieces, of 100 s, are 1, 2 and 3.
-fn queue() -> Queue {
+pub(super) fn queue() -> Queue {
     let timed = |id, requester| {
         let mut entry = entry(id, requester);
         entry.shown.duration_ms = Some(length(100));
@@ -21,23 +20,23 @@ fn queue() -> Queue {
     queue
 }
 
-fn cue(queue: &Queue) -> Cue {
+pub(super) fn cue(queue: &Queue) -> Cue {
     queue.cue().unwrap()
 }
 
 /// The voice task says this of the last order.
-fn says(queue: &mut Queue, what: Sounded, now: u64) -> Outcome {
+pub(super) fn says(queue: &mut Queue, what: Sounded, now: u64) -> Outcome {
     let id = cue(queue).id();
-    queue.sounded(id, what, s(now))
+    queue.sounded(id, (what, s(now)), THERE)
 }
 
-fn starts(queue: &mut Queue, position: u64, now: u64) -> Outcome {
+pub(super) fn starts(queue: &mut Queue, position: u64, now: u64) -> Outcome {
     let position = s(position);
     says(queue, Sounded::Started { position }, now)
 }
 
 /// The first piece, heard since 1 s.
-fn heard() -> Queue {
+pub(super) fn heard() -> Queue {
     let mut queue = queue();
     assert_eq!(starts(&mut queue, 0, 1), Outcome::Current);
     assert_eq!(
@@ -113,7 +112,7 @@ fn each_control_is_a_new_order() {
         assert_eq!(told(&queue, 12), (state, 30));
         let position = s(5);
         for what in [Sounded::Started { position }, Sounded::Dry, Sounded::Over] {
-            assert_eq!(queue.sounded(old, what, s(11)), Outcome::Unchanged);
+            assert_eq!(queue.sounded(old, (what, s(11)), THERE), Outcome::Unchanged);
         }
     }
     assert_eq!(starts(&mut queue, 30, 12), Outcome::Current);
@@ -194,29 +193,9 @@ fn a_piece_that_fails_is_skipped() {
     assert_eq!(says(&mut queue, broken, 40), Outcome::Next);
     assert_eq!(written(&mut queue), []);
     // The last one: nothing is left.
-    assert_eq!(says(&mut queue, broken, 41), Outcome::Next);
+    assert_eq!(
+        queue.control(PlaybackAction::Skip, s(41)),
+        Ok(Outcome::Next)
+    );
     assert_eq!(says(&mut queue, broken, 42), Outcome::Over);
-}
-
-/// While YouTube refuses the address of the program, nothing is skipped: the
-/// queue waits where it is, and « Reprendre » tries again.
-#[test]
-fn a_refused_address_empties_no_queue() {
-    let retry_in_ms = RetryDelay::new(600_000).unwrap();
-    let refused = Sounded::Failed(CompanionFailure::AddressRefused { retry_in_ms });
-    for mut queue in [queue(), heard()] {
-        let _ = written(&mut queue);
-        assert_eq!(says(&mut queue, refused, 11), Outcome::Current);
-        let (state, position) = told(&queue, 900);
-        assert_eq!((state, current(&queue)), (Paused, 1));
-        assert_eq!(cue(&queue).motion, Motion::Hold);
-        assert_eq!(queue.deadline(), None);
-        assert_eq!(written(&mut queue), []);
-        let position_ms = at(position);
-        let resumed = queue.control(PlaybackAction::Resume { position_ms }, s(900));
-        assert_eq!(resumed, Ok(Outcome::Current));
-        assert_eq!(cue(&queue).motion, Motion::Play);
-        assert_eq!(starts(&mut queue, position, 901), Outcome::Current);
-        assert_eq!(told(&queue, 902), (Playing, position + 1));
-    }
 }

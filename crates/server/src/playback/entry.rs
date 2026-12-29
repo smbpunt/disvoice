@@ -10,6 +10,7 @@ use disvoice_protocol::{
 };
 
 use super::clock::EntryClock;
+use super::model::Held;
 use super::notes::{NoteOrder, NoteOrigin};
 use super::reports::{self, Finding, Lengths, Word};
 
@@ -62,7 +63,10 @@ impl Entry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Hold {
     Running,
+    /// By a person.
     Paused,
+    /// By nobody: its sound cannot come. Only a piece of music is.
+    Held(Held),
 }
 
 /// The player of a viewer.
@@ -90,6 +94,8 @@ pub(super) enum Heard {
 pub(super) struct Sound {
     /// Number of the order: a jump, a pause or a resumption gives another one.
     pub(super) take: u64,
+    /// How many times it failed and kept its place.
+    pub(super) attempt: u32,
     /// Where it starts.
     pub(super) from: Duration,
     /// When it may be asked of the program.
@@ -136,6 +142,7 @@ impl Current {
             lengths: Lengths::new(entry.shown.duration_ms),
             sound: Sound {
                 take: 0,
+                attempt: 0,
                 from: Duration::ZERO,
                 opens_at,
                 heard: Heard::Awaited,

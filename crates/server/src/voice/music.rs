@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::ChannelId;
 
 use crate::clock::Timer;
-use crate::music::sound::SoundEvent;
+use crate::music::sound::{SoundEvent, Supply};
 pub(crate) use cue::{Cue, CueId, Motion, PATIENCE, Piece, SoundReport, Sounded};
 use desk::Desk;
 pub(crate) use player::Beat;
@@ -86,23 +86,39 @@ impl Music {
         }
     }
 
-    /// Takes what comes from the program.
-    pub(crate) fn hear(&mut self, event: SoundEvent) {
+    /// Takes what comes from the program. Gives what it can do from now on, if
+    /// that changed: the playback task learns it from here, in order with what
+    /// becomes of each piece.
+    pub(crate) fn hear(&mut self, event: SoundEvent) -> Option<Supply> {
         match event {
-            SoundEvent::Program(program) => {
-                let now = self.timer.elapsed();
-                self.desk.connect(program);
-                for player in self.channels.values_mut() {
-                    player.reconnect(now, &mut self.desk);
-                }
+            SoundEvent::Arrived {
+                line,
+                refused_until,
+            } => {
+                self.desk.arrived(line, refused_until);
+                self.reconnect();
             }
+            SoundEvent::Left { at } => {
+                self.desk.left(at);
+                self.reconnect();
+            }
+            SoundEvent::Refused { until } => self.desk.refused(until),
             SoundEvent::Stream(stream, event) => {
                 // Of a piece closed meanwhile, nobody wants it.
                 let mut players = self.channels.values_mut();
                 if let Some(sound) = players.find_map(|player| player.sound(stream)) {
                     sound.hear(event);
                 }
+                return None;
             }
+        }
+        Some(self.desk.supply())
+    }
+
+    fn reconnect(&mut self) {
+        let now = self.timer.elapsed();
+        for player in self.channels.values_mut() {
+            player.reconnect(now, &mut self.desk);
         }
     }
 
