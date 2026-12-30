@@ -21,7 +21,7 @@ pub(crate) fn label(label: ProfileLabel) -> &'static str {
         ProfileLabel::NoLinks => "No link.",
         ProfileLabel::LinkField => "Address of your account or account name",
         ProfileLabel::AddLink => "Add",
-        ProfileLabel::RemoveLink => "Remove",
+        ProfileLabel::RemoveLink => "Delete this link from your profile",
         ProfileLabel::Save => "Save",
         ProfileLabel::Saving => "Saving…",
         ProfileLabel::Saved => "Saved ✓",

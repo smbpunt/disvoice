@@ -1,14 +1,16 @@
 //! "Your servers" tab (F173 to F178): sections and cards, as
 //! the arrangement ([`Library::arrange`]) sorted them.
 
+use super::super::arming::ArmTarget;
 use super::super::home::{self, Activity, Reach};
+use super::super::inline_edit::EditTarget;
 use super::super::library::{Entry, Folder, FolderId, Library, SortMode};
 use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::{Monogram, Tint};
 use super::super::states::ServerStates;
-use super::{ConnectionBadge, FieldView, field_view, server_items};
-use crate::i18n::{ConnectionText, Lang, LibraryLabel, LibraryText};
+use super::{ConfirmView, ConnectionBadge, NameView, server_items};
+use crate::i18n::{ConnectionText, GestureLabel, Lang, LibraryLabel, LibraryText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -33,8 +35,8 @@ pub struct LibraryView {
 pub struct FolderView {
     /// Dossier.
     pub id: FolderId,
-    /// Nom.
-    pub name: String,
+    /// Its name, with its pencil (F176).
+    pub name: NameView,
     /// Color, one of the five tints.
     pub color: Tint,
     /// Collapsed: its cards are not shown.
@@ -45,17 +47,8 @@ pub struct FolderView {
     pub cards: Vec<LibraryCard>,
     /// Its menu is open.
     pub menu_open: bool,
-    /// Its name is a field.
-    pub renaming: Option<RenamingView>,
-}
-
-/// Name of a folder being renamed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RenamingView {
-    /// Name field ([`Field::FolderName`](super::super::intent::Field)).
-    pub name: FieldView,
-    /// Refused name.
-    pub error: Option<String>,
+    /// « Supprimer le dossier », in its menu, by two presses (F570).
+    pub delete: ConfirmView,
 }
 
 /// Card of a server (F174); a click opens it.
@@ -137,26 +130,25 @@ fn folder_view(
     cards: Vec<LibraryCard>,
     lang: Lang,
 ) -> FolderView {
-    let renaming = model
-        .shelf
-        .renaming
-        .as_ref()
-        .filter(|renaming| renaming.folder == folder.id)
-        .map(|renaming| RenamingView {
-            name: field_view(&renaming.name),
-            error: renaming
-                .invalid
-                .then(|| LibraryLabel::FolderNameInvalid.text(lang).to_owned()),
-        });
+    let hint = LibraryLabel::Rename.text(lang).to_owned();
+    let target = EditTarget::Folder(folder.id);
+    let name = folder.name.as_str().to_owned();
     FolderView {
         id: folder.id,
-        name: folder.name.as_str().to_owned(),
+        name: model.name_view(name, target, Some(hint)),
         color: folder.color,
         collapsed: folder.collapsed,
         count: LibraryText::FolderCount(cards.len()).text(lang),
         cards,
         menu_open: model.shelf.menu == Some(folder.id),
-        renaming,
+        delete: model.confirm_view(
+            ArmTarget::Folder(folder.id),
+            (
+                LibraryLabel::DeleteFolder.text(lang),
+                GestureLabel::DeleteQuestion.text(lang),
+                LibraryLabel::DeleteFolderHint.text(lang),
+            ),
+        ),
     }
 }
 

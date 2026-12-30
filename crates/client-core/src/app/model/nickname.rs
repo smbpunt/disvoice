@@ -50,7 +50,7 @@ impl AppModel {
             | ProfileIntent::SaveTagline
             | ProfileIntent::ChooseSite(_)
             | ProfileIntent::AddLink
-            | ProfileIntent::RemoveLink(_)
+            | ProfileIntent::RemoveLink(..)
             | ProfileIntent::PhotoChosen(_)
             | ProfileIntent::SavePhoto
             | ProfileIntent::CancelPhoto

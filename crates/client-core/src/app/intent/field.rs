@@ -6,7 +6,6 @@ use disvoice_protocol::{
 };
 
 use super::super::TextField;
-use super::super::library::MAX_FOLDER_NAME_CHARS;
 
 /// Input field of the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -31,7 +30,8 @@ pub enum Field {
     NewCategory,
     /// Administration: name of a new channel.
     NewChannel,
-    /// Administration: new name of a category or a channel.
+    /// Name changed in place by its pencil (F568); administration: new name
+    /// of a category or a channel.
     Rename,
     /// Administration: server name.
     ServerName,
@@ -39,8 +39,6 @@ pub enum Field {
     ServerPassword,
     /// Administration: ban duration typed (e.g. "2h", "3j").
     BanDuration,
-    /// "Your servers": name of the folder being renamed (F176).
-    FolderName,
     /// Emoji picker search (F203).
     EmojiSearch,
     /// Chat header search bar (F220).
@@ -69,8 +67,6 @@ pub enum Field {
     ProfileLink,
     /// Member picker: nickname searched (F321).
     MemberQuery,
-    /// Name of a group, typed by its manager (F318).
-    GroupName,
     /// Administration: domain to add to the allowed list of the link
     /// previews (F398).
     PreviewAllowedDomain,
@@ -81,7 +77,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 32] = [
+    pub const ALL: [Field; 30] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -96,7 +92,6 @@ impl Field {
         Field::ServerName,
         Field::ServerPassword,
         Field::BanDuration,
-        Field::FolderName,
         Field::EmojiSearch,
         Field::Search,
         Field::GifName,
@@ -111,7 +106,6 @@ impl Field {
         Field::ProfileTagline,
         Field::ProfileLink,
         Field::MemberQuery,
-        Field::GroupName,
         Field::PreviewAllowedDomain,
         Field::PreviewBlockedDomain,
     ];
@@ -131,7 +125,6 @@ impl Field {
             | Field::ServerName
             | Field::GifName => Some(MAX_NAME_CHARS),
             Field::BanDuration => Some(16),
-            Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
             Field::Search => Some(MAX_SEARCH_CHARS),
             Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
@@ -144,7 +137,6 @@ impl Field {
             Field::ProfileTagline => Some(MAX_TAGLINE_CHARS),
             Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
             Field::MemberQuery => Some(disvoice_protocol::MAX_MEMBER_QUERY_CHARS),
-            Field::GroupName => Some(MAX_NAME_CHARS),
             // A host name, and the final dot that is removed.
             Field::PreviewAllowedDomain | Field::PreviewBlockedDomain => {
                 Some(MAX_PREVIEW_HOST_CHARS + 1)
@@ -170,7 +162,6 @@ impl Field {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::GifName
@@ -185,7 +176,6 @@ impl Field {
             | Field::ProfileTagline
             | Field::ProfileLink
             | Field::MemberQuery
-            | Field::GroupName
             | Field::PreviewAllowedDomain
             | Field::PreviewBlockedDomain => false,
         }
@@ -221,7 +211,6 @@ impl Field {
             | Field::Rename
             | Field::ServerName
             | Field::BanDuration
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::GifName
@@ -236,7 +225,6 @@ impl Field {
             | Field::ProfileTagline
             | Field::ProfileLink
             | Field::MemberQuery
-            | Field::GroupName
             | Field::PreviewAllowedDomain
             | Field::PreviewBlockedDomain => false,
         }

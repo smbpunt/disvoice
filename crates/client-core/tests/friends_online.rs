@@ -29,7 +29,7 @@ fn add_server(app: &AppHandle, port: u16, nickname: &str) {
 /// The displayed direct message, titled `title`: its message count.
 fn conversation(view: &AppView, title: &str) -> Option<usize> {
     let chat = shown_server(view)?.chat()?;
-    (chat.kind == ChatKindView::Direct && chat.title == title).then_some(chat.messages.len())
+    (chat.kind == ChatKindView::Direct && chat.title.text == title).then_some(chat.messages.len())
 }
 
 /// "Amis en ligne" of the home.

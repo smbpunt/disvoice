@@ -4,7 +4,7 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, CleanupChoice, DirectIntent, DomainList, Field, GifIntent, Intent, LibraryIntent,
+    AdminIntent, CleanupChoice, DirectIntent, DomainList, Field, GifIntent, Intent,
     LinkPreviewIntent, MemberCardIntent, ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
 };
 
@@ -29,14 +29,12 @@ pub(crate) enum Form {
     AdminStorage(TotalQuotaEntry),
     /// Card of a member: nickname given by an admin (F283).
     MemberNickname,
-    /// "Your servers": name of a folder being renamed (F176).
-    FolderName,
+    /// The name changed in place by its pencil (F568).
+    InlineEdit,
     /// Administration, "GIF" tab (F251).
     AdminGifs(GifRenaming),
     /// Member picker: the search (F321).
     MemberPicker,
-    /// Name of a group (F318).
-    GroupName,
     /// Administration, "Link previews" tab (F398).
     AdminPreviews,
     /// Administration, "Theme" tab: nothing to type (F506).
@@ -113,6 +111,9 @@ pub enum FocusArrival {
     /// Tab or Shift+Tab came from another field (F71): the whole value is
     /// selected, as in a browser form (F276).
     Tab,
+    /// A pencil opened the field on a name to replace: the whole name is
+    /// selected (F568).
+    Opened,
 }
 
 /// Field where Tab led, in which form, and number of the move.
@@ -156,10 +157,9 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
             Field::CleanupDays,
             Field::CleanupDirectDays,
         ],
-        Form::FolderName => &[Field::FolderName],
+        Form::InlineEdit => &[Field::Rename],
         Form::MemberNickname => &[Field::MemberNickname],
         Form::MemberPicker => &[Field::MemberQuery],
-        Form::GroupName => &[Field::GroupName],
         Form::AdminGifs(GifRenaming::Hidden) | Form::AdminTheme => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
         Form::AdminPreviews => &[Field::PreviewAllowedDomain, Field::PreviewBlockedDomain],
@@ -184,10 +184,9 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         Form::AddServer
         | Form::Password
         | Form::AdminToken
-        | Form::FolderName
+        | Form::InlineEdit
         | Form::MemberNickname
-        | Form::MemberPicker
-        | Form::GroupName => fields(form).first().copied(),
+        | Form::MemberPicker => fields(form).first().copied(),
         Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
@@ -242,11 +241,11 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::AdminToken => Some(Intent::RedeemToken),
         Field::NewCategory => admin(AdminIntent::CreateCategory),
         Field::NewChannel => admin(AdminIntent::CreateChannel),
+        // A name changed in place takes its Enter first (F568).
         Field::Rename => admin(AdminIntent::ConfirmRename),
         Field::ServerName => admin(AdminIntent::RenameServer),
         Field::ServerPassword => admin(AdminIntent::SetPassword),
         Field::BanDuration => admin(AdminIntent::ConfirmBan),
-        Field::FolderName => Some(Intent::Library(LibraryIntent::ConfirmRename)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
         Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),
@@ -262,7 +261,6 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         ))),
         Field::MemberNickname => Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         Field::MemberQuery => Some(Intent::Direct(DirectIntent::ConfirmPick)),
-        Field::GroupName => Some(Intent::Direct(DirectIntent::ConfirmRename)),
         Field::ProfileNickname => Some(Intent::Profile(ProfileIntent::SaveNickname)),
         Field::ProfileTagline => Some(Intent::Profile(ProfileIntent::SaveTagline)),
         Field::ProfileLink => Some(Intent::Profile(ProfileIntent::AddLink)),

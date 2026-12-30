@@ -15,6 +15,10 @@ impl AppView {
             };
             return server.chat().map(|chat| &chat.composer.draft);
         }
+        // A name changed in place, wherever its row is (F568).
+        if let (Field::Rename, Some(renaming)) = (field, &self.renaming) {
+            return Some(&renaming.field);
+        }
         match &self.modal {
             Some(modal) => modal_field(modal, field),
             None => self.page_field(field),
@@ -24,10 +28,6 @@ impl AppView {
     /// Field of the page, with no window over it.
     fn page_field(&self, field: Field) -> Option<&FieldView> {
         match (field, &self.main) {
-            (Field::FolderName, MainView::Servers(library)) => library
-                .folders
-                .iter()
-                .find_map(|folder| folder.renaming.as_ref().map(|renaming| &renaming.name)),
             (Field::EmojiSearch, MainView::Server(server)) => server
                 .chat()
                 .and_then(|chat| chat.picker.as_ref())
@@ -38,7 +38,6 @@ impl AppView {
             },
             (
                 Field::MemberQuery
-                | Field::GroupName
                 | Field::Host
                 | Field::Port
                 | Field::Nickname
@@ -64,7 +63,6 @@ impl AppView {
                 | Field::ProfileNickname
                 | Field::ProfileTagline
                 | Field::ProfileLink
-                | Field::FolderName
                 | Field::EmojiSearch
                 | Field::Search
                 | Field::PreviewAllowedDomain
@@ -88,10 +86,8 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
         (field, ModalView::Admin(admin)) => admin_field(admin, field),
         (Field::MemberNickname, ModalView::MemberCard(card)) => card.nickname_field(),
         (Field::MemberQuery, ModalView::MemberPicker(picker)) => Some(&picker.query),
-        (Field::GroupName, ModalView::GroupName(name)) => Some(&name.name),
         (
             Field::MemberQuery
-            | Field::GroupName
             | Field::Host
             | Field::Port
             | Field::Nickname
@@ -117,7 +113,6 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::PreviewAllowedDomain
@@ -151,7 +146,6 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
             .as_ref()
             .and_then(|previews| previews.field(field)),
         Field::MemberQuery
-        | Field::GroupName
         | Field::Host
         | Field::Port
         | Field::Nickname
@@ -160,7 +154,6 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::Composer
         | Field::IdentityPath
         | Field::AdminToken
-        | Field::FolderName
         | Field::EmojiSearch
         | Field::Search
         | Field::MemberNickname

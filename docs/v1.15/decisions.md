@@ -161,3 +161,24 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 ## Choix pris pendant le développement
 
 - **X173** — L'étiquette d'une ligne vocale (`a=msid`) vaut `audio` et ne nomme plus personne (T252). Réutilisée, elle désignerait l'ancien occupant ; avec un long identifiant, une offre de 50 lignes ne passerait plus.
+- **X174** — Une ligne qui quitte l'écran sans clic (notification, raccourci) enregistre le nom s'il est valide. Connexion coupée, le champ et la saisie restent (T253).
+- **X175** — Entrée déclenche crayon et corbeille, pas Espace : tenu, il écrirait dans le champ qui s'ouvre (T253).
+
+## Se servir du crayon et de la corbeille
+
+Pour une nouvelle liste (T253). Une cible se désigne par un identifiant, jamais par un rang.
+
+**Crayon**
+
+1. Une variante d'`EditTarget` (`client-core/src/app/inline_edit.rs`), avec sa longueur dans `max_chars`.
+2. Ses cas dans `app/model/gestures.rs`, que le compilateur réclame : `name_of` (nom actuel, `None` sans le droit), `judged`, `save_name` (sur place, ou envoi avec `Purpose::Rename`), `name_refusal` et `name_failed`, `name_row` (existe encore, à l'écran).
+3. `model.name_view(texte, cible, Some(infobulle))`, puis `inline_name(…)` avec `Ground::Page`, ou `Ground::Floating` dans une fiche.
+4. Les commandes de la ligne vont à droite, après un `flex_1` : elles ne doivent pas bouger entre l'appui et le relâchement.
+
+**Corbeille**
+
+1. Une variante d'`ArmTarget` (`app/arming.rs`) ; `confirmed()` donne l'action du second clic.
+2. Son cas dans `can_wait` (`gestures.rs`) : la cible existe, à l'écran, rien par-dessus.
+3. `model.confirm_view(cible, (texte, question, infobulle))`, puis `confirm(…)` avec `Look::Trash`, `Look::Entry` (menu), `Look::Named` (« Vider ? ») ou `Look::Icon` (« Expulser ? »).
+
+Délais, Échap, clic ailleurs, une seule attente et Entrée tenue sont déjà gérés. Sur une nouvelle page, étendre `AppView::tab_moves` pour Tab.

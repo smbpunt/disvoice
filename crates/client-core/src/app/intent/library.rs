@@ -15,15 +15,11 @@ pub enum LibraryIntent {
     NewFolder,
     /// Opens or closes a folder's menu (F176).
     ToggleMenu(FolderId),
-    /// "Rename": the folder name becomes a field (F176).
-    StartRename(FolderId),
-    /// Enter in the name field: validates the new name.
-    ConfirmRename,
     /// "Color": one of the five tints (F176).
     SetColor(FolderId, Tint),
     /// Collapses or expands a folder (F176).
     ToggleCollapsed(FolderId),
-    /// "Delete the folder", without confirmation (F176).
+    /// "Delete the folder", its second press (F176, F570).
     DeleteFolder(FolderId),
     /// « Trier » (F177).
     Sort(SortMode),

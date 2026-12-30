@@ -38,6 +38,8 @@ mod fr;
 #[cfg(feature = "share")]
 mod friends;
 #[cfg(feature = "share")]
+mod gestures;
+#[cfg(feature = "share")]
 mod groups;
 mod identity;
 mod input;
@@ -91,6 +93,8 @@ pub(crate) use format::percent;
 pub use formatting::FormattingLabel;
 #[cfg(feature = "share")]
 pub use friends::{FriendsLabel, FriendsText};
+#[cfg(feature = "share")]
+pub use gestures::GestureLabel;
 #[cfg(feature = "share")]
 pub use groups::{GroupLabel, GroupText};
 pub use identity::{IdentityLabel, IdentityText};

@@ -16,3 +16,14 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Exigences** : F165 : `the_house_replaces_the_back_link`, `the_keyboard_reaches_the_house_of_a_server` ; F589 : `the_house_is_left_of_the_centred_search`, `the_house_keeps_its_place_offline`, `the_house_leads_home_by_click_and_keyboard` ; F590 : `the_banners_have_one_height`, `the_call_banner_cuts_nothing`.
   - **Limites** : rien vu à l'écran ; les tests de hauteur lisent les mesures et le texte des vues, pas un rendu ; la maison ne déplace pas la fenêtre d'après le code seulement (T254.2).
   - **Revue** : `code-review medium` par un agent Opus, deux remarques, corrigées : Tab faisait sortir de la saisie vers la maison (`tab_stays_in_the_composer_of_a_channel_alone`).
+
+## Étape 145
+
+- [x] **T253** — Client : crayon et corbeille (dev senior, normale).
+  - **Fait le 30/12/2026** : `inline_edit.rs` et `arming.rs` dans `client-core/app`, `model/gestures.rs`, composants `inline_name` et `confirm` dans `client/views/widgets`. Premiers usages : nom d'un groupe et d'un dossier, lien de mon profil, « Supprimer le dossier ». La fenêtre du nom de groupe n'existe plus.
+  - **Preuves de départ** : clic ailleurs et menu ouvert tiennent sans repli ; Entrée tenue a demandé le repli pour le champ, qui lit la touche à l'appui.
+  - **F568** : `a_press_in_the_void_leaves_the_field`, `enter_and_a_press_elsewhere_save`, `a_press_on_a_command_leaves_then_runs_it`, `a_press_on_another_place_saves_and_goes_there`, `a_refusal_after_another_field_opened_goes_to_the_banner`, `a_gone_row_closes_the_field_and_says_so`, `a_name_changed_by_another_keeps_my_typing`, `the_row_keeps_its_height`.
+  - **F569** : `a_press_before_500_ms_does_not_count`, `it_goes_back_to_normal_after_four_seconds`, `only_one_target_waits`, `a_list_in_another_order_loses_the_right_one`, `a_held_enter_presses_a_trash_once`, `escape_gives_it_up_first`, `a_press_elsewhere_gives_it_up`, `a_gone_element_waits_no_more`.
+  - **F570, F572, F176, F379** : `the_menu_stays_open_after_the_first_press`, `a_closed_menu_waits_no_more`, `a_named_button_and_an_icon_ask_in_place`, `the_keyboard_reaches_the_folders_and_my_links`, `the_pencil_of_a_group_is_reached_by_tab`, `a_held_enter_opens_the_field_and_does_not_submit_it`, `a_folder_is_renamed_by_its_pencil`. `no_view_draws_its_own_pencil_or_trash` garde les deux composants uniques.
+  - **Limites** : rien vu à l'écran ; après Entrée, le focus ne revient pas sur le crayon.
+  - **Revue** : `code-review medium`, quatre remarques, toutes corrigées.

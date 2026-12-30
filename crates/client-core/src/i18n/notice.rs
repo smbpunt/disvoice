@@ -3,8 +3,8 @@
 //! named here is a failure.
 
 use super::{
-    AdminText, AlertText, ChatText, ConnectionText, FilesText, GifText, GroupLabel, Lang,
-    MemberCardText, PinsLabel, PinsText, PlaybackText, ProfileText, ReactionText, ReplyLabel,
+    AdminText, AlertText, ChatText, ConnectionText, FilesText, GestureLabel, GifText, GroupLabel,
+    Lang, MemberCardText, PinsLabel, PinsText, PlaybackText, ProfileText, ReactionText, ReplyLabel,
     ServerPhotoText, ServersLabel, ServersText, SettingsText, ShareLabel, ShareText, StorageText,
     TransferText, Translated, VoiceText, WebcamLabel, WebcamText,
 };
@@ -299,6 +299,12 @@ impl NoticeText for ServersText {
 impl NoticeText for TransferText {
     fn render(&self, lang: Lang) -> String {
         self.text(lang)
+    }
+}
+
+impl NoticeText for GestureLabel {
+    fn render(&self, lang: Lang) -> String {
+        self.text(lang).to_owned()
     }
 }
 

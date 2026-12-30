@@ -1,8 +1,8 @@
 //! What goes through whatever is open, and through each window.
 
 use super::super::super::intent::{
-    DesktopIntent, DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent,
-    ServerThemeIntent, ThemeIntent, WebcamIntent,
+    DesktopIntent, DirectIntent, Field, GestureIntent, Intent, LinkPreviewIntent, NotifyIntent,
+    ParticipantIntent, ServerThemeIntent, ThemeIntent, WebcamIntent,
 };
 use super::super::super::modal::Modal;
 use super::super::share_viewer;
@@ -18,6 +18,9 @@ pub(super) fn same_rights_as(intent: &Intent) -> Option<Intent> {
     | Intent::Caret(field, _) = intent
     {
         return Some(Intent::Submit(*field));
+    }
+    if let Intent::Gesture(GestureIntent::EditName(_)) = intent {
+        return Some(Intent::Submit(Field::Rename));
     }
     if let Intent::PickSuggestion(_) | Intent::Format(..) = intent {
         return Some(Intent::Submit(Field::Composer));

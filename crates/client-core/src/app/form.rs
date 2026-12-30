@@ -117,7 +117,6 @@ impl AddServerForm {
             Field::Nickname => &mut self.nickname,
             Field::Password => &mut self.password,
             Field::MemberQuery
-            | Field::GroupName
             | Field::PromptPassword
             | Field::Composer
             | Field::IdentityPath
@@ -128,7 +127,6 @@ impl AddServerForm {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::GifName

@@ -39,7 +39,7 @@ fn write(app: &AppHandle, text: &str) {
 /// Bodies of the displayed conversation, titled `title`.
 fn conversation(view: &AppView, title: &str) -> Option<Vec<String>> {
     let chat = shown_server(view)?.chat()?;
-    (chat.kind == ChatKindView::Direct && chat.title == title).then(|| {
+    (chat.kind == ChatKindView::Direct && chat.title.text == title).then(|| {
         chat.messages
             .iter()
             .map(|message| message.body.clone())

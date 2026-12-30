@@ -72,20 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 et T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T253** — **Client : crayon et corbeille** (F568 à F572).
-  - Logique dans `client-core/app` (`arming.rs`, `inline_edit.rs`), deux composants dans `client/views/widgets`, icône de la coche.
-  - Premiers usages, un par forme : nom d'un groupe et d'un dossier (crayon), lien de mon profil (corbeille), « Supprimer le dossier » (menu).
-  - **D'abord**, dans un test gpui, sans rien d'autre :
-
-    | À prouver | Repli |
-    | --- | --- |
-    | Un clic dans le vide enregistre ; un clic sur une commande enregistre, puis l'exécute | écoute posée sur toute la fenêtre |
-    | Entrée tenue ou répétée ne confirme rien | second appui refusé tant que la touche n'est pas relâchée |
-    | Le menu reste ouvert après le premier clic | — |
-
-  - Tests : ceux de F568 à F570, avec une horloge fausse.
 - [ ] **T255** — **Serveur : dernière connexion** (F586). Migration `0028`, date écrite au départ et au passage en Invisible, à l'entrée au registre et à la sortie d'Invisible ([choix](v1.15/decisions.md#serveur-et-base)). Tests : migration (membre existant sans date, nouveau membre avec) ; connexion Invisible, passage dans les deux sens, vocal en Invisible, serveur plein, session remplacée ; départ, expulsion, arrêt du serveur ; départ d'un Invisible sans trace.
 - [ ] **T256** — **Client : page d'administration** (F68, F575, F577 à F579, F587).
   - Page, onglets, bandeau, bloc vocal, Échap, Tab, fermeture et reconnexion. Les onglets gardent leur contenu actuel ; la colonne de droite vient avec T259.

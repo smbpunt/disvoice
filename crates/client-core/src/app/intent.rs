@@ -9,6 +9,7 @@ mod direct;
 mod field;
 mod files;
 mod friends;
+mod gesture;
 mod gifs;
 mod launcher;
 mod library;
@@ -51,6 +52,7 @@ pub use direct::{DirectIntent, ParticipantIntent};
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use friends::FriendsIntent;
+pub use gesture::GestureIntent;
 pub use gifs::GifIntent;
 pub use launcher::{LauncherIntent, LauncherTab};
 pub use library::{DropTarget, LibraryIntent};
@@ -336,6 +338,8 @@ pub enum Intent {
     Friends(FriendsIntent),
     /// Arrangement of the "Your servers" tab (F173 to F179).
     Library(LibraryIntent),
+    /// Pencils, and what asks for two presses (F568 to F570).
+    Gesture(GestureIntent),
     /// Emojis and reactions (F203 to F210).
     React(ReactIntent),
     /// Pinned messages of the displayed channel (F217, F218).

@@ -14,7 +14,10 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 mod avatar;
+mod confirm;
+mod inline_name;
 mod one_line;
+mod press;
 mod ring;
 mod sliding_line;
 mod tile;
@@ -22,6 +25,8 @@ mod tile;
 #[cfg(feature = "measure")]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
+pub(crate) use confirm::{Look, confirm};
+pub(crate) use inline_name::{Ground, inline_name};
 pub(crate) use one_line::one_line;
 pub(crate) use ring::{speaking_frame, speaking_halo, speaking_ring};
 pub(crate) use sliding_line::{PointedRow, Pointer, SlidingLine};

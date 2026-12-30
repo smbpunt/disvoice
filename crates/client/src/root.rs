@@ -43,6 +43,9 @@ pub(crate) struct Root {
     /// go to a hidden field). The model decides it, Tab
     /// included (F71), and how it arrives there (F276).
     pending_focus: Option<(Option<Field>, FocusArrival)>,
+    /// The focus to give comes from a name just closed, or left while its
+    /// answer is awaited (F568).
+    name_left: bool,
     /// Open list of the dropdowns, which takes the keyboard (F484).
     open_list: OpenList,
     /// Client log file.
@@ -117,6 +120,7 @@ impl Root {
             focus,
             chat_list,
             pending_focus: Some((first.focus, first.focus_arrival)),
+            name_left: false,
             open_list: OpenList::new(cx.focus_handle()),
             log_file,
             places,
@@ -185,12 +189,19 @@ impl Root {
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
             self.pending_focus = Some((view.focus, view.focus_arrival));
+            self.name_left = self.view.focus == Some(Field::Rename);
             self.open_list.forget_focus();
         } else if view.open_select != self.view.open_select {
             self.pending_focus = Some((view.focus, FocusArrival::Placed));
         }
         for input in &self.inputs {
             input.update(cx, |input, cx| {
+                if input.field() == Field::Rename {
+                    let name = view.renaming.as_ref();
+                    input.set_placeholder(name.map_or("", |name| &name.placeholder), cx);
+                    let max = name.map(|name| name.max_chars);
+                    input.limit_to(max.or(Field::Rename.max_chars()));
+                }
                 if let Some(field) = view.field(input.field()) {
                     input.sync(field, cx);
                 }
@@ -209,14 +220,10 @@ impl Root {
                 {
                     input.set_placeholder(&bar.placeholder, cx);
                 }
-                match (input.field(), &view.modal) {
-                    (Field::MemberQuery, Some(ModalView::MemberPicker(picker))) => {
-                        input.set_placeholder(&picker.placeholder, cx);
-                    }
-                    (Field::GroupName, Some(ModalView::GroupName(name))) => {
-                        input.set_placeholder(&name.placeholder, cx);
-                    }
-                    _ => {}
+                if let (Field::MemberQuery, Some(ModalView::MemberPicker(picker))) =
+                    (input.field(), &view.modal)
+                {
+                    input.set_placeholder(&picker.placeholder, cx);
                 }
             });
         }
@@ -240,9 +247,11 @@ impl Root {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let name_left = std::mem::take(&mut self.name_left);
         match self.pending_focus.take() {
             Some(_) if self.view.open_select.is_some() => self.open_list.take_focus(window, cx),
             Some(_) if self.open_list.give_focus_back(window) => {}
+            Some(_) if name_left && self.another_field_was_pressed(window, cx) => {}
             Some((Some(field), arrival)) => {
                 if let Some(input) = self.input(field, cx).cloned() {
                     window.focus(&input.focus_handle(cx));

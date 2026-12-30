@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    ChannelKindView, ChatKindView, ChatView, HistoryView, Intent, ServerView,
+    ChannelKindView, ChatKindView, ChatView, Field, HistoryView, Intent, ServerView,
 };
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::prelude::FluentBuilder as _;
@@ -18,7 +18,7 @@ use gpui::{
 use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::thread_text::selectable;
-use super::widgets::link;
+use super::widgets::{Ground, inline_name, link};
 use super::{Ctx, composer, composer_files, groups, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
@@ -42,7 +42,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .min_w_0()
         .h_full()
         .on_drop(composer_files::on_drop(ctx.intents.clone()))
-        .child(header(chat, ctx))
+        .child(header(chat, ctx, cx))
         .child(messages(chat, ctx))
         .when(chat.kind == ChatKindView::Direct, |column| {
             column.child(groups::typing(chat.typing.as_ref(), t))
@@ -50,7 +50,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .child(composer::render(chat, ctx, cx))
 }
 
-fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
+fn header(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let (icon, note) = match chat.kind {
         ChatKindView::Channel(ChannelKindView::Text) => ("#", None),
@@ -74,21 +74,14 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         // has only what is left and yields first; the name is only truncated
         // when the note is gone. The empty note also pushes the button to the
         // right.
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(t.text.lg)
-                .font_weight(t.weight.semibold)
-                .text_color(t.color.text)
-                .child(SharedString::from(chat.title.clone())),
-        )
-        .children(
-            chat.group
-                .as_ref()
-                .and_then(|group| group.rename.as_ref())
-                .map(|rename| groups::rename_pencil(rename, ctx)),
-        )
+        .child(inline_name(
+            title(&chat.title.text, t),
+            &chat.title,
+            ctx.input(Field::Rename, cx),
+            Ground::Page,
+            ctx.intents,
+            t,
+        ))
         .child(
             div()
                 .flex_1()
@@ -105,6 +98,16 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         )
         .children(pins::header_button(chat, ctx))
         .children(back_to_call(chat, ctx))
+}
+
+/// The name of the displayed place.
+fn title(name: &str, t: &Theme) -> Div {
+    div()
+        .truncate()
+        .text_size(t.text.lg)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.text)
+        .child(SharedString::from(name.to_owned()))
 }
 
 /// "Revenir à l'appel" (R7), icon and text, at the right of the header:
@@ -129,7 +132,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let shown = Arc::clone(&chat.messages);
     let (history, newer) = (chat.history, chat.newer);
-    let (title, lang) = (chat.title.clone(), ctx.lang);
+    let (title, lang) = (chat.title.text.clone(), ctx.lang);
     let intents = ctx.intents.clone();
     let (menu, title_zones) = (ctx.chat_list.menu_anchor().clone(), ctx.title_zones.clone());
     let (pictures, near) = (ctx.pictures.clone(), ctx.near.clone());

@@ -19,15 +19,15 @@ use disvoice_client_core::app::{
 };
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement as _, Pixels, Point, Render, ShapedLine, SharedString, Styled as _,
-    Task, Window, div,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render, ShapedLine,
+    SharedString, Styled as _, Task, Window, div,
 };
 
 use crate::keys::{
-    Backspace, Copy, Cut, Delete, Down, FocusNext, FocusPrevious, FormatBold, FormatItalic, Left,
-    MULTILINE_INPUT, Newline, Paste, Right, SelectAll, SelectDown, SelectLeft, SelectRight,
-    SelectUp, Submit, TEXT_INPUT, Up,
+    Backspace, Copy, Cut, Delete, Down, FocusNext, FocusPrevious, FormatBold, FormatItalic,
+    INLINE_INPUT, Left, MULTILINE_INPUT, Newline, Paste, Right, SelectAll, SelectDown, SelectLeft,
+    SelectRight, SelectUp, Submit, TEXT_INPUT, Up,
 };
 use crate::{keys, theme};
 use element::TextElement;
@@ -93,7 +93,8 @@ impl TextInput {
             state: field.empty_text(),
             masked: field.masked(),
             placeholder: SharedString::default(),
-            focus: cx.focus_handle(),
+            // Tab goes from these to the buttons between them (F572).
+            focus: cx.focus_handle().tab_stop(among_buttons(field)),
             applied: 0,
             layout: None,
             bounds: None,
@@ -122,6 +123,11 @@ impl TextInput {
             self.touch_caret(cx);
             cx.notify();
         }
+    }
+
+    /// Takes at most `max_chars` characters from now on (F568).
+    pub(crate) fn limit_to(&mut self, max_chars: Option<usize>) {
+        self.state.limit_to(max_chars);
     }
 
     /// The focus reached the field (F276): by Tab, its value is selected.
@@ -277,6 +283,18 @@ impl TextInput {
         }
     }
 
+    /// Enter on a name changed in place: once per press. The key that opened
+    /// the field may still be down (F568, F572).
+    fn enter_once(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.key != "enter" || event.keystroke.modifiers.modified() {
+            return;
+        }
+        cx.stop_propagation();
+        if !event.is_held {
+            cx.emit(InputEvent::Submit);
+        }
+    }
+
     /// Keys specific to the multi-line variant (F196, F197).
     fn multiline_actions(&self, base: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         base.on_action(cx.listener(|this, _: &Newline, _, cx| {
@@ -304,6 +322,9 @@ impl Render for TextInput {
         let base = div().w_full();
         let base = if self.state.is_multiline() {
             self.multiline_actions(base.key_context(MULTILINE_INPUT), cx)
+        } else if self.field == Field::Rename {
+            base.key_context(INLINE_INPUT)
+                .on_key_down(cx.listener(Self::enter_once))
         } else {
             base.key_context(TEXT_INPUT)
         };
@@ -347,6 +368,15 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::mouse_move))
             .child(self.render_line(cx))
     }
+}
+
+/// The fields of the « Profil » tab, which the trashes of my links stand
+/// between: Tab follows the order of the screen there, not that of the model.
+fn among_buttons(field: Field) -> bool {
+    matches!(
+        field,
+        Field::ProfileNickname | Field::ProfileTagline | Field::ProfileLink | Field::IdentityPath
+    )
 }
 
 impl Focusable for TextInput {

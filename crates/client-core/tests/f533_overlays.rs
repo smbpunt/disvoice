@@ -121,6 +121,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ("views/webcam.rs", 1, VIDEO),
     ("views/widgets.rs", 4, "the two helpers themselves"),
     ("views/widgets/avatar.rs", 2, INSIDE),
+    (
+        "views/widgets/inline_name.rs",
+        3,
+        "a field over its name and a line under it, in the chat or \"Your servers\"",
+    ),
     ("views/widgets/ring.rs", 2, INSIDE),
     ("views/widgets/tile.rs", 1, INSIDE),
     (

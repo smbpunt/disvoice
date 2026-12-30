@@ -1,5 +1,5 @@
-//! Groups on the model's side (F318 to F320): the panel of the picker or
-//! of the name, what the manager does (add, remove, rename), leaving
+//! Groups on the model's side (F318 to F320): the panel of the
+//! picker, what the manager does (add, remove, rename), leaving
 //! after the question, and the discreet lines of the displayed group.
 //! The server keeps every rule: the client only hides what it would
 //! refuse, and says a refusal in the banner.
@@ -10,44 +10,13 @@ use disvoice_protocol::{
 };
 
 use super::super::command::{Command, Purpose};
-use super::super::field_text::{Changes, FieldText};
 use super::super::modal::Modal;
-use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
-use super::member_picker::{MemberPicker, PickFor};
+use super::member_picker::PickFor;
 use crate::i18n::{GroupLabel, GroupText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
-
-/// The panel of the groups.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum GroupPanel {
-    /// The member picker (F321).
-    Pick(MemberPicker),
-    /// The name of a group, typed by its manager (F318).
-    Name(GroupName),
-}
-
-impl GroupPanel {
-    /// Something typed or ticked: an outside click keeps the panel.
-    pub(crate) fn changes(&self) -> Changes {
-        match self {
-            Self::Pick(picker) => picker.changes(),
-            Self::Name(name) => name.name.changes(),
-        }
-    }
-}
-
-/// The window of a group's name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct GroupName {
-    pub(crate) server: ServerId,
-    pub(crate) channel: ChannelId,
-    pub(crate) name: FieldText,
-    /// The name typed was refused before being sent.
-    pub(crate) invalid: bool,
-}
 
 /// What a name typed is (F318): empty, the group has none.
 pub(crate) fn parse_name(text: &str) -> Result<Option<ConversationName>, ()> {
@@ -91,39 +60,10 @@ pub(crate) fn notice_of(state: &ServerState, update: &ConversationUpdate) -> Opt
 }
 
 impl AppModel {
-    /// The open panel of the groups.
-    pub(crate) fn group_panel(&self) -> Option<&GroupPanel> {
-        match &self.panel {
-            Some(Panel::Group(panel)) => Some(panel),
-            Some(
-                Panel::Settings(_)
-                | Panel::Admin(_)
-                | Panel::Token(_)
-                | Panel::MemberCard(_)
-                | Panel::Music(_),
-            )
-            | None => None,
-        }
-    }
-
-    pub(super) fn group_panel_mut(&mut self) -> Option<&mut GroupPanel> {
-        match &mut self.panel {
-            Some(Panel::Group(panel)) => Some(panel),
-            Some(
-                Panel::Settings(_)
-                | Panel::Admin(_)
-                | Panel::Token(_)
-                | Panel::MemberCard(_)
-                | Panel::Music(_),
-            )
-            | None => None,
-        }
-    }
-
     /// An action of a group refused: said in the banner; `forbidden` is
     /// the manager's rule there, not the admins'.
     pub(super) fn group_failed(&mut self, error: &RequestError) {
-        if *error != RequestError::Rejected(ErrorCode::Forbidden) {
+        if !manager_only(error) {
             return self.direct_failed(error);
         }
         self.say(|_| GroupLabel::ManagerOnly);
@@ -132,20 +72,20 @@ impl AppModel {
     /// A group left my list: its question and its windows go (F319).
     pub(super) fn group_closed(&mut self, server: ServerId, channel: ChannelId) {
         self.modals.withdraw(&Modal::ConfirmLeave(server, channel));
-        let open = match self.group_panel() {
-            Some(GroupPanel::Pick(picker)) => {
-                picker.server == server && picker.purpose == PickFor::Add(channel)
-            }
-            Some(GroupPanel::Name(name)) => name.server == server && name.channel == channel,
-            None => false,
-        };
+        let open = self.picker().is_some_and(|picker| {
+            picker.server == server && picker.purpose == PickFor::Add(channel)
+        });
         if open {
             self.close_panel();
         }
     }
 
     /// The displayed group of `channel`, if I manage it.
-    fn managed(&self, channel: ChannelId, states: &dyn ServerStates) -> Option<ServerId> {
+    pub(super) fn managed(
+        &self,
+        channel: ChannelId,
+        states: &dyn ServerStates,
+    ) -> Option<ServerId> {
         let server = self.selected()?;
         let online = self.slot(server).is_some_and(super::Slot::is_online);
         let state = states.state(server)?;
@@ -154,53 +94,6 @@ impl AppModel {
             .get(channel)
             .is_some_and(|group| group.managed_by(state.user_id()));
         (online && manages).then_some(server)
-    }
-
-    /// "Rename" of the manager: the window opens on the current name.
-    pub(super) fn open_rename(&mut self, channel: ChannelId, states: &dyn ServerStates) {
-        let Some(server) = self.managed(channel, states) else {
-            return;
-        };
-        let current = states
-            .state(server)
-            .and_then(|state| state.conversations().get(channel))
-            .and_then(|group| group.name().map(ToString::to_string))
-            .unwrap_or_default();
-        self.panel = Some(Panel::Group(Box::new(GroupPanel::Name(GroupName {
-            server,
-            channel,
-            name: FieldText::written(&current, &mut self.revisions),
-            invalid: false,
-        }))));
-    }
-
-    /// The name typed.
-    pub(super) fn group_name_typed(&mut self, text: String) {
-        if let Some(GroupPanel::Name(name)) = self.group_panel_mut() {
-            name.name.edited(text);
-            name.invalid = false;
-        }
-    }
-
-    /// The name validated: sent, the window closes; refused before
-    /// being sent, it stays and says so.
-    pub(super) fn rename_confirmed(&mut self) -> Vec<Command> {
-        let Some(GroupPanel::Name(name)) = self.group_panel_mut() else {
-            return Vec::new();
-        };
-        let Ok(parsed) = parse_name(name.name.text()) else {
-            name.invalid = true;
-            return Vec::new();
-        };
-        let (server, channel) = (name.server, name.channel);
-        self.close_panel();
-        vec![group_request(
-            server,
-            DirectRequest::RenameConversation {
-                channel_id: channel,
-                name: parsed,
-            },
-        )]
     }
 
     /// "Leave the group": the question first (F319).
@@ -254,6 +147,11 @@ impl AppModel {
             self.direct.notices.push(Notice { after, text });
         }
     }
+}
+
+/// Refused because only the manager may do it.
+pub(super) fn manager_only(error: &RequestError) -> bool {
+    *error == RequestError::Rejected(ErrorCode::Forbidden)
 }
 
 /// A request of the groups, whose refusal is said in the banner.

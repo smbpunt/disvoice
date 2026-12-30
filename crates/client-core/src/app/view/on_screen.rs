@@ -5,6 +5,7 @@ use super::{
     AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, ModalView, MosaicView,
     SideView, TileStage, TileView, ViewerFeed,
 };
+use crate::app::intent::SettingsTab;
 
 /// Does the root paint something over the main window:
 /// blocking window or panel ([`ModalView`]), launcher
@@ -74,8 +75,8 @@ impl AppView {
     }
 
     /// Something of the page takes the keyboard by Tab: the videos (F461),
-    /// the bar of what plays, its card or its queue (F527, F528), and nothing is
-    /// over it.
+    /// the bar of what plays, its card or its queue (F527, F528), the pencil of a
+    /// group (F572), and nothing is over it.
     pub fn reached_by_tab(&self) -> bool {
         // The card of the music floats over the page without closing it; any
         // other window keeps the keyboard for itself.
@@ -89,13 +90,40 @@ impl AppView {
         self.mosaic().is_some()
             || self.shows_a_banner()
             || matches!(self.side(), Some(SideView::Queue(_)))
+            || self.renames_from_the_header()
+    }
+
+    /// The displayed place has a pencil, a group I manage (F379, F572).
+    fn renames_from_the_header(&self) -> bool {
+        match &self.main {
+            MainView::Server(server) => server
+                .chat()
+                .is_some_and(|chat| chat.title.pencil.is_some()),
+            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
+                false
+            }
+        }
     }
 
     /// Does Tab move the keyboard over the page? Also in a server, offline
-    /// included, for the house of the top row (F589), and nothing is over it.
+    /// included, for the house of the top row (F589), over the folders of « Vos
+    /// serveurs » (F572), and nothing is over it; or over the « Profil » tab.
     pub fn tab_moves(&self) -> bool {
-        let server = matches!(self.main, MainView::Server(_) | MainView::Offline(_));
-        self.reached_by_tab() || (server && !self.covered())
+        let page = matches!(
+            self.main,
+            MainView::Server(_) | MainView::Offline(_) | MainView::Servers(_)
+        );
+        self.reached_by_tab() || (page && !self.covered()) || self.tab_walks_my_profile()
+    }
+
+    /// The « Profil » tab is in front: Tab goes over its fields and its trashes
+    /// in the order of the screen (F572), and stays there.
+    pub fn tab_walks_my_profile(&self) -> bool {
+        let profile = match &self.modal {
+            Some(ModalView::Settings(settings)) => settings.tab() == SettingsTab::Profile,
+            _ => false,
+        };
+        profile && self.launcher.is_none()
     }
 
     fn side(&self) -> Option<&SideView> {

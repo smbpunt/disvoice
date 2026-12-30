@@ -34,7 +34,6 @@ pub enum ModalView {
     /// The member picker (F321).
     MemberPicker(Box<super::MemberPickerView>),
     /// The name of a group (F318).
-    GroupName(super::GroupNameView),
     /// "Leave this group?" (F319).
     LeaveGroup(super::LeaveGroupView),
     /// "Remove {nickname} from the group?" (F380).

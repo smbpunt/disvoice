@@ -18,8 +18,8 @@ use disvoice_protocol::{FeatureState, Role};
 use super::field_text::FieldText;
 use super::intent::DirectIntent;
 use super::intent::{AdminIntent, Field, Intent, Slider};
-use super::model::groups::GroupPanel;
 use super::model::member_card::MemberCard;
+use super::model::member_picker::MemberPicker;
 use super::model::playback::MusicCard;
 use super::view::ServerMenuItem;
 use crate::i18n::{SettingsLabel, Translated};
@@ -48,7 +48,7 @@ pub(crate) enum Panel {
     /// Card of the music of a voice channel (F527), floating near the click.
     Music(MusicCard),
     /// Member picker or name of a group (F318, F321).
-    Group(Box<GroupPanel>),
+    Group(Box<MemberPicker>),
 }
 
 impl Panel {
@@ -113,10 +113,9 @@ impl Panel {
             Self::Music(_) => matches!(intent, Intent::MusicCard(_)),
             Self::Group(_) => matches!(
                 intent,
-                Intent::Direct(
-                    DirectIntent::Pick(_) | DirectIntent::ConfirmPick | DirectIntent::ConfirmRename
-                ) | Intent::Edit(Field::MemberQuery | Field::GroupName, _)
-                    | Intent::Submit(Field::MemberQuery | Field::GroupName)
+                Intent::Direct(DirectIntent::Pick(_) | DirectIntent::ConfirmPick)
+                    | Intent::Edit(Field::MemberQuery, _)
+                    | Intent::Submit(Field::MemberQuery)
             ),
             Self::Token(_) => matches!(
                 intent,

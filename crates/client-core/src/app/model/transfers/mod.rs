@@ -288,6 +288,7 @@ impl AppModel {
             | Purpose::HideConversation
             | Purpose::Typing
             | Purpose::Group
+            | Purpose::Rename(..)
             | Purpose::Choice(_)
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)

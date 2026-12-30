@@ -9,6 +9,7 @@
 //! through [`AppHandle::send`]. Every screen decision is taken here.
 
 mod about;
+mod arming;
 mod audio_prefs;
 mod backdrop;
 mod buttons_fit;
@@ -25,6 +26,7 @@ mod field_text;
 mod focus;
 mod form;
 pub(crate) mod home;
+mod inline_edit;
 mod intent;
 mod interface_prefs;
 mod library;
@@ -73,6 +75,8 @@ pub use crate::media::VideoId;
 /// Notification level of a server or a place (F342).
 pub use crate::notify::Level as NotifyLevel;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
+/// What asks for two presses, and the names a pencil changes (F568, F569).
+pub use arming::ArmTarget;
 pub use audio_prefs::Disclosure;
 pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
@@ -103,6 +107,8 @@ pub use disvoice_protocol::{
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
 pub use disvoice_protocol::{GifId, GifLibraryState};
+/// Link of my profile, which its trash names (F569).
+pub use disvoice_protocol::{LinkHandle, ProfileLink};
 /// Right to share a channel's screen (F119) and cut by an admin
 /// (F108), present in the actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
@@ -110,8 +116,11 @@ pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
 /// How the focus reached a field (F276).
 pub use focus::FocusArrival;
+/// Pencil and two presses (F568 to F570).
+pub use inline_edit::EditTarget;
 /// "Amis en ligne" of the home (F375).
 pub use intent::FriendsIntent;
+pub use intent::GestureIntent;
 /// GIF library (F250 to F252).
 pub use intent::GifIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
@@ -293,6 +302,8 @@ pub use view::{
     CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,
     DraftFileView, EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
 };
+/// Pencil and two presses (F568 to F570).
+pub use view::{ConfirmView, NameFieldView, NameView, PencilView, RenameView};
 /// Interface sounds of the settings (F357 to F359).
 pub use view::{CueCategoryView, CueRowView};
 /// The window's life and its settings (F350, F355, F356).
@@ -305,13 +316,12 @@ pub use view::{
 };
 /// The music of a voice channel and its card (F527).
 pub use view::{FloatingMusicView, MusicCardView, MusicControlsView, MusicToggleView, MusicView};
-pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
+pub use view::{FolderView, LibraryCard, LibraryView};
 /// "Amis en ligne" of the home (F372 to F375).
 pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 /// Groups and the member picker (F318 to F321).
 pub use view::{
-    GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
-    RemoveParticipantView,
+    GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView, RemoveParticipantView,
 };
 /// Imported themes (F500 to F504).
 pub use view::{

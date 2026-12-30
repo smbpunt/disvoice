@@ -33,10 +33,7 @@ pub enum GroupLabel {
     /// Button of the question before removing a participant (F380).
     Remove,
     /// Manager: renames the group (F318); tooltip of the pencil (F379)
-    /// and button of the name window.
     Rename,
-    /// Title of the window that renames.
-    NameTitle,
     /// Placeholder of the name: empty, the group has none.
     NamePlaceholder,
     /// A name refused.

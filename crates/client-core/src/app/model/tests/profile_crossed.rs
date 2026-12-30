@@ -8,7 +8,7 @@ use disvoice_protocol::{ErrorCode, LinkSite, ProfileRequest, Role};
 use super::Harness;
 use super::alerts::notice;
 use super::profile_autosave::{accept, nickname, read};
-use super::profile_page::{ALPHA, BETA, mine, sent};
+use super::profile_page::{ALPHA, BETA, github, mine, sent};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, ProfileIntent};
 use crate::app::panels::profile::ProfilePart;
@@ -87,7 +87,10 @@ fn a_refused_list_gives_back_the_list_read() {
     harness.intent(Intent::Edit(Field::ProfileLink, "alice".into()));
     let added = sent(&harness.intent(Intent::Profile(ProfileIntent::AddLink)));
     assert_eq!(added.len(), 1);
-    let removed = harness.intent(Intent::Profile(ProfileIntent::RemoveLink(0)));
+    let removed = harness.intent(Intent::Profile(ProfileIntent::RemoveLink(
+        ALPHA,
+        github("alice"),
+    )));
     assert!(sent(&removed).is_empty(), "one list at a time");
     let then = refuse(
         &mut harness,

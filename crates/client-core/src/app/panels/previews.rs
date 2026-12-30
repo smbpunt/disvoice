@@ -122,7 +122,6 @@ pub(crate) fn list_of(field: Field) -> Option<DomainList> {
         | Field::ServerName
         | Field::ServerPassword
         | Field::BanDuration
-        | Field::FolderName
         | Field::EmojiSearch
         | Field::Search
         | Field::GifName
@@ -136,8 +135,7 @@ pub(crate) fn list_of(field: Field) -> Option<DomainList> {
         | Field::ProfileNickname
         | Field::ProfileTagline
         | Field::ProfileLink
-        | Field::MemberQuery
-        | Field::GroupName => None,
+        | Field::MemberQuery => None,
     }
 }
 

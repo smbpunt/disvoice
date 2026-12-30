@@ -97,15 +97,17 @@ pub(crate) const VIDEO_OFF: &str = "icons/video-off.svg";
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
 /// drawing of [`WINDOW_RESTORE`], embedded once.
 const REPLY: &str = "icons/reply.svg";
-/// Pencil of the edit of a message (F226) and of the rename of a group
-/// (F379).
+/// Pencil of the edit of a message (F226) and of the names changed in place
+/// (F568).
 pub(crate) const PENCIL: &str = "icons/pencil.svg";
 const PIN_OFF: &str = "icons/pin-off.svg";
 pub(crate) const COPY: &str = WINDOW_RESTORE;
-const TRASH: &str = "icons/trash-2.svg";
+pub(crate) const TRASH: &str = "icons/trash-2.svg";
+/// Red check of the second press of a trash (F569).
+pub(crate) const CHECK: &str = "icons/check.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 48] = [
+const EMBEDDED: [(&str, &[u8]); 49] = [
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
@@ -171,6 +173,7 @@ const EMBEDDED: [(&str, &[u8]); 48] = [
     (REPLY, include_bytes!("../assets/icons/reply.svg")),
     (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
+    (CHECK, include_bytes!("../assets/icons/check.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
     (VOLUME, include_bytes!("../assets/icons/volume-2.svg")),
     (VOLUME_OFF, include_bytes!("../assets/icons/volume-x.svg")),

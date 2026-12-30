@@ -79,6 +79,12 @@ impl TextField {
         }
     }
 
+    /// Takes at most `max_chars` characters from now on: one field serves
+    /// several names (F568).
+    pub fn limit_to(&mut self, max_chars: Option<usize>) {
+        self.max_chars = max_chars;
+    }
+
     /// Empty field on several lines (F197), limited to `max_chars`
     /// characters if given.
     pub fn multiline(max_chars: Option<usize>) -> Self {
@@ -172,8 +178,8 @@ impl TextField {
     /// empty, the field is left as it is.
     pub fn arrive(&mut self, arrival: FocusArrival) {
         match arrival {
-            FocusArrival::Tab if !self.text.is_empty() => self.select_all(),
-            FocusArrival::Tab | FocusArrival::Placed => {}
+            FocusArrival::Tab | FocusArrival::Opened if !self.text.is_empty() => self.select_all(),
+            FocusArrival::Tab | FocusArrival::Opened | FocusArrival::Placed => {}
         }
     }
 

@@ -1,0 +1,10 @@
+//! Pencil and two presses, in English.
+
+use crate::i18n::gestures::GestureLabel;
+
+pub(crate) fn label(label: GestureLabel) -> &'static str {
+    match label {
+        GestureLabel::NameGone => "What you were renaming no longer exists: nothing was saved.",
+        GestureLabel::DeleteQuestion => "Delete?",
+    }
+}

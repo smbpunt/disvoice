@@ -27,6 +27,8 @@ mod duck;
 mod focus_arrival;
 mod formatting;
 mod friends;
+mod gesture_arm;
+mod gesture_name;
 mod gif_autoplay;
 mod gifs;
 mod harness;

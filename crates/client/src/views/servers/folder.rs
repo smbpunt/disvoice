@@ -1,5 +1,5 @@
 //! Folders and "Sans dossier" (F176, F178): header (collapse, color,
-//! name or name field, server count, menu), cards, and drop of a
+//! name and its pencil, server count, menu), cards, and drop of a
 //! card passed to the model.
 
 use disvoice_client_core::app::{
@@ -12,7 +12,9 @@ use gpui::{
 };
 
 use super::super::Ctx;
-use super::super::widgets::{caption, error_text, floating_menu, panel, raised, title_text};
+use super::super::widgets::{
+    Ground, Look, caption, confirm, floating_menu, inline_name, panel, raised, title_text,
+};
 use super::card::DraggedCard;
 use super::cards;
 use crate::icons;
@@ -69,16 +71,14 @@ fn header(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         (icons::CHEVRON_DOWN, LibraryLabel::Collapse)
     };
     let action = |intent| ctx.intents.on_click(Intent::Library(intent));
-    let name: Div = match &folder.renaming {
-        Some(renaming) => div()
-            .flex()
-            .flex_col()
-            .gap(t.space.xs)
-            .w(t.size.folder_menu)
-            .child(ctx.input(Field::FolderName, cx))
-            .children(error_text(renaming.error.as_ref(), t)),
-        None => title(&folder.name, ctx),
-    };
+    let name = inline_name(
+        title(&folder.name.text, ctx),
+        &folder.name,
+        ctx.input(Field::Rename, cx),
+        Ground::Page,
+        ctx.intents,
+        t,
+    );
     div()
         .relative()
         .flex()
@@ -151,11 +151,10 @@ fn icon_action(
     button.tooltip(Tooltip::text(tooltip))
 }
 
-/// Menu of a folder: "Renommer", "Couleur" (the five tints) and
-/// "Supprimer le dossier", without confirmation (F176).
+/// Menu of a folder: "Couleur" (the five tints) and "Supprimer le dossier",
+/// which asks « Supprimer ? » in its place (F176, F570).
 fn menu(folder: &FolderView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let id = folder.id;
     raised(t)
         .absolute()
         .top(t.size.header)
@@ -165,12 +164,6 @@ fn menu(folder: &FolderView, ctx: &Ctx) -> Div {
         .flex_col()
         .p(t.space.xs)
         .rounded(t.radius.xl)
-        .child(menu_item(
-            "rename",
-            LibraryLabel::Rename,
-            LibraryIntent::StartRename(id),
-            ctx,
-        ))
         .child(
             div()
                 .flex()
@@ -188,31 +181,7 @@ fn menu(folder: &FolderView, ctx: &Ctx) -> Div {
                         .children(Tint::ALL.map(|tint| swatch(folder, tint, ctx))),
                 ),
         )
-        .child(
-            menu_item(
-                "delete",
-                LibraryLabel::DeleteFolder,
-                LibraryIntent::DeleteFolder(id),
-                ctx,
-            )
-            .text_color(t.color.danger_text),
-        )
-}
-
-fn menu_item(name: &str, label: LibraryLabel, intent: LibraryIntent, ctx: &Ctx) -> Stateful<Div> {
-    let t = ctx.theme;
-    let hover = t.color.hover;
-    div()
-        .id(SharedString::from(format!("library-menu-{name}")))
-        .px(t.space.lg)
-        .py(t.space.sm)
-        .rounded(t.radius.md)
-        .text_size(t.text.md)
-        .cursor_pointer()
-        .text_color(t.color.text)
-        .hover(move |style| style.bg(hover))
-        .child(label.text(ctx.lang))
-        .on_click(ctx.intents.on_click(Intent::Library(intent)))
+        .child(confirm(&folder.delete, Look::Entry, ctx.intents, t))
 }
 
 /// Badge of a color; the folder's own is outlined.

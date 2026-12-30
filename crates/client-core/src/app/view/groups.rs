@@ -1,19 +1,19 @@
-//! Groups on screen (F318 to F321, F331): the member picker, the window
-//! of a group's name, the questions before leaving and before removing
+//! Groups on screen (F318 to F321, F331): the member picker, the
+//! questions before leaving and before removing
 //! someone, what the header of a group offers (add, rename, leave) and
 //! the menu of a participant (remove).
 
 use disvoice_protocol::{ConversationKind, DirectAvailability, UserId};
 
+use super::super::inline_edit::EditTarget;
 use super::super::intent::{DirectIntent, Intent, ParticipantIntent};
 use super::super::model::AppModel;
-use super::super::model::groups::{GroupName, GroupPanel};
 use super::super::model::member_picker::{Found, MemberPicker, PickFor};
 use super::super::model::participant_menu::may_remove;
 use super::super::model::photos::PhotoKey;
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
-use super::{FieldView, MemberMenuView, ModalView, field_view};
+use super::{FieldView, MemberMenuView, ModalView, NameView, field_view};
 use crate::i18n::{CommonLabel, ConnectionText, DirectText, GroupLabel, GroupText, Lang};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -64,23 +64,6 @@ pub struct PickRowView {
     pub why: Option<String>,
 }
 
-/// The window of a group's name (F318).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroupNameView {
-    /// « Nom du groupe ».
-    pub title: String,
-    /// The name typed.
-    pub name: FieldView,
-    /// « Sans nom »: empty, the group has none.
-    pub placeholder: String,
-    /// The name refused.
-    pub error: Option<String>,
-    /// « Annuler ».
-    pub cancel: (String, Intent),
-    /// « Renommer ».
-    pub confirm: (String, Intent),
-}
-
 /// "Leave this group?" (F319).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeaveGroupView {
@@ -108,28 +91,20 @@ pub struct RemoveParticipantView {
 pub struct GroupActionsView {
     /// « Ajouter », to its manager while the group has room.
     pub add: Option<(String, Intent)>,
-    /// The pencil beside the name, to its manager: its tooltip,
-    /// « Renommer », and the intent that opens the name window.
-    pub rename: Option<(String, Intent)>,
     /// « Quitter le groupe », to everyone.
     pub leave: (String, Intent),
 }
 
-/// The open panel of the groups.
+/// The open member picker.
 pub(super) fn panel(
     model: &AppModel,
-    panel: &GroupPanel,
+    picker: &MemberPicker,
     states: &dyn ServerStates,
 ) -> Option<ModalView> {
-    match panel {
-        GroupPanel::Pick(picker) => {
-            let state = states.state(picker.server)?;
-            Some(ModalView::MemberPicker(Box::new(picker_view(
-                model, picker, state,
-            ))))
-        }
-        GroupPanel::Name(name) => Some(ModalView::GroupName(name_view(name, model.lang()))),
-    }
+    let state = states.state(picker.server)?;
+    Some(ModalView::MemberPicker(Box::new(picker_view(
+        model, picker, state,
+    ))))
 }
 
 fn picker_view(model: &AppModel, picker: &MemberPicker, state: &ServerState) -> MemberPickerView {
@@ -205,22 +180,6 @@ fn pick_rows(model: &AppModel, picker: &MemberPicker, state: &ServerState) -> Ve
         .collect()
 }
 
-fn name_view(name: &GroupName, lang: Lang) -> GroupNameView {
-    GroupNameView {
-        title: GroupLabel::NameTitle.text(lang).to_owned(),
-        name: field_view(&name.name),
-        placeholder: GroupLabel::NamePlaceholder.text(lang).to_owned(),
-        error: name
-            .invalid
-            .then(|| GroupLabel::NameInvalid.text(lang).to_owned()),
-        cancel: cancel(lang),
-        confirm: (
-            GroupLabel::Rename.text(lang).to_owned(),
-            Intent::Direct(DirectIntent::ConfirmRename),
-        ),
-    }
-}
-
 /// "Leave this group?" (F319).
 pub(super) fn leave(lang: Lang) -> LeaveGroupView {
     LeaveGroupView {
@@ -235,6 +194,21 @@ pub(super) fn leave(lang: Lang) -> LeaveGroupView {
 
 fn cancel(lang: Lang) -> (String, Intent) {
     (CommonLabel::Cancel.text(lang).to_owned(), Intent::Cancel)
+}
+
+/// The name of a displayed conversation, with its pencil for the manager of
+/// a group (F379).
+pub(super) fn name(
+    model: &AppModel,
+    (server, state): (ServerId, &ServerState),
+    (title, conversation): (String, &ListedConversation),
+    online: bool,
+) -> NameView {
+    let mine =
+        conversation.kind() == ConversationKind::Group && conversation.managed_by(state.user_id());
+    let hint = (online && mine).then(|| GroupLabel::Rename.text(model.lang()).to_owned());
+    let target = EditTarget::Group(server, conversation.id());
+    model.name_view(title, target, hint)
 }
 
 /// What the header of a displayed group offers; `None` for a direct
@@ -257,12 +231,6 @@ pub(super) fn actions(
             (
                 GroupLabel::Add.text(lang).to_owned(),
                 Intent::Direct(DirectIntent::AddParticipants(id)),
-            )
-        }),
-        rename: manages.then(|| {
-            (
-                GroupLabel::Rename.text(lang).to_owned(),
-                Intent::Direct(DirectIntent::Rename(id)),
             )
         }),
         leave: (

@@ -15,8 +15,8 @@ use super::super::model::{AppModel, Place, Slot, candidates};
 use super::channels::kind;
 use super::message::message_view;
 use super::{
-    ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, SuggestionView,
-    ToolbarButtonView, field_view, lookup, marks, mentions, reactions, replies,
+    ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, NameView,
+    SuggestionView, ToolbarButtonView, field_view, lookup, marks, mentions, reactions, replies,
 };
 use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang, PlaybackText};
 use crate::servers::ServerId;
@@ -41,7 +41,7 @@ pub(super) fn view(
     let marks = marks::marks(model, state, (slot.id, channel_id), &loaded);
     Some(ChatView {
         id: channel_id,
-        title,
+        title: named(model, (slot.id, state), (title, info), online),
         kind,
         call: ChatCall::of((slot.id, channel_id), voice),
         history,
@@ -64,6 +64,21 @@ pub(super) fn view(
         typing: marks.typing.clone(),
         group: group_actions(info, state, (model.lang(), online)),
     })
+}
+
+/// The name of the displayed place: that of a group has a pencil (F379).
+fn named(
+    model: &AppModel,
+    at: (ServerId, &ServerState),
+    (title, info): (String, PlaceInfo<'_>),
+    online: bool,
+) -> NameView {
+    match info {
+        PlaceInfo::Conversation(conversation) => {
+            super::groups::name(model, at, (title, conversation), online)
+        }
+        PlaceInfo::Channel(_) => NameView::plain(title),
+    }
 }
 
 /// What the header of a displayed group offers (F379).

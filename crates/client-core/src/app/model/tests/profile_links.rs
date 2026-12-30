@@ -4,7 +4,7 @@
 use disvoice_protocol::{LinkSite, ProfileRequest, Role};
 
 use super::Harness;
-use super::profile_page::{ALPHA, answer, mine, open, page, profile, sent};
+use super::profile_page::{ALPHA, answer, github, mine, open, page, profile, sent};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, ProfileIntent};
 use crate::app::panels::profile::ProfilePart;
@@ -82,7 +82,10 @@ fn links_are_added_then_saved() {
             "https://www.youtube.com/@AliceTube"
         ]
     );
-    let commands = harness.intent(Intent::Profile(ProfileIntent::RemoveLink(0)));
+    let commands = harness.intent(Intent::Profile(ProfileIntent::RemoveLink(
+        ALPHA,
+        github("alice"),
+    )));
     let requests = sent(&commands);
     let [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] = requests.as_slice() else {
         panic!("set_links expected: {commands:?}");

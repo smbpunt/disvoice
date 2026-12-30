@@ -45,7 +45,7 @@ async fn connected(app: &AppHandle, others: &[&str]) {
 /// The messages of the displayed group, titled `title`.
 fn group(view: &AppView, title: &str) -> Option<Vec<MessageView>> {
     let chat = shown_server(view)?.chat()?;
-    (chat.kind == ChatKindView::Direct && chat.title == title).then(|| chat.messages.to_vec())
+    (chat.kind == ChatKindView::Direct && chat.title.text == title).then(|| chat.messages.to_vec())
 }
 
 /// Alice ticks bob and carl in the picker of "+" and creates the group.

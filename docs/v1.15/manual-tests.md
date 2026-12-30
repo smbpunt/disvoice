@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 40 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 42 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -25,6 +25,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T253.3** — Menu d'un dossier : « Supprimer ? », menu toujours ouvert, second clic.
 - **T253.4** — Au clavier : Tab, cadre visible, Entrée. Entrée tenue ne supprime rien.
 - **T253.5** — Les cinq thèmes : coche rouge lisible, cadre visible.
+- **T253.6** — Renommer un groupe, puis cliquer dans la recherche et taper : le texte va dans la recherche, le nom est enregistré.
+- **T253.7** — Onglet « Profil » : Tab puis Maj+Tab sur toute la page, champs et corbeilles dans l'ordre de l'écran, rien derrière.
 
 ## En-tête
 

@@ -10,7 +10,7 @@ mod commands;
 mod counts;
 mod features;
 mod group_edges;
-mod groups;
+pub(super) mod groups;
 mod marks;
 mod notifications;
 mod pages;
@@ -31,11 +31,11 @@ use crate::servers::{ServerEventKind, ServerId};
 use crate::state::ServerState;
 use crate::state::conversations::fixtures::{direct, participant, said};
 
-const SERVER: ServerId = ServerId(1);
+pub(super) const SERVER: ServerId = ServerId(1);
 /// Conversation with bob.
 pub(super) const BOB_PLACE: u64 = 40;
 
-fn place(id: u64) -> ChannelId {
+pub(super) fn place(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
 
@@ -100,7 +100,7 @@ fn answer(harness: &mut Harness, asked: Asked, message: ServerMessage) -> Vec<Co
 }
 
 /// Connected as a member, the first page answered with `conversations`.
-fn listed(conversations: Vec<Conversation>) -> Harness {
+pub(super) fn listed(conversations: Vec<Conversation>) -> Harness {
     listed_as(Role::Member, conversations)
 }
 
@@ -125,7 +125,7 @@ fn names(section: &DirectSectionView) -> Vec<String> {
 }
 
 /// Click on the row of `id`.
-fn open(harness: &mut Harness, id: u64) -> Vec<Command> {
+pub(super) fn open(harness: &mut Harness, id: u64) -> Vec<Command> {
     harness.intent(Intent::SelectChannel(place(id)))
 }
 
@@ -247,7 +247,7 @@ fn a_row_shows_its_conversation() {
     open(&mut harness, BOB_PLACE);
     let view = harness.server_view();
     let chat = view.chat().expect("conversation shown");
-    assert_eq!(chat.title, "bob");
+    assert_eq!(chat.title.text, "bob");
     assert_eq!(chat.kind, crate::app::view::ChatKindView::Direct);
     assert!(view.direct.as_ref().unwrap().rows[0].selected);
     assert_eq!(view.members.title, "Participants · 2");

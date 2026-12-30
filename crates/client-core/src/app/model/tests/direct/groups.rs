@@ -15,12 +15,12 @@ use crate::app::view::{MemberPickerView, ModalView};
 use crate::state::conversations::fixtures::{group_of, participant, said, update_of};
 
 /// The group of the tests.
-pub(super) const GROUP: u64 = 50;
+pub(in super::super) const GROUP: u64 = 50;
 const CARL: u64 = 3;
 const DAN: u64 = 4;
 
 /// Me, bob and carl, by arrival.
-pub(super) fn trio() -> Vec<Participant> {
+pub(in super::super) fn trio() -> Vec<Participant> {
     vec![
         participant(ME, "alice"),
         participant(BOB, "bob"),
@@ -29,12 +29,12 @@ pub(super) fn trio() -> Vec<Participant> {
 }
 
 /// Our group, managed by `manager`.
-pub(super) fn our_group(manager: u64) -> Conversation {
+pub(in super::super) fn our_group(manager: u64) -> Conversation {
     group_of(GROUP, trio(), (user(manager), None))
 }
 
 /// Our group listed and displayed.
-pub(super) fn in_group(manager: u64) -> Harness {
+pub(in super::super) fn in_group(manager: u64) -> Harness {
     let mut harness = listed(vec![our_group(manager)]);
     open(&mut harness, GROUP);
     harness
@@ -80,7 +80,7 @@ fn a_group_row_has_its_name_and_two_avatars() {
     assert!(row.second.is_some(), "two avatars");
     let view = harness.server_view();
     assert_eq!(
-        view.chat().map(|chat| chat.title.clone()),
+        view.chat().map(|chat| chat.title.text.clone()),
         Some("bob, carl".into())
     );
     assert_eq!(view.members.title, "Participants · 3");
@@ -205,40 +205,24 @@ fn only_the_manager_adds_and_renames() {
     let view = harness.server_view();
     let actions = view.chat().and_then(|chat| chat.group.clone());
     let actions = actions.expect("group actions");
-    assert!(actions.add.is_some() && actions.rename.is_some());
-    assert_eq!(
-        actions.rename.map(|rename| rename.0).as_deref(),
-        Some("Renommer")
-    );
+    assert!(actions.add.is_some());
+    let pencil = |harness: &Harness| {
+        let view = harness.server_view();
+        view.chat().and_then(|chat| chat.title.pencil.clone())
+    };
+    assert_eq!(pencil(&harness).expect("pencil").hint, "Renommer");
     assert_eq!(actions.leave.0, "Quitter le groupe");
 
     let harness = in_group(BOB);
     let view = harness.server_view();
     let actions = view.chat().and_then(|chat| chat.group.clone());
     let actions = actions.expect("group actions");
-    assert_eq!((actions.add, actions.rename), (None, None));
+    assert_eq!((actions.add, pencil(&harness)), (None, None));
     assert_eq!(actions.leave.0, "Quitter le groupe");
 
     let mut harness = in_group(BOB);
     harness.intent(Intent::Direct(DirectIntent::AddParticipants(place(GROUP))));
     assert!(harness.view().modal.is_none(), "no picker for another");
-}
-
-/// F318: the name is sent to the server, which decides.
-#[test]
-fn the_manager_renames() {
-    let mut harness = in_group(ME);
-    harness.intent(Intent::Direct(DirectIntent::Rename(place(GROUP))));
-    harness.intent(Intent::Edit(Field::GroupName, "Raid".into()));
-    let commands = harness.intent(Intent::Direct(DirectIntent::ConfirmRename));
-    assert!(matches!(
-        commands.as_slice(),
-        [Command::Request {
-            message: ClientMessage::Direct(DirectRequest::RenameConversation { name: Some(name), .. }),
-            ..
-        }] if name.as_str() == "Raid"
-    ));
-    assert!(harness.view().modal.is_none());
 }
 
 /// F319: "Leave this group?"; "Cancel" sends nothing, "Leave" leaves.

@@ -4,6 +4,7 @@
 mod admin_theme;
 mod banners;
 mod bubbles;
+mod gestures;
 mod launcher;
 mod notices;
 mod outbound;

@@ -1,7 +1,7 @@
 //! "Your servers" in the model (F176): color, collapse, Esc with the
 //! menu open, and renaming closed when the field loses focus.
 
-use super::library::{act, library, saved_library, three_servers};
+use super::library::{act, library, rename, saved_library, three_servers};
 use crate::app::intent::{Field, Intent, LibraryIntent};
 use crate::app::library::FolderId;
 use crate::app::monogram::Tint;
@@ -10,7 +10,7 @@ use crate::servers::ServerId;
 /// "New folder", name validated as is; returns the folder.
 fn new_folder(harness: &mut super::Harness) -> FolderId {
     act(harness, LibraryIntent::NewFolder);
-    harness.intent(Intent::Submit(Field::FolderName));
+    harness.intent(Intent::Submit(Field::Rename));
     library(harness).folders.last().expect("folder created").id
 }
 
@@ -20,9 +20,13 @@ fn names(harness: &super::Harness) -> (Vec<String>, Option<FolderId>) {
     let renaming = view
         .folders
         .iter()
-        .find(|folder| folder.renaming.is_some())
+        .find(|folder| folder.name.editing.is_some())
         .map(|folder| folder.id);
-    let names = view.folders.into_iter().map(|folder| folder.name).collect();
+    let names = view
+        .folders
+        .into_iter()
+        .map(|folder| folder.name.text)
+        .collect();
     (names, renaming)
 }
 
@@ -52,22 +56,20 @@ fn color_and_collapse_are_saved() {
     assert!(!library(&harness).folders[0].collapsed);
 }
 
-/// Esc with the menu open during a renaming closes the menu alone; a
-/// second Esc abandons the renaming.
+/// F578: Esc with the menu open during a renaming gives the name up first; a
+/// second Esc closes the menu.
 #[test]
-fn escape_closes_the_menu_before_the_rename() {
+fn escape_gives_the_name_up_before_the_menu() {
     let mut harness = three_servers();
     act(&mut harness, LibraryIntent::NewFolder);
     let folder = library(&harness).folders[0].id;
-    harness.intent(Intent::Edit(Field::FolderName, "Jeux".into()));
+    harness.intent(Intent::Edit(Field::Rename, "Jeux".into()));
     act(&mut harness, LibraryIntent::ToggleMenu(folder));
     harness.intent(Intent::Cancel);
-    let view = &library(&harness).folders[0];
-    assert!(!view.menu_open);
-    let renaming = view.renaming.as_ref().expect("renaming kept");
-    assert_eq!(renaming.name.text, "Jeux");
-    harness.intent(Intent::Cancel);
     assert_eq!(names(&harness), (vec!["Nouveau dossier".into()], None));
+    assert!(library(&harness).folders[0].menu_open);
+    harness.intent(Intent::Cancel);
+    assert!(!library(&harness).folders[0].menu_open);
 }
 
 /// Esc with the menu open, without renaming: the menu closes, nothing
@@ -88,14 +90,14 @@ fn escape_closes_an_open_menu() {
 fn leaving_the_tab_ends_the_rename() {
     let mut harness = three_servers();
     act(&mut harness, LibraryIntent::NewFolder);
-    harness.intent(Intent::Edit(Field::FolderName, "Jeux".into()));
+    harness.intent(Intent::Edit(Field::Rename, "Jeux".into()));
     let commands = harness.intent(Intent::OpenHome);
     assert!(saved_library(&commands).is_some());
     harness.intent(Intent::OpenServers);
     assert_eq!(names(&harness), (vec!["Jeux".into()], None));
     let folder = library(&harness).folders[0].id;
-    act(&mut harness, LibraryIntent::StartRename(folder));
-    harness.intent(Intent::Edit(Field::FolderName, "  ".into()));
+    rename(&mut harness, folder);
+    harness.intent(Intent::Edit(Field::Rename, "  ".into()));
     let commands = harness.intent(Intent::SelectServer(ServerId(1)));
     assert!(saved_library(&commands).is_none(), "refused name");
     harness.intent(Intent::OpenServers);
@@ -108,15 +110,15 @@ fn leaving_the_tab_ends_the_rename() {
 fn a_modal_or_another_rename_ends_the_rename() {
     let mut harness = three_servers();
     act(&mut harness, LibraryIntent::NewFolder);
-    harness.intent(Intent::Edit(Field::FolderName, "Jeux".into()));
+    harness.intent(Intent::Edit(Field::Rename, "Jeux".into()));
     let commands = harness.intent(Intent::RemoveServer(ServerId(3)));
     assert!(saved_library(&commands).is_some());
     assert!(harness.model.modals.front().is_some());
     harness.intent(Intent::Cancel);
     assert_eq!(names(&harness), (vec!["Jeux".into()], None));
     let first = library(&harness).folders[0].id;
-    act(&mut harness, LibraryIntent::StartRename(first));
-    harness.intent(Intent::Edit(Field::FolderName, "Un".into()));
+    rename(&mut harness, first);
+    harness.intent(Intent::Edit(Field::Rename, "Un".into()));
     let commands = act(&mut harness, LibraryIntent::NewFolder);
     let second = library(&harness).folders[1].id;
     assert!(saved_library(&commands).is_some());
@@ -124,8 +126,8 @@ fn a_modal_or_another_rename_ends_the_rename() {
         names(&harness),
         (vec!["Un".into(), "Nouveau dossier".into()], Some(second))
     );
-    harness.intent(Intent::Edit(Field::FolderName, "Deux".into()));
-    let commands = act(&mut harness, LibraryIntent::StartRename(first));
+    harness.intent(Intent::Edit(Field::Rename, "Deux".into()));
+    let commands = rename(&mut harness, first);
     assert!(saved_library(&commands).is_some());
     assert_eq!(
         names(&harness),

@@ -25,12 +25,14 @@ pub enum LibraryLabel {
     RemoveFavorite,
     /// Bouton du menu d'un dossier (F176).
     FolderMenu,
-    /// Entrée du menu : renommer (F176).
+    /// Infobulle du crayon d'un dossier (F176, F568).
     Rename,
     /// Entrée du menu : couleur (F176).
     Color,
     /// Entrée du menu : supprimer (F176).
     DeleteFolder,
+    /// Infobulle de cette entrée : ce qui sera perdu (F569).
+    DeleteFolderHint,
     /// Serveur connecté sans non-lu (F174).
     UpToDate,
     /// Nom de dossier refusé (F176).

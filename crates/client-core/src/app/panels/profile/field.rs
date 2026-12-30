@@ -24,7 +24,6 @@ impl ProfileField {
             Field::ProfileTagline => Some(Self::Tagline),
             Field::ProfileLink => Some(Self::Link),
             Field::MemberQuery
-            | Field::GroupName
             | Field::Host
             | Field::Port
             | Field::Nickname
@@ -38,7 +37,6 @@ impl ProfileField {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::GifName

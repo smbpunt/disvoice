@@ -20,7 +20,6 @@ pub(crate) fn label(label: GroupLabel) -> &'static str {
         GroupLabel::RemoveFromGroup => "Remove from the group",
         GroupLabel::Remove => "Remove",
         GroupLabel::Rename => "Rename",
-        GroupLabel::NameTitle => "Group name",
         GroupLabel::NamePlaceholder => "No name",
         GroupLabel::NameInvalid => "The name fits on one line, without special characters.",
         GroupLabel::Leave => "Leave the group",

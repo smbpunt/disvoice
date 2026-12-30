@@ -17,7 +17,6 @@ use super::super::modal::Modal;
 use super::super::panels::direct::BlockedReading;
 use super::super::panels::profile::PartState;
 use super::super::states::ServerStates;
-use super::groups::GroupPanel;
 use super::member_picker::PickFor;
 use super::profile::profile_page;
 use super::{AppModel, Slot};
@@ -222,12 +221,12 @@ impl AppModel {
         commands
     }
 
-    /// The picker, the name of a group or the question to leave it,
-    /// about a conversation the server no longer serves, close.
+    /// The picker, or the question to leave a group, about a conversation
+    /// the server no longer serves, close.
     fn close_unserved(&mut self, server: ServerId, state: &ServerState) {
         let gone = |channel| !state.conversations().knows(channel);
-        let stale = match self.group_panel() {
-            Some(GroupPanel::Pick(picker)) if picker.server == server => match picker.purpose {
+        let stale = match self.picker() {
+            Some(picker) if picker.server == server => match picker.purpose {
                 // Several ticked would make a group.
                 PickFor::New => {
                     !state.serves(ConversationKind::Direct)
@@ -235,8 +234,7 @@ impl AppModel {
                 }
                 PickFor::Add(channel) => gone(channel),
             },
-            Some(GroupPanel::Name(name)) if name.server == server => gone(name.channel),
-            Some(GroupPanel::Pick(_) | GroupPanel::Name(_)) | None => false,
+            Some(_) | None => false,
         };
         if stale {
             self.close_panel();

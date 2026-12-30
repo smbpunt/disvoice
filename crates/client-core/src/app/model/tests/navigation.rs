@@ -7,7 +7,7 @@ use disvoice_protocol::{
 };
 
 use super::{BOB, DISCUSSION, Harness, SALON, channel, open_card, slide, user};
-use crate::app::intent::{Intent, Slider};
+use crate::app::intent::{Intent, SettingsTab, Slider};
 use crate::app::model::Screen;
 use crate::app::monogram::Monogram;
 use crate::app::view::{AppView, CenterView, MainView, ModalView, NavTab, ServerMenuItem};
@@ -137,6 +137,19 @@ fn the_keyboard_reaches_the_house_of_a_server() {
     harness.intent(Intent::SelectServer(B));
     assert!(matches!(harness.view().main, MainView::Offline(_)));
     assert!(harness.view().tab_moves());
+}
+
+/// F572: Tab reaches the pencils of « Vos serveurs » and the trashes of the
+/// « Profil » tab, whatever the page under it.
+#[test]
+fn the_keyboard_reaches_the_folders_and_my_links() {
+    let mut harness = two_servers_at_home();
+    harness.intent(Intent::OpenServers);
+    assert!(harness.view().tab_moves() && !harness.view().tab_walks_my_profile());
+    harness.intent(Intent::OpenSettings);
+    assert!(!harness.view().tab_moves());
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
+    assert!(harness.view().tab_moves() && harness.view().tab_walks_my_profile());
 }
 
 /// F166: the call bar is there on every screen as long as one is in

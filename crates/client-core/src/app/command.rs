@@ -120,6 +120,10 @@ pub(crate) enum Purpose {
     /// comes by `conversation_updated` and `conversation_closed`, a
     /// refusal is said in the banner.
     Group,
+    /// A name changed in place by its pencil (F568), by its number: its
+    /// `ack` closes the field, a refusal is said under it, or in the banner
+    /// once the field is gone.
+    Rename(super::inline_edit::EditTarget, u64),
     /// Block, unblock, refuse direct messages (F335, F339): its `ack`
     /// enters the state, a refusal is said in the banner or the tab.
     Choice(crate::state::DirectChoice),
@@ -157,6 +161,7 @@ impl Purpose {
                 | Self::Card(_)
                 | Self::Profile(_)
                 | Self::Choice(_)
+                | Self::Rename(..)
                 | Self::ServerPhoto(_)
                 | Self::PreviewSettings(_)
                 | Self::VideoLimits

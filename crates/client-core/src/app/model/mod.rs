@@ -26,6 +26,7 @@ mod events;
 mod follow;
 pub(crate) mod friends;
 pub(crate) mod gallery;
+mod gestures;
 pub(crate) mod gifs;
 pub(crate) mod groups;
 mod home;
@@ -91,6 +92,7 @@ pub(crate) mod webcams_seen;
 mod tests;
 
 use std::collections::HashMap;
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 
 use disvoice_protocol::{ChannelId, SpeakingState};
@@ -219,6 +221,9 @@ pub(crate) struct AppModel {
     pub(crate) friends: friends::FriendsMemory,
     /// Arrangement of "Your servers" and what the tab has in progress (F173).
     pub(crate) shelf: library::Shelf,
+    /// The name changed in place and what waits for a second press (F568,
+    /// F569).
+    pub(crate) gestures: gestures::Gestures,
     /// Parsed text of the messages of the displayed channel and revealed spoilers
     /// (F190 to F194, F200).
     pub(crate) bodies: bodies::Bodies,
@@ -308,6 +313,7 @@ impl AppModel {
             home: home::HomeMemory::default(),
             friends: friends::FriendsMemory::default(),
             shelf: library::Shelf::default(),
+            gestures: gestures::Gestures::default(),
             bodies: bodies::Bodies::default(),
             thread: Thread::default(),
             reacting: super::reactions::ReactUi::default(),
@@ -345,6 +351,10 @@ impl AppModel {
             return self.playback_intent(*report, states);
         }
         let intent = self.resolve_choice(intent);
+        let intent = match self.take_gesture(intent) {
+            ControlFlow::Continue(intent) => intent,
+            ControlFlow::Break(commands) => return commands,
+        };
         // The windows of the player are not under what is open in this one.
         if !self.playback.acts_apart(&intent) {
             if !self.accepts(&intent)
@@ -358,7 +368,6 @@ impl AppModel {
             self.close_menus_for(&intent);
         }
         let shown = self.current();
-        let form = self.keyboard_form();
         let audio_tab = self.wants_level();
         let profile_draft = self.profile_draft(states);
         // The thread's position changes no avatar: its rows drawn do.
@@ -371,25 +380,18 @@ impl AppModel {
         commands.extend(self.profile_left(profile_draft, states));
         self.settle_menus(states);
         self.settle_removal(states);
+        commands.extend(self.settle_gestures(states));
         // Audio tab left (closing, other tab): the microphone test
         // stops, even if the audio chain continues for voice (F127).
         if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
             commands.push(Command::MicTest(MicTestAction::Cancel));
         }
-        if self.keyboard_form() != form {
-            self.focus_moved = None;
-        }
-        commands.extend(self.end_rename_out_of_focus());
+        let form = self.keyboard_form();
+        self.focus_moved = self.focus_moved.filter(|moved| Some(moved.form) == form);
         commands.extend(self.share_reconcile(states));
         if !scrolled {
             commands.extend(self.settle_photos(states));
         }
         commands
-    }
-
-    /// Displayed server and its displayed channel.
-    pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
-        let slot = self.slot(self.selected()?)?;
-        Some((slot.id, slot.channel?))
     }
 }

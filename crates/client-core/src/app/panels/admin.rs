@@ -73,7 +73,6 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::PreviewAllowedDomain
         | Field::PreviewBlockedDomain => true,
         Field::MemberQuery
-        | Field::GroupName
         | Field::Host
         | Field::Port
         | Field::Nickname
@@ -82,7 +81,6 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::Composer
         | Field::IdentityPath
         | Field::AdminToken
-        | Field::FolderName
         | Field::EmojiSearch
         | Field::Search
         | Field::MemberNickname
@@ -132,7 +130,6 @@ impl AdminPanel {
             Field::PreviewAllowedDomain => Some(&mut self.previews.allowed),
             Field::PreviewBlockedDomain => Some(&mut self.previews.blocked),
             Field::MemberQuery
-            | Field::GroupName
             | Field::Host
             | Field::Port
             | Field::Nickname
@@ -141,7 +138,6 @@ impl AdminPanel {
             | Field::Composer
             | Field::IdentityPath
             | Field::AdminToken
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::MemberNickname

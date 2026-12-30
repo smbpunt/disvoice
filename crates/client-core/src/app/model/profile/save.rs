@@ -6,8 +6,8 @@
 //! disables is not sent.
 
 use disvoice_protocol::{
-    ClientMessage, FeatureState, Nickname, ProfileFeatures, ProfileLinks, ProfileRequest, Tagline,
-    UserId,
+    ClientMessage, FeatureState, Nickname, ProfileFeatures, ProfileLink, ProfileLinks,
+    ProfileRequest, Tagline, UserId,
 };
 
 use super::super::super::command::{Command, Purpose};
@@ -168,15 +168,25 @@ impl AppModel {
         }
     }
 
-    /// "Remove" of the link at this rank: the list is sent at once (F376).
-    pub(super) fn remove_link(&mut self, rank: usize, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(Editing { mine, .. }) = self.editing(states, |features| features.links) else {
+    /// This link of my profile on `server` goes: the list is sent at once
+    /// (F376). Already gone, nothing to do (F569).
+    pub(super) fn remove_link(
+        &mut self,
+        server: ServerId,
+        link: &ProfileLink,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(editing) = self.editing(states, |features| features.links) else {
             return Vec::new();
         };
-        if rank >= mine.links.len() {
+        let mine = editing.mine;
+        let before = mine.links.len();
+        if editing.server == server {
+            mine.links.retain(|kept| kept != link);
+        }
+        if mine.links.len() == before {
             return Vec::new();
         }
-        mine.links.remove(rank);
         mine.links_changes = Changes::Modified;
         self.save_links(states)
     }

@@ -6,8 +6,9 @@ use disvoice_protocol::Role;
 
 use super::{Harness, saved};
 use crate::app::command::{Command, Origin};
-use crate::app::intent::{DropTarget, Field, Intent, LibraryIntent};
-use crate::app::library::{Library, Section, SortMode};
+use crate::app::inline_edit::EditTarget;
+use crate::app::intent::{DropTarget, Field, GestureIntent, Intent, LibraryIntent};
+use crate::app::library::{FolderId, Library, Section, SortMode};
 use crate::app::view::{LibraryView, MainView};
 use crate::servers::ServerId;
 
@@ -38,6 +39,12 @@ pub(super) fn library(harness: &Harness) -> LibraryView {
 
 pub(super) fn act(harness: &mut Harness, intent: LibraryIntent) -> Vec<Command> {
     harness.intent(Intent::Library(intent))
+}
+
+/// The pencil of this folder (F568).
+pub(super) fn rename(harness: &mut Harness, folder: FolderId) -> Vec<Command> {
+    let target = EditTarget::Folder(folder);
+    harness.intent(Intent::Gesture(GestureIntent::EditName(target)))
 }
 
 /// The saved arrangement, if it was saved.
@@ -117,42 +124,46 @@ fn a_new_folder_opens_in_rename() {
     let mut harness = three_servers();
     assert!(saved_library(&act(&mut harness, LibraryIntent::NewFolder)).is_some());
     let view = harness.view();
-    assert_eq!(view.focus, Some(Field::FolderName));
-    let name = view.field(Field::FolderName).expect("name field");
+    assert_eq!(view.focus, Some(Field::Rename));
+    let name = view.field(Field::Rename).expect("name field");
     assert_eq!(name.text, "Nouveau dossier");
-    harness.intent(Intent::Edit(Field::FolderName, "   ".into()));
-    assert!(harness.intent(Intent::Submit(Field::FolderName)).is_empty());
+    harness.intent(Intent::Edit(Field::Rename, "   ".into()));
+    assert!(harness.intent(Intent::Submit(Field::Rename)).is_empty());
     let folder = &library(&harness).folders[0];
     let error = folder
-        .renaming
+        .name
+        .editing
         .as_ref()
-        .and_then(|renaming| renaming.error.clone());
+        .and_then(|editing| editing.error.clone());
     assert_eq!(
         error.as_deref(),
         Some("Le nom du dossier doit faire de 1 à 32 caractères, sur une ligne")
     );
-    harness.intent(Intent::Edit(Field::FolderName, " Jeux ".into()));
-    let commands = harness.intent(Intent::Submit(Field::FolderName));
+    harness.intent(Intent::Edit(Field::Rename, " Jeux ".into()));
+    let commands = harness.intent(Intent::Submit(Field::Rename));
     assert!(saved_library(&commands).is_some());
     let folder = &library(&harness).folders[0];
-    assert_eq!(folder.name, "Jeux");
-    assert_eq!(folder.renaming, None);
+    assert_eq!(folder.name.text, "Jeux");
+    assert_eq!(folder.name.editing, None);
     assert_eq!(harness.view().focus, None);
     // Esc abandons a renaming.
-    act(&mut harness, LibraryIntent::StartRename(folder.id));
-    harness.intent(Intent::Edit(Field::FolderName, "Autre".into()));
+    rename(&mut harness, folder.id);
+    harness.intent(Intent::Edit(Field::Rename, "Autre".into()));
     harness.intent(Intent::Cancel);
     let folder = &library(&harness).folders[0];
-    assert_eq!((folder.name.as_str(), &folder.renaming), ("Jeux", &None));
+    assert_eq!(
+        (folder.name.text.as_str(), &folder.name.editing),
+        ("Jeux", &None)
+    );
 }
 
-/// F176: the menu opens and closes; "Delete folder" puts
-/// its servers back in "No folder", without confirmation.
+/// F176: the menu opens and closes; "Delete folder", once confirmed (F570),
+/// puts its servers back in "No folder", without a window.
 #[test]
 fn the_folder_menu_and_deletion() {
     let mut harness = three_servers();
     act(&mut harness, LibraryIntent::NewFolder);
-    harness.intent(Intent::Submit(Field::FolderName));
+    harness.intent(Intent::Submit(Field::Rename));
     let folder = library(&harness).folders[0].id;
     act(
         &mut harness,
@@ -197,7 +208,7 @@ fn sort_and_drops() {
     let view = library(&harness);
     assert_eq!(view.folders.len(), 1);
     assert_eq!(view.folders[0].cards[0].server, B);
-    assert!(view.folders[0].renaming.is_some());
+    assert!(view.folders[0].name.editing.is_some());
 }
 
 /// F179: a removed server disappears from the arrangement, saved; at

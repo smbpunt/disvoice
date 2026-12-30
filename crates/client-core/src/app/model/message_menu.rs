@@ -145,6 +145,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
             MessageMenuIntent::Close => false,
         },
         Intent::Select(_) => false,
+        Intent::Gesture(_) => false,
         Intent::React(action) => match action {
             ReactIntent::Pointer(..) => true,
             ReactIntent::OpenForDraft

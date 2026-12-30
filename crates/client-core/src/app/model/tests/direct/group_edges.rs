@@ -8,7 +8,7 @@ use super::super::{BOB, Harness, ME, welcome};
 use super::groups::{GROUP, in_group, our_group, trio};
 use super::{SERVER, answer, page, place, section};
 use crate::app::command::{Asked, Purpose};
-use crate::app::intent::{DirectIntent, Field, Intent};
+use crate::app::intent::{DirectIntent, Intent};
 use crate::app::view::ModalView;
 use crate::servers::{RequestError, ServerEventKind};
 use crate::state::ServerState;
@@ -97,9 +97,9 @@ fn a_name_taken_away_gives_no_line() {
     assert_eq!(lines(&harness), ["Le groupe s'appelle maintenant Raid."]);
 }
 
-/// F319: the group closed, its question and its name window go.
+/// F319: the group closed, its question goes.
 #[test]
-fn a_closed_group_takes_its_windows_along() {
+fn a_closed_group_takes_its_question_along() {
     let closed = |harness: &mut Harness| {
         harness.message(
             SERVER,
@@ -113,16 +113,6 @@ fn a_closed_group_takes_its_windows_along() {
     assert!(matches!(
         harness.view().modal,
         Some(ModalView::LeaveGroup(_))
-    ));
-    closed(&mut harness);
-    assert!(harness.view().modal.is_none());
-
-    let mut harness = in_group(ME);
-    harness.intent(Intent::Direct(DirectIntent::Rename(place(GROUP))));
-    harness.intent(Intent::Edit(Field::GroupName, "Raid".into()));
-    assert!(matches!(
-        harness.view().modal,
-        Some(ModalView::GroupName(_))
     ));
     closed(&mut harness);
     assert!(harness.view().modal.is_none());

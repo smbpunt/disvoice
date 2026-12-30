@@ -75,7 +75,6 @@ impl StorageView {
             Field::CleanupDays => Some(&self.days),
             Field::CleanupDirectDays => Some(&self.direct_days),
             Field::MemberQuery
-            | Field::GroupName
             | Field::Host
             | Field::Port
             | Field::Nickname
@@ -90,7 +89,6 @@ impl StorageView {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
             | Field::GifName

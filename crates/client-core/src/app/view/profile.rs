@@ -7,6 +7,7 @@
 
 use disvoice_protocol::LinkSite;
 
+use super::super::arming::ArmTarget;
 use super::super::intent::Field;
 use super::super::model::{AppModel, STATUSES};
 use super::super::monogram::Monogram;
@@ -17,8 +18,8 @@ use super::super::states::ServerStates;
 use super::panel_types::{IdentityView, SettingsView};
 use super::panels::identity_view;
 use super::presence::StatusChoiceView;
-use super::{FieldView, field_view};
-use crate::i18n::{Lang, PresenceLabel, ProfileLabel, ProfileText};
+use super::{ConfirmView, FieldView, field_view};
+use crate::i18n::{GestureLabel, Lang, PresenceLabel, ProfileLabel, ProfileText};
 use crate::presence::{AutoAway, AwayDelay};
 use crate::profile::{LinkRefusal, SITES, link_address};
 use crate::servers::ServerId;
@@ -156,6 +157,8 @@ pub struct LinkView {
     pub handle: String,
     /// Address rebuilt from the site and the account name (F295).
     pub address: String,
+    /// Its trash (F569).
+    pub remove: ConfirmView,
 }
 
 /// A site of the list.
@@ -288,11 +291,13 @@ fn parts_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) 
             field: field_view(&mine.tagline),
             state: part(model, &mine.parts.tagline),
         }),
-        links: shows(ProfilePart::Links).then(|| links(model, mine, lang)),
+        links: shows(ProfilePart::Links).then(|| links(model, server, mine, lang)),
     }
 }
 
-fn links(model: &AppModel, mine: &MyProfile, lang: Lang) -> LinksView {
+fn links(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -> LinksView {
+    let remove = ProfileLabel::RemoveLink.text(lang);
+    let question = GestureLabel::DeleteQuestion.text(lang);
     let links = mine
         .links
         .iter()
@@ -300,6 +305,10 @@ fn links(model: &AppModel, mine: &MyProfile, lang: Lang) -> LinksView {
             site: ProfileLabel::Site(link.site).text(lang).to_owned(),
             handle: link.handle.as_str().to_owned(),
             address: link_address(link),
+            remove: model.confirm_view(
+                ArmTarget::ProfileLink(server, link.clone()),
+                (remove, question, remove),
+            ),
         })
         .collect::<Vec<_>>();
     let error = mine.link_error.map(|refusal| match refusal {

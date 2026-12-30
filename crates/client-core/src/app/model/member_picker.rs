@@ -216,31 +216,43 @@ impl AppModel {
                 return;
             }
         }
-        self.panel = Some(Panel::Group(Box::new(super::groups::GroupPanel::Pick(
-            MemberPicker {
-                server,
-                purpose,
-                query: FieldText::written("", &mut self.revisions),
-                found: Found::Online,
-                ticket: 0,
-                chosen: Vec::new(),
-                full: false,
-            },
-        ))));
+        self.panel = Some(Panel::Group(Box::new(MemberPicker {
+            server,
+            purpose,
+            query: FieldText::written("", &mut self.revisions),
+            found: Found::Online,
+            ticket: 0,
+            chosen: Vec::new(),
+            full: false,
+        })));
     }
 
     /// The open picker.
     pub(crate) fn picker(&self) -> Option<&MemberPicker> {
-        match self.group_panel()? {
-            super::groups::GroupPanel::Pick(picker) => Some(picker),
-            super::groups::GroupPanel::Name(_) => None,
+        match &self.panel {
+            Some(Panel::Group(picker)) => Some(picker),
+            Some(
+                Panel::Settings(_)
+                | Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_),
+            )
+            | None => None,
         }
     }
 
     fn picker_mut(&mut self) -> Option<&mut MemberPicker> {
-        match self.group_panel_mut()? {
-            super::groups::GroupPanel::Pick(picker) => Some(picker),
-            super::groups::GroupPanel::Name(_) => None,
+        match &mut self.panel {
+            Some(Panel::Group(picker)) => Some(picker),
+            Some(
+                Panel::Settings(_)
+                | Panel::Admin(_)
+                | Panel::Token(_)
+                | Panel::MemberCard(_)
+                | Panel::Music(_),
+            )
+            | None => None,
         }
     }
 

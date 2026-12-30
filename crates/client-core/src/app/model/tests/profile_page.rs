@@ -46,6 +46,14 @@ pub(super) fn open(harness: &mut Harness) -> Vec<Command> {
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile))
 }
 
+/// A link to this GitHub account.
+pub(super) fn github(handle: &str) -> ProfileLink {
+    ProfileLink {
+        site: LinkSite::Github,
+        handle: LinkHandle::new(handle).unwrap(),
+    }
+}
+
 /// My profile as the server gives it.
 pub(super) fn profile(tagline: Option<&str>, links: &[(LinkSite, &str)]) -> Profile {
     let links = links

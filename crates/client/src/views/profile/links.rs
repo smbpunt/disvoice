@@ -10,7 +10,7 @@ use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 use super::super::Ctx;
 use super::super::controls::chip;
 use super::super::modals::labeled;
-use super::super::widgets::caption;
+use super::super::widgets::{Look, caption, confirm};
 use super::{group, part_state};
 
 /// The links part.
@@ -19,12 +19,11 @@ pub(super) fn render(view: &LinksView, ctx: &Ctx, cx: &App) -> Div {
     let list = if view.links.is_empty() {
         div().child(caption(ProfileLabel::NoLinks.text(ctx.lang), t))
     } else {
-        div().flex().flex_col().gap(t.space.sm).children(
-            view.links
-                .iter()
-                .enumerate()
-                .map(|(rank, link)| row(rank, link, ctx)),
-        )
+        div()
+            .flex()
+            .flex_col()
+            .gap(t.space.sm)
+            .children(view.links.iter().map(|link| row(link, ctx)))
     };
     group(ProfileLabel::Links.text(ctx.lang), ctx)
         .child(list)
@@ -32,10 +31,9 @@ pub(super) fn render(view: &LinksView, ctx: &Ctx, cx: &App) -> Div {
         .children(view.can_add.then(|| new_link(view, ctx, cx)))
 }
 
-/// A link of the list: site, account name, address, "Remove".
-fn row(rank: usize, link: &LinkView, ctx: &Ctx) -> Div {
+/// A link of the list: site, account name, address, its trash (F569).
+fn row(link: &LinkView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let remove = Intent::Profile(ProfileIntent::RemoveLink(rank));
     div()
         .flex()
         .items_center()
@@ -59,13 +57,7 @@ fn row(rank: usize, link: &LinkView, ctx: &Ctx) -> Div {
                 )
                 .child(caption(link.address.clone(), t)),
         )
-        .child(chip(
-            SharedString::from(format!("profile-link-remove-{rank}")),
-            ProfileLabel::RemoveLink.text(ctx.lang),
-            false,
-            Some(ctx.intents.on_click(remove)),
-            t,
-        ))
+        .child(confirm(&link.remove, Look::Trash, ctx.intents, t))
 }
 
 /// The site to choose, the field and "Add".

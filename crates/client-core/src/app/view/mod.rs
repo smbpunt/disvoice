@@ -22,6 +22,7 @@ mod draft_files;
 mod excerpt;
 mod fields;
 mod friends;
+mod gestures;
 mod gif_types;
 mod gifs;
 mod groups;
@@ -118,13 +119,14 @@ pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
 pub use friends::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
+/// Pencil and two presses (F568 to F570).
+pub use gestures::{ConfirmView, NameFieldView, NameView, PencilView, RenameView};
 /// GIF library (F250 to F252).
 pub use gif_types::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
 pub use groups::{
-    GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
-    RemoveParticipantView,
+    GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView, RemoveParticipantView,
 };
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
@@ -136,7 +138,7 @@ pub use launcher_types::{
     LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
     LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,
 };
-pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
+pub use library::{FolderView, LibraryCard, LibraryView};
 pub use link_preview::{
     CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, PreviewRemoveView,
     WatchTogetherView,
@@ -279,6 +281,8 @@ impl AppModel {
             focus_arrival: self.focus_arrival(focus, focus_revision),
             open_select: self.select.number(),
             main,
+            renaming: self.rename_view(),
+            confirming: self.arming_ends_in().is_some(),
             modal,
             notice: self.notice_view(),
             nickname_notes: navigation::nickname_notes(self),

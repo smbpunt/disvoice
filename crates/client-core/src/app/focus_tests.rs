@@ -4,7 +4,7 @@ use super::*;
 
 /// All the forms, in each of their states.
 const FORMS: [Form; 22] = [
-    Form::FolderName,
+    Form::InlineEdit,
     Form::MemberNickname,
     Form::AddServer,
     Form::Password,
@@ -98,7 +98,7 @@ fn single_field_forms_and_foreign_fields() {
         Form::Password,
         Form::AdminToken,
         Form::Profile(ProfileEntry::IdentityOnly),
-        Form::FolderName,
+        Form::InlineEdit,
     ] {
         let only = fields(form)[0];
         assert_eq!(tour(form, Direction::Next), [only, only]);
@@ -160,10 +160,6 @@ fn enter_submits_each_form() {
         (Field::ServerPassword, admin(AdminIntent::SetPassword)),
         (Field::BanDuration, admin(AdminIntent::ConfirmBan)),
         (
-            Field::FolderName,
-            Some(Intent::Library(LibraryIntent::ConfirmRename)),
-        ),
-        (
             Field::EmojiSearch,
             Some(Intent::React(ReactIntent::PickFirst)),
         ),
@@ -216,10 +212,6 @@ fn enter_submits_each_form() {
         (
             Field::MemberQuery,
             Some(Intent::Direct(DirectIntent::ConfirmPick)),
-        ),
-        (
-            Field::GroupName,
-            Some(Intent::Direct(DirectIntent::ConfirmRename)),
         ),
         (
             Field::PreviewAllowedDomain,

@@ -32,7 +32,7 @@ impl AppModel {
         commands.extend(self.search_event(event, states));
         commands.extend(self.nickname_event(event, states));
         commands.extend(self.card_event(event, states));
-        commands.extend(self.end_rename_out_of_focus());
+        commands.extend(self.settle_gestures(states));
         commands.extend(self.share_reconcile(states));
         commands.extend(self.photo_event(event, states));
         commands.extend(self.settle_photos(states));

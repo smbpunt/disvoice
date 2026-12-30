@@ -19,6 +19,7 @@ pub(crate) fn label(label: LibraryLabel) -> &'static str {
         LibraryLabel::Rename => "Renommer",
         LibraryLabel::Color => "Couleur",
         LibraryLabel::DeleteFolder => "Supprimer le dossier",
+        LibraryLabel::DeleteFolderHint => "Le dossier disparaît, ses serveurs restent.",
         LibraryLabel::UpToDate => "À jour",
         LibraryLabel::FolderNameInvalid => {
             "Le nom du dossier doit faire de 1 à 32 caractères, sur une ligne"

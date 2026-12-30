@@ -9,7 +9,7 @@ use disvoice_protocol::{
 
 use super::member_card::{card, open_with, profile as card_profile};
 use super::member_card_admin::{act, admin, request};
-use super::profile_page::{ALPHA, answer, mine, open, page, profile, sent};
+use super::profile_page::{ALPHA, answer, github, mine, open, page, profile, sent};
 use super::profile_photo::prepared;
 use super::storage::advance;
 use super::{BOB, Harness, ME, user};
@@ -120,7 +120,10 @@ fn a_link_is_saved_at_once() {
         [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] if links.as_slice().len() == 1
     ));
     accept(&mut harness, ProfilePart::Links);
-    let removed = sent(&harness.intent(Intent::Profile(ProfileIntent::RemoveLink(0))));
+    let removed = sent(&harness.intent(Intent::Profile(ProfileIntent::RemoveLink(
+        ALPHA,
+        github("alice"),
+    ))));
     assert!(matches!(
         removed.as_slice(),
         [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] if links.as_slice().is_empty()

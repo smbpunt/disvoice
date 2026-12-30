@@ -12,7 +12,6 @@ use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
 use super::super::states::ServerStates;
-use super::groups::GroupPanel;
 use super::{AppModel, Screen};
 use accepts::{always_accepted, modal_accepts, same_rights_as};
 
@@ -106,8 +105,6 @@ impl AppModel {
             | Field::PreviewAllowedDomain
             | Field::PreviewBlockedDomain => self.admin_typed(field, text),
             Field::MemberNickname => self.edit_card_nickname(text),
-            Field::FolderName => self.shelf.edit_name(text),
-            Field::GroupName => self.group_name_typed(text),
             Field::EmojiSearch => self.search_emoji(text),
             Field::Search => self.side.search.bar.edited(text),
         }
@@ -164,10 +161,11 @@ impl AppModel {
                 _,
             ) => None,
             (None, Some(_)) => Some(Form::AddServer),
+            // A field of a row no longer in front has already closed
+            // (`settle_gestures`).
+            (None, None) if self.types_a_name() => Some(Form::InlineEdit),
             (None, None) => match self.panel.as_ref() {
-                // Folder being renamed on "Your servers" (F176).
-                None => (self.screen == Screen::Servers && self.shelf.renaming.is_some())
-                    .then_some(Form::FolderName),
+                None => None,
                 Some(Panel::Settings(settings)) => match settings.page {
                     SettingsPage::Profile(ref page) => Some(Form::Profile(page.entry())),
                     SettingsPage::Audio
@@ -180,10 +178,7 @@ impl AppModel {
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
                 Some(Panel::MemberCard(card)) => card.form(),
                 Some(Panel::Music(_)) => None,
-                Some(Panel::Group(group)) => Some(match group.as_ref() {
-                    GroupPanel::Pick(_) => Form::MemberPicker,
-                    GroupPanel::Name(_) => Form::GroupName,
-                }),
+                Some(Panel::Group(_)) => Some(Form::MemberPicker),
             },
         }
     }
@@ -232,7 +227,8 @@ impl AppModel {
         }
     }
 
-    /// Esc: launcher, password or confirmation window,
+    /// Esc, once no name is changed in place and nothing waits for a second
+    /// press ([`AppModel::take_gesture`]): launcher, password or confirmation window,
     /// form, panel (first what it has in progress), each drawn over the
     /// image viewer, then the image viewer (F242),
     /// emoji picker (F203), the question over a queue (F562), then, displayed chat, results of a title (F517),
@@ -272,7 +268,7 @@ impl AppModel {
         if self.viewer_open() {
             return self.close_viewer();
         }
-        if self.screen == Screen::Servers && self.shelf.cancel() {
+        if self.screen == Screen::Servers && self.shelf.menu.take().is_some() {
             return Vec::new();
         }
         if self.reacting.close_picker() || self.playback.clearing.take().is_some() {

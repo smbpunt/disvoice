@@ -183,3 +183,12 @@ fn a_line_break_is_one_character() {
     field.select_to(3);
     assert_eq!(field.selected_text(), "a\nb");
 }
+
+/// F568: the limit of a field that serves several names follows the name.
+#[test]
+fn the_limit_may_change() {
+    let mut field = TextField::new(Some(5));
+    field.limit_to(Some(3));
+    field.replace(None, "Raids");
+    assert_eq!(field.text(), "Rai");
+}

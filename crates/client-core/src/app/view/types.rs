@@ -11,6 +11,7 @@ use super::super::field_text::Rewrite;
 use super::super::focus::FocusArrival;
 use super::super::intent::{CardTarget, Field, Intent};
 use super::super::thread::ScrollOrder;
+use super::gestures::{NameView, RenameView};
 use super::message::MessageView;
 use super::modal_types::ModalView;
 use super::pins::PinsButton;
@@ -44,6 +45,11 @@ pub struct AppView {
     /// Main part: home, "Your servers", or channels and chat of the
     /// displayed server.
     pub main: MainView,
+    /// The field of the name changed in place, wherever it is drawn (F568).
+    pub renaming: Option<RenameView>,
+    /// Something waits for its second press: Escape puts it back to normal
+    /// before anything else (F569).
+    pub confirming: bool,
     /// Blocking window open on top.
     pub modal: Option<ModalView>,
     /// Information banner (F559).
@@ -208,8 +214,8 @@ pub struct OfflineView {
 pub struct ChatView {
     /// Channel.
     pub id: ChannelId,
-    /// Channel name.
-    pub title: String,
+    /// Channel name; that of a group has a pencil (F379).
+    pub title: NameView,
     /// Text or voice channel, or direct message (F323).
     pub kind: ChatKindView,
     /// Chat of the voice room one is in, or not (R7).

@@ -10,7 +10,7 @@ mod leave;
 mod photo;
 mod save;
 
-use disvoice_protocol::{ClientMessage, ProfileFeatures, ProfileRequest, UserId};
+use disvoice_protocol::{ClientMessage, ProfileFeatures, ProfileLink, ProfileRequest, UserId};
 
 use super::super::command::{Asked, Command};
 use super::super::intent::{Field, ProfileIntent};
@@ -46,7 +46,7 @@ impl AppModel {
                 Vec::new()
             }
             ProfileIntent::AddLink => self.add_link(states),
-            ProfileIntent::RemoveLink(rank) => self.remove_link(rank, states),
+            ProfileIntent::RemoveLink(server, link) => self.remove_link(server, &link, states),
             ProfileIntent::PhotoChosen(path) => self.photo_chosen(path, states),
             ProfileIntent::SavePhoto => self.save_photo(states),
             ProfileIntent::CancelPhoto => self.cancel_photo(),
@@ -225,6 +225,13 @@ fn page_shown(panel: Option<&Panel>) -> Option<&ProfilePage> {
         | SettingsPage::Appearance
         | SettingsPage::About => None,
     }
+}
+
+/// Is this link of my profile on `server` in the list on screen (F569)?
+pub(super) fn link_shown(panel: Option<&Panel>, server: ServerId, link: &ProfileLink) -> bool {
+    page_shown(panel)
+        .and_then(|page| page.mine.as_ref())
+        .is_some_and(|(at, mine)| *at == server && mine.links.contains(link))
 }
 
 /// The "Profile" tab, if it is the one displayed.

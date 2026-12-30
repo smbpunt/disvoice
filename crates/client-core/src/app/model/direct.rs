@@ -87,11 +87,6 @@ impl AppModel {
             }
             DirectIntent::ConfirmPick => self.picker_confirmed(),
             DirectIntent::Participant(action) => self.participant_intent(action, states),
-            DirectIntent::Rename(channel) => {
-                self.open_rename(channel, states);
-                Vec::new()
-            }
-            DirectIntent::ConfirmRename => self.rename_confirmed(),
             DirectIntent::Leave(channel) => {
                 self.ask_leave(channel, states);
                 Vec::new()
@@ -138,8 +133,6 @@ impl AppModel {
             | DirectIntent::Pick(_)
             | DirectIntent::ConfirmPick
             | DirectIntent::Participant(_)
-            | DirectIntent::Rename(_)
-            | DirectIntent::ConfirmRename
             | DirectIntent::Leave(_)
             | DirectIntent::ConfirmLeave
             | DirectIntent::Block(..)

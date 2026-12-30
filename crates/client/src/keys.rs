@@ -55,8 +55,18 @@ actions!(
 /// Context of the main window, outside its fields too.
 pub(crate) const ROOT: &str = "Root";
 
+/// Context of the settings page: what is under it stays out of Tab (F572).
+pub(crate) const SETTINGS_PAGE: &str = "SettingsPage";
+
 /// Context of the input fields.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
+
+/// Contexts of a name changed in place (F568): a field whose Enter is read
+/// where the key goes down, an action not saying whether it is held.
+pub(crate) const INLINE_INPUT: &str = "TextInput InlineEdit";
+
+/// The fields sent by the [`Submit`] action: all the others.
+const SUBMITTED_BY_ACTION: &str = "TextInput && !InlineEdit";
 
 /// Context added to the multi-line field (composer, F197):
 /// its shortcuts change nothing for single-line fields.
@@ -104,7 +114,7 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("secondary-v", Paste, input),
         KeyBinding::new("secondary-x", Cut, input),
         KeyBinding::new("secondary-c", Copy, input),
-        KeyBinding::new("enter", Submit, input),
+        KeyBinding::new("enter", Submit, Some(SUBMITTED_BY_ACTION)),
         KeyBinding::new("tab", FocusNext, input),
         KeyBinding::new("shift-tab", FocusPrevious, input),
         // Outside the fields: the text selected in the thread (F560).

@@ -103,15 +103,14 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::AdminToken(_) => 7,
         ModalView::MemberCard(_) => 8,
         ModalView::MemberPicker(_) => 9,
-        ModalView::GroupName(_) => 10,
-        ModalView::LeaveGroup(_) => 11,
-        ModalView::ServerPhoto(_) => 12,
-        ModalView::RemoveParticipant(_) => 13,
-        ModalView::OpenLink(_) => 14,
+        ModalView::LeaveGroup(_) => 10,
+        ModalView::ServerPhoto(_) => 11,
+        ModalView::RemoveParticipant(_) => 12,
+        ModalView::OpenLink(_) => 13,
         // Needs a video: see `playback::watch` for this one.
-        ModalView::WatchAgreement(_) => 15,
+        ModalView::WatchAgreement(_) => 14,
         // Needs a music: see `playback::card_place` for this one.
-        ModalView::MusicCard(_) => 16,
+        ModalView::MusicCard(_) => 15,
     }
 }
 
@@ -119,8 +118,8 @@ fn rank(modal: &ModalView) -> usize {
 /// the rule that takes the player of the videos off.
 #[test]
 fn every_popup_covers_the_picture() {
-    // The name of a group and its leaving need a displayed group: their
-    // windows are modal like the others.
+    // Leaving a group needs a displayed group: its window is modal like the
+    // others.
     for kind in 0..10 {
         let harness = open(kind);
         let modal = harness.view().modal.expect("open window");

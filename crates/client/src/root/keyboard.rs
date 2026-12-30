@@ -4,14 +4,17 @@
 use disvoice_client_core::app::{AppView, Field, FocusArrival, Intent, MainView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Context, Div, Entity, Focusable as _, InteractiveElement as _, KeyDownEvent,
+    App, Context, Div, Entity, Focusable as _, InteractiveElement as _, KeyDownEvent,
     ModifiersChangedEvent, Stateful, Window, div,
 };
 
 use super::Root;
-use crate::keys::{Cancel, Copy, FocusNext, FocusPrevious, ROOT};
+use crate::keys::{Cancel, Copy, FocusNext, FocusPrevious, ROOT, SETTINGS_PAGE};
 use crate::text_input::{InputEvent, TextInput};
 use crate::views;
+
+#[cfg(test)]
+mod tests;
 
 impl Root {
     /// The root element and the keys it takes: Esc, the push-to-talk key
@@ -38,10 +41,14 @@ impl Root {
             }))
             // From the window itself, Tab goes to the house of a server, to the
             // videos of the call view, to the banner, to the card of the music
-            // and to the queue.
+            // and to the queue; over the « Profil » tab too (F572).
             .when(view.tab_moves(), |root| {
-                root.on_action(|_: &FocusNext, window, _| window.focus_next())
-                    .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
+                root.on_action(cx.listener(|root, _: &FocusNext, window, cx| {
+                    root.walk(Window::focus_next, window, cx);
+                }))
+                .on_action(cx.listener(|root, _: &FocusPrevious, window, cx| {
+                    root.walk(Window::focus_prev, window, cx);
+                }))
             })
             // Push-to-talk key capture (F100): the root has the
             // focus, it receives the keyboard.
@@ -61,11 +68,41 @@ impl Root {
             })
     }
 
+    /// One step of Tab in the order of the screen. In the « Profil » tab, what
+    /// the page hides is stepped over; a field reached there has its whole text
+    /// selected, as from the model (F276).
+    fn walk(&self, step: fn(&mut Window), window: &mut Window, cx: &mut Context<Self>) {
+        if !self.view.tab_walks_my_profile() {
+            return step(window);
+        }
+        if !step_on_the_settings_page(step, window, cx) {
+            return window.focus(&self.focus);
+        }
+        let reached = |input: &&Entity<TextInput>| {
+            let handle = input.read(cx).focus_handle(cx);
+            handle.is_focused(window)
+        };
+        if let Some(input) = self.inputs.iter().find(reached).cloned() {
+            input.update(cx, |input, cx| input.arrive(FocusArrival::Tab, cx));
+        }
+    }
+
+    /// A name changed in place was left because another field was pressed: that
+    /// one keeps the keyboard.
+    pub(super) fn another_field_was_pressed(&self, window: &Window, cx: &App) -> bool {
+        self.inputs.iter().any(|input| {
+            let input = input.read(cx);
+            input.field() != Field::Rename && input.focus_handle(cx).is_focused(window)
+        })
+    }
+
     /// Tab went from the composer to a button beside it: Escape then goes
-    /// back to the composer, before closing anything.
-    fn beside_the_field(&self, window: &Window, cx: &gpui::App) -> bool {
+    /// back to the composer, before closing anything but what waits for a
+    /// second press (F569).
+    fn beside_the_field(&self, window: &Window, cx: &App) -> bool {
         let composer = self.view.focus == Some(Field::Composer);
         composer
+            && !self.view.confirming
             && self.view.open_select.is_none()
             && self.view.tab_moves()
             && !self.focus.is_focused(window)
@@ -91,6 +128,12 @@ impl Root {
             // and to the queue.
             InputEvent::FocusNext if leaves => return window.focus_next(),
             InputEvent::FocusPrevious if leaves => return window.focus_prev(),
+            InputEvent::FocusNext if self.view.tab_walks_my_profile() => {
+                return self.walk(Window::focus_next, window, cx);
+            }
+            InputEvent::FocusPrevious if self.view.tab_walks_my_profile() => {
+                return self.walk(Window::focus_prev, window, cx);
+            }
             InputEvent::Changed(text) => Intent::Edit(field, text.clone()),
             InputEvent::Submit => Intent::Submit(field),
             InputEvent::FocusNext => Intent::FocusNext(field),
@@ -101,6 +144,23 @@ impl Root {
             InputEvent::Format(button, selection) => Intent::Format(*button, selection.clone()),
         };
         self.intents.send(intent);
+    }
+}
+
+/// Steps until something of the settings page has the keyboard; `false` when
+/// nothing there takes it.
+fn step_on_the_settings_page(step: fn(&mut Window), window: &mut Window, cx: &App) -> bool {
+    step(window);
+    let first = window.focused(cx);
+    loop {
+        let contexts = window.context_stack();
+        if contexts.iter().any(|at| at.contains(SETTINGS_PAGE)) {
+            return true;
+        }
+        step(window);
+        if window.focused(cx) == first {
+            return false;
+        }
     }
 }
 

@@ -25,10 +25,6 @@ pub enum DirectIntent {
     ConfirmPick,
     /// Action on a participant of a group (F380).
     Participant(ParticipantIntent),
-    /// "Rename": the window of the name of this group (its manager).
-    Rename(ChannelId),
-    /// Validates the name typed; empty, the group has none.
-    ConfirmRename,
     /// "Leave the group": the question first (F319).
     Leave(ChannelId),
     /// "Leave" of the question.

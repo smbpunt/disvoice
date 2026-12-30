@@ -4,13 +4,13 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{LinkSite, Status, UserId};
+use disvoice_protocol::{LinkSite, ProfileLink, Status, UserId};
 
 use crate::presence::AwayDelay;
 use crate::servers::ServerId;
 
 /// User action on the profile.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProfileIntent {
     /// Changes the nickname of `user` on `server`: mine, or another's for
     /// an admin (F278, F283); the server judges the rights and the
@@ -46,9 +46,9 @@ pub enum ProfileIntent {
     /// "Profile" tab: adds the typed link to the list, which is saved at
     /// once (F294, F376).
     AddLink,
-    /// "Profile" tab: removes the link at this rank from the list, which
-    /// is saved at once (F376).
-    RemoveLink(usize),
+    /// "Profile" tab: removes this link of my profile on this server from
+    /// the list, which is saved at once (F376); its second press (F569).
+    RemoveLink(ServerId, ProfileLink),
     /// "Profile" tab: file chosen in the system picker, to prepare (F297).
     PhotoChosen(PathBuf),
     /// "Profile" tab: sends the previewed picture (F298).

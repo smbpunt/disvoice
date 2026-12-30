@@ -39,7 +39,6 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::MemberCard(view) => return member_card::render(view, ctx, cx),
         ModalView::MusicCard(view) => return music_card::floating(view, ctx),
         ModalView::MemberPicker(view) => groups::picker(view, ctx, cx),
-        ModalView::GroupName(view) => groups::name(view, ctx, cx),
         ModalView::LeaveGroup(view) => groups::leave(view, ctx),
         ModalView::RemoveParticipant(view) => groups::remove_participant(view, ctx),
         ModalView::ServerPhoto(view) => server_photo::render(view, ctx),

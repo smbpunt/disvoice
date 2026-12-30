@@ -20,6 +20,7 @@ use super::{
     Ctx, about, appearance, audio_settings, notifications, profile, shortcuts, top_bar,
     window_controls,
 };
+use crate::keys::SETTINGS_PAGE;
 
 /// Full page, over the whole window: plain theme background, tabs
 /// and content on two panels.
@@ -43,6 +44,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     };
     let page = div()
         .id("settings-page")
+        .key_context(SETTINGS_PAGE)
         .absolute()
         .inset_0()
         .flex()

@@ -99,6 +99,12 @@ impl AppModel {
         }
     }
 
+    /// Displayed server and its displayed channel.
+    pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
+        let slot = self.slot(self.selected()?)?;
+        Some((slot.id, slot.channel?))
+    }
+
     /// "Home" tab, or the house of a server (F164, F589).
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
