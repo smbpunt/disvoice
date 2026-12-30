@@ -6,6 +6,7 @@
 use disvoice_protocol::{ChannelId, MAX_NAME_CHARS};
 
 use super::field_text::{FieldText, Revisions};
+use super::intent::AdminTarget;
 use super::library::{FolderId, MAX_FOLDER_NAME_CHARS};
 use crate::i18n::Translated;
 use crate::servers::ServerId;
@@ -18,6 +19,8 @@ pub enum EditTarget {
     Folder(FolderId),
     /// A group of direct messages, for its manager (F379).
     Group(ServerId, ChannelId),
+    /// A category or a channel, for the admins (F573, F574).
+    Place(ServerId, AdminTarget),
 }
 
 impl EditTarget {
@@ -25,7 +28,7 @@ impl EditTarget {
     pub(crate) fn max_chars(self) -> usize {
         match self {
             Self::Folder(_) => MAX_FOLDER_NAME_CHARS,
-            Self::Group(..) => MAX_NAME_CHARS,
+            Self::Group(..) | Self::Place(..) => MAX_NAME_CHARS,
         }
     }
 }

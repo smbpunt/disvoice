@@ -9,7 +9,8 @@ use disvoice_protocol::{
     WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
 };
 
-use super::{Harness, ME, SALON, channel, user};
+use super::admin_channels::open_settings;
+use super::{DISCUSSION, Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent, VideoLimit,
@@ -281,14 +282,8 @@ fn a_refusal_stays_out_of_the_menu_of_another_server() {
     assert!(notice.starts_with("Limites des vidéos : "), "{notice}");
 }
 
-fn webcam_right(harness: &Harness, id: u64) -> Option<SelectView> {
-    let channels = admin_view(harness)
-        .expect("administration menu")
-        .channels
-        .channels;
-    let mut channels = channels.into_iter();
-    let found = channels.find(|item| item.id == channel(id));
-    found.expect("channel").webcam
+fn webcam_right(harness: &mut Harness, id: u64) -> Option<SelectView> {
+    open_settings(harness, id).voice.map(|voice| voice.webcam)
 }
 
 /// The file or another admin changes the right of the voice channel.
@@ -314,13 +309,12 @@ fn right_changed(harness: &mut Harness, right: SharePolicy) {
 #[test]
 fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
     let mut harness = menu(Role::Admin, AdminTab::Channels);
-    let right = webcam_right(&harness, SALON).expect("voice channel");
+    let right = webcam_right(&mut harness, SALON).expect("voice channel");
     let labels: Vec<&str> = right.options.iter().map(|o| o.label.as_str()).collect();
     assert_eq!(labels, ["Tout le monde", "Admins seulement", "Personne"]);
     assert_eq!(right.value, "Tout le monde");
-    let channels = admin_view(&harness).unwrap().channels.channels;
-    let with_right = channels.iter().filter(|item| item.webcam.is_some());
-    assert_eq!(with_right.count(), 1);
+    assert_eq!(webcam_right(&mut harness, DISCUSSION), None);
+    webcam_right(&mut harness, SALON);
 
     let commands = harness.choose(&right, "Personne");
     assert!(
@@ -338,7 +332,7 @@ fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
         "{commands:?}"
     );
     assert_eq!(
-        webcam_right(&harness, SALON).unwrap().value,
+        webcam_right(&mut harness, SALON).unwrap().value,
         "Tout le monde"
     );
 
@@ -350,7 +344,7 @@ fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
 
     right_changed(&mut harness, SharePolicy::Admins);
     assert_eq!(
-        webcam_right(&harness, SALON).unwrap().value,
+        webcam_right(&mut harness, SALON).unwrap().value,
         "Admins seulement"
     );
 }

@@ -14,7 +14,7 @@ use super::super::super::command::Command;
 use super::super::super::field_text::Revisions;
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
-use super::super::super::panels::storage::{Preview, Removing, Stage};
+use super::super::super::panels::storage::{Preview, Removing, RetentionDraft, Stage};
 use super::super::super::time::TimeZoneChoice;
 use super::super::AppModel;
 use super::{StorageAsk, admin_panel, read};
@@ -53,8 +53,8 @@ impl AppModel {
     }
 
     /// Refusal of a storage request sent without awaiting its answer
-    /// (retention, limits): said in the admin menu of its server, else in
-    /// the notice bar. A refused retention keeps its choice open.
+    /// (limits): said in the admin menu of its server, else in the notice
+    /// bar.
     pub(crate) fn storage_failed(
         &mut self,
         server: ServerId,
@@ -63,9 +63,26 @@ impl AppModel {
     ) {
         let text = failure(action, error, self.zone);
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text.text),
+            Some(Panel::Admin(panel)) if panel.server == server => {
+                panel.error = Some(text.text);
+            }
             Some(_) | None => self.tell(text),
         }
+    }
+
+    /// Refused durations (F258): those of the server are shown again.
+    pub(crate) fn retention_failed(
+        &mut self,
+        server: ServerId,
+        sent: RetentionDraft,
+        error: &RequestError,
+    ) {
+        if let Some(panel) = admin_panel(&mut self.panel)
+            && panel.server == server
+        {
+            panel.storage.retention_refused(sent);
+        }
+        self.storage_failed(server, StorageAction::Retention, error);
     }
 
     /// `cleanup_applied`, a refusal or a cut: what happened is said, in

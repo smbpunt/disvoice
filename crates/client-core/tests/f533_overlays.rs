@@ -50,6 +50,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
         2,
         "Overlay::Window: a page of its own, nothing of the call is drawn under it",
     ),
+    (
+        "views/admin_settings.rs",
+        2,
+        "within that same page, over its list",
+    ),
     ("views/attachments.rs", 1, CHAT),
     ("views/bubble.rs", 6, VIDEO),
     ("views/call.rs", 1, INSIDE),

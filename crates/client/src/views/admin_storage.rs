@@ -5,7 +5,7 @@
 
 use disvoice_client_core::app::{
     Field, Intent, RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView,
-    StorageLimitsView, StorageView, StoredFileView, TotalQuotaView,
+    StorageIntent, StorageLimitsView, StorageView, StoredFileView, TotalQuotaView,
 };
 use disvoice_client_core::i18n::{CommonLabel, StorageLabel};
 use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
@@ -289,7 +289,7 @@ pub(crate) fn removal(view: &RemovalView, ctx: &Ctx) -> Div {
                     "cancel-removal",
                     CommonLabel::Cancel.text(ctx.lang),
                     false,
-                    Some(ctx.intents.on_click(Intent::Cancel)),
+                    Some(ctx.intents.on_click(Intent::Storage(StorageIntent::GiveUp))),
                     t,
                 )
             }))

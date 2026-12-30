@@ -157,16 +157,40 @@ pub enum AdminLabel {
     MakePublic,
     /// Button that changes the password.
     SetPassword,
-    /// Title of the categories, in capitals.
-    Categories,
-    /// Title of the channels, in capitals.
-    Channels,
     /// New text channel.
     TextKind,
     /// New voice channel.
     VoiceKind,
-    /// Category of the new channel, in capitals.
-    ParentCategory,
+    /// Placeholder of the name of a new channel (F582).
+    NewChannel,
+    /// Opens the field of a new category, and its placeholder (F582).
+    NewCategory,
+    /// Tooltip of the pencil of a category or a channel.
+    RenameHint,
+    /// Tooltip of the trash of a channel (F580).
+    DeleteChannelHint,
+    /// Tooltip of the trash of a category: its channels stay (F580).
+    DeleteCategoryHint,
+    /// Tooltip of the gear of a channel (F583).
+    ChannelSettings,
+    /// Tooltip of the cross of the settings of a channel.
+    CloseSettings,
+    /// In place of the settings, no channel chosen (F583).
+    NoChannelChosen,
+    /// A text channel.
+    TextChannel,
+    /// A voice channel.
+    VoiceChannel,
+    /// Group of the settings of a channel: who sees it, who sends files.
+    AccessGroup,
+    /// Group: history and formatting.
+    MessagesGroup,
+    /// Group: how long files and messages stay.
+    KeepGroup,
+    /// Group: bitrate.
+    VoiceGroup,
+    /// Group: screen shares, webcams, music and videos.
+    MediaGroup,
     /// Title of the online members, in capitals.
     Online,
     /// Button that kicks a member.
@@ -203,10 +227,6 @@ pub enum AdminText {
         /// Reason of the refusal.
         reason: String,
     },
-    /// Confirmation before deleting this category.
-    ConfirmDeleteCategory(String),
-    /// Confirmation before deleting this channel.
-    ConfirmDeleteChannel(String),
     /// Confirmation before kicking this member.
     ConfirmKick(String),
     /// Title of the menu, with the server name.

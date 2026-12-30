@@ -1,31 +1,33 @@
-//! "Channels" tab of the admin menu (F13): fields of the creations, rename in
-//! progress, and the pure rule of the moves.
+//! "Channels" tab of the admin menu (F13): fields of the creations, channel
+//! whose settings are open, and the pure rule of the moves.
 
-use disvoice_protocol::{CategoryId, Position};
+use disvoice_protocol::{CategoryId, ChannelId, Position};
 
 use super::super::super::field_text::{FieldText, Revisions};
-use super::super::super::focus::{Form, Renaming};
-use super::super::super::intent::{AdminTarget, Field, Step};
+use super::super::super::focus::{CategoryEntry, Form};
+use super::super::super::intent::{Field, Step};
 use super::super::super::view::ChannelKindView;
 
 /// State of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ChannelsPanel {
-    pub(crate) new_category: FieldText,
+    /// Name of a new category, once its field is open (F582).
+    pub(crate) new_category: Option<FieldText>,
     pub(crate) new_channel: FieldText,
     pub(crate) new_kind: ChannelKindView,
     pub(crate) new_parent: Option<CategoryId>,
-    pub(crate) rename: Option<(AdminTarget, FieldText)>,
+    /// Channel whose settings are open (F583).
+    pub(crate) settings: Option<ChannelId>,
 }
 
 impl ChannelsPanel {
     pub(super) fn new(revisions: &mut Revisions) -> Self {
         Self {
-            new_category: FieldText::written("", revisions),
+            new_category: None,
             new_channel: FieldText::written("", revisions),
             new_kind: ChannelKindView::Text,
             new_parent: None,
-            rename: None,
+            settings: None,
         }
     }
 
@@ -33,11 +35,9 @@ impl ChannelsPanel {
     /// not there at the moment.
     pub(super) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         if field == Field::NewCategory {
-            Some(&mut self.new_category)
+            self.new_category.as_mut()
         } else if field == Field::NewChannel {
             Some(&mut self.new_channel)
-        } else if field == Field::Rename {
-            self.rename.as_mut().map(|(_, text)| text)
         } else {
             None
         }
@@ -45,10 +45,9 @@ impl ChannelsPanel {
 
     /// Form of the tab, for the keyboard (F71).
     pub(super) fn form(&self) -> Form {
-        Form::AdminChannels(match self.rename {
-            None => Renaming::Nothing,
-            Some((AdminTarget::Category(_), _)) => Renaming::Category,
-            Some((AdminTarget::Channel(_), _)) => Renaming::Channel,
+        Form::AdminChannels(match self.new_category {
+            None => CategoryEntry::Hidden,
+            Some(_) => CategoryEntry::Shown,
         })
     }
 }

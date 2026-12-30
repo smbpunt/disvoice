@@ -3,7 +3,9 @@
 
 mod about;
 mod admin;
+mod admin_channels;
 mod admin_members;
+mod admin_names;
 mod admin_page;
 mod admin_page_away;
 mod admin_page_escape;

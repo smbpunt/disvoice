@@ -2,7 +2,7 @@
 //! message read by another, its spoiler revealed at his place only, then the
 //! channel setting changed by an admin and applied live.
 
-use super::admin::{admin_view, redeem};
+use super::admin::{admin_settings, open_settings, redeem};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Field, Intent};
 use crate::app::view::{AppView, Look, MessageView};
@@ -33,31 +33,17 @@ fn bold(message: &MessageView) -> bool {
 
 /// Formatting setting of "accueil" in Alice's menu.
 fn formatting_value(view: &AppView) -> Option<&str> {
-    admin_view(view)?
-        .channels
-        .channels
-        .iter()
-        .find(|row| row.name == "accueil")
-        .map(|row| row.formatting.value.as_str())
+    admin_settings(view, "accueil").map(|open| open.formatting.value.as_str())
 }
 
 /// Alice chooses the other value of the formatting dropdown of "accueil".
 async fn toggle(alice: &mut Client, expected: &str) {
-    let view = alice
-        .wait("setting in the menu", |view| {
-            formatting_value(view).is_some()
-        })
-        .await;
-    let row = admin_view(&view)
-        .and_then(|admin| {
-            admin
-                .channels
-                .channels
-                .iter()
-                .find(|row| row.name == "accueil")
-        })
-        .expect("accueil");
-    let other = row.formatting.options.iter().find(|option| !option.chosen);
+    let shown = open_settings(alice, "accueil").await;
+    let other = shown
+        .formatting
+        .options
+        .iter()
+        .find(|option| !option.chosen);
     alice.send(other.expect("the other value").intent.clone().unwrap());
     alice
         .wait(expected, |view| formatting_value(view) == Some(expected))

@@ -105,9 +105,12 @@ pub(crate) const COPY: &str = WINDOW_RESTORE;
 pub(crate) const TRASH: &str = "icons/trash-2.svg";
 /// Red check of the second press of a trash (F569).
 pub(crate) const CHECK: &str = "icons/check.svg";
+/// Category of the "Canaux" tab (D47).
+pub(crate) const LAYERS: &str = "icons/layers.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 49] = [
+const EMBEDDED: [(&str, &[u8]); 50] = [
+    (LAYERS, include_bytes!("../assets/icons/layers.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),

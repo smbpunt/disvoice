@@ -23,9 +23,9 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::Access(ServerAccess::PasswordProtected) => "Serveur protégé par mot de passe",
         AdminLabel::NoCategory => "Hors catégorie",
         AdminLabel::HistoryTitle => "Historique",
-        AdminLabel::AudienceTitle => "Accès",
+        AdminLabel::AudienceTitle => "Qui voit le canal",
         AdminLabel::FormattingTitle => "Mise en forme",
-        AdminLabel::FilesTitle => "Fichiers",
+        AdminLabel::FilesTitle => "Qui envoie des fichiers",
         AdminLabel::BitrateTitle => "Débit",
         AdminLabel::CategoryTitle => "Catégorie",
         AdminLabel::ShareRight => "Partage d'écran",
@@ -63,11 +63,23 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::NewPassword => "Nouveau mot de passe",
         AdminLabel::MakePublic => "Rendre public",
         AdminLabel::SetPassword => "Définir le mot de passe",
-        AdminLabel::Categories => "CATÉGORIES",
-        AdminLabel::Channels => "CANAUX",
         AdminLabel::TextKind => "Texte",
         AdminLabel::VoiceKind => "Vocal",
-        AdminLabel::ParentCategory => "DANS :",
+        AdminLabel::NewChannel => "Nom du canal",
+        AdminLabel::NewCategory => "Nouvelle catégorie",
+        AdminLabel::RenameHint => "Renommer",
+        AdminLabel::DeleteChannelHint => "Supprimer le canal et tout son historique",
+        AdminLabel::DeleteCategoryHint => "Supprimer la catégorie ; ses canaux restent",
+        AdminLabel::ChannelSettings => "Réglages du canal",
+        AdminLabel::CloseSettings => "Fermer les réglages",
+        AdminLabel::NoChannelChosen => "Ouvrez les réglages d'un canal depuis la liste.",
+        AdminLabel::TextChannel => "Canal texte",
+        AdminLabel::VoiceChannel => "Canal vocal",
+        AdminLabel::AccessGroup => "Accès",
+        AdminLabel::MessagesGroup => "Messages",
+        AdminLabel::KeepGroup => "Durées de garde",
+        AdminLabel::VoiceGroup => "Vocal",
+        AdminLabel::MediaGroup => "Partage et médias",
         AdminLabel::Online => "EN LIGNE",
         AdminLabel::KickButton => "Expulser",
         AdminLabel::StartBan => "Bannir…",
@@ -125,12 +137,6 @@ fn ban_choice(choice: BanChoice) -> &'static str {
 pub(crate) fn text(text: &AdminText) -> String {
     match text {
         AdminText::Failed { action, reason } => format!("{} : {reason}", action_label(*action)),
-        AdminText::ConfirmDeleteCategory(name) => {
-            format!("Supprimer la catégorie « {name} » ? Ses canaux passeront hors catégorie.")
-        }
-        AdminText::ConfirmDeleteChannel(name) => {
-            format!("Supprimer le canal « {name} » et tout son historique ?")
-        }
         AdminText::ConfirmKick(name) => format!("Expulser {name} ? Il pourra revenir."),
         AdminText::Title(server) => format!("Administration — {server}"),
         AdminText::BanWho(name) => format!("Bannir {name} :"),

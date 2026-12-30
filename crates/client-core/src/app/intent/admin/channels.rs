@@ -21,6 +21,10 @@ pub enum AdminTarget {
 /// Action of the "Channels" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminChannelIntent {
+    /// Opens the field of a new category (F582).
+    NewCategory,
+    /// Closes that field, and nothing else.
+    CancelCategory,
     /// Creates a category named by [`Field::NewCategory`].
     CreateCategory,
     /// Type of the next channel created.
@@ -29,16 +33,17 @@ pub enum AdminChannelIntent {
     SetNewChannelCategory(Option<CategoryId>),
     /// Creates a channel named by [`Field::NewChannel`].
     CreateChannel,
-    /// Starts renaming a category or a channel.
-    StartRename(AdminTarget),
-    /// Validates the new name typed in [`Field::Rename`].
-    ConfirmRename,
+    /// The gear: the settings of this channel (F583).
+    OpenSettings(ChannelId),
+    /// Closes the settings of the channel.
+    CloseSettings,
     /// Moves a category or a channel up or down among its neighbors.
     Move(AdminTarget, Step),
     /// Puts a channel in this category (`None`: no category), after its
     /// channels.
     MoveToCategory(ChannelId, Option<CategoryId>),
-    /// Deletes a category or a channel, after confirmation.
+    /// Deletes a category or a channel: what the second press of its trash
+    /// sends (F569).
     Delete(AdminTarget),
     /// Bitrate of a voice channel (F26).
     SetChannelBitrate(ChannelId, Bitrate),

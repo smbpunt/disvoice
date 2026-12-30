@@ -163,32 +163,6 @@ pub struct RemovalView {
     pub cancel: bool,
 }
 
-/// Retention choice of a channel (F258).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RetentionEditView {
-    /// Channel.
-    pub channel: ChannelId,
-    /// Files kept: the choices.
-    pub files: Vec<RetentionOptionView>,
-    /// Messages kept: the choices.
-    pub messages: Vec<RetentionOptionView>,
-    /// "Forever" for both means no automatic cleanup (F270).
-    pub hint: String,
-    /// "Apply".
-    pub apply: Intent,
-}
-
-/// One retention choice.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RetentionOptionView {
-    /// « toujours », « 30 jours »…
-    pub label: String,
-    /// Chosen.
-    pub selected: bool,
-    /// Click.
-    pub action: Intent,
-}
-
 /// Storage alert banner, admins only (F260), that they can close (F267).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageAlertView {

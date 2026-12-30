@@ -1,6 +1,7 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
+mod admin_channels;
 mod admin_theme;
 mod banners;
 mod bubbles;
@@ -198,14 +199,15 @@ fn admin_texts_wrap_instead_of_overflowing() {
     assert!(outcome.contains(".min_w_0()") && outcome.contains(".flex_shrink_0()"));
     assert!(section(storage, "fn text_line", "\n}").contains(".whitespace_normal()"));
     let lists = include_str!("admin_lists.rs");
-    let settings = section(lists, "fn channel_settings", "\n}");
-    assert!(settings.contains(".flex_wrap()"));
     // A long category name: bounded, and cut by the dropdown's ellipsis.
-    assert!(settings.contains(".max_w(") && settings.contains("&channel.category"));
+    let creation = section(lists, "fn new_channel", "\n}");
+    assert!(creation.contains(".w(t.size.admin_new_parent)"));
+    let settings = include_str!("admin_settings.rs");
+    let setting = section(settings, "fn setting(", "\n}");
+    assert!(setting.contains(".w(t.size.channel_setting)"));
+    assert!(setting.contains(".whitespace_normal()"));
     let closed = section(include_str!("select.rs"), "fn closed", "\n}");
     assert!(closed.contains("one_line(view.value.clone())"));
-    assert!(section(lists, "fn channel_actions", "\n}").contains(".flex_wrap()"));
-    let name = section(lists, "fn name_or_rename", "\n}");
-    assert!(name.contains(".min_w(ctx.theme.size.admin_text_min / 2.)"));
-    assert!(name.contains(".truncate()"));
+    assert!(section(lists, "fn place_row", "\n}").contains(".truncate()"));
+    assert!(section(settings, "fn header", "\n}").contains(".truncate()"));
 }

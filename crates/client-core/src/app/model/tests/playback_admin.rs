@@ -8,7 +8,8 @@ use disvoice_protocol::{
     companion::{CompanionFault, CompanionVersion},
 };
 
-use super::{Harness, ME, SALON, channel, user, welcome};
+use super::admin_channels::open_settings;
+use super::{DISCUSSION, Harness, ME, SALON, channel, user, welcome};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{AdminView, ModalView, SelectView};
@@ -33,16 +34,10 @@ fn admin_view(harness: &Harness) -> Option<AdminView> {
     }
 }
 
-fn right(harness: &Harness) -> SelectView {
-    let channels = admin_view(harness)
-        .expect("administration menu")
-        .channels
-        .channels;
-    let mut voice = channels.into_iter().filter_map(|item| {
-        assert_eq!(item.playback.is_some(), item.id == channel(SALON));
-        item.playback
-    });
-    voice.next().expect("voice channel")
+fn right(harness: &mut Harness) -> SelectView {
+    assert!(open_settings(harness, DISCUSSION).voice.is_none());
+    let salon = open_settings(harness, SALON);
+    salon.voice.expect("voice channel").playback
 }
 
 fn switch(harness: &Harness) -> SelectView {
@@ -83,7 +78,7 @@ fn refused(harness: &mut Harness, action: AdminAction) -> String {
 #[test]
 fn an_admin_sets_who_may_launch_in_a_voice_channel() {
     let mut harness = menu(Role::Admin, AdminTab::Channels);
-    let shown = right(&harness);
+    let shown = right(&mut harness);
     assert_eq!(shown.value, "Tout le monde");
     assert_eq!(
         labels(&shown),
@@ -96,7 +91,7 @@ fn an_admin_sets_who_may_launch_in_a_voice_channel() {
         policy: PlaybackPolicy::Nobody,
     };
     assert_eq!(request, expected);
-    assert_eq!(right(&harness).value, "Tout le monde", "not told yet");
+    assert_eq!(right(&mut harness).value, "Tout le monde", "not told yet");
     let text = refused(&mut harness, action);
     assert!(
         text.starts_with("Droit de lancer musique et vidéos : "),
@@ -116,7 +111,7 @@ fn an_admin_sets_who_may_launch_in_a_voice_channel() {
         channels,
     };
     harness.message(A, layout);
-    assert_eq!(right(&harness).value, "Admins seulement");
+    assert_eq!(right(&mut harness).value, "Admins seulement");
 }
 
 #[test]

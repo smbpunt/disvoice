@@ -3,12 +3,14 @@
 
 use disvoice_protocol::{Role, VoiceJoinReason};
 
+use super::admin_channels::open_settings;
 use super::alerts::voice_joined;
 use super::storage::{A, panel};
 use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, message, open_card, user};
 use crate::app::command::Command;
+use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, Field, Intent,
+    AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, Field, GestureIntent, Intent,
     MemberCardIntent, SettingsTab,
 };
 use crate::app::interface_prefs::ThemeChoice;
@@ -166,16 +168,17 @@ fn another_tab_starts_clean() {
     let mut harness = page();
     harness.intent(Intent::Edit(Field::NewChannel, "photos".into()));
     let target = AdminTarget::Channel(channel(DISCUSSION));
-    harness.intent(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::StartRename(target),
-    )));
+    let edit = GestureIntent::EditName(EditTarget::Place(ServerId(1), target));
+    harness.intent(Intent::Gesture(edit));
+    open_settings(&mut harness, DISCUSSION);
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
     harness.intent(Intent::Admin(AdminIntent::Members(
         AdminMemberIntent::StartBan(user(BOB)),
     )));
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     let view = panel(&harness);
-    assert!(view.channels.rename.is_none() && view.members.ban.is_none());
+    assert!(harness.view().renaming.is_none() && view.members.ban.is_none());
+    assert!(view.channels.settings.is_none());
     assert_eq!(view.channels.new_channel.text, "photos");
 }
 

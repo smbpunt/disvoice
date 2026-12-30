@@ -4,13 +4,12 @@
 
 use disvoice_server::RunningServer;
 
-use super::admin::{admin_channel, admin_view, redeem};
+use super::admin::{admin_settings, admin_view, open_settings, redeem};
 use super::storage::{accueil, removal_text, send_two_files};
-use super::{Client, channel, server};
+use super::{Client, server};
 use crate::app::intent::{AdminIntent, AdminTab, Field, Intent, StorageIntent};
-use crate::app::view::AppView;
+use crate::app::view::{AppView, SelectView};
 use crate::app::{StorageLimitsView, TotalQuotaView};
-use disvoice_protocol::Retention;
 
 /// Admin with one message of two files in "accueil", the "Storage" tab
 /// open and read.
@@ -61,6 +60,33 @@ async fn a_channel_is_emptied() {
     server.shutdown().await;
 }
 
+/// What choosing this value sends.
+fn choice(list: &SelectView, label: &str) -> Intent {
+    let mut options = list.options.iter();
+    let option = options.find(|option| option.label == label);
+    option
+        .expect("value offered")
+        .intent
+        .clone()
+        .expect("a choice")
+}
+
+/// The server keeps the messages of "accueil" so long: the list of its state,
+/// not what was just sent.
+async fn kept(alice: &mut Client, duration: &str) {
+    alice.send(Intent::Admin(AdminIntent::Close));
+    alice
+        .wait("page closed", |view| admin_view(view).is_none())
+        .await;
+    alice.send(Intent::Admin(AdminIntent::Open));
+    open_settings(alice, "accueil").await;
+    alice
+        .wait(duration, |view| {
+            admin_settings(view, "accueil").is_some_and(|open| open.keep_messages.value == duration)
+        })
+        .await;
+}
+
 /// F258: messages kept 7 days instead of forever: shown (nothing that
 /// old here), confirmed, then carried by the channel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -68,30 +94,27 @@ async fn a_shorter_retention_is_shown_then_applied() {
     let data = tempfile::tempdir().expect("temporary folder");
     let server = server(data.path()).await;
     let mut alice = storage_tab(&server).await;
-    let accueil_id = channel(&alice.views.borrow(), "accueil")
-        .expect("accueil")
-        .id;
-    alice.send(Intent::Storage(StorageIntent::EditRetention(accueil_id)));
-    alice.send(Intent::Storage(StorageIntent::KeepMessages(
-        Retention::Days7,
-    )));
-    alice.send(Intent::Storage(StorageIntent::ApplyRetention));
-    alice
-        .wait("retention shown", |view| {
-            removal_text(view).is_some_and(|text| {
-                text == "Garder les fichiers toujours et les messages 7 jours dans #accueil supprime tout de suite : rien."
-            })
+    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
+    let shown = open_settings(&mut alice, "accueil").await;
+    alice.send(choice(&shown.keep_messages, "7 jours"));
+    let view = alice
+        .wait("what it removes", |view| {
+            let open = admin_settings(view, "accueil");
+            open.and_then(|open| open.removal.as_ref()?.confirm.as_ref())
+                .is_some()
         })
         .await;
+    let removal = admin_settings(&view, "accueil").and_then(|open| open.removal.clone());
+    assert_eq!(
+        removal.expect("shown").text,
+        "Garder les fichiers toujours et les messages 7 jours dans #accueil supprime tout de suite : rien."
+    );
     alice.send(Intent::Storage(StorageIntent::Confirm));
-    alice
-        .wait("retention applied", |view| {
-            admin_view(view).is_some_and(|admin| admin.retention.is_none())
-                && admin_channel(view, "accueil").is_some_and(|row| {
-                    row.retention.label == "Rétention : fichiers toujours, messages 7 jours"
-                })
-        })
-        .await;
+    kept(&mut alice, "7 jours").await;
+    // Longer: nothing to confirm.
+    let shown = open_settings(&mut alice, "accueil").await;
+    alice.send(choice(&shown.keep_messages, "90 jours"));
+    kept(&mut alice, "90 jours").await;
     alice.shutdown().await;
     server.shutdown().await;
 }

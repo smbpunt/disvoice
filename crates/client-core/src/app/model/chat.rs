@@ -275,6 +275,7 @@ impl AppModel {
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(server, action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
+            Purpose::Retention(sent) => return self.retention_failed(server, sent, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Nickname => return self.nickname_failed(error),
             Purpose::HideConversation => return self.direct_failed(error),

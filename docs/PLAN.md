@@ -72,10 +72,9 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T257 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T257, T259 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
 - [ ] **T258** — **Client : gestes hors administration** (F283, F310, F570, F571, F574, F587). La fiche : crayon, corbeilles, « Expulser ? », clic dehors, ma propre fiche. Message et aperçu dans leur menu, « Retirer du groupe », ma photo et celle du serveur, thème importé, « Vider la file », « Tout arrêter », croix à la place des textes. Tests : pour chacun, un seul clic n'envoie rien, le second envoie une fois.
-- [ ] **T259** — **Client : onglet « Canaux »** (F258, F576, F578, F580, F582, F583). Liste par catégorie, gestes, création sur une ligne, panneau de réglages, colonnes et seuil de 1 140, durées sans « Appliquer ». Les flèches ↑ ↓ et le menu « Catégorie » restent jusqu'à T260. Tests : largeurs de F576 ; Échap avec les réglages ouverts ; ordre égal à celui de la barre de gauche ; durée allongée, raccourcie ; canal supprimé pendant ses réglages.
 - [ ] **T260** — **Client : ranger les canaux** (F581). Glisser, défilement au bord, flèches sur la poignée ; les anciens moyens disparaissent. Tests : ceux de F581, avec la position envoyée au serveur.
 - [ ] **T261** — **Client : onglet « GIF »** (F251, F571, F588). Grille, recherche, gestes, place gardée, croix des résultats d'import. Tests : ceux de F588, recherche d'une lettre, « Voir plus » pendant une recherche.
 - [ ] **T262** — **Client : onglet « Membres »** (F584 à F586). Trois groupes, recherche, rôle, bannissement sous la ligne, levée, mise à jour, dates en français et en anglais. Tests : arrivée et départ pendant « Voir plus », puis pendant une relecture ; nombre juste quand quelqu'un d'une page non chargée arrive ; plus de 50 bannis ; ma ligne ; fin d'un bannissement ; refus du dernier admin.

@@ -7,17 +7,17 @@ use disvoice_protocol::{
 };
 
 use super::super::focus::TotalQuotaEntry;
-use super::super::intent::{CleanupChoice, Intent, StorageIntent};
+use super::super::intent::{CleanupChoice, Intent, SelectId, StorageIntent};
+use super::super::model::AppModel;
 use super::super::panels::admin::AdminPanel;
 use super::super::panels::storage::{RETENTIONS, Removal, Removing, Stage, StoragePanel};
 use super::super::storage_alert::{AlertClosed, banner_shown};
 use super::super::time::TimeZoneChoice;
-use super::field_view;
 use super::storage_types::{
-    RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
-    StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
-    TotalQuotaView,
+    RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView, StorageLimitsView,
+    StorageLineView, StorageView, StoredFileView, TotalQuotaView,
 };
+use super::{SelectView, field_view};
 use crate::i18n::{Lang, Removed, StorageLabel, StorageText, file_size};
 use crate::state::ServerState;
 
@@ -232,8 +232,30 @@ fn channel_name(state: &ServerState, channel: ChannelId) -> String {
         .map_or_else(|| "?".to_owned(), |info| info.name.to_string())
 }
 
-/// Deletion shown before its confirmation, on any tab.
-pub(super) fn removal(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Option<RemovalView> {
+/// Cleanup shown before its confirmation, on any tab.
+pub(super) fn cleanup_removal(
+    panel: &AdminPanel,
+    state: &ServerState,
+    lang: Lang,
+) -> Option<RemovalView> {
+    let cleanup = panel.storage.retention_shown().is_none();
+    cleanup.then(|| removal(panel, state, lang)).flatten()
+}
+
+/// What shorter durations of this channel would remove (F258).
+pub(super) fn retention_removal(
+    panel: &AdminPanel,
+    state: &ServerState,
+    channel: ChannelId,
+    lang: Lang,
+) -> Option<RemovalView> {
+    let shown = panel.storage.retention_shown()?;
+    (shown.channel == channel)
+        .then(|| removal(panel, state, lang))
+        .flatten()
+}
+
+fn removal(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Option<RemovalView> {
     let Removing { removal, stage } = panel.storage.removing?;
     let view = match stage {
         Stage::Planning { .. } => RemovalView {
@@ -289,42 +311,42 @@ fn removed(removal: Removal, panel: &AdminPanel, state: &ServerState) -> Removed
     }
 }
 
-/// Retention choice open for a channel (F258).
-pub(super) fn retention_editor(panel: &AdminPanel, lang: Lang) -> Option<RetentionEditView> {
-    let draft = panel.storage.retention?;
-    let options = |current: Retention, pick: fn(Retention) -> StorageIntent| {
-        RETENTIONS
-            .into_iter()
-            .map(|retention| RetentionOptionView {
-                label: StorageLabel::Retention(retention).text(lang).to_owned(),
-                selected: retention == current,
-                action: storage(pick(retention)),
-            })
-            .collect()
+/// How long a channel keeps its files, then its messages (F258).
+pub(super) fn durations(
+    model: &AppModel,
+    panel: &AdminPanel,
+    channel: &ChannelInfo,
+) -> (SelectView, SelectView) {
+    let (id, lang) = (channel.id, model.lang());
+    let kept = panel.storage.durations(channel);
+    let choice = |what: &str, title: StorageLabel, current: Retention, keep: Keep| {
+        model.select(
+            SelectId::new(format!("channel-keep-{what}-{id}")),
+            title.text(lang),
+            &current,
+            RETENTIONS,
+            |value| StorageLabel::Retention(*value).text(lang).to_owned(),
+            |value| storage(keep(id, value)),
+        )
     };
-    Some(RetentionEditView {
-        channel: draft.channel,
-        files: options(draft.keep_files, StorageIntent::KeepFiles),
-        messages: options(draft.keep_messages, StorageIntent::KeepMessages),
-        hint: StorageLabel::NoCleanupHint.text(lang).to_owned(),
-        apply: storage(StorageIntent::ApplyRetention),
-    })
+    (
+        choice(
+            "files",
+            StorageLabel::KeepFiles,
+            kept.keep_files,
+            StorageIntent::KeepFiles,
+        ),
+        choice(
+            "messages",
+            StorageLabel::KeepMessages,
+            kept.keep_messages,
+            StorageIntent::KeepMessages,
+        ),
+    )
 }
 
-/// Retention of a channel, on its button; highlighted when it is not
-/// "forever".
-pub(super) fn retention_setting(channel: &ChannelInfo, lang: Lang) -> RetentionOptionView {
-    RetentionOptionView {
-        label: StorageText::RetentionSetting {
-            files: channel.keep_files,
-            messages: channel.keep_messages,
-        }
-        .text(lang),
-        selected: (channel.keep_files, channel.keep_messages)
-            != (Retention::Forever, Retention::Forever),
-        action: storage(StorageIntent::EditRetention(channel.id)),
-    }
-}
+/// The duration chosen for a channel, as an action.
+type Keep = fn(ChannelId, Retention) -> StorageIntent;
 
 /// Alert banner (F260): only to an admin of the displayed server, while
 /// the server says the storage is near its limit and the admin did not

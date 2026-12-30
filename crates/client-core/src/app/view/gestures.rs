@@ -100,7 +100,7 @@ impl AppModel {
     pub(super) fn rename_view(&self) -> Option<RenameView> {
         let edit = self.gestures.edit.as_ref()?;
         let placeholder = match edit.target {
-            EditTarget::Folder(_) => String::new(),
+            EditTarget::Folder(_) | EditTarget::Place(..) => String::new(),
             EditTarget::Group(..) => GroupLabel::NamePlaceholder.text(self.lang()).to_owned(),
         };
         Some(RenameView {

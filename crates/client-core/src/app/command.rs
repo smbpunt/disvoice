@@ -100,9 +100,11 @@ pub(crate) enum Purpose {
     CancelUpload,
     /// GIF library (F250, F251): its `ack` counts too.
     Gif(GifRequest),
-    /// Storage setting (retention, limits, F258, F259): a refusal is said
-    /// in the admin menu.
+    /// Storage setting (limits, F259): a refusal is said in the admin menu.
     Storage(crate::i18n::StorageAction),
+    /// Durations of a channel (F258): refused, they go back to those of the
+    /// server.
+    Retention(super::panels::storage::RetentionDraft),
     /// `set_nickname` (F278, F283): a refusal is said in the banner.
     Nickname,
     /// Request of a member's card (F283, F296, F302, F310): its `ack`

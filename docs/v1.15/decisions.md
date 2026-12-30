@@ -169,6 +169,7 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X178** — Sur la page d'administration (T256) : « Retour au serveur » ferme tout d'un coup ; changer d'onglet abandonne ce qui est en cours dans l'onglet quitté, sauf le texte tapé et un nettoyage déjà envoyé ; en vocal sur un autre serveur, le bloc vocal dit le canal et le serveur.
 - **X179** — `members_changed` suit chaque `user_disconnected` : bannir un membre visible en envoie deux. La base est interrogée même sans date à écrire, sinon l'annonce arriverait plus vite pour un Invisible (T257).
 - **X180** — Le début de la clé ne trouve qu'un banni jamais venu : pour les autres, la clé n'est pas affichée (T257).
+- **X181** — Onglet « Canaux » (T259) : l'engrenage du canal ouvert referme ses réglages ; une durée envoyée s'affiche tout de suite et revient en arrière si le serveur refuse ; raccourcir une durée pendant un nettoyage est refusé, avec un message ; un nom tapé pendant une coupure est perdu en changeant d'onglet, le bandeau le dit.
 
 ## Se servir du crayon et de la corbeille
 

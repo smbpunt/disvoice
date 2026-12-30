@@ -12,11 +12,11 @@ pub(crate) use gifs::GifsPanel;
 pub(crate) use members::{BanDraft, MembersPanel, ban_duration};
 pub(crate) use server::ServerPanel;
 
-use disvoice_protocol::{ServerName, UserId};
+use disvoice_protocol::{ChannelId, ServerName, UserId};
 
 use super::super::field_text::{FieldText, Revisions};
 use super::super::focus::Form;
-use super::super::intent::{AdminTab, AdminTarget, Field};
+use super::super::intent::{AdminTab, Field};
 use super::super::model::member_card::{CardStep, MemberCard};
 use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
@@ -26,7 +26,6 @@ use crate::servers::ServerId;
 /// Destructive action awaiting its confirmation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pending {
-    Delete(AdminTarget),
     Kick(UserId),
 }
 
@@ -60,7 +59,6 @@ pub(crate) fn owns(field: Field) -> bool {
     match field {
         Field::NewCategory
         | Field::NewChannel
-        | Field::Rename
         | Field::ServerName
         | Field::ServerPassword
         | Field::BanDuration
@@ -72,7 +70,9 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::CleanupDays
         | Field::CleanupDirectDays
         | Field::PreviewAllowedDomain
-        | Field::PreviewBlockedDomain => true,
+        | Field::PreviewBlockedDomain
+        // The name of a row changed in place, by its pencil (F568).
+        | Field::Rename => true,
         Field::MemberQuery
         | Field::Host
         | Field::Port
@@ -111,9 +111,7 @@ impl AdminPanel {
     /// Edited field of the menu, if it exists at the moment.
     pub(crate) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         match field {
-            Field::NewCategory | Field::NewChannel | Field::Rename => {
-                self.channels.field_mut(field)
-            }
+            Field::NewCategory | Field::NewChannel => self.channels.field_mut(field),
             Field::ServerName | Field::ServerPassword => self.server_tab.field_mut(field),
             Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
             Field::GifName => self.gifs.rename.as_mut().map(|(_, text)| text),
@@ -125,7 +123,8 @@ impl AdminPanel {
             Field::CleanupDirectDays => Some(&mut self.storage.direct_days),
             Field::PreviewAllowedDomain => Some(&mut self.previews.allowed),
             Field::PreviewBlockedDomain => Some(&mut self.previews.blocked),
-            Field::MemberQuery
+            Field::Rename
+            | Field::MemberQuery
             | Field::Host
             | Field::Port
             | Field::Nickname
@@ -145,19 +144,22 @@ impl AdminPanel {
 
     /// Escape closes one thing at a time (F578): a field, what asks for a
     /// confirmation, the choice of a ban, the card, the deletion shown, the
-    /// retention choice; `false` if there was nothing (the page then closes).
+    /// settings of a channel; `false` if there was nothing (the page then
+    /// closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
         self.cancel_field()
             || self.cancel_pending()
             || self.cancel_ban()
             || self.card.take().is_some()
-            || self.storage.cancel()
+            || self.storage.drop_preview()
+            || self.channels.settings.take().is_some()
     }
 
-    fn cancel_field(&mut self) -> bool {
+    /// Closes the field open on the page.
+    pub(crate) fn cancel_field(&mut self) -> bool {
         self.card_leaves(|step| matches!(step, CardStep::Rename(_)))
-            || self.channels.rename.take().is_some()
+            || (self.tab == AdminTab::Channels && self.channels.new_category.take().is_some())
             || self.gifs.rename.take().is_some()
     }
 
@@ -186,7 +188,9 @@ impl AdminPanel {
     /// Another tab: what is in progress in this one closes, what is typed
     /// and a cleanup sent stay.
     pub(crate) fn leave_tab(&mut self) {
+        let typed = self.channels.new_category.take();
         while self.cancel() {}
+        self.channels.new_category = typed.filter(|name| !name.text().trim().is_empty());
     }
 
     /// Form in front, for the keyboard (F71): that of the card over the page,
@@ -204,6 +208,15 @@ impl AdminPanel {
             AdminTab::LinkPreviews => Form::AdminPreviews,
             AdminTab::Theme => Form::AdminTheme,
         })
+    }
+
+    /// Opens the settings of a channel, or closes them: what a shorter
+    /// duration of another one would remove is no longer shown.
+    pub(crate) fn show_settings(&mut self, channel: Option<ChannelId>) {
+        if self.channels.settings != channel {
+            self.storage.drop_retention_preview();
+        }
+        self.channels.settings = channel;
     }
 
     /// Prepares the ban of a user.

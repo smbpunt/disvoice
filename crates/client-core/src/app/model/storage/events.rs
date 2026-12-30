@@ -4,28 +4,31 @@
 //! covers; a new message counts for the cleanups of its channel, a pin
 //! for the retention of its channel or for the purge of the direct
 //! messages, a reconnection for every deletion, events may have been
-//! missed), and a retention choice closes once the
-//! layout shows it applied.
+//! missed). The durations of a channel follow what the server says of it.
 
-use disvoice_protocol::{ChannelId, ChannelInfo, CleanupAction, ServerMessage};
+use disvoice_protocol::{ChannelId, CleanupAction, ServerMessage};
 
-use super::super::super::panels::storage::{Removal, RetentionDraft, Stage, StoragePanel};
+use super::super::super::panels::storage::{Removal, Stage};
+use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::admin_panel;
 use crate::servers::{ServerEvent, ServerEventKind};
 
 impl AppModel {
     /// Follows the server events for the storage of the admin menu.
-    pub(crate) fn storage_event(&mut self, event: &ServerEvent) {
+    pub(crate) fn storage_event(&mut self, event: &ServerEvent, states: &dyn ServerStates) {
         let Some(panel) = admin_panel(&mut self.panel).filter(|panel| panel.server == event.server)
         else {
             return;
         };
         let tab = &mut panel.storage;
-        if let ServerEventKind::Message(message) = &event.kind
-            && let ServerMessage::LayoutChanged { channels, .. } = &**message
-        {
-            close_applied(tab, channels);
+        // Read again from the server: what was sent before the cut is either
+        // there or lost.
+        if matches!(event.kind, ServerEventKind::Synchronized) {
+            tab.retention_sent.clear();
+        }
+        if let Some(state) = states.state(event.server) {
+            tab.follow_retention(|channel| state.channel(channel));
         }
         let Some(removing) = tab.removing.as_mut() else {
             return;
@@ -36,20 +39,6 @@ impl AppModel {
         if outdates(removing.removal, &event.kind) {
             preview.outdated = true;
         }
-    }
-}
-
-/// The retention choice closes when the server's layout carries it.
-fn close_applied(tab: &mut StoragePanel, channels: &[ChannelInfo]) {
-    let applied = |draft: RetentionDraft| {
-        channels.iter().any(|channel| {
-            channel.id == draft.channel
-                && (channel.keep_files, channel.keep_messages)
-                    == (draft.keep_files, draft.keep_messages)
-        })
-    };
-    if tab.retention.is_some_and(applied) {
-        tab.retention = None;
     }
 }
 

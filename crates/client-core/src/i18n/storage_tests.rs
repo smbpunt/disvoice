@@ -96,22 +96,15 @@ fn the_alert_keeps_the_specification_words() {
 }
 
 /// F270: "forever" for both files and messages reads as no automatic
-/// cleanup, in French and in English; any other choice names both.
+/// cleanup, in French and in English.
 #[test]
 fn forever_twice_reads_as_no_automatic_cleanup() {
-    let setting = |files, messages| StorageText::RetentionSetting { files, messages };
-    let never = setting(Retention::Forever, Retention::Forever);
-    assert_eq!(
-        never.text(Lang::Fr),
-        "Rétention : aucun nettoyage automatique"
-    );
-    assert_eq!(never.text(Lang::En), "Retention: no automatic cleanup");
-    assert_eq!(
-        setting(Retention::Forever, Retention::Days7).text(Lang::Fr),
-        "Rétention : fichiers toujours, messages 7 jours"
-    );
-    assert_eq!(
-        setting(Retention::Days30, Retention::Forever).text(Lang::En),
-        "Retention: files 30 days, messages forever"
-    );
+    let hint = |lang| StorageLabel::NoCleanupHint.text(lang);
+    let forever = |lang| StorageLabel::Retention(Retention::Forever).text(lang);
+    for (lang, reads) in [
+        (Lang::Fr, "aucun nettoyage automatique"),
+        (Lang::En, "no automatic cleanup"),
+    ] {
+        assert!(hint(lang).contains(forever(lang)) && hint(lang).contains(reads));
+    }
 }

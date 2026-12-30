@@ -7,7 +7,7 @@ use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, AppView, Inten
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 
@@ -16,7 +16,7 @@ use super::modals::confirmation;
 use super::widgets::{caption, error_text, panel};
 use super::{
     Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_server,
-    admin_storage, admin_theme, member_card, notice, top_bar, window_controls,
+    admin_settings, admin_storage, admin_theme, member_card, notice, top_bar, window_controls,
 };
 use crate::keys::ADMIN_PAGE;
 use crate::theme::Theme;
@@ -33,22 +33,37 @@ pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> An
         .children(said.map(|said| notice::bar(said, TipSide::Below, ctx)))
         .child(tab(admin, ctx, cx).flex_1().min_h_0());
     let card = admin.card.as_ref();
-    columns(t)
-        .child(admin_nav::column(admin, &view.controls, ctx))
-        .child(centre.flex_1().min_w_0().h_full())
+    let waiting = admin.waiting.is_some();
+    let settings = (admin.tab == AdminTab::Channels)
+        .then(|| {
+            admin_settings::column(
+                &admin.channels,
+                admin.error.as_ref(),
+                top(t),
+                |all| commands(all, waiting, t),
+                ctx,
+            )
+        })
+        .flatten();
+    let nav = admin_nav::column(admin, &view.controls, ctx);
+    columns(nav, centre, settings, t)
         .children(card.map(|card| member_card::render(card, ctx, cx)))
         .into_any_element()
 }
 
-/// The columns of the page, side by side: a third one goes after the content.
-fn columns(t: &Theme) -> Div {
-    // Where the client draws the title bar, its strip goes over the page: it
-    // moves the window and carries its buttons (F228).
-    let top = if window_controls::DRAWN {
+/// Room above the columns. Where the client draws the title bar, its strip goes
+/// over the page: it moves the window and carries its buttons (F228).
+fn top(t: &Theme) -> Pixels {
+    if window_controls::DRAWN {
         top_bar::height(t)
     } else {
         t.space.md
-    };
+    }
+}
+
+/// The columns of the page, side by side: the tabs, the content, and the
+/// settings of a channel if they are shown.
+pub(super) fn columns(nav: Div, centre: Div, settings: Option<Div>, t: &Theme) -> Div {
     // Without a name: the banner then keeps its own from one page to the other,
     // and GPUI goes on knowing whether the pointer is on it.
     div()
@@ -59,16 +74,19 @@ fn columns(t: &Theme) -> Div {
         .gap(t.space.md)
         .px(t.space.md)
         .pb(t.space.md)
-        .pt(top)
+        .pt(top(t))
         .bg(t.color.background)
         .text_color(t.color.text)
+        .child(nav)
+        .child(centre.flex_1().min_w_0().h_full())
+        .children(settings)
 }
 
 /// The tab shown, which scrolls under what must stay in sight.
 fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let body = match admin.tab {
-        AdminTab::Channels => admin_lists::channels_tab(admin, ctx, cx),
+        AdminTab::Channels => admin_lists::channels_tab(&admin.channels, ctx, cx),
         AdminTab::Members => admin_members::members_tab(&admin.members, ctx, cx),
         AdminTab::Server => admin_server::server_tab(&admin.server, ctx, cx),
         AdminTab::Gifs => admin_gifs::gifs_tab(admin, ctx, cx),
@@ -94,14 +112,19 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .children(admin.confirm.as_ref().map(|text| confirm(text, ctx)))
         .children(removal.map(|removal| admin_storage::removal(removal, ctx)))
         .child(scrolled(admin.tab, body, t));
+    framed(t)
+        .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
+        .child(commands(content, waiting, t))
+}
+
+/// The panel of the content.
+pub(super) fn framed(t: &Theme) -> Div {
     panel(t)
         .flex()
         .flex_col()
         .gap(t.space.xl)
         .px(t.space.x4l)
         .py(t.space.x4l)
-        .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
-        .child(commands(content, waiting, t))
 }
 
 /// What the page commands, dimmed and out of reach of the mouse while the
@@ -115,7 +138,7 @@ fn commands(content: Div, waiting: bool, t: &Theme) -> Div {
 }
 
 /// The content of a tab, from its top each time it is shown.
-fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
+pub(super) fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
     // Flex column, not block: see the settings page, whose text would otherwise
     // be measured without being wrapped.
     div()

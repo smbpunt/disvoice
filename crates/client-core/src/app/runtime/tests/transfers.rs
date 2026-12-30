@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use disvoice_server::RunningServer;
 
-use super::admin::{admin_channel, redeem};
+use super::admin::{admin_settings, open_settings, redeem};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Attachable, Field, FilesIntent, Intent};
 use crate::app::view::{AppView, ChatView, ComposerFilesView, MessageFileView};
@@ -272,20 +272,17 @@ async fn a_refusal_of_the_server_is_said_with_its_reason() {
     attach(&mut alice, vec![small]).await;
     alice.send(Intent::Admin(AdminIntent::Open));
     for expected in ["Admins seulement", "Personne"] {
-        let view = alice
-            .wait("accueil in the menu", |view| {
-                admin_channel(view, "accueil").is_some()
-            })
-            .await;
-        let row = admin_channel(&view, "accueil").expect("accueil");
-        let option = row.files.options.iter().find(|o| o.label == expected);
+        let shown = open_settings(&mut alice, "accueil").await;
+        let option = shown.files.options.iter().find(|o| o.label == expected);
         alice.send(option.expect("value offered").intent.clone().unwrap());
         alice
             .wait(expected, |view| {
-                admin_channel(view, "accueil").is_some_and(|row| row.files.value == expected)
+                admin_settings(view, "accueil").is_some_and(|open| open.files.value == expected)
             })
             .await;
     }
+    // The settings, then the page.
+    alice.send(Intent::Cancel);
     alice.send(Intent::Cancel);
     let view = alice
         .wait("attach gone", |view| composer_files(view).attach.is_none())

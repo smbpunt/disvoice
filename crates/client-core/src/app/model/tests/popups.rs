@@ -6,7 +6,10 @@ use disvoice_protocol::{ClientMessage, ErrorCode, Role};
 
 use super::{BOB, Harness, open_card};
 use crate::app::command::Command;
-use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminTab, AdminTarget, Field, Intent};
+use crate::app::inline_edit::EditTarget;
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, AdminTab, AdminTarget, Field, GestureIntent, Intent,
+};
 use crate::app::view::ModalView;
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
@@ -130,15 +133,14 @@ fn outside_click_cancels_a_removal() {
 fn no_outside_click_closes_the_administration() {
     let mut harness = admin_harness();
     let shown = |harness: &Harness| match harness.view().modal {
-        Some(ModalView::Admin(admin)) => Some(admin.channels.rename.is_some()),
+        Some(ModalView::Admin(_)) => Some(harness.view().renaming.is_some()),
         _ => None,
     };
     harness.intent(Intent::DismissOutside);
     assert_eq!(shown(&harness), Some(false));
     let target = AdminTarget::Channel(super::channel(super::DISCUSSION));
-    harness.intent(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::StartRename(target),
-    )));
+    let edit = GestureIntent::EditName(EditTarget::Place(ServerId(1), target));
+    harness.intent(Intent::Gesture(edit));
     harness.intent(Intent::DismissOutside);
     assert_eq!(shown(&harness), Some(true));
     harness.intent(Intent::Cancel);
@@ -181,6 +183,9 @@ fn tab_moves_through_the_add_server_form() {
 fn tab_moves_through_administration_tabs() {
     let mut harness = admin_harness();
     assert_eq!(focus(&harness).0, None);
+    let open = AdminIntent::Channels(AdminChannelIntent::NewCategory);
+    harness.intent(Intent::Admin(open));
+    assert_eq!(focus(&harness).0, Some(Field::NewCategory));
     harness.intent(Intent::FocusNext(Field::NewCategory));
     assert_eq!(focus(&harness).0, Some(Field::NewChannel));
     harness.intent(Intent::FocusNext(Field::NewChannel));

@@ -51,7 +51,7 @@ fn every_embedded_icon_loads_from_the_binary() {
         .chain([REPLY, PENCIL, PIN_OFF, TRASH, CHECK])
         .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
         .chain([VOLUME, VOLUME_OFF, ENLARGE, GRID])
-        .chain([PLUS, REVEAL, BELL_OFF, VIDEO, VIDEO_OFF])
+        .chain([LAYERS, PLUS, REVEAL, BELL_OFF, VIDEO, VIDEO_OFF])
         .collect();
     for path in &icons {
         let text = loaded_svg(path);

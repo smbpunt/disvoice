@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use disvoice_server::{ServerOptions, start};
 
-use super::admin::{admin_view, redeem};
+use super::admin::{admin_view, open_settings, redeem};
 use super::{Client, WAIT};
 use crate::app::intent::{AdminIntent, AdminTab, Intent, SelectIntent};
 use crate::app::view::{AppView, SelectView};
@@ -30,11 +30,9 @@ fn dropdown(view: &AppView, name: &str) -> Option<SelectView> {
         .iter()
         .flat_map(|view| &view.groups);
     let limits = limits.flat_map(|group| &group.selects);
-    let rights = admin
-        .channels
-        .channels
-        .iter()
-        .filter_map(|item| item.webcam.as_ref());
+    let open = admin.channels.settings.as_ref();
+    let voice = open.and_then(|settings| settings.voice.as_ref());
+    let rights = voice.map(|voice| &voice.webcam);
     let mut all = limits.chain(rights);
     all.find(|view| view.id.as_str().starts_with(name)).cloned()
 }
@@ -104,6 +102,7 @@ async fn the_menu_and_the_file_follow_each_other() {
 
     // Right of the voice channel, both ways too.
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
+    open_settings(&mut alice, "salon").await;
     let right = value(&mut alice, "channel-webcam-", "Tout le monde").await;
     choose(&alice, &right, "Personne");
     value(&mut alice, "channel-webcam-", "Personne").await;

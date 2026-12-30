@@ -33,10 +33,9 @@ pub struct AdminView {
     pub gifs: Option<super::gif_types::AdminGifsView>,
     /// "Storage" tab, when displayed (F255).
     pub storage: Option<super::StorageView>,
-    /// Deletion shown before its confirmation (F256, F258).
+    /// Cleanup shown before its confirmation (F256); what a shorter duration
+    /// removes is with the settings of its channel.
     pub removal: Option<super::RemovalView>,
-    /// Retention choice open for a channel (F258).
-    pub retention: Option<super::RetentionEditView>,
     /// "Link previews" tab, when displayed (F398 to F400).
     pub link_previews: Option<super::AdminPreviewsView>,
     /// "Theme" tab, when displayed (F506).

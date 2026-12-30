@@ -1,18 +1,21 @@
 //! Escape on the administration page closes one thing at a time (F578):
-//! dropdown, field, pending deletion, ban choice, card, shown deletion, then
-//! the page.
+//! dropdown, field, pending action, ban choice, card, shown deletion, settings
+//! of a channel, then the page. The field and what waits with these settings
+//! open: `admin_names`.
 
-use disvoice_protocol::Role;
+use disvoice_protocol::{Retention, Role};
 
-use super::storage::{panel, preview_files, read_tab, show_files, storage};
+use super::admin_channels::open_settings;
+use super::storage::{A, panel, read_tab, show_files, storage};
 use super::{BOB, DISCUSSION, Harness, channel, open_card, user};
+use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, Intent,
-    MemberCardIntent, StorageIntent,
+    AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent, Intent, MemberCardIntent,
+    StorageIntent,
 };
 use crate::app::view::AdminView;
 
-fn page(tab: AdminTab) -> Harness {
+pub(super) fn page(tab: AdminTab) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
@@ -20,8 +23,11 @@ fn page(tab: AdminTab) -> Harness {
     harness
 }
 
-fn channels(action: AdminChannelIntent) -> Intent {
-    Intent::Admin(AdminIntent::Channels(action))
+/// Another tab, then the "Channels" one again.
+pub(super) fn to_another_tab_and_back(harness: &mut Harness) {
+    for tab in [AdminTab::Members, AdminTab::Channels] {
+        harness.intent(Intent::Admin(AdminIntent::ShowTab(tab)));
+    }
 }
 
 fn members(action: AdminMemberIntent) -> Intent {
@@ -31,8 +37,6 @@ fn members(action: AdminMemberIntent) -> Intent {
 fn card(action: MemberCardIntent) -> Intent {
     Intent::MemberCard(action)
 }
-
-const TARGET: fn() -> AdminTarget = || AdminTarget::Channel(channel(DISCUSSION));
 
 /// Escape; the page after it.
 fn escape(harness: &mut Harness) -> AdminView {
@@ -46,38 +50,24 @@ fn closes(mut harness: Harness) {
     assert!(harness.view().modal.is_none());
 }
 
-fn is_open(view: &AdminView) -> bool {
-    let mut lists = view.channels.channels.iter().map(|item| &item.history);
-    lists.any(|list| list.open.is_some())
-}
-
 /// Dropdown, then field, then page.
 #[test]
 fn a_dropdown_before_a_field() {
     let mut harness = page(AdminTab::Channels);
-    harness.intent(channels(AdminChannelIntent::StartRename(TARGET())));
-    let list = panel(&harness).channels.channels[0].history.clone();
+    let target = AdminTarget::Channel(channel(DISCUSSION));
+    let edit = GestureIntent::EditName(EditTarget::Place(A, target));
+    harness.intent(Intent::Gesture(edit));
+    let list = panel(&harness).channels.new_parent;
     harness.intent(list.opening().expect("a choice"));
-    let view = panel(&harness);
-    assert!(is_open(&view) && view.channels.rename.is_some());
-    let view = escape(&mut harness);
-    assert!(!is_open(&view) && view.channels.rename.is_some());
-    let view = escape(&mut harness);
-    assert!(view.channels.rename.is_none());
-    closes(harness);
-}
-
-/// Field, then pending deletion, then page.
-#[test]
-fn a_field_before_a_pending_deletion() {
-    let mut harness = page(AdminTab::Channels);
-    harness.intent(channels(AdminChannelIntent::Delete(TARGET())));
-    harness.intent(channels(AdminChannelIntent::StartRename(TARGET())));
-    let view = panel(&harness);
-    assert!(view.confirm.is_some() && view.channels.rename.is_some());
-    let view = escape(&mut harness);
-    assert!(view.confirm.is_some() && view.channels.rename.is_none());
-    assert!(escape(&mut harness).confirm.is_none());
+    let state = |harness: &Harness| {
+        let list = panel(harness).channels.new_parent.open;
+        (list.is_some(), harness.view().renaming.is_some())
+    };
+    assert_eq!(state(&harness), (true, true));
+    escape(&mut harness);
+    assert_eq!(state(&harness), (false, true));
+    escape(&mut harness);
+    assert_eq!(state(&harness), (false, false));
     closes(harness);
 }
 
@@ -132,16 +122,17 @@ fn the_card_before_the_shown_deletion() {
     closes(harness);
 }
 
-/// A deletion being counted, then the choice of the retention, then the page.
+/// What a shorter duration erases, then the settings of the channel, then the
+/// page.
 #[test]
-fn the_deletion_before_the_retention() {
-    let mut harness = read_tab();
-    harness.intent(storage(StorageIntent::EditRetention(channel(DISCUSSION))));
-    preview_files(&mut harness);
-    let view = panel(&harness);
-    assert!(view.retention.is_some() && view.removal.is_some());
-    let view = escape(&mut harness);
-    assert!(view.retention.is_some() && view.removal.is_none());
-    assert!(escape(&mut harness).retention.is_none());
+fn the_shown_deletion_before_the_settings() {
+    let mut harness = page(AdminTab::Channels);
+    open_settings(&mut harness, DISCUSSION);
+    let shorter = StorageIntent::KeepFiles(channel(DISCUSSION), Retention::Days7);
+    harness.intent(storage(shorter));
+    let shown = |view: AdminView| view.channels.settings.map(|open| open.removal.is_some());
+    assert_eq!(shown(panel(&harness)), Some(true));
+    assert_eq!(shown(escape(&mut harness)), Some(false));
+    assert_eq!(shown(escape(&mut harness)), None);
     closes(harness);
 }

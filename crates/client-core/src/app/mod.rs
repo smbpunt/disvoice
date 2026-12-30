@@ -247,20 +247,20 @@ pub use view::profile::{
 };
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminChannelsView,
-    AdminMemberView, AdminMembersView, AdminServerView, AdminView, AppView, AppearanceOption,
-    AppearanceView, AudioView, BanOption, BanView, CallBarView, CallStatus, CallView, CenterView,
-    ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ChatKindView, ChatView, ComposerView,
-    ConnectionBadge, ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView,
-    EntryClosedView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView,
-    HomeCardView, HomeView, IconTone, IdentityView, LevelMenuView, LevelOption, LevelView,
-    LogsView, MainView, MemberMenuView, MemberView, MembersView, MessageView, MicTestView,
-    ModalView, ModerationAction, ModerationView, NavTab, NicknameNoteView, NoticeView,
-    NotificationsView, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
-    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
-    ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareMenuRow,
-    ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
+    AdminGroupView, AdminMemberView, AdminMembersView, AdminServerView, AdminView, AppView,
+    AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView, CallStatus,
+    CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingsView,
+    ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption,
+    DevicesView, DirectRowView, DirectSectionView, EntryClosedView, ExportStatus, ExportView,
+    FieldView, FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView,
+    LevelMenuView, LevelOption, LevelView, LogsView, MainView, MemberMenuView, MemberView,
+    MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
+    NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParticipantIcon, ParticipantView,
+    PasswordView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
+    ServerMenuItem, ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView,
+    ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
     SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerFeed, ViewerSoundView,
-    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView, VoiceSettingsView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -354,9 +354,8 @@ pub use view::{
 };
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
-    RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
-    StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
-    TotalQuotaView,
+    RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView, StorageLimitsView,
+    StorageLineView, StorageView, StoredFileView, TotalQuotaView,
 };
 /// Search (F220 to F224).
 pub use view::{

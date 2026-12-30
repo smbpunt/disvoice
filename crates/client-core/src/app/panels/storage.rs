@@ -7,13 +7,17 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AlertPercent, ChannelId, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize,
-    QuotaBytes, QuotaSource, Retention, StorageLimits, StorageReport,
+    AlertPercent, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize, QuotaBytes,
+    QuotaSource, StorageLimits, StorageReport,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::TotalQuotaEntry;
 use crate::i18n::{Lang, StorageLabel, Translated, typed_size};
+
+mod retention;
+
+pub(crate) use retention::{RETENTIONS, RetentionDraft};
 
 /// Age beyond which a preview is asked again rather than confirmed: the
 /// protocol has no guard against a stale plan, files and messages age.
@@ -110,14 +114,6 @@ pub(crate) struct Removing {
     pub(crate) stage: Stage,
 }
 
-/// Retention chosen for a channel, not yet applied (F258).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RetentionDraft {
-    pub(crate) channel: ChannelId,
-    pub(crate) keep_files: Retention,
-    pub(crate) keep_messages: Retention,
-}
-
 /// State of the "Storage" tab and of the deletions of the admin menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StoragePanel {
@@ -129,7 +125,10 @@ pub(crate) struct StoragePanel {
     /// that its result is unknown or refused.
     pub(crate) outcome: Option<Translated>,
     pub(crate) removing: Option<Removing>,
-    pub(crate) retention: Option<RetentionDraft>,
+    /// Durations sent that the layout of the server does not show yet, one
+    /// line per channel: the
+    /// next choice starts from them, not from the ones they replace.
+    pub(crate) retention_sent: Vec<RetentionDraft>,
     pub(crate) max_file: FieldText,
     pub(crate) total_quota: FieldText,
     pub(crate) member_quota: FieldText,
@@ -146,7 +145,7 @@ impl StoragePanel {
             reading: None,
             outcome: None,
             removing: None,
-            retention: None,
+            retention_sent: Vec::new(),
             max_file: FieldText::written("", revisions),
             total_quota: FieldText::written("", revisions),
             member_quota: FieldText::written("", revisions),
@@ -173,12 +172,6 @@ impl StoragePanel {
             return false;
         }
         self.removing.take().is_some()
-    }
-
-    /// Escape: drops the deletion shown, then the retention choice;
-    /// `false` if there was neither. A cleanup sent is never cancelled.
-    pub(crate) fn cancel(&mut self) -> bool {
-        self.drop_preview() || self.retention.take().is_some()
     }
 
     /// Figures received: the limits shown again, unless being typed.
@@ -245,35 +238,6 @@ impl StoragePanel {
         })
     }
 }
-
-/// Does `new` keep less than `old`? "Forever" keeps the most.
-pub(crate) fn shortens(old: Retention, new: Retention) -> bool {
-    match (days(old), days(new)) {
-        (_, None) => false,
-        (None, Some(_)) => true,
-        (Some(old), Some(new)) => new < old,
-    }
-}
-
-/// Days kept; `None` for "forever".
-fn days(retention: Retention) -> Option<u32> {
-    match retention {
-        Retention::Forever => None,
-        Retention::Days7 => Some(7),
-        Retention::Days30 => Some(30),
-        Retention::Days90 => Some(90),
-        Retention::Days365 => Some(365),
-    }
-}
-
-/// The retention choices, in display order.
-pub(crate) const RETENTIONS: [Retention; 5] = [
-    Retention::Forever,
-    Retention::Days7,
-    Retention::Days30,
-    Retention::Days90,
-    Retention::Days365,
-];
 
 /// Size typed: a number, comma or point for decimals (",5" is a half),
 /// then a unit (o, Ko, Mo, Go, To, B, KB, MB, GB, TB, or Kio, Mio, Gio,

@@ -23,7 +23,7 @@ use disvoice_client_core::app::{
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, FocusHandle, InteractiveElement as _, KeyDownEvent, Keystroke, MouseDownEvent,
-    ParentElement as _, Pixels, ScrollHandle, SharedString, Stateful,
+    ParentElement as _, Pixels, ScrollHandle, SharedString, Size, Stateful,
     StatefulInteractiveElement as _, Styled as _, Window, anchored, div, point, svg,
 };
 
@@ -42,8 +42,8 @@ pub(crate) struct OpenList {
     /// What had the focus before the list: a field reached by a click, which
     /// the model does not know, gets it back.
     before: Cell<Option<FocusHandle>>,
-    /// Height of the window at this draw.
-    pub(crate) window_height: Cell<Pixels>,
+    /// Size of the window at this draw.
+    pub(crate) window: Cell<Size<Pixels>>,
     scroll: ScrollHandle,
     /// What the scroll was last placed for: it then stays where the wheel
     /// puts it.
@@ -55,7 +55,7 @@ impl OpenList {
         Self {
             focus,
             before: Cell::default(),
-            window_height: Cell::default(),
+            window: Cell::default(),
             scroll: ScrollHandle::new(),
             revealed: Cell::default(),
         }
@@ -115,13 +115,18 @@ pub(crate) fn select(view: &SelectView, ctx: &Ctx) -> Div {
         .items_start()
         .gap(t.space.xs)
         .child(caption(view.title.clone(), t))
-        .child(
-            div()
-                .relative()
-                .max_w_full()
-                .child(closed(view, ctx))
-                .children(view.open.map(|open| list(view, open, ctx))),
-        )
+        .child(with_list(closed(view, ctx), view, ctx).max_w_full())
+}
+
+/// The dropdown without its title, as wide as the place its row gives it.
+pub(crate) fn select_in_row(view: &SelectView, ctx: &Ctx) -> Div {
+    with_list(closed(view, ctx).w_full().justify_between(), view, ctx)
+}
+
+/// The closed dropdown, its list under it once open.
+fn with_list(closed: Stateful<Div>, view: &SelectView, ctx: &Ctx) -> Div {
+    let list = view.open.map(|open| list(view, open, ctx));
+    div().relative().child(closed).children(list)
 }
 
 /// The current value and the arrow.
@@ -163,7 +168,7 @@ fn list(view: &SelectView, open: OpenSelectView, ctx: &Ctx) -> gpui::Deferred {
     let state = ctx.open_list;
     let row = t.size.select_row;
     let around = (t.space.md + t.space.xs + t.size.border) * 2.;
-    let height = list_height(view.options.len(), row, state.window_height.get(), around);
+    let height = list_height(view.options.len(), row, state.window.get().height, around);
     state.reveal(open, row, height);
     let (keys, outside) = (ctx.intents.clone(), ctx.intents.clone());
     let zones = ctx.title_zones.clone();

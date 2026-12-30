@@ -1,20 +1,24 @@
-//! "Canaux" tab (F13, F26, F57, F73) of the administration menu, and the
-//! list rows it shares with the "Membres" tab
+//! "Canaux" tab (F580, F582) of the administration page: the line that
+//! creates a channel, then the categories and their channels, in the order of
+//! the left bar. The settings of a channel are beside
+//! ([`super::admin_settings`]). Also what the tab shares with "Membres"
 //! ([`super::admin_members`]).
 
 use disvoice_client_core::app::{
-    AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminIntent,
-    AdminTarget, AdminView, ChannelKindView, Field, Intent, SelectView, Step,
+    AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
+    AdminIntent, AdminTarget, ChannelKindView, ConfirmView, Field, Intent, NameView, Step,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
-    AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
+    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
 };
 
 use super::Ctx;
-use super::controls::{chip, danger_chip};
-use super::select::select;
-use super::widgets::caption;
+use super::controls::{by_tab, chip, tool_button};
+use super::select::select_in_row;
+use super::widgets::{Ground, Look, channel_sign, clickable, confirm, inline_name};
+use crate::icons;
 
 /// Click that passes along an administration action.
 pub(super) fn admin(
@@ -24,32 +28,17 @@ pub(super) fn admin(
     ctx.intents.on_click(Intent::Admin(action))
 }
 
-/// Arrow of a move, only active if the move is possible.
-fn step_chip(
-    id: String,
-    label: &'static str,
-    enabled: bool,
-    action: AdminIntent,
+fn act(
     ctx: &Ctx,
-) -> impl gpui::IntoElement {
-    chip(
-        SharedString::from(id),
-        label,
-        false,
-        enabled.then(|| admin(ctx, action)),
-        ctx.theme,
-    )
+    action: AdminChannelIntent,
+) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static {
+    admin(ctx, AdminIntent::Channels(action))
 }
 
 /// List row, separated from the next by a rule.
 pub(super) fn row(ctx: &Ctx) -> Div {
-    separated(line(ctx), ctx)
-}
-
-/// List item, separated from the next by a rule.
-fn separated(element: Div, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    element
+    line(ctx)
         .py(t.space.xs)
         .border_b(t.size.border)
         .border_color(t.color.divider)
@@ -59,122 +48,30 @@ fn line(ctx: &Ctx) -> Div {
     div().flex().items_center().gap(ctx.theme.space.md)
 }
 
-/// Name, or rename field in its place.
-fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement {
-    if renaming {
-        div()
-            .flex_1()
-            .child(ctx.input(Field::Rename, cx))
-            .into_any_element()
+/// What a field of the tab shows while it is empty.
+pub(crate) fn placeholder(field: Field) -> Option<AdminLabel> {
+    if field == Field::NewChannel {
+        Some(AdminLabel::NewChannel)
+    } else if field == Field::NewCategory {
+        Some(AdminLabel::NewCategory)
     } else {
-        // Never squeezed under half the least width of a name (F272).
-        div()
-            .flex_1()
-            .min_w(ctx.theme.size.admin_text_min / 2.)
-            .truncate()
-            .child(SharedString::from(name.to_owned()))
-            .into_any_element()
+        None
     }
 }
 
-/// Categories and channels.
-pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
-    let t = ctx.theme;
-    let channels = &view.channels;
+/// The creation of a channel, the list, then the creation of a category.
+pub(crate) fn channels_tab(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
+    let groups = view.groups.iter().map(|shown| group(shown, ctx, cx));
     div()
         .flex()
         .flex_col()
-        .gap(t.space.md)
-        .child(caption(AdminLabel::Categories.text(ctx.lang), t))
-        .child(
-            row(ctx)
-                .child(div().flex_1().child(ctx.input(Field::NewCategory, cx)))
-                .child(chip(
-                    "create-category",
-                    CommonLabel::Create.text(ctx.lang),
-                    true,
-                    Some(admin(
-                        ctx,
-                        AdminIntent::Channels(AdminChannelIntent::CreateCategory),
-                    )),
-                    t,
-                )),
-        )
-        .children(
-            channels
-                .categories
-                .iter()
-                .map(|category| category_row(category, ctx, cx)),
-        )
-        .child(caption(AdminLabel::Channels.text(ctx.lang), t).mt(t.space.md))
-        .child(new_channel(channels, ctx, cx))
-        .children(channels.channels.iter().map(|channel| {
-            let editor = view
-                .retention
-                .as_ref()
-                .filter(|editor| editor.channel == channel.id)
-                .map(|editor| super::admin_retention::retention_editor(editor, ctx));
-            channel_row(channel, ctx, cx).children(editor)
-        }))
+        .gap(ctx.theme.space.x2l)
+        .child(new_channel(view, ctx, cx))
+        .children(groups)
+        .child(new_category(view, ctx, cx))
 }
 
-fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
-    let target = AdminTarget::Category(category.id);
-    let id = |what: &str| format!("category-{what}-{}", category.id);
-    row(ctx)
-        .child(name_or_rename(&category.name, category.renaming, ctx, cx))
-        .child(step_chip(
-            id("up"),
-            "↑",
-            category.can_up,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down)),
-            ctx,
-        ))
-        .child(step_chip(
-            id("down"),
-            "↓",
-            category.can_down,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up)),
-            ctx,
-        ))
-        .child(rename_chip(id("rename"), category.renaming, target, ctx))
-        .child(danger_chip(
-            SharedString::from(id("delete")),
-            CommonLabel::Delete.text(ctx.lang),
-            admin(
-                ctx,
-                AdminIntent::Channels(AdminChannelIntent::Delete(target)),
-            ),
-            ctx.theme,
-        ))
-}
-
-fn rename_chip(
-    id: String,
-    renaming: bool,
-    target: AdminTarget,
-    ctx: &Ctx,
-) -> impl gpui::IntoElement {
-    let (label, action) = if renaming {
-        (
-            CommonLabel::Validate,
-            AdminIntent::Channels(AdminChannelIntent::ConfirmRename),
-        )
-    } else {
-        (
-            CommonLabel::Rename,
-            AdminIntent::Channels(AdminChannelIntent::StartRename(target)),
-        )
-    };
-    chip(
-        SharedString::from(id),
-        label.text(ctx.lang),
-        renaming,
-        Some(admin(ctx, action)),
-        ctx.theme,
-    )
-}
-
+/// Name, kind and category of a channel to create, on one line (F582).
 fn new_channel(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let kind = |id: &'static str, label: AdminLabel, kind: ChannelKindView| {
@@ -182,160 +79,244 @@ fn new_channel(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
             id,
             label.text(ctx.lang),
             view.new_kind == kind,
-            Some(admin(
-                ctx,
-                AdminIntent::Channels(AdminChannelIntent::SetNewChannelKind(kind)),
-            )),
+            Some(act(ctx, AdminChannelIntent::SetNewChannelKind(kind))),
             t,
         )
+        .flex_none()
     };
+    let kinds = div()
+        .flex()
+        .flex_none()
+        .gap(t.space.xs)
+        .child(kind(
+            "kind-text",
+            AdminLabel::TextKind,
+            ChannelKindView::Text,
+        ))
+        .child(kind(
+            "kind-voice",
+            AdminLabel::VoiceKind,
+            ChannelKindView::Voice,
+        ));
+    let field = div()
+        .debug_selector(|| "new-channel".into())
+        .flex_1()
+        .min_w_0()
+        .child(ctx.input(Field::NewChannel, cx));
+    // A long name of category ends with an ellipsis.
+    let parent = select_in_row(&view.new_parent, ctx)
+        .flex_none()
+        .w(t.size.admin_new_parent);
+    line(ctx)
+        .gap(t.space.sm)
+        .debug_selector(|| "creation".into())
+        .child(field)
+        .child(kinds)
+        .child(parent)
+        .child(create(
+            "create-channel",
+            AdminChannelIntent::CreateChannel,
+            ctx,
+        ))
+}
+
+fn create(id: &'static str, action: AdminChannelIntent, ctx: &Ctx) -> Stateful<Div> {
+    let label = CommonLabel::Create.text(ctx.lang);
+    let button = chip(id, label, true, Some(act(ctx, action)), ctx.theme);
+    button.debug_selector(|| id.into()).flex_none()
+}
+
+/// « Nouvelle catégorie », or its field once pressed (F582).
+fn new_category(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    if view.new_category.is_none() {
+        let button = div()
+            .id("new-category")
+            .debug_selector(|| "new-category".into())
+            .flex()
+            .items_center()
+            .gap(t.space.sm)
+            .px(t.space.md)
+            .py(t.space.xs)
+            .rounded(t.radius.md)
+            .border(t.size.border)
+            .border_color(t.color.transparent)
+            .text_size(t.text.sm)
+            .text_color(t.color.secondary)
+            .child(small_icon(icons::PLUS, ctx))
+            .child(AdminLabel::NewCategory.text(ctx.lang));
+        let open = act(ctx, AdminChannelIntent::NewCategory);
+        return div()
+            .flex()
+            .child(by_tab(clickable(button, Some(open), t), t));
+    }
+    let field = div()
+        .flex_1()
+        .min_w_0()
+        .child(ctx.input(Field::NewCategory, cx));
+    let cancel = chip(
+        "cancel-category",
+        CommonLabel::Cancel.text(ctx.lang),
+        false,
+        Some(act(ctx, AdminChannelIntent::CancelCategory)),
+        t,
+    );
+    line(ctx)
+        .child(field)
+        .child(create(
+            "create-category",
+            AdminChannelIntent::CreateCategory,
+            ctx,
+        ))
+        .child(cancel.flex_none())
+}
+
+/// A category, then its channels.
+fn group(view: &AdminGroupView, ctx: &Ctx, cx: &App) -> Div {
+    let category = view.category.as_ref();
+    let channels = view.channels.iter();
     div()
         .flex()
         .flex_col()
-        .gap(t.space.xs)
-        .child(
-            row(ctx)
-                .child(div().flex_1().child(ctx.input(Field::NewChannel, cx)))
-                .child(kind(
-                    "kind-text",
-                    AdminLabel::TextKind,
-                    ChannelKindView::Text,
-                ))
-                .child(kind(
-                    "kind-voice",
-                    AdminLabel::VoiceKind,
-                    ChannelKindView::Voice,
-                ))
-                .child(chip(
-                    "create-channel",
-                    CommonLabel::Create.text(ctx.lang),
-                    true,
-                    Some(admin(
-                        ctx,
-                        AdminIntent::Channels(AdminChannelIntent::CreateChannel),
-                    )),
-                    t,
-                )),
-        )
-        .child(parents(view, ctx))
+        .children(category.map(|category| category_row(category, ctx, cx)))
+        .children(channels.map(|channel| channel_row(channel, ctx, cx)))
 }
 
-/// Category of the new channel, as chosen.
-fn parents(view: &AdminChannelsView, ctx: &Ctx) -> Div {
+/// A category: the layers, its name, and a thin line above (D47).
+fn category_row(view: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let parents = view.parents.iter().enumerate().map(|(index, parent)| {
-        chip(
-            SharedString::from(format!("parent-{index}")),
-            parent.name.clone(),
-            parent.selected,
-            Some(admin(
-                ctx,
-                AdminIntent::Channels(AdminChannelIntent::SetNewChannelCategory(parent.id)),
-            )),
-            t,
-        )
-    });
-    div()
+    let sign = small_icon(icons::LAYERS, ctx).into_any_element();
+    let place = Row {
+        target: AdminTarget::Category(view.id),
+        name: &view.name,
+        delete: &view.delete,
+        moves: (view.can_up, view.can_down),
+    };
+    let name = div().font_weight(t.weight.semibold);
+    place_row(place, sign, name, None, ctx, cx)
+        .pt(t.space.md)
+        .border_t(t.size.border)
+        .border_color(t.color.divider)
+}
+
+/// A channel: its sign, its name, and its gear before its trash.
+fn channel_row(view: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
+    let place = Row {
+        target: AdminTarget::Channel(view.id),
+        name: &view.name,
+        delete: &view.delete,
+        moves: (view.can_up, view.can_down),
+    };
+    let sign = channel_sign(view.kind).into_any_element();
+    place_row(place, sign, div(), Some(gear(view, ctx)), ctx, cx)
+}
+
+/// What a category and a channel share on their row.
+struct Row<'a> {
+    target: AdminTarget,
+    name: &'a NameView,
+    delete: &'a ConfirmView,
+    /// It can move up, and down.
+    moves: (bool, bool),
+}
+
+/// Room of the handle, sign, name and pencil, then the commands at the right
+/// end. A long name ends with an ellipsis (F272).
+fn place_row(
+    view: Row,
+    sign: gpui::AnyElement,
+    name: Div,
+    gear: Option<Stateful<Div>>,
+    ctx: &Ctx,
+    cx: &App,
+) -> Div {
+    let t = ctx.theme;
+    let name = name
+        .truncate()
+        .text_size(t.text.md)
+        .child(SharedString::from(view.name.text.clone()));
+    let field = ctx.input(Field::Rename, cx);
+    let sign = div()
         .flex()
-        .flex_wrap()
+        .flex_none()
+        .justify_center()
+        .w(t.size.channel_mark)
+        .text_color(t.color.faint)
+        .child(sign);
+    let (up, down) = view.moves;
+    let commands = div()
+        .debug_selector(|| "commands".into())
+        .flex()
+        .flex_none()
+        .items_center()
         .gap(t.space.xs)
-        .child(caption(AdminLabel::ParentCategory.text(ctx.lang), t))
-        .children(parents)
-}
-
-/// Channel: its actions, then its settings on a second row.
-fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
-    separated(div().flex().flex_col().gap(ctx.theme.space.xs), ctx)
-        .child(channel_actions(channel, ctx, cx))
-        .child(channel_settings(channel, ctx))
-}
-
-/// Category, history (F57), access (F73), formatting (F199), files (F236),
-/// for a voice channel the bitrate (F26), the rights to share the screen
-/// (F119) and to turn on one's webcam (F469) and to launch music and videos (F541), each in a dropdown; retention
-/// (F258, F270), which opens its choice. The settings wrap onto as many
-/// lines as needed: all stay visible (F272).
-fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
-    let setting = |view: &SelectView| select(view, ctx);
+        .child(step_chip(view.target, Step::Down, up, ctx))
+        .child(step_chip(view.target, Step::Up, down, ctx))
+        .children(gear)
+        .child(confirm(view.delete, Look::Trash, ctx.intents, t));
     line(ctx)
-        .flex_wrap()
-        .items_end()
-        .pl(ctx.theme.size.admin_indent)
-        // A long category name ends with an ellipsis.
-        .child(
-            div()
-                .max_w(ctx.theme.size.admin_text_min)
-                .child(setting(&channel.category)),
-        )
-        .children(channel.bitrate.as_ref().map(setting))
-        .child(setting(&channel.history))
-        .child(setting(&channel.audience))
-        .child(setting(&channel.formatting))
-        .child(setting(&channel.files))
-        .children(channel.share.as_ref().map(setting))
-        .children(channel.webcam.as_ref().map(setting))
-        .children(channel.playback.as_ref().map(setting))
-        .child(super::admin_retention::retention_chip(
-            channel.id,
-            &channel.retention,
-            ctx,
-        ))
-}
-
-/// Name, then the actions: beside it while the name keeps its least width,
-/// under it otherwise; a long name ends with an ellipsis (F272).
-fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
-    let t = ctx.theme;
-    let icon = super::widgets::channel_sign(channel.kind);
-    line(ctx)
-        .flex_wrap()
-        .child(
-            line(ctx)
-                .flex_1()
-                .min_w(t.size.admin_text_min)
-                .child(
-                    div()
-                        .flex_none()
-                        .w(t.size.channel_mark)
-                        .text_color(t.color.faint)
-                        .child(icon),
-                )
-                .child(name_or_rename(&channel.name, channel.renaming, ctx, cx)),
-        )
-        .child(channel_buttons(channel, ctx))
-}
-
-/// Moves, rename and delete of a channel, kept together.
-fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let target = AdminTarget::Channel(channel.id);
-    let id = |what: &str| format!("channel-{what}-{}", channel.id);
-    line(ctx)
-        .flex_wrap()
-        .justify_end()
-        .ml_auto()
-        .child(step_chip(
-            id("up"),
-            "↑",
-            channel.can_up,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down)),
-            ctx,
-        ))
-        .child(step_chip(
-            id("down"),
-            "↓",
-            channel.can_down,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up)),
-            ctx,
-        ))
-        .child(rename_chip(id("rename"), channel.renaming, target, ctx))
-        .child(danger_chip(
-            SharedString::from(id("delete")),
-            CommonLabel::Delete.text(ctx.lang),
-            admin(
-                ctx,
-                AdminIntent::Channels(AdminChannelIntent::Delete(target)),
-            ),
+        .debug_selector(|| "place".into())
+        .py(t.space.xs)
+        // The handle of the drag, still to come.
+        .child(div().flex_none().w(t.size.icon))
+        .child(sign)
+        .child(inline_name(
+            name,
+            view.name,
+            field,
+            Ground::Page,
+            ctx.intents,
             t,
         ))
+        .child(div().flex_1())
+        .child(commands)
+}
+
+/// Arrow of a move, only active if the move is possible.
+fn step_chip(target: AdminTarget, step: Step, enabled: bool, ctx: &Ctx) -> Stateful<Div> {
+    let arrow = match step {
+        Step::Down => "\u{2191}",
+        Step::Up => "\u{2193}",
+    };
+    let action = AdminChannelIntent::Move(target, step);
+    chip(
+        SharedString::from(format!("move-{step:?}-{target:?}")),
+        arrow,
+        false,
+        enabled.then(|| act(ctx, action)),
+        ctx.theme,
+    )
+}
+
+/// Opens the settings of the channel, or closes them when they are (F583).
+fn gear(view: &AdminChannelView, ctx: &Ctx) -> Stateful<Div> {
+    let t = ctx.theme;
+    let (action, label) = if view.open {
+        (AdminChannelIntent::CloseSettings, AdminLabel::CloseSettings)
+    } else {
+        let open = AdminChannelIntent::OpenSettings(view.id);
+        (open, AdminLabel::ChannelSettings)
+    };
+    let id = SharedString::from(format!("channel-settings-{}", view.id));
+    let ground = if view.open {
+        t.color.selected
+    } else {
+        t.color.transparent
+    };
+    let button = tool_button(id, icons::SETTINGS, label.text(ctx.lang), t);
+    let button = button
+        .debug_selector(|| "gear".into())
+        .border(t.size.border)
+        .border_color(t.color.transparent)
+        .bg(ground);
+    by_tab(button.on_click(act(ctx, action)), t)
+}
+
+fn small_icon(path: &'static str, ctx: &Ctx) -> Svg {
+    let t = ctx.theme;
+    svg()
+        .path(path)
+        .flex_none()
+        .size(t.size.icon_sm)
+        .text_color(t.color.secondary)
 }

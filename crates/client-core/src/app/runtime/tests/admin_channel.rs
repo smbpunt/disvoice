@@ -1,16 +1,16 @@
 //! History and access of a channel (F57, F73) chosen in their dropdowns,
 //! end to end.
 
-use super::admin::{admin_channel, redeem};
+use super::admin::{admin_settings, open_settings, redeem};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Field, Intent};
-use crate::app::view::{AdminChannelView, AppView, SelectView};
+use crate::app::view::{AppView, ChannelSettingsView, SelectView};
 
-fn history(row: &AdminChannelView) -> &SelectView {
+fn history(row: &ChannelSettingsView) -> &SelectView {
     &row.history
 }
 
-fn audience(row: &AdminChannelView) -> &SelectView {
+fn audience(row: &ChannelSettingsView) -> &SelectView {
     &row.audience
 }
 
@@ -19,21 +19,16 @@ fn audience(row: &AdminChannelView) -> &SelectView {
 async fn choose_setting(
     alice: &mut Client,
     name: &str,
-    setting: fn(&AdminChannelView) -> &SelectView,
+    setting: fn(&ChannelSettingsView) -> &SelectView,
     value: &str,
 ) {
-    let view = alice
-        .wait("channel in the menu", |view| {
-            admin_channel(view, name).is_some()
-        })
-        .await;
-    let row = admin_channel(&view, name).expect("canal");
-    let options = &setting(row).options;
+    let shown = open_settings(alice, name).await;
+    let options = &setting(&shown).options;
     let option = options.iter().find(|option| option.label == value);
     alice.send(option.expect("value offered").intent.clone().unwrap());
     alice
         .wait(value, |view| {
-            admin_channel(view, name).is_some_and(|row| setting(row).value == value)
+            admin_settings(view, name).is_some_and(|open| setting(open).value == value)
         })
         .await;
 }

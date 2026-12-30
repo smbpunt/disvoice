@@ -7,7 +7,6 @@ use disvoice_protocol::{CleanupCount, Retention};
 use super::Lang;
 use super::files::size;
 pub use labels::StorageLabel;
-use labels::{english_retention, french_retention};
 use previews::{english_preview, french_preview};
 
 mod labels;
@@ -117,14 +116,6 @@ pub enum StorageText {
         /// Why.
         reason: String,
     },
-    /// Retention of a channel, on its button; "forever" for both reads
-    /// "no automatic cleanup" (F270).
-    RetentionSetting {
-        /// Files kept.
-        files: Retention,
-        /// Messages kept.
-        messages: Retention,
-    },
 }
 
 impl StorageText {
@@ -180,15 +171,6 @@ impl StorageText {
             Self::Unknown { reason } => {
                 format!("Résultat de la suppression inconnu : {reason}. Les chiffres sont relus.")
             }
-            Self::RetentionSetting {
-                files: Retention::Forever,
-                messages: Retention::Forever,
-            } => "Rétention : aucun nettoyage automatique".to_owned(),
-            Self::RetentionSetting { files, messages } => format!(
-                "Rétention : fichiers {}, messages {}",
-                french_retention(*files),
-                french_retention(*messages)
-            ),
         }
     }
 
@@ -236,15 +218,6 @@ impl StorageText {
             Self::Unknown { reason } => {
                 format!("Result of the deletion unknown: {reason}. The figures are read again.")
             }
-            Self::RetentionSetting {
-                files: Retention::Forever,
-                messages: Retention::Forever,
-            } => "Retention: no automatic cleanup".to_owned(),
-            Self::RetentionSetting { files, messages } => format!(
-                "Retention: files {}, messages {}",
-                english_retention(*files),
-                english_retention(*messages)
-            ),
         }
     }
 }

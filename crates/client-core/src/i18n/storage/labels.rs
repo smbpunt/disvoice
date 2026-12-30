@@ -110,10 +110,10 @@ pub enum StorageLabel {
     KeepFiles,
     /// Messages kept by a channel (F258).
     KeepMessages,
-    /// Button applying a retention.
-    Apply,
     /// "Forever" twice means no automatic cleanup (F270).
     NoCleanupHint,
+    /// A shorter duration is asked while a cleanup is applied (F258).
+    CleanupRunning,
     /// One retention choice.
     Retention(Retention),
 }
@@ -181,7 +181,7 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::Unexpected => "réponse inattendue du serveur",
         L::KeepFiles => "Fichiers gardés",
         L::KeepMessages => "Messages gardés",
-        L::Apply => "Appliquer",
+        L::CleanupRunning => "Une suppression est en cours : réessayez une fois terminée.",
         L::NoCleanupHint => {
             "« toujours » pour les fichiers et pour les messages : aucun nettoyage automatique."
         }
@@ -252,7 +252,7 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::Unexpected => "unexpected answer from the server",
         L::KeepFiles => "Files kept",
         L::KeepMessages => "Messages kept",
-        L::Apply => "Apply",
+        L::CleanupRunning => "A deletion is under way: try again once it is done.",
         L::NoCleanupHint => "“forever” for both files and messages: no automatic cleanup.",
         L::Retention(retention) => english_retention(retention),
     }

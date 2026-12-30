@@ -25,9 +25,9 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::Access(ServerAccess::PasswordProtected) => "Password-protected server",
         AdminLabel::NoCategory => "No category",
         AdminLabel::HistoryTitle => "History",
-        AdminLabel::AudienceTitle => "Access",
+        AdminLabel::AudienceTitle => "Who sees the channel",
         AdminLabel::FormattingTitle => "Formatting",
-        AdminLabel::FilesTitle => "Files",
+        AdminLabel::FilesTitle => "Who sends files",
         AdminLabel::BitrateTitle => "Bitrate",
         AdminLabel::CategoryTitle => "Category",
         AdminLabel::ShareRight => "Screen sharing",
@@ -65,11 +65,23 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::NewPassword => "New password",
         AdminLabel::MakePublic => "Make public",
         AdminLabel::SetPassword => "Set password",
-        AdminLabel::Categories => "CATEGORIES",
-        AdminLabel::Channels => "CHANNELS",
         AdminLabel::TextKind => "Text",
         AdminLabel::VoiceKind => "Voice",
-        AdminLabel::ParentCategory => "IN:",
+        AdminLabel::NewChannel => "Channel name",
+        AdminLabel::NewCategory => "New category",
+        AdminLabel::RenameHint => "Rename",
+        AdminLabel::DeleteChannelHint => "Delete the channel and its whole history",
+        AdminLabel::DeleteCategoryHint => "Delete the category; its channels stay",
+        AdminLabel::ChannelSettings => "Channel settings",
+        AdminLabel::CloseSettings => "Close the settings",
+        AdminLabel::NoChannelChosen => "Open the settings of a channel from the list.",
+        AdminLabel::TextChannel => "Text channel",
+        AdminLabel::VoiceChannel => "Voice channel",
+        AdminLabel::AccessGroup => "Access",
+        AdminLabel::MessagesGroup => "Messages",
+        AdminLabel::KeepGroup => "How long things stay",
+        AdminLabel::VoiceGroup => "Voice",
+        AdminLabel::MediaGroup => "Sharing and media",
         AdminLabel::Online => "ONLINE",
         AdminLabel::KickButton => "Kick",
         AdminLabel::StartBan => "Ban…",
@@ -127,12 +139,6 @@ fn ban_choice(choice: BanChoice) -> &'static str {
 pub(crate) fn text(text: &AdminText) -> String {
     match text {
         AdminText::Failed { action, reason } => format!("{}: {reason}", action_label(*action)),
-        AdminText::ConfirmDeleteCategory(name) => {
-            format!("Delete the category “{name}”? Its channels will have no category.")
-        }
-        AdminText::ConfirmDeleteChannel(name) => {
-            format!("Delete the channel “{name}” and all its history?")
-        }
         AdminText::ConfirmKick(name) => format!("Kick {name}? They can come back."),
         AdminText::Title(server) => format!("Administration — {server}"),
         AdminText::BanWho(name) => format!("Ban {name}:"),

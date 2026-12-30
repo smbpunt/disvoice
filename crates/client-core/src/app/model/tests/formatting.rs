@@ -9,6 +9,7 @@ use disvoice_protocol::{
     ChannelFormatting, ClientMessage, MessageBody, Role, ServerMessage, Timestamp,
 };
 
+use super::admin_channels::open_settings;
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
 use crate::app::FormatButton;
 use crate::app::command::Command;
@@ -206,17 +207,7 @@ fn the_analysis_is_kept_with_the_message() {
 fn an_admin_switches_the_channel_formatting() {
     let mut harness = harness();
     harness.intent(Intent::Admin(AdminIntent::Open));
-    let view = harness.view();
-    let admin = match view.modal {
-        Some(crate::app::view::ModalView::Admin(admin)) => *admin,
-        other => panic!("administration attendue : {other:?}"),
-    };
-    let row = admin
-        .channels
-        .channels
-        .iter()
-        .find(|row| row.id == channel(ANNONCES))
-        .expect("annonces");
+    let row = open_settings(&mut harness, ANNONCES);
     assert_eq!(row.formatting.value, "Activée");
     let other = row.formatting.options.iter().find(|option| !option.chosen);
     let commands = harness.intent(other.expect("the other value").intent.clone().unwrap());

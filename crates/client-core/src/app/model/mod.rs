@@ -351,7 +351,7 @@ impl AppModel {
             return self.playback_intent(*report, states);
         }
         let intent = self.resolve_choice(intent);
-        let intent = match self.take_gesture(intent) {
+        let intent = match self.take_gesture(intent, states) {
             ControlFlow::Continue(intent) => intent,
             ControlFlow::Break(commands) => return commands,
         };

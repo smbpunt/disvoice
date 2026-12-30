@@ -95,8 +95,9 @@ mod webcam_seats;
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use admin::{
-    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminMemberView, AdminMembersView,
-    AdminServerView, BanOption, BanView, ParentOption, RoleChange,
+    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
+    AdminMembersView, AdminServerView, BanOption, BanView, ChannelSettingsView, RoleChange,
+    VoiceSettingsView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};
@@ -201,9 +202,8 @@ pub use share_types::{
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
 pub use storage_types::{
-    RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
-    StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
-    TotalQuotaView,
+    RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView, StorageLimitsView,
+    StorageLineView, StorageView, StoredFileView, TotalQuotaView,
 };
 /// Imported themes (F500 to F504).
 pub use theme_notice::{ThemeNoticeAccept, ThemeNoticeLine, ThemeNoticeTone, ThemeNoticeView};

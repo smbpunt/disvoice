@@ -7,10 +7,11 @@ use disvoice_protocol::{
     FilePolicy, FileRequest, HistoryMode, Position, Role, ServerMessage, SharePolicy,
 };
 
+use super::admin_channels::open_settings;
 use super::{DISCUSSION, Harness, SALON, channel};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent};
-use crate::app::view::{AdminChannelView, ModalView, SelectView};
+use crate::app::view::SelectView;
 use crate::i18n::{AdminAction, LanguageChoice};
 use crate::servers::ServerId;
 
@@ -22,14 +23,6 @@ fn menu(language: LanguageChoice) -> Harness {
     harness.intent(Intent::SetLanguage(language));
     harness.intent(Intent::Admin(AdminIntent::Open));
     harness
-}
-
-fn row(harness: &Harness, id: u64) -> AdminChannelView {
-    let Some(ModalView::Admin(view)) = harness.view().modal else {
-        panic!("administration menu expected");
-    };
-    let mut channels = view.channels.channels.into_iter();
-    channels.find(|row| row.id == channel(id)).expect("channel")
 }
 
 fn labels(view: &SelectView) -> Vec<&str> {
@@ -62,7 +55,7 @@ fn admin_request(commands: &[Command], action: AdminAction) -> ClientMessage {
 #[test]
 fn the_history_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    let view = row(&harness, DISCUSSION).history;
+    let view = open_settings(&mut harness, DISCUSSION).history;
     assert_eq!(
         (view.title.as_str(), view.value.as_str()),
         ("Historique", "Depuis l'arrivée")
@@ -82,8 +75,8 @@ fn the_history_dropdown() {
 #[test]
 fn the_access_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    let view = row(&harness, DISCUSSION).audience;
-    assert_eq!(view.title, "Accès");
+    let view = open_settings(&mut harness, DISCUSSION).audience;
+    assert_eq!(view.title, "Qui voit le canal");
     assert_eq!(labels(&view), ["Pour tous", "Réservé aux admins"]);
     let commands = harness.choose(&view, "Réservé aux admins");
     assert_eq!(
@@ -99,7 +92,7 @@ fn the_access_dropdown() {
 #[test]
 fn the_formatting_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    let view = row(&harness, DISCUSSION).formatting;
+    let view = open_settings(&mut harness, DISCUSSION).formatting;
     assert_eq!(view.title, "Mise en forme");
     assert_eq!(labels(&view), ["Activée", "Désactivée"]);
     let commands = harness.choose(&view, "Désactivée");
@@ -116,8 +109,8 @@ fn the_formatting_dropdown() {
 #[test]
 fn the_files_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    let view = row(&harness, DISCUSSION).files;
-    assert_eq!(view.title, "Fichiers");
+    let view = open_settings(&mut harness, DISCUSSION).files;
+    assert_eq!(view.title, "Qui envoie des fichiers");
     assert_eq!(
         labels(&view),
         ["Tout le monde", "Admins seulement", "Personne"]
@@ -143,8 +136,11 @@ fn the_files_dropdown() {
 #[test]
 fn the_share_right_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    assert_eq!(row(&harness, DISCUSSION).share, None);
-    let view = row(&harness, SALON).share.expect("voice channel");
+    assert_eq!(open_settings(&mut harness, DISCUSSION).voice, None);
+    let view = open_settings(&mut harness, SALON)
+        .voice
+        .expect("voice channel")
+        .share;
     assert_eq!(view.title, "Partage d'écran");
     assert_eq!(
         labels(&view),
@@ -186,8 +182,11 @@ fn announced_bitrate(harness: &mut Harness, kbps: u32) {
 #[test]
 fn the_bitrate_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    assert_eq!(row(&harness, DISCUSSION).bitrate, None);
-    let view = row(&harness, SALON).bitrate.expect("voice channel");
+    assert_eq!(open_settings(&mut harness, DISCUSSION).voice, None);
+    let view = open_settings(&mut harness, SALON)
+        .voice
+        .expect("voice channel")
+        .bitrate;
     assert_eq!(view.title, "Débit");
     assert_eq!(
         labels(&view),
@@ -203,7 +202,10 @@ fn the_bitrate_dropdown() {
         }
     );
     announced_bitrate(&mut harness, 40);
-    let view = row(&harness, SALON).bitrate.expect("voice channel");
+    let view = open_settings(&mut harness, SALON)
+        .voice
+        .expect("voice channel")
+        .bitrate;
     assert_eq!(view.value, "40 kbit/s");
     assert_eq!(ticked(&view), ["40 kbit/s"]);
     assert_eq!(labels(&view)[..3], ["32 kbit/s", "40 kbit/s", "48 kbit/s"]);
@@ -215,7 +217,7 @@ fn the_bitrate_dropdown() {
 #[test]
 fn the_category_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
-    let view = row(&harness, DISCUSSION).category;
+    let view = open_settings(&mut harness, DISCUSSION).category;
     assert_eq!(
         (view.title.as_str(), view.value.as_str()),
         ("Catégorie", "Jeux")
@@ -241,16 +243,17 @@ fn the_category_dropdown() {
 /// F485: every title, current value and offered value in English.
 #[test]
 fn the_dropdowns_in_english() {
-    let harness = menu(LanguageChoice::En);
-    let salon = row(&harness, SALON);
+    let mut harness = menu(LanguageChoice::En);
+    let salon = open_settings(&mut harness, SALON);
+    let voice = salon.voice.expect("voice channel");
     let views = [
         salon.category,
-        salon.bitrate.expect("bitrate"),
+        voice.bitrate,
         salon.history,
         salon.audience,
         salon.formatting,
         salon.files,
-        salon.share.expect("share"),
+        voice.share,
     ];
     let shown = views
         .each_ref()
@@ -261,9 +264,9 @@ fn the_dropdowns_in_english() {
             ("Category", "Jeux"),
             ("Bitrate", "64 kbit/s"),
             ("History", "Since joining"),
-            ("Access", "Everyone"),
+            ("Who sees the channel", "Everyone"),
             ("Formatting", "On"),
-            ("Files", "Everyone"),
+            ("Who sends files", "Everyone"),
             ("Screen sharing", "Everyone"),
         ]
     );

@@ -201,6 +201,16 @@ pub(crate) struct Sizes {
     pub(crate) library_page: Pixels,
     /// Width of a card of "Vos serveurs" (F174).
     pub(crate) library_card: Pixels,
+    /// Least and largest width of the settings of a channel (F576).
+    pub(crate) channel_settings: (Pixels, Pixels),
+    /// Part of the window they take between the two.
+    pub(crate) channel_settings_share: f32,
+    /// Least width of a window that has them beside the list.
+    pub(crate) channel_settings_beside: Pixels,
+    /// Width of the dropdown of one of them.
+    pub(crate) channel_setting: Pixels,
+    /// Width of the category of a channel to create (F582).
+    pub(crate) admin_new_parent: Pixels,
     /// Width of the menu of a folder (F176).
     pub(crate) folder_menu: Pixels,
     /// Width of the menu of a message (F226).
@@ -354,6 +364,11 @@ impl Sizes {
             mention_lines: 2,
             library_page: px(1080.),
             library_card: px(320.),
+            channel_settings: (px(400.), px(560.)),
+            channel_settings_share: 0.32,
+            channel_settings_beside: px(1140.),
+            channel_setting: px(176.),
+            admin_new_parent: px(134.),
             folder_menu: px(220.),
             message_menu: px(200.),
             select_menu: px(160.),

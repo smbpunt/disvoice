@@ -128,9 +128,8 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
 /// Admin menu field.
 fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
     match field {
-        Field::NewCategory => Some(&admin.channels.new_category),
+        Field::NewCategory => admin.channels.new_category.as_ref(),
         Field::NewChannel => Some(&admin.channels.new_channel),
-        Field::Rename => admin.channels.rename.as_ref(),
         Field::ServerName => Some(&admin.server.name),
         Field::ServerPassword => Some(&admin.server.password),
         Field::BanDuration => admin
@@ -164,6 +163,7 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::EmojiSearch
         | Field::Search
         | Field::MemberNickname
+        | Field::Rename
         | Field::ProfileNickname
         | Field::ProfileTagline
         | Field::ProfileLink => None,

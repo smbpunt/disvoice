@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 42 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 44 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -57,6 +57,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T259.1** — Créer un canal et une catégorie, régler un canal vocal : tout est à sa place, comme sur la [maquette](spec.md#4-onglet--canaux-).
 - **T259.2** — Allonger puis raccourcir une durée de garde : la première s'applique tout de suite, la seconde montre ce qui partirait.
 - **T259.3** — Fenêtre à 1 140 pixels, noms longs, en anglais : la ligne de création tient.
+- **T259.4** — Fenêtre à 860 pixels, réglages ouverts : ouvrir chaque liste déroulante, elle est entière et au-dessus du panneau. Tab passe par le crayon, l'engrenage et la corbeille de chaque ligne.
+- **T259.5** — Signe et trait des catégories, dans un thème clair et un thème sombre.
 - **T260.1** — Glisser un canal vers le haut, vers le bas, dans une autre catégorie, dans une vide, hors catégorie ; glisser une catégorie. Il tombe où la ligne le montre.
 - **T260.2** — Longue liste : elle défile quand on glisse au bord.
 - **T260.3** — Au clavier, flèches sur la poignée, d'une catégorie à l'autre.

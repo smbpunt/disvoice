@@ -6,6 +6,7 @@ use disvoice_protocol::{
     Role, ServerMessage,
 };
 
+use super::admin_channels::{open_settings, settings};
 use super::{DISCUSSION, Harness, ME, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
@@ -89,14 +90,17 @@ fn admin_menu_only_for_admins() {
 #[test]
 fn create_categories_and_channels() {
     let mut harness = admin_harness();
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::CreateCategory)
-        ),
-        None
-    );
-    assert!(panel(&harness).error.is_some());
+    // Its field is closed: nothing to create.
+    assert!(panel(&harness).channels.new_category.is_none());
+    let create = || AdminIntent::Channels(AdminChannelIntent::CreateCategory);
+    assert_eq!(admin(&mut harness, create()), None);
+    assert!(panel(&harness).error.is_none());
+    harness.intent(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::NewCategory,
+    )));
+    assert_eq!(harness.view().focus, Some(Field::NewCategory));
+    assert_eq!(admin(&mut harness, create()), None);
+    assert!(panel(&harness).error.is_some(), "a name is needed");
     harness.intent(Intent::Edit(Field::NewCategory, " Raids ".into()));
     let created = admin(
         &mut harness,
@@ -105,7 +109,7 @@ fn create_categories_and_channels() {
     assert!(
         matches!(created, Some(ClientMessage::CreateCategory { name }) if name.as_str() == "Raids")
     );
-    assert_eq!(panel(&harness).channels.new_category.text, "");
+    assert!(panel(&harness).channels.new_category.is_none(), "it closes");
 
     harness.intent(Intent::Edit(Field::NewChannel, "vocal 2".into()));
     harness.intent(Intent::Admin(AdminIntent::Channels(
@@ -114,7 +118,7 @@ fn create_categories_and_channels() {
     harness.intent(Intent::Admin(AdminIntent::Channels(
         AdminChannelIntent::SetNewChannelCategory(Some(category(2))),
     )));
-    assert!(panel(&harness).channels.parents[2].selected);
+    assert_eq!(panel(&harness).channels.new_parent.value, "Vide");
     let created = harness.intent(Intent::Submit(Field::NewChannel));
     assert_eq!(
         request(&created),
@@ -131,14 +135,9 @@ fn create_categories_and_channels() {
 #[test]
 fn channel_history_and_audience() {
     let mut harness = admin_harness();
+    open_settings(&mut harness, DISCUSSION);
     let shown = |harness: &Harness| {
-        let view = panel(harness);
-        let row = view
-            .channels
-            .channels
-            .into_iter()
-            .find(|row| row.id == channel(DISCUSSION))
-            .unwrap();
+        let row = settings(harness);
         (row.history.value, row.audience.value)
     };
     let (history, audience) = shown(&harness);
@@ -164,21 +163,11 @@ fn channel_history_and_audience() {
     assert_eq!(audience, "Réservé aux admins");
 }
 
-/// F13: rename and move.
+/// F13: move; the names are in `admin_names`.
 #[test]
-fn rename_and_move() {
+fn move_channels_and_categories() {
     let mut harness = admin_harness();
     let target = AdminTarget::Channel(channel(DISCUSSION));
-    harness.intent(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::StartRename(target),
-    )));
-    assert_eq!(panel(&harness).channels.rename.unwrap().text, "discussion");
-    harness.intent(Intent::Edit(Field::Rename, "blabla".into()));
-    let renamed = harness.intent(Intent::Submit(Field::Rename));
-    assert!(
-        matches!(request(&renamed), Some(ClientMessage::RenameChannel { name, .. }) if name.as_str() == "blabla")
-    );
-
     // Discussion is the first of "Jeux": it does not move up.
     assert_eq!(
         admin(
@@ -223,33 +212,6 @@ fn rename_and_move() {
             ..
         })
     ));
-}
-
-/// F13: delete, after confirmation.
-#[test]
-fn delete_after_confirmation() {
-    let mut harness = admin_harness();
-    let jeux = AdminTarget::Category(category(1));
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::Delete(jeux))
-        ),
-        None
-    );
-    assert!(panel(&harness).confirm.unwrap().contains("Jeux"));
-    harness.intent(Intent::Cancel);
-    assert!(panel(&harness).confirm.is_none());
-    admin(
-        &mut harness,
-        AdminIntent::Channels(AdminChannelIntent::Delete(jeux)),
-    );
-    assert_eq!(
-        admin(&mut harness, AdminIntent::Confirm),
-        Some(ClientMessage::DeleteCategory {
-            category_id: category(1)
-        })
-    );
 }
 
 /// Server name and password.
@@ -298,11 +260,11 @@ fn refusals_are_readable() {
     ] {
         harness.model.request_failed(
             A,
-            Purpose::Admin(AdminAction::DeleteChannel),
+            Purpose::Admin(AdminAction::Bitrate),
             &RequestError::Rejected(code),
         );
         let error = panel(&harness).error.expect("refusal shown");
-        assert!(error.starts_with("Suppression du canal : "), "{error}");
+        assert!(error.starts_with("Débit du canal : "), "{error}");
         assert!(error.contains(text), "{error}");
     }
     harness.intent(Intent::Cancel);

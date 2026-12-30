@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{BanExpiry, GifLibraryState, Role, ServerMessage};
 
+use super::admin_channels::rows;
 use super::alerts::role;
 use super::storage::{A, figures_asked, panel, read_tab, refuse, storage};
 use super::{BOB, Harness, ME, SALON, channel, open_card, user, welcome};
@@ -121,7 +122,8 @@ fn the_page_is_up_to_date_after_a_cut() {
             channels: kept,
         },
     );
-    let shown = panel(&harness).channels.channels;
+    let view = panel(&harness);
+    let shown = rows(&view);
     assert!(!shown.is_empty() && shown.iter().all(|row| row.id != channel(SALON)));
 
     away(&mut harness);

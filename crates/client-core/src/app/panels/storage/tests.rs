@@ -87,7 +87,8 @@ fn days_go_from_one_to_ten_years() {
 /// F258: only a shorter retention removes something at once.
 #[test]
 fn forever_keeps_the_most() {
-    use Retention::{Days7, Days30, Days365, Forever};
+    use super::retention::shortens;
+    use disvoice_protocol::Retention::{Days7, Days30, Days365, Forever};
     assert!(shortens(Forever, Days365));
     assert!(shortens(Days30, Days7));
     assert!(!shortens(Days7, Days30));

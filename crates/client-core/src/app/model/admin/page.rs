@@ -80,6 +80,14 @@ impl AppModel {
             .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
         if stopped || !admin_of(server, states) {
             self.close_panel();
+            return;
+        }
+        // The settings of a channel that is gone empty (F583).
+        let open = |panel: &AdminPanel| panel.channels.settings;
+        if let (Some(panel), Some(state)) = (self.admin_page_mut(), states.state(server))
+            && open(panel).is_some_and(|channel| state.channel(channel).is_none())
+        {
+            panel.show_settings(None);
         }
     }
 

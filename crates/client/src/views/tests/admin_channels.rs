@@ -1,0 +1,362 @@
+//! The "Channels" tab really laid out by GPUI, in a window that is never on
+//! screen (F576, F580, F582, F583). The font of the tests is wider than the one
+//! of the application: what fits here fits there.
+
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use disvoice_client_core::app::{
+    AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
+    AdminIntent, AdminTab, AppView, ArmTarget, CategoryId, ChannelId, ChannelKindView,
+    ChannelSettingsView, ConfirmView, EditTarget, Field, Intent, LinkHandle, LinkSite, NameView,
+    PencilView, ProfileLink, SelectId, SelectView, VoiceSettingsView,
+};
+use disvoice_client_core::i18n::Lang;
+use disvoice_theme::BuiltIn;
+use gpui::{
+    AppContext as _, Bounds, Context, Entity, IntoElement, Modifiers, ParentElement as _, Pixels,
+    Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px, size,
+};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::watch;
+
+use crate::backdrop::Backdrop;
+use crate::chat_list::ChatList;
+use crate::intents::Intents;
+use crate::text_input::TextInput;
+use crate::theme::{self, Theme};
+use crate::views::admin_settings::{Place, place};
+use crate::views::attachments::PictureCache;
+use crate::views::select::OpenList;
+use crate::views::{Ctx, admin, admin_lists, admin_settings};
+
+const LONG: &str = "un nom de canal vraiment interminable, bien plus large que la place qui reste";
+/// F576: under the threshold, at it, and over it.
+const WIDTHS: [f32; 5] = [860., 1_139., 1_140., 1_440., 1_750.];
+
+/// The columns of the page, that of its tabs left empty.
+struct Page {
+    view: AdminChannelsView,
+    refused: Option<String>,
+    intents: Intents,
+    inputs: Vec<Entity<TextInput>>,
+    chat_list: ChatList,
+    open_list: OpenList,
+    pictures: Entity<PictureCache>,
+    backdrop: Entity<Backdrop>,
+}
+
+impl Render for Page {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
+        self.open_list.window.set(window.viewport_size());
+        let ctx = Ctx {
+            theme: &t,
+            lang: Lang::Fr,
+            intents: &self.intents,
+            inputs: &self.inputs,
+            chat_list: &self.chat_list,
+            log_file: &PathBuf::new(),
+            video_places: &Default::default(),
+            player_place: &Default::default(),
+            title_zones: &Default::default(),
+            open_list: &self.open_list,
+            pictures: &self.pictures,
+            near: &Default::default(),
+            thumbnails: &Default::default(),
+            queue_scroll: &Default::default(),
+            backdrop: &self.backdrop,
+        };
+        let nav = div().flex_none().w(t.size.settings_column).h_full();
+        let tab = admin_lists::channels_tab(&self.view, &ctx, cx);
+        let centre =
+            admin::framed(&t).child(admin::scrolled(AdminTab::Channels, tab, &t).size_full());
+        let settings = admin_settings::column(
+            &self.view,
+            self.refused.as_ref(),
+            t.space.md,
+            |all| all,
+            &ctx,
+        );
+        div()
+            .size_full()
+            .text_size(t.text.md)
+            .child(admin::columns(nav, centre, settings, &t))
+    }
+}
+
+fn name() -> NameView {
+    let target = EditTarget::for_interface_tests(ChannelId::new(5).unwrap());
+    let hint = "Renommer".to_owned();
+    NameView {
+        text: LONG.into(),
+        pencil: Some(PencilView { target, hint }),
+        editing: None,
+    }
+}
+
+fn delete() -> ConfirmView {
+    let handle = LinkHandle::new("alice").unwrap();
+    let site = LinkSite::Github;
+    ConfirmView {
+        target: ArmTarget::for_interface_tests(ProfileLink { site, handle }),
+        armed: true,
+        label: "Supprimer".into(),
+        question: "Supprimer ?".into(),
+        hint: String::new(),
+    }
+}
+
+fn channel(id: u64, kind: ChannelKindView, open: bool) -> AdminChannelView {
+    AdminChannelView {
+        id: ChannelId::new(id).unwrap(),
+        name: name(),
+        kind,
+        open,
+        delete: delete(),
+        can_up: true,
+        can_down: true,
+    }
+}
+
+fn select(title: &str) -> SelectView {
+    SelectView {
+        id: SelectId::new(title.to_owned()),
+        title: title.into(),
+        value: LONG.into(),
+        options: Vec::new(),
+        open: None,
+    }
+}
+
+fn settings() -> ChannelSettingsView {
+    ChannelSettingsView {
+        id: ChannelId::new(2).unwrap(),
+        name: LONG.into(),
+        place: format!("Canal vocal · {LONG}"),
+        category: select("Catégorie"),
+        audience: select("Qui voit le canal"),
+        files: select("Qui envoie des fichiers"),
+        history: select("Historique"),
+        formatting: select("Mise en forme"),
+        keep_files: select("Fichiers gardés"),
+        keep_messages: select("Messages gardés"),
+        keep_hint: LONG.into(),
+        removal: None,
+        voice: Some(VoiceSettingsView {
+            bitrate: select("Qualité"),
+            share: select("Partage d'écran"),
+            webcam: select("Webcam"),
+            playback: select("Vidéos et musique"),
+        }),
+    }
+}
+
+/// A category of two channels, the settings of the second one.
+fn view(shown: bool) -> AdminChannelsView {
+    AdminChannelsView {
+        new_channel: Default::default(),
+        new_kind: ChannelKindView::Text,
+        new_parent: select("Catégorie du nouveau canal"),
+        groups: vec![AdminGroupView {
+            category: Some(AdminCategoryView {
+                id: CategoryId::new(1).unwrap(),
+                name: name(),
+                delete: delete(),
+                can_up: true,
+                can_down: true,
+            }),
+            channels: vec![
+                channel(1, ChannelKindView::Text, false),
+                channel(2, ChannelKindView::Voice, shown),
+            ],
+        }],
+        new_category: None,
+        settings: shown.then(settings),
+    }
+}
+
+type Rig<'a> = (UnboundedReceiver<Intent>, &'a mut VisualTestContext);
+
+/// The page in a window `width` wide, as low as the smallest one.
+fn page(cx: &mut TestAppContext, width: f32, view: AdminChannelsView) -> Rig<'_> {
+    cx.update(|cx| {
+        theme::install(BuiltIn::Dark.theme().unwrap().into(), cx);
+        crate::keys::bind(unbounded_channel().0, cx);
+    });
+    let (sender, sent) = unbounded_channel();
+    let intents = Intents::new(sender);
+    let screen = Arc::new(AppView::for_interface_tests().expect("a theme"));
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let fields = [Field::NewChannel, Field::NewCategory, Field::Rename];
+        Page {
+            view,
+            refused: None,
+            inputs: fields
+                .map(|field| cx.new(|cx| TextInput::new(field, cx)))
+                .into(),
+            chat_list: ChatList::new(intents.clone()),
+            open_list: OpenList::new(cx.focus_handle()),
+            pictures: PictureCache::new(cx.entity_id(), cx),
+            backdrop: cx.new(|cx| Backdrop::new(watch::channel(screen).1, &[], window, cx)),
+            intents,
+        }
+    });
+    cx.simulate_resize(size(px(width), px(600.)));
+    cx.run_until_parked();
+    (sent, cx)
+}
+
+/// Where an element was last drawn; the last of its name.
+fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
+    cx.debug_bounds(name).expect(name)
+}
+
+fn applied(cx: &mut VisualTestContext) -> Rc<Theme> {
+    cx.update(|_, cx| theme::current(cx))
+}
+
+#[track_caller]
+fn within(inner: Bounds<Pixels>, outer: Bounds<Pixels>, what: &str) {
+    assert!(
+        inner.left() >= outer.left() && inner.right() <= outer.right(),
+        "{what}: {inner:?} out of {outer:?}"
+    );
+}
+
+/// F576: 32 % of the window from 1,140, between 400 and 560; over the list
+/// under it.
+#[gpui::test]
+fn the_width_of_the_settings(cx: &mut TestAppContext) {
+    let (_, cx) = page(cx, 860., view(false));
+    let t = applied(cx);
+    let at = |width| place(px(width), &t);
+    assert_eq!(at(860.), Place::Over(px(400.)));
+    assert_eq!(at(1_139.), Place::Over(px(400.)));
+    assert_eq!(at(1_140.), Place::Beside(px(400.)));
+    let Place::Beside(middle) = at(1_440.) else {
+        panic!("beside");
+    };
+    assert!((middle - px(460.8)).abs() < px(0.1), "{middle:?}");
+    assert_eq!(at(1_750.), Place::Beside(px(560.)));
+}
+
+/// F576, F272: at each width, the creation of a channel, the rows and the
+/// settings stay whole within their column, however long the names are.
+#[gpui::test]
+fn nothing_is_cut_at_any_width(cx: &mut TestAppContext) {
+    for width in WIDTHS {
+        let mut cx = cx.clone();
+        let (_, cx) = page(&mut cx, width, view(true));
+        let t = applied(cx);
+        let window = Bounds {
+            origin: Default::default(),
+            size: size(px(width), px(600.)),
+        };
+        let settings = bounds(cx, "settings");
+        within(settings, window, "settings");
+        assert_eq!(settings.right(), px(width) - t.space.md, "{width}");
+        let creation = bounds(cx, "creation");
+        within(bounds(cx, "create-channel"), creation, "create");
+        // Room for "Nom du canal" at 1,140, where it is the least.
+        let field = bounds(cx, "new-channel").size.width;
+        assert!(field >= px(110.), "{width}: {field:?}");
+        let row = bounds(cx, "place");
+        assert_eq!(row.size.width, creation.size.width);
+        let commands = bounds(cx, "commands");
+        within(commands, row, "commands");
+        within(bounds(cx, "gear"), commands, "gear");
+        assert!(row.right() - commands.right() < px(1.), "at the right end");
+        within(bounds(cx, "setting"), settings, "setting");
+        within(bounds(cx, "close-settings"), settings, "cross");
+        match place(px(width), &t) {
+            Place::Beside(_) => assert!(row.right() < settings.left(), "{width}"),
+            Place::Over(_) => assert!(row.right() > settings.left(), "{width}"),
+        }
+    }
+}
+
+/// F576: no channel chosen, the column says it where it has its own place;
+/// elsewhere the list is alone.
+#[gpui::test]
+fn without_a_channel_nothing_covers_the_list(cx: &mut TestAppContext) {
+    for width in WIDTHS {
+        let mut cx = cx.clone();
+        let (_, cx) = page(&mut cx, width, view(false));
+        assert_eq!(cx.debug_bounds("settings").is_some(), width >= 1_140.);
+        assert!(cx.debug_bounds("close-settings").is_none());
+    }
+}
+
+/// F576: over the list, the settings say what the server refused, which they
+/// would hide.
+#[gpui::test]
+fn a_refusal_is_said_over_the_list(cx: &mut TestAppContext) {
+    for (width, moved) in [(860., true), (1_140., false)] {
+        let mut cx = cx.clone();
+        let (_, cx) = page(&mut cx, width, view(true));
+        let before = bounds(cx, "close-settings").top();
+        let root = cx.update(|window, _| window.root::<Page>().flatten());
+        root.expect("the page").update(cx, |page, cx| {
+            page.refused = Some(LONG.into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(bounds(cx, "close-settings").top() > before, moved);
+        let (cross, settings) = (bounds(cx, "close-settings"), bounds(cx, "settings"));
+        within(cross, settings, "cross");
+    }
+}
+
+/// F583: the gear opens the settings of its row, and closes them when they are
+/// open; the cross closes them.
+#[gpui::test]
+fn the_gear_and_the_cross(cx: &mut TestAppContext) {
+    let of = |action| Intent::Admin(AdminIntent::Channels(action));
+    let last = ChannelId::new(2).unwrap();
+    let close = of(AdminChannelIntent::CloseSettings);
+    let cases = [
+        (false, "gear", of(AdminChannelIntent::OpenSettings(last))),
+        (true, "gear", close.clone()),
+        (true, "close-settings", close),
+    ];
+    for (shown, pressed, expected) in cases {
+        let mut cx = cx.clone();
+        let (mut sent, cx) = page(&mut cx, 1_440., view(shown));
+        let at = bounds(cx, pressed).center();
+        cx.simulate_click(at, Modifiers::none());
+        // A press elsewhere gives up the trash that waits.
+        let mut all = std::iter::from_fn(|| sent.try_recv().ok())
+            .filter(|intent| !matches!(intent, Intent::Gesture(_)));
+        assert_eq!(all.next(), Some(expected), "{pressed}");
+        assert_eq!(all.next(), None);
+    }
+}
+
+/// F580: each kind of row has its commands; only a channel has a gear, which
+/// Tab reaches like the cross (F572).
+#[test]
+fn the_rows_and_their_commands() {
+    let lists = include_str!("../admin_lists.rs");
+    let category = super::section(lists, "fn category_row", "\n}");
+    assert!(category.contains("icons::LAYERS") && category.contains(".border_t("));
+    assert!(category.contains("name, None, ctx"), "no gear");
+    let channel = super::section(lists, "fn channel_row", "\n}");
+    assert!(channel.contains("channel_sign(") && channel.contains("Some(gear("));
+    let row = super::section(lists, "fn place_row", "\n}");
+    assert!(row.contains("inline_name(") && row.contains("Look::Trash"));
+    assert!(super::section(lists, "fn gear", "\n}").contains("by_tab("));
+    let settings = include_str!("../admin_settings.rs");
+    assert!(super::section(settings, "fn cross", "\n}").contains("by_tab("));
+}
+
+/// F583: its dropdowns are painted after the rest, and GPUI refuses one such
+/// layer inside another.
+#[test]
+fn the_settings_are_in_no_deferred_layer() {
+    let settings = include_str!("../admin_settings.rs");
+    for layer in ["deferred", "floating"] {
+        assert!(!settings.contains(layer), "{layer}");
+    }
+}

@@ -10,12 +10,12 @@ use super::super::super::intent::{AdminIntent, AdminTab, CleanupChoice, StorageI
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::panels::storage::{
-    Removal, Removing, RetentionDraft, Stage, parse_days, rule, shortens,
+    Removal, Removing, RetentionDraft, Stage, parse_days, rule,
 };
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::{PendingCleanup, StorageAsk, StorageState, admin_panel, preview, read};
-use crate::i18n::StorageAction;
+use crate::i18n::{StorageAction, StorageLabel};
 
 impl AppModel {
     pub(in super::super) fn storage_intent(
@@ -41,19 +41,22 @@ impl AppModel {
             StorageIntent::Refresh => read(panel, storage),
             StorageIntent::Plan(choice) => plan(panel, storage, choice),
             StorageIntent::Confirm => confirm(panel, storage),
-            StorageIntent::EditRetention(channel) => {
-                edit_retention(panel, channel, states);
+            StorageIntent::GiveUp => {
+                panel.storage.drop_preview();
                 Vec::new()
             }
-            StorageIntent::KeepFiles(retention) => {
-                pick_retention(panel, |draft| draft.keep_files = retention);
-                Vec::new()
-            }
-            StorageIntent::KeepMessages(retention) => {
-                pick_retention(panel, |draft| draft.keep_messages = retention);
-                Vec::new()
-            }
-            StorageIntent::ApplyRetention => apply_retention(panel, storage, states),
+            StorageIntent::KeepFiles(channel, kept) => keep(
+                panel,
+                storage,
+                states,
+                (channel, |draft| draft.keep_files = kept),
+            ),
+            StorageIntent::KeepMessages(channel, kept) => keep(
+                panel,
+                storage,
+                states,
+                (channel, |draft| draft.keep_messages = kept),
+            ),
             StorageIntent::SaveLimits => save_limits(panel, storage),
         }
     }
@@ -143,71 +146,39 @@ fn confirm(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
     }
 }
 
-/// Retention choice of a channel, from its current settings (F258).
-fn edit_retention(panel: &mut AdminPanel, channel: ChannelId, states: &dyn ServerStates) {
-    let Some(info) = states
-        .state(panel.server)
-        .and_then(|state| state.channel(channel))
-    else {
-        return;
-    };
-    panel.storage.drop_preview();
-    panel.storage.retention = Some(RetentionDraft {
-        channel,
-        keep_files: info.keep_files,
-        keep_messages: info.keep_messages,
-    });
-}
-
-/// Another duration chosen: a retention preview shown no longer matches
-/// the choice, it goes.
-fn pick_retention(panel: &mut AdminPanel, pick: impl FnOnce(&mut RetentionDraft)) {
-    let Some(draft) = panel.storage.retention.as_mut() else {
-        return;
-    };
-    pick(draft);
-    if matches!(
-        panel.storage.removing,
-        Some(Removing {
-            removal: Removal::Retention(_),
-            ..
-        })
-    ) {
-        panel.storage.removing = None;
-    }
-}
-
-/// Retention chosen: a shorter one shows first what it removes at once;
-/// a longer one is applied right away. The choice stays open until the
-/// server's layout shows it, so a refusal keeps it.
-fn apply_retention(
+/// One duration chosen for a channel (F258): applied at once, unless it is
+/// shorter, which shows first what it removes. The other one stays as the
+/// server has it. What was shown no longer matches the choice, it goes.
+fn keep(
     panel: &mut AdminPanel,
     storage: &mut StorageState,
     states: &dyn ServerStates,
+    (channel, pick): (ChannelId, impl FnOnce(&mut RetentionDraft)),
 ) -> Vec<Command> {
-    let Some(draft) = panel.storage.retention else {
+    panel.storage.drop_retention_preview();
+    let state = states.state(panel.server);
+    let Some(info) = state.and_then(|state| state.channel(channel)) else {
         return Vec::new();
     };
-    let Some(info) = states
-        .state(panel.server)
-        .and_then(|state| state.channel(draft.channel))
-    else {
-        panel.storage.retention = None;
-        return Vec::new();
-    };
-    let current = (info.keep_files, info.keep_messages);
-    if shortens(current.0, draft.keep_files) || shortens(current.1, draft.keep_messages) {
-        return preview(panel, storage, Removal::Retention(draft), None);
-    }
-    if current == (draft.keep_files, draft.keep_messages) {
-        panel.storage.retention = None;
+    let current = panel.storage.durations(info);
+    let mut chosen = current;
+    pick(&mut chosen);
+    if chosen == current {
         return Vec::new();
     }
-    vec![set_retention(panel, draft)]
+    if current.is_shortened_by(chosen) {
+        if panel.storage.applying() {
+            panel.error = Some(rule(StorageLabel::CleanupRunning));
+            return Vec::new();
+        }
+        return preview(panel, storage, Removal::Retention(chosen), None);
+    }
+    vec![set_retention(panel, chosen)]
 }
 
-/// `set_channel_retention`.
-fn set_retention(panel: &AdminPanel, draft: RetentionDraft) -> Command {
+/// `set_channel_retention`; the choice is kept until the layout shows it.
+fn set_retention(panel: &mut AdminPanel, draft: RetentionDraft) -> Command {
+    panel.storage.await_retention(draft);
     Command::Request {
         server: panel.server,
         message: ClientMessage::Files(FileRequest::SetChannelRetention {
@@ -215,7 +186,7 @@ fn set_retention(panel: &AdminPanel, draft: RetentionDraft) -> Command {
             keep_files: draft.keep_files,
             keep_messages: draft.keep_messages,
         }),
-        purpose: Purpose::Storage(StorageAction::Retention),
+        purpose: Purpose::Retention(draft),
     }
 }
 

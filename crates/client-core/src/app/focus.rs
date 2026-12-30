@@ -21,7 +21,7 @@ pub(crate) enum Form {
     /// "Profile" tab of the settings page (F63, F304).
     Profile(ProfileEntry),
     /// Administration, "Channels" tab.
-    AdminChannels(Renaming),
+    AdminChannels(CategoryEntry),
     /// Administration, "Members" tab.
     AdminMembers(BanEntry),
     /// Administration, "Server" tab.
@@ -74,13 +74,12 @@ pub(crate) enum TotalQuotaEntry {
     Locked,
 }
 
-/// Rename in progress in the "Channels" tab: the field is displayed in
-/// place of the name, in the list of categories or in that of channels.
+/// Name of a new category in the "Channels" tab: its field is open or not
+/// (F582).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Renaming {
-    Nothing,
-    Category,
-    Channel,
+pub(crate) enum CategoryEntry {
+    Hidden,
+    Shown,
 }
 
 /// Ban duration field being prepared.
@@ -133,13 +132,9 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::Password => &[Field::PromptPassword],
         Form::AdminToken => &[Field::AdminToken],
         Form::Profile(entry) => profile_fields(entry),
-        Form::AdminChannels(Renaming::Nothing) => &[Field::NewCategory, Field::NewChannel],
-        Form::AdminChannels(Renaming::Category) => {
-            &[Field::NewCategory, Field::Rename, Field::NewChannel]
-        }
-        Form::AdminChannels(Renaming::Channel) => {
-            &[Field::NewCategory, Field::NewChannel, Field::Rename]
-        }
+        Form::AdminChannels(CategoryEntry::Hidden) => &[Field::NewChannel],
+        // The new category is under the list.
+        Form::AdminChannels(CategoryEntry::Shown) => &[Field::NewChannel, Field::NewCategory],
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
@@ -179,7 +174,7 @@ fn profile_fields(entry: ProfileEntry) -> &'static [Field] {
 }
 
 /// Field activated when the form is displayed. Administration
-/// activates one only for the input just opened (rename, duration).
+/// activates one only for the input just opened (new category, duration).
 pub(crate) fn initial(form: Form) -> Option<Field> {
     match form {
         Form::AddServer
@@ -188,11 +183,11 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::InlineEdit
         | Form::MemberNickname
         | Form::MemberPicker => fields(form).first().copied(),
-        Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
+        Form::AdminChannels(CategoryEntry::Shown) => Some(Field::NewCategory),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
         Form::AdminGifs(GifRenaming::Hidden)
-        | Form::AdminChannels(Renaming::Nothing)
+        | Form::AdminChannels(CategoryEntry::Hidden)
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer
         | Form::AdminStorage(_)
@@ -243,7 +238,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::NewCategory => admin(AdminIntent::Channels(AdminChannelIntent::CreateCategory)),
         Field::NewChannel => admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
         // A name changed in place takes its Enter first (F568).
-        Field::Rename => admin(AdminIntent::Channels(AdminChannelIntent::ConfirmRename)),
+        Field::Rename => None,
         Field::ServerName => admin(AdminIntent::Server(AdminServerIntent::RenameServer)),
         Field::ServerPassword => admin(AdminIntent::Server(AdminServerIntent::SetPassword)),
         Field::BanDuration => admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),

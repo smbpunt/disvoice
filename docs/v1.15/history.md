@@ -53,3 +53,15 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Fuite trouvée et fermée** : avec un long historique, `set_role` répondait en 140 ms pour un absent et 3 ms pour un Invisible. Le serveur fait maintenant le même travail pour les deux (6,6 et 7,2 ms) : `answers_take_the_same_time`, à lancer avec `--ignored`.
   - **Limites** : environ 0,7 ms d'écart restent sur `set_role` ; l'annonce d'un rôle changé par la configuration quand une étape précédente échoue n'a pas de test propre.
   - **Revue** : `code-review medium`, trois remarques, toutes corrigées ; protocole, droits, listes et annonces lus par l'orchestrateur.
+
+## Étape 147
+
+- [x] **T259** — Client : onglet « Canaux » (dev senior, normale).
+  - **Fait le 30/12/2026** : liste par catégorie avec crayon, engrenage et corbeille ; création sur une ligne ; panneau de réglages à droite, par-dessus la liste sous 1 140 pixels ; durées de garde sans « Appliquer ».
+  - **F258** : `a_longer_duration_is_applied_at_once`, `a_shorter_duration_is_shown_first`, `another_choice_gives_up_what_is_shown`, `a_refused_duration_goes_back`, `a_change_of_another_admin_is_not_undone` ; vrai serveur : `a_shorter_retention_is_shown_then_applied`.
+  - **F573, F574** : `a_channel_and_a_category_are_renamed`, `a_refused_name_says_why`, `the_second_press_deletes`, `already_deleted_is_no_error`.
+  - **F576** : `the_width_of_the_settings`, `nothing_is_cut_at_any_width` (cinq largeurs), `without_a_channel_nothing_covers_the_list`. **F578** : `escape_goes_from_the_field_to_the_settings`, `the_shown_deletion_before_the_settings`, `a_dropdown_before_a_field`.
+  - **F580** : `the_list_follows_the_left_bar`, `the_rows_and_their_commands`. **F582** : `create_categories_and_channels`, `the_field_of_a_new_category`, `the_category_of_a_new_channel`. **F583** : `the_gear_shows_the_settings`, `a_deleted_channel_empties_its_settings`, `the_settings_are_in_no_deferred_layer`.
+  - **Défauts trouvés par les tests** : la page refusait le crayon ; l'onglet plantait en développement (deux survols sur un bouton).
+  - **Limites** : vu seulement par un rendu hors écran ; page refermée et rouverte avant la réponse à une durée, le choix suivant part de l'ancienne valeur.
+  - **Revue** : `code-review medium`, huit remarques, toutes corrigées.

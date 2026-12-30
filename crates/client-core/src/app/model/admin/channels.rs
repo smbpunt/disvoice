@@ -6,7 +6,6 @@ use disvoice_protocol::{CategoryName, ChannelName, ChannelType, ClientMessage};
 use super::super::super::command::Command;
 use super::super::super::field_text::FieldText;
 use super::super::super::intent::{AdminChannelIntent, AdminTarget};
-use super::super::super::panels::admin::Pending;
 use super::super::super::view::ChannelKindView;
 use super::super::{playback_admin, transfers::channel_files, video_admin};
 use super::{Form, Request, command, moves};
@@ -15,7 +14,7 @@ use crate::state::ServerState;
 
 /// An action of the tab: what it sends, if anything.
 pub(super) fn act(
-    mut form: Form<'_>,
+    form: Form<'_>,
     action: AdminChannelIntent,
     state: &ServerState,
 ) -> Option<Command> {
@@ -29,17 +28,27 @@ pub(super) fn act(
             form.panel.channels.new_parent = category;
             None
         }
-        AdminChannelIntent::StartRename(target) => {
-            start_rename(&mut form, target, state);
+        AdminChannelIntent::NewCategory => {
+            let name = &mut form.panel.channels.new_category;
+            name.get_or_insert_with(|| FieldText::written("", form.revisions));
             None
         }
-        AdminChannelIntent::Delete(target) => {
-            form.panel.pending = name_of(state, target).map(|_| Pending::Delete(target));
+        AdminChannelIntent::CancelCategory => {
+            form.panel.channels.new_category = None;
             None
         }
+        AdminChannelIntent::OpenSettings(channel) => {
+            let exists = state.channel(channel).is_some();
+            form.panel.show_settings(exists.then_some(channel));
+            None
+        }
+        AdminChannelIntent::CloseSettings => {
+            form.panel.show_settings(None);
+            None
+        }
+        AdminChannelIntent::Delete(target) => Some(deletion(target)),
         AdminChannelIntent::CreateCategory => create_category(form),
         AdminChannelIntent::CreateChannel => create_channel(form, state),
-        AdminChannelIntent::ConfirmRename => rename(form),
         AdminChannelIntent::Move(target, step) => moves::move_target(state, target, step),
         AdminChannelIntent::MoveToCategory(channel, category) => {
             moves::move_to_category(state, channel, category)
@@ -103,8 +112,10 @@ fn setting(action: AdminChannelIntent) -> Option<Request> {
         | AdminChannelIntent::SetNewChannelKind(_)
         | AdminChannelIntent::SetNewChannelCategory(_)
         | AdminChannelIntent::CreateChannel
-        | AdminChannelIntent::StartRename(_)
-        | AdminChannelIntent::ConfirmRename
+        | AdminChannelIntent::NewCategory
+        | AdminChannelIntent::CancelCategory
+        | AdminChannelIntent::OpenSettings(_)
+        | AdminChannelIntent::CloseSettings
         | AdminChannelIntent::Move(..)
         | AdminChannelIntent::MoveToCategory(..)
         | AdminChannelIntent::Delete(_)
@@ -113,18 +124,28 @@ fn setting(action: AdminChannelIntent) -> Option<Request> {
     Some(request)
 }
 
-/// The current name goes into the field, unless what it names is gone.
-fn start_rename(form: &mut Form<'_>, target: AdminTarget, state: &ServerState) {
-    form.panel.channels.rename =
-        name_of(state, target).map(|name| (target, FieldText::written(&name, form.revisions)));
+/// What the second press of a trash sends (F574, F580).
+fn deletion(target: AdminTarget) -> Request {
+    match target {
+        AdminTarget::Category(category_id) => (
+            ClientMessage::DeleteCategory { category_id },
+            AdminAction::DeleteCategory,
+        ),
+        AdminTarget::Channel(channel_id) => (
+            ClientMessage::DeleteChannel { channel_id },
+            AdminAction::DeleteChannel,
+        ),
+    }
 }
 
+/// The name typed becomes a category, and its field closes (F582).
 fn create_category(mut form: Form<'_>) -> Option<Request> {
-    let Ok(name) = CategoryName::new(form.panel.channels.new_category.text().trim()) else {
+    let typed = form.panel.channels.new_category.as_ref()?;
+    let Ok(name) = CategoryName::new(typed.text().trim()) else {
         form.refuse(AdminLabel::NameRule);
         return None;
     };
-    form.panel.channels.new_category.write("", form.revisions);
+    form.panel.channels.new_category = None;
     Some((
         ClientMessage::CreateCategory { name },
         AdminAction::CreateCategory,
@@ -152,39 +173,4 @@ fn create_channel(mut form: Form<'_>, state: &ServerState) -> Option<Request> {
         channel_type,
     };
     Some((message, AdminAction::CreateChannel))
-}
-
-fn rename(mut form: Form<'_>) -> Option<Request> {
-    let (target, text) = form.panel.channels.rename.as_ref()?;
-    let text = text.text().trim();
-    let message = match *target {
-        AdminTarget::Category(category_id) => {
-            CategoryName::new(text).map(|name| ClientMessage::RenameCategory { category_id, name })
-        }
-        AdminTarget::Channel(channel_id) => {
-            ChannelName::new(text).map(|name| ClientMessage::RenameChannel { channel_id, name })
-        }
-    };
-    let Ok(message) = message else {
-        form.refuse(AdminLabel::NameRule);
-        return None;
-    };
-    form.panel.channels.rename = None;
-    Some((message, AdminAction::Rename))
-}
-
-/// Current name of a category or a channel; `None` if it no longer exists.
-fn name_of(state: &ServerState, target: AdminTarget) -> Option<String> {
-    match target {
-        AdminTarget::Category(id) => state
-            .categories()
-            .iter()
-            .find(|category| category.id == id)
-            .map(|category| category.name.to_string()),
-        AdminTarget::Channel(id) => state
-            .channels()
-            .iter()
-            .find(|channel| channel.id == id)
-            .map(|channel| channel.name.to_string()),
-    }
 }

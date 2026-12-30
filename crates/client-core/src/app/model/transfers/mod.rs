@@ -281,6 +281,7 @@ impl AppModel {
             | Purpose::Search(_)
             | Purpose::Admin(_)
             | Purpose::Storage(_)
+            | Purpose::Retention(_)
             | Purpose::Token
             | Purpose::Nickname
             | Purpose::Card(_)

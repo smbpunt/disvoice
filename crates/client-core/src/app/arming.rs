@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::ProfileLink;
 
-use super::intent::{Intent, LibraryIntent, ProfileIntent};
+use super::intent::{
+    AdminChannelIntent, AdminIntent, AdminTarget, Intent, LibraryIntent, ProfileIntent,
+};
 use super::library::FolderId;
 use crate::servers::ServerId;
 
@@ -25,6 +27,9 @@ pub enum ArmTarget {
     Folder(FolderId),
     /// A link of my profile on this server (F376).
     ProfileLink(ServerId, ProfileLink),
+    /// A category, whose channels stay, or a channel with its history
+    /// (F574, F580).
+    Place(ServerId, AdminTarget),
 }
 
 impl ArmTarget {
@@ -42,6 +47,9 @@ impl ArmTarget {
             Self::Folder(folder) => Intent::Library(LibraryIntent::DeleteFolder(*folder)),
             Self::ProfileLink(server, link) => {
                 Intent::Profile(ProfileIntent::RemoveLink(*server, link.clone()))
+            }
+            Self::Place(_, target) => {
+                Intent::Admin(AdminIntent::Channels(AdminChannelIntent::Delete(*target)))
             }
         }
     }

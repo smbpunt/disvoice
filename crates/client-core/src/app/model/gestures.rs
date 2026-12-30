@@ -15,6 +15,7 @@ use super::super::inline_edit::{EditTarget, InlineEdit, Judged, Outcome, Settled
 use super::super::intent::{Field, GestureIntent, Intent};
 use super::super::library::FolderName;
 use super::super::states::ServerStates;
+use super::admin::names as place_names;
 use super::groups::{manager_only, parse_name};
 use super::message_menu::keeps_menu;
 use super::profile::link_shown;
@@ -46,14 +47,18 @@ impl AppModel {
     /// on as the action it confirms; Escape closes the field, then what
     /// waits, before anything else; any other action of the user gives up
     /// what waits. A first press, a press elsewhere close no menu.
-    pub(super) fn take_gesture(&mut self, intent: Intent) -> ControlFlow<Vec<Command>, Intent> {
+    pub(super) fn take_gesture(
+        &mut self,
+        intent: Intent,
+        states: &dyn ServerStates,
+    ) -> ControlFlow<Vec<Command>, Intent> {
         // The open dropdown is what Escape closes first (F578).
         if intent == Intent::Cancel && self.select.number().is_some() {
             return ControlFlow::Continue(intent);
         }
         let editing = self.gestures.edit.is_some();
         let done = match intent {
-            Intent::Gesture(GestureIntent::Arm(target)) => return self.press(target),
+            Intent::Gesture(GestureIntent::Arm(target)) => return self.press(target, states),
             Intent::Gesture(GestureIntent::Disarm(target)) => {
                 let now = self.storage.clock.now();
                 if self.gestures.arming.target(now) == Some(&target) {
@@ -78,6 +83,10 @@ impl AppModel {
                 self.gestures.edit = None;
                 Vec::new()
             }
+            // A field of the page goes before what waits (F578).
+            Intent::Cancel if self.arming_ends_in().is_some() && self.close_page_field() => {
+                Vec::new()
+            }
             other => {
                 let waited =
                     !keeps_menu(&other) && self.gestures.arming.give_up(self.storage.clock.now());
@@ -91,9 +100,13 @@ impl AppModel {
     }
 
     /// A press on what asks twice, where its action is possible.
-    fn press(&mut self, target: ArmTarget) -> ControlFlow<Vec<Command>, Intent> {
+    fn press(
+        &mut self,
+        target: ArmTarget,
+        states: &dyn ServerStates,
+    ) -> ControlFlow<Vec<Command>, Intent> {
         let confirmed = target.confirmed();
-        if !self.accepts(&confirmed) || !self.can_wait(&target) {
+        if !self.accepts(&confirmed) || !self.can_wait(&target, states) {
             return ControlFlow::Break(Vec::new());
         }
         let now = self.storage.clock.now();
@@ -104,7 +117,7 @@ impl AppModel {
     }
 
     /// Is the target there, on screen, with nothing over it?
-    fn can_wait(&self, target: &ArmTarget) -> bool {
+    fn can_wait(&self, target: &ArmTarget, states: &dyn ServerStates) -> bool {
         match target {
             ArmTarget::Folder(folder) => {
                 self.shelf.menu == Some(*folder)
@@ -117,6 +130,7 @@ impl AppModel {
                     && self.launcher.is_none()
                     && link_shown(self.panel.as_ref(), *server, link)
             }
+            ArmTarget::Place(server, target) => self.may_change_place(*server, *target, states),
         }
     }
 
@@ -178,6 +192,7 @@ impl AppModel {
                 let group = states.state(server)?.conversations().get(channel)?;
                 Some(group.name().map(ToString::to_string).unwrap_or_default())
             }
+            EditTarget::Place(server, place) => self.place_to_rename(server, place, states),
         }
     }
 
@@ -197,6 +212,7 @@ impl AppModel {
                     GroupLabel::NameInvalid.text(lang).to_owned()
                 })),
             },
+            EditTarget::Place(_, place) => place_names::judged(place, typed),
         }
     }
 
@@ -214,6 +230,7 @@ impl AppModel {
     /// goes to the banner.
     fn drop_name(&mut self) -> Vec<Command> {
         let commands = self.leave_name();
+        self.say_unsaved_name();
         self.gestures.edit = None;
         commands
     }
@@ -261,6 +278,7 @@ impl AppModel {
                     purpose: Purpose::Rename(target, ticket),
                 }]
             }
+            EditTarget::Place(server, place) => self.save_place(server, place, name),
         }
     }
 
@@ -295,7 +313,7 @@ impl AppModel {
             EditTarget::Group(..) if manager_only(error) => {
                 Translated::new(|lang| GroupLabel::ManagerOnly.text(lang).to_owned())
             }
-            EditTarget::Folder(_) | EditTarget::Group(..) => {
+            EditTarget::Folder(_) | EditTarget::Group(..) | EditTarget::Place(..) => {
                 Translated::new(|lang| ConnectionText::Request(error.clone(), zone).text(lang))
             }
         }
@@ -306,6 +324,7 @@ impl AppModel {
         match target {
             EditTarget::Folder(_) => {}
             EditTarget::Group(..) => self.group_failed(error),
+            EditTarget::Place(..) => self.place_name_failed(error),
         }
     }
 
@@ -315,7 +334,7 @@ impl AppModel {
     pub(super) fn settle_gestures(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let now = self.storage.clock.now();
         let waits = self.gestures.arming.target(now);
-        if waits.is_some_and(|target| !self.can_wait(target)) {
+        if waits.is_some_and(|target| !self.can_wait(target, states)) {
             self.gestures.arming.give_up(now);
         }
         let Some(edit) = self.gestures.edit.as_ref() else {
@@ -347,6 +366,10 @@ impl AppModel {
                     && self.launcher.is_none()
                     && !self.viewer_open()
                     && self.chat_shown(states) == Some((server, channel)),
+            ),
+            EditTarget::Place(server, place) => (
+                self.knows_place(server, place, states),
+                self.channels_tab_in_front(server),
             ),
         };
         match (exists, shown) {

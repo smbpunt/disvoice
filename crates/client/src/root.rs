@@ -205,6 +205,9 @@ impl Root {
                 if let Some(field) = view.field(input.field()) {
                     input.sync(field, cx);
                 }
+                if let Some(label) = views::admin_lists::placeholder(input.field()) {
+                    input.set_placeholder(label.text(view.lang), cx);
+                }
                 if let (Field::Composer, MainView::Server(server)) = (input.field(), &view.main)
                     && let Some(chat) = server.chat()
                 {
@@ -271,9 +274,7 @@ impl Render for Root {
         // The views will record the places of the videos and of the player, and
         // the zones of the title bar.
         self.places.clear();
-        self.open_list
-            .window_height
-            .set(window.viewport_size().height);
+        self.open_list.window.set(window.viewport_size());
         let ctx = Ctx {
             theme: &theme,
             lang: view.lang,

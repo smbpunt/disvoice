@@ -3,11 +3,11 @@
 //! of each tab in its own module.
 //! The server remains the only judge: its refusals are displayed in the menu.
 
-use disvoice_protocol::{ClientMessage, Role};
+use disvoice_protocol::{ClientMessage, ErrorCode, Role};
 
 use super::super::command::{Command, Purpose};
 use super::super::field_text::Revisions;
-use super::super::intent::{AdminIntent, AdminServerIntent, AdminTarget};
+use super::super::intent::{AdminIntent, AdminServerIntent};
 use super::super::panels::Panel;
 use super::super::panels::admin::{AdminPanel, Pending};
 use super::super::states::ServerStates;
@@ -19,6 +19,7 @@ use crate::state::ServerState;
 mod channels;
 mod members;
 mod moves;
+pub(super) mod names;
 mod page;
 mod server;
 
@@ -85,6 +86,14 @@ impl AppModel {
         if action == AdminAction::PlaybackStatus && *error == RequestError::Interrupted {
             return;
         }
+        // Another admin deleted it first (F569).
+        let deletes = matches!(
+            action,
+            AdminAction::DeleteChannel | AdminAction::DeleteCategory
+        );
+        if deletes && *error == RequestError::Rejected(ErrorCode::NotFound) {
+            return;
+        }
         let zone = self.zone;
         let text = Notice::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
@@ -134,14 +143,6 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Com
 
 fn confirm(panel: &mut AdminPanel) -> Option<Request> {
     let request = match panel.pending.take()? {
-        Pending::Delete(AdminTarget::Category(category_id)) => (
-            ClientMessage::DeleteCategory { category_id },
-            AdminAction::DeleteCategory,
-        ),
-        Pending::Delete(AdminTarget::Channel(channel_id)) => (
-            ClientMessage::DeleteChannel { channel_id },
-            AdminAction::DeleteChannel,
-        ),
         Pending::Kick(user_id) => (ClientMessage::Kick { user_id }, AdminAction::Kick),
     };
     Some(request)

@@ -3,7 +3,7 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 22] = [
+const FORMS: [Form; 21] = [
     Form::InlineEdit,
     Form::MemberNickname,
     Form::AddServer,
@@ -14,9 +14,8 @@ const FORMS: [Form; 22] = [
     Form::Profile(ProfileEntry::NoTagline),
     Form::Profile(ProfileEntry::NoLinks),
     Form::Profile(ProfileEntry::NicknameOnly),
-    Form::AdminChannels(Renaming::Nothing),
-    Form::AdminChannels(Renaming::Category),
-    Form::AdminChannels(Renaming::Channel),
+    Form::AdminChannels(CategoryEntry::Hidden),
+    Form::AdminChannels(CategoryEntry::Shown),
     Form::AdminMembers(BanEntry::Hidden),
     Form::AdminMembers(BanEntry::Shown),
     Form::AdminServer,
@@ -58,19 +57,15 @@ fn tab_walks_the_add_server_form_and_wraps() {
 /// F71: screen order in each admin tab.
 #[test]
 fn tab_follows_the_screen_order_in_administration() {
-    use Field::{BanDuration, NewCategory, NewChannel, Rename, ServerName, ServerPassword};
+    use Field::{BanDuration, NewCategory, NewChannel, ServerName, ServerPassword};
     let next = |form| tour(form, Direction::Next);
     assert_eq!(
-        next(Form::AdminChannels(Renaming::Nothing)),
-        [NewChannel, NewCategory, NewChannel]
+        next(Form::AdminChannels(CategoryEntry::Hidden)),
+        [NewChannel, NewChannel]
     );
     assert_eq!(
-        next(Form::AdminChannels(Renaming::Category)),
-        [Rename, NewChannel, NewCategory, Rename]
-    );
-    assert_eq!(
-        next(Form::AdminChannels(Renaming::Channel)),
-        [NewChannel, Rename, NewCategory, NewChannel]
+        next(Form::AdminChannels(CategoryEntry::Shown)),
+        [NewCategory, NewChannel, NewCategory]
     );
     assert_eq!(
         next(Form::AdminServer),
@@ -161,10 +156,7 @@ fn enter_submits_each_form() {
             Field::NewChannel,
             admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
         ),
-        (
-            Field::Rename,
-            admin(AdminIntent::Channels(AdminChannelIntent::ConfirmRename)),
-        ),
+        (Field::Rename, None),
         (
             Field::ServerName,
             admin(AdminIntent::Server(AdminServerIntent::RenameServer)),

@@ -1,37 +1,34 @@
-//! "Channels" tab of the administration menu on screen (F13): the creations,
-//! the categories and the channels, each channel with its settings
-//! ([`super::channel`]).
+//! "Channels" tab of the administration menu on screen (F580, F582): the
+//! creation line, the categories and their channels in the order of the left
+//! bar, and the settings of the channel whose gear was pressed
+//! ([`super::channel_settings`]).
 
-use disvoice_protocol::{CategoryId, ChannelId};
+use disvoice_protocol::{CategoryId, CategoryInfo, ChannelId, ChannelInfo};
 
-use super::super::super::intent::{AdminTarget, Step};
+use super::super::super::arming::ArmTarget;
+use super::super::super::inline_edit::EditTarget;
+use super::super::super::intent::{
+    AdminChannelIntent, AdminIntent, AdminTarget, Intent, SelectId, Step,
+};
 use super::super::super::model::AppModel;
-use super::super::super::panels::admin::{ChannelsPanel, moved};
-use super::super::{ChannelKindView, FieldView, RetentionOptionView, SelectView, field_view};
-use super::channel::channel_view;
-use crate::i18n::{AdminLabel, Lang};
+use super::super::super::panels::admin::{AdminPanel, moved};
+use super::super::{
+    ChannelKindView, ConfirmView, FieldView, NameView, SelectView, channels, field_view,
+};
+use super::channel_settings::{self, ChannelSettingsView};
+use crate::i18n::{AdminLabel, GestureLabel, Lang};
+use crate::servers::ServerId;
 use crate::state::ServerState;
-
-/// Possible category of a new channel.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParentOption {
-    /// Category; `None`: outside a category.
-    pub id: Option<CategoryId>,
-    /// Name.
-    pub name: String,
-    /// Current choice.
-    pub selected: bool,
-}
 
 /// Category in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminCategoryView {
     /// Category.
     pub id: CategoryId,
-    /// Name.
-    pub name: String,
-    /// Being renamed: the field is displayed in its place.
-    pub renaming: bool,
+    /// Name and pencil.
+    pub name: NameView,
+    /// Trash.
+    pub delete: ConfirmView,
     /// Can move up.
     pub can_up: bool,
     /// Can move down.
@@ -43,105 +40,181 @@ pub struct AdminCategoryView {
 pub struct AdminChannelView {
     /// Channel.
     pub id: ChannelId,
-    /// Name.
-    pub name: String,
+    /// Name and pencil.
+    pub name: NameView,
     /// Text or voice.
     pub kind: ChannelKindView,
-    /// Its category, or "No category".
-    pub category: SelectView,
-    /// Bitrate of a voice channel (F26).
-    pub bitrate: Option<SelectView>,
-    /// History: full or since arrival (F57).
-    pub history: SelectView,
-    /// Access: everyone or reserved to admins (F73).
-    pub audience: SelectView,
-    /// Chat formatting: enabled or disabled (F199).
-    pub formatting: SelectView,
-    /// Who may send files: everyone, admins, nobody (F236).
-    pub files: SelectView,
-    /// Right to share the screen of a voice channel (F119).
-    pub share: Option<SelectView>,
-    /// Right to turn on one's webcam in a voice channel (F469).
-    pub webcam: Option<SelectView>,
-    /// Right to launch music and videos in a voice channel (F541).
-    pub playback: Option<SelectView>,
-    /// Files and messages kept (F258): opens their choice.
-    pub retention: RetentionOptionView,
-    /// Being renamed.
-    pub renaming: bool,
+    /// Its settings are open (F583).
+    pub open: bool,
+    /// Trash.
+    pub delete: ConfirmView,
     /// Can move up in its category.
     pub can_up: bool,
     /// Can move down in its category.
     pub can_down: bool,
 }
 
+/// A category and its channels, as in the left bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdminGroupView {
+    /// Category; `None`: the channels outside any.
+    pub category: Option<AdminCategoryView>,
+    /// Its channels, in order.
+    pub channels: Vec<AdminChannelView>,
+}
+
 /// "Channels" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminChannelsView {
-    /// Name of a new category.
-    pub new_category: FieldView,
     /// Name of a new channel.
     pub new_channel: FieldView,
     /// Type of the new channel.
     pub new_kind: ChannelKindView,
-    /// Possible categories of the new channel.
-    pub parents: Vec<ParentOption>,
-    /// Categories, in order.
-    pub categories: Vec<AdminCategoryView>,
-    /// Channels, in order.
-    pub channels: Vec<AdminChannelView>,
-    /// New name being typed.
-    pub rename: Option<FieldView>,
+    /// Category of the new channel.
+    pub new_parent: SelectView,
+    /// Channels outside a category, if any, then each category.
+    pub groups: Vec<AdminGroupView>,
+    /// Name of a new category, once its field is open.
+    pub new_category: Option<FieldView>,
+    /// Settings of a channel, once its gear was pressed (F583).
+    pub settings: Option<ChannelSettingsView>,
 }
 
-pub(super) fn tab(
-    model: &AppModel,
-    panel: &ChannelsPanel,
-    state: &ServerState,
-) -> AdminChannelsView {
-    let renaming = panel.rename.as_ref().map(|(target, _)| *target);
+pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> AdminChannelsView {
+    let tab = &panel.channels;
+    let settings = tab.settings.and_then(|channel| state.channel(channel));
     AdminChannelsView {
-        new_category: field_view(&panel.new_category),
-        new_channel: field_view(&panel.new_channel),
-        new_kind: panel.new_kind,
-        parents: parents(panel, state, model.lang()),
-        categories: categories(state, renaming),
-        channels: state
-            .channels()
-            .iter()
-            .map(|channel| channel_view(model, state, channel, renaming))
-            .collect(),
-        rename: panel.rename.as_ref().map(|(_, text)| field_view(text)),
+        new_channel: field_view(&tab.new_channel),
+        new_kind: tab.new_kind,
+        new_parent: new_parent(model, tab.new_parent, state),
+        groups: groups(model, panel, state),
+        new_category: tab.new_category.as_ref().map(field_view),
+        settings: settings.map(|channel| channel_settings::view(model, panel, state, channel)),
     }
 }
 
-fn parents(panel: &ChannelsPanel, state: &ServerState, lang: Lang) -> Vec<ParentOption> {
-    let loose = ParentOption {
-        id: None,
-        name: AdminLabel::NoCategory.text(lang).to_owned(),
-        selected: panel.new_parent.is_none(),
+/// The channels outside a category first, then each category, even empty
+/// (F580): the order of the left bar.
+fn groups(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> Vec<AdminGroupView> {
+    let inside = |category: Option<CategoryId>| -> Vec<AdminChannelView> {
+        let channels = state.channels().iter();
+        let siblings: Vec<_> = channels
+            .filter(|channel| channel.category_id == category)
+            .collect();
+        let count = siblings.len();
+        let rows = siblings.into_iter().enumerate();
+        rows.map(|(index, info)| channel(model, panel, info, (index, count)))
+            .collect()
     };
-    std::iter::once(loose)
-        .chain(state.categories().iter().map(|category| ParentOption {
-            id: Some(category.id),
-            name: category.name.to_string(),
-            selected: panel.new_parent == Some(category.id),
-        }))
-        .collect()
+    let loose = Some(inside(None)).filter(|channels| !channels.is_empty());
+    let loose = loose.map(|channels| AdminGroupView {
+        category: None,
+        channels,
+    });
+    let count = state.categories().len();
+    let categories = state.categories().iter().enumerate();
+    let categories = categories.map(|(index, info)| AdminGroupView {
+        category: Some(category(model, panel.server, info, (index, count))),
+        channels: inside(Some(info.id)),
+    });
+    loose.into_iter().chain(categories).collect()
 }
 
-fn categories(state: &ServerState, renaming: Option<AdminTarget>) -> Vec<AdminCategoryView> {
-    let count = state.categories().len();
-    state
-        .categories()
-        .iter()
-        .enumerate()
-        .map(|(index, category)| AdminCategoryView {
-            id: category.id,
-            name: category.name.to_string(),
-            renaming: renaming == Some(AdminTarget::Category(category.id)),
-            can_up: moved(index, count, Step::Down).is_some(),
-            can_down: moved(index, count, Step::Up).is_some(),
-        })
-        .collect()
+fn category(
+    model: &AppModel,
+    server: ServerId,
+    info: &CategoryInfo,
+    (index, count): (usize, usize),
+) -> AdminCategoryView {
+    let target = AdminTarget::Category(info.id);
+    AdminCategoryView {
+        id: info.id,
+        name: name(model, server, target, info.name.to_string()),
+        delete: delete(model, server, target, AdminLabel::DeleteCategoryHint),
+        can_up: moved(index, count, Step::Down).is_some(),
+        can_down: moved(index, count, Step::Up).is_some(),
+    }
+}
+
+fn channel(
+    model: &AppModel,
+    panel: &AdminPanel,
+    info: &ChannelInfo,
+    (index, count): (usize, usize),
+) -> AdminChannelView {
+    let target = AdminTarget::Channel(info.id);
+    AdminChannelView {
+        id: info.id,
+        name: name(model, panel.server, target, info.name.to_string()),
+        kind: channels::kind(&info.kind),
+        open: panel.channels.settings == Some(info.id),
+        delete: delete(model, panel.server, target, AdminLabel::DeleteChannelHint),
+        can_up: moved(index, count, Step::Down).is_some(),
+        can_down: moved(index, count, Step::Up).is_some(),
+    }
+}
+
+fn name(model: &AppModel, server: ServerId, target: AdminTarget, name: String) -> NameView {
+    let hint = AdminLabel::RenameHint.text(model.lang()).to_owned();
+    model.name_view(name, EditTarget::Place(server, target), Some(hint))
+}
+
+fn delete(
+    model: &AppModel,
+    server: ServerId,
+    target: AdminTarget,
+    hint: AdminLabel,
+) -> ConfirmView {
+    let lang = model.lang();
+    let question = GestureLabel::DeleteQuestion.text(lang);
+    let texts = ("", question, hint.text(lang));
+    model.confirm_view(ArmTarget::Place(server, target), texts)
+}
+
+/// Category of the channel to create.
+fn new_parent(model: &AppModel, chosen: Option<CategoryId>, state: &ServerState) -> SelectView {
+    category_select(
+        model,
+        SelectId::new("new-channel-category"),
+        chosen,
+        state,
+        AdminChannelIntent::SetNewChannelCategory,
+    )
+}
+
+/// A choice among the categories, or none of them; one that is gone counts
+/// as none.
+pub(super) fn category_select(
+    model: &AppModel,
+    id: SelectId,
+    chosen: Option<CategoryId>,
+    state: &ServerState,
+    action: impl Fn(Option<CategoryId>) -> AdminChannelIntent,
+) -> SelectView {
+    let lang = model.lang();
+    let categories = state.categories();
+    let chosen = chosen.filter(|id| categories.iter().any(|category| category.id == *id));
+    model.select(
+        id,
+        AdminLabel::CategoryTitle.text(lang),
+        &chosen,
+        std::iter::once(None).chain(categories.iter().map(|category| Some(category.id))),
+        |choice| category_name(state, *choice, lang),
+        |choice| Intent::Admin(AdminIntent::Channels(action(choice))),
+    )
+}
+
+/// Name of a category, or "No category".
+pub(super) fn category_name(
+    state: &ServerState,
+    category: Option<CategoryId>,
+    lang: Lang,
+) -> String {
+    let mut categories = state.categories().iter();
+    categories
+        .find(|info| Some(info.id) == category)
+        .map_or_else(
+            || AdminLabel::NoCategory.text(lang).to_owned(),
+            |info| info.name.to_string(),
+        )
 }

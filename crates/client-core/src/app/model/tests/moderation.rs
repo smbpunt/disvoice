@@ -7,7 +7,8 @@ use disvoice_protocol::{
     ServerMessage, ServerMute, SharePolicy,
 };
 
-use super::{BOB, Harness, ME, SALON, channel, open_card, user, welcome};
+use super::admin_channels::open_settings;
+use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, open_card, user, welcome};
 use crate::app::MemberCardView;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent, Moderation};
@@ -316,28 +317,10 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
-    let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("administration menu expected");
-    };
-    let salon = admin
-        .channels
-        .channels
-        .iter()
-        .find(|item| item.id == channel(SALON))
-        .expect("salon");
-    let share = salon
-        .share
-        .clone()
-        .expect("right to share of a voice channel");
+    let voice = |harness: &mut Harness, id| open_settings(harness, id).voice;
+    assert!(voice(&mut harness, DISCUSSION).is_none());
+    let share = voice(&mut harness, SALON).expect("a voice channel").share;
     assert_eq!(share.value, "Tout le monde");
-    assert!(
-        admin
-            .channels
-            .channels
-            .iter()
-            .filter(|item| item.id != channel(SALON))
-            .all(|item| item.share.is_none())
-    );
     let admins = share.options.iter().find(|o| o.label == "Admins seulement");
     let commands = harness.intent(admins.expect("admins").intent.clone().unwrap());
     assert_eq!(

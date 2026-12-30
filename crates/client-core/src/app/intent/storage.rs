@@ -33,15 +33,13 @@ pub enum StorageIntent {
     /// Confirms the cleanup or the retention shown; a preview grown old
     /// is asked again instead.
     Confirm,
-    /// Opens the retention choice of a channel (F258).
-    EditRetention(ChannelId),
-    /// Files kept, in the retention choice.
-    KeepFiles(Retention),
-    /// Messages kept, in the retention choice.
-    KeepMessages(Retention),
-    /// Applies the retention chosen; what a shorter one removes at once
-    /// is shown first.
-    ApplyRetention,
+    /// "Cancel" beside the deletion shown: it alone is given up.
+    GiveUp,
+    /// How long a channel keeps its files, applied at once; what a shorter
+    /// duration removes is shown first (F258).
+    KeepFiles(ChannelId, Retention),
+    /// The same for its messages.
+    KeepMessages(ChannelId, Retention),
     /// Saves the maximum size of a file and the quotas typed (F259).
     SaveLimits,
     /// "View storage" of the alert banner (F260): opens the tab on the
