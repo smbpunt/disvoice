@@ -16,7 +16,7 @@ impl Roster {
     /// `user_disconnected`, a status shown that changes `status_changed`,
     /// and nothing when the others see the same as before.
     pub(crate) fn announce_join(&mut self, user_id: UserId, was: Presence) {
-        let Some(entry) = self.entries.get(&user_id) else {
+        let Some(entry) = self.entries.get(user_id) else {
             return;
         };
         let now = entry.seen_by(Watcher::Other);
@@ -53,7 +53,7 @@ impl Roster {
         message: &ServerMessage,
     ) {
         let current = |key: &&SessionKey| {
-            let entry = self.entries.get(&key.user);
+            let entry = self.entries.get(key.user);
             entry.is_some_and(|entry| entry.serial == key.serial)
         };
         let present: Vec<UserId> = sessions
@@ -72,7 +72,7 @@ impl Roster {
     /// Status of `target` as `watcher` sees it; `None` when `target` is
     /// offline or hidden from `watcher` (F286).
     pub(crate) fn status_seen(&self, target: UserId, watcher: UserId) -> Option<Status> {
-        let entry = self.entries.get(&target)?;
+        let entry = self.entries.get(target)?;
         match entry.seen_by(Watcher::of(watcher, target)) {
             Presence::Hidden => None,
             Presence::Shown(status) => Some(status),
@@ -83,7 +83,7 @@ impl Roster {
     /// them and to the sessions that see them, nobody else; an invisible
     /// user out of voice is told alone, as an offline user is told nobody.
     pub(crate) fn set_role(&mut self, user_id: UserId, role: Role) {
-        let Some(entry) = self.entries.get_mut(&user_id) else {
+        let Some(entry) = self.entries.get_mut(user_id) else {
             return;
         };
         entry.session.user.role = role;
@@ -104,11 +104,9 @@ impl Roster {
     /// Applies `update` to the entry of `user_id`, if online, then tells
     /// the other sessions what changed for them.
     fn change(&mut self, user_id: UserId, update: impl FnOnce(&mut Entry)) {
-        let Some(entry) = self.entries.get_mut(&user_id) else {
+        let Some((before, entry)) = self.entries.change(user_id, update) else {
             return;
         };
-        let before = entry.seen_by(Watcher::Other);
-        update(entry);
         let after = entry.seen_by(Watcher::Other);
         let message = visibility::announcement(&entry.session.user, before, after);
         if let Some(message) = message {

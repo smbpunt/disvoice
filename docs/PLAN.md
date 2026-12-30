@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 30/12/2026
 
 - **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte.
-- **En cours** : V1.15, préparée le 30/12/2026, étape 144 faite. Prochaine étape : 145.
+- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 et 145 faites. Prochaine étape : 146.
 - **À côté** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent pas la V1.15.
 
 ## En attente
@@ -72,9 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T255 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T255** — **Serveur : dernière connexion** (F586). Migration `0028`, date écrite au départ et au passage en Invisible, à l'entrée au registre et à la sortie d'Invisible ([choix](v1.15/decisions.md#serveur-et-base)). Tests : migration (membre existant sans date, nouveau membre avec) ; connexion Invisible, passage dans les deux sens, vocal en Invisible, serveur plein, session remplacée ; départ, expulsion, arrêt du serveur ; départ d'un Invisible sans trace.
 - [ ] **T256** — **Client : page d'administration** (F68, F575, F577 à F579, F587).
   - Page, onglets, bandeau, bloc vocal, Échap, Tab, fermeture et reconnexion. Les onglets gardent leur contenu actuel ; la colonne de droite vient avec T259.
   - Fiche par-dessus la page, avec ses gestes actuels.

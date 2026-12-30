@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest,
-    PlaybackRequest, PriorityRequest, ServerMessage, UserId, VideoRequest, VoiceLeaveReason,
+    PlaybackRequest, PriorityRequest, ServerMessage, VideoRequest, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -235,35 +235,36 @@ fn caller_of(session: &Authenticated, local_ip: IpAddr) -> Caller {
     }
 }
 
-/// Anti-flooding: delays the frame if the session exceeds its pace.
-async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
+/// Anti-flooding: delays the frame if the session exceeds its pace. The logs
+/// do not say whose it is: it may be invisible (F586).
+async fn slow_down(throttle: &mut Throttle) {
     let wait = throttle.admit(Instant::now());
     if !wait.is_zero() {
-        tracing::debug!("user {user_id} slowed down by {} ms", wait.as_millis());
+        tracing::debug!("session slowed down by {} ms", wait.as_millis());
         tokio::time::sleep(wait).await;
     }
 }
 
-/// Loop of an authenticated session.
+/// Loop of an authenticated session. Its arrival and its departure are logged
+/// by `members::last_seen`, unless it is invisible (F586).
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local_ip: IpAddr) {
     let user_id = session.user.user_id;
     let mut caller = caller_of(&session, local_ip);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
-    tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {
         tokio::select! {
             incoming = receive(ws) => {
                 let reply = match incoming {
                     Incoming::Closed => break,
                     Incoming::Malformed => {
-                        slow_down(&mut throttle, user_id).await;
+                        slow_down(&mut throttle).await;
                         Some(ServerMessage::Error {
                             request_id: None,
                             error: ErrorCode::MalformedMessage,
                         })
                     }
                     Incoming::Frame(frame) => {
-                        slow_down(&mut throttle, user_id).await;
+                        slow_down(&mut throttle).await;
                         Some(answer(context, caller, frame).await)
                     }
                 };
@@ -299,9 +300,9 @@ async fn end(context: &Context, caller: Caller, session: &Authenticated) {
     let _ = context.hub.leave(user_id, session.serial).await;
     // After `leave`: its token is gone, no transfer can start again.
     if let Err(error) = crate::files::end_session(context, caller.session()).await {
-        tracing::warn!("uploads of user {user_id} not erased: {error:?}");
+        // Not whose: it says they just left, perhaps invisible (F586).
+        tracing::warn!("uploads of a closed session not erased: {error:?}");
     }
-    tracing::info!("{} disconnected (user {user_id})", session.user.nickname);
 }
 
 #[cfg(test)]

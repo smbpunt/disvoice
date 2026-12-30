@@ -93,7 +93,7 @@ async fn setup_with_hub(
     Vec<mpsc::Receiver<ServerMessage>>,
     hub::HubHandle,
 ) {
-    let hub = hub::spawn(&layout());
+    let hub = hub::spawn(&layout(), std::sync::Arc::new(crate::SystemClock)).0;
     let mut inboxes = Vec::new();
     for id in users {
         let (outbox, inbox): (Outbox, _) = mpsc::channel(64);

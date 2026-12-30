@@ -40,7 +40,7 @@ impl Roster {
     /// published (F286 extended).
     pub(crate) fn shows_activity(&self, user: UserId) -> bool {
         self.entries
-            .get(&user)
+            .get(user)
             .is_some_and(|entry| entry.seen_by(Watcher::Other) != Presence::Hidden)
     }
 
@@ -53,7 +53,7 @@ impl Roster {
             return false;
         }
         self.entries
-            .get_mut(&user)
+            .get_mut(user)
             .is_some_and(|entry| entry.typing.admit(channel, at))
     }
 
@@ -61,7 +61,7 @@ impl Roster {
     /// forgotten, so that nothing survives under an identifier that another
     /// place may take again.
     pub(crate) fn forget_typing(&mut self, user: UserId, channel: ChannelId) {
-        if let Some(entry) = self.entries.get_mut(&user) {
+        if let Some(entry) = self.entries.get_mut(user) {
             entry.typing.forget(channel);
         }
     }

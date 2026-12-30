@@ -58,7 +58,7 @@ impl Roster {
         let stale = self.renames.get(&user_id);
         if !stale.is_some_and(|(known, _)| *known >= revision) {
             self.renames.insert(user_id, (revision, nickname.clone()));
-            if let Some(entry) = self.entries.get_mut(&user_id) {
+            if let Some(entry) = self.entries.get_mut(user_id) {
                 catch_up(&mut entry.session, revision, &nickname);
             }
             let changed = ProfileEvent::NicknameChanged { user_id, nickname };

@@ -49,7 +49,7 @@ impl Roster {
     /// Gives session `serial` of `user_id` its file token; `false` if it
     /// is no longer online.
     pub(crate) fn open_files(&mut self, user_id: UserId, serial: u64, token: FileToken) -> bool {
-        let Some(entry) = self.entries.get_mut(&user_id) else {
+        let Some(entry) = self.entries.get_mut(user_id) else {
             return false;
         };
         if entry.serial != serial {
@@ -68,7 +68,7 @@ impl Roster {
     /// constant time.
     pub(crate) fn file_session(&self, token: &FileToken) -> Option<FileSession> {
         let mut found = None;
-        for (user_id, entry) in &self.entries {
+        for (user_id, entry) in self.entries.iter() {
             let Some(files) = &entry.files else { continue };
             if same_token(&files.token, token) {
                 found = Some(FileSession {

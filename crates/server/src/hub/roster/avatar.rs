@@ -55,7 +55,7 @@ impl Roster {
         let stale = self.avatars.get(&user_id);
         if !stale.is_some_and(|(known, _)| *known >= revision) {
             self.avatars.insert(user_id, (revision, avatar.clone()));
-            if let Some(entry) = self.entries.get_mut(&user_id) {
+            if let Some(entry) = self.entries.get_mut(user_id) {
                 catch_up(&mut entry.session, revision, &avatar);
             }
             let changed = ProfileEvent::AvatarChanged { user_id, avatar };

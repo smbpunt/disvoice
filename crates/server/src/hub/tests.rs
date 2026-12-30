@@ -19,7 +19,7 @@ fn session(id: u64) -> OnlineSession {
 }
 
 fn hub() -> HubHandle {
-    spawn(&Layout::default())
+    spawn(&Layout::default(), Arc::new(crate::SystemClock)).0
 }
 
 fn limit(value: u32) -> MaxUsers {
@@ -111,4 +111,9 @@ async fn shutdown_disconnects_everyone() {
         Some(ServerMessage::Disconnected { reason })
     );
     assert_eq!(rx.recv().await, None);
+    // Nobody comes in after: their departure would not be dated (F586).
+    let (tx, _rx) = mpsc::channel(8);
+    let late = hub.join(session(2), tx, limit(2)).await;
+    assert!(matches!(late, Err(HubClosed)));
+    assert!(hub.sessions().await.unwrap().is_empty());
 }

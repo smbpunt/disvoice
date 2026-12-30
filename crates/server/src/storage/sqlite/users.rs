@@ -49,6 +49,15 @@ impl SqliteStore {
             .optional()?;
         row.map(user_from_row).transpose()
     }
+
+    /// Last seen date of each user, by identifier.
+    #[cfg(test)]
+    pub(crate) fn last_seen_dates(&self) -> Vec<Option<i64>> {
+        let read = "SELECT last_seen_at FROM users ORDER BY id";
+        let mut statement = self.connection.prepare(read).unwrap();
+        let dates = statement.query_map([], |row| row.get(0)).unwrap();
+        dates.collect::<rusqlite::Result<_>>().unwrap()
+    }
 }
 
 impl UserLookup for SqliteStore {
@@ -90,11 +99,10 @@ impl UserWriter for SqliteStore {
         })
     }
 
-    fn record_login(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError> {
-        self.connection.execute(
-            "UPDATE users SET last_seen_at = ?2 WHERE id = ?1",
-            params![id_to_sql(user)?, now.0],
-        )?;
+    fn record_last_seen(&mut self, user: UserId, at: Timestamp) -> Result<(), StoreError> {
+        self.connection
+            .prepare_cached("UPDATE users SET last_seen_at = ?2 WHERE id = ?1")?
+            .execute(params![id_to_sql(user)?, at.0])?;
         Ok(())
     }
 }
@@ -168,24 +176,22 @@ mod tests {
         assert!(duplicate.is_err());
     }
 
-    /// F279: a login notes the visit, never the nickname.
+    /// F586: a user is last seen at their creation, then when noted; the
+    /// nickname does not change (F279).
     #[test]
-    fn record_login_keeps_the_nickname() {
+    fn last_seen_starts_at_the_creation_and_follows_what_is_noted() {
         let mut store = SqliteStore::open_in_memory().unwrap();
         let key = PublicKey::from_bytes([1; 32]);
         let user = store
             .create_user(&key, &nickname("bob"), Timestamp(1))
             .unwrap();
-        store.record_login(user.id, Timestamp(2)).unwrap();
+        assert_eq!(store.last_seen_dates(), [Some(1)]);
+        store.record_last_seen(user.id, Timestamp(2)).unwrap();
+        assert_eq!(store.last_seen_dates(), [Some(2)]);
         assert_eq!(
             store.user_by_key(&key).unwrap().unwrap().nickname,
             nickname("bob")
         );
-        let seen: i64 = store
-            .connection
-            .query_row("SELECT last_seen_at FROM users", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(seen, 2);
     }
 
     #[test]

@@ -10,6 +10,7 @@ use disvoice_protocol::{
 use tokio::sync::mpsc;
 
 mod avatar;
+mod entries;
 mod files;
 mod playback;
 mod presence;
@@ -18,6 +19,7 @@ mod typing;
 mod visibility;
 
 pub(crate) use avatar::{AvatarChange, AvatarUpdate};
+use entries::{Entries, deliver};
 use files::FileAccess;
 pub(crate) use files::FileSession;
 pub(crate) use profile::{ProfileRevision, ProfileRevisions, Rename};
@@ -27,6 +29,7 @@ use visibility::{Presence, Watcher};
 use super::chat::ChatEvent;
 use super::conversation::{Delivery, Reader};
 use super::scope::{LayoutRevision, Policies, Scope};
+use super::sightings::Sighting;
 use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
 use crate::server_info::Layout;
@@ -122,7 +125,7 @@ impl Entry {
 #[derive(Debug)]
 pub(crate) struct Roster {
     next_serial: u64,
-    entries: HashMap<UserId, Entry>,
+    entries: Entries,
     policies: Policies,
     /// Last layout received, to send a guest who leaves the
     /// layout without their channel.
@@ -140,7 +143,7 @@ impl Roster {
     pub(crate) fn new(layout: &Layout) -> Self {
         Self {
             next_serial: 1,
-            entries: HashMap::new(),
+            entries: Entries::default(),
             policies: Policies::from_layout(layout),
             layout: layout.clone(),
             members: None,
@@ -158,18 +161,15 @@ impl Roster {
         max_users: MaxUsers,
     ) -> Result<Joined, ServerFull> {
         let user_id = session.user.user_id;
-        let already_online = self.entries.contains_key(&user_id);
-        if !already_online && self.entries.len() >= max_users.get() {
+        let old = self.entries.get(user_id);
+        if old.is_none() && self.entries.len() >= max_users.get() {
             return Err(ServerFull);
         }
         let serial = self.next_serial;
         self.next_serial += 1;
-        let old = self.entries.remove(&user_id);
-        let was = old
-            .as_ref()
-            .map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
+        let was = old.map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
         // The seat of the replaced session is left later, by its own end.
-        let in_voice = old.as_ref().is_some_and(|old| old.in_voice);
+        let in_voice = old.is_some_and(|old| old.in_voice);
         let entry = Entry {
             serial,
             session,
@@ -178,8 +178,7 @@ impl Roster {
             in_voice,
             typing: TypingSlots::default(),
         };
-        self.entries.insert(user_id, entry);
-        let replaced = old.map(|old| old.outbox);
+        let replaced = self.entries.insert(entry).map(|old| old.outbox);
         Ok(Joined {
             serial,
             replaced,
@@ -192,9 +191,9 @@ impl Roster {
     pub(crate) fn leave(&mut self, user_id: UserId, serial: u64) -> bool {
         let current = self
             .entries
-            .get(&user_id)
+            .get(user_id)
             .is_some_and(|entry| entry.serial == serial);
-        if let Some(entry) = current.then(|| self.entries.remove(&user_id)).flatten() {
+        if let Some(entry) = current.then(|| self.entries.remove(user_id)).flatten() {
             self.announce_departure(&entry);
         }
         current
@@ -205,7 +204,7 @@ impl Roster {
     /// channel receives the layout without it (`layout_changed`), like a
     /// member whose channel becomes reserved.
     pub(crate) fn set_guest(&mut self, user_id: UserId, change: GuestChange) {
-        let Some(entry) = self.entries.get_mut(&user_id) else {
+        let Some(entry) = self.entries.get_mut(user_id) else {
             return;
         };
         let guest = match change {
@@ -227,17 +226,15 @@ impl Roster {
 
     /// Online session of this user.
     pub(crate) fn session_of(&self, user_id: UserId) -> Option<OnlineSession> {
-        self.entries
-            .get(&user_id)
-            .map(|entry| entry.session.clone())
+        self.entries.get(user_id).map(|entry| entry.session.clone())
     }
 
     /// Online sessions, by ascending identifier.
     pub(crate) fn sessions(&self) -> Vec<OnlineSession> {
         let mut sessions: Vec<OnlineSession> = self
             .entries
-            .values()
-            .map(|entry| entry.session.clone())
+            .iter()
+            .map(|(_, entry)| entry.session.clone())
             .collect();
         sessions.sort_by_key(|session| session.user.user_id);
         sessions
@@ -268,7 +265,7 @@ impl Roster {
     /// Warns the session of `user_id` of its disconnection, removes it and
     /// broadcasts its departure; `false` if the user is offline.
     pub(crate) fn disconnect(&mut self, user_id: UserId, reason: DisconnectReason) -> bool {
-        let Some(entry) = self.entries.remove(&user_id) else {
+        let Some(entry) = self.entries.remove(user_id) else {
             return false;
         };
         // The session may already be closed: it leaves anyway.
@@ -292,6 +289,11 @@ impl Roster {
     /// Removes all sessions; their queues close.
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
+    }
+
+    /// Who came or left since the last call, in order (F586).
+    pub(crate) fn take_sightings(&mut self) -> Vec<Sighting> {
+        self.entries.take_sightings()
     }
 
     /// Sends `message` to all sessions except `except`.
@@ -349,39 +351,6 @@ impl Roster {
                 channels: visible.channels,
             })
         });
-    }
-}
-
-/// Sends each session the message that `message_for` destines to it. A
-/// session whose queue is full or closed is removed, and its departure
-/// broadcast to all the others.
-fn deliver<F>(entries: &mut HashMap<UserId, Entry>, message_for: F)
-where
-    F: Fn(UserId, &OnlineSession) -> Option<ServerMessage>,
-{
-    let mut failed: Vec<UserId> = entries
-        .iter()
-        .filter(|(id, entry)| {
-            message_for(**id, &entry.session)
-                .is_some_and(|message| entry.outbox.try_send(message).is_err())
-        })
-        .map(|(id, _)| *id)
-        .collect();
-    while let Some(user_id) = failed.pop() {
-        let Some(entry) = entries.remove(&user_id) else {
-            continue;
-        };
-        let seen = entry.seen_by(Watcher::Other);
-        let user = &entry.session.user;
-        let Some(gone) = visibility::announcement(user, seen, Presence::Hidden) else {
-            continue;
-        };
-        failed.extend(
-            entries
-                .iter()
-                .filter(|(_, entry)| entry.outbox.try_send(gone.clone()).is_err())
-                .map(|(id, _)| *id),
-        );
     }
 }
 

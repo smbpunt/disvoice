@@ -36,15 +36,17 @@ pub(crate) trait UserLookup {
 /// Writing of users.
 pub(crate) trait UserWriter {
     /// Creates the user of a new identity, with the last existing message
-    /// as history floor.
+    /// as history floor, last seen `now` even if they arrive invisible: a
+    /// member without a date would give them away (F586).
     fn create_user(
         &mut self,
         key: &PublicKey,
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError>;
-    /// Notes the date of a visit; the nickname does not change (F279).
-    fn record_login(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError>;
+    /// Notes that this user was last seen at `at` (F586), in place of the
+    /// date already noted.
+    fn record_last_seen(&mut self, user: UserId, at: Timestamp) -> Result<(), StoreError>;
 }
 
 /// Reading of bans, by public key: an identity never seen
@@ -110,7 +112,9 @@ pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKe
 /// Logs in an identity in one transaction: a known identity keeps its
 /// nickname, whatever the client sends (F279), and only the ban is checked;
 /// a new identity needs a free nickname (F04) and is created. The role is
-/// read from the admin keys. To be run on the database thread.
+/// read from the admin keys. The date of the visit is not noted here: only
+/// the registry knows whether the session is let in, and shown (F586). To be
+/// run on the database thread.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
     S: UserLookup + UserWriter + BanLookup + RoleLookup + MemberCounter + Atomic,
@@ -119,7 +123,6 @@ where
         let user = match store.user_by_key(&request.public_key)? {
             Some(user) => {
                 refuse_if_banned(store, request)?;
-                store.record_login(user.id, request.now)?;
                 user
             }
             None => welcome_newcomer(store, request)?,
@@ -183,6 +186,21 @@ mod tests {
         assert_eq!(again.members.get(), 1);
         let bob = login(&mut store, &request(2, "bob")).unwrap();
         assert_eq!(bob.members.get(), 2);
+    }
+
+    /// F586: a newcomer is last seen at their arrival; a later login notes
+    /// nothing by itself.
+    #[test]
+    fn a_login_dates_newcomers_only() {
+        let mut store = MemoryStore::default();
+        let alice = login(&mut store, &request(1, "alice")).unwrap().user_id;
+        assert_eq!(store.last_seen(alice), Some(Timestamp(1_000)));
+        let later = LoginRequest {
+            now: Timestamp(5_000),
+            ..request(1, "alice")
+        };
+        login(&mut store, &later).unwrap();
+        assert_eq!(store.last_seen(alice), Some(Timestamp(1_000)));
     }
 
     #[test]

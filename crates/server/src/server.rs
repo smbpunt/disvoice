@@ -18,11 +18,13 @@ use crate::announce::{self, Announced, OwnAddresses, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::bootstrap::{BootstrapStore, seed};
 use crate::cleanup::RetentionTask;
+use crate::clock::Clock;
 use crate::config::{Config, NetworkConfig, diff};
 use crate::files::{DiskBlobs, Files};
 use crate::gifs::{DROP_FOLDER, RunningDeposit};
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::link_preview::{Loader, Previews};
+use crate::members::last_seen::LastSeenTask;
 use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::music::Music;
@@ -51,6 +53,8 @@ pub struct RunningServer {
     admin_token: Option<AdminToken>,
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<()>,
+    hub: HubHandle,
+    last_seen: LastSeenTask,
     voice: VoiceTask,
     database: Database,
     mirror: Option<MirrorTask>,
@@ -88,12 +92,15 @@ impl RunningServer {
     /// Stops listening, disconnects the sessions (`server_shutdown`), stops
     /// the mirror and closes the audio port and the database: on return, both
     /// ports are released, a new server can take them again, and the database
-    /// file no longer moves. The sessions still ending are not waited for.
+    /// file no longer moves. The sessions still ending are not waited for, but
+    /// the date of their departure is written (F586).
     pub async fn shutdown(self) {
         // The listening loop may have stopped by itself.
         let _ = self.shutdown.send(());
         if let Err(error) = self.task.await {
             tracing::warn!("listening loop stopped: {error}");
+            // It did not shut the registry down.
+            let _ = self.hub.shutdown().await;
         }
         // The loads of previews are cut, without waiting for them (F421).
         self.previews.abort();
@@ -103,6 +110,7 @@ impl RunningServer {
             mirror.stop().await;
         }
         self.voice.stop().await;
+        self.last_seen.finish().await;
         // Last: the sessions still ending hold copies of `Database`, which
         // would keep it open.
         self.database.close().await;
@@ -230,20 +238,31 @@ async fn bind_websocket(
     Ok((tcp, local_addr))
 }
 
-/// Starts the registry of the sessions and the voice relay, from the layout,
-/// the muted users and the limits of the videos read from the database.
+/// Starts the registry of the sessions, from the layout read from the
+/// database, and what notes when each member was last seen.
+async fn spawn_hub(
+    database: &Database,
+    clock: &Arc<dyn Clock>,
+) -> Result<(HubHandle, LastSeenTask), StartError> {
+    let layout = database.call(|store| store.layout()).await??;
+    let (hub, sightings) = crate::hub::spawn(&layout, Arc::clone(clock));
+    let last_seen = LastSeenTask::spawn(database.clone(), sightings);
+    Ok((hub, last_seen))
+}
+
+/// Starts the voice relay, from the muted users and the limits of the videos
+/// read from the database.
 async fn spawn_voice(
     database: &Database,
+    hub: &HubHandle,
     udp: UdpSocket,
     announced: Announced,
     (playback, music): (PlaybackHandle, MusicSetup),
-) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
-    let layout = database.call(|store| store.layout()).await??;
+) -> Result<(VoiceHandle, VoiceTask), StartError> {
     let muted = database.call(|store| store.muted_users()).await??;
     let settings = database.call(|store| store.server_settings()).await??;
-    let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, task) = crate::voice::spawn(
+    let relay = crate::voice::spawn(
         udp,
         announced,
         (hub.clone(), playback),
@@ -251,7 +270,7 @@ async fn spawn_voice(
         muted,
         settings.video,
     )?;
-    Ok((hub, voice, task))
+    Ok(relay)
 }
 
 /// Starts the listening loop; returns its shutdown signal and its task.
@@ -299,7 +318,8 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         timer: Arc::clone(&timer),
     };
     let played = (playback.clone(), sound);
-    let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced, played).await?;
+    let (hub, last_seen) = spawn_hub(&prepared.database, &options.clock).await?;
+    let (voice, voice_task) = spawn_voice(&prepared.database, &hub, udp, announced, played).await?;
     let (previews, demands) = Previews::channel();
     let (launches, videos) = Launches::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
@@ -332,7 +352,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     playback::spawn_launches(&context, videos, (youtube, timer));
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
-    let database = context.database.clone();
+    let (hub, database) = (context.hub.clone(), context.database.clone());
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
@@ -341,6 +361,8 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         admin_token,
         shutdown,
         task,
+        hub,
+        last_seen,
         voice: voice_task,
         database,
         mirror,

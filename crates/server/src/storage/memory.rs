@@ -37,6 +37,8 @@ pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
     /// First connection of each user.
     joined: HashMap<UserId, Timestamp>,
+    /// Last time each user was seen (F586).
+    last_seen: HashMap<UserId, Timestamp>,
     admin_keys: Vec<PublicKey>,
     voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
@@ -94,6 +96,11 @@ impl MemoryStore {
     pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
         let key = self.users.iter().find(|u| u.id == user)?.public_key;
         Some(self.role_by_key(&key))
+    }
+
+    /// Last time a user was seen.
+    pub(crate) fn last_seen(&self, user: UserId) -> Option<Timestamp> {
+        self.last_seen.get(&user).copied()
     }
 
     pub(super) fn role_by_key(&self, key: &PublicKey) -> Role {
@@ -162,10 +169,12 @@ impl UserWriter for MemoryStore {
         };
         self.users.push(user.clone());
         self.joined.insert(user.id, now);
+        self.last_seen.insert(user.id, now);
         Ok(user)
     }
 
-    fn record_login(&mut self, _: UserId, _: Timestamp) -> Result<(), StoreError> {
+    fn record_last_seen(&mut self, user: UserId, at: Timestamp) -> Result<(), StoreError> {
+        self.last_seen.insert(user, at);
         Ok(())
     }
 }

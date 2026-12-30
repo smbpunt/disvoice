@@ -21,7 +21,7 @@ struct World {
 
 impl World {
     async fn new() -> Self {
-        let hub = hub::spawn(&Layout::default());
+        let hub = hub::spawn(&Layout::default(), std::sync::Arc::new(crate::SystemClock)).0;
         let (outbox, listener) = mpsc::channel(8);
         let user = OnlineUser {
             user_id: listener_id(),

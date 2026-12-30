@@ -50,6 +50,13 @@ pub(crate) fn presence(status: Status, in_voice: bool, watcher: Watcher) -> Pres
     }
 }
 
+/// Are the comings and goings under this status noted, in the database and in
+/// the logs (F586)? Not when the others see such a user as offline; voice
+/// changes nothing to it: an invisible user seen there is not noted either.
+pub(crate) fn noted(status: Status) -> bool {
+    presence(status, false, Watcher::Other) != Presence::Hidden
+}
+
 /// `user` as `seen` shows them; `None` when hidden.
 pub(crate) fn shown_user(user: &OnlineUser, seen: Presence) -> Option<OnlineUser> {
     match seen {

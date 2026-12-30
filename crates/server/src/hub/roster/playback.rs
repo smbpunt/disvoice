@@ -33,7 +33,7 @@ impl Roster {
     /// Sends `message` to this very session; to nobody if it is over, a newer
     /// one of the same user included.
     pub(crate) fn answer(&mut self, session: SessionKey, message: ServerMessage) {
-        let current = self.entries.get(&session.user);
+        let current = self.entries.get(session.user);
         if current.is_some_and(|entry| entry.serial == session.serial) {
             self.send_to(session.user, message);
         }

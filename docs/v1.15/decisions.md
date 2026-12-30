@@ -163,6 +163,8 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X173** — L'étiquette d'une ligne vocale (`a=msid`) vaut `audio` et ne nomme plus personne (T252). Réutilisée, elle désignerait l'ancien occupant ; avec un long identifiant, une offre de 50 lignes ne passerait plus.
 - **X174** — Une ligne qui quitte l'écran sans clic (notification, raccourci) enregistre le nom s'il est valide. Connexion coupée, le champ et la saisie restent (T253).
 - **X175** — Entrée déclenche crayon et corbeille, pas Espace : tenu, il écrirait dans le champ qui s'ouvre (T253).
+- **X176** — Le journal du serveur suit la règle des dates (T255) : passer en Invisible s'y écrit comme un départ, et rien n'y dit la connexion d'un Invisible. S5 de la V1.7, qui notait toutes les connexions, ne vaut plus. Les actions de modération restent nommées.
+- **X177** — Passer en Invisible pendant un vocal écrit la date, mais `members_changed` ne part qu'à la sortie du vocal : jusque-là tout le monde le voit en ligne, et l'annonce le trahirait (T257).
 
 ## Se servir du crayon et de la corbeille
 
