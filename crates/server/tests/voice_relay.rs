@@ -115,8 +115,8 @@ async fn witness_sees_arrivals_only(watcher: &mut Member, mut everyone: Vec<User
     assert_eq!(joined, everyone);
 }
 
-/// A departure removes the track for the others (renegotiation), and a return
-/// adds a new one: audio resumes.
+/// A departure closes the track for the others (renegotiation), and a return
+/// opens one again: audio resumes.
 #[tokio::test]
 async fn departure_and_return_are_renegotiated() {
     let server = start().await;
@@ -124,7 +124,7 @@ async fn departure_and_return_are_renegotiated() {
     let mut bob = Speaker::join(&server, "bob", server.lobby).await;
     converse(&mut alice, &mut bob).await;
 
-    // Bob leaves the channel: alice receives an offer that removes their track and
+    // Bob leaves the channel: alice receives an offer that closes their track and
     // hears nothing anymore.
     bob.leave().await;
     // The frames already on their way at the time of departure are drained first.
@@ -133,7 +133,7 @@ async fn departure_and_return_are_renegotiated() {
     alice.run_until(Duration::from_secs(1), |_| false).await;
     assert!(alice.received.is_empty(), "bob left: {:?}", alice.received);
 
-    // Bob's return with a new session: new track, audio resumes.
+    // Bob's return with a new session: audio resumes.
     bob.rejoin(server.lobby).await;
     converse(&mut alice, &mut bob).await;
 }

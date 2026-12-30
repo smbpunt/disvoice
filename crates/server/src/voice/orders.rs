@@ -1,6 +1,8 @@
 //! Voice moderation, video and priority orders passed to the voice task,
 //! and their execution by the relay.
 
+use std::time::Instant;
+
 use disvoice_protocol::{
     ChannelId, ErrorCode, PriorityState, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
     ShareStopReason, UserId, VideoViews, VoiceLeaveReason, VoiceState, WebcamInfo,
@@ -130,18 +132,22 @@ impl VoiceSnapshot {
     }
 }
 
-pub(super) fn seat(relay: &mut Relay, change: SeatChange) -> Result<(), ErrorCode> {
+pub(super) fn seat(relay: &mut Relay, change: SeatChange, now: Instant) -> Result<(), ErrorCode> {
     match change {
-        SeatChange::Join(who, channel, self_voice) => relay.join(who, channel, self_voice),
-        SeatChange::Leave(user, reason) => relay.leave(user, reason),
-        SeatChange::Disconnect(who, reason) => relay.disconnect(who, reason),
+        SeatChange::Join(who, channel, self_voice) => relay.join(who, channel, self_voice, now),
+        SeatChange::Leave(user, reason) => relay.leave(user, reason, now),
+        SeatChange::Disconnect(who, reason) => relay.disconnect(who, reason, now),
         SeatChange::SetSelfVoice(who, state) => return relay.set_self_voice(who, state),
-        SeatChange::Evict(evictions) => relay.evict(&evictions),
+        SeatChange::Evict(evictions) => relay.evict(&evictions, now),
     };
     Ok(())
 }
 
-pub(super) fn moderate(relay: &mut Relay, order: Moderation) -> Result<(), ErrorCode> {
+pub(super) fn moderate(
+    relay: &mut Relay,
+    order: Moderation,
+    now: Instant,
+) -> Result<(), ErrorCode> {
     match order {
         Moderation::Mute(user, state, revision) => {
             relay.set_mute(user, state, revision);
@@ -151,8 +157,8 @@ pub(super) fn moderate(relay: &mut Relay, order: Moderation) -> Result<(), Error
             user,
             channel,
             guest,
-        } => relay.move_voice(user, channel, guest),
-        Moderation::Remove(user) => relay.remove(user),
+        } => relay.move_voice(user, channel, guest, now),
+        Moderation::Remove(user) => relay.remove(user, now),
     }
 }
 

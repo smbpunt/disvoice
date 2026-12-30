@@ -1,234 +1,271 @@
-//! Outgoing tracks of a participant: one per other member of the channel, which
-//! carries their voice, and one for the music of the channel. Pure negotiation
-//! logic, without `Rtc` or network; it is the "who → who" routing table seen from a listener.
+//! Outgoing audio lines of a participant: each carries the voice of another
+//! member of the channel, or its music. Pure negotiation logic, without `Rtc`,
+//! network or clock; it is the "who → who" routing table seen from a listener.
+//!
+//! A line of an offer is never given back: whoever leaves puts theirs to rest,
+//! and it then carries someone else (F591). Otherwise the offer would grow with
+//! each arrival, until it no longer fits in `MAX_SDP_CHARS`.
+
+use std::time::{Duration, Instant};
 
 use disvoice_protocol::TrackSource;
 use str0m::media::Mid;
 
-/// Stage of an outgoing track.
+/// Lines of a participant at most, on top of the one that carries their own
+/// voice: 49 others and one music. An offer has no room for more.
+pub(crate) const MAX_LINES: usize = 50;
+
+/// Silence of a line before it carries another voice: a late packet of the
+/// previous one would come out under the name of the next.
+pub(crate) const LINE_REST: Duration = Duration::from_secs(1);
+
+/// Stage of a line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
-    /// To add to the next offer.
-    ToOpen,
-    /// Added in the offer awaiting an answer.
-    Opening(Mid),
+    /// Opened for `source` in the offer awaiting an answer; `None`: they left
+    /// since.
+    Opening {
+        source: Option<TrackSource>,
+        origin: Origin,
+    },
     /// Negotiated: the frames of the source are relayed there.
-    Open(Mid),
-    /// To remove at the next offer.
-    ToStop(Mid),
-    /// Removed in the offer awaiting an answer.
-    Stopping(Mid),
+    Open(TrackSource),
+    /// To put to rest at the next offer.
+    ToRest,
+    /// Put to rest in the offer awaiting an answer.
+    Settling,
+    /// Free for another source.
+    Resting,
+}
+
+/// Where a line being opened comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    /// It exists only in the offer.
+    Added,
+    /// It was resting.
+    Reopened,
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Track {
-    source: TrackSource,
+struct Line {
+    mid: Mid,
     stage: Stage,
+    /// Since when it carries nothing, unless it is open.
+    silent_since: Instant,
 }
 
-/// Changes to carry in an SDP offer.
+/// A source without a line.
+#[derive(Debug, Clone, Copy)]
+struct Waiting {
+    source: TrackSource,
+    /// Already returned by `Planned::without_line`.
+    told: bool,
+}
+
+/// Changes of the lines, to carry in an SDP offer.
 pub(crate) trait OfferBuilder {
-    /// Adds an audio sending track for `source`; returns its `mid`.
-    fn add_track(&mut self, source: TrackSource) -> Mid;
-    /// Removes track `mid`.
-    fn stop_track(&mut self, mid: Mid);
+    /// Adds a sending line; returns its `mid`.
+    fn add_line(&mut self) -> Mid;
+    /// Sends again on line `mid`, at rest.
+    fn reopen_line(&mut self, mid: Mid);
+    /// Puts line `mid` to rest.
+    fn rest_line(&mut self, mid: Mid);
 }
 
-/// Outgoing tracks of a participant.
+/// What an offer changes for the sources.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Planned {
+    /// Sources that get a line, and its `mid`, to announce by `voice_track`.
+    pub(crate) opened: Vec<(TrackSource, Mid)>,
+    /// Sources that wait for a line to be freed; each is told only once.
+    pub(crate) without_line: Vec<TrackSource>,
+}
+
+/// Outgoing lines of a participant.
 #[derive(Debug, Default)]
 pub(crate) struct OutgoingTracks {
-    tracks: Vec<Track>,
+    lines: Vec<Line>,
+    /// In order of arrival.
+    waiting: Vec<Waiting>,
 }
 
 impl OutgoingTracks {
-    /// Requests a track for the sound of `source`.
+    /// Requests a line for the sound of `source`.
     pub(crate) fn open(&mut self, source: TrackSource) {
-        let wanted = self.tracks.iter().any(|track| {
-            track.source == source
-                && matches!(
-                    track.stage,
-                    Stage::ToOpen | Stage::Opening(_) | Stage::Open(_)
-                )
-        });
-        if !wanted {
-            self.tracks.push(Track {
+        let served = self.lines.iter().any(|line| line.serves(source));
+        if !served && !self.waiting.iter().any(|one| one.source == source) {
+            self.waiting.push(Waiting {
                 source,
-                stage: Stage::ToOpen,
+                told: false,
             });
         }
     }
 
-    /// Removes the track of `source` (they left the channel).
-    pub(crate) fn stop(&mut self, source: TrackSource) {
-        self.tracks
-            .retain(|track| !(track.source == source && track.stage == Stage::ToOpen));
-        for track in self.tracks.iter_mut().filter(|t| t.source == source) {
-            if let Stage::Opening(mid) | Stage::Open(mid) = track.stage {
-                track.stage = Stage::ToStop(mid);
+    /// Frees the line of `source` (they left the channel).
+    pub(crate) fn stop(&mut self, source: TrackSource, now: Instant) {
+        self.waiting.retain(|one| one.source != source);
+        for line in self.lines.iter_mut().filter(|line| line.serves(source)) {
+            match line.stage {
+                // Nothing was sent on it: its silence goes on.
+                Stage::Opening { origin, .. } => {
+                    line.stage = Stage::Opening {
+                        source: None,
+                        origin,
+                    };
+                }
+                Stage::Open(_) => {
+                    line.stage = Stage::ToRest;
+                    line.silent_since = now;
+                }
+                Stage::ToRest | Stage::Settling | Stage::Resting => {}
             }
         }
     }
 
-    /// Are there changes left to negotiate?
+    /// Are there changes left to negotiate? A source for which no line is free
+    /// counts: `plan` says so.
     pub(crate) fn has_changes(&self) -> bool {
-        self.tracks
-            .iter()
-            .any(|track| matches!(track.stage, Stage::ToOpen | Stage::ToStop(_)))
+        let to_rest = |line: &Line| line.stage == Stage::ToRest;
+        !self.waiting.is_empty() || self.lines.iter().any(to_rest)
     }
 
-    /// Carries the pending changes in an offer; returns the added
-    /// tracks (source, `mid`) to announce them through `voice_track`.
-    pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder) -> Vec<(TrackSource, Mid)> {
-        let mut added = Vec::new();
-        for track in &mut self.tracks {
-            match track.stage {
-                Stage::ToOpen => {
-                    let mid = offer.add_track(track.source);
-                    track.stage = Stage::Opening(mid);
-                    added.push((track.source, mid));
-                }
-                Stage::ToStop(mid) => {
-                    offer.stop_track(mid);
-                    track.stage = Stage::Stopping(mid);
-                }
-                Stage::Opening(_) | Stage::Open(_) | Stage::Stopping(_) => {}
+    /// Carries the pending changes in an offer.
+    pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder, now: Instant) -> Planned {
+        for line in &mut self.lines {
+            if line.stage == Stage::ToRest {
+                offer.rest_line(line.mid);
+                line.stage = Stage::Settling;
             }
         }
-        added
+        let mut planned = Planned::default();
+        for mut one in std::mem::take(&mut self.waiting) {
+            if let Some(mid) = self.take_line(one.source, offer, now) {
+                planned.opened.push((one.source, mid));
+                continue;
+            }
+            if !one.told {
+                planned.without_line.push(one.source);
+                one.told = true;
+            }
+            self.waiting.push(one);
+        }
+        planned
+    }
+
+    /// Opens a line for `source`: the one at rest for the longest time if it
+    /// rested enough, otherwise a new one; once there are `MAX_LINES`, it no
+    /// longer matters how long it rested. `None`: none is free.
+    fn take_line(
+        &mut self,
+        source: TrackSource,
+        offer: &mut impl OfferBuilder,
+        now: Instant,
+    ) -> Option<Mid> {
+        let full = self.lines.len() >= MAX_LINES;
+        let oldest = self
+            .lines
+            .iter_mut()
+            .filter(|line| line.stage == Stage::Resting)
+            .min_by_key(|line| line.silent_since);
+        if let Some(line) = oldest
+            && (full || now.saturating_duration_since(line.silent_since) >= LINE_REST)
+        {
+            offer.reopen_line(line.mid);
+            line.stage = Stage::Opening {
+                source: Some(source),
+                origin: Origin::Reopened,
+            };
+            return Some(line.mid);
+        }
+        if full {
+            return None;
+        }
+        let mid = offer.add_line();
+        self.lines.push(Line {
+            mid,
+            stage: Stage::Opening {
+                source: Some(source),
+                origin: Origin::Added,
+            },
+            silent_since: now,
+        });
+        Some(mid)
     }
 
     /// The client accepted the offer.
     pub(crate) fn confirm(&mut self) {
-        self.tracks
-            .retain(|track| !matches!(track.stage, Stage::Stopping(_)));
-        for track in &mut self.tracks {
-            if let Stage::Opening(mid) = track.stage {
-                track.stage = Stage::Open(mid);
-            }
-        }
-    }
-
-    /// The offer was abandoned: its changes will be renegotiated.
-    pub(crate) fn rollback(&mut self) {
-        for track in &mut self.tracks {
-            track.stage = match track.stage {
-                Stage::Opening(_) => Stage::ToOpen,
-                Stage::Stopping(mid) => Stage::ToStop(mid),
-                other => other,
+        for line in &mut self.lines {
+            line.stage = match line.stage {
+                Stage::Opening {
+                    source: Some(source),
+                    ..
+                } => Stage::Open(source),
+                Stage::Opening { source: None, .. } => Stage::ToRest,
+                Stage::Settling => Stage::Resting,
+                stage @ (Stage::Open(_) | Stage::ToRest | Stage::Resting) => stage,
             };
         }
     }
 
-    /// Negotiated track that carries the sound of `source`.
+    /// The offer was abandoned: its changes will be renegotiated. The lines
+    /// that existed before go back to what they were in `session` too: it
+    /// changes them before the answer, and the next offer would otherwise find
+    /// nothing to change.
+    pub(crate) fn rollback(&mut self, session: &mut impl OfferBuilder) {
+        let mut again = Vec::new();
+        self.lines.retain_mut(|line| match line.stage {
+            Stage::Opening { source, origin } => {
+                again.extend(source.map(|source| Waiting {
+                    source,
+                    told: false,
+                }));
+                match origin {
+                    Origin::Added => false,
+                    Origin::Reopened => {
+                        session.rest_line(line.mid);
+                        line.stage = Stage::Resting;
+                        true
+                    }
+                }
+            }
+            Stage::Settling => {
+                session.reopen_line(line.mid);
+                line.stage = Stage::ToRest;
+                true
+            }
+            Stage::Open(_) | Stage::ToRest | Stage::Resting => true,
+        });
+        // They came before those who wait.
+        again.append(&mut self.waiting);
+        self.waiting = again;
+    }
+
+    /// Negotiated line that carries the sound of `source`.
     pub(crate) fn route(&self, source: TrackSource) -> Option<Mid> {
-        self.tracks.iter().find_map(|track| match track.stage {
-            Stage::Open(mid) if track.source == source => Some(mid),
-            Stage::Open(_)
-            | Stage::ToOpen
-            | Stage::Opening(_)
-            | Stage::ToStop(_)
-            | Stage::Stopping(_) => None,
-        })
+        self.lines
+            .iter()
+            .find(|line| line.stage == Stage::Open(source))
+            .map(|line| line.mid)
+    }
+}
+
+impl Line {
+    /// Does it carry `source`, or will it once the offer is accepted?
+    fn serves(&self, source: TrackSource) -> bool {
+        match self.stage {
+            Stage::Opening {
+                source: Some(carried),
+                ..
+            }
+            | Stage::Open(carried) => carried == source,
+            Stage::Opening { source: None, .. }
+            | Stage::ToRest
+            | Stage::Settling
+            | Stage::Resting => false,
+        }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_protocol::UserId;
-
-    use super::*;
-
-    /// Fake offer: numbers the `mid`s and notes the removals.
-    #[derive(Default)]
-    struct FakeOffer {
-        next: u32,
-        stopped: Vec<Mid>,
-    }
-
-    impl OfferBuilder for FakeOffer {
-        fn add_track(&mut self, _: TrackSource) -> Mid {
-            self.next += 1;
-            Mid::from(self.next.to_string().as_str())
-        }
-        fn stop_track(&mut self, mid: Mid) {
-            self.stopped.push(mid);
-        }
-    }
-
-    fn user(id: u64) -> TrackSource {
-        let user_id = UserId::new(id).unwrap();
-        TrackSource::Member { user_id }
-    }
-
-    #[test]
-    fn track_is_routed_only_once_negotiated() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        tracks.open(user(2));
-        assert!(tracks.has_changes());
-        let mut offer = FakeOffer::default();
-        let added = tracks.plan(&mut offer);
-        assert_eq!(added, vec![(user(2), Mid::from("1"))]);
-        assert!(!tracks.has_changes());
-        assert_eq!(tracks.route(user(2)), None);
-        tracks.confirm();
-        assert_eq!(tracks.route(user(2)), Some(Mid::from("1")));
-        assert_eq!(tracks.route(user(3)), None);
-    }
-
-    #[test]
-    fn departure_stops_the_track() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        let mut offer = FakeOffer::default();
-        tracks.plan(&mut offer);
-        tracks.confirm();
-        tracks.stop(user(2));
-        assert_eq!(tracks.route(user(2)), None);
-        tracks.plan(&mut offer);
-        assert_eq!(offer.stopped, vec![Mid::from("1")]);
-        tracks.confirm();
-        assert!(!tracks.has_changes());
-        // Return of the same user: new track.
-        tracks.open(user(2));
-        assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
-    }
-
-    #[test]
-    fn departure_before_negotiation_needs_no_offer() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        tracks.stop(user(2));
-        assert!(!tracks.has_changes());
-    }
-
-    #[test]
-    fn rollback_renegotiates_pending_changes() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        let mut offer = FakeOffer::default();
-        tracks.plan(&mut offer);
-        tracks.rollback();
-        assert!(tracks.has_changes());
-        assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
-    }
-
-    /// F544: the music has its own track, that nobody's departure touches.
-    #[test]
-    fn the_music_has_a_track_of_its_own() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        tracks.open(TrackSource::Music);
-        let mut offer = FakeOffer::default();
-        assert_eq!(tracks.plan(&mut offer).len(), 2);
-        tracks.confirm();
-        tracks.stop(user(2));
-        assert_eq!(tracks.route(user(2)), None);
-        assert_eq!(tracks.route(TrackSource::Music), Some(Mid::from("2")));
-        // Other music: the same track.
-        let _ = tracks.plan(&mut offer);
-        tracks.confirm();
-        tracks.open(TrackSource::Music);
-        assert!(!tracks.has_changes());
-    }
-}
+mod tests;

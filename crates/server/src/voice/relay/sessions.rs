@@ -41,7 +41,7 @@ impl Relay {
             sdp: answer,
         };
         self.notices.push(Notice::To(user, answer));
-        self.renegotiate(user);
+        self.renegotiate(user, now);
         Ok(())
     }
 
@@ -80,9 +80,10 @@ impl Relay {
         &mut self,
         Participant { user, serial }: Participant,
         sdp: &SessionDescription,
+        now: Instant,
     ) -> Result<(), ErrorCode> {
         let result = self.peer_of(user, serial)?.accept_answer(sdp.as_str());
-        self.renegotiate(user);
+        self.renegotiate(user, now);
         result
     }
 
@@ -110,13 +111,14 @@ impl Relay {
             .ok_or(ErrorCode::InvalidState)
     }
 
-    /// Sends the client an offer for the tracks to add or remove,
-    /// preceded by a `voice_track` per added track.
-    pub(super) fn renegotiate(&mut self, user: UserId) {
-        let Some(renegotiation) = self.peers.get_mut(&user).and_then(Peer::renegotiate) else {
+    /// Sends the client an offer for the tracks to open or close,
+    /// preceded by a `voice_track` per opened track.
+    pub(super) fn renegotiate(&mut self, user: UserId, now: Instant) {
+        let peer = self.peers.get_mut(&user);
+        let Some(renegotiation) = peer.and_then(|peer| peer.renegotiate(now)) else {
             return;
         };
-        for (source, mid) in renegotiation.added {
+        for (source, mid) in renegotiation.opened {
             let track = ServerMessage::VoiceTrack { source, mid };
             self.notices.push(Notice::To(user, track));
         }

@@ -12,9 +12,7 @@ use tokio::sync::watch;
 
 use crate::loadtest::client::{ClientShared, connect_as};
 
-/// How long someone stays once the music is heard. The offers of the server
-/// grow with each arrival, up to `MAX_SDP_CHARS`: about eighty of them in a
-/// channel, that a test of ten minutes must not reach.
+/// How long someone stays once the music is heard.
 const STAY: Duration = Duration::from_secs(4);
 
 /// Longest wait for the first sound: beyond, there will be none.

@@ -57,9 +57,10 @@ pub const MAX_NAME_CHARS: usize = 64;
 pub const MAX_PASSWORD_CHARS: usize = 128;
 
 /// Maximum length of an SDP session description, in characters.
-/// The relay adds one audio track per other member of the channel (about
-/// 950 characters each): 48 KiB covers 50 participants in a single
-/// channel, while still fitting in a WebSocket frame once in JSON.
+/// An offer of the relay has one audio line per other member of the channel,
+/// used again by the next after a departure, and one for the music (about 900
+/// characters each): 48 KiB covers 50 participants in a single channel, while
+/// still fitting in a WebSocket frame once in JSON.
 pub const MAX_SDP_CHARS: usize = 48 * 1024;
 
 /// Maximum length of an ICE candidate line, in characters.

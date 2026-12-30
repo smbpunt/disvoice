@@ -1,7 +1,8 @@
 //! Voice WebRTC session of a participant, around a str0m `Link`. The
 //! server is ICE-lite, proposes only Opus, receives one track from the
 //! client and sends it one track per other member of the channel, and one for
-//! the music that plays there.
+//! the music that plays there, on lines used again after a departure
+//! (`tracks`).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -32,10 +33,10 @@ fn admits_frame(muted: bool, on_incoming_track: bool, length: usize) -> bool {
     !muted && on_incoming_track && length <= MAX_FRAME_BYTES
 }
 
-/// Server offer ready to go, and the tracks it adds.
+/// Server offer ready to go, and the tracks it opens.
 pub(crate) struct Renegotiation {
-    /// Tracks added: (source, `mid`), announced by `voice_track`.
-    pub(crate) added: Vec<(TrackSource, MediaId)>,
+    /// Tracks opened: (source, `mid`), announced by `voice_track`.
+    pub(crate) opened: Vec<(TrackSource, MediaId)>,
     /// SDP offer.
     pub(crate) sdp: SessionDescription,
 }
@@ -79,7 +80,7 @@ impl Peer {
     pub(crate) fn accept_offer(&mut self, sdp: &str) -> Result<SessionDescription, ErrorCode> {
         let offer = parse_voice_offer(sdp)?;
         if self.pending.take().is_some() {
-            self.tracks.rollback();
+            self.abandon_offer();
         }
         let answer = self
             .link
@@ -100,10 +101,17 @@ impl Peer {
                 Ok(())
             }
             Err(_) => {
-                self.tracks.rollback();
+                self.abandon_offer();
                 Err(ErrorCode::InvalidState)
             }
         }
+    }
+
+    /// The offer in progress will never be answered: undoes its changes, here
+    /// and in str0m, so that the next one carries them again.
+    fn abandon_offer(&mut self) {
+        let mut session = SdpChanges(self.link.rtc().sdp_api());
+        self.tracks.rollback(&mut session);
     }
 
     /// Adds an ICE candidate of the client (at most 16 per session).
@@ -126,12 +134,16 @@ impl Peer {
 
     /// Prepares an offer if tracks are to be negotiated and no offer
     /// is already waiting for an answer.
-    pub(crate) fn renegotiate(&mut self) -> Option<Renegotiation> {
+    pub(crate) fn renegotiate(&mut self, now: Instant) -> Option<Renegotiation> {
         if self.pending.is_some() || !self.tracks.has_changes() {
             return None;
         }
         let mut changes = SdpChanges(self.link.rtc().sdp_api());
-        let added = self.tracks.plan(&mut changes);
+        let planned = self.tracks.plan(&mut changes, now);
+        if !planned.without_line.is_empty() {
+            let waiting = planned.without_line.len();
+            tracing::warn!("no audio line left for {waiting} more: not heard until one is freed");
+        }
         let Some((offer, pending)) = changes.0.apply() else {
             // Changes applied without negotiation.
             self.tracks.confirm();
@@ -140,20 +152,20 @@ impl Peer {
         let sdp = match SessionDescription::new(offer.to_sdp_string()) {
             Ok(sdp) => sdp,
             Err(error) => {
-                // Offer out of bounds (channel too populated): abandoned, which
-                // cancels it on the str0m side; it will be retried at the next
-                // change of the channel.
+                // Out of bounds, which `MAX_LINES` prevents: abandoned, and
+                // retried at the next change of the channel.
                 tracing::error!("SDP offer not sent: {error}");
-                self.tracks.rollback();
+                self.abandon_offer();
                 return None;
             }
         };
         self.pending = Some(pending);
-        let added = added
+        let opened = planned
+            .opened
             .into_iter()
             .filter_map(|(source, mid)| Some((source, MediaId::new(mid.to_string()).ok()?)))
             .collect();
-        Some(Renegotiation { added, sdp })
+        Some(Renegotiation { opened, sdp })
     }
 
     /// str0m session shared with the task loop (reception,
@@ -246,15 +258,4 @@ impl Peer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// F108: the voice of a muted user is dropped before the relay.
-    #[test]
-    fn muted_frames_are_dropped_before_relay() {
-        assert!(admits_frame(false, true, 100));
-        assert!(!admits_frame(true, true, 100));
-        assert!(!admits_frame(false, false, 100));
-        assert!(!admits_frame(false, true, MAX_FRAME_BYTES + 1));
-    }
-}
+mod tests;

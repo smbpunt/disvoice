@@ -258,6 +258,8 @@ pub struct Speaker {
     pub music_tracks: usize,
     /// Holes in what was received of the others.
     pub missed: usize,
+    /// Length of the last offer of the server.
+    pub last_offer: usize,
     /// Next frame expected from each.
     expected: HashMap<UserId, u64>,
     sequence: u64,
@@ -290,6 +292,7 @@ impl Speaker {
             music: Vec::new(),
             music_tracks: 0,
             missed: 0,
+            last_offer: 0,
             expected: HashMap::new(),
             sequence: 0,
         }
@@ -339,6 +342,9 @@ impl Speaker {
                 message = self.member.connection.next_message() => {
                     let message = message.unwrap();
                     self.state.apply(&message);
+                    if let ServerMessage::SdpOffer { sdp, .. } = &message {
+                        self.last_offer = sdp.as_str().len();
+                    }
                     self.music_tracks += usize::from(is_music_track(&message));
                     if let Some(reply) = self.session.handle_server_message(&message).await.unwrap() {
                         self.member.connection.send(reply).await.unwrap();

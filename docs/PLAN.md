@@ -14,14 +14,15 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 30/12/2026
 
 - **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte.
-- **En cours** : V1.15, préparée le 30/12/2026, rien n'est codé. Prochaine étape : 144.
+- **En cours** : V1.15, préparée le 30/12/2026, étape 144 faite. Prochaine étape : 145.
 - **À côté** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent pas la V1.15.
 
 ## En attente
 
 **Défauts connus**
 
-- Après environ 60 arrivées dans un canal vocal, moins s'il est peuplé, ceux qui y sont restés n'entendent plus les nouveaux venus. Cause prouvée le 30/12/2026 ([analyse](v1.15/decisions.md#voix-perdue--cause-prouvée)) ; corrigé par T252.
+- Dans la `0.14.0-beta.3`, voix perdue après environ 60 arrivées ([analyse](v1.15/decisions.md#voix-perdue--cause-prouvée)) ; corrigé par T252, à publier avec la `0.15.0-beta.1`.
+- Test Windows instable : `the_system_says_by_itself_that_a_window_closed` (CI du 30/12/2026, « Could not capture the given window »), vert relancé.
 - La liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
 **Reste à Bastien** : les essais à la main et les choix à valider ([MANUAL-TESTS.md](MANUAL-TESTS.md)). Liste plus ancienne, non retriée : [V1.10](v1.10/history.md#état-gardé-dans-le-plan-jusquau-29122026).
@@ -71,12 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 et T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T252** — **Serveur : voix perdue** (F591).
-  - Réutiliser les lignes libérées, repos d'une seconde, plafond de 50, avertissement au journal, retour au repos si l'offre est abandonnée ([choix](v1.15/decisions.md#vocal)). Fichiers : `server/voice/tracks.rs`, `sdp.rs`, `peer.rs` ; l'heure passe par `relay/seats.rs`, `relay/sessions.rs` et `relay/music.rs` ; commentaires de `constants.rs` et `loadtest/music/passers.rs`. Préciser dans `PROTOCOL.md` qu'un `mid` est réutilisé.
-  - Le test qui montre la panne s'écrit d'abord, et échoue à la 61e arrivée.
-  - Tests : 100 arrivées sans réseau ; canal plein dont tout le monde change, réponses en retard ; offre abandonnée avec une ligne rouverte, puis nouvel essai ; paquet en retard jamais sous un autre nom ; 50 lignes et de grands identifiants sous `MAX_SDP_CHARS` ; 70 arrivées sur un vrai serveur, le dernier entendu. Ceux de `tracks.rs` sont adaptés, pas supprimés. Mesurer une fois 1 000 arrivées.
 - [ ] **T253** — **Client : crayon et corbeille** (F568 à F572).
   - Logique dans `client-core/app` (`arming.rs`, `inline_edit.rs`), deux composants dans `client/views/widgets`, icône de la coche.
   - Premiers usages, un par forme : nom d'un groupe et d'un dossier (crayon), lien de mon profil (corbeille), « Supprimer le dossier » (menu).

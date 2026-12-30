@@ -4,6 +4,8 @@
 //! reason (F136); each departure stops the videos of the leaver (F124,
 //! F476) and ends their priority (F441).
 
+use std::time::Instant;
+
 use disvoice_protocol::{
     ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, TrackSource,
     UserId, VoiceJoinReason, VoiceLeaveReason,
@@ -23,6 +25,7 @@ impl Relay {
         Participant { user, serial }: Participant,
         channel: ChannelId,
         self_voice: SelfVoice,
+        now: Instant,
     ) {
         let seat = Seat {
             channel,
@@ -30,7 +33,7 @@ impl Relay {
             guest: false,
             self_voice,
         };
-        self.seat_in(user, seat, VoiceJoinReason::Joined);
+        self.seat_in(user, seat, VoiceJoinReason::Joined, now);
     }
 
     /// `set_self_voice` (F140): only the session that joined the channel
@@ -74,6 +77,7 @@ impl Relay {
         user: UserId,
         channel: ChannelId,
         guest: bool,
+        now: Instant,
     ) -> Result<(), ErrorCode> {
         let seat = self.presence.seat_of(user).ok_or(ErrorCode::InvalidState)?;
         if seat.channel == channel {
@@ -95,24 +99,24 @@ impl Relay {
             guest,
             ..seat
         };
-        self.seat_in(user, moved, VoiceJoinReason::Moved);
+        self.seat_in(user, moved, VoiceJoinReason::Moved, now);
         Ok(())
     }
 
     /// An admin removes `user` from voice (F111); outside voice: `invalid_state`.
-    pub(crate) fn remove(&mut self, user: UserId) -> Result<(), ErrorCode> {
+    pub(crate) fn remove(&mut self, user: UserId, now: Instant) -> Result<(), ErrorCode> {
         let seat = self
             .presence
             .leave(user, None)
             .ok_or(ErrorCode::InvalidState)?;
-        self.vacate(user, seat, VoiceLeaveReason::Removed);
+        self.vacate(user, seat, VoiceLeaveReason::Removed, now);
         Ok(())
     }
 
     /// `user` leaves voice for this reason (request, kick…).
-    pub(crate) fn leave(&mut self, user: UserId, reason: VoiceLeaveReason) {
+    pub(crate) fn leave(&mut self, user: UserId, reason: VoiceLeaveReason, now: Instant) {
         if let Some(seat) = self.presence.leave(user, None) {
-            self.vacate(user, seat, reason);
+            self.vacate(user, seat, reason, now);
         }
     }
 
@@ -123,18 +127,19 @@ impl Relay {
         &mut self,
         Participant { user, serial }: Participant,
         reason: VoiceLeaveReason,
+        now: Instant,
     ) {
         if let Some(seat) = self.presence.leave(user, Some(serial)) {
-            self.vacate(user, seat, reason);
+            self.vacate(user, seat, reason, now);
         }
     }
 
     /// Frees these seats (channel deleted or became invisible to its
     /// occupant); a seat already left or changed is ignored.
-    pub(crate) fn evict(&mut self, evictions: &[Eviction]) {
+    pub(crate) fn evict(&mut self, evictions: &[Eviction], now: Instant) {
         for eviction in evictions {
             if self.presence.channel_of(eviction.user) == Some(eviction.channel) {
-                self.leave(eviction.user, eviction.reason);
+                self.leave(eviction.user, eviction.reason, now);
             }
         }
     }
@@ -167,13 +172,13 @@ impl Relay {
     /// `moved` for a move), the other members receive a track
     /// for their voice and their arrival is announced with its reason. They
     /// then learn who speaks there (F171), and who with priority (F440).
-    fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason) {
+    fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason, now: Instant) {
         if let Some(previous) = self.presence.join(user, seat) {
             let left = match reason {
                 VoiceJoinReason::Joined => VoiceLeaveReason::Left,
                 VoiceJoinReason::Moved => VoiceLeaveReason::Moved,
             };
-            self.depart(user, previous, left);
+            self.depart(user, previous, left, now);
         }
         let who = Participant {
             user,
@@ -187,7 +192,7 @@ impl Relay {
                 peer.tracks_mut()
                     .open(TrackSource::Member { user_id: user });
             }
-            self.renegotiate(listener);
+            self.renegotiate(listener, now);
         }
         // Seen by the others before their arrival, even when invisible
         // (F286); a move keeps them seated.
@@ -207,15 +212,15 @@ impl Relay {
 
     /// `user` leaves voice: their departure is announced, then they are no
     /// longer seated, which hides an invisible user again (F286).
-    fn vacate(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
-        self.depart(user, seat, reason);
+    fn vacate(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason, now: Instant) {
+        self.depart(user, seat, reason, now);
         self.notices.push(Notice::InVoice(user, false));
     }
 
     /// Closes the session of `user`, ends their priority, stops their videos, removes their voice from the
     /// other members of their channel and announces their departure; a guest then
     /// loses the channel. Their seat is already freed.
-    fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
+    fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason, now: Instant) {
         let channel = seat.channel;
         self.end_priority(user);
         // `voice_left` says that they no longer speak.
@@ -233,9 +238,9 @@ impl Relay {
         for member in self.presence.members(channel) {
             if let Some(peer) = self.peers.get_mut(&member) {
                 peer.tracks_mut()
-                    .stop(TrackSource::Member { user_id: user });
+                    .stop(TrackSource::Member { user_id: user }, now);
             }
-            self.renegotiate(member);
+            self.renegotiate(member, now);
         }
         let left = ServerMessage::VoiceLeft {
             user_id: user,

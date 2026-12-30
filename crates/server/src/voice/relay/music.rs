@@ -1,6 +1,8 @@
 //! Music in the relay (F544): its track, opened for all those of a channel once
 //! something plays there, and its frames, sent to them only.
 
+use std::time::Instant;
+
 use disvoice_protocol::{ChannelId, TrackSource};
 
 use super::{Notice, Relay};
@@ -10,9 +12,9 @@ use crate::voice::outbox::Outbox;
 
 impl Relay {
     /// Follows an order of the playback task on the music of `channel`. The
-    /// track stays after the last piece: a line of an offer is never given
-    /// back, and ten pieces launched one by one would leave ten of them.
-    pub(crate) fn follow_cue(&mut self, channel: ChannelId, cue: Option<Cue>) {
+    /// track stays after the last piece: ten pieces launched one by one need
+    /// no negotiation.
+    pub(crate) fn follow_cue(&mut self, channel: ChannelId, cue: Option<Cue>, now: Instant) {
         match self.music.follow(channel, cue) {
             Track::Wanted => {}
             Track::Unchanged => return,
@@ -21,7 +23,7 @@ impl Relay {
             if let Some(peer) = self.peers.get_mut(&user) {
                 peer.tracks_mut().open(TrackSource::Music);
             }
-            self.renegotiate(user);
+            self.renegotiate(user, now);
         }
     }
 

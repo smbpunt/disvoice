@@ -247,14 +247,14 @@ async fn run(
 fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), ErrorCode>)> {
     let now = Instant::now();
     match command {
-        Command::Seat { change, reply } => Some((reply, seat(relay, change))),
+        Command::Seat { change, reply } => Some((reply, seat(relay, change, now))),
         Command::Offer {
             who,
             local_ip,
             sdp,
             reply,
         } => Some((reply, relay.offer(who, local_ip, &sdp, now))),
-        Command::Answer { who, sdp, reply } => Some((reply, relay.answer(who, &sdp))),
+        Command::Answer { who, sdp, reply } => Some((reply, relay.answer(who, &sdp, now))),
         Command::Candidate {
             who,
             candidate,
@@ -265,7 +265,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             let _ = reply.send(relay.snapshot());
             None
         }
-        Command::Moderate { order, reply } => Some((reply, moderate(relay, order))),
+        Command::Moderate { order, reply } => Some((reply, moderate(relay, order, now))),
         Command::Video { order, reply } => Some((reply, video(relay, order))),
         Command::VideoLimits { limits, reply } => {
             relay.set_video_limits(limits);
@@ -281,7 +281,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             None
         }
         Command::Music { channel, cue } => {
-            relay.follow_cue(channel, cue);
+            relay.follow_cue(channel, cue, now);
             None
         }
     }

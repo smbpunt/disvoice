@@ -145,3 +145,19 @@ Vrai serveur en local, un résident, arrivées et départs un à un. Copie du d�
 | 1 000 | — | — | 12 348 octets, 13 lignes | oui |
 
 Non prouvé : le NAS, un vrai réseau avec des pertes, le client graphique, l'oreille.
+
+## Mesures de T252 (30/12/2026)
+
+Serveur local, build de développement, machine chargée.
+
+| Mesure | Résultat | Cible |
+| --- | --- | --- |
+| Offre après 1 000 arrivées une à une, toutes entendues | 15 010 caractères | moins de 16 Kio |
+| Voix d'un nouveau venu, jusqu'à sa 3e trame | médiane 91 ms, maximum 226 ms | moins de 500 ms |
+| Offre à 50 lignes et celle du client, plus grands identifiants, IPv6 longue | environ 47 480 caractères | 49 152 au plus |
+
+La première dépend du rythme : il faut autant de lignes que d'arrivées en une seconde.
+
+## Choix pris pendant le développement
+
+- **X173** — L'étiquette d'une ligne vocale (`a=msid`) vaut `audio` et ne nomme plus personne (T252). Réutilisée, elle désignerait l'ancien occupant ; avec un long identifiant, une offre de 50 lignes ne passerait plus.

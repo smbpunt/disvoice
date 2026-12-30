@@ -11,7 +11,7 @@ mod roles;
 
 use disvoice_protocol::{
     ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MAX_SCREEN_TRACKS,
-    OfferedTracks, TrackSource,
+    OfferedTracks,
 };
 use str0m::change::{SdpAnswer, SdpApi, SdpOffer};
 use str0m::media::{Direction, MediaKind, Mid};
@@ -169,22 +169,29 @@ fn audio_formats_allowed(section: &Section<'_>) -> bool {
         })
 }
 
-/// Changes of a server offer: one audio sending track per
-/// speaker, labeled with their identifier, and one for the music.
+/// Label of the lines of the server (`a=msid`). It names nobody: a line carries
+/// one voice after another, and only `voice_track` says whose it is.
+/// Repeated on each line, it stays short: with a long identifier in it, an offer
+/// of `MAX_LINES` would not fit in `MAX_SDP_CHARS`.
+const STREAM_LABEL: &str = "audio";
+
+/// Changes of a server offer: its audio sending lines.
 pub(crate) struct SdpChanges<'a>(pub(crate) SdpApi<'a>);
 
 impl OfferBuilder for SdpChanges<'_> {
-    fn add_track(&mut self, source: TrackSource) -> Mid {
-        let stream = Some(match source {
-            TrackSource::Member { user_id } => format!("user-{user_id}"),
-            TrackSource::Music => "music".to_owned(),
-        });
+    fn add_line(&mut self) -> Mid {
+        let label = Some(STREAM_LABEL.to_owned());
         self.0
-            .add_media(MediaKind::Audio, Direction::SendOnly, stream, None, None)
+            .add_media(MediaKind::Audio, Direction::SendOnly, label, None, None)
     }
 
-    fn stop_track(&mut self, mid: Mid) {
-        self.0.stop_media(mid);
+    fn reopen_line(&mut self, mid: Mid) {
+        self.0.set_direction(mid, Direction::SendOnly);
+    }
+
+    // Not `stop_media`: a stopped line can never be reopened.
+    fn rest_line(&mut self, mid: Mid) {
+        self.0.set_direction(mid, Direction::Inactive);
     }
 }
 
