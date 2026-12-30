@@ -269,7 +269,8 @@ pub use view::{
 };
 /// GIF library (F250 to F252).
 pub use view::{
-    AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
+    AdminGifsView, GifCellView, GifChangesView, GifListBody, GifListFooter, GifListView,
+    GifPickerView, GifSearchView, GifTabView,
 };
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};

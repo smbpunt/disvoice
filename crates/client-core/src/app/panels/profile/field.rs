@@ -39,7 +39,7 @@ impl ProfileField {
             | Field::BanDuration
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName
+            | Field::GifQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

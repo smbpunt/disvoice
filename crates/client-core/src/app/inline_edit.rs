@@ -3,7 +3,7 @@
 //! press elsewhere and the answer of the server do is decided here, without
 //! network nor screen; who judges and who saves the name is the model's.
 
-use disvoice_protocol::{ChannelId, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, UserId};
+use disvoice_protocol::{ChannelId, GifId, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, UserId};
 
 use super::field_text::{FieldText, Revisions};
 use super::intent::AdminTarget;
@@ -13,7 +13,7 @@ use crate::servers::ServerId;
 
 /// Whose name a pencil changes. Every place with a pencil has its variant
 /// here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditTarget {
     /// A folder of "Your servers" (F176).
     Folder(FolderId),
@@ -21,16 +21,18 @@ pub enum EditTarget {
     Group(ServerId, ChannelId),
     /// A category or a channel, for the admins (F573, F574).
     Place(ServerId, AdminTarget),
+    /// A GIF of the library, for the admins (F588).
+    Gif(ServerId, GifId),
     /// The nickname of a member, for an admin, on their card (F283).
     Nickname(ServerId, UserId),
 }
 
 impl EditTarget {
     /// Characters its name may have: no more can be typed.
-    pub(crate) fn max_chars(self) -> usize {
+    pub(crate) fn max_chars(&self) -> usize {
         match self {
             Self::Folder(_) => MAX_FOLDER_NAME_CHARS,
-            Self::Group(..) | Self::Place(..) => MAX_NAME_CHARS,
+            Self::Group(..) | Self::Place(..) | Self::Gif(..) => MAX_NAME_CHARS,
             Self::Nickname(..) => MAX_NICKNAME_CHARS,
         }
     }

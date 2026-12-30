@@ -51,6 +51,7 @@ impl AppModel {
             ArmTarget::Card(member, loss) => {
                 self.nothing_over_the_panel() && self.card_loses(*member, loss, states)
             }
+            ArmTarget::Gif(server, gif) => self.gif_to_change(*server, gif).is_some(),
             ArmTarget::Place(server, target) => self.may_change_place(*server, *target, states),
         }
     }

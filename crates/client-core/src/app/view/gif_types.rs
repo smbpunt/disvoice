@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use disvoice_protocol::GifId;
 
-use super::{ActionView, FieldView, ThumbnailView};
+use super::{ActionView, ConfirmView, FieldView, NameView, ThumbnailView};
 use crate::servers::ServerId;
 
 /// A GIF of the list.
@@ -29,6 +29,26 @@ pub struct GifCellView {
     pub plays: bool,
     /// The whole GIF, while it plays under the pointer.
     pub animation: Option<Arc<[u8]>>,
+    /// What an admin changes there; nothing in the picker.
+    pub changes: Option<GifChangesView>,
+}
+
+/// Under a GIF of the admin menu (F588).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GifChangesView {
+    /// Its name and its pencil.
+    pub name: NameView,
+    /// Its trash.
+    pub remove: ConfirmView,
+}
+
+/// Search of the admin menu, over the grid (F588).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GifSearchView {
+    /// What is typed.
+    pub field: FieldView,
+    /// The cross that empties it, once something is typed.
+    pub clear: Option<ActionView>,
 }
 
 /// What the list shows.
@@ -103,10 +123,8 @@ pub struct AdminGifsView {
     pub import: Option<String>,
     /// The GIFs of the library, when it is enabled.
     pub list: Option<GifListView>,
-    /// GIF being renamed.
-    pub renaming: Option<GifId>,
-    /// Its new name.
-    pub rename: Option<FieldView>,
+    /// The search, with the list.
+    pub search: Option<GifSearchView>,
     /// Where each imported file stands.
     pub imports: Vec<String>,
     /// Forgets the finished imports.

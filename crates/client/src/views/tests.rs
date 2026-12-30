@@ -2,6 +2,7 @@
 //! client has no rendering in tests.
 
 mod admin_channels;
+mod admin_gifs;
 mod admin_theme;
 mod banners;
 mod bubbles;

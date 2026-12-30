@@ -1,10 +1,8 @@
-//! "GIF" tab of the admin menu (F251, F252): its list, rename, the state
-//! of the library, and imports file by file (refusals, uploads cancelled
+//! "GIF" tab of the admin menu (F251, F252): the state of the library, and imports file by file (refusals, uploads cancelled
 //! on the server, files the client could not prepare).
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, FileRequest, GifLibraryState, RenameGif, Role, ServerMessage,
-    UploadId,
+    ClientMessage, ErrorCode, FileRequest, GifLibraryState, Role, ServerMessage, UploadId,
 };
 
 use super::super::Harness;
@@ -12,7 +10,7 @@ use super::super::attach::{prepared, requests};
 use super::super::pins::SERVER;
 use super::{answer, asked, fetched, gif, gif_id};
 use crate::app::command::{Command, GifRequest, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, Field, GifIntent, Intent};
+use crate::app::intent::{AdminIntent, AdminTab, GifIntent, Intent};
 use crate::app::model::attach::{PrepareFailure, PreparedFile};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::pictures::FetchPart;
@@ -23,7 +21,7 @@ use crate::i18n::TransferWhy;
 use crate::servers::RequestError;
 
 /// An admin on the "GIF" tab, the GIF "a" listed.
-fn gif_admin() -> Harness {
+pub(super) fn gif_admin() -> Harness {
     let mut harness = super::super::pins::opened(Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
     let commands = harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Gifs)));
@@ -34,7 +32,7 @@ fn gif_admin() -> Harness {
     harness
 }
 
-fn tab(harness: &Harness) -> AdminGifsView {
+pub(super) fn tab(harness: &Harness) -> AdminGifsView {
     match harness.view().modal {
         Some(ModalView::Admin(admin)) => admin.gifs.expect("GIF tab"),
         other => panic!("admin menu expected: {other:?}"),
@@ -42,7 +40,7 @@ fn tab(harness: &Harness) -> AdminGifsView {
 }
 
 /// Requests sent among the effects, with their purpose.
-fn requests_sent(commands: &[Command]) -> Vec<(FileRequest, Purpose)> {
+pub(super) fn requests_sent(commands: &[Command]) -> Vec<(FileRequest, Purpose)> {
     commands
         .iter()
         .filter_map(|command| match command {
@@ -60,36 +58,6 @@ fn upload(id: u64) -> UploadId {
     UploadId::new(id).unwrap()
 }
 
-/// F251: a name that cannot be a GIF's is said and sends nothing; a good
-/// one is sent, and the list is asked again once accepted.
-#[test]
-fn rename_checks_the_name_then_reloads() {
-    let mut harness = gif_admin();
-    harness.intent(Intent::Gifs(GifIntent::StartRename(gif_id("a"))));
-    assert_eq!(
-        tab(&harness).rename.map(|field| field.text),
-        Some("chat a".into())
-    );
-    for bad in ["   ", &"x".repeat(65)] {
-        harness.intent(Intent::Edit(Field::GifName, bad.to_owned()));
-        let commands = harness.intent(Intent::Gifs(GifIntent::ConfirmRename));
-        assert!(requests_sent(&commands).is_empty());
-        let error = tab(&harness).error.unwrap_or_default();
-        assert!(error.starts_with("Un nom de GIF fait 1 à 64"), "{error}");
-    }
-    harness.intent(Intent::Edit(Field::GifName, "matou".into()));
-    let commands = harness.intent(Intent::Gifs(GifIntent::ConfirmRename));
-    let [(FileRequest::RenameGif(RenameGif { name, .. }), purpose)] = &requests_sent(&commands)[..]
-    else {
-        panic!("{commands:?}");
-    };
-    assert_eq!(name.as_str(), "matou");
-    let commands = harness
-        .model
-        .request_answered(SERVER, purpose.clone(), Ok(()), &harness.states);
-    assert_eq!(asked(&commands).len(), 1, "list asked again");
-}
-
 /// F252: the library disabled while the tab is open: the list leaves, the
 /// tab keeps its switch and says what a disabled library still does. The
 /// last refusal is forgotten when the menu closes.
@@ -97,7 +65,7 @@ fn rename_checks_the_name_then_reloads() {
 fn a_disabled_library_empties_the_admin_tab() {
     let mut harness = gif_admin();
     let refused = Err(RequestError::Rejected(ErrorCode::Forbidden));
-    let purpose = Purpose::Gif(GifRequest::Remove);
+    let purpose = Purpose::Gif(GifRequest::Remove(gif_id("a")));
     harness
         .model
         .request_answered(SERVER, purpose, refused, &harness.states);

@@ -73,3 +73,13 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Fusion avec T259** : une commande à gauche d'une corbeille en attente se décalait entre l'appui et le relâchement ; la question s'en va maintenant au relâchement (`a_command_beside_an_armed_trash_runs`). `model/gestures.rs` est découpé en `names`, `waits` et `admin`.
   - **Limites** : rien vu à l'écran ; le clavier rendu à la saisie après la croix d'un fichier n'a qu'un test qui lit le code.
   - **Revue** : `code-review medium`, cinq remarques, toutes corrigées.
+
+## Étape 148
+
+- [x] **T261** — Client : onglet « GIF » (dev senior, normale).
+  - **Fait le 30/12/2026** : grille (2 colonnes sous 1 000 pixels, 3 au-delà), recherche dans toute la banque, crayon et corbeille sous chaque GIF, place gardée, croix des résultats d'import.
+  - **F588, X169** : `the_search_filters_the_whole_library`, `the_answer_of_an_old_search_is_ignored`, `one_letter_shows_the_whole_library`, `see_more_goes_on_with_the_search`, `a_renamed_gif_keeps_its_place`, `a_removed_gif_leaves_its_place_alone`, `an_emptied_grid_asks_for_the_rest`, `the_picker_keeps_its_ways` ; mise en page : `a_cell_holds_its_commands`, `the_grid_takes_the_height_left`.
+  - **F251, F568, F569** : `a_refused_name_says_why`, `a_gif_already_gone_leaves_the_grid`, `a_gif_scrolled_away_gives_up` ; vrai serveur : `three_imports_one_false_then_rename_and_remove`. **F571** : `an_import_waits_for_the_end_of_a_name`.
+  - **F579** : `the_grid_stays_during_a_cut`, `a_search_typed_during_a_cut_leaves_at_the_return`.
+  - **Limites** : rien vu à l'écran ; ce que fait un autre admin ne se voit qu'à la prochaine lecture, comme avant.
+  - **Revue** : `code-review medium`, cinq remarques, toutes corrigées.

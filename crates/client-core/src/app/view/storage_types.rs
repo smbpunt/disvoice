@@ -91,7 +91,7 @@ impl StorageView {
             | Field::BanDuration
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName
+            | Field::GifQuery
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink

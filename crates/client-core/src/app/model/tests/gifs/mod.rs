@@ -3,6 +3,7 @@
 //! pictures kept near the visible zone, the admin menu and the imports.
 
 mod admin;
+mod library;
 mod pictures;
 mod send;
 

@@ -52,8 +52,9 @@ impl AppModel {
         if intent == Intent::Cancel && self.select.number().is_some() {
             return ControlFlow::Continue(intent);
         }
+        self.forget_gif_refusal(&intent);
         let editing = self.gestures.edit.is_some();
-        let done = match intent {
+        let mut done = match intent {
             Intent::Gesture(GestureIntent::Arm(target)) => return self.press(target, states),
             Intent::Gesture(GestureIntent::Disarm(target)) => {
                 let now = self.storage.clock.now();
@@ -93,6 +94,8 @@ impl AppModel {
                 Vec::new()
             }
         };
+        // What waited for the end of the field.
+        done.extend(self.renew_admin_gifs());
         ControlFlow::Break(done)
     }
 
@@ -156,8 +159,8 @@ impl AppModel {
         let Some(edit) = self.gestures.edit.as_ref() else {
             return Vec::new();
         };
-        match self.name_row(edit.target, states) {
-            Row::Shown => Vec::new(),
+        let mut commands = match self.name_row(&edit.target, states) {
+            Row::Shown => return Vec::new(),
             Row::Hidden => self.drop_name(),
             Row::Gone => {
                 // Its request answers for itself.
@@ -167,7 +170,9 @@ impl AppModel {
                 self.gestures.edit = None;
                 Vec::new()
             }
-        }
+        };
+        commands.extend(self.renew_admin_gifs());
+        commands
     }
 
     /// "Your servers" on screen, nothing over it.

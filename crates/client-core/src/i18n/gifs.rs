@@ -14,8 +14,12 @@ pub enum GifLabel {
     Search,
     /// Empty library (F250).
     Empty,
-    /// Search without a GIF.
+    /// Search without a GIF, in the picker.
     NoResult,
+    /// The same, in the admin menu (F588).
+    NoMatch,
+    /// Tooltip of the cross that empties the search (F588).
+    ClearSearch,
     /// A page on its way.
     Loading,
     /// Next page.
@@ -28,12 +32,8 @@ pub enum GifLabel {
     Import,
     /// Renames a GIF.
     Rename,
-    /// Validates the new name.
-    Save,
-    /// Leaves the renaming.
-    Cancel,
-    /// Removes a GIF from the library.
-    Remove,
+    /// Tooltip of the trash of a GIF: what is lost, and what stays (F588).
+    RemoveHint,
     /// The library is enabled; the button disables it (F252).
     Enabled,
     /// The library is disabled; the button enables it.
@@ -44,7 +44,7 @@ pub enum GifLabel {
     Enable,
     /// Admin menu, library disabled: its content cannot be listed.
     DisabledHint,
-    /// Forgets the outcomes of the finished imports.
+    /// Tooltip of the cross that forgets the finished imports (F571).
     ClearImports,
 }
 
@@ -64,15 +64,17 @@ fn french(label: GifLabel) -> &'static str {
         GifLabel::Search => "Rechercher un GIF",
         GifLabel::Empty => "Aucun GIF pour l'instant.",
         GifLabel::NoResult => "Aucun GIF trouvé.",
+        GifLabel::NoMatch => "Aucun GIF ne correspond.",
+        GifLabel::ClearSearch => "Vider la recherche",
         GifLabel::Loading => "Chargement…",
         GifLabel::More => "Voir plus",
         GifLabel::Retry => "Réessayer",
         GifLabel::Unavailable => "GIF indisponible",
         GifLabel::Import => "Importer des GIF…",
         GifLabel::Rename => "Renommer",
-        GifLabel::Save => "Enregistrer",
-        GifLabel::Cancel => "Annuler",
-        GifLabel::Remove => "Retirer",
+        GifLabel::RemoveHint => {
+            "Supprimer le GIF de la banque ; les messages déjà envoyés le gardent"
+        }
         GifLabel::Enabled => "Banque de GIF activée",
         GifLabel::Disabled => "Banque de GIF désactivée",
         GifLabel::Disable => "Désactiver",
@@ -81,7 +83,7 @@ fn french(label: GifLabel) -> &'static str {
             "Désactivée, la banque garde son contenu, mais rien n'y entre et l'onglet « GIF » \
              n'apparaît plus."
         }
-        GifLabel::ClearImports => "Effacer",
+        GifLabel::ClearImports => "Effacer les résultats d'import",
     }
 }
 
@@ -91,15 +93,15 @@ fn english(label: GifLabel) -> &'static str {
         GifLabel::Search => "Search GIFs",
         GifLabel::Empty => "No GIFs yet.",
         GifLabel::NoResult => "No GIFs found.",
+        GifLabel::NoMatch => "No GIFs match.",
+        GifLabel::ClearSearch => "Clear the search",
         GifLabel::Loading => "Loading…",
         GifLabel::More => "See more",
         GifLabel::Retry => "Retry",
         GifLabel::Unavailable => "GIF unavailable",
         GifLabel::Import => "Import GIFs…",
         GifLabel::Rename => "Rename",
-        GifLabel::Save => "Save",
-        GifLabel::Cancel => "Cancel",
-        GifLabel::Remove => "Remove",
+        GifLabel::RemoveHint => "Delete the GIF from the library; messages already sent keep it",
         GifLabel::Enabled => "GIF library enabled",
         GifLabel::Disabled => "GIF library disabled",
         GifLabel::Disable => "Disable",
@@ -108,7 +110,7 @@ fn english(label: GifLabel) -> &'static str {
             "Disabled, the library keeps its content, but nothing enters it and the “GIF” tab \
              no longer shows."
         }
-        GifLabel::ClearImports => "Clear",
+        GifLabel::ClearImports => "Clear the import results",
     }
 }
 
@@ -174,8 +176,8 @@ impl GifText {
             }
             Self::RenameFailed(why) if fr => format!("GIF non renommé : {}.", reason(why, lang)),
             Self::RenameFailed(why) => format!("GIF not renamed: {}.", reason(why, lang)),
-            Self::RemoveFailed(why) if fr => format!("GIF non retiré : {}.", reason(why, lang)),
-            Self::RemoveFailed(why) => format!("GIF not removed: {}.", reason(why, lang)),
+            Self::RemoveFailed(why) if fr => format!("GIF non supprimé : {}.", reason(why, lang)),
+            Self::RemoveFailed(why) => format!("GIF not deleted: {}.", reason(why, lang)),
             Self::SetFailed(why) if fr => {
                 format!("Réglage de la banque refusé : {}.", reason(why, lang))
             }

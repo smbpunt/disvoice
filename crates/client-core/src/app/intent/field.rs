@@ -43,8 +43,8 @@ pub enum Field {
     EmojiSearch,
     /// Chat header search bar (F220).
     Search,
-    /// Administration: new name of a GIF of the library (F251).
-    GifName,
+    /// Administration: search in the GIF library (F588).
+    GifQuery,
     /// Storage: maximum size of a file typed (F259).
     StorageMaxFile,
     /// Storage: total quota of the server typed, empty for none (F259).
@@ -92,7 +92,7 @@ impl Field {
         Field::BanDuration,
         Field::EmojiSearch,
         Field::Search,
-        Field::GifName,
+        Field::GifQuery,
         Field::StorageMaxFile,
         Field::StorageTotalQuota,
         Field::StorageMemberQuota,
@@ -116,14 +116,12 @@ impl Field {
             }
             Field::Composer => Some(MAX_MESSAGE_CHARS),
             Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
-            Field::NewCategory
-            | Field::NewChannel
-            | Field::Rename
-            | Field::ServerName
-            | Field::GifName => Some(MAX_NAME_CHARS),
+            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
+                Some(MAX_NAME_CHARS)
+            }
             Field::BanDuration => Some(16),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
-            Field::Search => Some(MAX_SEARCH_CHARS),
+            Field::Search | Field::GifQuery => Some(MAX_SEARCH_CHARS),
             Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
                 Some(MAX_SIZE_CHARS)
             }
@@ -160,7 +158,7 @@ impl Field {
             | Field::BanDuration
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName
+            | Field::GifQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
@@ -208,7 +206,7 @@ impl Field {
             | Field::BanDuration
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName
+            | Field::GifQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

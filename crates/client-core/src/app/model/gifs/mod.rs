@@ -9,29 +9,31 @@
 //! to send files, the quotas and the state of the library).
 
 mod admin;
+mod changes;
 mod fetch;
 mod imports;
 pub(crate) mod pictures;
 mod send;
 
-use disvoice_protocol::{ErrorCode, GifCursor, GifItem, GifLibraryState, Role, SearchQuery};
+use disvoice_protocol::{ErrorCode, GifCursor, GifItem, GifLibraryState, GifName, SearchQuery};
 use disvoice_text::Query;
 
 use super::AppModel;
 use crate::app::command::Command;
-use crate::app::intent::{AdminTab, GifIntent};
+use crate::app::intent::GifIntent;
 use crate::app::panels::Panel;
 use crate::app::reactions::PickerTarget;
 use crate::app::states::ServerStates;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 use crate::state::draft_files::may_attach;
+pub(super) use changes::gif_name;
 pub(crate) use fetch::Fetcher;
 pub(crate) use imports::{ImportStage, Imports};
 pub(crate) use pictures::GifPictures;
 
 /// Request on the GIF library.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum GifRequest {
     /// `send_gif` (F250) in `channel`, as a reply to `reply_to`: accepted,
     /// the strip and the picker go; refused, they stay and the banner
@@ -45,10 +47,9 @@ pub(crate) enum GifRequest {
         batch: crate::app::model::transfers::outbox::SendId,
         index: usize,
     },
-    /// `rename_gif`: accepted, the list is asked again.
-    Rename,
-    /// `remove_gif`: accepted, the list is asked again.
-    Remove,
+    /// `remove_gif`: accepted, the GIF leaves the list, which keeps its
+    /// place (F588).
+    Remove(disvoice_protocol::GifId),
     /// `set_gif_library` (F252).
     SetLibrary,
 }
@@ -113,7 +114,12 @@ pub(crate) struct GifsState {
     sending: bool,
     /// Number of the last list.
     lists: u64,
-    /// Last failure of a send, rename, remove or setting, said where the
+    /// The list of the admin menu is to be asked again, once no GIF is being
+    /// renamed.
+    pub(super) stale: bool,
+    /// Names sent, by the number of their request.
+    renames: Vec<(u64, GifName)>,
+    /// Last failure of a send, remove or setting, said where the
     /// GIFs are shown.
     pub(crate) error: Option<crate::i18n::Translated>,
 }
@@ -159,10 +165,8 @@ impl AppModel {
             GifIntent::Hover(gif) => self.hover_gif(Some(gif)),
             GifIntent::Unhover(gif) => self.unhover_gif(&gif),
             GifIntent::Import(paths) => self.import_gifs(paths, states),
-            GifIntent::StartRename(gif) => self.start_gif_rename(gif),
-            GifIntent::ConfirmRename => self.confirm_gif_rename(),
-            GifIntent::CancelRename => {
-                self.cancel_gif_rename();
+            GifIntent::ClearSearch => {
+                self.clear_gif_search();
                 Vec::new()
             }
             GifIntent::Remove(gif) => self.remove_gif(gif),
@@ -193,15 +197,8 @@ impl AppModel {
     /// Where the GIFs should be shown now, and the search typed there.
     fn gifs_wanted(&self, states: &dyn ServerStates) -> Option<(ServerId, Owner, String)> {
         if let Some(Panel::Admin(panel)) = self.panel.as_ref() {
-            let admin = states
-                .state(panel.server)
-                .is_some_and(|state| state.role() == Role::Admin);
-            let enabled = states
-                .state(panel.server)
-                .is_some_and(|state| state.gif_library() == GifLibraryState::Enabled);
-            let online = self.slot(panel.server).is_some_and(super::Slot::is_online);
-            return (panel.tab == AdminTab::Gifs && admin && enabled && online)
-                .then(|| (panel.server, Owner::Admin, String::new()));
+            let text = self.admin_gifs_wanted(panel, states)?;
+            return Some((panel.server, Owner::Admin, text));
         }
         let picker = self.reacting.picker.as_ref().filter(|open| open.gifs())?;
         let (server, channel) = picker.place;
@@ -241,6 +238,14 @@ impl AppModel {
             .as_ref()
             .map(|browse| (browse.server, browse.owner, browse.text.clone()));
         if current == wanted {
+            // The list stays under "Reconnecting…" (F579); nothing leaves.
+            if self.admin_page_waits() {
+                return Vec::new();
+            }
+            let renewed = self.renew_admin_gifs();
+            if !renewed.is_empty() {
+                return renewed;
+            }
             let gifs = &mut self.files.gifs;
             let mut commands = gifs.pictures.settle(gifs.browse.as_ref(), &gifs.near);
             if gifs.picker_shown() {
@@ -263,6 +268,7 @@ impl AppModel {
         let gifs = &mut self.files.gifs;
         gifs.lists += 1;
         gifs.near.clear();
+        gifs.stale = false;
         let lookup = lookup(&text);
         let asks = lookup != Lookup::TooShort;
         gifs.browse = Some(Browse {
@@ -317,24 +323,6 @@ impl AppModel {
         }
         let cursor = browse.next.clone();
         self.request_gifs(cursor)
-    }
-
-    /// The list of the admin menu restarts (a GIF imported, renamed or
-    /// removed: nothing is broadcast when the library changes).
-    pub(super) fn reload_admin_gifs(&mut self) -> Vec<Command> {
-        let shown = self
-            .files
-            .gifs
-            .browse
-            .as_ref()
-            .filter(|browse| browse.owner == Owner::Admin)
-            .map(|browse| (browse.server, browse.text.clone()));
-        let Some((server, text)) = shown else {
-            return Vec::new();
-        };
-        let mut commands = self.files.gifs.pictures.release();
-        commands.extend(self.start_list(server, Owner::Admin, text));
-        commands
     }
 }
 

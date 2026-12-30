@@ -89,7 +89,10 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         AdminTab::Channels => admin_lists::channels_tab(&admin.channels, ctx, cx),
         AdminTab::Members => admin_members::members_tab(&admin.members, ctx, cx),
         AdminTab::Server => admin_server::server_tab(&admin.server, ctx, cx),
-        AdminTab::Gifs => admin_gifs::gifs_tab(admin, ctx, cx),
+        AdminTab::Gifs => match &admin.gifs {
+            Some(gifs) => admin_gifs::gifs_tab(gifs, ctx, cx),
+            None => div(),
+        },
         AdminTab::Storage => match &admin.storage {
             Some(storage) => admin_storage::storage_tab(storage, ctx, cx),
             None => div(),
@@ -148,7 +151,16 @@ pub(super) fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
-        .child(body.flex_none().max_w(t.size.settings_page))
+        .child(match shown {
+            // Its grid takes the height left, and scrolls by itself (F588).
+            AdminTab::Gifs => body.flex_grow().flex_shrink_0().max_w(t.size.settings_page),
+            AdminTab::Channels
+            | AdminTab::Members
+            | AdminTab::Server
+            | AdminTab::Storage
+            | AdminTab::LinkPreviews
+            | AdminTab::Theme => body.flex_none().max_w(t.size.settings_page),
+        })
 }
 
 /// Confirmation before a deletion or a kick.

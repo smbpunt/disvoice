@@ -22,9 +22,14 @@ use crate::state::ServerState;
 impl AppModel {
     /// Is the "Channels" tab of `server` on screen, with nothing over it?
     pub(in super::super) fn channels_tab_in_front(&self, server: ServerId) -> bool {
+        self.admin_tab_in_front(server, AdminTab::Channels)
+    }
+
+    /// Is this tab of `server` on screen, with nothing over it?
+    pub(in super::super) fn admin_tab_in_front(&self, server: ServerId, tab: AdminTab) -> bool {
         let shown = match &self.panel {
             Some(Panel::Admin(panel)) => {
-                panel.server == server && panel.tab == AdminTab::Channels && panel.card.is_none()
+                panel.server == server && panel.tab == tab && panel.card.is_none()
             }
             Some(_) | None => false,
         };
@@ -103,8 +108,8 @@ impl AppModel {
     /// The field leaves with a name that could not go, its server away: said.
     pub(in super::super) fn say_unsaved_name(&mut self) {
         let edit = self.gestures.edit.as_ref();
-        let kept = edit.filter(|edit| !edit.is_sent()).map(|edit| edit.target);
-        if let Some(EditTarget::Place(..)) = kept {
+        let kept = edit.filter(|edit| !edit.is_sent()).map(|edit| &edit.target);
+        if let Some(EditTarget::Place(..) | EditTarget::Gif(..)) = kept {
             self.say(|_| GestureLabel::NameUnsaved);
         }
     }

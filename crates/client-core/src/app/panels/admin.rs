@@ -62,7 +62,7 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::ServerName
         | Field::ServerPassword
         | Field::BanDuration
-        | Field::GifName
+        | Field::GifQuery
         | Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota
@@ -98,7 +98,7 @@ impl AdminPanel {
             channels: ChannelsPanel::new(revisions),
             members: MembersPanel::default(),
             server_tab: ServerPanel::new(name, revisions),
-            gifs: GifsPanel::default(),
+            gifs: GifsPanel::new(revisions),
             pending: None,
             card: None,
             error: None,
@@ -113,7 +113,7 @@ impl AdminPanel {
             Field::NewCategory | Field::NewChannel => self.channels.field_mut(field),
             Field::ServerName | Field::ServerPassword => self.server_tab.field_mut(field),
             Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
-            Field::GifName => self.gifs.rename.as_mut().map(|(_, text)| text),
+            Field::GifQuery => Some(&mut self.gifs.search),
             Field::StorageMaxFile => Some(&mut self.storage.max_file),
             Field::StorageTotalQuota => Some(&mut self.storage.total_quota),
             Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
@@ -156,8 +156,7 @@ impl AdminPanel {
 
     /// Closes the field open on the page.
     pub(crate) fn cancel_field(&mut self) -> bool {
-        (self.tab == AdminTab::Channels && self.channels.new_category.take().is_some())
-            || self.gifs.rename.take().is_some()
+        self.tab == AdminTab::Channels && self.channels.new_category.take().is_some()
     }
 
     fn cancel_pending(&mut self) -> bool {
@@ -194,7 +193,7 @@ impl AdminPanel {
             AdminTab::Channels => self.channels.form(),
             AdminTab::Members => self.members.form(),
             AdminTab::Server => Form::AdminServer,
-            AdminTab::Gifs => self.gifs.form(),
+            AdminTab::Gifs => Form::AdminGifs,
             AdminTab::Storage => Form::AdminStorage(self.storage.total_quota_entry()),
             AdminTab::LinkPreviews => Form::AdminPreviews,
             AdminTab::Theme => Form::AdminTheme,

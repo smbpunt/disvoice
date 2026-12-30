@@ -1,35 +1,38 @@
-//! "GIF" tab of the administration menu (F251, F252): state of the library
+//! "GIF" tab of the administration (F251, F252, F588): state of the library
 //! and its switch, "Import GIFs…" (several files at once, by the system
-//! picker), where each imported file stands, then the GIFs with "Rename"
-//! and "Remove". The server judges each import; the client only says it.
+//! picker), where each imported file stands, then the search over the grid of
+//! the GIFs, each with its name, its pencil and its trash. The server judges
+//! each change; the client only says it.
 
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    AdminGifsView, AdminView, Field, GifCellView, GifId, GifIntent, GifListBody, Intent,
+    AdminGifsView, Field, GifCellView, GifChangesView, GifIntent, GifListBody, GifListView,
+    GifSearchView, Intent,
 };
-use disvoice_client_core::i18n::Lang;
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, Div, IntoElement, ParentElement as _, PathPromptOptions,
-    SharedString, Styled as _, Window, div, uniform_list,
+    AnyElement, App, ClickEvent, Div, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathPromptOptions, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, px, svg, uniform_list,
 };
 
 use super::Ctx;
 use super::attachments::{NearPictures, PictureCache};
-use super::controls::{chip, danger_chip};
+use super::controls::{chip, cross};
 use super::gif_picker;
 use super::modals::buttons;
-use super::widgets::{ButtonKind, button, capitals, caption, error_text};
+use super::widgets::{
+    ButtonKind, Ground, Look, button, capitals, caption, confirm, error_text, inline_name,
+};
+use crate::icons;
 use crate::intents::Intents;
+use crate::text_input::TextInput;
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 /// Body of the tab.
-pub(crate) fn gifs_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+pub(crate) fn gifs_tab(gifs: &AdminGifsView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let Some(gifs) = admin.gifs.as_ref() else {
-        return div();
-    };
     div()
         .flex()
         .flex_col()
@@ -47,21 +50,8 @@ pub(crate) fn gifs_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             ))
         }))
         .children(imports(gifs, ctx))
-        .children(gifs.rename.as_ref().map(|_| rename(ctx, cx)))
-        .children(gifs.list.as_ref().map(|list| {
-            let body = match &list.body {
-                GifListBody::Cells(cells) => rows(list.key, gifs, Arc::from(cells.as_slice()), ctx),
-                GifListBody::Empty(text) => {
-                    gif_picker::empty(text, t).py(t.space.lg).into_any_element()
-                }
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap(t.space.sm)
-                .child(body)
-                .children(gif_picker::footer(&list.footer, ctx))
-        }))
+        .children(gifs.search.as_ref().map(|view| search(view, ctx, cx)))
+        .children(gifs.list.as_ref().map(|gifs| list(gifs, ctx, cx)))
 }
 
 /// State of the library and its switch.
@@ -82,137 +72,189 @@ fn state(gifs: &AdminGifsView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// Where each imported file stands, and "Clear".
+/// Where each imported file stands, and the cross that forgets the finished
+/// ones (F571).
 fn imports(gifs: &AdminGifsView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     if gifs.imports.is_empty() {
         return None;
     }
+    let lines = gifs.imports.iter().map(|line| {
+        div()
+            .text_size(t.text.sm)
+            .whitespace_normal()
+            .child(SharedString::from(line.clone()))
+    });
+    let column = div().flex().flex_col().flex_1().min_w_0().gap(t.space.xs);
+    let column = column.children(lines);
+    let clear = gifs.clear_imports.as_ref().map(|clear| {
+        let forget = ctx.intents.on_click(clear.intent.clone());
+        cross("clear-gif-imports", &clear.label, forget, t)
+            .debug_selector(|| "clear-imports".into())
+    });
     Some(
         div()
             .flex()
-            .flex_col()
-            .gap(t.space.xs)
-            .children(gifs.imports.iter().map(|line| {
-                div()
-                    .text_size(t.text.sm)
-                    .whitespace_normal()
-                    .child(SharedString::from(line.clone()))
-            }))
-            .children(gifs.clear_imports.as_ref().map(|clear| {
-                div().child(chip(
-                    "clear-gif-imports",
-                    clear.label.clone(),
-                    false,
-                    Some(ctx.intents.on_click(clear.intent.clone())),
-                    t,
-                ))
-            })),
+            .items_start()
+            .gap(t.space.sm)
+            .child(column)
+            .children(clear),
     )
 }
 
-/// The new name of the GIF being renamed, "Save" and "Cancel".
-fn rename(ctx: &Ctx, cx: &App) -> Div {
+/// The search over the grid: its field, and the cross that empties it.
+fn search(view: &GifSearchView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let labels = disvoice_client_core::i18n::GifLabel::Save;
-    let cancel = disvoice_client_core::i18n::GifLabel::Cancel;
+    let clear = view.clear.as_ref().map(|clear| {
+        let empty = ctx.intents.on_click(clear.intent.clone());
+        cross("clear-gif-search", &clear.label, empty, t).debug_selector(|| "clear-search".into())
+    });
     div()
         .flex()
         .items_center()
         .gap(t.space.sm)
-        .child(div().flex_1().child(ctx.input(Field::GifName, cx)))
-        .child(chip(
-            "gif-rename-save",
-            labels.text(ctx.lang),
-            true,
-            Some(ctx.intents.on_click(Intent::Gifs(GifIntent::ConfirmRename))),
-            t,
-        ))
-        .child(chip(
-            "gif-rename-cancel",
-            cancel.text(ctx.lang),
-            false,
-            Some(ctx.intents.on_click(Intent::Gifs(GifIntent::CancelRename))),
-            t,
-        ))
+        .child(
+            svg()
+                .flex_none()
+                .path(icons::SEARCH)
+                .size(t.size.icon)
+                .text_color(t.color.muted),
+        )
+        .child(
+            div()
+                .debug_selector(|| "gif-search".into())
+                .w(t.search.bar_width)
+                .child(ctx.input(Field::GifQuery, cx)),
+        )
+        .children(clear)
 }
 
-/// What each row needs, moved into the list.
+/// The grid, or why it is empty, in the height left; then "See more".
+fn list(gifs: &GifListView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    let body = match &gifs.body {
+        GifListBody::Cells(cells) => grid(gifs.key, Arc::from(cells.as_slice()), ctx, cx),
+        GifListBody::Empty(text) => gif_picker::empty(text, t).py(t.space.lg).into_any_element(),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .flex_grow()
+        .gap(t.space.sm)
+        .child(body)
+        .children(gif_picker::footer(&gifs.footer, ctx))
+}
+
+/// What each cell needs, moved into the grid.
 struct Parts {
     intents: Intents,
-    pictures: gpui::Entity<PictureCache>,
+    pictures: Entity<PictureCache>,
     near: NearPictures,
-    lang: Lang,
-    renaming: Option<GifId>,
+    /// Field of the name being changed.
+    name: Option<Entity<TextInput>>,
 }
 
-/// The GIFs of the library, one per row: only the visible rows are built,
-/// so only their thumbnails are decoded. The list restarts from the top
-/// when it changes.
-fn rows(key: u64, gifs: &AdminGifsView, cells: Arc<[GifCellView]>, ctx: &Ctx) -> AnyElement {
+/// Grid in rows: only the visible ones are built, so only their thumbnails are
+/// decoded. It restarts from the top when the list changes, never when a GIF is
+/// renamed or deleted.
+fn grid(key: u64, cells: Arc<[GifCellView]>, ctx: &Ctx, cx: &App) -> AnyElement {
+    let t = ctx.theme;
+    let columns = t.gif_grid.columns(ctx.open_list.window.get().width);
+    let rows = cells.len().div_ceil(columns);
+    let name = |input: &&Entity<TextInput>| input.read(cx).field() == Field::Rename;
     let parts = Parts {
         intents: ctx.intents.clone(),
         pictures: ctx.pictures.clone(),
         near: ctx.near.clone(),
-        lang: ctx.lang,
-        renaming: gifs.renaming.clone(),
+        name: ctx.inputs.iter().find(name).cloned(),
     };
     let id = SharedString::from(format!("admin-gifs-{key}"));
-    uniform_list(id, cells.len(), move |range, _, cx| {
+    uniform_list(id, rows, move |range, _, cx| {
         let theme = crate::theme::current(cx);
+        // GPUI builds the first row alone to measure it, wherever the grid is
+        // scrolled: that one is not on screen.
+        let on_screen = range.len() > 1 || rows == 1;
         range
-            .filter_map(|index| cells.get(index))
-            .map(|cell| row(cell, &parts, &theme))
+            .map(|row| {
+                let start = row * columns;
+                let end = (start + columns).min(cells.len());
+                let shown = cells.get(start..end).unwrap_or_default();
+                if on_screen {
+                    shown.iter().for_each(|cell| parts.near.saw_gif(&cell.gif));
+                }
+                let filler = (shown.len()..columns).map(|_| div().flex_1());
+                div()
+                    .w_full()
+                    .flex()
+                    .gap(theme.space.md)
+                    .pb(theme.space.md)
+                    .children(shown.iter().map(|cell| cell_view(cell, &parts, &theme)))
+                    .children(filler)
+            })
             .collect()
     })
-    .h(ctx.theme.emoji.grid_height)
+    .debug_selector(|| "gif-grid".into())
+    .flex_grow()
+    .min_h(t.gif_grid.min_height)
     .into_any_element()
 }
 
-/// A GIF of the library: its fixed thumbnail, its name, "Rename" and
-/// "Remove".
-fn row(cell: &GifCellView, parts: &Parts, t: &Theme) -> Div {
-    use disvoice_client_core::i18n::GifLabel;
-    parts.near.saw_gif(&cell.gif);
-    let id = cell.gif.as_str();
-    let renaming = parts.renaming.as_ref() == Some(&cell.gif);
-    let rename = Intent::Gifs(GifIntent::StartRename(cell.gif.clone()));
-    let remove = Intent::Gifs(GifIntent::Remove(cell.gif.clone()));
+/// A GIF of the library: its fixed thumbnail, and under it what an admin
+/// changes.
+fn cell_view(cell: &GifCellView, parts: &Parts, t: &Theme) -> Div {
+    let picture = div()
+        .id(SharedString::from(format!(
+            "admin-gif-{}",
+            cell.gif.as_str()
+        )))
+        .flex()
+        .items_center()
+        .justify_center()
+        .h(t.gif_grid.picture)
+        .overflow_hidden()
+        .rounded(t.radius.md)
+        .bg(t.color.field)
+        .tooltip(Tooltip::text(cell.name.clone()))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(cell.width as f32))
+                .h(px(cell.height as f32))
+                .max_w_full()
+                .max_h_full()
+                .child(gif_picker::still(cell, &parts.pictures, t)),
+        );
+    div()
+        .debug_selector(|| "gif-cell".into())
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .child(picture)
+        .children(cell.changes.as_ref().map(|view| changes(view, parts, t)))
+}
+
+/// The name, its pencil, and the trash at the right end, which does not move.
+fn changes(view: &GifChangesView, parts: &Parts, t: &Theme) -> Div {
+    let name = div()
+        .truncate()
+        .text_size(t.text.sm)
+        .child(SharedString::from(view.name.text.clone()));
+    let field = parts.name.clone();
+    let field = field.map_or_else(
+        || gpui::Empty.into_any_element(),
+        IntoElement::into_any_element,
+    );
+    let name = inline_name(name, &view.name, field, Ground::Cell, &parts.intents, t);
     div()
         .flex()
         .items_center()
         .gap(t.space.sm)
-        .pb(t.space.xs)
-        .child(
-            div()
-                .size(t.emoji.cell)
-                .flex_none()
-                .overflow_hidden()
-                .rounded(t.radius.sm)
-                .bg(t.color.field)
-                .child(gif_picker::still(cell, &parts.pictures, t)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .truncate()
-                .text_size(t.text.sm)
-                .when(renaming, |name| name.font_weight(t.weight.semibold))
-                .child(SharedString::from(cell.name.clone())),
-        )
-        .child(chip(
-            SharedString::from(format!("gif-rename-{id}")),
-            GifLabel::Rename.text(parts.lang),
-            renaming,
-            Some(parts.intents.on_click(rename)),
-            t,
-        ))
-        .child(danger_chip(
-            SharedString::from(format!("gif-remove-{id}")),
-            GifLabel::Remove.text(parts.lang),
-            parts.intents.on_click(remove),
-            t,
-        ))
+        .h(t.gif_grid.name)
+        .child(name.flex_1())
+        .child(confirm(&view.remove, Look::Trash, &parts.intents, t))
 }
 
 /// Native picker of several files to import.

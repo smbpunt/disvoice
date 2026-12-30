@@ -30,14 +30,10 @@ pub enum GifIntent {
     /// Admin menu: these files, chosen in the system's picker, are
     /// imported into the library (F251).
     Import(Vec<PathBuf>),
-    /// Admin menu: starts renaming a GIF, in [`super::Field::GifName`].
-    StartRename(GifId),
-    /// Admin menu: validates the name typed.
-    ConfirmRename,
-    /// Admin menu: leaves the renaming.
-    CancelRename,
-    /// Admin menu: removes a GIF from the library; messages already sent
-    /// keep it (F251).
+    /// Admin menu: empties the search (F588).
+    ClearSearch,
+    /// Admin menu: removes a GIF from the library, at the second press on
+    /// its trash; messages already sent keep it (F251).
     Remove(GifId),
     /// Admin menu: enables or disables the library (F252).
     SetLibrary(GifLibraryState),
@@ -53,9 +49,7 @@ impl GifIntent {
             Self::More
             | Self::Retry
             | Self::Import(_)
-            | Self::StartRename(_)
-            | Self::ConfirmRename
-            | Self::CancelRename
+            | Self::ClearSearch
             | Self::Remove(_)
             | Self::SetLibrary(_)
             | Self::ClearImports

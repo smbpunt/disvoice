@@ -11,10 +11,13 @@ use super::super::super::intent::{CardTarget, Field};
 use super::super::super::library::FolderName;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
+use super::super::gifs::gif_name;
 use super::super::groups::{manager_only, parse_name};
 use super::super::nickname::nickname_taken;
+use super::super::transfers::sending::request_why;
 use crate::i18n::{
-    ConnectionText, GroupLabel, LibraryLabel, ProfileText, ServersLabel, Translated,
+    ConnectionText, GifText, GroupLabel, LibraryLabel, Notice, ProfileText, ServersLabel,
+    Translated,
 };
 use crate::servers::{ConnectionStatus, RequestError, ServerId};
 
@@ -29,7 +32,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let commands = self.drop_name();
-        if let Some(name) = self.name_of(target, states) {
+        if let Some(name) = self.name_of(&target, states) {
             self.gestures.edit = Some(InlineEdit::open(target, &name, &mut self.revisions));
             self.focus_moved = Some(FocusMove {
                 form: Form::InlineEdit,
@@ -42,8 +45,8 @@ impl AppModel {
     }
 
     /// The name to change, where I may change it.
-    fn name_of(&self, target: EditTarget, states: &dyn ServerStates) -> Option<String> {
-        match target {
+    fn name_of(&self, target: &EditTarget, states: &dyn ServerStates) -> Option<String> {
+        match *target {
             EditTarget::Folder(folder) => {
                 let folder = self.shelf.library.folder(folder)?;
                 Some(folder.name.as_str().to_owned())
@@ -54,6 +57,7 @@ impl AppModel {
                 Some(group.name().map(ToString::to_string).unwrap_or_default())
             }
             EditTarget::Place(server, place) => self.place_to_rename(server, place, states),
+            EditTarget::Gif(server, ref gif) => self.gif_to_change(server, gif),
             EditTarget::Nickname(server, user) => {
                 self.card_nickname(CardTarget::new(server, user), states)
             }
@@ -77,6 +81,7 @@ impl AppModel {
                 })),
             },
             EditTarget::Place(_, place) => admin::judged(place, typed),
+            EditTarget::Gif(..) => gif_name(typed),
             EditTarget::Nickname(..) => match Nickname::new(typed.trim()) {
                 Ok(nickname) => Ok(nickname.to_string()),
                 Err(_) => Err(Translated::new(|lang| {
@@ -110,7 +115,7 @@ impl AppModel {
             return Vec::new();
         };
         let judged = Self::judged(edit);
-        let target = edit.target;
+        let target = edit.target.clone();
         match end(edit, judged) {
             Outcome::Stay => Vec::new(),
             Outcome::Close => {
@@ -149,6 +154,7 @@ impl AppModel {
                 self.send_name((server, target), name, ClientMessage::Profile(request))
             }
             EditTarget::Place(server, place) => self.save_place(server, place, name),
+            EditTarget::Gif(server, gif) => self.save_gif_name(server, gif, name),
         }
     }
 
@@ -159,15 +165,21 @@ impl AppModel {
         name: String,
         message: ClientMessage,
     ) -> Vec<Command> {
-        let ticket = self.revisions.next();
-        if let Some(edit) = self.gestures.edit.as_mut() {
-            edit.sent(ticket, name);
-        }
+        let ticket = self.name_leaves(name);
         vec![Command::Request {
             server,
             message,
             purpose: Purpose::Rename(target, ticket),
         }]
+    }
+
+    /// The field waits for the answer to `name`, known by this number.
+    pub(in super::super) fn name_leaves(&mut self, name: String) -> u64 {
+        let ticket = self.revisions.next();
+        if let Some(edit) = self.gestures.edit.as_mut() {
+            edit.sent(ticket, name);
+        }
+        ticket
     }
 
     /// Answer to a name sent: the field closes, or shows the refusal; the
@@ -177,9 +189,10 @@ impl AppModel {
         (target, ticket): (EditTarget, u64),
         result: Result<(), RequestError>,
     ) -> Vec<Command> {
-        let accepted = result.is_ok();
         let error = result.err();
-        let refusal = error.as_ref().map(|error| self.name_refusal(target, error));
+        let refusal = error
+            .as_ref()
+            .map(|error| self.name_refusal(&target, error));
         let settled = match self.gestures.edit.as_mut() {
             Some(edit) if edit.target == target => {
                 let judged = Self::judged(edit);
@@ -187,14 +200,17 @@ impl AppModel {
             }
             Some(_) | None => Settled::Elsewhere,
         };
-        match (settled, error) {
+        match (settled, &error) {
             (Settled::Close, _) => self.gestures.edit = None,
-            (Settled::Elsewhere, Some(error)) => self.name_failed(target, &error),
+            (Settled::Elsewhere, Some(error)) => self.name_failed(&target, error),
             (Settled::Stay, _) | (Settled::Elsewhere, None) => {}
         }
         match target {
-            EditTarget::Nickname(server, user) if accepted => {
+            EditTarget::Nickname(server, user) if error.is_none() => {
                 self.card_renamed(CardTarget::new(server, user))
+            }
+            EditTarget::Gif(server, gif) => {
+                self.gif_name_answered(server, &gif, ticket, error.as_ref())
             }
             EditTarget::Folder(_)
             | EditTarget::Group(..)
@@ -204,7 +220,7 @@ impl AppModel {
     }
 
     /// Why the server refused the name, under the field.
-    fn name_refusal(&self, target: EditTarget, error: &RequestError) -> Translated {
+    fn name_refusal(&self, target: &EditTarget, error: &RequestError) -> Translated {
         let zone = self.zone;
         match target {
             EditTarget::Group(..) if manager_only(error) => {
@@ -212,6 +228,10 @@ impl AppModel {
             }
             EditTarget::Nickname(..) if nickname_taken(error) => {
                 Translated::new(|lang| ProfileText::NicknameTaken.text(lang))
+            }
+            EditTarget::Gif(..) => {
+                let refused = GifText::RenameFailed(request_why(error));
+                Translated::new(|lang| refused.text(lang))
             }
             EditTarget::Folder(_)
             | EditTarget::Group(..)
@@ -223,17 +243,21 @@ impl AppModel {
     }
 
     /// The same in the banner, the field gone.
-    pub(in super::super) fn name_failed(&mut self, target: EditTarget, error: &RequestError) {
+    pub(in super::super) fn name_failed(&mut self, target: &EditTarget, error: &RequestError) {
         match target {
             EditTarget::Folder(_) => {}
             EditTarget::Group(..) => self.group_failed(error),
             EditTarget::Place(..) => self.place_name_failed(error),
+            EditTarget::Gif(..) => {
+                let refused = GifText::RenameFailed(request_why(error));
+                self.tell(Notice::new(|_| &refused));
+            }
             EditTarget::Nickname(..) => self.nickname_failed(error),
         }
     }
 
-    pub(super) fn name_row(&self, target: EditTarget, states: &dyn ServerStates) -> Row {
-        let (exists, shown) = match target {
+    pub(super) fn name_row(&self, target: &EditTarget, states: &dyn ServerStates) -> Row {
+        let (exists, shown) = match *target {
             EditTarget::Folder(folder) => (
                 self.shelf.library.folder(folder).is_some(),
                 self.servers_page_in_front(),
@@ -246,6 +270,11 @@ impl AppModel {
                     && self.chat_shown(states) == Some((server, channel)),
             ),
             EditTarget::Place(server, place) => self.place_row(server, place, states),
+            // Nothing says that a GIF left the library but an answer, which
+            // closes the field.
+            EditTarget::Gif(server, ref gif) => {
+                (self.slot(server).is_some(), self.gif_in_front(server, gif))
+            }
             // The card closed or replaced, the name is kept (F587); a window
             // that comes over it takes nothing, and its server stopped has
             // no one left to rename.

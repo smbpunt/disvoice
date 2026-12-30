@@ -6,13 +6,13 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, MessageId, PlaybackMedia, ProfileLink, Tagline, UserId,
+    AvatarId, ChannelId, GifId, MessageId, PlaybackMedia, ProfileLink, Tagline, UserId,
 };
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminTarget, CardTarget, DirectIntent, Intent, LibraryIntent,
-    LinkPreviewIntent, MemberCardIntent, ParticipantIntent, PlaybackOrder, ProfileIntent,
-    QueueOrder, ServerPhotoIntent, ThemeIntent,
+    AdminChannelIntent, AdminIntent, AdminTarget, CardTarget, DirectIntent, GifIntent, Intent,
+    LibraryIntent, LinkPreviewIntent, MemberCardIntent, ParticipantIntent, PlaybackOrder,
+    ProfileIntent, QueueOrder, ServerPhotoIntent, ThemeIntent,
 };
 use super::library::FolderId;
 use super::themes::library::ImportedId;
@@ -36,6 +36,8 @@ pub enum ArmTarget {
     /// A category, whose channels stay, or a channel with its history
     /// (F574, F580).
     Place(ServerId, AdminTarget),
+    /// A GIF of the library; the messages already sent keep it (F588).
+    Gif(ServerId, GifId),
     /// A message, from its menu (F34, F226).
     Message(ServerId, ChannelId, MessageId),
     /// The preview of the link of a message, from the same menu (F394).
@@ -88,6 +90,7 @@ impl ArmTarget {
             Self::Place(_, target) => {
                 Intent::Admin(AdminIntent::Channels(AdminChannelIntent::Delete(*target)))
             }
+            Self::Gif(_, gif) => Intent::Gifs(GifIntent::Remove(gif.clone())),
             Self::Message(_, _, message) => Intent::DeleteMessage(*message),
             Self::Preview(_, _, message) => {
                 Intent::LinkPreview(LinkPreviewIntent::Remove(*message))

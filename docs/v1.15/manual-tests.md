@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 48 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 50 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -72,6 +72,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 - **T261.1** — Chercher, vider, « Voir plus » pendant une recherche ; renommer et supprimer au milieu de la grille : la place est gardée.
 - **T261.2** — Grille de 50 GIF animés, sous Windows : fluide.
+- **T261.3** — Fenêtre à 860 pixels, puis en grand : 2 puis 3 colonnes, rien de coupé ; sur la dernière ligne visible, un nom vide montre sa raison en entier.
+- **T261.4** — Importer plusieurs fichiers dont un faux GIF : la croix retire les résultats en un clic.
 
 ## Membres
 

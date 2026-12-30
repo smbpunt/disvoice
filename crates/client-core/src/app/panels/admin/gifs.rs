@@ -1,23 +1,18 @@
-//! "GIF" tab of the admin menu (F251): the rename in progress.
+//! "GIF" tab of the administration (F588): the search typed.
 
-use disvoice_protocol::GifId;
-
-use super::super::super::field_text::FieldText;
-use super::super::super::focus::{Form, GifRenaming};
+use super::super::super::field_text::{FieldText, Revisions};
 
 /// State of the tab.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GifsPanel {
-    /// GIF being renamed and the name typed.
-    pub(crate) rename: Option<(GifId, FieldText)>,
+    /// Name searched in the whole library.
+    pub(crate) search: FieldText,
 }
 
 impl GifsPanel {
-    /// Form of the tab, for the keyboard (F71).
-    pub(super) fn form(&self) -> Form {
-        Form::AdminGifs(match self.rename {
-            None => GifRenaming::Hidden,
-            Some(_) => GifRenaming::Shown,
-        })
+    pub(super) fn new(revisions: &mut Revisions) -> Self {
+        Self {
+            search: FieldText::written("", revisions),
+        }
     }
 }

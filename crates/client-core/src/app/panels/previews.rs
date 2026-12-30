@@ -119,7 +119,7 @@ pub(crate) fn list_of(field: Field) -> Option<DomainList> {
         | Field::BanDuration
         | Field::EmojiSearch
         | Field::Search
-        | Field::GifName
+        | Field::GifQuery
         | Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota

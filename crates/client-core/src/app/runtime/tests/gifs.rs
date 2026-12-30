@@ -10,7 +10,7 @@ use super::admin::{admin_view, redeem};
 use super::transfers::chat;
 use super::{Client, channel, server, shown};
 use crate::app::intent::{
-    AdminIntent, AdminTab, Field, GifIntent, Intent, ReactIntent, ReplyIntent,
+    AdminIntent, AdminTab, Field, GestureIntent, GifIntent, Intent, ReactIntent, ReplyIntent,
 };
 use crate::app::view::{
     AdminGifsView, AppView, GifCellView, GifListBody, GifListFooter, GifListView, ThumbnailView,
@@ -127,9 +127,11 @@ async fn three_imports_one_false_then_rename_and_remove() {
         .into_iter()
         .find(|cell| cell.name == "chat")
         .expect("chat listed");
-    alice.send(Intent::Gifs(GifIntent::StartRename(chat_gif.gif.clone())));
-    alice.send(Intent::Edit(Field::GifName, "matou".into()));
-    alice.send(Intent::Gifs(GifIntent::ConfirmRename));
+    let changes = chat_gif.changes.expect("an admin changes it");
+    let pencil = changes.name.pencil.expect("a pencil").target;
+    alice.send(Intent::Gesture(GestureIntent::EditName(pencil)));
+    alice.send(Intent::Edit(Field::Rename, "matou".into()));
+    alice.send(Intent::Submit(Field::Rename));
     alice
         .wait("renamed", |view| {
             names(admin_gifs(view).and_then(|gifs| gifs.list.as_ref())).contains(&"matou".into())

@@ -3,7 +3,7 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 20] = [
+const FORMS: [Form; 19] = [
     Form::InlineEdit,
     Form::AddServer,
     Form::Password,
@@ -18,8 +18,7 @@ const FORMS: [Form; 20] = [
     Form::AdminMembers(BanEntry::Hidden),
     Form::AdminMembers(BanEntry::Shown),
     Form::AdminServer,
-    Form::AdminGifs(GifRenaming::Hidden),
-    Form::AdminGifs(GifRenaming::Shown),
+    Form::AdminGifs,
     Form::AdminStorage(TotalQuotaEntry::Typed),
     Form::AdminStorage(TotalQuotaEntry::Locked),
     Form::AdminPreviews,
@@ -173,7 +172,7 @@ fn enter_submits_each_form() {
             Some(Intent::React(ReactIntent::PickFirst)),
         ),
         (Field::Search, Some(Intent::Search(SearchIntent::Launch))),
-        (Field::GifName, Some(Intent::Gifs(GifIntent::ConfirmRename))),
+        (Field::GifQuery, None),
         (
             Field::StorageMaxFile,
             Some(Intent::Storage(StorageIntent::SaveLimits)),

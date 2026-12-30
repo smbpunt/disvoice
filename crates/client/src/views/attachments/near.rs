@@ -80,6 +80,12 @@ impl NearPictures {
         window.on_next_frame(move |_, _| seen.tell(&intents));
     }
 
+    /// GIFs drawn by the last draw, for the tests.
+    #[cfg(test)]
+    pub(crate) fn drawn_gifs(&self) -> Vec<GifId> {
+        self.0.borrow().drawn_gifs.clone()
+    }
+
     #[cfg(feature = "measure")]
     /// Pictures drawn by the last draw, for the measures.
     pub(crate) fn drawn(&self) -> Vec<PictureId> {

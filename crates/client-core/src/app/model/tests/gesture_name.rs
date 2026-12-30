@@ -327,7 +327,7 @@ fn a_folder_is_renamed_by_its_pencil() {
     let folder = library(&harness).folders[0].clone();
     let shown = folder.name.pencil.expect("a pencil");
     assert_eq!(
-        (shown.target, shown.hint.as_str()),
+        (shown.target.clone(), shown.hint.as_str()),
         (EditTarget::Folder(folder.id), "Renommer")
     );
     rename(&mut harness, folder.id);

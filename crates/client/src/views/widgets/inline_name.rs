@@ -21,6 +21,8 @@ use crate::tooltip::Tooltip;
 pub(crate) enum Ground {
     /// In a page: the reason floats over the rows below.
     Page,
+    /// The same in a narrow cell (F588): the field takes the room there is.
+    Cell,
     /// In something already painted over the page (the card of a member):
     /// GPUI refuses a second such layer, the reason goes under the field.
     Floating,
@@ -64,13 +66,13 @@ fn edited(
     intents: &Intents,
     t: &Theme,
 ) -> Div {
-    let (intents, target) = (intents.clone(), view.target);
+    let (intents, target) = (intents.clone(), view.target.clone());
     let field = div()
         .debug_selector(|| "name-field".into())
         .w_full()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down_out(move |_, _, _| {
-            intents.send(Intent::Gesture(GestureIntent::LeaveName(target)));
+            intents.send(Intent::Gesture(GestureIntent::LeaveName(target.clone())));
         })
         .child(field);
     let place = div()
@@ -78,8 +80,8 @@ fn edited(
         .w_full()
         .map(|place| match ground {
             Ground::Page => place.min_w(t.size.folder_menu),
-            // A card is narrow: the field takes the room there is.
-            Ground::Floating => place.min_w_0(),
+            // Narrow: the field takes the room there is.
+            Ground::Cell | Ground::Floating => place.min_w_0(),
         })
         .child(name.invisible())
         .child(
@@ -95,7 +97,7 @@ fn edited(
     };
     let reason = reason.debug_selector(|| "name-refusal".into());
     match ground {
-        Ground::Page => place.child(
+        Ground::Page | Ground::Cell => place.child(
             deferred(
                 raised(t)
                     .absolute()
@@ -141,6 +143,6 @@ fn pencil(view: &PencilView, intents: &Intents, t: &Theme) -> Stateful<Div> {
                 .text_color(t.color.muted),
         )
         .tooltip(Tooltip::text(view.hint.clone()));
-    let edit = Intent::Gesture(GestureIntent::EditName(view.target));
+    let edit = Intent::Gesture(GestureIntent::EditName(view.target.clone()));
     pressable(button, edit, intents, t)
 }

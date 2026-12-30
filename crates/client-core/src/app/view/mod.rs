@@ -124,7 +124,8 @@ pub use friends::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 pub use gestures::{ConfirmView, NameFieldView, NameView, PencilView, RenameView};
 /// GIF library (F250 to F252).
 pub use gif_types::{
-    AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
+    AdminGifsView, GifCellView, GifChangesView, GifListBody, GifListFooter, GifListView,
+    GifPickerView, GifSearchView, GifTabView,
 };
 pub use groups::{GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView};
 pub use home_types::{

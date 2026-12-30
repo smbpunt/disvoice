@@ -3,6 +3,8 @@
 
 use disvoice_protocol::{GifItem, GifLibraryState};
 
+use super::super::arming::ArmTarget;
+use super::super::inline_edit::EditTarget;
 use super::super::intent::{AdminTab, GifIntent, Intent};
 use super::super::model::AppModel;
 use super::super::model::gifs::pictures::{ThumbState, plays};
@@ -10,11 +12,12 @@ use super::super::model::gifs::{Browse, Fetch, ImportStage, Lookup, Owner, tab_a
 use super::super::panels::admin::AdminPanel;
 use super::super::reactions::{Picker, PickerTarget};
 use super::gif_types::{
-    AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
+    AdminGifsView, GifCellView, GifChangesView, GifListBody, GifListFooter, GifListView,
+    GifPickerView, GifSearchView, GifTabView,
 };
 use super::{ActionView, ThumbnailView, field_view};
 use crate::files::display::thumbnail_box;
-use crate::i18n::{GifLabel, GifText, Lang, SearchLabel};
+use crate::i18n::{GestureLabel, GifLabel, GifText, Lang, SearchLabel};
 use crate::state::ServerState;
 
 /// "GIF" tab button of a picker opened on the draft, where the library is
@@ -95,7 +98,13 @@ fn empty_text(browse: &Browse, lang: Lang) -> String {
         (_, Fetch::Waiting) => GifLabel::Loading.text(lang).to_owned(),
         (_, Fetch::Failed(_)) => String::new(),
         (Lookup::MostSent, Fetch::Settled) => GifLabel::Empty.text(lang).to_owned(),
-        (Lookup::Search(_), Fetch::Settled) => GifLabel::NoResult.text(lang).to_owned(),
+        (Lookup::Search(_), Fetch::Settled) => {
+            let none = match browse.owner {
+                Owner::Picker => GifLabel::NoResult,
+                Owner::Admin => GifLabel::NoMatch,
+            };
+            none.text(lang).to_owned()
+        }
     }
 }
 
@@ -116,6 +125,32 @@ fn cell(model: &AppModel, browse: &Browse, item: &GifItem, lang: Lang) -> GifCel
         thumbnail,
         plays: browse.owner == Owner::Picker && plays(item),
         animation: pictures.playing(&item.id).cloned(),
+        changes: (browse.owner == Owner::Admin).then(|| changes(model, browse, item, lang)),
+    }
+}
+
+/// The name of a GIF with its pencil, and its trash.
+fn changes(model: &AppModel, browse: &Browse, item: &GifItem, lang: Lang) -> GifChangesView {
+    let (server, gif) = (browse.server, item.id.clone());
+    let rename = GifLabel::Rename.text(lang).to_owned();
+    let target = EditTarget::Gif(server, gif.clone());
+    let question = GestureLabel::DeleteQuestion.text(lang);
+    let texts = ("", question, GifLabel::RemoveHint.text(lang));
+    GifChangesView {
+        name: model.name_view(item.name.to_string(), target, Some(rename)),
+        remove: model.confirm_view(ArmTarget::Gif(server, gif), texts),
+    }
+}
+
+/// The search over the grid.
+fn search(panel: &AdminPanel, lang: Lang) -> GifSearchView {
+    let text = &panel.gifs.search;
+    GifSearchView {
+        field: field_view(text),
+        clear: (!text.text().is_empty()).then(|| ActionView {
+            label: GifLabel::ClearSearch.text(lang).to_owned(),
+            intent: Intent::Gifs(GifIntent::ClearSearch),
+        }),
     }
 }
 
@@ -155,15 +190,14 @@ pub(super) fn admin_gifs(
         hint: (!enabled).then(|| GifLabel::DisabledHint.text(lang).to_owned()),
         import: enabled.then(|| GifLabel::Import.text(lang).to_owned()),
         list: browse.map(|browse| list(model, browse, lang)),
-        renaming: panel.gifs.rename.as_ref().map(|(gif, _)| gif.clone()),
-        rename: panel.gifs.rename.as_ref().map(|(_, text)| field_view(text)),
+        search: enabled.then(|| search(panel, lang)),
         imports,
         clear_imports,
         error: gifs.error.as_ref().map(|error| error.text(lang).to_owned()),
     })
 }
 
-/// Where each imported file stands, and "Clear" once one is finished.
+/// Where each imported file stands, and the cross once one is finished.
 fn imports(model: &AppModel, panel: &AdminPanel, lang: Lang) -> (Vec<String>, Option<ActionView>) {
     let imports = &model.files.gifs.imports;
     let lines = imports

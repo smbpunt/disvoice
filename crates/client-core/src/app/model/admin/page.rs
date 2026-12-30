@@ -62,6 +62,7 @@ impl AppModel {
             .admin_page_mut()
             .is_some_and(|panel| panel.server == server);
         if shown && admin_of(server, states) {
+            self.gifs_after_cut(server);
             self.read_admin_tab(states)
         } else {
             Vec::new()

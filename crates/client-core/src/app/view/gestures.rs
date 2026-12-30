@@ -88,11 +88,11 @@ impl AppModel {
         let editing = edit.filter(|edit| edit.target == target);
         NameView {
             text,
-            pencil: hint.map(|hint| PencilView { target, hint }),
             editing: editing.map(|edit| NameFieldView {
-                target,
+                target: edit.target.clone(),
                 error: edit.refusal().map(|why| why.text(self.lang()).to_owned()),
             }),
+            pencil: hint.map(|hint| PencilView { target, hint }),
         }
     }
 
@@ -100,9 +100,10 @@ impl AppModel {
     pub(super) fn rename_view(&self) -> Option<RenameView> {
         let edit = self.gestures.edit.as_ref()?;
         let placeholder = match edit.target {
-            EditTarget::Folder(_) | EditTarget::Place(..) | EditTarget::Nickname(..) => {
-                String::new()
-            }
+            EditTarget::Folder(_)
+            | EditTarget::Place(..)
+            | EditTarget::Gif(..)
+            | EditTarget::Nickname(..) => String::new(),
             EditTarget::Group(..) => GroupLabel::NamePlaceholder.text(self.lang()).to_owned(),
         };
         Some(RenameView {

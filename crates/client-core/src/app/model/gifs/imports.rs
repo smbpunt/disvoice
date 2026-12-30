@@ -317,7 +317,8 @@ impl AppModel {
     /// list of the admin menu is asked again.
     fn import_settled(&mut self, batch: SendId) -> Vec<Command> {
         if self.files.gifs.imports.landed(batch) {
-            self.reload_admin_gifs()
+            self.files.gifs.stale = true;
+            self.renew_admin_gifs()
         } else {
             Vec::new()
         }

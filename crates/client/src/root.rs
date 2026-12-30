@@ -214,6 +214,12 @@ impl Root {
                 if let Some(label) = views::admin_lists::placeholder(input.field()) {
                     input.set_placeholder(label.text(view.lang), cx);
                 }
+                if input.field() == Field::GifQuery {
+                    input.set_placeholder(
+                        disvoice_client_core::i18n::GifLabel::Search.text(view.lang),
+                        cx,
+                    );
+                }
                 if let (Field::Composer, MainView::Server(server)) = (input.field(), &view.main)
                     && let Some(chat) = server.chat()
                 {

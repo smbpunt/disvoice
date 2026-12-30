@@ -11,6 +11,7 @@
 mod backdrop;
 mod colors;
 mod emoji;
+mod gif_grid;
 #[cfg(test)]
 mod identity;
 #[cfg(test)]
@@ -36,6 +37,7 @@ use gpui::{App, Global};
 pub(crate) use backdrop::{BackdropPaint, HorizonPaint, StrokePaint};
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
+pub(crate) use gif_grid::GifGridSizes;
 pub(crate) use launcher::LauncherSizes;
 pub(crate) use metrics::{Opacities, Radii, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;
@@ -70,6 +72,8 @@ pub(crate) struct Theme {
     pub(crate) font: Fonts,
     /// Emoji picker and reactions.
     pub(crate) emoji: EmojiSizes,
+    /// Grid of the GIF library (F588).
+    pub(crate) gif_grid: GifGridSizes,
     /// Search bar.
     pub(crate) search: SearchSizes,
     /// Controls of the watched share in the call view.
@@ -103,6 +107,7 @@ impl Theme {
             size: Sizes::new(),
             opacity: Opacities::new(),
             emoji: EmojiSizes::new(),
+            gif_grid: GifGridSizes::new(),
             search: SearchSizes::new(),
             viewer: ViewerSizes::new(),
             video_bar: VideoBarSizes::new(),

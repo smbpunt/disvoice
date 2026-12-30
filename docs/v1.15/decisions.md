@@ -172,6 +172,7 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X181** — Onglet « Canaux » (T259) : l'engrenage du canal ouvert referme ses réglages ; une durée envoyée s'affiche tout de suite et revient en arrière si le serveur refuse ; raccourcir une durée pendant un nettoyage est refusé, avec un message ; un nom tapé pendant une coupure est perdu en changeant d'onglet, le bandeau le dit.
 - **X182** — Toutes les corbeilles disent « Supprimer ? » ; un aperçu et un participant disent « Retirer ? ». Dans la fiche, la photo a sa propre ligne, pour que sa corbeille ne bouge pas entre les deux clics. Photo ou accroche remplacée entre les deux clics : plus rien n'attend (T258).
 - **X183** — Une fenêtre venue toute seule par-dessus une fiche garde le pseudo tapé sans l'envoyer ; un serveur arrêté ferme le champ sans rien envoyer (T258).
+- **X184** — Onglet « GIF » (T261) : pas de minuterie pour la recherche, une demande à la fois et la dernière frappe gagne ; un GIF renommé reste affiché même s'il ne répond plus à la recherche ; un GIF sorti de l'écran enregistre son nom et sa corbeille n'attend plus ; un import terminé pendant un renommage attend la fin du champ ; la grille repart du début après une coupure.
 
 ## Se servir du crayon et de la corbeille
 

@@ -59,6 +59,9 @@ fn what_goes_in_one_click_has_a_cross() {
         let call = before.rsplit(".child(").next().expect("a child");
         assert!(call.trim_start().starts_with("cross("), "{id}");
     }
+    let gifs = include_str!("../admin_gifs.rs");
+    assert!(gifs.contains("cross(\"clear-gif-imports\", "));
+    assert!(gifs.contains("cross(\"clear-gif-search\", "));
     assert!(include_str!("../queue/row.rs").contains("cross(id, "));
 }
 

@@ -5,8 +5,8 @@
 
 use super::intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, CleanupChoice,
-    DirectIntent, DomainList, Field, GifIntent, Intent, LinkPreviewIntent, ProfileIntent,
-    ReactIntent, SearchIntent, StorageIntent,
+    DirectIntent, DomainList, Field, Intent, LinkPreviewIntent, ProfileIntent, ReactIntent,
+    SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -30,8 +30,8 @@ pub(crate) enum Form {
     AdminStorage(TotalQuotaEntry),
     /// The name changed in place by its pencil (F568).
     InlineEdit,
-    /// Administration, "GIF" tab (F251).
-    AdminGifs(GifRenaming),
+    /// Administration, "GIF" tab: its search (F588).
+    AdminGifs,
     /// Member picker: the search (F321).
     MemberPicker,
     /// Administration, "Link previews" tab (F398).
@@ -55,13 +55,6 @@ pub(crate) enum ProfileEntry {
     NoLinks,
     /// Taglines and links disabled.
     NicknameOnly,
-}
-
-/// Rename of a GIF in the "GIF" tab: its field is shown or not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum GifRenaming {
-    Hidden,
-    Shown,
 }
 
 /// Total quota of the "Storage" tab: typed, or set by the environment of
@@ -153,8 +146,8 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         ],
         Form::InlineEdit => &[Field::Rename],
         Form::MemberPicker => &[Field::MemberQuery],
-        Form::AdminGifs(GifRenaming::Hidden) | Form::AdminTheme => &[],
-        Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
+        Form::AdminTheme => &[],
+        Form::AdminGifs => &[Field::GifQuery],
         Form::AdminPreviews => &[Field::PreviewAllowedDomain, Field::PreviewBlockedDomain],
     }
 }
@@ -181,8 +174,7 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::MemberPicker => fields(form).first().copied(),
         Form::AdminChannels(CategoryEntry::Shown) => Some(Field::NewCategory),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
-        Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
-        Form::AdminGifs(GifRenaming::Hidden)
+        Form::AdminGifs
         | Form::AdminChannels(CategoryEntry::Hidden)
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer
@@ -240,7 +232,8 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::BanDuration => admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
-        Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),
+        // The list follows what is typed (F588).
+        Field::GifQuery => None,
         Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota

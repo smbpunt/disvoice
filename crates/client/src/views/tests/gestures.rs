@@ -56,11 +56,11 @@ impl List {
         let (target, hint) = (name(), "Renommer".to_owned());
         NameView {
             text: "Raid".into(),
-            pencil: Some(PencilView { target, hint }),
             editing: self.editing.then(|| NameFieldView {
-                target,
+                target: target.clone(),
                 error: self.error.clone(),
             }),
+            pencil: Some(PencilView { target, hint }),
         }
     }
 

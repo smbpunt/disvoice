@@ -17,7 +17,7 @@ fn sent(commands: &[Command]) -> Option<(SendGif, GifRequest)> {
             message: ClientMessage::Files(FileRequest::SendGif(send)),
             purpose: Purpose::Gif(why),
             ..
-        } => Some((send.clone(), *why)),
+        } => Some((send.clone(), why.clone())),
         _ => None,
     })
 }
