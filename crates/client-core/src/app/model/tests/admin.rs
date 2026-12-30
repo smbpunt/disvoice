@@ -2,15 +2,15 @@
 //! roles), categories and channels (F13), bitrate (F26), server name and password, readable refusals.
 
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, Position,
-    Role, ServerMessage,
+    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, Role,
+    ServerMessage,
 };
 
 use super::admin_channels::{open_settings, settings};
-use super::{DISCUSSION, Harness, ME, channel, user};
+use super::{DISCUSSION, Harness, ME, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, AdminTarget, Field, Intent, Step,
+    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Field, Intent,
 };
 use crate::app::view::{AdminView, ChannelKindView, ModalView, ServerMenuItem};
 use crate::i18n::AdminAction;
@@ -161,57 +161,6 @@ fn channel_history_and_audience() {
     let (history, audience) = shown(&harness);
     assert_eq!(history, "Complet");
     assert_eq!(audience, "Réservé aux admins");
-}
-
-/// F13: move; the names are in `admin_names`.
-#[test]
-fn move_channels_and_categories() {
-    let mut harness = admin_harness();
-    let target = AdminTarget::Channel(channel(DISCUSSION));
-    // Discussion is the first of "Jeux": it does not move up.
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down))
-        ),
-        None
-    );
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up))
-        ),
-        Some(ClientMessage::MoveChannel {
-            channel_id: channel(DISCUSSION),
-            category_id: Some(category(1)),
-            position: Position(1),
-        })
-    );
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::MoveToCategory(
-                channel(DISCUSSION),
-                Some(category(2))
-            ))
-        ),
-        Some(ClientMessage::MoveChannel {
-            channel_id: channel(DISCUSSION),
-            category_id: Some(category(2)),
-            position: Position(0),
-        })
-    );
-    let jeux = AdminTarget::Category(category(1));
-    assert!(matches!(
-        admin(
-            &mut harness,
-            AdminIntent::Channels(AdminChannelIntent::Move(jeux, Step::Up))
-        ),
-        Some(ClientMessage::MoveCategory {
-            position: Position(1),
-            ..
-        })
-    ));
 }
 
 /// Server name and password.

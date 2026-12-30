@@ -48,7 +48,7 @@ use crate::media::VideoId;
 use crate::servers::ServerId;
 pub use admin::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
-    BanChoice, Moderation, VideoLimit,
+    Arrow, BanChoice, Moderation, PlaceSpot, VideoLimit,
 };
 pub use desktop::DesktopIntent;
 pub use direct::{DirectIntent, ParticipantIntent};
@@ -80,12 +80,12 @@ pub use themes::ThemeIntent;
 pub use video::VideoIntent;
 pub use webcam::WebcamIntent;
 
-/// Direction of a step (move, bitrate).
+/// Direction of a step of a slider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Step {
-    /// Down (lower value, or higher position in the list).
+    /// Lower value.
     Down,
-    /// Up (higher value, or lower position in the list).
+    /// Higher value.
     Up,
 }
 

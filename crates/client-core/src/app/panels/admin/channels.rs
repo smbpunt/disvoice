@@ -1,11 +1,12 @@
-//! "Channels" tab of the admin menu (F13): fields of the creations, channel
-//! whose settings are open, and the pure rule of the moves.
+//! "Channels" tab of the admin menu (F13): fields of the creations, and channel
+//! whose settings are open.
 
-use disvoice_protocol::{CategoryId, ChannelId, Position};
+use disvoice_protocol::{CategoryId, ChannelId};
 
 use super::super::super::field_text::{FieldText, Revisions};
 use super::super::super::focus::{CategoryEntry, Form};
-use super::super::super::intent::{Field, Step};
+use super::super::super::intent::Field;
+use super::super::super::model::admin::moves::ChannelOrder;
 use super::super::super::view::ChannelKindView;
 
 /// State of the tab.
@@ -18,6 +19,9 @@ pub(crate) struct ChannelsPanel {
     pub(crate) new_parent: Option<CategoryId>,
     /// Channel whose settings are open (F583).
     pub(crate) settings: Option<ChannelId>,
+    /// List a move was asked on: until the server gives another one, an arrow
+    /// would start from a place already left (F581).
+    pub(crate) moving: Option<ChannelOrder>,
 }
 
 impl ChannelsPanel {
@@ -28,6 +32,7 @@ impl ChannelsPanel {
             new_kind: ChannelKindView::Text,
             new_parent: None,
             settings: None,
+            moving: None,
         }
     }
 
@@ -49,31 +54,5 @@ impl ChannelsPanel {
             None => CategoryEntry::Hidden,
             Some(_) => CategoryEntry::Shown,
         })
-    }
-}
-
-/// New position of an element of index `index` among `count` neighbors;
-/// `None` at the limit.
-pub(crate) fn moved(index: usize, count: usize, step: Step) -> Option<Position> {
-    let target = match step {
-        Step::Down => index.checked_sub(1)?,
-        Step::Up => index + 1,
-    };
-    if target >= count {
-        return None;
-    }
-    u32::try_from(target).ok().map(Position)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn moves_stop_at_the_ends() {
-        assert_eq!(moved(0, 3, Step::Down), None);
-        assert_eq!(moved(0, 3, Step::Up), Some(Position(1)));
-        assert_eq!(moved(2, 3, Step::Up), None);
-        assert_eq!(moved(2, 3, Step::Down), Some(Position(1)));
     }
 }

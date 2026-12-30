@@ -15,6 +15,7 @@ use crate::tooltip::Tooltip;
 
 mod avatar;
 mod confirm;
+mod edge_scroll;
 mod inline_name;
 mod one_line;
 mod press;
@@ -26,6 +27,7 @@ mod tile;
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
 pub(crate) use confirm::{Look, confirm};
+pub(crate) use edge_scroll::EdgeScroll;
 pub(crate) use inline_name::{Ground, inline_name};
 pub(crate) use one_line::one_line;
 pub(crate) use ring::{speaking_frame, speaking_halo, speaking_ring};

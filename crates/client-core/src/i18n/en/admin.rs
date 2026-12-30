@@ -30,6 +30,7 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::FilesTitle => "Who sends files",
         AdminLabel::BitrateTitle => "Bitrate",
         AdminLabel::CategoryTitle => "Category",
+        AdminLabel::MoveHint => "Drag to reorder, or arrows ↑ ↓",
         AdminLabel::ShareRight => "Screen sharing",
         AdminLabel::HistoryMode(HistoryMode::Full) => "Full",
         AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "Since joining",

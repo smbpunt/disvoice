@@ -51,6 +51,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
         "Overlay::Window: a page of its own, nothing of the call is drawn under it",
     ),
     (
+        "views/admin_moves.rs",
+        4,
+        "in the administration page, which hides the call: the name of a dragged row, its zones",
+    ),
+    (
         "views/admin_settings.rs",
         2,
         "within that same page, over its list",

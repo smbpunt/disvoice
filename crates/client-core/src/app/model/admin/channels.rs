@@ -49,9 +49,12 @@ pub(super) fn act(
         AdminChannelIntent::Delete(target) => Some(deletion(target)),
         AdminChannelIntent::CreateCategory => create_category(form),
         AdminChannelIntent::CreateChannel => create_channel(form, state),
-        AdminChannelIntent::Move(target, step) => moves::move_target(state, target, step),
-        AdminChannelIntent::MoveToCategory(channel, category) => {
-            moves::move_to_category(state, channel, category)
+        AdminChannelIntent::Lift => None,
+        AdminChannelIntent::Drop(moved, spot) => {
+            moves::drop_at(&mut form.panel.channels, state, (moved, spot))
+        }
+        AdminChannelIntent::Push(moved, arrow) => {
+            moves::push(&mut form.panel.channels, state, (moved, arrow))
         }
         AdminChannelIntent::SetChannelFiles(channel, files) => {
             return Some(channel_files::request(server, channel, files));
@@ -116,8 +119,9 @@ fn setting(action: AdminChannelIntent) -> Option<Request> {
         | AdminChannelIntent::CancelCategory
         | AdminChannelIntent::OpenSettings(_)
         | AdminChannelIntent::CloseSettings
-        | AdminChannelIntent::Move(..)
-        | AdminChannelIntent::MoveToCategory(..)
+        | AdminChannelIntent::Lift
+        | AdminChannelIntent::Drop(..)
+        | AdminChannelIntent::Push(..)
         | AdminChannelIntent::Delete(_)
         | AdminChannelIntent::SetChannelFiles(..) => return None,
     };

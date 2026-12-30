@@ -6,7 +6,6 @@ use disvoice_protocol::{
     PlaybackPolicy, SharePolicy,
 };
 
-use crate::app::intent::Step;
 use crate::app::view::ChannelKindView;
 
 /// Category or channel targeted by an admin action.
@@ -16,6 +15,30 @@ pub enum AdminTarget {
     Category(CategoryId),
     /// Channel.
     Channel(ChannelId),
+}
+
+/// Where a dragged row is let go, named by what is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaceSpot {
+    /// Over everything: a channel is then outside any category.
+    First,
+    /// Right before this row. For a channel, before a category is the end of
+    /// what is over it.
+    Before(AdminTarget),
+    /// Right after this row. For a channel, after a category is its first
+    /// place.
+    After(AdminTarget),
+    /// Under everything: a channel is then in the last category.
+    Last,
+}
+
+/// Arrow of the keyboard that moves a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrow {
+    /// Towards the top of the list.
+    Up,
+    /// Towards its end.
+    Down,
 }
 
 /// Action of the "Channels" tab.
@@ -37,11 +60,13 @@ pub enum AdminChannelIntent {
     OpenSettings(ChannelId),
     /// Closes the settings of the channel.
     CloseSettings,
-    /// Moves a category or a channel up or down among its neighbors.
-    Move(AdminTarget, Step),
-    /// Puts a channel in this category (`None`: no category), after its
-    /// channels.
-    MoveToCategory(ChannelId, Option<CategoryId>),
+    /// A row starts being dragged: what waits for a second press no longer
+    /// does.
+    Lift,
+    /// A category, with its channels, or a channel let go there (F581).
+    Drop(AdminTarget, PlaceSpot),
+    /// An arrow of the keyboard on the handle of a row (F581).
+    Push(AdminTarget, Arrow),
     /// Deletes a category or a channel: what the second press of its trash
     /// sends (F569).
     Delete(AdminTarget),

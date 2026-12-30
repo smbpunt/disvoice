@@ -5,6 +5,7 @@ mod about;
 mod admin;
 mod admin_channels;
 mod admin_members;
+mod admin_moves;
 mod admin_names;
 mod admin_page;
 mod admin_page_away;

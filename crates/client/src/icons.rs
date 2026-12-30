@@ -109,10 +109,13 @@ pub(crate) const KICK: &str = "icons/user-x.svg";
 pub(crate) const CHECK: &str = "icons/check.svg";
 /// Category of the "Canaux" tab (D47).
 pub(crate) const LAYERS: &str = "icons/layers.svg";
+/// Handle of a row that is dragged to another place (F581).
+pub(crate) const GRIP: &str = "icons/grip-vertical.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 51] = [
+const EMBEDDED: [(&str, &[u8]); 52] = [
     (LAYERS, include_bytes!("../assets/icons/layers.svg")),
+    (GRIP, include_bytes!("../assets/icons/grip-vertical.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),

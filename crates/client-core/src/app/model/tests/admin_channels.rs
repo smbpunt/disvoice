@@ -110,20 +110,18 @@ fn the_list_follows_the_left_bar() {
     assert_eq!(listed(&harness), left_bar(&harness));
 }
 
-/// F580: a row says what its commands do, and moves within its category.
+/// F580: a row says what its commands do.
 #[test]
 fn a_row_says_what_it_does() {
     let harness = page(AdminTab::Channels);
     let view = panel(&harness);
     let salon = rows(&view)[2];
     assert_eq!(salon.kind, ChannelKindView::Voice);
-    assert_eq!((salon.can_up, salon.can_down), (true, false));
     assert_eq!(
         salon.delete.hint,
         "Supprimer le canal et tout son historique"
     );
     let category = view.channels.groups[1].category.as_ref().unwrap();
-    assert_eq!((category.can_up, category.can_down), (false, true));
     assert_eq!(
         category.delete.hint,
         "Supprimer la catégorie ; ses canaux restent"
@@ -251,7 +249,6 @@ fn the_settings_follow_the_server() {
     let shown = settings(&harness);
     assert_eq!(shown.name, "blabla");
     assert_eq!(shown.place, "Canal texte · Raids");
-    assert_eq!(shown.category.value, "Raids");
 }
 
 /// A member sends nothing from the tab, and an unknown channel opens nothing.

@@ -7,7 +7,7 @@ mod gifs;
 mod members;
 mod server;
 
-pub(crate) use channels::{ChannelsPanel, moved};
+pub(crate) use channels::ChannelsPanel;
 pub(crate) use gifs::GifsPanel;
 pub(crate) use members::{BanDraft, MembersPanel, ban_duration};
 pub(crate) use server::ServerPanel;

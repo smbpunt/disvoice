@@ -6,15 +6,16 @@
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
-    AdminIntent, AdminTarget, ChannelKindView, ConfirmView, Field, Intent, NameView, Step,
+    AdminIntent, AdminTarget, ChannelKindView, ConfirmView, Field, Intent, NameView,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
-    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
+    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
 };
 
 use super::Ctx;
+use super::admin_moves::{Drops, Rank, handle, in_sight};
 use super::controls::{by_tab, chip, tool_button};
 use super::select::select_in_row;
 use super::widgets::{Ground, Look, channel_sign, clickable, confirm, inline_name};
@@ -61,14 +62,20 @@ pub(crate) fn placeholder(field: Field) -> Option<AdminLabel> {
 
 /// The creation of a channel, the list, then the creation of a category.
 pub(crate) fn channels_tab(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
-    let groups = view.groups.iter().map(|shown| group(shown, ctx, cx));
+    let gap = ctx.theme.space.x2l;
+    let drops = Drops::new(view, ctx, cx);
+    let groups = view.groups.iter().enumerate();
+    let groups = groups.map(|shown| group(shown, gap, &drops, ctx, cx));
+    // Down to the bottom of the page: a row let go there goes to the end.
+    let end = div().flex_grow().child(new_category(view, ctx, cx));
     div()
         .flex()
         .flex_col()
-        .gap(ctx.theme.space.x2l)
-        .child(new_channel(view, ctx, cx))
+        .min_h_full()
+        .gap(gap)
+        .child(drops.over_the_list(new_channel(view, ctx, cx), gap))
         .children(groups)
-        .child(new_category(view, ctx, cx))
+        .child(drops.under_the_list(end, gap))
 }
 
 /// Name, kind and category of a channel to create, on one line (F582).
@@ -171,26 +178,47 @@ fn new_category(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
         .child(cancel.flex_none())
 }
 
-/// A category, then its channels.
-fn group(view: &AdminGroupView, ctx: &Ctx, cx: &App) -> Div {
+/// A category, then its channels; `gap`: room between two groups.
+fn group(
+    (at, view): (usize, &AdminGroupView),
+    gap: Pixels,
+    drops: &Drops,
+    ctx: &Ctx,
+    cx: &App,
+) -> Div {
+    // What is over the first group has its own zone.
+    let above = if at == 0 { Pixels::ZERO } else { gap };
     let category = view.category.as_ref();
-    let channels = view.channels.iter();
-    div()
+    let inside = category.map(|category| category.id);
+    let head = category.map(|category| {
+        let target = AdminTarget::Category(category.id);
+        let row = category_row(category, (None, at), ctx, cx);
+        drops.on_row(row, target, above)
+    });
+    let channels = view.channels.iter().enumerate().map(|(rank, channel)| {
+        let target = AdminTarget::Channel(channel.id);
+        let row = channel_row(channel, (inside, rank), ctx, cx);
+        drops.on_row(row, target, Pixels::ZERO)
+    });
+    let group = div()
+        .debug_selector(|| "group".into())
         .flex()
         .flex_col()
-        .children(category.map(|category| category_row(category, ctx, cx)))
-        .children(channels.map(|channel| channel_row(channel, ctx, cx)))
+        .children(head)
+        .children(channels);
+    let target = category.map(|category| AdminTarget::Category(category.id));
+    drops.on_group(group, target, above)
 }
 
 /// A category: the layers, its name, and a thin line above (D47).
-fn category_row(view: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
+fn category_row(view: &AdminCategoryView, rank: Rank, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let sign = small_icon(icons::LAYERS, ctx).into_any_element();
     let place = Row {
         target: AdminTarget::Category(view.id),
+        rank,
         name: &view.name,
         delete: &view.delete,
-        moves: (view.can_up, view.can_down),
     };
     let name = div().font_weight(t.weight.semibold);
     place_row(place, sign, name, None, ctx, cx)
@@ -200,12 +228,12 @@ fn category_row(view: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
 }
 
 /// A channel: its sign, its name, and its gear before its trash.
-fn channel_row(view: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
+fn channel_row(view: &AdminChannelView, rank: Rank, ctx: &Ctx, cx: &App) -> Div {
     let place = Row {
         target: AdminTarget::Channel(view.id),
+        rank,
         name: &view.name,
         delete: &view.delete,
-        moves: (view.can_up, view.can_down),
     };
     let sign = channel_sign(view.kind).into_any_element();
     place_row(place, sign, div(), Some(gear(view, ctx)), ctx, cx)
@@ -214,13 +242,12 @@ fn channel_row(view: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
 /// What a category and a channel share on their row.
 struct Row<'a> {
     target: AdminTarget,
+    rank: Rank,
     name: &'a NameView,
     delete: &'a ConfirmView,
-    /// It can move up, and down.
-    moves: (bool, bool),
 }
 
-/// Room of the handle, sign, name and pencil, then the commands at the right
+/// Handle, sign, name and pencil, then the commands at the right
 /// end. A long name ends with an ellipsis (F272).
 fn place_row(
     view: Row,
@@ -243,22 +270,18 @@ fn place_row(
         .w(t.size.channel_mark)
         .text_color(t.color.faint)
         .child(sign);
-    let (up, down) = view.moves;
     let commands = div()
         .debug_selector(|| "commands".into())
         .flex()
         .flex_none()
         .items_center()
         .gap(t.space.xs)
-        .child(step_chip(view.target, Step::Down, up, ctx))
-        .child(step_chip(view.target, Step::Up, down, ctx))
         .children(gear)
         .child(confirm(view.delete, Look::Trash, ctx.intents, t));
-    line(ctx)
+    let row = line(ctx)
         .debug_selector(|| "place".into())
         .py(t.space.xs)
-        // The handle of the drag, still to come.
-        .child(div().flex_none().w(t.size.icon))
+        .child(handle(view.target, &view.name.text, view.rank, ctx))
         .child(sign)
         .child(inline_name(
             name,
@@ -269,23 +292,8 @@ fn place_row(
             t,
         ))
         .child(div().flex_1())
-        .child(commands)
-}
-
-/// Arrow of a move, only active if the move is possible.
-fn step_chip(target: AdminTarget, step: Step, enabled: bool, ctx: &Ctx) -> Stateful<Div> {
-    let arrow = match step {
-        Step::Down => "\u{2191}",
-        Step::Up => "\u{2193}",
-    };
-    let action = AdminChannelIntent::Move(target, step);
-    chip(
-        SharedString::from(format!("move-{step:?}-{target:?}")),
-        arrow,
-        false,
-        enabled.then(|| act(ctx, action)),
-        ctx.theme,
-    )
+        .child(commands);
+    in_sight(row, view.target, view.rank, ctx)
 }
 
 /// Opens the settings of the channel, or closes them when they are (F583).

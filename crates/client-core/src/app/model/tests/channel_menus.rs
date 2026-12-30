@@ -3,11 +3,12 @@
 //! button sent before; titles and values in both languages.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, ChannelAudience, ChannelFormatting, ChannelKind, ClientMessage,
-    FilePolicy, FileRequest, HistoryMode, Position, Role, ServerMessage, SharePolicy,
+    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ClientMessage, FilePolicy,
+    FileRequest, HistoryMode, Role, ServerMessage, SharePolicy,
 };
 
 use super::admin_channels::open_settings;
+use super::storage::panel;
 use super::{DISCUSSION, Harness, SALON, channel};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent};
@@ -212,34 +213,6 @@ fn the_bitrate_dropdown() {
     assert!(harness.choose(&view, "40 kbit/s").is_empty());
 }
 
-/// F485, F13: the category, "no category" included; the channel goes after
-/// those already there.
-#[test]
-fn the_category_dropdown() {
-    let mut harness = menu(LanguageChoice::Fr);
-    let view = open_settings(&mut harness, DISCUSSION).category;
-    assert_eq!(
-        (view.title.as_str(), view.value.as_str()),
-        ("Catégorie", "Jeux")
-    );
-    assert_eq!(labels(&view), ["Hors catégorie", "Jeux", "Vide"]);
-    for (label, category_id, position) in [
-        ("Vide", CategoryId::new(2).ok(), 0),
-        ("Hors catégorie", None, 1),
-    ] {
-        let commands = harness.choose(&view, label);
-        assert_eq!(
-            admin_request(&commands, AdminAction::MoveChannel),
-            ClientMessage::MoveChannel {
-                channel_id: channel(DISCUSSION),
-                category_id,
-                position: Position(position),
-            },
-            "{label}"
-        );
-    }
-}
-
 /// F485: every title, current value and offered value in English.
 #[test]
 fn the_dropdowns_in_english() {
@@ -247,7 +220,7 @@ fn the_dropdowns_in_english() {
     let salon = open_settings(&mut harness, SALON);
     let voice = salon.voice.expect("voice channel");
     let views = [
-        salon.category,
+        panel(&harness).channels.new_parent,
         voice.bitrate,
         salon.history,
         salon.audience,
@@ -261,7 +234,7 @@ fn the_dropdowns_in_english() {
     assert_eq!(
         shown,
         [
-            ("Category", "Jeux"),
+            ("Category", "No category"),
             ("Bitrate", "64 kbit/s"),
             ("History", "Since joining"),
             ("Who sees the channel", "Everyone"),

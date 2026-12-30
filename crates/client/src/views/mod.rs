@@ -6,6 +6,7 @@ pub(crate) mod admin;
 mod admin_gifs;
 pub(crate) mod admin_lists;
 pub(crate) mod admin_members;
+pub(crate) mod admin_moves;
 pub(crate) mod admin_nav;
 mod admin_previews;
 mod admin_server;
@@ -167,6 +168,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) thumbnails: &'a launcher::Thumbnails,
     /// Scroll of the queue in the right column, owned by the root (F562).
     pub(crate) queue_scroll: &'a queue::QueueScroll,
+    /// Moves in the list of the "Canaux" tab, owned by the root (F581).
+    pub(crate) list_moves: &'a admin_moves::ListMoves,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).
     pub(crate) backdrop: &'a Entity<Backdrop>,
 }

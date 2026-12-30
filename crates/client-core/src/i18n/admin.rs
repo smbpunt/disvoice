@@ -106,8 +106,10 @@ pub enum AdminLabel {
     FilesTitle,
     /// Title of the bitrate of a voice channel.
     BitrateTitle,
-    /// Title of the category of a channel.
+    /// Title of the category of a channel to create.
     CategoryTitle,
+    /// Hint of the handle of a category or a channel (F581).
+    MoveHint,
     /// Title of the right to share the screen in a channel.
     ShareRight,
     /// Who may share their screen or turn on their webcam in a channel.

@@ -114,7 +114,11 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .children(error_text(admin.error.as_ref(), t).map(|text| text.whitespace_normal()))
         .children(admin.confirm.as_ref().map(|text| confirm(text, ctx)))
         .children(removal.map(|removal| admin_storage::removal(removal, ctx)))
-        .child(scrolled(admin.tab, body, t));
+        .child(
+            scrolled(admin.tab, body, t).when(admin.tab == AdminTab::Channels, |list| {
+                ctx.list_moves.scrolls(list)
+            }),
+        );
     framed(t)
         .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
         .child(commands(content, waiting, t))

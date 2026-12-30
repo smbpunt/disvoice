@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 50 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 52 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -67,6 +67,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T260.2** — Longue liste : elle défile quand on glisse au bord.
 - **T260.3** — Au clavier, flèches sur la poignée, d'une catégorie à l'autre.
 - **T260.4** — Deux admins rangent en même temps : personne ne voit un ordre différent à la fin.
+- **T260.5** — Échap pendant un glisser, puis relâcher : rien ne bouge, la page et les réglages restent ouverts.
+- **T260.6** — Longue file de musique : glisser une ligne jusqu'au bord, elle défile comme avant.
 
 ## GIF
 

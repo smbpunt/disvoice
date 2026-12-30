@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 30/12/2026
 
 - **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte.
-- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 à 147 faites. Prochaine étape : 148.
+- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 à 148 faites. Prochaine étape : 149.
 - **À côté** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent pas la V1.15.
 
 ## En attente
@@ -72,9 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T259, T261 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T261 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T260** — **Client : ranger les canaux** (F581). Glisser, défilement au bord, flèches sur la poignée ; les anciens moyens disparaissent. Tests : ceux de F581, avec la position envoyée au serveur.
 - [ ] **T262** — **Client : onglet « Membres »** (F584 à F586). Trois groupes, recherche, rôle, bannissement sous la ligne, levée, mise à jour, dates en français et en anglais. Tests : arrivée et départ pendant « Voir plus », puis pendant une relecture ; nombre juste quand quelqu'un d'une page non chargée arrive ; plus de 50 bannis ; ma ligne ; fin d'un bannissement ; refus du dernier admin.
 - [ ] **T263** — **Client : autres onglets** (F573, F574). Nom du serveur au crayon ; domaine et thème du serveur à la corbeille ; « Rendre public ? » ; rien d'étiré en plein écran. Tests : comme T258.
 - [ ] **T264** — **Recette et version `0.15.0-beta.1`**. Recette de F568 à F591 dans `v1.15/acceptance.md`, index, essais triés, tests complets, mesures de [requirements.md](v1.15/requirements.md#exigences-non-fonctionnelles). Le tag attend l'accord de Bastien.

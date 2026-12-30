@@ -8,7 +8,7 @@ mod channels;
 mod members;
 mod server;
 
-pub use channels::{AdminChannelIntent, AdminTarget};
+pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
 pub use members::{AdminMemberIntent, BanChoice};
 pub use server::{AdminServerIntent, VideoLimit};
 

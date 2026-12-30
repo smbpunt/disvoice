@@ -7,7 +7,7 @@
 //! messages, unreads) stays the manager's, read through [`ServerStates`].
 
 mod about;
-mod admin;
+pub(crate) mod admin;
 pub(crate) mod admin_theme;
 mod alerts;
 mod asked;

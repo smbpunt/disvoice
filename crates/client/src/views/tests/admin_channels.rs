@@ -26,6 +26,7 @@ use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::{self, Theme};
+use crate::views::admin_moves::ListMoves;
 use crate::views::admin_settings::{Place, place};
 use crate::views::attachments::PictureCache;
 use crate::views::select::OpenList;
@@ -36,12 +37,13 @@ const LONG: &str = "un nom de canal vraiment interminable, bien plus large que l
 const WIDTHS: [f32; 5] = [860., 1_139., 1_140., 1_440., 1_750.];
 
 /// The columns of the page, that of its tabs left empty.
-struct Page {
-    view: AdminChannelsView,
+pub(in super::super) struct Page {
+    pub(in super::super) view: AdminChannelsView,
     refused: Option<String>,
     intents: Intents,
     inputs: Vec<Entity<TextInput>>,
     chat_list: ChatList,
+    pub(in super::super) list_moves: ListMoves,
     open_list: OpenList,
     pictures: Entity<PictureCache>,
     backdrop: Entity<Backdrop>,
@@ -66,12 +68,13 @@ impl Render for Page {
             near: &Default::default(),
             thumbnails: &Default::default(),
             queue_scroll: &Default::default(),
+            list_moves: &self.list_moves,
             backdrop: &self.backdrop,
         };
         let nav = div().flex_none().w(t.size.settings_column).h_full();
         let tab = admin_lists::channels_tab(&self.view, &ctx, cx);
-        let centre =
-            admin::framed(&t).child(admin::scrolled(AdminTab::Channels, tab, &t).size_full());
+        let list = admin::scrolled(AdminTab::Channels, tab, &t);
+        let centre = admin::framed(&t).child(self.list_moves.scrolls(list).size_full());
         let settings = admin_settings::column(
             &self.view,
             self.refused.as_ref(),
@@ -86,7 +89,7 @@ impl Render for Page {
     }
 }
 
-fn name() -> NameView {
+pub(in super::super) fn name() -> NameView {
     let target = EditTarget::for_interface_tests(ChannelId::new(5).unwrap());
     let hint = "Renommer".to_owned();
     NameView {
@@ -96,7 +99,7 @@ fn name() -> NameView {
     }
 }
 
-fn delete() -> ConfirmView {
+pub(in super::super) fn delete() -> ConfirmView {
     let handle = LinkHandle::new("alice").unwrap();
     let site = LinkSite::Github;
     ConfirmView {
@@ -108,15 +111,13 @@ fn delete() -> ConfirmView {
     }
 }
 
-fn channel(id: u64, kind: ChannelKindView, open: bool) -> AdminChannelView {
+pub(in super::super) fn channel(id: u64, kind: ChannelKindView, open: bool) -> AdminChannelView {
     AdminChannelView {
         id: ChannelId::new(id).unwrap(),
         name: name(),
         kind,
         open,
         delete: delete(),
-        can_up: true,
-        can_down: true,
     }
 }
 
@@ -135,7 +136,6 @@ fn settings() -> ChannelSettingsView {
         id: ChannelId::new(2).unwrap(),
         name: LONG.into(),
         place: format!("Canal vocal · {LONG}"),
-        category: select("Catégorie"),
         audience: select("Qui voit le canal"),
         files: select("Qui envoie des fichiers"),
         history: select("Historique"),
@@ -154,7 +154,7 @@ fn settings() -> ChannelSettingsView {
 }
 
 /// A category of two channels, the settings of the second one.
-fn view(shown: bool) -> AdminChannelsView {
+pub(in super::super) fn view(shown: bool) -> AdminChannelsView {
     AdminChannelsView {
         new_channel: Default::default(),
         new_kind: ChannelKindView::Text,
@@ -164,8 +164,6 @@ fn view(shown: bool) -> AdminChannelsView {
                 id: CategoryId::new(1).unwrap(),
                 name: name(),
                 delete: delete(),
-                can_up: true,
-                can_down: true,
             }),
             channels: vec![
                 channel(1, ChannelKindView::Text, false),
@@ -177,10 +175,14 @@ fn view(shown: bool) -> AdminChannelsView {
     }
 }
 
-type Rig<'a> = (UnboundedReceiver<Intent>, &'a mut VisualTestContext);
+pub(in super::super) type Rig<'a> = (UnboundedReceiver<Intent>, &'a mut VisualTestContext);
 
 /// The page in a window `width` wide, as low as the smallest one.
-fn page(cx: &mut TestAppContext, width: f32, view: AdminChannelsView) -> Rig<'_> {
+pub(in super::super) fn page(
+    cx: &mut TestAppContext,
+    width: f32,
+    view: AdminChannelsView,
+) -> Rig<'_> {
     cx.update(|cx| {
         theme::install(BuiltIn::Dark.theme().unwrap().into(), cx);
         crate::keys::bind(unbounded_channel().0, cx);
@@ -197,6 +199,7 @@ fn page(cx: &mut TestAppContext, width: f32, view: AdminChannelsView) -> Rig<'_>
                 .map(|field| cx.new(|cx| TextInput::new(field, cx)))
                 .into(),
             chat_list: ChatList::new(intents.clone()),
+            list_moves: ListMoves::default(),
             open_list: OpenList::new(cx.focus_handle()),
             pictures: PictureCache::new(cx.entity_id(), cx),
             backdrop: cx.new(|cx| Backdrop::new(watch::channel(screen).1, &[], window, cx)),

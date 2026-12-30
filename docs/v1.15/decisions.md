@@ -173,6 +173,7 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X182** — Toutes les corbeilles disent « Supprimer ? » ; un aperçu et un participant disent « Retirer ? ». Dans la fiche, la photo a sa propre ligne, pour que sa corbeille ne bouge pas entre les deux clics. Photo ou accroche remplacée entre les deux clics : plus rien n'attend (T258).
 - **X183** — Une fenêtre venue toute seule par-dessus une fiche garde le pseudo tapé sans l'envoyer ; un serveur arrêté ferme le champ sans rien envoyer (T258).
 - **X184** — Onglet « GIF » (T261) : pas de minuterie pour la recherche, une demande à la fois et la dernière frappe gagne ; un GIF renommé reste affiché même s'il ne répond plus à la recherche ; un GIF sorti de l'écran enregistre son nom et sa corbeille n'attend plus ; un import terminé pendant un renommage attend la fin du champ ; la grille repart du début après une coupure.
+- **X185** — Glisser un canal (T260) : la moitié survolée décide du côté, et non le sens du geste comme dans la file, sinon on ne pourrait pas viser une catégorie vide. Moitié haute d'une catégorie : fin du groupe au-dessus ; moitié basse : première place dedans. Sur la ligne de création : hors catégorie, en premier ; sous la liste : à la fin. Échap annule le glisser et ne ferme rien d'autre.
 
 ## Se servir du crayon et de la corbeille
 

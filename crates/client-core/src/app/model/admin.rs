@@ -18,7 +18,7 @@ use crate::state::ServerState;
 
 mod channels;
 mod members;
-mod moves;
+pub(crate) mod moves;
 mod page;
 mod server;
 
@@ -84,6 +84,13 @@ impl AppModel {
         // Asked again once connected (F579).
         if action == AdminAction::PlaybackStatus && *error == RequestError::Interrupted {
             return;
+        }
+        // Refused, the row stays where it is: the arrows start again from there.
+        if matches!(action, AdminAction::MoveChannel | AdminAction::MoveCategory)
+            && let Some(Panel::Admin(panel)) = self.panel.as_mut()
+            && panel.server == server
+        {
+            panel.channels.moving = None;
         }
         // Another admin deleted it first (F569).
         let deletes = matches!(

@@ -1,7 +1,7 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
-mod admin_channels;
+pub(super) mod admin_channels;
 mod admin_gifs;
 mod admin_theme;
 mod banners;
@@ -173,7 +173,7 @@ fn every_button_of_a_tile_is_drawn_and_reachable() {
 }
 
 /// Text of `source` from `start` up to the first `end` that follows.
-fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+pub(super) fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let from = source.find(start).expect("start");
     let rest = &source[from..];
     &rest[..rest.find(end).expect("end")]

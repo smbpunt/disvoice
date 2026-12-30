@@ -147,9 +147,10 @@ pub use intent::VideoIntent;
 pub use intent::WebcamIntent;
 pub use intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
-    BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent, KeyPress, LogLevelFilter,
-    Moderation, ModifierKey, Modifiers, ParticipantIntent, SettingsTab, ShareIntent, SharedSlider,
-    ShortcutAction, ShortcutLine, Slider, Step, TrackPoint, UnheardIntent,
+    Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent, KeyPress,
+    LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent, PlaceSpot, SettingsTab,
+    ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
+    UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};

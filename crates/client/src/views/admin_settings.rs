@@ -127,7 +127,6 @@ fn channel(view: &ChannelSettingsView, ctx: &Ctx) -> Div {
         .flex_none()
         .flex_col()
         .gap(t.space.x3l)
-        .child(setting(&view.category, ctx))
         .child(group(
             AdminLabel::AccessGroup,
             &[&view.audience, &view.files],

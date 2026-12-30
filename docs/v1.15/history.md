@@ -83,3 +83,9 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **F579** : `the_grid_stays_during_a_cut`, `a_search_typed_during_a_cut_leaves_at_the_return`.
   - **Limites** : rien vu à l'écran ; ce que fait un autre admin ne se voit qu'à la prochaine lecture, comme avant.
   - **Revue** : `code-review medium`, cinq remarques, toutes corrigées.
+- [x] **T260** — Client : ranger les canaux (dev senior, normale).
+  - **Fait le 30/12/2026** : poignée sur chaque canal et catégorie, ligne qui montre la place, flèches du clavier, défilement au bord (`widgets/edge_scroll.rs`, sorti de la file de lecture et commun aux deux). Les boutons ↑ ↓ et le menu « Catégorie » du panneau ont disparu.
+  - **F581, règles** : `a_channel_moves_within_its_category`, `a_channel_changes_category`, `a_category_moves_with_its_channels`, `the_arrows_go_through_the_categories`, `an_arrow_waits_for_the_move_before`, `the_place_is_that_of_the_list_when_let_go`, `a_move_gives_up_the_trash_that_waits`, `a_name_in_progress_is_saved_before_the_move`. **Vrai serveur** : `the_server_puts_each_row_where_the_list_said`.
+  - **Interface** : `a_channel_is_dropped_where_the_pointer_is`, `a_category_is_dropped_around_a_whole_group`, `the_list_changes_during_the_drag`, `a_long_list_scrolls`. **F578** : `escape_gives_up_the_drag`. **F572** : `the_arrows_move_the_row_of_the_handle`.
+  - **Limites** : aucun test ne vérifie que la ligne est bien dessinée ; le défilement au bord est testé image par image ; flèche tenue, la ligne avance au rythme des réponses du serveur.
+  - **Revue** : `code-review medium`, trois remarques, toutes corrigées.

@@ -7,24 +7,19 @@
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use disvoice_client_core::app::{
-    DropSide, PlaybackEntryId, QueueId, QueueItemView, QueueView, queue_drop_side, scroll_speed,
+    DropSide, PlaybackEntryId, QueueId, QueueItemView, QueueView, queue_drop_side,
 };
 use gpui::{
     App, AppContext as _, Context, Div, DragMoveEvent, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Render, Stateful, StatefulInteractiveElement as _, Styled,
-    UniformListScrollHandle, Window, point, px,
+    UniformListScrollHandle, Window, point,
 };
 
 use crate::intents::Intents;
 use crate::theme::{self, Theme};
-use crate::views::widgets::{Pointer, card_surface, one_line};
-
-/// Longest time counted between two frames of a list that scrolls: a late frame
-/// does not make it leap.
-const LONGEST_FRAME: Duration = Duration::from_millis(50);
+use crate::views::widgets::{EdgeScroll, Pointer, card_surface, one_line};
 
 /// Row being dragged, and what is drawn under the pointer: its title. Over the
 /// player it goes under it, like all that this window draws (F533).
@@ -114,19 +109,30 @@ enum End {
 #[derive(Clone, Default)]
 pub(crate) struct QueueScroll(Rc<Scroll>);
 
-#[derive(Default)]
 struct Scroll {
     list: UniformListScrollHandle,
     /// The queue it is that of.
     shown: Cell<Option<QueueId>>,
-    /// Height of the pointer during the gesture.
-    pointer: Cell<Pixels>,
     /// The row held beyond an end, in the column: which one, and which end.
     beyond: Cell<Option<(PlaybackEntryId, End)>>,
     /// The pointer over the rows, for their titles (F567).
     pointer_on_rows: Pointer,
-    /// Last frame of the list scrolling by itself.
-    scrolled_at: Cell<Option<Instant>>,
+    /// The list scrolls by itself during the gesture.
+    edge: EdgeScroll,
+}
+
+impl Default for Scroll {
+    fn default() -> Self {
+        let list = UniformListScrollHandle::default();
+        let edge = EdgeScroll::of(list.0.borrow().base_handle.clone());
+        Self {
+            list,
+            shown: Cell::default(),
+            beyond: Cell::default(),
+            pointer_on_rows: Pointer::default(),
+            edge,
+        }
+    }
 }
 
 impl QueueScroll {
@@ -148,14 +154,10 @@ impl QueueScroll {
     /// The pointer moved with a row, anywhere in the window.
     pub(super) fn follow(&self, event: &DragMoveEvent<DraggedRow>, window: &mut Window, cx: &App) {
         let at = event.event.position;
-        self.0.pointer.set(at.y);
         let end = self.beyond(at.y).filter(|_| event.bounds.contains(&at));
         let entry = event.drag(cx).entry;
         self.0.beyond.set(end.map(|end| (entry, end)));
-        if self.0.scrolled_at.get().is_none() && self.speed(cx) != 0. {
-            self.0.scrolled_at.set(Some(Instant::now()));
-            self.next_frame(window);
-        }
+        self.0.edge.follow(at.y, window, cx);
     }
 
     /// The end that a pointer at this height is beyond: over the rows, or under
@@ -196,47 +198,5 @@ impl QueueScroll {
         let (dragged, _) = self.0.beyond.get()?;
         let onto = self.end(items)?;
         queue_drop_side(items, dragged, onto).map(|side| (onto, side))
-    }
-
-    /// Goes on by itself: the pointer may stay where it is.
-    fn next_frame(&self, window: &mut Window) {
-        let scroll = self.clone();
-        window.on_next_frame(move |window, cx| {
-            let now = Instant::now();
-            let since = scroll.0.scrolled_at.take().unwrap_or(now);
-            let speed = scroll.speed(cx);
-            if speed == 0. {
-                return;
-            }
-            let elapsed = now.duration_since(since).min(LONGEST_FRAME);
-            if scroll.by(px(speed * elapsed.as_secs_f32())) {
-                scroll.0.scrolled_at.set(Some(now));
-                window.refresh();
-                scroll.next_frame(window);
-            }
-        });
-    }
-
-    /// Nothing once the row is let go, nor away from both ends.
-    fn speed(&self, cx: &App) -> f32 {
-        if !cx.has_active_drag() {
-            return 0.;
-        }
-        let list = self.0.list.0.borrow().base_handle.bounds();
-        let edge = theme::current(cx).space.x5l.min(list.size.height / 4.);
-        let (top, bottom) = (list.top() + edge, list.bottom() - edge);
-        scroll_speed(self.0.pointer.get().into(), top.into(), bottom.into())
-    }
-
-    /// Scrolls by `step`, downwards if positive; `false` at the end.
-    fn by(&self, step: Pixels) -> bool {
-        let list = self.0.list.0.borrow();
-        let handle = &list.base_handle;
-        let from = handle.offset();
-        let to = (from.y - step)
-            .max(-handle.max_offset().height)
-            .min(Pixels::ZERO);
-        handle.set_offset(point(from.x, to));
-        to != from.y
     }
 }

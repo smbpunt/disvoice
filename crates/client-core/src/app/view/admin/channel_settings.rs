@@ -42,8 +42,6 @@ pub struct ChannelSettingsView {
     pub name: String,
     /// « Canal vocal · Jeux ».
     pub place: String,
-    /// Its category, or "No category".
-    pub category: SelectView,
     /// Who sees it: everyone or the admins (F73).
     pub audience: SelectView,
     /// Who may send files: everyone, admins, nobody (F236).
@@ -107,7 +105,6 @@ pub(super) fn view(
         id: channel.id,
         name: channel.name.to_string(),
         place: format!("{} · {category}", kind.text(lang)),
-        category: category_of(model, state, channel),
         audience: audience(model, channel),
         files: files(model, channel),
         history: history(model, channel),
@@ -118,18 +115,6 @@ pub(super) fn view(
         removal: storage::retention_removal(panel, state, channel.id, lang),
         voice,
     }
-}
-
-/// Category of a channel, or "No category" (F13).
-fn category_of(model: &AppModel, state: &ServerState, channel: &ChannelInfo) -> SelectView {
-    let id = channel.id;
-    channels::category_select(
-        model,
-        SelectId::new(format!("channel-category-{id}")),
-        channel.category_id,
-        state,
-        |choice| AdminChannelIntent::MoveToCategory(id, choice),
-    )
 }
 
 /// Bitrate of a voice channel (F26).

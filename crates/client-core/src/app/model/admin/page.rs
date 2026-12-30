@@ -10,6 +10,7 @@ use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot, storage};
+use super::moves::ChannelOrder;
 use crate::servers::{ConnectionStatus, ServerId};
 
 impl AppModel {
@@ -82,6 +83,11 @@ impl AppModel {
         if stopped || !admin_of(server, states) {
             self.close_panel();
             return;
+        }
+        if let (Some(panel), Some(state)) = (self.admin_page_mut(), states.state(server))
+            && panel.channels.moving.as_ref() != Some(&ChannelOrder::of(state))
+        {
+            panel.channels.moving = None;
         }
         // The settings of a channel that is gone empty (F583).
         let open = |panel: &AdminPanel| panel.channels.settings;

@@ -28,6 +28,11 @@ impl Root {
             .key_context(ROOT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &Cancel, window, cx| {
+                // A row being dragged stays where it is, and nothing closes
+                // (F578, F581).
+                if root.list_moves.give_up(window, cx) {
+                    return;
+                }
                 if root.beside_the_field(window, cx) {
                     root.pending_focus = Some((root.view.focus, FocusArrival::Placed));
                     cx.notify();

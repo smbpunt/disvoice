@@ -8,10 +8,11 @@ use disvoice_protocol::{CategoryId, CategoryInfo, ChannelId, ChannelInfo};
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
 use super::super::super::intent::{
-    AdminChannelIntent, AdminIntent, AdminTarget, Intent, SelectId, Step,
+    AdminChannelIntent, AdminIntent, AdminTarget, Intent, PlaceSpot, SelectId,
 };
 use super::super::super::model::AppModel;
-use super::super::super::panels::admin::{AdminPanel, moved};
+use super::super::super::model::admin::moves::ChannelOrder;
+use super::super::super::panels::admin::AdminPanel;
 use super::super::{
     ChannelKindView, ConfirmView, FieldView, NameView, SelectView, channels, field_view,
 };
@@ -29,10 +30,6 @@ pub struct AdminCategoryView {
     pub name: NameView,
     /// Trash.
     pub delete: ConfirmView,
-    /// Can move up.
-    pub can_up: bool,
-    /// Can move down.
-    pub can_down: bool,
 }
 
 /// Channel in the administration menu.
@@ -48,10 +45,6 @@ pub struct AdminChannelView {
     pub open: bool,
     /// Trash.
     pub delete: ConfirmView,
-    /// Can move up in its category.
-    pub can_up: bool,
-    /// Can move down in its category.
-    pub can_down: bool,
 }
 
 /// A category and its channels, as in the left bar.
@@ -80,6 +73,23 @@ pub struct AdminChannelsView {
     pub settings: Option<ChannelSettingsView>,
 }
 
+impl AdminChannelsView {
+    /// Would `moved`, let go at `spot`, change place (F581)?
+    pub fn moves(&self, moved: AdminTarget, spot: PlaceSpot) -> bool {
+        let categories = self
+            .groups
+            .iter()
+            .filter_map(|group| group.category.as_ref());
+        let channels = self.groups.iter().flat_map(|group| {
+            let category = group.category.as_ref().map(|category| category.id);
+            let channels = group.channels.iter();
+            channels.map(move |channel| (channel.id, category))
+        });
+        let order = ChannelOrder::new(categories.map(|category| category.id), channels);
+        order.dropped(moved, spot).is_some()
+    }
+}
+
 pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> AdminChannelsView {
     let tab = &panel.channels;
     let settings = tab.settings.and_then(|channel| state.channel(channel));
@@ -98,50 +108,31 @@ pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> 
 fn groups(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> Vec<AdminGroupView> {
     let inside = |category: Option<CategoryId>| -> Vec<AdminChannelView> {
         let channels = state.channels().iter();
-        let siblings: Vec<_> = channels
-            .filter(|channel| channel.category_id == category)
-            .collect();
-        let count = siblings.len();
-        let rows = siblings.into_iter().enumerate();
-        rows.map(|(index, info)| channel(model, panel, info, (index, count)))
-            .collect()
+        let siblings = channels.filter(|channel| channel.category_id == category);
+        siblings.map(|info| channel(model, panel, info)).collect()
     };
     let loose = Some(inside(None)).filter(|channels| !channels.is_empty());
     let loose = loose.map(|channels| AdminGroupView {
         category: None,
         channels,
     });
-    let count = state.categories().len();
-    let categories = state.categories().iter().enumerate();
-    let categories = categories.map(|(index, info)| AdminGroupView {
-        category: Some(category(model, panel.server, info, (index, count))),
+    let categories = state.categories().iter().map(|info| AdminGroupView {
+        category: Some(category(model, panel.server, info)),
         channels: inside(Some(info.id)),
     });
     loose.into_iter().chain(categories).collect()
 }
 
-fn category(
-    model: &AppModel,
-    server: ServerId,
-    info: &CategoryInfo,
-    (index, count): (usize, usize),
-) -> AdminCategoryView {
+fn category(model: &AppModel, server: ServerId, info: &CategoryInfo) -> AdminCategoryView {
     let target = AdminTarget::Category(info.id);
     AdminCategoryView {
         id: info.id,
         name: name(model, server, target, info.name.to_string()),
         delete: delete(model, server, target, AdminLabel::DeleteCategoryHint),
-        can_up: moved(index, count, Step::Down).is_some(),
-        can_down: moved(index, count, Step::Up).is_some(),
     }
 }
 
-fn channel(
-    model: &AppModel,
-    panel: &AdminPanel,
-    info: &ChannelInfo,
-    (index, count): (usize, usize),
-) -> AdminChannelView {
+fn channel(model: &AppModel, panel: &AdminPanel, info: &ChannelInfo) -> AdminChannelView {
     let target = AdminTarget::Channel(info.id);
     AdminChannelView {
         id: info.id,
@@ -149,8 +140,6 @@ fn channel(
         kind: channels::kind(&info.kind),
         open: panel.channels.settings == Some(info.id),
         delete: delete(model, panel.server, target, AdminLabel::DeleteChannelHint),
-        can_up: moved(index, count, Step::Down).is_some(),
-        can_down: moved(index, count, Step::Up).is_some(),
     }
 }
 
@@ -171,36 +160,23 @@ fn delete(
     model.confirm_view(ArmTarget::Place(server, target), texts)
 }
 
-/// Category of the channel to create.
+/// Category of the channel to create, or none; one that is gone counts as
+/// none.
 fn new_parent(model: &AppModel, chosen: Option<CategoryId>, state: &ServerState) -> SelectView {
-    category_select(
-        model,
-        SelectId::new("new-channel-category"),
-        chosen,
-        state,
-        AdminChannelIntent::SetNewChannelCategory,
-    )
-}
-
-/// A choice among the categories, or none of them; one that is gone counts
-/// as none.
-pub(super) fn category_select(
-    model: &AppModel,
-    id: SelectId,
-    chosen: Option<CategoryId>,
-    state: &ServerState,
-    action: impl Fn(Option<CategoryId>) -> AdminChannelIntent,
-) -> SelectView {
     let lang = model.lang();
     let categories = state.categories();
     let chosen = chosen.filter(|id| categories.iter().any(|category| category.id == *id));
     model.select(
-        id,
+        SelectId::new("new-channel-category"),
         AdminLabel::CategoryTitle.text(lang),
         &chosen,
         std::iter::once(None).chain(categories.iter().map(|category| Some(category.id))),
         |choice| category_name(state, *choice, lang),
-        |choice| Intent::Admin(AdminIntent::Channels(action(choice))),
+        |choice| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetNewChannelCategory(choice),
+            ))
+        },
     )
 }
 

@@ -28,6 +28,7 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::FilesTitle => "Qui envoie des fichiers",
         AdminLabel::BitrateTitle => "Débit",
         AdminLabel::CategoryTitle => "Catégorie",
+        AdminLabel::MoveHint => "Glisser pour ranger, ou flèches ↑ ↓",
         AdminLabel::ShareRight => "Partage d'écran",
         AdminLabel::HistoryMode(HistoryMode::Full) => "Complet",
         AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "Depuis l'arrivée",

@@ -22,6 +22,7 @@ use crate::chat_list::ThreadScroll;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme;
+use crate::views::admin_moves::ListMoves;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
 use crate::views::queue::QueueScroll;
@@ -61,6 +62,8 @@ pub(crate) struct Root {
     thumbnails: Thumbnails,
     /// Scroll of the queue in the right column (F562).
     queue_scroll: QueueScroll,
+    /// Moves in the list of the "Canaux" tab (F581).
+    list_moves: ListMoves,
     /// Backdrop of the window, for the preview of the theme (F494).
     backdrop: Entity<Backdrop>,
     _engine: AppHandle,
@@ -128,6 +131,7 @@ impl Root {
             near: NearPictures::default(),
             thumbnails: Thumbnails::default(),
             queue_scroll: QueueScroll::default(),
+            list_moves: ListMoves::default(),
             backdrop,
             _engine: engine,
             _views: stream,
@@ -286,6 +290,7 @@ impl Render for Root {
         // The views will record the places of the videos and of the player, and
         // the zones of the title bar.
         self.places.clear();
+        self.list_moves.follow(&view);
         self.open_list.window.set(window.viewport_size());
         let ctx = Ctx {
             theme: &theme,
@@ -302,6 +307,7 @@ impl Render for Root {
             near: &self.near,
             thumbnails: &self.thumbnails,
             queue_scroll: &self.queue_scroll,
+            list_moves: &self.list_moves,
             backdrop: &self.backdrop,
         };
         self.keys(&view, cx)
