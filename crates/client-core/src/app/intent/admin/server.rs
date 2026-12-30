@@ -27,11 +27,10 @@ pub enum VideoLimit {
 /// Action of the "Server" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminServerIntent {
-    /// Renames the server with [`Field::ServerName`].
-    RenameServer,
     /// Protects the server with the password of [`Field::ServerPassword`].
     SetPassword,
-    /// Makes the server public (without a password).
+    /// Makes the server public (without a password), at the second press on
+    /// « Rendre public ».
     MakePublic,
     /// Attenuation of the priority speaker (F438).
     SetAttenuation(PriorityAttenuation),

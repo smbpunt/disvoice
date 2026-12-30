@@ -1,6 +1,7 @@
 //! "Link previews" tab of the administration menu (F398 to F400): what the
 //! server contacts when they are enabled, the switch, then the allowed and
-//! the blocked domains, each with its field, "Add" and "Remove". The model
+//! the blocked domains, each with its field and "Add", a trash on each
+//! domain. The model
 //! reads the domains typed; the server judges them.
 
 use disvoice_client_core::app::{AdminView, DomainListView, DomainRowView, PreviewSettingsView};
@@ -8,7 +9,7 @@ use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::controls::chip;
-use super::widgets::{capitals, caption, error_text, section_label};
+use super::widgets::{Look, capitals, caption, confirm, error_text, section_label};
 
 /// Body of the tab.
 pub(crate) fn previews_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -71,8 +72,7 @@ fn settings_part(settings: &PreviewSettingsView, ctx: &Ctx, cx: &App) -> Div {
 fn list_part(list: &DomainListView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let key = format!("{:?}", list.list);
-    let rows = list.domains.iter().enumerate();
-    let rows = rows.map(|(rank, row)| domain_row(row, format!("preview-domain-{key}-{rank}"), ctx));
+    let rows = list.domains.iter().map(|row| domain_row(row, ctx));
     let add = list.add.as_ref().map(|add| {
         div()
             .flex()
@@ -106,8 +106,8 @@ fn list_part(list: &DomainListView, ctx: &Ctx, cx: &App) -> Div {
         .children(list.full.as_ref().map(|text| caption(text.clone(), t)))
 }
 
-/// A domain of a list and its "Remove".
-fn domain_row(row: &DomainRowView, id: String, ctx: &Ctx) -> Div {
+/// A domain of a list and its trash.
+fn domain_row(row: &DomainRowView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .flex()
@@ -121,11 +121,5 @@ fn domain_row(row: &DomainRowView, id: String, ctx: &Ctx) -> Div {
                 .text_size(t.text.sm)
                 .child(SharedString::from(row.name.clone())),
         )
-        .child(chip(
-            SharedString::from(id),
-            row.remove.label.clone(),
-            false,
-            Some(ctx.intents.on_click(row.remove.intent.clone())),
-            t,
-        ))
+        .child(confirm(&row.remove, Look::Trash, ctx.intents, t))
 }

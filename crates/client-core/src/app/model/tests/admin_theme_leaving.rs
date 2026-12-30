@@ -153,8 +153,18 @@ fn a_waiting_theme_sends_its_image_again_after_a_cut() {
     let commands = receive(&mut harness, send, upload_id(1));
     let purpose = set(&commands, Some(upload_id(1)));
     answer(&mut harness, purpose, refused(ErrorCode::InvalidTheme));
-    act(&mut harness, ServerThemeIntent::Remove);
+    let commands = act(&mut harness, ServerThemeIntent::Remove);
+    let removal = match commands.as_slice() {
+        [
+            Command::Request {
+                purpose: purpose @ Purpose::ServerTheme(_),
+                ..
+            },
+        ] => purpose.clone(),
+        other => panic!("one removal expected: {other:?}"),
+    };
     lose(&mut harness, UN);
+    answer(&mut harness, removal, Err(RequestError::Interrupted));
     come_back(&mut harness, UN);
     if tab(&harness).is_none() {
         open(&mut harness);

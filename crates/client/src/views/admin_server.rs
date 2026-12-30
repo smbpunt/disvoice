@@ -6,36 +6,26 @@ use disvoice_client_core::app::{
     AdminIntent, AdminServerIntent, AdminServerView, Field, Intent, MusicProgramView,
 };
 use disvoice_client_core::i18n::AdminLabel;
-use gpui::{App, Div, ParentElement as _, Styled as _, div};
+use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::admin_video;
 use super::modals::{buttons, labeled};
 use super::select::select;
-use super::widgets::{ButtonKind, button, capitals, caption, error_text, section_label};
+use super::widgets::{
+    ButtonKind, Ground, Look, button, capitals, caption, confirm, error_text, inline_name,
+    section_label,
+};
 
 /// Server name and password, attenuation of the priority speaker, limits of
 /// the videos.
 pub(crate) fn server_tab(server: &AdminServerView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));
     div()
         .flex()
         .flex_col()
         .gap(t.space.xl)
-        .child(labeled(
-            AdminLabel::ServerName.text(ctx.lang),
-            ctx.input(Field::ServerName, cx),
-            None,
-            t,
-        ))
-        .child(buttons(t).child(button(
-            "rename-server",
-            AdminLabel::RenameServer.text(ctx.lang),
-            ButtonKind::Primary,
-            action(AdminIntent::Server(AdminServerIntent::RenameServer)),
-            t,
-        )))
+        .child(name(server, ctx, cx))
         .child(password(server, ctx, cx))
         .child(select(&server.attenuation, ctx))
         .child(select(&server.playback, ctx))
@@ -51,6 +41,29 @@ pub(crate) fn server_tab(server: &AdminServerView, ctx: &Ctx, cx: &App) -> Div {
                 .as_ref()
                 .map(|limits| admin_video::limits(limits, ctx)),
         )
+}
+
+/// The name of the server and its pencil (F568).
+fn name(server: &AdminServerView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    let text = div()
+        .truncate()
+        .text_size(t.text.md)
+        .child(SharedString::from(server.name.text.clone()));
+    let field = ctx.input(Field::Rename, cx);
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xs)
+        .child(capitals(AdminLabel::ServerName.text(ctx.lang), t))
+        .child(inline_name(
+            text,
+            &server.name,
+            field,
+            Ground::Page,
+            ctx.intents,
+            t,
+        ))
 }
 
 /// State of the music program (F546).
@@ -83,13 +96,12 @@ fn password(server: &AdminServerView, ctx: &Ctx, cx: &App) -> Div {
         ))
         .child(
             buttons(t)
-                .child(button(
-                    "make-public",
-                    AdminLabel::MakePublic.text(ctx.lang),
-                    ButtonKind::Secondary,
-                    action(AdminIntent::Server(AdminServerIntent::MakePublic)),
-                    t,
-                ))
+                .children(
+                    server
+                        .make_public
+                        .as_ref()
+                        .map(|view| confirm(view, Look::Named, ctx.intents, t)),
+                )
                 .child(button(
                     "set-password",
                     AdminLabel::SetPassword.text(ctx.lang),

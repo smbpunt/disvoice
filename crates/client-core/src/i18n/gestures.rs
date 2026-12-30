@@ -19,6 +19,10 @@ pub enum GestureLabel {
     StopQuestion,
     /// Beside the icon that kicks, after the first press (F570).
     KickQuestion,
+    /// "Make public", after the first press (F570).
+    MakePublicQuestion,
+    /// What "Make public" loses.
+    MakePublicHint,
 }
 
 impl GestureLabel {

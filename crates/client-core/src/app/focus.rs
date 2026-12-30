@@ -128,7 +128,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminChannels(CategoryEntry::Shown) => &[Field::NewChannel, Field::NewCategory],
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
-        Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
+        Form::AdminServer => &[Field::ServerPassword],
         Form::AdminStorage(TotalQuotaEntry::Typed) => &[
             Field::StorageMaxFile,
             Field::StorageTotalQuota,
@@ -227,7 +227,6 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::NewChannel => admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
         // A name changed in place takes its Enter first (F568).
         Field::Rename => None,
-        Field::ServerName => admin(AdminIntent::Server(AdminServerIntent::RenameServer)),
         Field::ServerPassword => admin(AdminIntent::Server(AdminServerIntent::SetPassword)),
         Field::BanDuration => admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),

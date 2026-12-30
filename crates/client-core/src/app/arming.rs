@@ -6,13 +6,15 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, GifId, MessageId, PlaybackMedia, ProfileLink, Tagline, UserId,
+    AvatarId, ChannelId, GifId, MessageId, PlaybackMedia, PreviewDomain, ProfileLink, Tagline,
+    ThemeId, UserId,
 };
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminTarget, CardTarget, DirectIntent, GifIntent, Intent,
-    LibraryIntent, LinkPreviewIntent, MemberCardIntent, ParticipantIntent, PlaybackOrder,
-    ProfileIntent, QueueOrder, ServerPhotoIntent, ThemeIntent,
+    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTarget, CardTarget, DirectIntent,
+    DomainList, GifIntent, Intent, LibraryIntent, LinkPreviewIntent, MemberCardIntent,
+    ParticipantIntent, PlaybackOrder, ProfileIntent, QueueOrder, ServerPhotoIntent,
+    ServerThemeIntent, ThemeIntent,
 };
 use super::library::FolderId;
 use super::themes::library::ImportedId;
@@ -56,6 +58,12 @@ pub enum ArmTarget {
     Playback(ServerId, ChannelId, PlaybackMedia),
     /// What the card of this member offers an admin to take away.
     Card(CardTarget, CardLoss),
+    /// The password of a server, erased when it is made public (F570).
+    Password(ServerId),
+    /// A domain of a list of the link previews (F574).
+    Domain(ServerId, DomainList, PreviewDomain),
+    /// The theme of a server, named: another one was not asked about (F506).
+    ServerTheme(ServerId, ThemeId),
 }
 
 /// What an admin takes away from the card of a member.
@@ -113,6 +121,11 @@ impl ArmTarget {
                 CardLoss::Tagline(_) => MemberCardIntent::ClearTagline,
                 CardLoss::Link(link) => MemberCardIntent::RemoveLink(link.clone()),
             }),
+            Self::Password(_) => Intent::Admin(AdminIntent::Server(AdminServerIntent::MakePublic)),
+            Self::Domain(_, list, domain) => {
+                Intent::LinkPreview(LinkPreviewIntent::RemoveDomain(*list, domain.clone()))
+            }
+            Self::ServerTheme(..) => Intent::ServerTheme(ServerThemeIntent::Remove),
         }
     }
 }

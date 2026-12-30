@@ -53,6 +53,11 @@ impl AppModel {
             }
             ArmTarget::Gif(server, gif) => self.gif_to_change(*server, gif).is_some(),
             ArmTarget::Place(server, target) => self.may_change_place(*server, *target, states),
+            ArmTarget::Password(server) => self.password_waits(*server, states),
+            ArmTarget::Domain(server, list, domain) => {
+                self.domain_waits(*server, (*list, domain), states)
+            }
+            ArmTarget::ServerTheme(server, theme) => self.theme_waits(*server, *theme, states),
         }
     }
 }

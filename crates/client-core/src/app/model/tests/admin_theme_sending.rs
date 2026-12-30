@@ -237,8 +237,7 @@ fn a_reached_quota_is_freed_by_removing_first() {
     failed(&mut harness, send, TransferWhy::Refused(quota()));
     assert!(notice(&harness).text.contains("retirez-le d'abord"));
 
-    act(&mut harness, ServerThemeIntent::Remove);
-    let commands = accept(&mut harness);
+    let commands = act(&mut harness, ServerThemeIntent::Remove);
     let (request, purpose) = asked(&commands);
     assert_eq!(request, ThemeRequest::RemoveServerTheme);
     assert!(answer(&mut harness, purpose, Ok(())).is_empty());
@@ -249,20 +248,16 @@ fn a_reached_quota_is_freed_by_removing_first() {
     uploaded(&accept(&mut harness));
 }
 
-/// F506: a removal refused or given up changes nothing.
+/// F506: a removal asked once leaves once, and a refused one changes
+/// nothing.
 #[test]
 fn a_refused_removal_is_said() {
     let mut harness = on_un();
     open(&mut harness);
     give(&mut harness, UN, &given(1, None));
-    assert!(act(&mut harness, ServerThemeIntent::ConfirmRemove).is_empty());
-    act(&mut harness, ServerThemeIntent::Remove);
-    act(&mut harness, ServerThemeIntent::Dismiss);
-    assert!(act(&mut harness, ServerThemeIntent::ConfirmRemove).is_empty());
-
-    act(&mut harness, ServerThemeIntent::Remove);
-    let commands = accept(&mut harness);
+    let commands = act(&mut harness, ServerThemeIntent::Remove);
     let (_, purpose) = asked(&commands);
+    assert!(act(&mut harness, ServerThemeIntent::Remove).is_empty());
     assert!(answer(&mut harness, purpose, refused(ErrorCode::Forbidden)).is_empty());
     let said = notice(&harness);
     assert_eq!(said.tone, ThemeNoticeTone::Failure);

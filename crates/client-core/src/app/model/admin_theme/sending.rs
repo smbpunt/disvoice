@@ -71,18 +71,22 @@ impl AppModel {
         vec![request_to(server, request, ticket)]
     }
 
-    /// "Remove" of « Remove the theme of the server? ».
-    pub(super) fn remove_server_theme(&mut self, server: ServerId) -> Vec<Command> {
+    /// The trash, pressed twice: nothing leaves while something else is in
+    /// progress, or without a theme.
+    pub(super) fn remove_server_theme(
+        &mut self,
+        server: ServerId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let step = self.admin_themes.take(server);
+        if step.busy() || announced(states, server).is_none() {
+            self.admin_themes.put(server, step);
+            return Vec::new();
+        }
         let ticket = self.revisions.next();
-        let (step, commands) = match self.admin_themes.take(server) {
-            Step::AskRemoval(_, offer) => (
-                Step::Removing(ticket, offer),
-                vec![request_to(server, ThemeRequest::RemoveServerTheme, ticket)],
-            ),
-            step => (step, Vec::new()),
-        };
+        let step = Step::Removing(ticket, step.into_offer());
         self.admin_themes.put(server, step);
-        commands
+        vec![request_to(server, ThemeRequest::RemoveServerTheme, ticket)]
     }
 
     /// A step of the upload of the image of a theme; any other transfer is

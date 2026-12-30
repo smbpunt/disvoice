@@ -111,9 +111,14 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .flex_1()
         .min_h_0()
         .gap(t.space.xl)
-        .children(error_text(admin.error.as_ref(), t).map(|text| text.whitespace_normal()))
+        .children(
+            error_text(admin.error.as_ref(), t)
+                .map(|text| text.whitespace_normal().max_w(t.size.settings_page)),
+        )
         .children(admin.confirm.as_ref().map(|text| confirm(text, ctx)))
-        .children(removal.map(|removal| admin_storage::removal(removal, ctx)))
+        .children(
+            removal.map(|removal| admin_storage::removal(removal, ctx).max_w(t.size.settings_page)),
+        )
         .child(
             scrolled(admin.tab, body, t).when(admin.tab == AdminTab::Channels, |list| {
                 ctx.list_moves.scrolls(list)
@@ -158,12 +163,11 @@ pub(super) fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
         .child(match shown {
             // Its grid takes the height left, and scrolls by itself (F588).
             AdminTab::Gifs => body.flex_grow().flex_shrink_0().max_w(t.size.settings_page),
-            AdminTab::Channels
-            | AdminTab::Members
-            | AdminTab::Server
-            | AdminTab::Storage
-            | AdminTab::LinkPreviews
-            | AdminTab::Theme => body.flex_none().max_w(t.size.settings_page),
+            // Forms: their fields are no wider than in a window.
+            AdminTab::Server | AdminTab::LinkPreviews => body.flex_none().max_w(t.size.dialog),
+            AdminTab::Channels | AdminTab::Members | AdminTab::Storage | AdminTab::Theme => {
+                body.flex_none().max_w(t.size.settings_page)
+            }
         })
 }
 

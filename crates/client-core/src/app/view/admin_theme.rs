@@ -4,8 +4,10 @@
 
 use std::sync::Arc;
 
+use disvoice_protocol::ThemeId;
 use disvoice_theme::Theme;
 
+use super::super::arming::ArmTarget;
 use super::super::backdrop::BackdropPicture;
 use super::super::intent::{Intent, ServerThemeIntent};
 use super::super::interface_prefs::ServerThemes;
@@ -16,8 +18,8 @@ use super::theme_notice::{
     ThemeNoticeAccept, ThemeNoticeTone, ThemeNoticeView, refused, warning_lines,
 };
 use super::themes::{ThemeWarningView, short_name};
-use super::{AppView, ModalView};
-use crate::i18n::{CommonLabel, Lang, ServerThemeLabel, ServerThemeText, ThemeLabel, ThemeText};
+use super::{AppView, ConfirmView, ModalView};
+use crate::i18n::{GestureLabel, Lang, ServerThemeLabel, ServerThemeText, ThemeLabel, ThemeText};
 use crate::servers::ServerId;
 
 /// The "Theme" tab.
@@ -27,6 +29,8 @@ pub struct AdminThemeView {
     pub server: ServerId,
     /// The theme in place, or that there is none.
     pub current: String,
+    /// This text is the name of the theme: cut rather than wrapped.
+    pub named: bool,
     /// Preview of the theme about to be given, otherwise of the one in place.
     pub preview: Option<ThemePreviewView>,
     /// What is asked, in progress, refused or done.
@@ -35,9 +39,9 @@ pub struct AdminThemeView {
     pub choose: String,
     /// Does this button respond? Not while something is in progress.
     pub choosable: bool,
-    /// Asks to remove the theme in place, if there is one and if nothing is in
+    /// Trash of the theme in place, if there is one and if nothing is in
     /// progress.
-    pub remove: Option<Intent>,
+    pub remove: Option<ConfirmView>,
 }
 
 /// A theme to preview without applying it.
@@ -98,9 +102,9 @@ pub(super) fn view(
         Some(_) => ServerThemeLabel::Replace.text(lang),
         None => ThemeLabel::Import.text(lang),
     };
-    let asked = matches!(step, Some(Step::AskRemoval(..)));
     Some(AdminThemeView {
         server,
+        named: name.is_some() && announced.is_some(),
         current: match (&name, announced) {
             (_, None) => ServerThemeLabel::NoTheme.text(lang).to_owned(),
             (Some(name), Some(_)) => ServerThemeText::Current(name).text(lang),
@@ -117,12 +121,25 @@ pub(super) fn view(
                 picture: place.picture,
             }),
         },
-        notice: work.and_then(|work| notice(work, name.as_deref(), announced.is_some(), lang)),
+        notice: work.and_then(|work| notice(work, announced.is_some(), lang)),
         choose: choose.to_owned(),
         choosable: !busy,
-        remove: (announced.is_some() && !busy && !asked)
-            .then_some(Intent::ServerTheme(ServerThemeIntent::Remove)),
+        remove: announced
+            .filter(|_| !busy)
+            .map(|id| trash(model, (server, id), name.as_deref())),
     })
+}
+
+/// The trash of the theme `id`, whose tooltip says what is lost.
+fn trash(model: &AppModel, (server, id): (ServerId, ThemeId), name: Option<&str>) -> ConfirmView {
+    let lang = model.lang();
+    let hint = ServerThemeText::RemoveHint(name).text(lang);
+    let remove = ServerThemeLabel::Remove.text(lang);
+    let question = GestureLabel::DeleteQuestion.text(lang);
+    model.confirm_view(
+        ArmTarget::ServerTheme(server, id),
+        (remove, question, &hint),
+    )
 }
 
 /// The copy of the server's theme if it is that one, otherwise the theme this
@@ -158,9 +175,8 @@ fn preview_of(offer: &Offer, lang: Lang) -> ThemePreviewView {
     }
 }
 
-/// What the tab says; `name` is that of the theme in place, if there is one
-/// (`replaces`) and if it is known.
-fn notice(work: &Work, name: Option<&str>, replaces: bool, lang: Lang) -> Option<ThemeNoticeView> {
+/// What the tab says; `replaces`: there is a theme in place.
+fn notice(work: &Work, replaces: bool, lang: Lang) -> Option<ThemeNoticeView> {
     let plain = |text: String| ThemeNoticeView::new(ThemeNoticeTone::Plain, text);
     let failed = |text: String| ThemeNoticeView::report(ThemeNoticeTone::Failure, text, lang);
     let notice = match &work.step {
@@ -176,15 +192,6 @@ fn notice(work: &Work, name: Option<&str>, replaces: bool, lang: Lang) -> Option
             let text = ServerThemeText::Given(&short_name(given.theme.name().as_str())).text(lang);
             ThemeNoticeView::report(ThemeNoticeTone::Plain, text, lang)
         }
-        Step::AskRemoval(..) => ThemeNoticeView::question(
-            ServerThemeText::AskRemove(name).text(lang),
-            ThemeNoticeAccept {
-                label: CommonLabel::Remove.text(lang).to_owned(),
-                intent: Intent::ServerTheme(ServerThemeIntent::ConfirmRemove),
-                removes: true,
-            },
-            lang,
-        ),
         Step::Removing(..) => plain(ServerThemeLabel::Removing.text(lang).to_owned()),
         Step::NotRemoved(failure, _) => failed(match failure {
             Failure::NotDone(why) => ServerThemeText::NotRemoved(why).text(lang),
@@ -203,7 +210,6 @@ fn offered(offer: &Offer, replaces: bool, lang: Lang) -> ThemeNoticeView {
     let accept = |label: ServerThemeLabel| ThemeNoticeAccept {
         label: label.text(lang).to_owned(),
         intent: Intent::ServerTheme(ServerThemeIntent::Send),
-        removes: false,
     };
     if let Some(failure) = &offer.failure {
         let text = match failure {

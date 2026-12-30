@@ -7,7 +7,7 @@ use disvoice_protocol::{ChannelId, ClientMessage, DirectRequest, Nickname, Profi
 use super::super::super::command::{Command, Purpose};
 use super::super::super::focus::{FocusArrival, FocusMove, Form};
 use super::super::super::inline_edit::{EditTarget, InlineEdit, Judged, Outcome, Settled};
-use super::super::super::intent::{CardTarget, Field};
+use super::super::super::intent::{AdminTab, CardTarget, Field};
 use super::super::super::library::FolderName;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
@@ -61,6 +61,7 @@ impl AppModel {
             EditTarget::Nickname(server, user) => {
                 self.card_nickname(CardTarget::new(server, user), states)
             }
+            EditTarget::ServerName(server) => self.server_to_rename(server, states),
         }
     }
 
@@ -82,6 +83,7 @@ impl AppModel {
             },
             EditTarget::Place(_, place) => admin::judged(place, typed),
             EditTarget::Gif(..) => gif_name(typed),
+            EditTarget::ServerName(_) => admin::judged_server(typed),
             EditTarget::Nickname(..) => match Nickname::new(typed.trim()) {
                 Ok(nickname) => Ok(nickname.to_string()),
                 Err(_) => Err(Translated::new(|lang| {
@@ -155,6 +157,7 @@ impl AppModel {
             }
             EditTarget::Place(server, place) => self.save_place(server, place, name),
             EditTarget::Gif(server, gif) => self.save_gif_name(server, gif, name),
+            EditTarget::ServerName(server) => self.save_server_name(server, name),
         }
     }
 
@@ -215,7 +218,8 @@ impl AppModel {
             EditTarget::Folder(_)
             | EditTarget::Group(..)
             | EditTarget::Place(..)
-            | EditTarget::Nickname(..) => Vec::new(),
+            | EditTarget::Nickname(..)
+            | EditTarget::ServerName(_) => Vec::new(),
         }
     }
 
@@ -236,7 +240,8 @@ impl AppModel {
             EditTarget::Folder(_)
             | EditTarget::Group(..)
             | EditTarget::Place(..)
-            | EditTarget::Nickname(..) => {
+            | EditTarget::Nickname(..)
+            | EditTarget::ServerName(_) => {
                 Translated::new(|lang| ConnectionText::Request(error.clone(), zone).text(lang))
             }
         }
@@ -253,6 +258,7 @@ impl AppModel {
                 self.tell(Notice::new(|_| &refused));
             }
             EditTarget::Nickname(..) => self.nickname_failed(error),
+            EditTarget::ServerName(_) => self.server_name_failed(error),
         }
     }
 
@@ -270,6 +276,10 @@ impl AppModel {
                     && self.chat_shown(states) == Some((server, channel)),
             ),
             EditTarget::Place(server, place) => self.place_row(server, place, states),
+            EditTarget::ServerName(server) => (
+                self.slot(server).is_some(),
+                self.admin_tab_in_front(server, AdminTab::Server),
+            ),
             // Nothing says that a GIF left the library but an answer, which
             // closes the field.
             EditTarget::Gif(server, ref gif) => {

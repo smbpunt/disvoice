@@ -25,6 +25,8 @@ pub enum EditTarget {
     Gif(ServerId, GifId),
     /// The nickname of a member, for an admin, on their card (F283).
     Nickname(ServerId, UserId),
+    /// The name of a server, for the admins, in its "Server" tab (F573).
+    ServerName(ServerId),
 }
 
 impl EditTarget {
@@ -32,7 +34,9 @@ impl EditTarget {
     pub(crate) fn max_chars(&self) -> usize {
         match self {
             Self::Folder(_) => MAX_FOLDER_NAME_CHARS,
-            Self::Group(..) | Self::Place(..) | Self::Gif(..) => MAX_NAME_CHARS,
+            Self::Group(..) | Self::Place(..) | Self::Gif(..) | Self::ServerName(_) => {
+                MAX_NAME_CHARS
+            }
             Self::Nickname(..) => MAX_NICKNAME_CHARS,
         }
     }

@@ -4,13 +4,19 @@
 //! what their trash takes away (F573, F574): where the "Channels" tab lets
 //! them change, what a name may be and who saves it. The gestures themselves
 //! are in the other modules of [`super`].
+//!
+//! Also the name of the server, and what takes two presses in the "Server",
+//! "Link previews" and "Theme" tabs.
 
-use disvoice_protocol::{CategoryName, ChannelName, ClientMessage};
+use disvoice_protocol::{
+    CategoryName, ChannelName, ClientMessage, PreviewDomain, ServerAccess, ServerName, ThemeId,
+};
 
 use super::super::super::command::{Command, Purpose};
 use super::super::super::inline_edit::{EditTarget, Judged};
-use super::super::super::intent::{AdminTab, AdminTarget};
+use super::super::super::intent::{AdminTab, AdminTarget, DomainList};
 use super::super::super::panels::Panel;
+use super::super::super::panels::previews::domains;
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot};
 use crate::i18n::{
@@ -109,21 +115,105 @@ impl AppModel {
     pub(in super::super) fn say_unsaved_name(&mut self) {
         let edit = self.gestures.edit.as_ref();
         let kept = edit.filter(|edit| !edit.is_sent()).map(|edit| &edit.target);
-        if let Some(EditTarget::Place(..) | EditTarget::Gif(..)) = kept {
+        if let Some(EditTarget::Place(..) | EditTarget::Gif(..) | EditTarget::ServerName(_)) = kept
+        {
             self.say(|_| GestureLabel::NameUnsaved);
         }
     }
 
     /// Refusal of a name whose field is gone: in the banner (F568).
     pub(in super::super) fn place_name_failed(&mut self, error: &RequestError) {
+        self.rename_failed(AdminAction::Rename, error);
+    }
+
+    fn rename_failed(&mut self, action: AdminAction, error: &RequestError) {
         let zone = self.zone;
         self.tell(Notice::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
-            AdminText::Failed {
-                action: AdminAction::Rename,
-                reason,
-            }
+            AdminText::Failed { action, reason }
         }));
+    }
+
+    /// The name of the server, where it may be changed.
+    pub(in super::super) fn server_to_rename(
+        &self,
+        server: ServerId,
+        states: &dyn ServerStates,
+    ) -> Option<String> {
+        let state = self.tab_to_change(server, AdminTab::Server, states)?;
+        Some(state.name().to_string())
+    }
+
+    /// The server as last told, where this tab of it may change it now.
+    fn tab_to_change<'a>(
+        &self,
+        server: ServerId,
+        tab: AdminTab,
+        states: &'a dyn ServerStates,
+    ) -> Option<&'a ServerState> {
+        let front = self.admin_tab_in_front(server, tab) && !self.admin_page_waits();
+        front.then(|| states.state(server))?
+    }
+
+    /// Sends an acceptable name of the server; the field waits for the answer.
+    /// Nothing leaves while the server is away (F579).
+    pub(in super::super) fn save_server_name(
+        &mut self,
+        server: ServerId,
+        name: String,
+    ) -> Vec<Command> {
+        let online = self.slot(server).is_some_and(Slot::is_online);
+        let (true, Ok(valid)) = (online, ServerName::new(&name)) else {
+            return Vec::new();
+        };
+        let ticket = self.name_leaves(name);
+        vec![Command::Request {
+            server,
+            message: ClientMessage::SetServerName { name: valid },
+            purpose: Purpose::Rename(EditTarget::ServerName(server), ticket),
+        }]
+    }
+
+    pub(in super::super) fn server_name_failed(&mut self, error: &RequestError) {
+        self.rename_failed(AdminAction::RenameServer, error);
+    }
+
+    /// Is there still a password to erase?
+    pub(super) fn password_waits(&self, server: ServerId, states: &dyn ServerStates) -> bool {
+        let state = self.tab_to_change(server, AdminTab::Server, states);
+        state.is_some_and(|state| state.access() == ServerAccess::PasswordProtected)
+    }
+
+    /// Is the domain still in its list, no removal of it on its way?
+    pub(super) fn domain_waits(
+        &self,
+        server: ServerId,
+        (list, domain): (DomainList, &PreviewDomain),
+        states: &dyn ServerStates,
+    ) -> bool {
+        let state = self.tab_to_change(server, AdminTab::LinkPreviews, states);
+        let Some(told) = state.and_then(ServerState::link_preview_settings) else {
+            return false;
+        };
+        let sent = match &self.panel {
+            Some(Panel::Admin(panel)) => panel.previews.pending(),
+            Some(_) | None => None,
+        };
+        let names = domains(sent.unwrap_or(told), list);
+        names.as_slice().contains(domain)
+    }
+
+    /// Is it still the theme of the server, with nothing in progress?
+    pub(super) fn theme_waits(
+        &self,
+        server: ServerId,
+        theme: ThemeId,
+        states: &dyn ServerStates,
+    ) -> bool {
+        let state = self.tab_to_change(server, AdminTab::Theme, states);
+        let work = self.admin_themes.get(server);
+        state.and_then(ServerState::server_theme) == Some(theme)
+            && !work.is_some_and(|work| work.step.busy())
     }
 
     /// Closes the field open on the administration page; `false` without one.
@@ -142,6 +232,16 @@ pub(in super::super) fn judged(place: AdminTarget, typed: &str) -> Judged {
         Some(_) => Ok(typed.to_owned()),
         None => Err(Translated::new(|lang| {
             AdminLabel::NameRule.text(lang).to_owned()
+        })),
+    }
+}
+
+/// The same for the name of the server.
+pub(in super::super) fn judged_server(typed: &str) -> Judged {
+    match ServerName::new(typed.trim()) {
+        Ok(name) => Ok(name.to_string()),
+        Err(_) => Err(Translated::new(|lang| {
+            AdminLabel::ServerNameRule.text(lang).to_owned()
         })),
     }
 }

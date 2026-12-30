@@ -54,10 +54,8 @@ pub(crate) enum Step {
     Setting(Offer, u64, Since),
     /// The server took it.
     Given,
-    /// "Remove this theme of the server?" A theme shown waits: it is by
-    /// removing that one makes room for it.
-    AskRemoval(ThemeId, Option<Offer>),
-    /// Asked under this ticket.
+    /// Asked to remove the theme in place, under this ticket. A theme shown
+    /// waits: it is by removing that one makes room for it.
     Removing(u64, Option<Offer>),
     NotRemoved(Failure, Option<Offer>),
 }
@@ -75,9 +73,7 @@ impl Step {
     pub(crate) fn offer(&self) -> Option<&Offer> {
         match self {
             Self::Offered(offer) | Self::Uploading(offer) | Self::Setting(offer, ..) => Some(offer),
-            Self::AskRemoval(_, offer) | Self::Removing(_, offer) | Self::NotRemoved(_, offer) => {
-                offer.as_ref()
-            }
+            Self::Removing(_, offer) | Self::NotRemoved(_, offer) => offer.as_ref(),
             Self::Idle | Self::Preparing(_) | Self::Refused(_) | Self::Given => None,
         }
     }
@@ -85,9 +81,7 @@ impl Step {
     pub(super) fn into_offer(self) -> Option<Offer> {
         match self {
             Self::Offered(offer) | Self::Uploading(offer) | Self::Setting(offer, ..) => Some(offer),
-            Self::AskRemoval(_, offer) | Self::Removing(_, offer) | Self::NotRemoved(_, offer) => {
-                offer
-            }
+            Self::Removing(_, offer) | Self::NotRemoved(_, offer) => offer,
             Self::Idle | Self::Preparing(_) | Self::Refused(_) | Self::Given => None,
         }
     }
@@ -96,7 +90,6 @@ impl Step {
     /// offer being sent ends by itself.
     pub(super) fn disconnected(&mut self) {
         if let Self::Offered(offer)
-        | Self::AskRemoval(_, Some(offer))
         | Self::Removing(_, Some(offer))
         | Self::NotRemoved(_, Some(offer)) = self
         {
@@ -109,10 +102,10 @@ impl Step {
         offer.map_or(Self::Idle, Self::Offered)
     }
 
-    /// The question is given up, the report closed.
+    /// The report closed.
     pub(super) fn dismissed(self) -> Self {
         match self {
-            Self::AskRemoval(_, offer) | Self::NotRemoved(_, offer) => Self::resumed(offer),
+            Self::NotRemoved(_, offer) => Self::resumed(offer),
             busy if busy.busy() => busy,
             _ => Self::Idle,
         }

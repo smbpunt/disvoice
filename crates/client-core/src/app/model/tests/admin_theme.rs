@@ -104,7 +104,6 @@ fn a_member_has_no_screen() {
         ServerThemeIntent::Choose(UN, "neon.toml".into()),
         ServerThemeIntent::Send,
         ServerThemeIntent::Remove,
-        ServerThemeIntent::ConfirmRemove,
     ] {
         assert!(act(&mut harness, action).is_empty());
     }
@@ -308,21 +307,14 @@ fn a_theme_shown_outlives_the_connection() {
     assert!(work.step.offer().is_some());
 }
 
-/// F506: the question is about one theme; it goes if that one does.
+/// F506: the trash is that of one theme; it goes if that one does.
 #[test]
-fn a_theme_changed_by_another_admin_ends_the_question() {
+fn a_theme_removed_by_another_admin_takes_its_trash_away() {
     let mut harness = on_un();
     open(&mut harness);
     give(&mut harness, UN, &given(1, None));
-    act(&mut harness, ServerThemeIntent::Remove);
-    let asked = notice(&harness);
-    assert!(asked.text.contains("Serveur 1") && asked.accept.unwrap().removes);
-    announce(&mut harness, UN, Some(theme_id(2)));
-    assert_eq!(tab(&harness).unwrap().notice, None, "asked about another");
-    assert!(act(&mut harness, ServerThemeIntent::ConfirmRemove).is_empty());
-
-    act(&mut harness, ServerThemeIntent::Remove);
+    assert!(tab(&harness).unwrap().remove.is_some());
     announce(&mut harness, UN, None::<ThemeId>);
-    let gone = tab(&harness).unwrap();
-    assert_eq!((gone.notice, gone.remove), (None, None));
+    assert_eq!(tab(&harness).unwrap().remove, None);
+    assert!(act(&mut harness, ServerThemeIntent::Remove).is_empty());
 }

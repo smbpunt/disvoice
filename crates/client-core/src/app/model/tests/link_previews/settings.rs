@@ -8,7 +8,7 @@ use disvoice_protocol::{
     LinkPreviewSettings, PreviewDomain, PreviewDomains, Role, ServerMessage,
 };
 
-use super::super::Harness;
+use super::super::{Harness, gesture_lines};
 use super::SERVER;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, AdminTab, DomainList, Field, Intent, LinkPreviewIntent};
@@ -266,16 +266,16 @@ fn refusals_are_said_in_the_tab() {
     );
 }
 
-/// F398: « Retirer » sends the list without the domain, the other kept.
+/// F398: the trash of a domain sends the list without the domain, the other kept.
 #[test]
 fn a_domain_is_removed_from_its_list() {
     let mut harness = read(&["a.example", "b.example"], &["c.example"]);
     let row = list(&harness, DomainList::Allowed).domains.remove(0);
     assert_eq!(
-        (row.name.as_str(), row.remove.label.as_str()),
-        ("a.example", "Retirer")
+        (row.name.as_str(), row.remove.hint.as_str()),
+        ("a.example", "Retirer le domaine de la liste")
     );
-    let commands = harness.intent(row.remove.intent);
+    let commands = gesture_lines::press_twice(&mut harness, &row.remove);
     assert_eq!(
         written(&commands),
         settings(FeatureState::Enabled, &["b.example"], &["c.example"])

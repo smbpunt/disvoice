@@ -3,13 +3,14 @@
 //! server is given it. All of it comes from the model.
 
 use disvoice_client_core::app::{AdminThemeView, Intent, ServerThemeIntent};
-use disvoice_client_core::i18n::ServerThemeLabel;
-use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{App, Div, InteractiveElement as _, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::controls::chip;
 use super::profile::pick_file;
+use super::widgets::{Look, confirm};
 use super::{theme_notice, theme_preview};
+use crate::theme::Theme;
 
 pub(crate) fn theme_tab(view: &AdminThemeView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
@@ -45,32 +46,37 @@ fn in_place(view: &AdminThemeView, ctx: &Ctx) -> Div {
         view.choosable.then_some(pick),
         t,
     );
-    let remove = view.remove.clone().map(|remove| {
-        chip(
-            "server-theme-remove",
-            ServerThemeLabel::Remove.text(ctx.lang),
-            false,
-            Some(ctx.intents.on_click(remove)),
-            t,
-        )
-    });
+    let remove = view.remove.as_ref();
+    let remove = remove.map(|view| confirm(view, Look::Trash, ctx.intents, t));
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_w_0()
         .gap(t.space.xl)
-        .child(
-            div()
-                .text_color(t.color.text)
-                .child(SharedString::from(view.current.clone())),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(t.space.md)
-                .child(choose)
-                .children(remove),
-        )
+        .child(current(view, remove, t))
+        .child(div().flex().child(choose))
+}
+
+/// The line of the theme in place, its trash at the end: nothing moves it from
+/// one press to the other, however narrow the window (F569). A name is cut, a
+/// sentence wraps.
+fn current(view: &AdminThemeView, remove: Option<Div>, t: &Theme) -> Div {
+    let text = div()
+        .debug_selector(|| "theme-current".into())
+        .flex_1()
+        .min_w_0()
+        .text_color(t.color.text)
+        .child(SharedString::from(view.current.clone()));
+    let text = if view.named {
+        text.truncate()
+    } else {
+        text.whitespace_normal()
+    };
+    div()
+        .flex()
+        .items_start()
+        .gap(t.space.md)
+        .child(text)
+        .children(remove)
 }

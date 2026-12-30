@@ -55,7 +55,7 @@ fn tab_walks_the_add_server_form_and_wraps() {
 /// F71: screen order in each admin tab.
 #[test]
 fn tab_follows_the_screen_order_in_administration() {
-    use Field::{BanDuration, NewCategory, NewChannel, ServerName, ServerPassword};
+    use Field::{BanDuration, NewCategory, NewChannel, ServerPassword};
     let next = |form| tour(form, Direction::Next);
     assert_eq!(
         next(Form::AdminChannels(CategoryEntry::Hidden)),
@@ -65,10 +65,7 @@ fn tab_follows_the_screen_order_in_administration() {
         next(Form::AdminChannels(CategoryEntry::Shown)),
         [NewCategory, NewChannel, NewCategory]
     );
-    assert_eq!(
-        next(Form::AdminServer),
-        [ServerPassword, ServerName, ServerPassword]
-    );
+    assert_eq!(next(Form::AdminServer), [ServerPassword, ServerPassword]);
     assert_eq!(
         next(Form::AdminMembers(BanEntry::Shown)),
         [BanDuration, BanDuration]
@@ -155,10 +152,6 @@ fn enter_submits_each_form() {
             admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
         ),
         (Field::Rename, None),
-        (
-            Field::ServerName,
-            admin(AdminIntent::Server(AdminServerIntent::RenameServer)),
-        ),
         (
             Field::ServerPassword,
             admin(AdminIntent::Server(AdminServerIntent::SetPassword)),

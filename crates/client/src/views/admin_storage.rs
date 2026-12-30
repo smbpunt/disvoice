@@ -108,6 +108,7 @@ fn limits_form(view: &StorageLimitsView, ctx: &Ctx, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.md)
+        .max_w(t.size.dialog)
         .child(caption(StorageLabel::Limits.text(ctx.lang), t).mt(t.space.md))
         .child(field(StorageLabel::MaxFile, Field::StorageMaxFile))
         .child(total)

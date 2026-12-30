@@ -124,7 +124,6 @@ impl AddServerForm {
             | Field::NewCategory
             | Field::NewChannel
             | Field::Rename
-            | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
             | Field::EmojiSearch

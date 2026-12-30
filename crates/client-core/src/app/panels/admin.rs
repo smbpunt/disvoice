@@ -12,7 +12,7 @@ pub(crate) use gifs::GifsPanel;
 pub(crate) use members::{BanDraft, MembersPanel, ban_duration};
 pub(crate) use server::ServerPanel;
 
-use disvoice_protocol::{ChannelId, ServerName, UserId};
+use disvoice_protocol::{ChannelId, UserId};
 
 use super::super::field_text::{FieldText, Revisions};
 use super::super::focus::Form;
@@ -59,7 +59,6 @@ pub(crate) fn owns(field: Field) -> bool {
     match field {
         Field::NewCategory
         | Field::NewChannel
-        | Field::ServerName
         | Field::ServerPassword
         | Field::BanDuration
         | Field::GifQuery
@@ -91,13 +90,13 @@ pub(crate) fn owns(field: Field) -> bool {
 }
 
 impl AdminPanel {
-    pub(crate) fn new(server: ServerId, name: &ServerName, revisions: &mut Revisions) -> Self {
+    pub(crate) fn new(server: ServerId, revisions: &mut Revisions) -> Self {
         Self {
             server,
             tab: AdminTab::Channels,
             channels: ChannelsPanel::new(revisions),
             members: MembersPanel::default(),
-            server_tab: ServerPanel::new(name, revisions),
+            server_tab: ServerPanel::new(revisions),
             gifs: GifsPanel::new(revisions),
             pending: None,
             card: None,
@@ -111,7 +110,7 @@ impl AdminPanel {
     pub(crate) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         match field {
             Field::NewCategory | Field::NewChannel => self.channels.field_mut(field),
-            Field::ServerName | Field::ServerPassword => self.server_tab.field_mut(field),
+            Field::ServerPassword => self.server_tab.field_mut(field),
             Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
             Field::GifQuery => Some(&mut self.gifs.search),
             Field::StorageMaxFile => Some(&mut self.storage.max_file),

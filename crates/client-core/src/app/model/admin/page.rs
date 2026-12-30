@@ -72,7 +72,8 @@ impl AppModel {
 
     /// After an event: the page closes once I am no longer an admin of its
     /// server, or once its link has stopped, kicked and banned included. A
-    /// server only away keeps it.
+    /// server only away keeps it. A name being typed on it then goes with it:
+    /// nothing is sent nor said, so that the banner keeps telling why.
     pub(in super::super) fn settle_admin_page(&mut self, states: &dyn ServerStates) {
         let Some(server) = self.admin_page_mut().map(|panel| panel.server) else {
             return;
@@ -81,6 +82,7 @@ impl AppModel {
             .slot(server)
             .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
         if stopped || !admin_of(server, states) {
+            self.gestures.edit = None;
             self.close_panel();
             return;
         }

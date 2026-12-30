@@ -533,7 +533,7 @@ Il faut être admin du serveur.
 2. Cliquez sur « Importer un thème » et choisissez votre fichier `.toml`, son image à côté. S'il a des problèmes, ils s'affichent comme au point 7 et rien n'est envoyé.
 3. Regardez l'aperçu, puis cliquez sur « Donner au serveur ». Tous les membres connectés le voient aussitôt.
 
-« Remplacer le thème » en donne un autre. « Retirer le thème » rend à chacun le sien.
+« Remplacer le thème » en donne un autre. La corbeille « Retirer le thème », en deux clics, rend à chacun le sien.
 
 Donner un thème au serveur ne l'ajoute pas à vos thèmes importés.
 

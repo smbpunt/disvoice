@@ -1,8 +1,9 @@
-//! What goes in two presses outside the administration (F569, F570), one
-//! line of the specification at a time: one press sends nothing, the second
+//! What goes in two presses outside the "Channels" and "GIF" tabs of the
+//! administration (F569, F570), one line of the specification at a time: one press sends nothing, the second
 //! one sends once, and nothing goes once it was given up or is gone.
 
 mod table;
+mod tabs;
 
 use std::time::Duration;
 

@@ -87,10 +87,6 @@ async fn an_admin_gives_replaces_and_removes_a_theme() {
     }
 
     admin.send(Intent::ServerTheme(ServerThemeIntent::Remove));
-    admin
-        .wait("the question", |view| says(view, "Retirer « Beta »"))
-        .await;
-    admin.send(Intent::ServerTheme(ServerThemeIntent::ConfirmRemove));
     for client in [&mut admin, &mut bob] {
         client.wait("removed", dark).await;
     }

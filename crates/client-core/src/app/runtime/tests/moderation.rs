@@ -11,7 +11,10 @@ use disvoice_server::RunningServer;
 
 use super::admin::{admin_view, member_id, redeem};
 use super::{Client, server, shown};
-use crate::app::intent::{AdminIntent, AdminMemberIntent, AdminServerIntent, Field, Intent};
+use crate::app::inline_edit::EditTarget;
+use crate::app::intent::{
+    AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, Field, GestureIntent, Intent,
+};
 use crate::app::view::{AppView, MainView, ModalView};
 
 /// Bob sees his role change: admin menu then nothing.
@@ -35,10 +38,12 @@ async fn promote_then_demote(alice: &mut Client, bob: &mut Client) {
 
 /// New name seen by Bob; password set without cutting his session.
 async fn rename_and_protect(alice: &mut Client, bob: &mut Client) {
-    alice.send(Intent::Edit(Field::ServerName, "Repaire".into()));
-    alice.send(Intent::Admin(AdminIntent::Server(
-        AdminServerIntent::RenameServer,
-    )));
+    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
+    let server = shown(&alice.views.borrow()).map(|server| server.id);
+    let edit = EditTarget::ServerName(server.expect("server displayed"));
+    alice.send(Intent::Gesture(GestureIntent::EditName(edit)));
+    alice.send(Intent::Edit(Field::Rename, "Repaire".into()));
+    alice.send(Intent::Submit(Field::Rename));
     bob.wait("name changed at Bob's", |view| {
         shown(view).is_some_and(|server| server.name == "Repaire")
             && view.servers.iter().any(|item| item.name == "Repaire")

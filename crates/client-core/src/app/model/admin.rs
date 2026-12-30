@@ -68,7 +68,7 @@ impl AppModel {
             return;
         };
         if state.role() == Role::Admin {
-            let panel = AdminPanel::new(server, state.name(), &mut self.revisions);
+            let panel = AdminPanel::new(server, &mut self.revisions);
             self.panel = Some(Panel::Admin(Box::new(panel)));
         }
     }

@@ -1,4 +1,5 @@
-//! What takes two presses outside the administration, line by line: where it
+//! What takes two presses, line by line (those of the administration tabs
+//! are in [`super::tabs`]): where it
 //! is shown, what it sends, and what makes it go.
 
 use disvoice_protocol::{
@@ -43,7 +44,7 @@ pub(super) struct Line {
 }
 
 /// The message of `command`, if it is a request.
-fn asked(command: &Command) -> Option<&ClientMessage> {
+pub(super) fn asked(command: &Command) -> Option<&ClientMessage> {
     match command {
         Command::Request { message, .. } => Some(message),
         _ => None,
@@ -78,7 +79,7 @@ fn picture_changed(harness: &mut Harness, who: u64) {
     harness.message(SERVER, ServerMessage::Profile(event));
 }
 
-fn demoted(harness: &mut Harness) {
+pub(super) fn demoted(harness: &mut Harness) {
     harness.message(SERVER, role(ME, Role::Member));
 }
 
@@ -303,5 +304,7 @@ fn others() -> [Line; 3] {
 
 pub(super) fn lines() -> impl Iterator<Item = Line> {
     let (first, last) = (messages().into_iter(), others().into_iter());
-    first.chain(pictures()).chain(card_lines()).chain(last)
+    let tabs = super::tabs::lines().into_iter();
+    let others = first.chain(pictures()).chain(card_lines()).chain(last);
+    others.chain(tabs)
 }

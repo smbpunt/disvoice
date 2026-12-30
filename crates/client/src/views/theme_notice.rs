@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::controls::{chip, danger_chip};
+use super::controls::chip;
 use super::widgets::{caption, card_surface};
 use crate::theme::Theme;
 
@@ -67,17 +67,13 @@ fn buttons(notice: &ThemeNoticeView, ctx: &Ctx) -> Option<Div> {
     let dismiss = notice.dismiss.clone()?;
     let accept = notice.accept.as_ref().map(|accept| {
         let on_click = ctx.intents.on_click(accept.intent.clone());
-        if accept.removes {
-            danger_chip("theme-accept", accept.label.clone(), on_click, t)
-        } else {
-            chip(
-                "theme-accept",
-                accept.label.clone(),
-                true,
-                Some(on_click),
-                t,
-            )
-        }
+        chip(
+            "theme-accept",
+            accept.label.clone(),
+            true,
+            Some(on_click),
+            t,
+        )
     });
     let give_up = ctx.intents.on_click(notice.give_up.clone());
     Some(div().flex().gap(t.space.md).children(accept).child(chip(

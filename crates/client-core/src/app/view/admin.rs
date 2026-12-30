@@ -54,7 +54,7 @@ pub(super) fn view(
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
         removal: storage::cleanup_removal(panel, state, lang),
-        link_previews: preview_settings::tab(panel, state, lang),
+        link_previews: preview_settings::tab(model, panel, state),
         theme: (panel.tab == AdminTab::Theme)
             .then(|| admin_theme::view(model, panel.server, states))
             .flatten(),

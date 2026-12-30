@@ -56,8 +56,6 @@ pub struct ThemeNoticeAccept {
     pub label: String,
     /// Click action.
     pub intent: Intent,
-    /// It erases a theme without another taking its place.
-    pub removes: bool,
 }
 
 impl ThemeNoticeView {
@@ -108,7 +106,6 @@ impl ThemeWorkView {
                 ThemeNoticeAccept {
                     label: ThemeLabel::Replace.text(lang).to_owned(),
                     intent: Intent::Theme(ThemeIntent::ConfirmReplace),
-                    removes: false,
                 },
                 lang,
             ),

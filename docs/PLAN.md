@@ -72,10 +72,9 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T261 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T261, T263 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
 - [ ] **T262** — **Client : onglet « Membres »** (F584 à F586). Trois groupes, recherche, rôle, bannissement sous la ligne, levée, mise à jour, dates en français et en anglais. Tests : arrivée et départ pendant « Voir plus », puis pendant une relecture ; nombre juste quand quelqu'un d'une page non chargée arrive ; plus de 50 bannis ; ma ligne ; fin d'un bannissement ; refus du dernier admin.
-- [ ] **T263** — **Client : autres onglets** (F573, F574). Nom du serveur au crayon ; domaine et thème du serveur à la corbeille ; « Rendre public ? » ; rien d'étiré en plein écran. Tests : comme T258.
 - [ ] **T264** — **Recette et version `0.15.0-beta.1`**. Recette de F568 à F591 dans `v1.15/acceptance.md`, index, essais triés, tests complets, mesures de [requirements.md](v1.15/requirements.md#exigences-non-fonctionnelles). Le tag attend l'accord de Bastien.
 
 ### Refus à la relecture

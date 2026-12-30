@@ -103,7 +103,8 @@ impl AppModel {
             EditTarget::Folder(_)
             | EditTarget::Place(..)
             | EditTarget::Gif(..)
-            | EditTarget::Nickname(..) => String::new(),
+            | EditTarget::Nickname(..)
+            | EditTarget::ServerName(_) => String::new(),
             EditTarget::Group(..) => GroupLabel::NamePlaceholder.text(self.lang()).to_owned(),
         };
         Some(RenameView {

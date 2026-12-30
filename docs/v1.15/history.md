@@ -89,3 +89,12 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Interface** : `a_channel_is_dropped_where_the_pointer_is`, `a_category_is_dropped_around_a_whole_group`, `the_list_changes_during_the_drag`, `a_long_list_scrolls`. **F578** : `escape_gives_up_the_drag`. **F572** : `the_arrows_move_the_row_of_the_handle`.
   - **Limites** : aucun test ne vérifie que la ligne est bien dessinée ; le défilement au bord est testé image par image ; flèche tenue, la ligne avance au rythme des réponses du serveur.
   - **Revue** : `code-review medium`, trois remarques, toutes corrigées.
+
+## Étape 149
+
+- [x] **T263** — Client : autres onglets (dev junior, simple).
+  - **Fait le 31/12/2026** : nom du serveur au crayon, « Rendre public ? » en deux clics, domaines d'aperçus et thème du serveur à la corbeille, contenu borné en largeur sur la page.
+  - **F569, F570, F574** : quatre lignes dans `gesture_lines/tabs.rs`, passées par les trois tests de T258 ; `a_tab_of_the_administration_left_keeps_nothing_armed`, `nothing_is_asked_while_the_server_is_away`, `a_member_cannot_arm_them`, `the_trash_of_the_theme_does_not_move`.
+  - **F568, F573** : `model/tests/admin_server_name.rs`. **F579** : `a_page_lost_while_typing_sends_and_says_nothing` (nom du serveur et canal ; expulsé, banni, rôle perdu).
+  - **Limite** : largeurs non vues à l'écran.
+  - **Revue** : `code-review medium` par un agent Opus, trois remarques, corrigées en un renvoi : corbeille du thème qui changeait de ligne à 860 pixels au premier clic ; fausse raison dans le bandeau après une expulsion pendant la saisie ; nom envoyé après la perte du rôle. Les deux dernières touchaient aussi les canaux (T259).

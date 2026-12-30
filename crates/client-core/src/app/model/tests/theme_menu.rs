@@ -252,10 +252,7 @@ fn a_question_has_its_two_answers() {
     let asked = notice(&harness).expect("a question");
     assert!(asked.text.contains("« NUIT »"), "{}", asked.text);
     let accept = asked.accept.expect("yes");
-    assert_eq!(
-        (accept.label.as_str(), accept.removes),
-        ("Remplacer", false)
-    );
+    assert_eq!(accept.label, "Remplacer");
     assert_eq!(accept.intent, Intent::Theme(ThemeIntent::ConfirmReplace));
     assert_eq!(asked.dismiss.as_deref(), Some("Annuler"));
 }

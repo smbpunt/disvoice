@@ -33,8 +33,6 @@ pub enum Field {
     /// Name changed in place by its pencil (F568); administration: new name
     /// of a category or a channel.
     Rename,
-    /// Administration: server name.
-    ServerName,
     /// Administration: new server password.
     ServerPassword,
     /// Administration: ban duration typed (e.g. "2h", "3j").
@@ -75,7 +73,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 29] = [
+    pub const ALL: [Field; 28] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -87,7 +85,6 @@ impl Field {
         Field::NewCategory,
         Field::NewChannel,
         Field::Rename,
-        Field::ServerName,
         Field::ServerPassword,
         Field::BanDuration,
         Field::EmojiSearch,
@@ -116,9 +113,7 @@ impl Field {
             }
             Field::Composer => Some(MAX_MESSAGE_CHARS),
             Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
-            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
-                Some(MAX_NAME_CHARS)
-            }
+            Field::NewCategory | Field::NewChannel | Field::Rename => Some(MAX_NAME_CHARS),
             Field::BanDuration => Some(16),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
             Field::Search | Field::GifQuery => Some(MAX_SEARCH_CHARS),
@@ -153,7 +148,6 @@ impl Field {
             | Field::NewCategory
             | Field::NewChannel
             | Field::Rename
-            | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
             | Field::EmojiSearch
@@ -202,7 +196,6 @@ impl Field {
             | Field::NewCategory
             | Field::NewChannel
             | Field::Rename
-            | Field::ServerName
             | Field::BanDuration
             | Field::EmojiSearch
             | Field::Search

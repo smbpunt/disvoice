@@ -11,5 +11,7 @@ pub(crate) fn label(label: GestureLabel) -> &'static str {
         GestureLabel::ClearQuestion => "Empty?",
         GestureLabel::StopQuestion => "Stop everything?",
         GestureLabel::KickQuestion => "Kick?",
+        GestureLabel::MakePublicQuestion => "Make public?",
+        GestureLabel::MakePublicHint => "The server password will be erased",
     }
 }

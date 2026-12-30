@@ -100,7 +100,7 @@ fn french(label: LinkPreviewLabel) -> &'static str {
         }
         L::NoDomain => "Aucun domaine.",
         L::Add => "Ajouter",
-        L::RemoveDomain => "Retirer",
+        L::RemoveDomain => "Retirer le domaine de la liste",
         L::InvalidDomain => "Domaine invalide.",
         L::Duplicate => "Ce domaine est déjà dans la liste.",
     }
@@ -139,7 +139,7 @@ fn english(label: LinkPreviewLabel) -> &'static str {
         }
         L::NoDomain => "No domain.",
         L::Add => "Add",
-        L::RemoveDomain => "Remove",
+        L::RemoveDomain => "Remove the domain from the list",
         L::InvalidDomain => "Invalid domain.",
         L::Duplicate => "This domain is already in the list.",
     }

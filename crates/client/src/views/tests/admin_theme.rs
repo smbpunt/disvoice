@@ -56,3 +56,5 @@ fn a_previewed_image_is_in_one_place() {
     let previewed = follow.find("self.show_previewed(").expect("previewed");
     assert!(applied < previewed);
 }
+
+mod placed;

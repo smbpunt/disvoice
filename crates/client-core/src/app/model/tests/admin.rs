@@ -163,17 +163,12 @@ fn channel_history_and_audience() {
     assert_eq!(audience, "Réservé aux admins");
 }
 
-/// Server name and password.
+/// Password of the server; its name is in `admin_server_name`.
 #[test]
-fn server_name_and_password() {
+fn server_password() {
     let mut harness = admin_harness();
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
     assert_eq!(panel(&harness).server.name.text, "Alpha");
-    harness.intent(Intent::Edit(Field::ServerName, "Bêta".into()));
-    assert!(matches!(
-        admin(&mut harness, AdminIntent::Server(AdminServerIntent::RenameServer)),
-        Some(ClientMessage::SetServerName { name }) if name.as_str() == "Bêta"
-    ));
     assert_eq!(
         admin(
             &mut harness,

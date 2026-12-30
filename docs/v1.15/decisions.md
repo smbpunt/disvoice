@@ -174,6 +174,8 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X183** — Une fenêtre venue toute seule par-dessus une fiche garde le pseudo tapé sans l'envoyer ; un serveur arrêté ferme le champ sans rien envoyer (T258).
 - **X184** — Onglet « GIF » (T261) : pas de minuterie pour la recherche, une demande à la fois et la dernière frappe gagne ; un GIF renommé reste affiché même s'il ne répond plus à la recherche ; un GIF sorti de l'écran enregistre son nom et sa corbeille n'attend plus ; un import terminé pendant un renommage attend la fin du champ ; la grille repart du début après une coupure.
 - **X185** — Glisser un canal (T260) : la moitié survolée décide du côté, et non le sens du geste comme dans la file, sinon on ne pourrait pas viser une catégorie vide. Moitié haute d'une catégorie : fin du groupe au-dessus ; moitié basse : première place dedans. Sur la ligne de création : hors catégorie, en premier ; sous la liste : à la fin. Échap annule le glisser et ne ferme rien d'autre.
+- **X186** — « Rendre public » n'est plus affiché quand le serveur l'est déjà : il n'y a rien à effacer (T263).
+- **X187** — Expulsé, banni ou rétrogradé pendant la saisie d'un nom sur la page : la saisie est abandonnée, sans envoi, et le bandeau garde la vraie raison (T263).
 
 ## Se servir du crayon et de la corbeille
 

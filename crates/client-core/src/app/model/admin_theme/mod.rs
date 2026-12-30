@@ -136,16 +136,7 @@ impl AppModel {
         match action {
             ServerThemeIntent::Choose(..) => {}
             ServerThemeIntent::Send => return self.give_theme(server, states),
-            ServerThemeIntent::Remove => {
-                let step = match (announced(states, server), self.admin_themes.take(server)) {
-                    (Some(theme), step) if !step.busy() => {
-                        Step::AskRemoval(theme, step.into_offer())
-                    }
-                    (_, step) => step,
-                };
-                self.admin_themes.put(server, step);
-            }
-            ServerThemeIntent::ConfirmRemove => return self.remove_server_theme(server),
+            ServerThemeIntent::Remove => return self.remove_server_theme(server, states),
             ServerThemeIntent::Dismiss => self.admin_themes.dismiss(server),
         }
         Vec::new()
@@ -201,10 +192,7 @@ impl AppModel {
         let asking = self.theme_tab().filter(|server| {
             let work = self.admin_themes.get(*server);
             work.is_some_and(|work| {
-                matches!(
-                    work.step,
-                    Step::Offered(_) | Step::AskRemoval(..) | Step::NotRemoved(_, Some(_))
-                )
+                matches!(work.step, Step::Offered(_) | Step::NotRemoved(_, Some(_)))
             })
         });
         if let Some(server) = asking {
@@ -267,10 +255,6 @@ impl Work {
                     self.step = Step::Idle;
                 }
             }
-        }
-        // The question named another theme.
-        if matches!(self.step, Step::AskRemoval(asked, _) if announced != Some(asked)) {
-            self.step = std::mem::take(&mut self.step).dismissed();
         }
     }
 }

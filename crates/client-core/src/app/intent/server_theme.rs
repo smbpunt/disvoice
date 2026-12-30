@@ -14,10 +14,8 @@ pub enum ServerThemeIntent {
     Choose(ServerId, PathBuf),
     /// "Give to the server" of the theme shown, or "Try again".
     Send,
-    /// "Remove the theme": asks first.
+    /// Removes the theme in place, at the second press on its trash.
     Remove,
-    /// "Remove" of that question.
-    ConfirmRemove,
     /// Gives up the question asked, or closes what is said.
     Dismiss,
 }

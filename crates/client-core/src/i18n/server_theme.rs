@@ -81,8 +81,8 @@ pub(crate) enum ServerThemeText<'a> {
     AskGive { name: &'a str, replaces: bool },
     /// The server took it.
     Given(&'a str),
-    /// Remove this one, if its name is known?
-    AskRemove(Option<&'a str>),
+    /// Tooltip of the trash of the theme in place, named if it is known.
+    RemoveHint(Option<&'a str>),
     /// The theme shown was not given.
     NotGiven(&'a TransferWhy),
     /// The theme in place was not removed.
@@ -117,11 +117,11 @@ fn french(text: ServerThemeText<'_>) -> String {
             )
         }
         T::Given(name) => format!("« {name} » est maintenant le thème du serveur."),
-        T::AskRemove(Some(name)) => {
-            format!("Retirer « {name} » du serveur ? Chacun y retrouvera son propre thème.")
+        T::RemoveHint(Some(name)) => {
+            format!("Retirer « {name} » du serveur. Chacun y retrouvera son propre thème.")
         }
-        T::AskRemove(None) => {
-            "Retirer le thème du serveur ? Chacun y retrouvera son propre thème.".to_owned()
+        T::RemoveHint(None) => {
+            "Retirer le thème du serveur. Chacun y retrouvera son propre thème.".to_owned()
         }
         T::NotGiven(why) => {
             format!(
@@ -152,11 +152,11 @@ fn english(text: ServerThemeText<'_>) -> String {
             )
         }
         T::Given(name) => format!("“{name}” is now the theme of the server."),
-        T::AskRemove(Some(name)) => {
-            format!("Remove “{name}” from the server? Everyone goes back to their own theme there.")
+        T::RemoveHint(Some(name)) => {
+            format!("Remove “{name}” from the server. Everyone goes back to their own theme there.")
         }
-        T::AskRemove(None) => {
-            "Remove the theme of the server? Everyone goes back to their own theme there."
+        T::RemoveHint(None) => {
+            "Remove the theme of the server. Everyone goes back to their own theme there."
                 .to_owned()
         }
         T::NotGiven(why) => {

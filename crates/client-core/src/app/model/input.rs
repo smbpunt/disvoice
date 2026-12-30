@@ -92,7 +92,6 @@ impl AppModel {
             Field::NewCategory
             | Field::NewChannel
             | Field::Rename
-            | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
             | Field::GifQuery

@@ -174,7 +174,7 @@ fn tab_moves_through_the_add_server_form() {
     harness.intent(Intent::OpenAddServer);
     assert_eq!(focus(&harness), (Some(Field::Host), 0));
     // A field of another form is not accepted.
-    harness.intent(Intent::FocusNext(Field::ServerName));
+    harness.intent(Intent::FocusNext(Field::ServerPassword));
     assert_eq!(focus(&harness), (Some(Field::Host), 0));
 }
 
@@ -192,9 +192,9 @@ fn tab_moves_through_administration_tabs() {
     assert_eq!(focus(&harness).0, Some(Field::NewCategory));
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
     assert_eq!(focus(&harness).0, None);
-    harness.intent(Intent::FocusNext(Field::ServerName));
+    harness.intent(Intent::FocusNext(Field::ServerPassword));
     assert_eq!(focus(&harness).0, Some(Field::ServerPassword));
-    harness.intent(Intent::FocusPrevious(Field::ServerName));
+    harness.intent(Intent::FocusPrevious(Field::ServerPassword));
     assert_eq!(focus(&harness).0, Some(Field::ServerPassword));
 }
 
