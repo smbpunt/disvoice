@@ -20,7 +20,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 **Défauts connus**
 
-- Après environ 90 arrivées dans un canal vocal, ceux qui y sont restés n'entendent plus les nouveaux venus ([historique](v1.14/history.md)). À placer par Bastien.
+- Après environ 90 arrivées dans un canal vocal, ceux qui y sont restés n'entendent plus les nouveaux venus ([historique](v1.14/history.md)). Prévu en 1.15.
 - La liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
 **Reste à Bastien** : les essais à la main et les choix à valider ([MANUAL-TESTS.md](MANUAL-TESTS.md)). Liste plus ancienne, non retriée : [V1.10](v1.10/history.md#état-gardé-dans-le-plan-jusquau-29122026).

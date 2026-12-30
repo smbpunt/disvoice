@@ -2,45 +2,66 @@
 
 Ce qui reste à faire, rangé par version. Ce qui est livré est archivé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées).
 
-## Prochaine étape — Essayer la `0.14.0-beta.3`
+La 1.14 est publiée jusqu'à la `0.14.0-beta.3`. Il reste à l'essayer ([essais](v1.14/manual-tests.md)), et le testeur doit confirmer [#18](https://github.com/smbpunt/disvoice/issues/18) et [#19](https://github.com/smbpunt/disvoice/issues/19).
 
-Refus de YouTube et retours d'essais : tout est publié depuis le 29/12/2026, et rangé dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
+Trois versions à la suite, chacune avec ses bêtas pour corriger les retours d'essais : l'écran d'abord, les rôles ensuite, puis ce qui s'appuie sur eux.
 
-- les essais à la main de cette version, avant de fermer [#29](https://github.com/smbpunt/disvoice/issues/29), puis la suite de ceux de la `0.14.0-beta.2` ([essais](v1.14/manual-tests.md)) ;
-- le partage sous Windows 10 ([#18](https://github.com/smbpunt/disvoice/issues/18)) et la réduction de bruit ([#19](https://github.com/smbpunt/disvoice/issues/19)), à confirmer par le testeur ;
-- la charge à mesurer sur le NAS (T222.2).
+## 1.15 — Écran d'administration
 
-Défaut ancien, sans version : après environ 90 arrivées dans un canal, ceux qui y sont restés n'entendent plus les nouveaux venus ([limites](v1.14/acceptance.md#limites-connues-de-la-0140-beta3)).
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Écran d'administration     | Page plein écran, membres hors ligne et bannis, mêmes gestes dans toute l'application ([spec](v1.15/spec.md)) | 1.15 |
+| En-tête du serveur         | Retour à l'accueil par une maison à gauche de la loupe, espacement revu ([spec](v1.15/server-header.md)) | 1.15 |
+| Voix perdue après 90 arrivées | Ceux qui restent dans un canal n'entendent plus les nouveaux venus ([limites](v1.14/acceptance.md#limites-connues-de-la-0140-beta3)) | 1.15 |
 
-## 1.15 — Rôles et salons
+## 1.16 — Rôles et droits
 
-| Fonctionnalité             | En bref                                                  | Version |
-| -------------------------- | -------------------------------------------------------- | ------- |
-| Rôles personnalisés        | Rôles en plus de membre et admin, avec couleur et droits | 1.15    |
-| Droits par rôle et par canal | Lancer une musique ou une vidéo, partager, allumer sa webcam… ; un nouveau venu n'a que le minimum | 1.15    |
-| Contrôle de la lecture par tous | Avec les droits par canal ; aujourd'hui, le demandeur et les admins ([#22](https://github.com/smbpunt/disvoice/issues/22)) | 1.15    |
-| Journal des admins         | Historique des actions d'admin, consultable dans le client | 1.15    |
-| Limite de places par canal |                                                          | 1.15    |
-| Mot de passe par canal     |                                                          | 1.15    |
-| Invitations à usage limité | Lien d'invitation qui expire ou ne sert qu'une fois      | 1.15    |
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Rôles personnalisés        | Nom, couleur, parent et droits, en plus d'Admin, Tout le monde et Visiteur ([spec](v1.16/spec.md)) | 1.16 |
+| Droits par rôle et par canal | « Qui peut ? » : voir, écrire, parler, partager, lancer une musique ou une vidéo… ; un nouveau venu n'a que le minimum | 1.16 |
+| Réglages par catégorie | Un canal suit sa catégorie, qui suit le serveur, sauf valeur propre ([spec, § 5](v1.16/spec.md)) | 1.16 |
+| Contrôle de la lecture par tous | Avec les droits par canal ; aujourd'hui, le demandeur et les admins ([#22](https://github.com/smbpunt/disvoice/issues/22)) | 1.16 |
 
-## 1.16 — Diffusion
+Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par rôle suffit.
 
-| Fonctionnalité          | En bref                           | Version |
-| ----------------------- | --------------------------------- | ------- |
-| Mise à jour automatique | Le client se met à jour tout seul | 1.16    |
-| Client Linux            |                                   | 1.16    |
+## 1.17 — Invitations et suivi du serveur
+
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Invitations à usage limité | Liens limités en durée ou en nombre, qui peuvent donner un rôle ; lien du serveur désactivable ([spec](v1.17/spec.md)) | 1.17 |
+| Limite de places par canal | Les admins et ceux qui modèrent le vocal entrent quand même | 1.17 |
+| Journal des admins         | Historique des actions d'administration et de modération, consultable dans le client | 1.17 |
+| État de la connexion | Ping, paquets perdus, durée de connexion, inactivité, données échangées, adresse IP, comme dans TeamSpeak ; chacun voit la sienne, les admins voient celle de tous | 1.17 |
+
+## 1.18 — Apparence et confort
+
+Des petites améliorations de l'usage de tous les jours. La liste reste ouverte : une idée de ce genre s'ajoute ici.
+
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Réglages réorganisés | Ils se sont ajoutés au fil des versions et se mélangent : les ranger de façon logique ; spec et maquettes à faire | 1.18 |
+| Taille du texte | Un réglage dans « Apparence », par exemple 90, 100, 115 ou 130 % | 1.18 |
+| Thèmes plus réglables | Une opacité pour le chat et une autre pour les menus de côté (aujourd'hui, `panel` règle tout) ; flou du fond derrière les panneaux, si gpui le permet | 1.18 |
+| Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | 1.18 |
+| Raccourci vers la vidéo ou la musique | Dans le menu de gauche, quand une vidéo ou une musique est lancée, un bouton pour y aller directement | 1.18 |
+| Icônes à la place des textes | Les boutons dont l'action se comprend sans texte deviennent des icônes, avec leur nom au survol, comme en 1.15 dans l'administration | 1.18 |
+
+## 1.19 — Diffusion
+
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Mise à jour automatique | Le client se met à jour tout seul | 1.19 |
+| Client Linux            |                                   | 1.19 |
 
 ## Plus tard (non prioritaire)
 
 | Fonctionnalité             | En bref                                                                       | Version   |
 | -------------------------- | ----------------------------------------------------------------------------- | --------- |
 | Filtres de recherche       | Auteur, date, pièce jointe, lien, mention ([#25](https://github.com/smbpunt/disvoice/issues/25)) | Plus tard |
-| Écran d'administration     | Trop chargé, surtout l'onglet « Canaux » ([Pistes](IDEAS.md)) | Plus tard |
 | Musique sans Opus          | Quelques vidéos YouTube n'ont leur son qu'en AAC et ne se jouent pas en musique : le convertir en Opus dans le programme de musique | Plus tard |
 | Spoiler sur une image      | Image ou GIF joint masqué jusqu'au clic, marqué par l'auteur à l'envoi (comme Discord) ; le spoiler de texte `\|\|…\|\|` existe déjà (F190) | Plus tard |
 | Sélecteur de sons du partage | Choisir les applications dont on partage le son, chacune avec son volume (comme TeamSpeak) | Plus tard |
-| Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | À décider |
 | Partage de jeu très fluide | Supprimer les petits sauts d'image chez celui qui regarde un jeu ; pistes : bibliothèque de capture et d'envoi, « mode jeu » détecté | Plus tard |
 | Bibliothèque de thèmes     | Un site où trouver et partager les thèmes de la communauté                    | Plus tard |
 | Client web                 | Disvoice depuis un navigateur ; un second client complet, à part             | Plus tard |
