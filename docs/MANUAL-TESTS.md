@@ -438,6 +438,22 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | **À trois** | | |
 | T213.5, T245.2 | Vidéo avec un, puis trois partages et une webcam ; même file chez les trois. | |
 
+## 11 decies. Administration et gestes communs V1.15
+
+Écrits avant le code, à faire quand la `0.15.0-beta.1` est prête. Texte entier : [V1.15](v1.15/manual-tests.md).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| **T252.1** à T252.3 | Voix : qui sort et revient s'entend toujours, sous son nom ; une soirée sur le NAS. | |
+| **T253.1**, **T253.2**, T253.3 à T253.5 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes. | |
+| **T254.1** à T254.3 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne. | |
+| **T256.1** à T256.6 | Page d'administration : largeurs, vocal, Échap, coupure du serveur, fiche, vidéo. | |
+| T258.1 à T258.4 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, file. | |
+| T259.1 à T259.3, **T260.1** à T260.4 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | |
+| T261.1, T261.2 | GIF : recherche, place gardée, grille fluide. | |
+| **T262.1**, T262.2, **T262.3** à T262.6 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | |
+| T263.1, T263.2 | Autres onglets. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/manual-tests.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/manual-tests.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/manual-tests.md#mesure-de-la-mémoire-du-client-t702).

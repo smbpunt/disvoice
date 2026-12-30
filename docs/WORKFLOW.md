@@ -62,7 +62,7 @@ Ceux des versions précédentes s'appliquent (« Refus à la relecture » de leu
 - Un morceau du texte reçu de YouTube ou de `yt-dlp` écrit dans la ligne d'un refus ; un moyen d'effacer l'attente proposé avant de changer le réseau.
 - Le niveau de la musique changé ailleurs que dans `heard_level`, ou qui touche la vidéo ; un dessin répété sans titre qui défile.
 - Un champ ou un chemin gardé pour un ancien client.
-- Hors périmètre : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources, égalisation du niveau, droits par rôle (V1.15).
+- Hors périmètre : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources, égalisation du niveau, droits par rôle (V1.16).
 
 ## À savoir
 

@@ -16,3 +16,4 @@ Décisions prises en cours de route et mesures des prototypes, une page par vers
 - [V1.12](v1.12/decisions.md)
 - [V1.13](v1.13/decisions.md)
 - [V1.14](v1.14/decisions.md)
+- [V1.15](v1.15/decisions.md)

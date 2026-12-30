@@ -65,6 +65,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/re
 - [V1.12](v1.12/requirements.md)
 - [V1.13](v1.13/requirements.md)
 - [V1.14](v1.14/requirements.md)
+- [V1.15](v1.15/requirements.md)
 
 ## Musique et vidéos YouTube (V1.14)
 
@@ -136,3 +137,5 @@ La V1.12 (la V1.11 n'existe pas) fait entrer dans le périmètre la webcam et la
 La V1.13 fait entrer dans le périmètre trois thèmes de plus, les thèmes importés et le thème de serveur, écartés en V1.4 sous la forme d'un accent réglable. Restent dehors : bibliothèque de thèmes en ligne, éditeur de thème dans le client, polices importées, dossier de dépôt de thèmes sur le serveur, choix d'une couleur d'accent, version claire des trois thèmes, et tout ce que la feuille de route place après la 1.13.
 
 La V1.14 fait entrer dans le périmètre la musique et les vidéos YouTube dans un canal vocal. Restent dehors : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube, et tout ce que la feuille de route place après la 1.14.
+
+La V1.15 fait entrer dans le périmètre la page d'administration en plein écran, les membres hors ligne et les bannis pour les admins, et les gestes communs (crayon, corbeille, croix). Restent dehors : rôles et droits (V1.16), invitations, places et journal des admins (V1.17), et les membres hors ligne dans la liste d'un canal.

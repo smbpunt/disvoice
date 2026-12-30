@@ -12,7 +12,7 @@ Trois versions à la suite, chacune avec ses bêtas pour corriger les retours d'
 | --- | --- | --- |
 | Écran d'administration     | Page plein écran, membres hors ligne et bannis, mêmes gestes dans toute l'application ([spec](v1.15/spec.md)) | 1.15 |
 | En-tête du serveur         | Retour à l'accueil par une maison à gauche de la loupe, espacement revu ([spec](v1.15/server-header.md)) | 1.15 |
-| Voix perdue après 90 arrivées | Ceux qui restent dans un canal n'entendent plus les nouveaux venus ([limites](v1.14/acceptance.md#limites-connues-de-la-0140-beta3)) | 1.15 |
+| Voix perdue après 60 arrivées | Ceux qui restent dans un canal n'entendent plus les nouveaux venus ([cause](v1.15/decisions.md#voix-perdue--cause-prouvée)) | 1.15 |
 
 ## 1.16 — Rôles et droits
 

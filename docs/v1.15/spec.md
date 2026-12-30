@@ -86,7 +86,7 @@ Un choix s'applique tout de suite, sauf une durée de garde plus courte, qui mon
 ### Membres
 
 - La liste montre **tous les membres, connectés ou non**. C'est possible : le serveur garde déjà tous ceux qui sont venus une fois.
-- Trois groupes : « En ligne », « Hors ligne » avec la dernière connexion (« il y a 3 jours »), puis « Bannis » avec la fin du bannissement. Un champ de recherche filtre les trois par pseudo.
+- Trois groupes : « En ligne », « Hors ligne » avec la dernière connexion (« il y a 3 jours »), puis « Bannis » avec la fin du bannissement. Cette date est celle du dernier moment où il était connecté : qui vient de partir affiche « à l'instant », même après quatre jours de connexion. Un champ de recherche filtre les trois par pseudo.
 - Une ligne : photo, pseudo avec son crayon, son rôle dans un menu (Membre ou Admin, à la place de « Promouvoir » et « Rétrograder »), puis les icônes « Expulser » et « Bannir ». Un clic sur la photo ouvre la fiche.
 - « Bannir » ouvre le choix de la durée sous la ligne, avec « Annuler » et « Bannir » : 1 heure, 1 jour, 1 semaine, 30 jours, définitivement, ou « Autre durée », à taper (`45m`, `2h`, `3j`), comme aujourd'hui.
 - Sur ma propre ligne, ni crayon, ni rôle à changer, ni action : **on change son pseudo seulement depuis son profil**. Ma fiche ouverte d'ici n'a pas non plus de crayon ni de corbeille.
@@ -99,7 +99,7 @@ Un choix s'applique tout de suite, sauf une durée de garde plus courte, qui mon
 | Expulser | oui, en deux clics | non : il n'est pas là |
 | Bannir | oui, avec le choix de la durée | oui, avec le choix de la durée |
 
-- **Un membre « Invisible » est dans « Hors ligne »**, même pour un admin (F286), **sauf tant qu'il est en vocal** : il est alors dans « En ligne », comme partout ailleurs, et on peut l'expulser. Il repasse dans « Hors ligne » en quittant le vocal. Sa dernière connexion affichée est celle d'avant : une connexion faite en Invisible ne se voit pas.
+- **Un membre « Invisible » est dans « Hors ligne »**, même pour un admin (F286), **sauf tant qu'il est en vocal** : il est alors dans « En ligne », comme partout ailleurs, et on peut l'expulser. Il repasse dans « Hors ligne » en quittant le vocal. Sa dernière connexion affichée est celle d'avant : le moment où il est passé en Invisible, comme s'il était parti. Une connexion faite en Invisible ne se voit pas.
 - **Bannis** : « Lever le bannissement », en un clic. Le membre repasse dans « Hors ligne » et peut revenir aussitôt. Une identité bannie sans être jamais venue s'affiche par le début de sa clé. Le groupe est absent s'il n'y a personne.
 - La liste des membres d'un canal, hors administration, ne change pas : elle ne montre que les connectés.
 
@@ -148,7 +148,7 @@ Relevé dans le code le 29/12/2026.
 
 ### Croix, un clic
 
-Fichier pas encore envoyé, élément d'une file (F567), « Retirer mes demandes », favori, réaction, raccourci clavier, résultats d'import. Inchangés, sauf l'icône quand c'est un texte aujourd'hui.
+Fichier pas encore envoyé, élément d'une file (F567), favori, réaction, raccourci clavier, résultats d'import. Inchangés, sauf l'icône quand c'est un texte aujourd'hui. « Retirer mes demandes » garde son texte, en un clic : une croix se confondrait avec celle de chaque morceau.
 
 ### Fenêtre gardée
 
@@ -156,13 +156,13 @@ Bannir, nettoyages du stockage, durée de garde raccourcie, retirer un serveur d
 
 ## 7. Voix perdue après de nombreuses arrivées
 
-**Ceux qui restent dans un canal vocal entendent toujours les nouveaux venus, quel que soit le nombre d'arrivées.** Aujourd'hui, après environ 90 arrivées au total dans un canal, ceux qui y sont restés ne les entendent plus ([historique](../v1.14/history.md)).
+**Ceux qui restent dans un canal vocal entendent toujours les nouveaux venus, quel que soit le nombre d'arrivées.** Aujourd'hui, après environ 60 arrivées au total dans un canal, moins s'il est peuplé, ceux qui y sont restés ne les entendent plus ([cause](decisions.md#voix-perdue--cause-prouvée)).
 
 ## 8. Ce que ça demande techniquement
 
 - **Un seul composant** pour le crayon et son champ, un seul pour la corbeille : toutes les lignes du § 6 s'en servent. Une nouvelle liste les reprend, sans refaire les siens.
 - **Membres hors ligne** : une nouvelle demande au serveur, réservée aux admins, qui rend la liste par pages, avec recherche. L'existante ne suffit pas : 25 résultats au plus, coupée avec les messages privés. La même demande rend les bannis ; lever un bannissement existe déjà.
-- **Dernière connexion** : le serveur note déjà la date de chaque connexion ; il doit en plus garder celle qu'on a le droit de montrer pour un Invisible.
+- **Dernière connexion** : le serveur note déjà la date de chaque connexion ; il doit aussi noter les départs, et ne rien noter de ce que fait un Invisible.
 - **Recherche de GIF et glisser-déposer** : rien à changer au protocole, le serveur sait déjà chercher par nom et déplacer.
 
 ## 9. Décisions
@@ -183,7 +183,10 @@ Décidé par Bastien le 30/12/2026, sur les maquettes :
 - « Voir plus » pour les membres hors ligne (§ 5) ;
 - un Invisible en vocal est dans « En ligne » (§ 5) ;
 - le panneau de réglages suit la maquette « 1.15, avant les rôles » (§ 4) ;
-- la correction de la voix perdue fait partie de la livraison (§ 7).
+- la correction de la voix perdue fait partie de la livraison (§ 7) ;
+- la dernière connexion est la date du départ, pas celle de l'arrivée (§ 5) ;
+- « Rendre public », qui efface le mot de passe du serveur, demande un second clic (§ 2) ;
+- « Retirer mes demandes » garde son texte (§ 6).
 
 ## 10. Hors de cette livraison
 
