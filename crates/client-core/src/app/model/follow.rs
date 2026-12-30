@@ -26,8 +26,25 @@ impl AppModel {
     }
 
     /// Is a page that hides the chat open (I2)?
-    fn page_over_the_chat(&self) -> bool {
+    pub(super) fn page_over_the_chat(&self) -> bool {
         self.panel.as_ref().is_some_and(super::Panel::covers_chat)
+    }
+
+    /// The page that hid the chat closed (`hidden`: it was open): what came
+    /// behind it is in sight, so it is read (F35, F575).
+    pub(super) fn read_once_uncovered(
+        &self,
+        hidden: bool,
+        commands: &mut Vec<Command>,
+        states: &dyn ServerStates,
+    ) {
+        let read = |command: &Command| matches!(command, Command::MarkRead { .. });
+        if !hidden || commands.iter().any(read) {
+            return;
+        }
+        if let Some((server, channel)) = self.chat_shown(states) {
+            commands.extend(self.mark_current_read(server, channel, states));
+        }
     }
 
     /// The interface says whether the thread is at the bottom (F35): on arriving there, the

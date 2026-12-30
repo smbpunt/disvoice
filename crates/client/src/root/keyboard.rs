@@ -1,7 +1,7 @@
 //! The keys of the main window: those of the root, what is typed in a field,
 //! and Tab between the composer and what it reaches beside it (F528).
 
-use disvoice_client_core::app::{AppView, Field, FocusArrival, Intent, MainView};
+use disvoice_client_core::app::{AppView, Field, FocusArrival, Intent, MainView, TabGround};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, Div, Entity, Focusable as _, InteractiveElement as _, KeyDownEvent,
@@ -9,7 +9,9 @@ use gpui::{
 };
 
 use super::Root;
-use crate::keys::{Cancel, Copy, FocusNext, FocusPrevious, ROOT, SETTINGS_PAGE};
+use crate::keys::{
+    ADMIN_PAGE, Cancel, Copy, FocusNext, FocusPrevious, MEMBER_CARD, ROOT, SETTINGS_PAGE,
+};
 use crate::text_input::{InputEvent, TextInput};
 use crate::views;
 
@@ -41,7 +43,8 @@ impl Root {
             }))
             // From the window itself, Tab goes to the house of a server, to the
             // videos of the call view, to the banner, to the card of the music
-            // and to the queue; over the « Profil » tab too (F572).
+            // and to the queue; over the « Profil » tab (F572) and the
+            // administration page (F575) too.
             .when(view.tab_moves(), |root| {
                 root.on_action(cx.listener(|root, _: &FocusNext, window, cx| {
                     root.walk(Window::focus_next, window, cx);
@@ -68,14 +71,14 @@ impl Root {
             })
     }
 
-    /// One step of Tab in the order of the screen. In the « Profil » tab, what
-    /// the page hides is stepped over; a field reached there has its whole text
+    /// One step of Tab in the order of the screen. In the « Profil » tab
+    /// and on the administration page, what is elsewhere is stepped over; a field reached there has its whole text
     /// selected, as from the model (F276).
     fn walk(&self, step: fn(&mut Window), window: &mut Window, cx: &mut Context<Self>) {
-        if !self.view.tab_walks_my_profile() {
+        let Some(ground) = self.view.tab_stays_in() else {
             return step(window);
-        }
-        if !step_on_the_settings_page(step, window, cx) {
+        };
+        if !step_within(context(ground), step, window, cx) {
             return window.focus(&self.focus);
         }
         let reached = |input: &&Entity<TextInput>| {
@@ -128,10 +131,10 @@ impl Root {
             // and to the queue.
             InputEvent::FocusNext if leaves => return window.focus_next(),
             InputEvent::FocusPrevious if leaves => return window.focus_prev(),
-            InputEvent::FocusNext if self.view.tab_walks_my_profile() => {
+            InputEvent::FocusNext if self.view.tab_stays_in().is_some() => {
                 return self.walk(Window::focus_next, window, cx);
             }
-            InputEvent::FocusPrevious if self.view.tab_walks_my_profile() => {
+            InputEvent::FocusPrevious if self.view.tab_stays_in().is_some() => {
                 return self.walk(Window::focus_prev, window, cx);
             }
             InputEvent::Changed(text) => Intent::Edit(field, text.clone()),
@@ -147,14 +150,23 @@ impl Root {
     }
 }
 
-/// Steps until something of the settings page has the keyboard; `false` when
+/// Key context of what keeps Tab.
+fn context(ground: TabGround) -> &'static str {
+    match ground {
+        TabGround::Settings => SETTINGS_PAGE,
+        TabGround::Admin => ADMIN_PAGE,
+        TabGround::AdminCard => MEMBER_CARD,
+    }
+}
+
+/// Steps until something within `ground` has the keyboard; `false` when
 /// nothing there takes it.
-fn step_on_the_settings_page(step: fn(&mut Window), window: &mut Window, cx: &App) -> bool {
+fn step_within(ground: &str, step: fn(&mut Window), window: &mut Window, cx: &App) -> bool {
     step(window);
     let first = window.focused(cx);
     loop {
         let contexts = window.context_stack();
-        if contexts.iter().any(|at| at.contains(SETTINGS_PAGE)) {
+        if contexts.iter().any(|at| at.contains(ground)) {
             return true;
         }
         step(window);

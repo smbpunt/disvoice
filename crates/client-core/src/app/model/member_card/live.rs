@@ -102,7 +102,7 @@ impl AppModel {
         let user = card.user;
         let commands = match &event.kind {
             ServerEventKind::Status(ConnectionStatus::Stopped(_)) => {
-                self.close_panel();
+                self.close_card();
                 return Vec::new();
             }
             ServerEventKind::Synchronized => {

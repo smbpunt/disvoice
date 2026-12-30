@@ -14,7 +14,7 @@ use disvoice_protocol::{
 use super::{DISCUSSION, Harness, channel};
 use crate::app::clock::Clock;
 use crate::app::command::{Asked, Command, Purpose};
-use crate::app::intent::{AdminIntent, CleanupChoice, Intent, StorageIntent};
+use crate::app::intent::{AdminIntent, AdminTab, CleanupChoice, Intent, StorageIntent};
 use crate::app::model::storage::StorageAsk;
 use crate::app::view::{AdminView, ModalView, TotalQuotaView};
 use crate::servers::{RequestError, ServerId};
@@ -70,7 +70,7 @@ pub(super) fn storage_tab() -> (Harness, u64) {
     harness.model.storage.clock = Arc::new(TestClock::stopped());
     harness.connect(1, "Alpha", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
-    let commands = harness.intent(storage(StorageIntent::Open));
+    let commands = harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage)));
     (harness, figures_asked(&commands))
 }
 
@@ -310,7 +310,8 @@ fn a_reopened_menu_ignores_older_answers() {
     assert_eq!(harness.view().modal, None);
     assert!(reply(&mut harness, StorageAsk::Figures(old), figures(GIB)).is_empty());
     harness.intent(Intent::Admin(AdminIntent::Open));
-    let new = figures_asked(&harness.intent(storage(StorageIntent::Open)));
+    let new =
+        figures_asked(&harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage))));
     assert_ne!(old, new);
     reply(&mut harness, StorageAsk::Figures(old), figures(GIB));
     assert!(panel(&harness).storage.unwrap().figures.is_none());

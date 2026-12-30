@@ -98,7 +98,7 @@ fn a_cleanup_sent_is_never_cancelled() {
     let n = applying(&mut harness);
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     assert!(panel(&harness).removal.is_some());
-    harness.intent(storage(StorageIntent::Open));
+    harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage)));
     let other = storage(StorageIntent::Plan(CleanupChoice::ChannelMessages(
         channel(DISCUSSION),
     )));

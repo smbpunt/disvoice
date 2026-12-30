@@ -17,7 +17,7 @@ use disvoice_protocol::{FeatureState, Role};
 
 use super::field_text::FieldText;
 use super::intent::DirectIntent;
-use super::intent::{AdminIntent, Field, Intent, Slider};
+use super::intent::{AdminIntent, Field, Intent, MemberCardIntent, Slider};
 use super::model::member_card::MemberCard;
 use super::model::member_picker::MemberPicker;
 use super::model::playback::MusicCard;
@@ -52,17 +52,13 @@ pub(crate) enum Panel {
 }
 
 impl Panel {
-    /// Does the panel hide the chat? Only the settings page, which takes
-    /// the whole window; the cards and boxes leave it in sight behind
-    /// their scrim (I2).
+    /// Does the panel hide the chat? The settings and the administration,
+    /// which take the whole window (F575); the cards and boxes leave it in
+    /// sight behind their scrim (I2).
     pub(crate) fn covers_chat(&self) -> bool {
         match self {
-            Self::Settings(_) => true,
-            Self::Admin(_)
-            | Self::Token(_)
-            | Self::MemberCard(_)
-            | Self::Music(_)
-            | Self::Group(_) => false,
+            Self::Settings(_) | Self::Admin(_) => true,
+            Self::Token(_) | Self::MemberCard(_) | Self::Music(_) | Self::Group(_) => false,
         }
     }
 
@@ -123,14 +119,24 @@ impl Panel {
                     | Intent::Submit(Field::AdminToken)
                     | Intent::RedeemToken
             ),
-            Self::Admin(_) => match intent {
-                Intent::Edit(field, _) | Intent::Submit(field) => admin::owns(*field),
-                Intent::Gifs(action) => action.in_admin_menu(),
-                Intent::LinkPreview(action) => action.in_admin_menu(),
-                Intent::Storage(_) | Intent::ServerTheme(_) => true,
-                other => matches!(other, Intent::Admin(action) if *action != AdminIntent::Open),
+            Self::Admin(admin) => match (&admin.card, intent) {
+                (Some(card), intent) => card.accepts(intent),
+                (None, intent) => on_the_admin_page(intent),
             },
         }
+    }
+}
+
+/// Its own actions, a member's card to open over it (F587) and the banner
+/// (F575).
+fn on_the_admin_page(intent: &Intent) -> bool {
+    match intent {
+        Intent::Edit(field, _) | Intent::Submit(field) => admin::owns(*field),
+        Intent::Gifs(action) => action.in_admin_menu(),
+        Intent::LinkPreview(action) => action.in_admin_menu(),
+        Intent::Storage(_) | Intent::ServerTheme(_) | Intent::DismissNotice(_) => true,
+        Intent::MemberCard(action) => matches!(action, MemberCardIntent::Open(..)),
+        other => matches!(other, Intent::Admin(action) if *action != AdminIntent::Open),
     }
 }
 

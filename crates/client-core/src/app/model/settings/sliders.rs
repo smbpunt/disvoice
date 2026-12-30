@@ -3,7 +3,6 @@
 //! hold for everyone are sent instead ([`playback`](super::super::playback)).
 
 use super::super::super::intent::{Slider, Step, TrackPoint};
-use super::super::super::panels::Panel;
 use super::super::super::sliders;
 use super::super::super::states::ServerStates;
 use super::super::super::voice_volume::VoiceVolume;
@@ -39,9 +38,7 @@ impl AppModel {
             Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::Shared(shared) => self.playback.held_value(shared),
             Slider::UserVolume(user) => {
-                let Some(Panel::MemberCard(card)) = &self.panel else {
-                    return None;
-                };
+                let card = self.card()?;
                 let slot = self.slot(card.server)?;
                 (card.user == user)
                     .then(|| f32::from(self.prefs.volume(&slot.saved.address, user).percent()))
@@ -174,7 +171,7 @@ impl AppModel {
                 }
             }
             Slider::UserVolume(user) => {
-                let Some(Panel::MemberCard(card)) = &self.panel else {
+                let Some(card) = self.card() else {
                     return;
                 };
                 let Some(address) = self

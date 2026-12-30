@@ -28,7 +28,7 @@ fn row(harness: &Harness, id: u64) -> AdminChannelView {
     let Some(ModalView::Admin(view)) = harness.view().modal else {
         panic!("administration menu expected");
     };
-    let mut channels = view.channels.into_iter();
+    let mut channels = view.channels.channels.into_iter();
     channels.find(|row| row.id == channel(id)).expect("channel")
 }
 

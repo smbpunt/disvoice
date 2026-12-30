@@ -44,7 +44,7 @@ const WIDGETS: [&str; 7] = [
 
 /// Proper names, units, log format levels and texts never
 /// displayed, as they are in all languages.
-pub const NAMES: [&str; 27] = [
+pub const NAMES: [&str; 29] = [
     // Name of the application and its licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
@@ -80,6 +80,8 @@ pub const NAMES: [&str; 27] = [
     "TextInput InlineEdit",
     "TextInput && !InlineEdit",
     "SettingsPage",
+    "AdminPage",
+    "MemberCard",
     // `serde` refusal of a saved window rectangle: the tolerant
     // reading of `audio.json` swallows it, it is never displayed.
     "empty rectangle",

@@ -213,13 +213,6 @@ impl AppModel {
         asking.is_some()
     }
 
-    /// Is a theme on screen that the server has not been given yet?
-    pub(super) fn offers_server_theme(&self) -> bool {
-        let work = self.theme_tab().map(|server| self.admin_themes.get(server));
-        work.flatten()
-            .is_some_and(|work| !work.step.busy() && work.step.offer().is_some())
-    }
-
     /// The server whose "Theme" tab is on screen.
     fn theme_tab(&self) -> Option<ServerId> {
         match &self.panel {

@@ -145,11 +145,11 @@ fn the_keyboard_reaches_the_house_of_a_server() {
 fn the_keyboard_reaches_the_folders_and_my_links() {
     let mut harness = two_servers_at_home();
     harness.intent(Intent::OpenServers);
-    assert!(harness.view().tab_moves() && !harness.view().tab_walks_my_profile());
+    assert!(harness.view().tab_moves() && !harness.view().tab_stays_in().is_some());
     harness.intent(Intent::OpenSettings);
     assert!(!harness.view().tab_moves());
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
-    assert!(harness.view().tab_moves() && harness.view().tab_walks_my_profile());
+    assert!(harness.view().tab_moves() && harness.view().tab_stays_in().is_some());
 }
 
 /// F166: the call bar is there on every screen as long as one is in

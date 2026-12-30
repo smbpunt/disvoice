@@ -10,7 +10,7 @@ use super::admin::redeem;
 use super::voice::{Sound, join_salon};
 use super::{Client, WAIT, server};
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::intent::{AdminIntent, AdminTab, Intent};
+use crate::app::intent::{AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::audio::test_signals::rms;
 use crate::audio::{FakeInput, InputBinding, InputEvent, MouseButton};
 use crate::input::ShortcutLine;
@@ -125,8 +125,8 @@ async fn the_others_are_lowered_while_an_admin_holds_the_key() {
     room.alice_has_heard(full).await;
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
-    alice.send(Intent::Admin(AdminIntent::SetAttenuation(
-        PriorityAttenuation::from_percent(60).expect("percent"),
+    alice.send(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::SetAttenuation(PriorityAttenuation::from_percent(60).expect("percent")),
     )));
     room.bob_hears(0.4 * full).await;
     room.alice_has_heard(full).await;

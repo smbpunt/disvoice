@@ -9,7 +9,7 @@ use disvoice_protocol::{
 
 use super::{Harness, ME, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, Intent};
+use crate::app::intent::{AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{ModalView, SelectView};
 use crate::i18n::{AdminAction, LanguageChoice};
 use crate::servers::{RequestError, ServerId};
@@ -38,7 +38,7 @@ fn announced(harness: &mut Harness, value: u32) {
 
 fn line(harness: &Harness) -> Option<SelectView> {
     match harness.view().modal {
-        Some(ModalView::Admin(view)) => Some(view.attenuation),
+        Some(ModalView::Admin(view)) => Some(view.server.attenuation),
         Some(_) | None => None,
     }
 }
@@ -48,7 +48,9 @@ fn shown(harness: &Harness) -> String {
 }
 
 fn set(harness: &mut Harness, value: u32) -> Vec<Command> {
-    harness.intent(Intent::Admin(AdminIntent::SetAttenuation(percent(value))))
+    harness.intent(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::SetAttenuation(percent(value)),
+    )))
 }
 
 /// Opens the dropdown and clicks on this value.

@@ -7,7 +7,10 @@
 use disvoice_protocol::{Bitrate, UserId};
 
 use super::{Client, channel, server, shown};
-use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, SettingsTab};
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, BanChoice, Field, Intent,
+    SettingsTab,
+};
 use crate::app::view::{
     AdminChannelView, AdminView, AppView, ChannelKindView, IdentityView, MainView, ModalView,
     ServerMenuItem, SettingsView,
@@ -121,7 +124,7 @@ async fn own_id(client: &mut Client) -> UserId {
         })
         .await;
     let me = admin_view(&view)
-        .and_then(|admin| admin.members.iter().find(|member| member.me))
+        .and_then(|admin| admin.members.members.iter().find(|member| member.me))
         .expect("oneself among the members")
         .id;
     client.send(Intent::Cancel);
@@ -132,22 +135,24 @@ async fn own_id(client: &mut Client) -> UserId {
 async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Client) {
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Edit(Field::NewChannel, "raid".into()));
-    alice.send(Intent::Admin(AdminIntent::SetNewChannelKind(
-        ChannelKindView::Voice,
+    alice.send(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::SetNewChannelKind(ChannelKindView::Voice),
     )));
-    alice.send(Intent::Admin(AdminIntent::CreateChannel));
+    alice.send(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::CreateChannel,
+    )));
     let view = alice
         .wait("channel created", |view| {
-            admin_view(view).is_some_and(|admin| admin.channels.iter().any(|c| c.name == "raid"))
+            admin_view(view)
+                .is_some_and(|admin| admin.channels.channels.iter().any(|c| c.name == "raid"))
         })
         .await;
     let raid = admin_view(&view)
-        .and_then(|admin| admin.channels.iter().find(|c| c.name == "raid"))
+        .and_then(|admin| admin.channels.channels.iter().find(|c| c.name == "raid"))
         .expect("raid")
         .id;
-    alice.send(Intent::Admin(AdminIntent::SetChannelBitrate(
-        raid,
-        Bitrate::from_kbps(80).expect("bitrate"),
+    alice.send(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::SetChannelBitrate(raid, Bitrate::from_kbps(80).expect("bitrate")),
     )));
     bob.wait("canal visible chez Bob", |view| {
         channel(view, "raid").is_some()
@@ -157,6 +162,7 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
         .wait("bitrate at 80 kbit/s", |view| {
             admin_view(view).is_some_and(|admin| {
                 admin
+                    .channels
                     .channels
                     .iter()
                     .any(|c| c.id == raid && bitrate(c) == Some("80 kbit/s"))
@@ -174,12 +180,18 @@ pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
         .wait("membre en ligne", |view| {
             admin_view(view).is_some_and(|panel| {
                 panel.tab == AdminTab::Members
-                    && panel.members.iter().any(|m| m.nickname == nickname)
+                    && panel.members.members.iter().any(|m| m.nickname == nickname)
             })
         })
         .await;
     admin_view(&view)
-        .and_then(|panel| panel.members.iter().find(|m| m.nickname == nickname))
+        .and_then(|panel| {
+            panel
+                .members
+                .members
+                .iter()
+                .find(|m| m.nickname == nickname)
+        })
         .expect("membre")
         .id
 }
@@ -187,8 +199,12 @@ pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
 /// F41: bans Bob for two hours; he is disconnected with the end date.
 async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
     let bob_id = member_id(alice, "bob").await;
-    alice.send(Intent::Admin(AdminIntent::StartBan(bob_id)));
-    alice.send(Intent::Admin(AdminIntent::SelectBan(BanChoice::Custom)));
+    alice.send(Intent::Admin(AdminIntent::Members(
+        AdminMemberIntent::StartBan(bob_id),
+    )));
+    alice.send(Intent::Admin(AdminIntent::Members(
+        AdminMemberIntent::SelectBan(BanChoice::Custom),
+    )));
     alice.send(Intent::Edit(Field::BanDuration, "2h".into()));
     alice.send(Intent::Submit(Field::BanDuration));
     bob.wait("Bob banned for a duration", |view| match &view.main {
@@ -198,7 +214,8 @@ async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
     .await;
     alice
         .wait("Bob is no longer online", |view| {
-            admin_view(view).is_some_and(|admin| admin.members.iter().all(|m| m.nickname != "bob"))
+            admin_view(view)
+                .is_some_and(|admin| admin.members.members.iter().all(|m| m.nickname != "bob"))
         })
         .await;
 }
@@ -235,6 +252,7 @@ async fn token_then_channel_bitrate_and_timed_ban() {
 /// Row of a channel in the open admin menu.
 pub(super) fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a AdminChannelView> {
     admin_view(view)?
+        .channels
         .channels
         .iter()
         .find(|row| row.name == name)

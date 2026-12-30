@@ -201,7 +201,7 @@ impl AppModel {
         match action {
             MemberCardIntent::Open(target, anchor) => self.open_card(target, anchor, states),
             MemberCardIntent::Close => {
-                self.close_panel();
+                self.close_card();
                 Vec::new()
             }
             MemberCardIntent::AskLink(link) => {
@@ -258,17 +258,13 @@ impl AppModel {
         }
     }
 
-    /// The open card, if there is one.
+    /// The open card, if there is one, alone or over the administration page
+    /// (F587).
     pub(crate) fn card(&self) -> Option<&MemberCard> {
         match &self.panel {
             Some(Panel::MemberCard(card)) => Some(card),
-            Some(
-                Panel::Settings(_)
-                | Panel::Admin(_)
-                | Panel::Token(_)
-                | Panel::Music(_)
-                | Panel::Group(_),
-            )
+            Some(Panel::Admin(admin)) => admin.card.as_deref(),
+            Some(Panel::Settings(_) | Panel::Token(_) | Panel::Music(_) | Panel::Group(_))
             | None => None,
         }
     }
@@ -276,14 +272,17 @@ impl AppModel {
     pub(super) fn card_mut(&mut self) -> Option<&mut MemberCard> {
         match &mut self.panel {
             Some(Panel::MemberCard(card)) => Some(card),
-            Some(
-                Panel::Settings(_)
-                | Panel::Admin(_)
-                | Panel::Token(_)
-                | Panel::Music(_)
-                | Panel::Group(_),
-            )
+            Some(Panel::Admin(admin)) => admin.card.as_deref_mut(),
+            Some(Panel::Settings(_) | Panel::Token(_) | Panel::Music(_) | Panel::Group(_))
             | None => None,
+        }
+    }
+
+    /// Closes the card; the page it is over stays.
+    pub(super) fn close_card(&mut self) {
+        match self.panel.as_mut() {
+            Some(Panel::Admin(admin)) => admin.card = None,
+            Some(_) | None => self.close_panel(),
         }
     }
 
@@ -314,7 +313,7 @@ impl AppModel {
         }
         self.reacting.hide_tip();
         let ticket = self.revisions.next();
-        self.panel = Some(Panel::MemberCard(Box::new(MemberCard {
+        let card = Box::new(MemberCard {
             server,
             user,
             anchor,
@@ -322,7 +321,11 @@ impl AppModel {
             step: CardStep::Idle,
             ticket,
             read: ReadIn::Current,
-        })));
+        });
+        match self.panel.as_mut() {
+            Some(Panel::Admin(admin)) if admin.server == server => admin.card = Some(card),
+            Some(_) | None => self.panel = Some(Panel::MemberCard(card)),
+        }
         vec![fetch(server, user, ticket)]
     }
 }

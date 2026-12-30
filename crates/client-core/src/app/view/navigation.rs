@@ -1,6 +1,6 @@
 //! Navigation on screen (F164 to F166, F182, F228): what the top row
 //! carries, and the call bar, shown on every screen while in voice, except
-//! on the settings page.
+//! on the settings and the administration pages.
 
 use super::super::intent::{Intent, ProfileIntent, Slider};
 use super::super::model::AppModel;
@@ -73,21 +73,15 @@ pub(super) fn title_bar(model: &AppModel, main: &MainView) -> TitleBarView {
     }
 }
 
-/// Call bar: as long as one is in voice, except on the settings page
-/// (F166). Outside the call view (F181), voice room chat included
+/// Call bar: as long as one is in voice, except on the settings and the
+/// administration pages (F166). Outside the call view (F181), voice room chat included
 /// (F184), it names the room and the server, and the watched share
 /// (F185).
 pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<CallBarView> {
     match model.panel {
-        Some(Panel::Settings(_)) => return None,
-        Some(
-            Panel::Admin(_)
-            | Panel::Token(_)
-            | Panel::MemberCard(_)
-            | Panel::Music(_)
-            | Panel::Group(_),
-        )
-        | None => {}
+        Some(Panel::Settings(_) | Panel::Admin(_)) => return None,
+        Some(Panel::Token(_) | Panel::MemberCard(_) | Panel::Music(_) | Panel::Group(_)) | None => {
+        }
     }
     let bar = super::voice::bar(model, states)?;
     let on_call = model.call_shown(states);

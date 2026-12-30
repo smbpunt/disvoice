@@ -35,7 +35,7 @@ impl AppModel {
                 .map(|item| item.name.to_string())
         });
         if let (Some(name), Some(Panel::Admin(panel))) = (name, self.panel.as_mut()) {
-            panel.gif_rename = Some((gif, FieldText::written(&name, &mut self.revisions)));
+            panel.gifs.rename = Some((gif, FieldText::written(&name, &mut self.revisions)));
         }
         Vec::new()
     }
@@ -43,7 +43,7 @@ impl AppModel {
     /// Leaves the renaming.
     pub(super) fn cancel_gif_rename(&mut self) {
         if let Some(Panel::Admin(panel)) = self.panel.as_mut() {
-            panel.gif_rename = None;
+            panel.gifs.rename = None;
         }
     }
 
@@ -55,7 +55,7 @@ impl AppModel {
         let Some(Panel::Admin(panel)) = self.panel.as_mut() else {
             return Vec::new();
         };
-        let Some((gif, text)) = panel.gif_rename.as_ref() else {
+        let Some((gif, text)) = panel.gifs.rename.as_ref() else {
             return Vec::new();
         };
         let Ok(name) = GifName::new(text.text().trim()) else {
@@ -63,7 +63,7 @@ impl AppModel {
             return Vec::new();
         };
         let gif_id = gif.clone();
-        panel.gif_rename = None;
+        panel.gifs.rename = None;
         let message = ClientMessage::Files(FileRequest::RenameGif(RenameGif { gif_id, name }));
         vec![request(server, message, GifRequest::Rename)]
     }

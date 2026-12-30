@@ -83,6 +83,9 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
         (Field::PromptPassword, ModalView::Password(prompt)) => Some(&prompt.password),
         (field, ModalView::Settings(settings)) => settings.field(field),
         (Field::AdminToken, ModalView::AdminToken(token)) => Some(&token.token),
+        (Field::MemberNickname, ModalView::Admin(admin)) => {
+            admin.card.as_ref().and_then(|card| card.nickname_field())
+        }
         (field, ModalView::Admin(admin)) => admin_field(admin, field),
         (Field::MemberNickname, ModalView::MemberCard(card)) => card.nickname_field(),
         (Field::MemberQuery, ModalView::MemberPicker(picker)) => Some(&picker.query),
@@ -125,12 +128,16 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
 /// Admin menu field.
 fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
     match field {
-        Field::NewCategory => Some(&admin.new_category),
-        Field::NewChannel => Some(&admin.new_channel),
-        Field::Rename => admin.rename.as_ref(),
-        Field::ServerName => Some(&admin.server_name),
-        Field::ServerPassword => Some(&admin.server_password),
-        Field::BanDuration => admin.ban.as_ref().and_then(|ban| ban.custom.as_ref()),
+        Field::NewCategory => Some(&admin.channels.new_category),
+        Field::NewChannel => Some(&admin.channels.new_channel),
+        Field::Rename => admin.channels.rename.as_ref(),
+        Field::ServerName => Some(&admin.server.name),
+        Field::ServerPassword => Some(&admin.server.password),
+        Field::BanDuration => admin
+            .members
+            .ban
+            .as_ref()
+            .and_then(|ban| ban.custom.as_ref()),
         Field::GifName => admin.gifs.as_ref().and_then(|gifs| gifs.rename.as_ref()),
         Field::StorageMaxFile
         | Field::StorageTotalQuota

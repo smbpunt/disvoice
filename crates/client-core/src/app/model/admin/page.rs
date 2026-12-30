@@ -1,0 +1,128 @@
+//! The administration as a page (F575, F579): its tabs and what each asks the
+//! server for, its closing when I may no longer be there, and its wait while
+//! the server is away.
+
+use disvoice_protocol::Role;
+
+use super::super::super::command::Command;
+use super::super::super::intent::{AdminIntent, AdminTab, GifIntent, Intent};
+use super::super::super::panels::Panel;
+use super::super::super::panels::admin::AdminPanel;
+use super::super::super::states::ServerStates;
+use super::super::{AppModel, Slot, storage};
+use crate::servers::{ConnectionStatus, ServerId};
+
+impl AppModel {
+    /// Shows a tab: what was in progress in the one left closes, what is
+    /// typed stays.
+    pub(in super::super) fn show_admin_tab(
+        &mut self,
+        tab: AdminTab,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(panel) = self.admin_page_mut() else {
+            return Vec::new();
+        };
+        panel.leave_tab();
+        panel.tab = tab;
+        self.read_admin_tab(states)
+    }
+
+    /// What the tab shown reads from the server; nothing while it is away,
+    /// [`AppModel::admin_page_after_cut`] asks then.
+    fn read_admin_tab(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if self.admin_page_waits() {
+            return Vec::new();
+        }
+        let Some(tab) = self.admin_page_mut().map(|panel| panel.tab) else {
+            return Vec::new();
+        };
+        match tab {
+            AdminTab::Server => self.ask_music_program(states).into_iter().collect(),
+            AdminTab::LinkPreviews => self.read_preview_settings(states),
+            AdminTab::Storage => {
+                let asked = &mut self.storage;
+                match self.panel.as_mut() {
+                    Some(Panel::Admin(panel)) => storage::read(panel, asked),
+                    Some(_) | None => Vec::new(),
+                }
+            }
+            // From the state of the server, or by `settle_gifs`.
+            AdminTab::Channels | AdminTab::Members | AdminTab::Gifs | AdminTab::Theme => Vec::new(),
+        }
+    }
+
+    /// Connected again with the page open: the tab shown is read again.
+    pub(in super::super) fn admin_page_after_cut(
+        &mut self,
+        server: ServerId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let shown = self
+            .admin_page_mut()
+            .is_some_and(|panel| panel.server == server);
+        if shown && admin_of(server, states) {
+            self.read_admin_tab(states)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// After an event: the page closes once I am no longer an admin of its
+    /// server, or once its link has stopped, kicked and banned included. A
+    /// server only away keeps it.
+    pub(in super::super) fn settle_admin_page(&mut self, states: &dyn ServerStates) {
+        let Some(server) = self.admin_page_mut().map(|panel| panel.server) else {
+            return;
+        };
+        let stopped = self
+            .slot(server)
+            .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
+        if stopped || !admin_of(server, states) {
+            self.close_panel();
+        }
+    }
+
+    /// Is the page open on a server that is away?
+    pub(crate) fn admin_page_waits(&self) -> bool {
+        match &self.panel {
+            Some(Panel::Admin(panel)) => !self.slot(panel.server).is_some_and(Slot::is_online),
+            Some(_) | None => false,
+        }
+    }
+
+    /// Meanwhile its commands do nothing; what is typed, its tabs, Escape and
+    /// the way back stay.
+    pub(in super::super) fn admin_page_refuses(&self, intent: &Intent) -> bool {
+        let command = match intent {
+            Intent::Admin(action) => {
+                !matches!(action, AdminIntent::ShowTab(_) | AdminIntent::Close)
+            }
+            // Files chosen in the window of the system, open before the cut:
+            // the list of the imports says what becomes of them.
+            Intent::Gifs(GifIntent::Import(_)) => false,
+            other => matches!(
+                other,
+                Intent::Submit(_)
+                    | Intent::Gifs(_)
+                    | Intent::LinkPreview(_)
+                    | Intent::Storage(_)
+                    | Intent::ServerTheme(_)
+            ),
+        };
+        command && self.card().is_none() && self.admin_page_waits()
+    }
+
+    fn admin_page_mut(&mut self) -> Option<&mut AdminPanel> {
+        match self.panel.as_mut() {
+            Some(Panel::Admin(panel)) => Some(panel),
+            Some(_) | None => None,
+        }
+    }
+}
+
+/// Am I an admin of `server`, as it last said?
+fn admin_of(server: ServerId, states: &dyn ServerStates) -> bool {
+    let state = states.state(server);
+    state.is_some_and(|state| state.role() == Role::Admin)
+}

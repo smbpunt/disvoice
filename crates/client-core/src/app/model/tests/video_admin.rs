@@ -11,7 +11,9 @@ use disvoice_protocol::{
 
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, Intent, VideoLimit};
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent, VideoLimit,
+};
 use crate::app::view::{AdminView, ModalView, SelectView};
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
@@ -45,7 +47,7 @@ fn error(harness: &Harness) -> Option<String> {
 
 /// The six dropdowns of the "Server" tab.
 fn selects(harness: &Harness) -> Vec<SelectView> {
-    let limits = admin_view(harness).and_then(|view| view.video_limits);
+    let limits = admin_view(harness).and_then(|view| view.server.video_limits);
     let groups = limits.expect("limits shown").groups;
     groups.into_iter().flat_map(|group| group.selects).collect()
 }
@@ -280,7 +282,10 @@ fn a_refusal_stays_out_of_the_menu_of_another_server() {
 }
 
 fn webcam_right(harness: &Harness, id: u64) -> Option<SelectView> {
-    let channels = admin_view(harness).expect("administration menu").channels;
+    let channels = admin_view(harness)
+        .expect("administration menu")
+        .channels
+        .channels;
     let mut channels = channels.into_iter();
     let found = channels.find(|item| item.id == channel(id));
     found.expect("channel").webcam
@@ -313,7 +318,7 @@ fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
     let labels: Vec<&str> = right.options.iter().map(|o| o.label.as_str()).collect();
     assert_eq!(labels, ["Tout le monde", "Admins seulement", "Personne"]);
     assert_eq!(right.value, "Tout le monde");
-    let channels = admin_view(&harness).unwrap().channels;
+    let channels = admin_view(&harness).unwrap().channels.channels;
     let with_right = channels.iter().filter(|item| item.webcam.is_some());
     assert_eq!(with_right.count(), 1);
 
@@ -355,8 +360,13 @@ fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
 #[test]
 fn only_an_admin_has_the_video_settings() {
     let actions = [
-        AdminIntent::SetVideoLimit(VideoLimit::ShareFrameRate(FrameRate::Fps30)),
-        AdminIntent::SetChannelWebcam(channel(SALON), SharePolicy::Nobody),
+        AdminIntent::Server(AdminServerIntent::SetVideoLimit(
+            VideoLimit::ShareFrameRate(FrameRate::Fps30),
+        )),
+        AdminIntent::Channels(AdminChannelIntent::SetChannelWebcam(
+            channel(SALON),
+            SharePolicy::Nobody,
+        )),
     ];
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);

@@ -170,12 +170,12 @@ impl AppModel {
     }
 
     /// The next screen to publish. The time of the banner runs while it can be
-    /// read there: the window in the foreground, nothing over the page.
+    /// read there: the window in the foreground, nothing over the banner.
     pub(crate) fn next_view(&mut self, states: &dyn ServerStates) -> AppView {
         let now = self.storage.clock.now();
         self.notices.expire(now);
         let view = self.view(states);
-        let readable = self.desktop.foreground && !view.covered();
+        let readable = self.desktop.foreground && view.notice_in_sight();
         self.notices.drawn(readable, now);
         view
     }

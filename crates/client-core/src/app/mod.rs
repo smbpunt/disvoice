@@ -146,10 +146,10 @@ pub use intent::VideoIntent;
 /// Actions on one's own webcam (F456, F476).
 pub use intent::WebcamIntent;
 pub use intent::{
-    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
-    Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent,
-    SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
-    UnheardIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
+    BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent, KeyPress, LogLevelFilter,
+    Moderation, ModifierKey, Modifiers, ParticipantIntent, SettingsTab, ShareIntent, SharedSlider,
+    ShortcutAction, ShortcutLine, Slider, Step, TrackPoint, UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -237,6 +237,8 @@ pub use view::member_card::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardPlacement,
     CardStepView, MemberCardView,
 };
+/// What keeps Tab for itself (F572, F575).
+pub use view::on_screen::TabGround;
 /// "Profile" tab of the settings (F304).
 pub use view::profile::{
     AutoAwayView, BlockedRowView, BlockedView, DelayChoiceView, DirectPartView, LinkView,
@@ -244,20 +246,21 @@ pub use view::profile::{
     ReadingView, RefuseView, RemovalQuestionView, ServerChoiceView, SiteChoiceView, TaglineView,
 };
 pub use view::{
-    AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
-    AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,
-    CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall,
-    ChatKindView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView,
-    DirectRowView, DirectSectionView, EntryClosedView, ExportStatus, ExportView, FieldView,
-    FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView, LevelMenuView,
-    LevelOption, LevelView, LogsView, MainView, MemberMenuView, MemberView, MembersView,
-    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
-    ParticipantView, PasswordView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
-    ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView, ShareButtonView,
-    ShareItemView, ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView, SliderView,
-    SpeakingView, StatusTone, SuggestionView, TitleBarView, TokenView, ToolbarButtonView,
-    ViewerFeed, ViewerSoundView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminChannelsView,
+    AdminMemberView, AdminMembersView, AdminServerView, AdminView, AppView, AppearanceOption,
+    AppearanceView, AudioView, BanOption, BanView, CallBarView, CallStatus, CallView, CenterView,
+    ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ChatKindView, ChatView, ComposerView,
+    ConnectionBadge, ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView,
+    EntryClosedView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView,
+    HomeCardView, HomeView, IconTone, IdentityView, LevelMenuView, LevelOption, LevelView,
+    LogsView, MainView, MemberMenuView, MemberView, MembersView, MessageView, MicTestView,
+    ModalView, ModerationAction, ModerationView, NavTab, NicknameNoteView, NoticeView,
+    NotificationsView, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
+    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
+    ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareMenuRow,
+    ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
+    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerFeed, ViewerSoundView,
+    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

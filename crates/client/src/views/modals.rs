@@ -7,7 +7,8 @@
 //! a member (F306) and that of the music (F527) float near the click.
 
 use disvoice_client_core::app::{
-    AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView, RemoveServerView,
+    AddServerView, AppView, Field, FingerprintView, Intent, ModalView, PasswordView,
+    RemoveServerView,
 };
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -23,10 +24,10 @@ use super::{
 };
 use crate::theme::Theme;
 
-/// Scrim over the whole window and centered card; the settings page takes
-/// the whole window. A click on the scrim is reported to the model, which
-/// decides whether to close (F68, F69).
-pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
+/// Scrim over the whole window and centered card; the settings and the
+/// administration pages take the whole window. A click on the scrim is
+/// reported to the model, which decides whether to close (F68, F69).
+pub(crate) fn render(modal: &ModalView, view: &AppView, ctx: &Ctx, cx: &App) -> AnyElement {
     let card = match modal {
         ModalView::AddServer(form) => add_server(form, ctx, cx),
         ModalView::Fingerprint(alert) => fingerprint(alert, ctx),
@@ -34,7 +35,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::Password(prompt) => password(prompt, ctx, cx),
         ModalView::RemoveServer(confirm) => remove_server(confirm, ctx),
         ModalView::Settings(view) => return settings::page(view, ctx, cx),
-        ModalView::Admin(view) => admin::render(view, ctx, cx),
+        ModalView::Admin(page) => return admin::page(page, view, ctx, cx),
         ModalView::AdminToken(view) => profile::token(view, ctx, cx),
         ModalView::MemberCard(view) => return member_card::render(view, ctx, cx),
         ModalView::MusicCard(view) => return music_card::floating(view, ctx),

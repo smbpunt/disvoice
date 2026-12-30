@@ -8,11 +8,13 @@ use disvoice_protocol::{
     HistoryMode, MAX_BITRATE_KBPS, MIN_BITRATE_KBPS, SharePolicy,
 };
 
-use super::super::intent::{AdminIntent, AdminTarget, Intent, SelectId, Step};
-use super::super::model::AppModel;
-use super::super::panels::admin::moved;
-use super::admin_types::AdminChannelView;
-use super::{SelectView, channels, playback_admin, storage, video_admin};
+use super::super::super::intent::{
+    AdminChannelIntent, AdminIntent, AdminTarget, Intent, SelectId, Step,
+};
+use super::super::super::model::AppModel;
+use super::super::super::panels::admin::moved;
+use super::super::{SelectView, channels, playback_admin, storage, video_admin};
+use super::AdminChannelView;
 use crate::i18n::{AdminLabel, FormattingLabel, TransferLabel};
 use crate::state::ServerState;
 
@@ -20,7 +22,7 @@ use crate::state::ServerState;
 const BITRATE_STEP: usize = 16;
 
 /// Rights to share the screen or to turn on one's webcam, in order.
-pub(super) const POLICIES: [SharePolicy; 3] = [
+pub(in super::super) const POLICIES: [SharePolicy; 3] = [
     SharePolicy::Everyone,
     SharePolicy::Admins,
     SharePolicy::Nobody,
@@ -99,7 +101,11 @@ fn category(model: &AppModel, state: &ServerState, channel: &ChannelInfo) -> Sel
                     |category| category.name.to_string(),
                 )
         },
-        |choice| Intent::Admin(AdminIntent::MoveToCategory(id, choice)),
+        |choice| {
+            Intent::Admin(AdminIntent::Channels(AdminChannelIntent::MoveToCategory(
+                id, choice,
+            )))
+        },
     )
 }
 
@@ -112,7 +118,11 @@ fn bitrate_select(model: &AppModel, id: ChannelId, current: Bitrate) -> SelectVi
         &current,
         offered(steps, current.kbps()).filter_map(|kbps| Bitrate::from_kbps(kbps).ok()),
         |value| format!("{} kbit/s", value.kbps()),
-        |value| Intent::Admin(AdminIntent::SetChannelBitrate(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetChannelBitrate(id, value),
+            ))
+        },
     )
 }
 
@@ -126,7 +136,11 @@ fn history(model: &AppModel, channel: &ChannelInfo) -> SelectView {
         &channel.history,
         [HistoryMode::SinceJoin, HistoryMode::Full],
         |value| AdminLabel::HistoryMode(*value).text(lang).to_owned(),
-        |value| Intent::Admin(AdminIntent::SetChannelHistory(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetChannelHistory(id, value),
+            ))
+        },
     )
 }
 
@@ -140,7 +154,11 @@ fn audience(model: &AppModel, channel: &ChannelInfo) -> SelectView {
         &channel.audience,
         [ChannelAudience::Everyone, ChannelAudience::Admins],
         |value| AdminLabel::ChannelAudience(*value).text(lang).to_owned(),
-        |value| Intent::Admin(AdminIntent::SetChannelAudience(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetChannelAudience(id, value),
+            ))
+        },
     )
 }
 
@@ -154,7 +172,11 @@ fn formatting(model: &AppModel, channel: &ChannelInfo) -> SelectView {
         &channel.formatting,
         [ChannelFormatting::Enabled, ChannelFormatting::Disabled],
         |value| FormattingLabel::Setting(*value).text(lang).to_owned(),
-        |value| Intent::Admin(AdminIntent::SetChannelFormatting(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetChannelFormatting(id, value),
+            ))
+        },
     )
 }
 
@@ -168,7 +190,11 @@ fn files(model: &AppModel, channel: &ChannelInfo) -> SelectView {
         &channel.files,
         [FilePolicy::Everyone, FilePolicy::Admins, FilePolicy::Nobody],
         |value| TransferLabel::Policy(*value).text(lang).to_owned(),
-        |value| Intent::Admin(AdminIntent::SetChannelFiles(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(AdminChannelIntent::SetChannelFiles(
+                id, value,
+            )))
+        },
     )
 }
 
@@ -181,6 +207,10 @@ fn share_right(model: &AppModel, id: ChannelId, current: SharePolicy) -> SelectV
         &current,
         POLICIES,
         |value| AdminLabel::SharePolicy(*value).text(lang).to_owned(),
-        |value| Intent::Admin(AdminIntent::SetChannelShare(id, value)),
+        |value| {
+            Intent::Admin(AdminIntent::Channels(AdminChannelIntent::SetChannelShare(
+                id, value,
+            )))
+        },
     )
 }

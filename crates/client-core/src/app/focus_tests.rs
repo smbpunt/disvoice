@@ -153,12 +153,30 @@ fn enter_submits_each_form() {
         (Field::Composer, Some(Intent::SendDraft)),
         (Field::IdentityPath, None),
         (Field::AdminToken, Some(Intent::RedeemToken)),
-        (Field::NewCategory, admin(AdminIntent::CreateCategory)),
-        (Field::NewChannel, admin(AdminIntent::CreateChannel)),
-        (Field::Rename, admin(AdminIntent::ConfirmRename)),
-        (Field::ServerName, admin(AdminIntent::RenameServer)),
-        (Field::ServerPassword, admin(AdminIntent::SetPassword)),
-        (Field::BanDuration, admin(AdminIntent::ConfirmBan)),
+        (
+            Field::NewCategory,
+            admin(AdminIntent::Channels(AdminChannelIntent::CreateCategory)),
+        ),
+        (
+            Field::NewChannel,
+            admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
+        ),
+        (
+            Field::Rename,
+            admin(AdminIntent::Channels(AdminChannelIntent::ConfirmRename)),
+        ),
+        (
+            Field::ServerName,
+            admin(AdminIntent::Server(AdminServerIntent::RenameServer)),
+        ),
+        (
+            Field::ServerPassword,
+            admin(AdminIntent::Server(AdminServerIntent::SetPassword)),
+        ),
+        (
+            Field::BanDuration,
+            admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
+        ),
         (
             Field::EmojiSearch,
             Some(Intent::React(ReactIntent::PickFirst)),

@@ -58,6 +58,13 @@ pub(crate) const ROOT: &str = "Root";
 /// Context of the settings page: what is under it stays out of Tab (F572).
 pub(crate) const SETTINGS_PAGE: &str = "SettingsPage";
 
+/// Context of the administration page: Tab never leaves it (F575).
+pub(crate) const ADMIN_PAGE: &str = "AdminPage";
+
+/// Context of the card of a member: over the administration page, Tab stays
+/// in it (F587).
+pub(crate) const MEMBER_CARD: &str = "MemberCard";
+
 /// Context of the input fields.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
 

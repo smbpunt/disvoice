@@ -7,7 +7,7 @@ use disvoice_protocol::{
 };
 
 use super::SelectView;
-use crate::app::intent::{AdminIntent, Intent, SelectId};
+use crate::app::intent::{AdminIntent, AdminServerIntent, Intent, SelectId};
 use crate::app::model::AppModel;
 use crate::i18n::{AdminAction, AdminLabel, percent};
 use crate::state::ServerState;
@@ -23,6 +23,10 @@ pub(super) fn attenuation(model: &AppModel, state: &ServerState) -> SelectView {
         &current,
         steps.filter_map(|value| PriorityAttenuation::from_percent(value).ok()),
         |value| percent(lang, value.percent() as f32),
-        |value| Intent::Admin(AdminIntent::SetAttenuation(value)),
+        |value| {
+            Intent::Admin(AdminIntent::Server(AdminServerIntent::SetAttenuation(
+                value,
+            )))
+        },
     )
 }

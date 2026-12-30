@@ -44,6 +44,15 @@ fn a_banner_is_one_line_that_closes() {
     assert!(!bar.contains("match") && !bar.contains("if "), "every kind");
 }
 
+/// The administration page has no name of its own: the banner keeps its own
+/// when the page opens or closes under the pointer, which then still leaves it.
+#[test]
+fn the_administration_page_does_not_rename_the_banner() {
+    let page = include_str!("../admin.rs");
+    let columns = section(page, "fn columns(", "\n}");
+    assert!(columns.contains(".key_context(ADMIN_PAGE)") && !columns.contains(".id("));
+}
+
 /// "ne font jamais disparaître une vidéo": at 860 × 600 the player has little
 /// more than its smallest size. The banner is drawn in the row of the title,
 /// which keeps its height, and not above.

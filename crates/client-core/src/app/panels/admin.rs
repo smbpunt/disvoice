@@ -1,26 +1,27 @@
-//! Admin menu (F13, F40, F41): state of the forms and pure rules (ban
-//! duration, positions). The requests are built by the model; the server
+//! Admin menu (F40): what its tabs share, and its state; each tab keeps its
+//! own in its module. The requests are built by the model; the server
 //! remains the sole judge.
 
-use disvoice_protocol::{BanDuration, BanSeconds, CategoryId, Position, ServerName, UserId};
+mod channels;
+mod gifs;
+mod members;
+mod server;
 
-use super::super::field_text::{Changes, FieldText, Revisions};
-use super::super::focus::{BanEntry, Form, GifRenaming, Renaming};
-use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
-use super::super::view::ChannelKindView;
+pub(crate) use channels::{ChannelsPanel, moved};
+pub(crate) use gifs::GifsPanel;
+pub(crate) use members::{BanDraft, MembersPanel, ban_duration};
+pub(crate) use server::ServerPanel;
+
+use disvoice_protocol::{ServerName, UserId};
+
+use super::super::field_text::{FieldText, Revisions};
+use super::super::focus::Form;
+use super::super::intent::{AdminTab, AdminTarget, Field};
+use super::super::model::member_card::{CardStep, MemberCard};
 use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
-use crate::i18n::{AdminLabel, Translated};
+use crate::i18n::Translated;
 use crate::servers::ServerId;
-
-/// Ban being prepared.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct BanDraft {
-    pub(crate) user: UserId,
-    pub(crate) choice: BanChoice,
-    pub(crate) custom: FieldText,
-    pub(crate) error: Option<Translated>,
-}
 
 /// Destructive action awaiting its confirmation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,22 +30,22 @@ pub(crate) enum Pending {
     Kick(UserId),
 }
 
-/// Admin menu of a server.
+/// Administration page of a server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AdminPanel {
     pub(crate) server: ServerId,
     pub(crate) tab: AdminTab,
-    pub(crate) new_category: FieldText,
-    pub(crate) new_channel: FieldText,
-    pub(crate) new_kind: ChannelKindView,
-    pub(crate) new_parent: Option<CategoryId>,
-    pub(crate) rename: Option<(AdminTarget, FieldText)>,
-    pub(crate) server_name: FieldText,
-    pub(crate) server_password: FieldText,
-    pub(crate) ban: Option<BanDraft>,
+    /// "Channels" tab.
+    pub(crate) channels: ChannelsPanel,
+    /// "Members" tab.
+    pub(crate) members: MembersPanel,
+    /// "Server" tab.
+    pub(crate) server_tab: ServerPanel,
+    /// "GIF" tab.
+    pub(crate) gifs: GifsPanel,
     pub(crate) pending: Option<Pending>,
-    /// GIF being renamed and the name typed (F251).
-    pub(crate) gif_rename: Option<(disvoice_protocol::GifId, FieldText)>,
+    /// Card of a member over the page (F587).
+    pub(crate) card: Option<Box<MemberCard>>,
     /// Last server refusal or input error, rendered in the displayed
     /// language.
     pub(crate) error: Option<Translated>,
@@ -95,16 +96,12 @@ impl AdminPanel {
         Self {
             server,
             tab: AdminTab::Channels,
-            new_category: FieldText::written("", revisions),
-            new_channel: FieldText::written("", revisions),
-            new_kind: ChannelKindView::Text,
-            new_parent: None,
-            rename: None,
-            server_name: FieldText::written(name.as_str(), revisions),
-            server_password: FieldText::written("", revisions),
-            ban: None,
+            channels: ChannelsPanel::new(revisions),
+            members: MembersPanel::default(),
+            server_tab: ServerPanel::new(name, revisions),
+            gifs: GifsPanel::default(),
             pending: None,
-            gif_rename: None,
+            card: None,
             error: None,
             storage: StoragePanel::new(revisions),
             previews: PreviewsPanel::new(revisions),
@@ -114,13 +111,12 @@ impl AdminPanel {
     /// Edited field of the menu, if it exists at the moment.
     pub(crate) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         match field {
-            Field::NewCategory => Some(&mut self.new_category),
-            Field::NewChannel => Some(&mut self.new_channel),
-            Field::Rename => self.rename.as_mut().map(|(_, text)| text),
-            Field::ServerName => Some(&mut self.server_name),
-            Field::ServerPassword => Some(&mut self.server_password),
-            Field::BanDuration => self.ban.as_mut().map(|ban| &mut ban.custom),
-            Field::GifName => self.gif_rename.as_mut().map(|(_, text)| text),
+            Field::NewCategory | Field::NewChannel | Field::Rename => {
+                self.channels.field_mut(field)
+            }
+            Field::ServerName | Field::ServerPassword => self.server_tab.field_mut(field),
+            Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
+            Field::GifName => self.gifs.rename.as_mut().map(|(_, text)| text),
             Field::StorageMaxFile => Some(&mut self.storage.max_file),
             Field::StorageTotalQuota => Some(&mut self.storage.total_quota),
             Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
@@ -147,123 +143,72 @@ impl AdminPanel {
         }
     }
 
-    /// Escape: cancels the confirmation, the ban or the rename in
-    /// progress; `false` if there was nothing (the menu then closes).
+    /// Escape closes one thing at a time (F578): a field, what asks for a
+    /// confirmation, the choice of a ban, the card, the deletion shown, the
+    /// retention choice; `false` if there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
-        if self.pending.take().is_some() || self.ban.take().is_some() || self.storage.cancel() {
-            return true;
+        self.cancel_field()
+            || self.cancel_pending()
+            || self.cancel_ban()
+            || self.card.take().is_some()
+            || self.storage.cancel()
+    }
+
+    fn cancel_field(&mut self) -> bool {
+        self.card_leaves(|step| matches!(step, CardStep::Rename(_)))
+            || self.channels.rename.take().is_some()
+            || self.gifs.rename.take().is_some()
+    }
+
+    fn cancel_pending(&mut self) -> bool {
+        let asks = |step: &CardStep| {
+            matches!(
+                step,
+                CardStep::Link(_) | CardStep::Kick | CardStep::RemoveAvatar
+            )
+        };
+        self.card_leaves(asks) || self.pending.take().is_some()
+    }
+
+    fn cancel_ban(&mut self) -> bool {
+        self.card_leaves(|step| matches!(step, CardStep::Ban | CardStep::ConfirmBan(_)))
+            || self.members.ban.take().is_some()
+    }
+
+    /// The card leaves its step, if it is one of those.
+    fn card_leaves(&mut self, which: impl Fn(&CardStep) -> bool) -> bool {
+        self.card
+            .as_mut()
+            .is_some_and(|card| which(&card.step) && card.cancel())
+    }
+
+    /// Another tab: what is in progress in this one closes, what is typed
+    /// and a cleanup sent stay.
+    pub(crate) fn leave_tab(&mut self) {
+        while self.cancel() {}
+    }
+
+    /// Form in front, for the keyboard (F71): that of the card over the page,
+    /// otherwise that of the tab.
+    pub(crate) fn form(&self) -> Option<Form> {
+        if let Some(card) = &self.card {
+            return card.form();
         }
-        self.rename.take().is_some() || self.gif_rename.take().is_some()
-    }
-
-    /// Does the menu have an input in progress (F68): modified field, rename,
-    /// ban or confirmation open? The type and category of the
-    /// next channel are not: they stay chosen after a
-    /// creation, and are rechosen with a click.
-    pub(crate) fn changes(&self) -> Changes {
-        let in_progress = self.rename.is_some()
-            || self.gif_rename.is_some()
-            || self.ban.is_some()
-            || self.pending.is_some();
-        [
-            &self.new_category,
-            &self.new_channel,
-            &self.server_name,
-            &self.server_password,
-        ]
-        .into_iter()
-        .fold(Changes::when(in_progress), |changes, field| {
-            changes.or(field.changes())
-        })
-        .or(self.storage.changes())
-        .or(self.previews.changes())
-    }
-
-    /// Form of the displayed tab, for the keyboard (F71).
-    pub(crate) fn form(&self) -> Form {
-        match self.tab {
-            AdminTab::Channels => Form::AdminChannels(match self.rename {
-                None => Renaming::Nothing,
-                Some((AdminTarget::Category(_), _)) => Renaming::Category,
-                Some((AdminTarget::Channel(_), _)) => Renaming::Channel,
-            }),
-            AdminTab::Members => Form::AdminMembers(match &self.ban {
-                Some(ban) if ban.choice == BanChoice::Custom => BanEntry::Shown,
-                Some(_) | None => BanEntry::Hidden,
-            }),
+        Some(match self.tab {
+            AdminTab::Channels => self.channels.form(),
+            AdminTab::Members => self.members.form(),
             AdminTab::Server => Form::AdminServer,
-            AdminTab::Gifs => Form::AdminGifs(match self.gif_rename {
-                None => GifRenaming::Hidden,
-                Some(_) => GifRenaming::Shown,
-            }),
+            AdminTab::Gifs => self.gifs.form(),
             AdminTab::Storage => Form::AdminStorage(self.storage.total_quota_entry()),
             AdminTab::LinkPreviews => Form::AdminPreviews,
             AdminTab::Theme => Form::AdminTheme,
-        }
+        })
     }
 
     /// Prepares the ban of a user.
     pub(crate) fn start_ban(&mut self, user: UserId, revisions: &mut Revisions) {
         self.pending = None;
-        self.ban = Some(BanDraft {
-            user,
-            choice: BanChoice::Day,
-            custom: FieldText::written("", revisions),
-            error: None,
-        });
+        self.members.start_ban(user, revisions);
     }
 }
-
-/// Duration of the chosen ban (F41).
-pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, AdminLabel> {
-    let seconds = match choice {
-        BanChoice::Permanent => return Ok(BanDuration::Permanent),
-        BanChoice::Hour => 3_600,
-        BanChoice::Day => 86_400,
-        BanChoice::Week => 7 * 86_400,
-        BanChoice::Month => 30 * 86_400,
-        BanChoice::Custom => parse_duration(custom)?,
-    };
-    BanSeconds::new(seconds)
-        .map(|seconds| BanDuration::Temporary { seconds })
-        .map_err(|_| AdminLabel::DurationTooLong)
-}
-
-/// Duration typed: a number followed by `m` (minutes), `h` (hours), `j` or `d`
-/// (days), for example "45m", "2h", "3j" or "3d".
-pub(crate) fn parse_duration(text: &str) -> Result<u64, AdminLabel> {
-    let invalid = || AdminLabel::DurationInvalid;
-    let text = text.trim().to_lowercase();
-    let unit = text.chars().last().ok_or_else(invalid)?;
-    let factor = match unit {
-        'm' => 60,
-        'h' => 3_600,
-        'j' | 'd' => 86_400,
-        _ => return Err(invalid()),
-    };
-    let count: u64 = text[..text.len() - unit.len_utf8()]
-        .trim()
-        .parse()
-        .map_err(|_| invalid())?;
-    match count.checked_mul(factor) {
-        Some(0) | None => Err(invalid()),
-        Some(seconds) => Ok(seconds),
-    }
-}
-
-/// New position of an element of index `index` among `count` neighbors;
-/// `None` at the limit.
-pub(crate) fn moved(index: usize, count: usize, step: Step) -> Option<Position> {
-    let target = match step {
-        Step::Down => index.checked_sub(1)?,
-        Step::Up => index + 1,
-    };
-    if target >= count {
-        return None;
-    }
-    u32::try_from(target).ok().map(Position)
-}
-
-#[cfg(test)]
-mod tests;

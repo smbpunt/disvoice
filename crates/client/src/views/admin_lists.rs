@@ -3,8 +3,8 @@
 //! ([`super::admin_members`]).
 
 use disvoice_client_core::app::{
-    AdminCategoryView, AdminChannelView, AdminIntent, AdminTarget, AdminView, ChannelKindView,
-    Field, Intent, SelectView, Step,
+    AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminIntent,
+    AdminTarget, AdminView, ChannelKindView, Field, Intent, SelectView, Step,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
@@ -80,6 +80,7 @@ fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement
 /// Categories and channels.
 pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
+    let channels = &view.channels;
     div()
         .flex()
         .flex_col()
@@ -92,18 +93,22 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                     "create-category",
                     CommonLabel::Create.text(ctx.lang),
                     true,
-                    Some(admin(ctx, AdminIntent::CreateCategory)),
+                    Some(admin(
+                        ctx,
+                        AdminIntent::Channels(AdminChannelIntent::CreateCategory),
+                    )),
                     t,
                 )),
         )
         .children(
-            view.categories
+            channels
+                .categories
                 .iter()
                 .map(|category| category_row(category, ctx, cx)),
         )
         .child(caption(AdminLabel::Channels.text(ctx.lang), t).mt(t.space.md))
-        .child(new_channel(view, ctx, cx))
-        .children(view.channels.iter().map(|channel| {
+        .child(new_channel(channels, ctx, cx))
+        .children(channels.channels.iter().map(|channel| {
             let editor = view
                 .retention
                 .as_ref()
@@ -122,21 +127,24 @@ fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
             id("up"),
             "↑",
             category.can_up,
-            AdminIntent::Move(target, Step::Down),
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down)),
             ctx,
         ))
         .child(step_chip(
             id("down"),
             "↓",
             category.can_down,
-            AdminIntent::Move(target, Step::Up),
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up)),
             ctx,
         ))
         .child(rename_chip(id("rename"), category.renaming, target, ctx))
         .child(danger_chip(
             SharedString::from(id("delete")),
             CommonLabel::Delete.text(ctx.lang),
-            admin(ctx, AdminIntent::Delete(target)),
+            admin(
+                ctx,
+                AdminIntent::Channels(AdminChannelIntent::Delete(target)),
+            ),
             ctx.theme,
         ))
 }
@@ -148,9 +156,15 @@ fn rename_chip(
     ctx: &Ctx,
 ) -> impl gpui::IntoElement {
     let (label, action) = if renaming {
-        (CommonLabel::Validate, AdminIntent::ConfirmRename)
+        (
+            CommonLabel::Validate,
+            AdminIntent::Channels(AdminChannelIntent::ConfirmRename),
+        )
     } else {
-        (CommonLabel::Rename, AdminIntent::StartRename(target))
+        (
+            CommonLabel::Rename,
+            AdminIntent::Channels(AdminChannelIntent::StartRename(target)),
+        )
     };
     chip(
         SharedString::from(id),
@@ -161,14 +175,17 @@ fn rename_chip(
     )
 }
 
-fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+fn new_channel(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let kind = |id: &'static str, label: AdminLabel, kind: ChannelKindView| {
         chip(
             id,
             label.text(ctx.lang),
             view.new_kind == kind,
-            Some(admin(ctx, AdminIntent::SetNewChannelKind(kind))),
+            Some(admin(
+                ctx,
+                AdminIntent::Channels(AdminChannelIntent::SetNewChannelKind(kind)),
+            )),
             t,
         )
     };
@@ -193,7 +210,10 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                     "create-channel",
                     CommonLabel::Create.text(ctx.lang),
                     true,
-                    Some(admin(ctx, AdminIntent::CreateChannel)),
+                    Some(admin(
+                        ctx,
+                        AdminIntent::Channels(AdminChannelIntent::CreateChannel),
+                    )),
                     t,
                 )),
         )
@@ -201,14 +221,17 @@ fn new_channel(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
 }
 
 /// Category of the new channel, as chosen.
-fn parents(view: &AdminView, ctx: &Ctx) -> Div {
+fn parents(view: &AdminChannelsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let parents = view.parents.iter().enumerate().map(|(index, parent)| {
         chip(
             SharedString::from(format!("parent-{index}")),
             parent.name.clone(),
             parent.selected,
-            Some(admin(ctx, AdminIntent::SetNewChannelCategory(parent.id))),
+            Some(admin(
+                ctx,
+                AdminIntent::Channels(AdminChannelIntent::SetNewChannelCategory(parent.id)),
+            )),
             t,
         )
     });
@@ -295,21 +318,24 @@ fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
             id("up"),
             "↑",
             channel.can_up,
-            AdminIntent::Move(target, Step::Down),
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down)),
             ctx,
         ))
         .child(step_chip(
             id("down"),
             "↓",
             channel.can_down,
-            AdminIntent::Move(target, Step::Up),
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up)),
             ctx,
         ))
         .child(rename_chip(id("rename"), channel.renaming, target, ctx))
         .child(danger_chip(
             SharedString::from(id("delete")),
             CommonLabel::Delete.text(ctx.lang),
-            admin(ctx, AdminIntent::Delete(target)),
+            admin(
+                ctx,
+                AdminIntent::Channels(AdminChannelIntent::Delete(target)),
+            ),
             t,
         ))
 }

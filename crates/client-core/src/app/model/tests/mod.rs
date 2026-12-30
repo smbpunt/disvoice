@@ -3,6 +3,10 @@
 
 mod about;
 mod admin;
+mod admin_members;
+mod admin_page;
+mod admin_page_away;
+mod admin_page_escape;
 mod admin_theme;
 mod admin_theme_leaving;
 mod admin_theme_sending;

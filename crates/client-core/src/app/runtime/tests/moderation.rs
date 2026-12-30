@@ -11,18 +11,22 @@ use disvoice_server::RunningServer;
 
 use super::admin::{admin_view, member_id, redeem};
 use super::{Client, server, shown};
-use crate::app::intent::{AdminIntent, Field, Intent};
+use crate::app::intent::{AdminIntent, AdminMemberIntent, AdminServerIntent, Field, Intent};
 use crate::app::view::{AppView, MainView, ModalView};
 
 /// Bob sees his role change: admin menu then nothing.
 async fn promote_then_demote(alice: &mut Client, bob: &mut Client) {
     let bob_id = member_id(alice, "bob").await;
-    alice.send(Intent::Admin(AdminIntent::SetRole(bob_id, Role::Admin)));
+    alice.send(Intent::Admin(AdminIntent::Members(
+        AdminMemberIntent::SetRole(bob_id, Role::Admin),
+    )));
     bob.wait("Bob promu admin", |view| {
         shown(view).is_some_and(|server| server.admin)
     })
     .await;
-    alice.send(Intent::Admin(AdminIntent::SetRole(bob_id, Role::Member)));
+    alice.send(Intent::Admin(AdminIntent::Members(
+        AdminMemberIntent::SetRole(bob_id, Role::Member),
+    )));
     bob.wait("Bob demoted", |view| {
         shown(view).is_some_and(|server| !server.admin)
     })
@@ -32,17 +36,21 @@ async fn promote_then_demote(alice: &mut Client, bob: &mut Client) {
 /// New name seen by Bob; password set without cutting his session.
 async fn rename_and_protect(alice: &mut Client, bob: &mut Client) {
     alice.send(Intent::Edit(Field::ServerName, "Repaire".into()));
-    alice.send(Intent::Admin(AdminIntent::RenameServer));
+    alice.send(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::RenameServer,
+    )));
     bob.wait("name changed at Bob's", |view| {
         shown(view).is_some_and(|server| server.name == "Repaire")
             && view.servers.iter().any(|item| item.name == "Repaire")
     })
     .await;
     alice.send(Intent::Edit(Field::ServerPassword, "sésame".into()));
-    alice.send(Intent::Admin(AdminIntent::SetPassword));
+    alice.send(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::SetPassword,
+    )));
     alice
         .wait("server protected", |view| {
-            admin_view(view).is_some_and(|admin| admin.access.contains("mot de passe"))
+            admin_view(view).is_some_and(|admin| admin.server.access.contains("mot de passe"))
         })
         .await;
     let view = bob.views.borrow().clone();
@@ -52,7 +60,9 @@ async fn rename_and_protect(alice: &mut Client, bob: &mut Client) {
 /// Bob is kicked: he reads it, without automatic reconnection.
 async fn kick_bob(alice: &mut Client, bob: &mut Client) {
     let bob_id = member_id(alice, "bob").await;
-    alice.send(Intent::Admin(AdminIntent::Kick(bob_id)));
+    alice.send(Intent::Admin(AdminIntent::Members(
+        AdminMemberIntent::Kick(bob_id),
+    )));
     alice.send(Intent::Admin(AdminIntent::Confirm));
     bob.wait("Bob kicked", |view| {
         offline_status(view) == Some("Expulsé par un admin")

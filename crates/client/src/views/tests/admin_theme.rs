@@ -14,7 +14,7 @@ const PREVIEWED: &str = include_str!("../../backdrop/previewed.rs");
 fn the_theme_is_a_tab_of_the_admin_menu() {
     let menu = include_str!("../admin.rs");
     assert!(menu.contains("admin_theme::theme_tab(theme, ctx, cx)"));
-    assert!(menu.contains("\"tab-theme\""));
+    assert!(include_str!("../admin_nav.rs").contains("\"tab-theme\""));
 }
 
 /// F500, F506: what is said and previewed is drawn as in "Appearance"; the

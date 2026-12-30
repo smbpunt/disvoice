@@ -6,7 +6,7 @@ use disvoice_protocol::{ClientMessage, ErrorCode, Role};
 
 use super::{BOB, Harness, open_card};
 use crate::app::command::Command;
-use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, Field, Intent};
+use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminTab, AdminTarget, Field, Intent};
 use crate::app::view::ModalView;
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
@@ -124,29 +124,27 @@ fn outside_click_cancels_a_removal() {
     assert_eq!(harness.view().servers.len(), 1);
 }
 
-/// F68: the untouched administration menu closes; a rename in progress
-/// keeps it open, and Esc cancels the rename first, as before.
+/// F68: no click closes the administration page, whatever is in progress; Esc
+/// cancels a rename first, then closes it.
 #[test]
-fn outside_click_keeps_an_administration_in_progress() {
+fn no_outside_click_closes_the_administration() {
     let mut harness = admin_harness();
-    harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
+    let shown = |harness: &Harness| match harness.view().modal {
+        Some(ModalView::Admin(admin)) => Some(admin.channels.rename.is_some()),
+        _ => None,
+    };
     harness.intent(Intent::DismissOutside);
-    assert_eq!(harness.view().modal, None);
-    harness.intent(Intent::Admin(AdminIntent::Open));
+    assert_eq!(shown(&harness), Some(false));
     let target = AdminTarget::Channel(super::channel(super::DISCUSSION));
-    harness.intent(Intent::Admin(AdminIntent::StartRename(target)));
+    harness.intent(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::StartRename(target),
+    )));
     harness.intent(Intent::DismissOutside);
-    let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("administration menu expected");
-    };
-    assert!(admin.rename.is_some());
+    assert_eq!(shown(&harness), Some(true));
     harness.intent(Intent::Cancel);
-    let Some(ModalView::Admin(admin)) = harness.view().modal else {
-        panic!("administration menu expected");
-    };
-    assert_eq!(admin.rename, None);
-    harness.intent(Intent::DismissOutside);
-    assert_eq!(harness.view().modal, None);
+    assert_eq!(shown(&harness), Some(false));
+    harness.intent(Intent::Cancel);
+    assert_eq!(shown(&harness), None);
 }
 
 /// F71: Tab and Shift+Tab walk through the add form and wrap around; the

@@ -24,9 +24,14 @@ const FILE: &str = "config_version = 2\nname = \"Miroir\"\nmax_users = 10\n\
 /// Dropdown of this name in the open menu, whichever the tab.
 fn dropdown(view: &AppView, name: &str) -> Option<SelectView> {
     let admin = admin_view(view)?;
-    let limits = admin.video_limits.iter().flat_map(|view| &view.groups);
+    let limits = admin
+        .server
+        .video_limits
+        .iter()
+        .flat_map(|view| &view.groups);
     let limits = limits.flat_map(|group| &group.selects);
     let rights = admin
+        .channels
         .channels
         .iter()
         .filter_map(|item| item.webcam.as_ref());

@@ -367,7 +367,7 @@ impl AppModel {
             }
             self.close_menus_for(&intent);
         }
-        let shown = self.current();
+        let (shown, hidden) = (self.current(), self.page_over_the_chat());
         let audio_tab = self.wants_level();
         let profile_draft = self.profile_draft(states);
         // The thread's position changes no avatar: its rows drawn do.
@@ -377,6 +377,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
+        self.read_once_uncovered(hidden, &mut commands, states);
         commands.extend(self.profile_left(profile_draft, states));
         self.settle_menus(states);
         self.settle_removal(states);

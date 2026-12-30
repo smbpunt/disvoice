@@ -28,14 +28,12 @@ pub(crate) enum PreviewSettingsRequest {
 }
 
 impl AppModel {
-    /// Shows the tab and asks for the settings, even when some are known:
-    /// the file may have changed them while I was not an admin.
-    pub(super) fn show_preview_settings(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(Panel::Admin(panel)) = self.panel.as_mut() else {
+    /// Asks for the settings of the tab shown, even when some are known: the
+    /// file may have changed them while I was not an admin.
+    pub(super) fn read_preview_settings(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some(panel) = self.previews_tab() else {
             return Vec::new();
         };
-        panel.tab = AdminTab::LinkPreviews;
-        panel.cancel();
         panel.previews.error = None;
         let server = panel.server;
         if states.state(server).is_none() {
@@ -115,6 +113,10 @@ impl AppModel {
                         field.write("", &mut self.revisions);
                     }
                 }
+                return Vec::new();
+            }
+            // Read again once connected (F579).
+            Err(RequestError::Interrupted) if request == PreviewSettingsRequest::Read => {
                 return Vec::new();
             }
             Err(RequestError::Rejected(ErrorCode::MalformedMessage))

@@ -7,7 +7,7 @@ use disvoice_server::RunningServer;
 use super::admin::{admin_channel, admin_view, redeem};
 use super::storage::{accueil, removal_text, send_two_files};
 use super::{Client, channel, server};
-use crate::app::intent::{AdminIntent, Field, Intent, StorageIntent};
+use crate::app::intent::{AdminIntent, AdminTab, Field, Intent, StorageIntent};
 use crate::app::view::AppView;
 use crate::app::{StorageLimitsView, TotalQuotaView};
 use disvoice_protocol::Retention;
@@ -21,7 +21,7 @@ async fn storage_tab(server: &RunningServer) -> Client {
     redeem(&mut alice, &token.to_hex()).await;
     send_two_files(&mut alice).await;
     alice.send(Intent::Admin(AdminIntent::Open));
-    alice.send(Intent::Storage(StorageIntent::Open));
+    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage)));
     alice
         .wait("figures read", |view| accueil(view).is_some())
         .await;

@@ -73,6 +73,8 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::StartBan => "Bannir…",
         AdminLabel::ConfirmBan => "Bannir",
         AdminLabel::DurationHint => "DURÉE (EX. 45M, 2H, 3J)",
+        AdminLabel::BackToServer => "Retour au serveur",
+        AdminLabel::Reconnecting => "Reconnexion…",
     }
 }
 

@@ -1,19 +1,24 @@
-//! Tab in the settings page, really laid out by GPUI over another page, in a
+//! Tab in the settings and administration pages, really laid out by GPUI over another page, in a
 //! window that is never on screen.
 
-use disvoice_client_core::app::{ArmTarget, ConfirmView, Field, LinkHandle, LinkSite, ProfileLink};
+use disvoice_client_core::app::{
+    AdminIntent, AdminTab, ArmTarget, ConfirmView, Field, Intent, LinkHandle, LinkSite, ProfileLink,
+};
+use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, TestAppContext, Window, div, px,
+    KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, px,
 };
 use tokio::sync::mpsc::unbounded_channel;
 
-use super::step_on_the_settings_page;
+use super::step_within;
 use crate::intents::Intents;
-use crate::keys::SETTINGS_PAGE;
+use crate::keys::{ADMIN_PAGE, SETTINGS_PAGE};
 use crate::text_input::TextInput;
 use crate::theme;
+use crate::views::admin_nav;
 use crate::views::widgets::{Look, confirm};
 
 /// A page with a button, and over it the settings page when it is open: a
@@ -63,9 +68,9 @@ fn tab_stays_on_the_settings_page(cx: &mut TestAppContext) {
     for step in [Window::focus_next, Window::focus_prev] {
         cx.update(|window, cx| {
             window.focus(&input.focus_handle(cx));
-            assert!(step_on_the_settings_page(step, window, cx));
+            assert!(step_within(SETTINGS_PAGE, step, window, cx));
             assert!(!input.focus_handle(cx).is_focused(window), "the trash");
-            assert!(step_on_the_settings_page(step, window, cx));
+            assert!(step_within(SETTINGS_PAGE, step, window, cx));
             assert!(input.focus_handle(cx).is_focused(window), "the field");
         });
     }
@@ -75,6 +80,72 @@ fn tab_stays_on_the_settings_page(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     cx.update(|window, cx| {
-        assert!(!step_on_the_settings_page(Window::focus_next, window, cx));
+        assert!(!step_within(SETTINGS_PAGE, Window::focus_next, window, cx));
     });
+}
+
+/// Enter on what has the keyboard.
+fn press_enter(cx: &mut VisualTestContext) {
+    let keystroke = Keystroke::parse("enter").unwrap();
+    cx.simulate_event(KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+    });
+    cx.simulate_event(KeyUpEvent { keystroke });
+}
+
+/// What the column of the administration page gives to Tab, over something of the
+/// server that takes the keyboard.
+struct Administration {
+    intents: Intents,
+}
+
+impl Render for Administration {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(cx);
+        div()
+            .child(div().id("under").size(px(20.)).tab_index(0))
+            .child(
+                div()
+                    .key_context(ADMIN_PAGE)
+                    .child(admin_nav::back(&self.intents, Lang::Fr, &t))
+                    .child(admin_nav::tabs(
+                        AdminTab::Channels,
+                        &self.intents,
+                        Lang::Fr,
+                        &t,
+                    )),
+            )
+    }
+}
+
+/// F575: Tab goes from « Retour au serveur » to each tab and back to it, never
+/// to what is outside the page.
+#[gpui::test]
+fn tab_stays_on_the_administration_page(cx: &mut TestAppContext) {
+    cx.update(|cx| theme::install(BuiltIn::Dark.theme().unwrap().into(), cx));
+    let (sender, mut sent) = unbounded_channel();
+    let intents = Intents::new(sender);
+    let (_, cx) = cx.add_window_view(|_, _| Administration { intents });
+    cx.run_until_parked();
+    let mut said = Vec::new();
+    for _ in 0..9 {
+        cx.update(|window, cx| {
+            assert!(step_within(ADMIN_PAGE, Window::focus_next, window, cx));
+        });
+        cx.run_until_parked();
+        press_enter(cx);
+        let intent = sent.try_recv().expect("what has the keyboard answers");
+        assert!(sent.try_recv().is_err());
+        said.push(intent);
+    }
+    let back = Intent::Admin(AdminIntent::Close);
+    assert_eq!((&said[0], &said[8]), (&back, &back));
+    let tabs = said[1..8].iter().map(|intent| match intent {
+        Intent::Admin(AdminIntent::ShowTab(tab)) => *tab,
+        other => panic!("a tab expected, got {other:?}"),
+    });
+    let tabs: Vec<AdminTab> = tabs.collect();
+    assert_eq!(tabs.first(), Some(&AdminTab::Channels));
+    assert_eq!(tabs.last(), Some(&AdminTab::Theme));
 }

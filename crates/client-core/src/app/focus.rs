@@ -4,8 +4,9 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, CleanupChoice, DirectIntent, DomainList, Field, GifIntent, Intent,
-    LinkPreviewIntent, MemberCardIntent, ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, CleanupChoice,
+    DirectIntent, DomainList, Field, GifIntent, Intent, LinkPreviewIntent, MemberCardIntent,
+    ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -239,13 +240,13 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::Composer => Some(Intent::SendDraft),
         Field::IdentityPath => None,
         Field::AdminToken => Some(Intent::RedeemToken),
-        Field::NewCategory => admin(AdminIntent::CreateCategory),
-        Field::NewChannel => admin(AdminIntent::CreateChannel),
+        Field::NewCategory => admin(AdminIntent::Channels(AdminChannelIntent::CreateCategory)),
+        Field::NewChannel => admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
         // A name changed in place takes its Enter first (F568).
-        Field::Rename => admin(AdminIntent::ConfirmRename),
-        Field::ServerName => admin(AdminIntent::RenameServer),
-        Field::ServerPassword => admin(AdminIntent::SetPassword),
-        Field::BanDuration => admin(AdminIntent::ConfirmBan),
+        Field::Rename => admin(AdminIntent::Channels(AdminChannelIntent::ConfirmRename)),
+        Field::ServerName => admin(AdminIntent::Server(AdminServerIntent::RenameServer)),
+        Field::ServerPassword => admin(AdminIntent::Server(AdminServerIntent::SetPassword)),
+        Field::BanDuration => admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
         Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),

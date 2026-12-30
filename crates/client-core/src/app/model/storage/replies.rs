@@ -114,6 +114,8 @@ fn figures(
             None
         }
         Ok(_) => Some(unexpected(StorageAction::Read)),
+        // Read again once connected (F579).
+        Err(RequestError::Interrupted | RequestError::NotConnected) => None,
         Err(error) => Some(failure(StorageAction::Read, &error, zone)),
     }
 }

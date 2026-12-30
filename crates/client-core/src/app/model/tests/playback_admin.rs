@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::{Harness, ME, SALON, channel, user, welcome};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, Intent};
+use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{AdminView, ModalView, SelectView};
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerEventKind, ServerId};
@@ -34,7 +34,10 @@ fn admin_view(harness: &Harness) -> Option<AdminView> {
 }
 
 fn right(harness: &Harness) -> SelectView {
-    let channels = admin_view(harness).expect("administration menu").channels;
+    let channels = admin_view(harness)
+        .expect("administration menu")
+        .channels
+        .channels;
     let mut voice = channels.into_iter().filter_map(|item| {
         assert_eq!(item.playback.is_some(), item.id == channel(SALON));
         item.playback
@@ -43,7 +46,10 @@ fn right(harness: &Harness) -> SelectView {
 }
 
 fn switch(harness: &Harness) -> SelectView {
-    admin_view(harness).expect("administration menu").playback
+    admin_view(harness)
+        .expect("administration menu")
+        .server
+        .playback
 }
 
 fn labels(view: &SelectView) -> Vec<&str> {
@@ -141,8 +147,13 @@ fn an_admin_switches_the_function_off_for_the_server() {
 #[test]
 fn only_an_admin_has_these_settings() {
     let actions = [
-        AdminIntent::SetChannelPlayback(channel(SALON), PlaybackPolicy::Nobody),
-        AdminIntent::SetPlaybackEnabled(FeatureState::Disabled),
+        AdminIntent::Channels(AdminChannelIntent::SetChannelPlayback(
+            channel(SALON),
+            PlaybackPolicy::Nobody,
+        )),
+        AdminIntent::Server(AdminServerIntent::SetPlaybackEnabled(
+            FeatureState::Disabled,
+        )),
     ];
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);
@@ -171,7 +182,7 @@ fn status_asked(commands: &[Command]) -> bool {
 
 /// What the "Server" tab says of the music program: its lines, then its fault.
 fn program(harness: &Harness) -> Option<(Vec<String>, Option<String>)> {
-    let shown = admin_view(harness)?.music_program?;
+    let shown = admin_view(harness)?.server.music_program?;
     Some((shown.lines, shown.fault))
 }
 
@@ -232,7 +243,7 @@ fn an_admin_reads_the_state_of_the_music_program() {
 fn the_state_is_asked_when_the_tab_opens_and_after_a_cut() {
     let show = |tab| Intent::Admin(AdminIntent::ShowTab(tab));
     let mut harness = menu(Role::Admin, AdminTab::Channels);
-    assert!(admin_view(&harness).unwrap().music_program.is_none());
+    assert!(admin_view(&harness).unwrap().server.music_program.is_none());
     assert_eq!(
         asked(&harness.intent(show(AdminTab::Server))),
         (STATUS, AdminAction::PlaybackStatus)

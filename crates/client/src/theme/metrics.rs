@@ -128,8 +128,6 @@ pub(crate) struct Sizes {
     pub(crate) settings_column: Pixels,
     /// Width of a modal window.
     pub(crate) dialog: Pixels,
-    /// Width of the administration menu.
-    pub(crate) dialog_wide: Pixels,
     /// Width of the port field.
     pub(crate) port_field: Pixels,
     /// Width of the name of a shortcut.
@@ -154,8 +152,6 @@ pub(crate) struct Sizes {
     pub(crate) previewed_window: Pixels,
     /// Height of the scrolling lists of a modal window.
     pub(crate) dialog_list: Pixels,
-    /// Height of the body of the administration menu.
-    pub(crate) admin_body: Pixels,
     /// Thickness of a slider bar (R6).
     pub(crate) slider_track: Pixels,
     /// Round handle of a slider, and height of the clickable area.
@@ -326,7 +322,6 @@ impl Sizes {
             channels_column: px(248.),
             settings_column: px(220.),
             dialog: px(460.),
-            dialog_wide: px(730.),
             port_field: px(110.),
             shortcut_label: px(224.),
             channel_mark: px(14.),
@@ -339,7 +334,6 @@ impl Sizes {
             theme_preview: (px(300.), px(200.)),
             previewed_window: px(1200.),
             dialog_list: px(320.),
-            admin_body: px(440.),
             slider_track: px(4.),
             slider_handle: px(16.),
             square_button: px(44.),

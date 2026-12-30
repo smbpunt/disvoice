@@ -12,7 +12,7 @@ use super::panels::{Panel, TokenPanel};
 pub(crate) enum Popup {
     /// Fingerprint alert: never closed by an outside click (F69).
     CertificateAlert,
-    /// Full-screen settings page: no outside to click.
+    /// Full-screen page, settings or administration: no outside to click.
     Page,
     /// Ordinary popup, untouched or modified by the user.
     Window(Changes),
@@ -60,7 +60,11 @@ pub(crate) fn shown(
     }
     Some(match panel? {
         Panel::Settings(_) => Popup::Page,
-        Panel::Admin(admin) => Popup::Window(admin.changes()),
+        // No click closes the page (F68), only the card over it (F587).
+        Panel::Admin(admin) => match &admin.card {
+            Some(card) => Popup::Window(card.changes()),
+            None => Popup::Page,
+        },
         Panel::Token(token) => Popup::Window(token_changes(token)),
         Panel::MemberCard(card) => Popup::Window(card.changes()),
         Panel::Music(_) => Popup::Window(Changes::Untouched),

@@ -19,6 +19,7 @@ use super::widgets::{
     AvatarSize, ButtonKind, Face, TIP_LAYER, avatar, button, caption, raised, status_avatar,
 };
 use super::{Ctx, link_warning, moderation};
+use crate::keys::MEMBER_CARD;
 use crate::site_icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -45,6 +46,7 @@ pub(super) fn floating(
     let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = div()
         .id(id)
+        .key_context(MEMBER_CARD)
         .w(px(points(placed.width)))
         .max_h(px(points(placed.max_height)))
         .overflow_y_scroll()

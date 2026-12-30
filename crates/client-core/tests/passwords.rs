@@ -16,7 +16,8 @@ use std::time::Duration;
 
 use common::{WAIT, app, free_port, listed_and_connected, server_with_admins, wait};
 use disvoice_client_core::app::{
-    AdminIntent, AppHandle, AppView, Field, Intent, ModalView, SettingsTab, SettingsView,
+    AdminIntent, AdminServerIntent, AppHandle, AppView, Field, Intent, ModalView, SettingsTab,
+    SettingsView,
 };
 use disvoice_client_core::{Identity, SERVER_LIST_FILE, SavedServer, ServerAddress, ServerList};
 use disvoice_protocol::{Nickname, ServerPassword};
@@ -151,7 +152,9 @@ async fn add_server(
 async fn set_password(alice: &Client, password: &str) {
     alice.send(Intent::Admin(AdminIntent::Open));
     alice.send(Intent::Edit(Field::ServerPassword, password.into()));
-    alice.send(Intent::Admin(AdminIntent::SetPassword));
+    alice.send(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::SetPassword,
+    )));
     alice.until_kept("admin's password kept", &[password]).await;
     alice.send(Intent::Cancel);
 }
@@ -160,7 +163,9 @@ async fn set_password(alice: &Client, password: &str) {
 /// (F133).
 async fn make_public(alice: &Client) {
     alice.send(Intent::Admin(AdminIntent::Open));
-    alice.send(Intent::Admin(AdminIntent::MakePublic));
+    alice.send(Intent::Admin(AdminIntent::Server(
+        AdminServerIntent::MakePublic,
+    )));
     alice.until_kept("admin's password erased", &[]).await;
     alice.send(Intent::Cancel);
 }

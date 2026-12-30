@@ -72,13 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T255 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T256 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T256** — **Client : page d'administration** (F68, F575, F577 à F579, F587).
-  - Page, onglets, bandeau, bloc vocal, Échap, Tab, fermeture et reconnexion. Les onglets gardent leur contenu actuel ; la colonne de droite vient avec T259.
-  - Fiche par-dessus la page, avec ses gestes actuels.
-  - D'abord, découper par onglet `admin.rs` dans `view`, `model`, `panels` et `intent`, sans rien changer à ce qu'ils font, pour les étapes suivantes.
-  - Tests : F578 pour ce qui existe déjà ; droit perdu ; expulsé ; message non lu derrière la page ; Tab ne sort pas de la page.
 - [ ] **T257** — **Protocole 16 et membres au serveur** (F584, F586).
   - Types, deux demandes, `members_changed` ([choix](v1.15/decisions.md#protocole-16)) ; `server/members/` ; règle de recherche dans `crates/text` ; tous les `match` ; `PROTOCOL.md`, dont la ligne sur `set_role` hors ligne, devenue fausse.
   - Tests : pages quand la liste bouge ; droits (`tests/roles.rs`) ; banni jamais venu, bannissement expiré ; messages privés coupés ; page au pire cas sous 48 Kio ; `members_changed` pour chaque origine et après chaque date de départ, aux admins seuls ; **Invisible et hors ligne impossibles à distinguer**. Mesurer une page sur 1 000 identités.

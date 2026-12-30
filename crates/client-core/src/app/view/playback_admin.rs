@@ -5,7 +5,7 @@
 use disvoice_protocol::{ChannelId, CompanionState, FeatureState, PlaybackPolicy};
 
 use super::SelectView;
-use crate::app::intent::{AdminIntent, Intent, SelectId};
+use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, Intent, SelectId};
 use crate::app::model::AppModel;
 use crate::i18n::{AdminLabel, Lang, MusicProgramText};
 use crate::state::ServerState;
@@ -27,7 +27,11 @@ pub(super) fn channel_right(
             PlaybackPolicy::Nobody,
         ],
         |policy| AdminLabel::PlaybackPolicy(*policy).text(lang).to_owned(),
-        |policy| Intent::Admin(AdminIntent::SetChannelPlayback(channel, policy)),
+        |policy| {
+            Intent::Admin(AdminIntent::Channels(
+                AdminChannelIntent::SetChannelPlayback(channel, policy),
+            ))
+        },
     )
 }
 
@@ -40,7 +44,11 @@ pub(super) fn switch(model: &AppModel, state: &ServerState) -> SelectView {
         &state.features().playback,
         [FeatureState::Enabled, FeatureState::Disabled],
         |state| AdminLabel::PlaybackSwitch(*state).text(lang).to_owned(),
-        |state| Intent::Admin(AdminIntent::SetPlaybackEnabled(state)),
+        |state| {
+            Intent::Admin(AdminIntent::Server(AdminServerIntent::SetPlaybackEnabled(
+                state,
+            )))
+        },
     )
 }
 

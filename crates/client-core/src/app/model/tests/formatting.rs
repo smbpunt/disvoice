@@ -213,6 +213,7 @@ fn an_admin_switches_the_channel_formatting() {
     };
     let row = admin
         .channels
+        .channels
         .iter()
         .find(|row| row.id == channel(ANNONCES))
         .expect("annonces");

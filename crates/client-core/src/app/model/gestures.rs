@@ -47,6 +47,10 @@ impl AppModel {
     /// waits, before anything else; any other action of the user gives up
     /// what waits. A first press, a press elsewhere close no menu.
     pub(super) fn take_gesture(&mut self, intent: Intent) -> ControlFlow<Vec<Command>, Intent> {
+        // The open dropdown is what Escape closes first (F578).
+        if intent == Intent::Cancel && self.select.number().is_some() {
+            return ControlFlow::Continue(intent);
+        }
         let editing = self.gestures.edit.is_some();
         let done = match intent {
             Intent::Gesture(GestureIntent::Arm(target)) => return self.press(target),

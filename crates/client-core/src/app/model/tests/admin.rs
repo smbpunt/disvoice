@@ -1,34 +1,35 @@
 //! Administration menu: visible to admins only (F40, table of
-//! roles), categories and channels (F13), bitrate (F26), kick and
-//! ban (F41), server name and password, readable refusals.
+//! roles), categories and channels (F13), bitrate (F26), server name and password, readable refusals.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode,
-    HistoryMode, Position, Role, ServerMessage,
+    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, Position,
+    Role, ServerMessage,
 };
 
-use super::{BOB, DISCUSSION, Harness, ME, channel, user};
+use super::{DISCUSSION, Harness, ME, channel, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, Step};
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, AdminTarget, Field, Intent, Step,
+};
 use crate::app::view::{AdminView, ChannelKindView, ModalView, ServerMenuItem};
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
 
 const A: ServerId = ServerId(1);
 
-fn admin_harness() -> Harness {
+pub(super) fn admin_harness() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
     harness
 }
 
-fn admin(harness: &mut Harness, action: AdminIntent) -> Option<ClientMessage> {
+pub(super) fn admin(harness: &mut Harness, action: AdminIntent) -> Option<ClientMessage> {
     let commands = harness.intent(Intent::Admin(action));
     request(&commands)
 }
 
-fn request(commands: &[Command]) -> Option<ClientMessage> {
+pub(super) fn request(commands: &[Command]) -> Option<ClientMessage> {
     commands.iter().find_map(|command| match command {
         Command::Request {
             message,
@@ -39,7 +40,7 @@ fn request(commands: &[Command]) -> Option<ClientMessage> {
     })
 }
 
-fn panel(harness: &Harness) -> AdminView {
+pub(super) fn panel(harness: &Harness) -> AdminView {
     match harness.view().modal {
         Some(ModalView::Admin(view)) => *view,
         other => panic!("administration menu expected, got {other:?}"),
@@ -88,23 +89,32 @@ fn admin_menu_only_for_admins() {
 #[test]
 fn create_categories_and_channels() {
     let mut harness = admin_harness();
-    assert_eq!(admin(&mut harness, AdminIntent::CreateCategory), None);
+    assert_eq!(
+        admin(
+            &mut harness,
+            AdminIntent::Channels(AdminChannelIntent::CreateCategory)
+        ),
+        None
+    );
     assert!(panel(&harness).error.is_some());
     harness.intent(Intent::Edit(Field::NewCategory, " Raids ".into()));
-    let created = admin(&mut harness, AdminIntent::CreateCategory);
+    let created = admin(
+        &mut harness,
+        AdminIntent::Channels(AdminChannelIntent::CreateCategory),
+    );
     assert!(
         matches!(created, Some(ClientMessage::CreateCategory { name }) if name.as_str() == "Raids")
     );
-    assert_eq!(panel(&harness).new_category.text, "");
+    assert_eq!(panel(&harness).channels.new_category.text, "");
 
     harness.intent(Intent::Edit(Field::NewChannel, "vocal 2".into()));
-    harness.intent(Intent::Admin(AdminIntent::SetNewChannelKind(
-        ChannelKindView::Voice,
+    harness.intent(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::SetNewChannelKind(ChannelKindView::Voice),
     )));
-    harness.intent(Intent::Admin(AdminIntent::SetNewChannelCategory(Some(
-        category(2),
-    ))));
-    assert!(panel(&harness).parents[2].selected);
+    harness.intent(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::SetNewChannelCategory(Some(category(2))),
+    )));
+    assert!(panel(&harness).channels.parents[2].selected);
     let created = harness.intent(Intent::Submit(Field::NewChannel));
     assert_eq!(
         request(&created),
@@ -124,6 +134,7 @@ fn channel_history_and_audience() {
     let shown = |harness: &Harness| {
         let view = panel(harness);
         let row = view
+            .channels
             .channels
             .into_iter()
             .find(|row| row.id == channel(DISCUSSION))
@@ -158,8 +169,10 @@ fn channel_history_and_audience() {
 fn rename_and_move() {
     let mut harness = admin_harness();
     let target = AdminTarget::Channel(channel(DISCUSSION));
-    harness.intent(Intent::Admin(AdminIntent::StartRename(target)));
-    assert_eq!(panel(&harness).rename.unwrap().text, "discussion");
+    harness.intent(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::StartRename(target),
+    )));
+    assert_eq!(panel(&harness).channels.rename.unwrap().text, "discussion");
     harness.intent(Intent::Edit(Field::Rename, "blabla".into()));
     let renamed = harness.intent(Intent::Submit(Field::Rename));
     assert!(
@@ -168,11 +181,17 @@ fn rename_and_move() {
 
     // Discussion is the first of "Jeux": it does not move up.
     assert_eq!(
-        admin(&mut harness, AdminIntent::Move(target, Step::Down)),
+        admin(
+            &mut harness,
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Down))
+        ),
         None
     );
     assert_eq!(
-        admin(&mut harness, AdminIntent::Move(target, Step::Up)),
+        admin(
+            &mut harness,
+            AdminIntent::Channels(AdminChannelIntent::Move(target, Step::Up))
+        ),
         Some(ClientMessage::MoveChannel {
             channel_id: channel(DISCUSSION),
             category_id: Some(category(1)),
@@ -182,7 +201,10 @@ fn rename_and_move() {
     assert_eq!(
         admin(
             &mut harness,
-            AdminIntent::MoveToCategory(channel(DISCUSSION), Some(category(2)))
+            AdminIntent::Channels(AdminChannelIntent::MoveToCategory(
+                channel(DISCUSSION),
+                Some(category(2))
+            ))
         ),
         Some(ClientMessage::MoveChannel {
             channel_id: channel(DISCUSSION),
@@ -192,7 +214,10 @@ fn rename_and_move() {
     );
     let jeux = AdminTarget::Category(category(1));
     assert!(matches!(
-        admin(&mut harness, AdminIntent::Move(jeux, Step::Up)),
+        admin(
+            &mut harness,
+            AdminIntent::Channels(AdminChannelIntent::Move(jeux, Step::Up))
+        ),
         Some(ClientMessage::MoveCategory {
             position: Position(1),
             ..
@@ -205,11 +230,20 @@ fn rename_and_move() {
 fn delete_after_confirmation() {
     let mut harness = admin_harness();
     let jeux = AdminTarget::Category(category(1));
-    assert_eq!(admin(&mut harness, AdminIntent::Delete(jeux)), None);
+    assert_eq!(
+        admin(
+            &mut harness,
+            AdminIntent::Channels(AdminChannelIntent::Delete(jeux))
+        ),
+        None
+    );
     assert!(panel(&harness).confirm.unwrap().contains("Jeux"));
     harness.intent(Intent::Cancel);
     assert!(panel(&harness).confirm.is_none());
-    admin(&mut harness, AdminIntent::Delete(jeux));
+    admin(
+        &mut harness,
+        AdminIntent::Channels(AdminChannelIntent::Delete(jeux)),
+    );
     assert_eq!(
         admin(&mut harness, AdminIntent::Confirm),
         Some(ClientMessage::DeleteCategory {
@@ -218,88 +252,37 @@ fn delete_after_confirmation() {
     );
 }
 
-/// F41: kick after confirmation; promote.
-#[test]
-fn kick_and_roles() {
-    let mut harness = admin_harness();
-    harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
-    let members = panel(&harness).members;
-    assert!(
-        members
-            .iter()
-            .any(|member| member.me && member.id == user(ME))
-    );
-    assert_eq!(admin(&mut harness, AdminIntent::Kick(user(BOB))), None);
-    assert_eq!(
-        admin(&mut harness, AdminIntent::Confirm),
-        Some(ClientMessage::Kick { user_id: user(BOB) })
-    );
-
-    assert_eq!(
-        admin(&mut harness, AdminIntent::SetRole(user(BOB), Role::Admin)),
-        Some(ClientMessage::SetRole {
-            user_id: user(BOB),
-            role: Role::Admin
-        })
-    );
-}
-
-/// F41: ban permanently or for a chosen or typed duration.
-#[test]
-fn timed_and_permanent_bans() {
-    let mut harness = admin_harness();
-    harness.intent(Intent::Admin(AdminIntent::StartBan(user(BOB))));
-    harness.intent(Intent::Admin(AdminIntent::SelectBan(BanChoice::Week)));
-    assert_eq!(
-        admin(&mut harness, AdminIntent::ConfirmBan),
-        Some(ClientMessage::Ban {
-            user_id: user(BOB),
-            duration: BanDuration::Temporary {
-                seconds: BanSeconds::new(7 * 86_400).unwrap()
-            },
-        })
-    );
-    harness.intent(Intent::Admin(AdminIntent::StartBan(user(BOB))));
-    harness.intent(Intent::Admin(AdminIntent::SelectBan(BanChoice::Custom)));
-    harness.intent(Intent::Edit(Field::BanDuration, "deux".into()));
-    assert_eq!(admin(&mut harness, AdminIntent::ConfirmBan), None);
-    assert!(panel(&harness).ban.unwrap().error.is_some());
-    harness.intent(Intent::Edit(Field::BanDuration, "2h".into()));
-    let banned = harness.intent(Intent::Submit(Field::BanDuration));
-    assert!(matches!(
-        request(&banned),
-        Some(ClientMessage::Ban { duration: BanDuration::Temporary { seconds }, .. }) if seconds.get() == 7_200
-    ));
-    harness.intent(Intent::Admin(AdminIntent::StartBan(user(BOB))));
-    harness.intent(Intent::Admin(AdminIntent::SelectBan(BanChoice::Permanent)));
-    assert!(matches!(
-        admin(&mut harness, AdminIntent::ConfirmBan),
-        Some(ClientMessage::Ban {
-            duration: BanDuration::Permanent,
-            ..
-        })
-    ));
-}
-
 /// Server name and password.
 #[test]
 fn server_name_and_password() {
     let mut harness = admin_harness();
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Server)));
-    assert_eq!(panel(&harness).server_name.text, "Alpha");
+    assert_eq!(panel(&harness).server.name.text, "Alpha");
     harness.intent(Intent::Edit(Field::ServerName, "Bêta".into()));
     assert!(matches!(
-        admin(&mut harness, AdminIntent::RenameServer),
+        admin(&mut harness, AdminIntent::Server(AdminServerIntent::RenameServer)),
         Some(ClientMessage::SetServerName { name }) if name.as_str() == "Bêta"
     ));
-    assert_eq!(admin(&mut harness, AdminIntent::SetPassword), None);
+    assert_eq!(
+        admin(
+            &mut harness,
+            AdminIntent::Server(AdminServerIntent::SetPassword)
+        ),
+        None
+    );
     harness.intent(Intent::Edit(Field::ServerPassword, "sésame".into()));
     assert!(matches!(
-        admin(&mut harness, AdminIntent::SetPassword),
+        admin(
+            &mut harness,
+            AdminIntent::Server(AdminServerIntent::SetPassword)
+        ),
         Some(ClientMessage::SetServerPassword { password: Some(_) })
     ));
     assert_eq!(
-        admin(&mut harness, AdminIntent::MakePublic),
+        admin(
+            &mut harness,
+            AdminIntent::Server(AdminServerIntent::MakePublic)
+        ),
         Some(ClientMessage::SetServerPassword { password: None })
     );
 }

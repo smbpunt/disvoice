@@ -165,15 +165,13 @@ impl AppModel {
     }
 
     /// Our role changed on a server: the accepted token closes its
-    /// entry, a demoted admin loses the administration menu (the
-    /// banner comes from `alerts`, F134).
+    /// entry. A demoted admin loses the administration page by
+    /// [`AppModel::settle_admin_page`] (the banner comes from `alerts`,
+    /// F134).
     pub(super) fn own_role_changed(&mut self, server: ServerId, role: Role) {
-        let close = match (&self.panel, role) {
-            (Some(Panel::Token(panel)), Role::Admin) => panel.server == server,
-            (Some(Panel::Admin(panel)), Role::Member) => panel.server == server,
-            (Some(_) | None, Role::Admin | Role::Member) => false,
-        };
-        if close {
+        if let (Some(Panel::Token(panel)), Role::Admin) = (&self.panel, role)
+            && panel.server == server
+        {
             self.close_panel();
         }
     }

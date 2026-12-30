@@ -58,7 +58,7 @@ impl AppModel {
             (None, None) => self
                 .panel
                 .as_ref()
-                .is_none_or(|panel| panel.accepts(intent)),
+                .is_none_or(|panel| panel.accepts(intent) && !self.admin_page_refuses(intent)),
         }
     }
 
@@ -174,7 +174,7 @@ impl AppModel {
                     | SettingsPage::Appearance
                     | SettingsPage::About => None,
                 },
-                Some(Panel::Admin(admin)) => Some(admin.form()),
+                Some(Panel::Admin(admin)) => admin.form(),
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
                 Some(Panel::MemberCard(card)) => card.form(),
                 Some(Panel::Music(_)) => None,
@@ -216,10 +216,8 @@ impl AppModel {
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
         let card_in_front = self.modals.front().is_none() && self.form.is_none();
         match popup.map(dismiss::outside_click) {
-            // A click beside it does not lose the theme chosen (F506).
-            Some(OutsideClick::Close) if card_in_front && self.offers_server_theme() => Vec::new(),
             Some(OutsideClick::Close) if card_in_front && self.card().is_some() => {
-                self.close_panel();
+                self.close_card();
                 Vec::new()
             }
             Some(OutsideClick::Close) => self.cancel(states),

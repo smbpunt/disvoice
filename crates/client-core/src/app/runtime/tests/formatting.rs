@@ -35,6 +35,7 @@ fn bold(message: &MessageView) -> bool {
 fn formatting_value(view: &AppView) -> Option<&str> {
     admin_view(view)?
         .channels
+        .channels
         .iter()
         .find(|row| row.name == "accueil")
         .map(|row| row.formatting.value.as_str())
@@ -48,7 +49,13 @@ async fn toggle(alice: &mut Client, expected: &str) {
         })
         .await;
     let row = admin_view(&view)
-        .and_then(|admin| admin.channels.iter().find(|row| row.name == "accueil"))
+        .and_then(|admin| {
+            admin
+                .channels
+                .channels
+                .iter()
+                .find(|row| row.name == "accueil")
+        })
         .expect("accueil");
     let other = row.formatting.options.iter().find(|option| !option.chosen);
     alice.send(other.expect("the other value").intent.clone().unwrap());

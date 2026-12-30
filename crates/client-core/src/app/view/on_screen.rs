@@ -16,10 +16,28 @@ pub(super) fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>)
     modal.is_some() || launcher.is_some()
 }
 
+/// What keeps Tab for itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabGround {
+    /// The settings page.
+    Settings,
+    /// The administration page.
+    Admin,
+    /// The card of a member over the administration page.
+    AdminCard,
+}
+
 impl AppView {
     /// What the information banner says (F559).
     pub fn said(&self) -> Option<&str> {
         self.notice.as_ref().map(|notice| notice.text.as_str())
+    }
+
+    /// Can the information banner be read (F559)? Not under what covers the
+    /// window; the administration page has it at its top (F575).
+    pub(crate) fn notice_in_sight(&self) -> bool {
+        let page = matches!(self.modal, Some(ModalView::Admin(_)));
+        !self.covered() || (page && self.launcher.is_none())
     }
 
     /// The information banner takes the place of the title of the call view
@@ -107,23 +125,29 @@ impl AppView {
 
     /// Does Tab move the keyboard over the page? Also in a server, offline
     /// included, for the house of the top row (F589), over the folders of « Vos
-    /// serveurs » (F572), and nothing is over it; or over the « Profil » tab.
+    /// serveurs » (F572), and nothing is over it; or within what
+    /// [`AppView::tab_stays_in`] says.
     pub fn tab_moves(&self) -> bool {
         let page = matches!(
             self.main,
             MainView::Server(_) | MainView::Offline(_) | MainView::Servers(_)
         );
-        self.reached_by_tab() || (page && !self.covered()) || self.tab_walks_my_profile()
+        self.reached_by_tab() || (page && !self.covered()) || self.tab_stays_in().is_some()
     }
 
-    /// The « Profil » tab is in front: Tab goes over its fields and its trashes
-    /// in the order of the screen (F572), and stays there.
-    pub fn tab_walks_my_profile(&self) -> bool {
-        let profile = match &self.modal {
-            Some(ModalView::Settings(settings)) => settings.tab() == SettingsTab::Profile,
-            _ => false,
+    /// What Tab walks in the order of the screen without ever leaving it: the
+    /// « Profil » tab, its fields and its trashes (F572), the administration
+    /// page (F575), or the card over that page (F587).
+    pub fn tab_stays_in(&self) -> Option<TabGround> {
+        let ground = match &self.modal {
+            Some(ModalView::Settings(settings)) if settings.tab() == SettingsTab::Profile => {
+                TabGround::Settings
+            }
+            Some(ModalView::Admin(admin)) if admin.card.is_some() => TabGround::AdminCard,
+            Some(ModalView::Admin(_)) => TabGround::Admin,
+            _ => return None,
         };
-        profile && self.launcher.is_none()
+        self.launcher.is_none().then_some(ground)
     }
 
     fn side(&self) -> Option<&SideView> {

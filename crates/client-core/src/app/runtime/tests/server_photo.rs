@@ -14,7 +14,8 @@ use crate::address::ServerAddress;
 use crate::app::PhotoKey;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::intent::{
-    AdminIntent, CleanupChoice, DirectIntent, Field, Intent, ServerPhotoIntent, StorageIntent,
+    AdminIntent, AdminTab, CleanupChoice, DirectIntent, Field, Intent, ServerPhotoIntent,
+    StorageIntent,
 };
 use crate::app::server_photos::disk;
 use crate::app::view::{AppView, MainView, ModalView, ServerMenuItem, ServerPhotoView};
@@ -239,7 +240,7 @@ async fn the_direct_purge_is_shown_then_confirmed() {
     write_to_bob(&mut alice).await;
 
     alice.send(Intent::Admin(AdminIntent::Open));
-    alice.send(Intent::Storage(StorageIntent::Open));
+    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage)));
     let view = alice
         .wait("figures read", |view| direct_line(view).is_some())
         .await;

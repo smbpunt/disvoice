@@ -1,9 +1,14 @@
 //! "Membres" tab (F41) of the administration menu: online members,
 //! role, kick, ban.
 
-use disvoice_client_core::app::{AdminIntent, AdminMemberView, AdminView, BanView, Field, Intent};
+use disvoice_client_core::app::{
+    AdminIntent, AdminMemberIntent, AdminMemberView, AdminMembersView, BanView, Field, Intent,
+};
 use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel};
-use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{
+    App, Div, InteractiveElement as _, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
+};
 
 use super::Ctx;
 use super::admin_lists::{admin, row};
@@ -11,7 +16,7 @@ use super::controls::{chip, danger_chip};
 use super::widgets::{caption, error_text};
 
 /// Online members: role, kick, ban (F41).
-pub(crate) fn members_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+pub(crate) fn members_tab(view: &AdminMembersView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     div()
         .flex()
@@ -35,7 +40,10 @@ fn member_row(member: &AdminMemberView, ctx: &Ctx) -> Div {
                 false,
                 Some(admin(
                     ctx,
-                    AdminIntent::SetRole(member.id, member.role_change.role),
+                    AdminIntent::Members(AdminMemberIntent::SetRole(
+                        member.id,
+                        member.role_change.role,
+                    )),
                 )),
                 t,
             ))
@@ -43,22 +51,34 @@ fn member_row(member: &AdminMemberView, ctx: &Ctx) -> Div {
                 id("kick"),
                 AdminLabel::KickButton.text(ctx.lang),
                 false,
-                Some(admin(ctx, AdminIntent::Kick(member.id))),
+                Some(admin(
+                    ctx,
+                    AdminIntent::Members(AdminMemberIntent::Kick(member.id)),
+                )),
                 t,
             ))
             .child(danger_chip(
                 id("ban"),
                 AdminLabel::StartBan.text(ctx.lang),
-                admin(ctx, AdminIntent::StartBan(member.id)),
+                admin(
+                    ctx,
+                    AdminIntent::Members(AdminMemberIntent::StartBan(member.id)),
+                ),
                 t,
             ))
     });
     row(ctx)
         .child(
-            div()
-                .flex_1()
-                .truncate()
-                .child(SharedString::from(member.nickname.clone())),
+            div().flex_1().min_w_0().flex().child(
+                // Only the name opens the card, not the room beside it.
+                div()
+                    .id(id("card"))
+                    .min_w_0()
+                    .truncate()
+                    .cursor_pointer()
+                    .on_click(ctx.intents.on_open_card(member.card))
+                    .child(SharedString::from(member.nickname.clone())),
+            ),
         )
         .child(caption(member.role.clone(), t))
         .children(actions)
@@ -71,7 +91,10 @@ fn ban_box(ban: &BanView, ctx: &Ctx, cx: &App) -> Div {
             SharedString::from(format!("ban-choice-{index}")),
             option.label.clone(),
             option.selected,
-            Some(admin(ctx, AdminIntent::SelectBan(option.choice))),
+            Some(admin(
+                ctx,
+                AdminIntent::Members(AdminMemberIntent::SelectBan(option.choice)),
+            )),
             t,
         )
     });
@@ -119,7 +142,7 @@ fn ban_buttons(ctx: &Ctx) -> Div {
         .child(danger_chip(
             "confirm-ban",
             AdminLabel::ConfirmBan.text(ctx.lang),
-            admin(ctx, AdminIntent::ConfirmBan),
+            admin(ctx, AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
             t,
         ))
 }

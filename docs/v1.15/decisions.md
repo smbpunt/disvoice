@@ -165,6 +165,7 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X175** — Entrée déclenche crayon et corbeille, pas Espace : tenu, il écrirait dans le champ qui s'ouvre (T253).
 - **X176** — Le journal du serveur suit la règle des dates (T255) : passer en Invisible s'y écrit comme un départ, et rien n'y dit la connexion d'un Invisible. S5 de la V1.7, qui notait toutes les connexions, ne vaut plus. Les actions de modération restent nommées.
 - **X177** — Passer en Invisible pendant un vocal écrit la date, mais `members_changed` ne part qu'à la sortie du vocal : jusque-là tout le monde le voit en ligne, et l'annonce le trahirait (T257).
+- **X178** — Sur la page d'administration (T256) : « Retour au serveur » ferme tout d'un coup ; changer d'onglet abandonne ce qui est en cours dans l'onglet quitté, sauf le texte tapé et un nettoyage déjà envoyé ; en vocal sur un autre serveur, le bloc vocal dit le canal et le serveur.
 
 ## Se servir du crayon et de la corbeille
 
@@ -184,3 +185,19 @@ Pour une nouvelle liste (T253). Une cible se désigne par un identifiant, jamais
 3. `model.confirm_view(cible, (texte, question, infobulle))`, puis `confirm(…)` avec `Look::Trash`, `Look::Entry` (menu), `Look::Named` (« Vider ? ») ou `Look::Icon` (« Expulser ? »).
 
 Délais, Échap, clic ailleurs, une seule attente et Entrée tenue sont déjà gérés. Sur une nouvelle page, étendre `AppView::tab_moves` pour Tab.
+
+## Fichiers des onglets d'administration
+
+Découpés par T256, sous `crates/client-core/src/app/` et `crates/client/src/views/`.
+
+| Onglet | client-core | client |
+| --- | --- | --- |
+| Canaux (T259, T260) | `intent/admin/channels.rs`, `panels/admin/channels.rs`, `model/admin/{channels,moves}.rs`, `view/admin/{channels,channel}.rs` | `admin_lists.rs` |
+| Membres (T262) | `{intent,panels,model,view}/admin/members.rs` | `admin_members.rs` |
+| Serveur (T263) | `{intent,panels,model,view}/admin/server.rs`, `{model,view}/{playback_admin,video_admin,priority_settings}.rs` | `admin_server.rs`, `admin_video.rs` |
+| GIF (T261) | `panels/admin/gifs.rs`, `model/gifs/admin.rs`, `view/gifs.rs` | `admin_gifs.rs` |
+| Stockage (T263 ; rétention : T259) | `model/storage/`, `{panels,view}/storage.rs`, `intent/storage.rs` | `admin_storage.rs`, `admin_retention.rs` |
+| Aperçus de liens (T263) | `{model,view}/preview_settings.rs`, `panels/previews.rs` | `admin_previews.rs` |
+| Thème (T263) | `model/admin_theme/`, `view/admin_theme.rs` | `admin_theme.rs` |
+
+Communs, à toucher le moins possible : `{intent,panels,model,view}/admin.rs`, `model/admin/page.rs`, `view/admin_types.rs`, `views/admin.rs`, `views/admin_nav.rs`.

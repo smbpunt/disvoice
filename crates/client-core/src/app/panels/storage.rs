@@ -181,17 +181,6 @@ impl StoragePanel {
         self.drop_preview() || self.retention.take().is_some()
     }
 
-    /// Input in progress (F68): a deletion shown, a retention choice, or
-    /// a limit typed.
-    pub(crate) fn changes(&self) -> Changes {
-        let busy = self.removing.is_some() || self.retention.is_some();
-        self.limit_fields()
-            .into_iter()
-            .fold(Changes::when(busy), |changes, field| {
-                changes.or(field.changes())
-            })
-    }
-
     /// Figures received: the limits shown again, unless being typed.
     pub(crate) fn read(&mut self, report: StorageReport, revisions: &mut Revisions, lang: Lang) {
         let limits = report.limits;
@@ -222,16 +211,6 @@ impl StoragePanel {
             revisions,
         );
         self.report = Some(Box::new(report));
-    }
-
-    /// The fields of the limits, in screen order.
-    pub(crate) fn limit_fields(&self) -> [&FieldText; 4] {
-        [
-            &self.max_file,
-            &self.total_quota,
-            &self.member_quota,
-            &self.alert_percent,
-        ]
     }
 
     /// Total quota typed, or set by the environment of the server and

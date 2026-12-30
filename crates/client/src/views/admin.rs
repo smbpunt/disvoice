@@ -1,35 +1,76 @@
-//! Administration menu (F13, F26, F40, F41): tabs, server refusal,
-//! confirmation of destructive actions, server name and password.
-//! The lists of the "Canaux" and "Membres" tabs are in
-//! [`super::admin_lists`] and [`super::admin_members`].
+//! Administration page (F40, F575), over the whole window: the column of its
+//! tabs ([`super::admin_nav`]), then the tab shown under what the server
+//! refuses, what asks for a confirmation and the information banner. The
+//! content of each tab is in its own module.
 
-use disvoice_client_core::app::{
-    AdminIntent, AdminTab, AdminView, Field, Intent, MusicProgramView, StorageIntent,
-};
-use disvoice_client_core::i18n::{
-    AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, ServerThemeLabel, StorageLabel,
-};
+use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, AppView, Intent};
+use disvoice_client_core::i18n::CommonLabel;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
-    Styled as _, div,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::Ctx;
-use super::controls::{chip, danger_chip, tab, tab_bar};
-use super::modals::{buttons, card, confirmation, labeled};
-use super::select::select;
-use super::widgets::{ButtonKind, button, capitals, caption, error_text, section_label};
+use super::controls::{chip, danger_chip};
+use super::modals::confirmation;
+use super::widgets::{caption, error_text, panel};
 use super::{
-    admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_theme, admin_video,
+    Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_server,
+    admin_storage, admin_theme, member_card, notice, top_bar, window_controls,
 };
+use crate::keys::ADMIN_PAGE;
+use crate::theme::Theme;
+use crate::tooltip::TipSide;
 
-/// Card of the administration menu.
-pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+/// The page, and the card of a member over it (F587).
+pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> AnyElement {
+    let t = ctx.theme;
+    let said = view.notice.as_ref();
+    let centre = div()
+        .flex()
+        .flex_col()
+        .gap(t.space.md)
+        .children(said.map(|said| notice::bar(said, TipSide::Below, ctx)))
+        .child(tab(admin, ctx, cx).flex_1().min_h_0());
+    let card = admin.card.as_ref();
+    columns(t)
+        .child(admin_nav::column(admin, &view.controls, ctx))
+        .child(centre.flex_1().min_w_0().h_full())
+        .children(card.map(|card| member_card::render(card, ctx, cx)))
+        .into_any_element()
+}
+
+/// The columns of the page, side by side: a third one goes after the content.
+fn columns(t: &Theme) -> Div {
+    // Where the client draws the title bar, its strip goes over the page: it
+    // moves the window and carries its buttons (F228).
+    let top = if window_controls::DRAWN {
+        top_bar::height(t)
+    } else {
+        t.space.md
+    };
+    // Without a name: the banner then keeps its own from one page to the other,
+    // and GPUI goes on knowing whether the pointer is on it.
+    div()
+        .key_context(ADMIN_PAGE)
+        .absolute()
+        .inset_0()
+        .flex()
+        .gap(t.space.md)
+        .px(t.space.md)
+        .pb(t.space.md)
+        .pt(top)
+        .bg(t.color.background)
+        .text_color(t.color.text)
+}
+
+/// The tab shown, which scrolls under what must stay in sight.
+fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let body = match admin.tab {
         AdminTab::Channels => admin_lists::channels_tab(admin, ctx, cx),
-        AdminTab::Members => admin_members::members_tab(admin, ctx, cx),
-        AdminTab::Server => server_tab(admin, ctx, cx),
+        AdminTab::Members => admin_members::members_tab(&admin.members, ctx, cx),
+        AdminTab::Server => admin_server::server_tab(&admin.server, ctx, cx),
         AdminTab::Gifs => admin_gifs::gifs_tab(admin, ctx, cx),
         AdminTab::Storage => match &admin.storage {
             Some(storage) => admin_storage::storage_tab(storage, ctx, cx),
@@ -41,85 +82,50 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             None => div(),
         },
     };
-    card(&AdminText::Title(admin.title.clone()).text(ctx.lang), t)
-        .w(t.size.dialog_wide)
-        .child(tabs(admin.tab, ctx))
-        .children(error_text(admin.error.as_ref(), t))
+    let removal = admin.removal.as_ref();
+    let waiting = admin.waiting.is_some();
+    let content = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .gap(t.space.xl)
+        .children(error_text(admin.error.as_ref(), t).map(|text| text.whitespace_normal()))
         .children(admin.confirm.as_ref().map(|text| confirm(text, ctx)))
-        .children(
-            admin
-                .removal
-                .as_ref()
-                .map(|removal| admin_storage::removal(removal, ctx)),
-        )
-        .child(
-            div()
-                .id("admin-body")
-                .max_h(t.size.admin_body)
-                .overflow_y_scroll()
-                .child(body),
-        )
-        .child(buttons(t).child(button(
-            "close-admin",
-            CommonLabel::Close.text(ctx.lang),
-            ButtonKind::Secondary,
-            Some(ctx.intents.on_click(Intent::Cancel)),
-            t,
-        )))
+        .children(removal.map(|removal| admin_storage::removal(removal, ctx)))
+        .child(scrolled(admin.tab, body, t));
+    panel(t)
+        .flex()
+        .flex_col()
+        .gap(t.space.xl)
+        .px(t.space.x4l)
+        .py(t.space.x4l)
+        .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
+        .child(commands(content, waiting, t))
 }
 
-fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let item = |id: &'static str, label: &'static str, shown: AdminTab| {
-        tab(
-            id,
-            label,
-            current == shown,
-            ctx.intents
-                .on_click(Intent::Admin(AdminIntent::ShowTab(shown))),
-            t,
-        )
-    };
-    div().flex().child(
-        tab_bar(t)
-            .child(item(
-                "tab-channels",
-                AdminLabel::ChannelsTab.text(ctx.lang),
-                AdminTab::Channels,
-            ))
-            .child(item(
-                "tab-members",
-                AdminLabel::MembersTab.text(ctx.lang),
-                AdminTab::Members,
-            ))
-            .child(item(
-                "tab-server",
-                AdminLabel::ServerTab.text(ctx.lang),
-                AdminTab::Server,
-            ))
-            .child(item(
-                "tab-gifs",
-                GifLabel::Tab.text(ctx.lang),
-                AdminTab::Gifs,
-            ))
-            .child(tab(
-                "tab-storage",
-                StorageLabel::Tab.text(ctx.lang),
-                current == AdminTab::Storage,
-                ctx.intents.on_click(Intent::Storage(StorageIntent::Open)),
-                t,
-            ))
-            .child(item(
-                "tab-link-previews",
-                LinkPreviewLabel::Tab.text(ctx.lang),
-                AdminTab::LinkPreviews,
-            ))
-            .child(item(
-                "tab-theme",
-                ServerThemeLabel::Tab.text(ctx.lang),
-                AdminTab::Theme,
-            )),
-    )
+/// What the page commands, dimmed and out of reach of the mouse while the
+/// server is away (F579); it still scrolls.
+fn commands(content: Div, waiting: bool, t: &Theme) -> Div {
+    let shield = || div().absolute().inset_0().block_mouse_except_scroll();
+    content
+        .relative()
+        .when(waiting, |all| all.opacity(t.opacity.disabled))
+        .when(waiting, |all| all.child(shield()))
+}
+
+/// The content of a tab, from its top each time it is shown.
+fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
+    // Flex column, not block: see the settings page, whose text would otherwise
+    // be measured without being wrapped.
+    div()
+        .id(SharedString::from(format!("admin-body-{shown:?}")))
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(body.flex_none().max_w(t.size.settings_page))
 }
 
 /// Confirmation before a deletion or a kick.
@@ -143,90 +149,4 @@ fn confirm(text: &str, ctx: &Ctx) -> Div {
             )),
         t,
     )
-}
-
-/// Server name and password, attenuation of the priority speaker, limits of
-/// the videos.
-fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
-    let t = ctx.theme;
-    let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.xl)
-        .child(labeled(
-            AdminLabel::ServerName.text(ctx.lang),
-            ctx.input(Field::ServerName, cx),
-            None,
-            t,
-        ))
-        .child(buttons(t).child(button(
-            "rename-server",
-            AdminLabel::RenameServer.text(ctx.lang),
-            ButtonKind::Primary,
-            action(AdminIntent::RenameServer),
-            t,
-        )))
-        .child(password(admin, ctx, cx))
-        .child(select(&admin.attenuation, ctx))
-        .child(select(&admin.playback, ctx))
-        .children(
-            admin
-                .music_program
-                .as_ref()
-                .map(|view| music_program(view, ctx)),
-        )
-        .children(
-            admin
-                .video_limits
-                .as_ref()
-                .map(|limits| admin_video::limits(limits, ctx)),
-        )
-}
-
-/// State of the music program (F546).
-fn music_program(view: &MusicProgramView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let lines = view.lines.iter();
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.xs)
-        .child(section_label(&view.title, t))
-        .children(lines.map(|line| caption(line.clone(), t).whitespace_normal()))
-        .children(error_text(view.fault.as_ref(), t).map(|text| text.whitespace_normal()))
-}
-
-/// Current access to the server, and its password.
-fn password(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
-    let t = ctx.theme;
-    let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.xl)
-        .child(capitals(&admin.access, t))
-        .child(labeled(
-            AdminLabel::NewPassword.text(ctx.lang),
-            ctx.input(Field::ServerPassword, cx),
-            None,
-            t,
-        ))
-        .child(
-            buttons(t)
-                .child(button(
-                    "make-public",
-                    AdminLabel::MakePublic.text(ctx.lang),
-                    ButtonKind::Secondary,
-                    action(AdminIntent::MakePublic),
-                    t,
-                ))
-                .child(button(
-                    "set-password",
-                    AdminLabel::SetPassword.text(ctx.lang),
-                    ButtonKind::Primary,
-                    action(AdminIntent::SetPassword),
-                    t,
-                )),
-        )
 }

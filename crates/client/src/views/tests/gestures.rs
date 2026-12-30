@@ -388,7 +388,7 @@ fn no_view_draws_its_own_pencil_or_trash() {
 fn tab_and_escape_know_the_gestures() {
     let keyboard = include_str!("../../root/keyboard.rs");
     let walk = super::section(keyboard, "fn walk(", "\n    }");
-    assert!(walk.contains("step_on_the_settings_page(step, window, cx)"));
+    assert!(walk.contains("step_within(context(ground), step, window, cx)"));
     let beside = super::section(keyboard, "fn beside_the_field(", "\n    }");
     assert!(beside.contains("!self.view.confirming"));
     // Another field pressed keeps the keyboard, the name closed or awaiting

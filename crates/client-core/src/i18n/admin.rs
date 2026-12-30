@@ -177,6 +177,10 @@ pub enum AdminLabel {
     ConfirmBan,
     /// Field of the duration, in capitals.
     DurationHint,
+    /// Closes the page (F575).
+    BackToServer,
+    /// The server is away (F579).
+    Reconnecting,
 }
 
 impl AdminLabel {

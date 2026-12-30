@@ -321,6 +321,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
     };
     let salon = admin
         .channels
+        .channels
         .iter()
         .find(|item| item.id == channel(SALON))
         .expect("salon");
@@ -331,6 +332,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
     assert_eq!(share.value, "Tout le monde");
     assert!(
         admin
+            .channels
             .channels
             .iter()
             .filter(|item| item.id != channel(SALON))

@@ -5,7 +5,7 @@
 use super::admin::{admin_view, redeem};
 use super::transfers::{attach, chat, open_accueil, write};
 use super::{Client, server};
-use crate::app::intent::{AdminIntent, Intent, StorageIntent};
+use crate::app::intent::{AdminIntent, AdminTab, Intent, StorageIntent};
 use crate::app::view::{AppView, StorageChannelView};
 
 /// Row of "accueil" in the figures of the tab.
@@ -83,7 +83,7 @@ async fn figures_read_then_cleanup_cancelled_then_confirmed() {
     send_two_files(&mut alice).await;
 
     alice.send(Intent::Admin(AdminIntent::Open));
-    alice.send(Intent::Storage(StorageIntent::Open));
+    alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Storage)));
     let view = alice
         .wait("figures read", |view| {
             accueil(view).is_some_and(|row| row.detail.contains("2 fichiers"))

@@ -19,13 +19,15 @@ impl AppModel {
         event: &ServerEvent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let shown = self.current();
+        let (shown, hidden) = (self.current(), self.page_over_the_chat());
         self.storage_event(event);
         let mut commands = self.apply_event(event, states);
         commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
+        self.settle_admin_page(states);
         commands.extend(self.settle_thread(states));
+        self.read_once_uncovered(hidden, &mut commands, states);
         self.settle_menus(states);
         self.settle_removal(states);
         commands.extend(self.pins_event(event, states));
@@ -102,7 +104,7 @@ impl AppModel {
             commands.extend(self.refresh_current(states));
         }
         commands.extend(self.queue_after_cut(server, states));
-        commands.extend(self.music_program_after_cut(server, states));
+        commands.extend(self.admin_page_after_cut(server, states));
         commands
     }
 

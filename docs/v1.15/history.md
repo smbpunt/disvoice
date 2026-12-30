@@ -33,3 +33,15 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Reste à T257** : la liste, `members_changed`, et la preuve qu'un admin reçoit les mêmes messages pour un Invisible et un hors ligne.
   - **Limite** : si la base échoue encore au dernier essai de l'arrêt, ces dates sont perdues, avec un avertissement au journal.
   - **Revue** : `code-review medium`, trois remarques, deux corrigées, une écartée (une connexion qui échoue après l'entrée au registre est datée : les autres l'ont vue). Registre, écriture et arrêt lus par l'orchestrateur.
+
+## Étape 146
+
+- [x] **T256** — Client : page d'administration (dev senior, normale).
+  - **Fait le 30/12/2026** : page plein écran sur le modèle des réglages, onglets et bloc vocal à gauche (`views/admin.rs`, `views/admin_nav.rs`, `model/admin/page.rs`), fiche par-dessus la page, Tab, Échap, fermeture et reconnexion. `admin.rs` est découpé par onglet dans `view`, `model`, `panels` et `intent`.
+  - **F68, F575** : `no_outside_click_closes_the_administration`, `a_message_behind_the_page_stays_unread`, `the_backdrop_stops_behind_the_page`, `the_banner_closes_on_the_page`, `tab_stays_on_the_page`, `another_tab_starts_clean`, `each_window_over_the_call_hides_it`.
+  - **F577, F166** : `my_voice_is_on_the_page`. **F578** : `admin_page_escape` (six tests ; les réglages du canal viennent avec T259).
+  - **F579** : `the_page_closes_with_the_role`, `the_page_closes_when_thrown_out`, `the_page_waits_for_its_server`, `the_page_is_up_to_date_after_a_cut`.
+  - **F587, X171** : `a_card_opens_over_the_page`, `my_profile_leaves_the_page`.
+  - **Au passage** : un message arrivé derrière la page ou les réglages est marqué lu à leur fermeture.
+  - **Limites** : page jamais vue à l'écran ; Tab n'atteint encore que les champs et la colonne de gauche.
+  - **Revue** : `code-review medium`, quatre remarques, toutes corrigées.

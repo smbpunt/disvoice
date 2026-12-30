@@ -25,13 +25,16 @@ pub(super) fn view(model: &AppModel) -> BackdropView {
 
 impl AppView {
     /// What decides whether the backdrop moves (F497), `window_active` as the
-    /// interface sees it. The settings page alone hides the backdrop: it is
-    /// opaque and takes the whole window.
+    /// interface sees it. The settings and the administration hide the
+    /// backdrop: opaque, they take the whole window.
     pub fn backdrop_scene(&self, window_active: bool) -> BackdropScene {
         BackdropScene {
             drifts: drifts(&self.theme.backdrop.blobs),
             window_active,
-            hidden: matches!(self.modal, Some(ModalView::Settings(_))),
+            hidden: matches!(
+                self.modal,
+                Some(ModalView::Settings(_) | ModalView::Admin(_))
+            ),
             fixed: self.backdrop.fixed,
             motion: self.desktop.motion,
         }

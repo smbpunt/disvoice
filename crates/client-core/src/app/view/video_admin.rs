@@ -9,8 +9,10 @@ use disvoice_protocol::{
 };
 
 use super::SelectView;
-use super::admin_channel::POLICIES;
-use crate::app::intent::{AdminIntent, Intent, SelectId, VideoLimit};
+use super::admin::POLICIES;
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, AdminServerIntent, Intent, SelectId, VideoLimit,
+};
 use crate::app::model::AppModel;
 use crate::i18n::AdminLabel;
 use crate::state::ServerState;
@@ -128,7 +130,7 @@ fn webcam_selects(model: &AppModel, limits: &VideoLimits) -> Vec<SelectView> {
 }
 
 fn set(limit: VideoLimit) -> Intent {
-    Intent::Admin(AdminIntent::SetVideoLimit(limit))
+    Intent::Admin(AdminIntent::Server(AdminServerIntent::SetVideoLimit(limit)))
 }
 
 /// Right to turn on one's webcam in this voice channel (F469).
@@ -144,6 +146,10 @@ pub(super) fn channel_webcam(
         &policy,
         POLICIES,
         |policy| AdminLabel::SharePolicy(*policy).text(lang).to_owned(),
-        |policy| Intent::Admin(AdminIntent::SetChannelWebcam(channel, policy)),
+        |policy| {
+            Intent::Admin(AdminIntent::Channels(AdminChannelIntent::SetChannelWebcam(
+                channel, policy,
+            )))
+        },
     )
 }

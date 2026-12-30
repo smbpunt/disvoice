@@ -307,26 +307,30 @@ impl Render for Root {
 /// goes on top: modal window, launcher of the shares, and the strip that
 /// stands for the top row over them.
 fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpui::AnyElement> {
-    let panels = panels(view, ctx, window, cx).into_any_element();
     // Nothing on top: the call view then shows the watched share
     // image; the same rule ([`AppView::covered`]) removes it from there (F185).
     if !view.covered() {
-        return vec![panels];
+        return vec![panels(view, ctx, window, cx).into_any_element()];
     }
+    // The administration page hides everything: nothing is drawn under it, so
+    // that nothing there takes the keyboard (F575).
+    let alone = matches!(view.modal, Some(ModalView::Admin(_)));
+    let panels = (!alone).then(|| panels(view, ctx, window, cx).into_any_element());
     let viewer = view
         .image_viewer()
+        .filter(|_| !alone)
         .map(|viewer| views::image_viewer::render(viewer, ctx, window, cx));
     let modal = view
         .modal
         .as_ref()
-        .map(|modal| views::modals::render(modal, ctx, cx));
+        .map(|modal| views::modals::render(modal, view, ctx, cx));
     let launcher = view
         .launcher
         .as_ref()
         .map(|launcher| views::launcher::render(launcher, ctx));
     // Over them all, the window still moves and keeps its buttons (F228).
     let frame = views::top_bar::frame(window, ctx);
-    [Some(panels), viewer, modal, launcher, frame]
+    [panels, viewer, modal, launcher, frame]
         .into_iter()
         .flatten()
         .collect()

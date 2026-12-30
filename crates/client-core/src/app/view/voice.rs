@@ -15,7 +15,7 @@ use super::{
     VoiceIcon, VoiceLinkView,
 };
 use crate::audio::MuteState;
-use crate::i18n::{VoiceLabel, VoiceText};
+use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
@@ -25,12 +25,7 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
     let slot = model.slot(server)?;
     let state = states.state(server);
     let lang = model.lang();
-    let channel_name = state
-        .and_then(|state| state.channels().iter().find(|c| c.id == channel))
-        .map_or_else(
-            || VoiceLabel::UnnamedChannel.text(lang).to_owned(),
-            |c| c.name.to_string(),
-        );
+    let channel_name = channel_name(state, channel, lang);
     let server_name = super::server_items::name(slot, state);
     let reconnecting = matches!(slot.status, ConnectionStatus::Reconnecting { .. });
     let link = if reconnecting {
@@ -49,6 +44,27 @@ pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBa
         link,
         status: VoiceLabel::Link(link).text(lang).to_owned(),
     })
+}
+
+/// Voice channel I am in, seen from `server`: its name alone, "channel /
+/// server" when it is on another one (F577).
+pub(super) fn beside(
+    model: &AppModel,
+    server: ServerId,
+    states: &dyn ServerStates,
+) -> Option<String> {
+    let (at, channel) = states.active_voice()?;
+    if at == server {
+        return Some(channel_name(states.state(at), channel, model.lang()));
+    }
+    bar(model, states).map(|bar| bar.place)
+}
+
+fn channel_name(state: Option<&ServerState>, channel: ChannelId, lang: Lang) -> String {
+    state.and_then(|state| state.channel(channel)).map_or_else(
+        || VoiceLabel::UnnamedChannel.text(lang).to_owned(),
+        |channel| channel.name.to_string(),
+    )
 }
 
 fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {

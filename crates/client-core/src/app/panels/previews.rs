@@ -10,7 +10,7 @@ use disvoice_protocol::{
     FeatureState, LinkPreviewSettings, MAX_PREVIEW_DOMAINS, PreviewDomain, PreviewDomains,
 };
 
-use super::super::field_text::{Changes, FieldText, Revisions};
+use super::super::field_text::{FieldText, Revisions};
 use super::super::intent::{DomainList, Field};
 use crate::i18n::{Lang, LinkPreviewLabel, LinkPreviewText, Translated};
 
@@ -82,11 +82,6 @@ impl PreviewsPanel {
     /// Settings of the last change on its way.
     pub(crate) fn pending(&self) -> Option<&LinkPreviewSettings> {
         self.pending.as_ref()
-    }
-
-    /// A domain typed and not added yet (F68).
-    pub(crate) fn changes(&self) -> Changes {
-        self.allowed.changes().or(self.blocked.changes())
     }
 
     /// The input error said in the tab.

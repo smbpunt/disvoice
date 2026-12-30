@@ -7,8 +7,8 @@ use std::time::Duration;
 use disvoice_protocol::{Role, ServerMessage, ServerMute};
 
 use super::storage::{TestClock, advance};
-use super::{Harness, ME, user};
-use crate::app::intent::{DesktopIntent, Intent};
+use super::{BOB, Harness, ME, open_card, user};
+use crate::app::intent::{AdminIntent, DesktopIntent, Intent};
 use crate::app::view::AppView;
 use crate::i18n::{Notice, NoticeKind};
 use crate::servers::ServerId;
@@ -250,4 +250,22 @@ fn closing_a_text_already_gone_closes_nothing_else() {
     assert_eq!(said_after(&mut harness, seconds(2)), some(MUTED));
     harness.intent(copied.dismiss);
     assert_eq!(said(&mut harness), some(MUTED));
+}
+
+/// F559, F575: the banner is in sight on the administration page, a card over
+/// it included: its time runs.
+#[test]
+fn the_time_runs_on_the_administration_page() {
+    let mut harness = Harness::new();
+    harness.model.storage.clock = Arc::new(TestClock::stopped());
+    harness.connect(1, "Alpha", Role::Admin);
+    harness.intent(Intent::Admin(AdminIntent::Open));
+    for card in [false, true] {
+        if card {
+            harness.intent(open_card(BOB));
+        }
+        tell(&mut harness, NoticeKind::Success, "dit");
+        assert_eq!(said(&mut harness), some("dit"));
+        assert_eq!(said_after(&mut harness, seconds(2)), None, "{card}");
+    }
 }

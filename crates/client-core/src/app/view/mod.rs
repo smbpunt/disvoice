@@ -4,7 +4,6 @@
 mod about;
 mod actions;
 mod admin;
-mod admin_channel;
 mod admin_theme;
 mod admin_types;
 mod appearance;
@@ -50,7 +49,7 @@ mod navigation;
 mod note;
 pub(crate) mod notification;
 mod notifications;
-mod on_screen;
+pub(super) mod on_screen;
 mod own_share;
 mod panel_types;
 mod panels;
@@ -95,12 +94,13 @@ mod webcam_seats;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
+pub use admin::{
+    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminMemberView, AdminMembersView,
+    AdminServerView, BanOption, BanView, ParentOption, RoleChange,
+};
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};
-pub use admin_types::{
-    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
-    ParentOption, RoleChange,
-};
+pub use admin_types::AdminView;
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
 /// Backdrop of the window (F496 to F498, F502).

@@ -13,7 +13,9 @@ use super::attach::{attach, files, notice, prepared, requests, set_files};
 use super::pins::{SERVER, chat, opened};
 use super::{ANNONCES, Harness, ME, channel, message, message_id};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, Field, FilesIntent, Intent, ReplyIntent};
+use crate::app::intent::{
+    AdminChannelIntent, AdminIntent, Field, FilesIntent, Intent, ReplyIntent,
+};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::view::ComposerFilesView;
 use crate::i18n::TransferWhy;
@@ -382,10 +384,8 @@ fn the_files_setting_of_a_channel_goes_to_the_server() {
     let mut harness = opened(Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
     let annonces = channel(ANNONCES);
-    let commands = harness.intent(Intent::Admin(AdminIntent::SetChannelFiles(
-        annonces,
-        FilePolicy::Admins,
-    )));
+    let action = AdminChannelIntent::SetChannelFiles(annonces, FilePolicy::Admins);
+    let commands = harness.intent(Intent::Admin(AdminIntent::Channels(action)));
     assert!(matches!(
         commands.as_slice(),
         [Command::Request {

@@ -219,7 +219,7 @@ fn the_lost_music_never_goes_over_a_video() {
 /// F546: the "Server" tab draws the state of the music program, fault included.
 #[test]
 fn the_admin_sees_the_music_program() {
-    let admin = include_str!("../admin.rs");
+    let admin = include_str!("../admin_server.rs");
     let tab = section(admin, "fn server_tab(", "\n}");
     assert!(tab.contains("music_program(view, ctx)"));
     let block = section(admin, "fn music_program(", "\n}");

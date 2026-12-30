@@ -45,6 +45,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
         1,
         "a tooltip that opens over the pointer, away from the player, and under it",
     ),
+    (
+        "views/admin.rs",
+        2,
+        "Overlay::Window: a page of its own, nothing of the call is drawn under it",
+    ),
     ("views/attachments.rs", 1, CHAT),
     ("views/bubble.rs", 6, VIDEO),
     ("views/call.rs", 1, INSIDE),

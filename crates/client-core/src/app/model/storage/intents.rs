@@ -36,9 +36,8 @@ impl AppModel {
         };
         panel.error = None;
         match action {
-            StorageIntent::Open | StorageIntent::OpenFromAlert => show_tab(panel, storage),
-            // Handled above, without the menu.
-            StorageIntent::CloseAlert => Vec::new(),
+            // Handled above, without the page.
+            StorageIntent::OpenFromAlert | StorageIntent::CloseAlert => Vec::new(),
             StorageIntent::Refresh => read(panel, storage),
             StorageIntent::Plan(choice) => plan(panel, storage, choice),
             StorageIntent::Confirm => confirm(panel, storage),
@@ -68,19 +67,8 @@ impl AppModel {
             // Opening sends nothing.
             let _ = self.admin(AdminIntent::Open, states);
         }
-        let storage = &mut self.storage;
-        match admin_panel(&mut self.panel) {
-            Some(panel) => show_tab(panel, storage),
-            None => Vec::new(),
-        }
+        self.show_admin_tab(AdminTab::Storage, states)
     }
-}
-
-/// The "Storage" tab, its figures read again.
-fn show_tab(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
-    panel.tab = AdminTab::Storage;
-    panel.cancel();
-    read(panel, storage)
 }
 
 /// Cleanup chosen: what it would remove is asked first (F256).

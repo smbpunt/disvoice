@@ -11,11 +11,10 @@ use disvoice_protocol::{
 use super::AppModel;
 use super::admin::Request;
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab};
+use crate::app::intent::AdminTab;
 use crate::app::panels::Panel;
 use crate::app::states::ServerStates;
 use crate::i18n::AdminAction;
-use crate::servers::ServerId;
 
 /// Request that sets who may launch in `channel_id` (F541).
 pub(super) fn channel_right(channel_id: ChannelId, policy: PlaybackPolicy) -> Request {
@@ -36,26 +35,8 @@ pub(super) fn switch(state: FeatureState) -> Request {
 }
 
 impl AppModel {
-    /// Shows the "Server" tab and asks how the music program is.
-    pub(super) fn show_server_tab(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let mut commands = self.admin(AdminIntent::ShowTab(AdminTab::Server), states);
-        commands.extend(self.ask_music_program(states));
-        commands
-    }
-
-    /// Connected again with the tab open: what it says is to be asked again.
-    pub(super) fn music_program_after_cut(
-        &self,
-        server: ServerId,
-        states: &dyn ServerStates,
-    ) -> Option<Command> {
-        match &self.panel {
-            Some(Panel::Admin(panel)) if panel.server == server => self.ask_music_program(states),
-            Some(_) | None => None,
-        }
-    }
-
-    fn ask_music_program(&self, states: &dyn ServerStates) -> Option<Command> {
+    /// Asks how the music program is, the "Server" tab shown.
+    pub(super) fn ask_music_program(&self, states: &dyn ServerStates) -> Option<Command> {
         let server = match &self.panel {
             Some(Panel::Admin(panel)) if panel.tab == AdminTab::Server => panel.server,
             Some(_) | None => return None,

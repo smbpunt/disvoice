@@ -25,8 +25,6 @@ pub enum CleanupChoice {
 /// Action on the storage of the server whose admin menu is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StorageIntent {
-    /// Shows the "Storage" tab and reads its figures.
-    Open,
     /// "Refresh": reads the figures again (F255).
     Refresh,
     /// Asks what this cleanup would remove, shown before any
