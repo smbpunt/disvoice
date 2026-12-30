@@ -105,12 +105,11 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::MemberPicker(_) => 9,
         ModalView::LeaveGroup(_) => 10,
         ModalView::ServerPhoto(_) => 11,
-        ModalView::RemoveParticipant(_) => 12,
-        ModalView::OpenLink(_) => 13,
+        ModalView::OpenLink(_) => 12,
         // Needs a video: see `playback::watch` for this one.
-        ModalView::WatchAgreement(_) => 14,
+        ModalView::WatchAgreement(_) => 13,
         // Needs a music: see `playback::card_place` for this one.
-        ModalView::MusicCard(_) => 15,
+        ModalView::MusicCard(_) => 14,
     }
 }
 

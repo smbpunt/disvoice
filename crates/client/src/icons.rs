@@ -103,13 +103,15 @@ pub(crate) const PENCIL: &str = "icons/pencil.svg";
 const PIN_OFF: &str = "icons/pin-off.svg";
 pub(crate) const COPY: &str = WINDOW_RESTORE;
 pub(crate) const TRASH: &str = "icons/trash-2.svg";
+/// Kicks a member (F570).
+pub(crate) const KICK: &str = "icons/user-x.svg";
 /// Red check of the second press of a trash (F569).
 pub(crate) const CHECK: &str = "icons/check.svg";
 /// Category of the "Canaux" tab (D47).
 pub(crate) const LAYERS: &str = "icons/layers.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 50] = [
+const EMBEDDED: [(&str, &[u8]); 51] = [
     (LAYERS, include_bytes!("../assets/icons/layers.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
@@ -177,6 +179,7 @@ const EMBEDDED: [(&str, &[u8]); 50] = [
     (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
     (CHECK, include_bytes!("../assets/icons/check.svg")),
+    (KICK, include_bytes!("../assets/icons/user-x.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
     (VOLUME, include_bytes!("../assets/icons/volume-2.svg")),
     (VOLUME_OFF, include_bytes!("../assets/icons/volume-x.svg")),
@@ -254,6 +257,7 @@ pub(crate) fn message_action(action: MessageAction) -> &'static str {
         MessageAction::Pin => PIN,
         MessageAction::Unpin => PIN_OFF,
         MessageAction::CopyText => COPY,
+        MessageAction::RemovePreview => EYE_OFF,
         MessageAction::Delete => TRASH,
     }
 }

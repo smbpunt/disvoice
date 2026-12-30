@@ -3,7 +3,7 @@
 //! press elsewhere and the answer of the server do is decided here, without
 //! network nor screen; who judges and who saves the name is the model's.
 
-use disvoice_protocol::{ChannelId, MAX_NAME_CHARS};
+use disvoice_protocol::{ChannelId, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, UserId};
 
 use super::field_text::{FieldText, Revisions};
 use super::intent::AdminTarget;
@@ -21,6 +21,8 @@ pub enum EditTarget {
     Group(ServerId, ChannelId),
     /// A category or a channel, for the admins (F573, F574).
     Place(ServerId, AdminTarget),
+    /// The nickname of a member, for an admin, on their card (F283).
+    Nickname(ServerId, UserId),
 }
 
 impl EditTarget {
@@ -29,6 +31,7 @@ impl EditTarget {
         match self {
             Self::Folder(_) => MAX_FOLDER_NAME_CHARS,
             Self::Group(..) | Self::Place(..) => MAX_NAME_CHARS,
+            Self::Nickname(..) => MAX_NICKNAME_CHARS,
         }
     }
 }

@@ -18,7 +18,7 @@ use super::{Client, open_card, server, shown};
 use crate::address::ServerAddress;
 use crate::app::MemberCardView;
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::intent::{Field, Intent, MemberCardIntent};
+use crate::app::intent::{Field, GestureIntent, Intent, MemberCardIntent};
 use crate::app::view::{AppView, ModalView};
 use crate::audio::CueKind;
 use crate::connection::{ConnectRequest, Connection, connect};
@@ -162,12 +162,6 @@ fn card(view: &AppView) -> Option<&MemberCardView> {
     }
 }
 
-fn offers(card: &MemberCardView, label: &str) -> bool {
-    card.admin
-        .as_ref()
-        .is_some_and(|admin| admin.buttons.iter().any(|button| button.label == label))
-}
-
 /// Bob reads `banner` and hears "Profile changed by an admin"; Alice's
 /// card satisfies `followed`. Bob then closes the banner: an important text
 /// stays before the next one (F559).
@@ -211,17 +205,24 @@ async fn an_admin_moderates_a_profile_from_the_card() {
         })
         .await;
     let shown = card(&view).expect("card");
-    assert!(offers(shown, "Retirer la photo") && offers(shown, "Expulser"));
+    assert!(shown.remove_photo.is_some());
+    assert!(
+        shown
+            .admin
+            .as_ref()
+            .is_some_and(|admin| admin.kick.is_some())
+    );
     assert_eq!(shown.facts.get(2).map(String::as_str), Some("0 message"));
     // Only the sounds played from now on count.
     while bob.streams.try_recv().is_ok() {}
 
-    alice.send(Intent::MemberCard(MemberCardIntent::StartRename));
-    alice.send(Intent::Edit(Field::MemberNickname, "Robert".into()));
-    alice.send(Intent::Submit(Field::MemberNickname));
+    let pencil = shown.nickname.pencil.clone().expect("pencil").target;
+    alice.send(Intent::Gesture(GestureIntent::EditName(pencil)));
+    alice.send(Intent::Edit(Field::Rename, "Robert".into()));
+    alice.send(Intent::Submit(Field::Rename));
     let renamed = "Un admin a changé votre pseudo en Robert.";
     told((&mut alice, &mut bob), renamed, |card| {
-        card.nickname == "Robert"
+        card.nickname.text == "Robert"
     })
     .await;
     alice.send(Intent::MemberCard(MemberCardIntent::ClearTagline));
@@ -241,10 +242,9 @@ async fn an_admin_moderates_a_profile_from_the_card() {
     })
     .await;
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveAvatar));
-    alice.send(Intent::MemberCard(MemberCardIntent::ConfirmRemoveAvatar));
     let unpictured = "Un admin a retiré votre photo de profil.";
     told((&mut alice, &mut bob), unpictured, |card| {
-        !offers(card, "Retirer la photo")
+        card.remove_photo.is_none()
     })
     .await;
 

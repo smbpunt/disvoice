@@ -15,7 +15,7 @@ use super::super::super::field_text::{Changes, Revisions};
 use super::super::super::panels::profile::{MyProfile, PartState, ProfilePart, Value};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
-use super::{features, profile_page, shown};
+use super::{features, page_shown, shown};
 use crate::i18n::{ProfileLabel, ServersLabel, Translated};
 use crate::profile::{add_link, parse_link};
 use crate::servers::ServerId;
@@ -232,15 +232,15 @@ impl AppModel {
     /// Server shown and my identity on it, if my profile is read there,
     /// the part chosen by `part` enabled and the server still connected.
     pub(super) fn editable(
-        &mut self,
+        &self,
         states: &dyn ServerStates,
         part: impl Fn(ProfileFeatures) -> FeatureState,
     ) -> Option<(ServerId, UserId)> {
-        let page = profile_page(&mut self.panel)?;
-        let server = page.server()?;
+        let (server, mine) = page_shown(self.panel.as_ref())?.mine.as_ref()?;
+        let server = *server;
         // Nothing is saved before my profile is read (it would be
         // overwritten with an empty form).
-        page.mine_on(server)?.read()?;
+        mine.read()?;
         let online = self.slot(server).is_some_and(super::super::Slot::is_online);
         let enabled = part(features(states, server)?) == FeatureState::Enabled;
         let me = states.state(server)?.user_id();

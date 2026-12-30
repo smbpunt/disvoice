@@ -66,21 +66,15 @@ pub enum MemberCardIntent {
     /// "Open" of the warning: the interface has handed the address to the
     /// system browser; the warning closes.
     LinkOpened,
-    /// "Cancel" of the step in progress: link warning, rename, kick, ban.
+    /// "Cancel" of the step in progress: link warning, ban.
     Back,
     /// "Edit my profile", on my own card (F310).
     EditMine,
     /// "Send a direct message", on another's card (F378): shows our
     /// conversation, opened or created.
     SendDirect,
-    /// Shows the nickname input of an admin (F283).
-    StartRename,
-    /// Sends the nickname typed in [`super::Field::MemberNickname`].
-    ConfirmRename,
-    /// Asks to confirm the kick (F310).
+    /// « Expulser ? », pressed twice: kicks the member (F310).
     Kick,
-    /// Confirms the kick.
-    ConfirmKick,
     /// Shows the ban durations.
     StartBan,
     /// Chooses this duration, to confirm; [`BanChoice::Custom`] is not
@@ -90,14 +84,11 @@ pub enum MemberCardIntent {
     ConfirmBan,
     /// Gives this role to the member.
     SetRole(Role),
-    /// Clears the member's tagline (F296).
+    /// The trash of the tagline, pressed twice: clears it (F296).
     ClearTagline,
-    /// Removes this link of the member (F296); nothing leaves if it is no
+    /// The trash of this link, pressed twice (F296); nothing leaves if it is no
     /// longer in their profile.
     RemoveLink(ProfileLink),
-    /// Asks « Retirer la photo ? » before removing the member's picture
-    /// (F302, F377).
+    /// The trash of the picture, pressed twice (F302).
     RemoveAvatar,
-    /// « Retirer » of the question: removes the member's picture.
-    ConfirmRemoveAvatar,
 }

@@ -5,8 +5,8 @@
 
 use super::intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, CleanupChoice,
-    DirectIntent, DomainList, Field, GifIntent, Intent, LinkPreviewIntent, MemberCardIntent,
-    ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
+    DirectIntent, DomainList, Field, GifIntent, Intent, LinkPreviewIntent, ProfileIntent,
+    ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -28,8 +28,6 @@ pub(crate) enum Form {
     AdminServer,
     /// Administration, "Storage" tab (F256, F259, F267, F271).
     AdminStorage(TotalQuotaEntry),
-    /// Card of a member: nickname given by an admin (F283).
-    MemberNickname,
     /// The name changed in place by its pencil (F568).
     InlineEdit,
     /// Administration, "GIF" tab (F251).
@@ -154,7 +152,6 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
             Field::CleanupDirectDays,
         ],
         Form::InlineEdit => &[Field::Rename],
-        Form::MemberNickname => &[Field::MemberNickname],
         Form::MemberPicker => &[Field::MemberQuery],
         Form::AdminGifs(GifRenaming::Hidden) | Form::AdminTheme => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
@@ -181,7 +178,6 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::Password
         | Form::AdminToken
         | Form::InlineEdit
-        | Form::MemberNickname
         | Form::MemberPicker => fields(form).first().copied(),
         Form::AdminChannels(CategoryEntry::Shown) => Some(Field::NewCategory),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
@@ -255,7 +251,6 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::CleanupDirectDays => Some(Intent::Storage(StorageIntent::Plan(
             CleanupChoice::DirectOlderThan,
         ))),
-        Field::MemberNickname => Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         Field::MemberQuery => Some(Intent::Direct(DirectIntent::ConfirmPick)),
         Field::ProfileNickname => Some(Intent::Profile(ProfileIntent::SaveNickname)),
         Field::ProfileTagline => Some(Intent::Profile(ProfileIntent::SaveTagline)),

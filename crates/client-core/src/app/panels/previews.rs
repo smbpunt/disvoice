@@ -126,7 +126,6 @@ pub(crate) fn list_of(field: Field) -> Option<DomainList> {
         | Field::StorageAlertPercent
         | Field::CleanupDays
         | Field::CleanupDirectDays
-        | Field::MemberNickname
         | Field::ProfileNickname
         | Field::ProfileTagline
         | Field::ProfileLink

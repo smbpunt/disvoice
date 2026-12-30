@@ -9,7 +9,7 @@
 //! link is not found there is hidden while the message has a spoiler not
 //! revealed (A11). Without formatting there is no spoiler (A8).
 //!
-//! The cross that removes a preview is offered to its author and to an
+//! The entry of the menu of a message that removes a preview is offered to its author and to an
 //! admin of the server, for any message he reads, in a channel as in a
 //! conversation he is in: the right is read in his role on the server, not
 //! in `Authority::Participant`, which an admin has too and which moderates
@@ -108,8 +108,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Click on the cross of a preview: the request goes at once, without
-    /// confirmation (A7). A message that is gone, whose preview no longer
+    /// Second press on « Retirer ? » in the menu of a message. A message that is gone, whose preview no longer
     /// shows or is not mine to remove sends nothing. The preview goes when
     /// `link_preview_removed` comes back, a refusal is said in the banner.
     fn remove_preview(&mut self, message: MessageId, states: &dyn ServerStates) -> Vec<Command> {
@@ -150,6 +149,24 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Option<(ServerId, LinkPreview, bool)> {
         self.sync_bodies(states);
+        self.preview_there(message, states)
+    }
+
+    /// Does the menu of this message of the displayed chat remove a preview?
+    pub(super) fn offers_preview_removal(
+        &self,
+        message: MessageId,
+        states: &dyn ServerStates,
+    ) -> bool {
+        let shown = self.preview_there(message, states);
+        shown.is_some_and(|(_, _, mine)| mine)
+    }
+
+    fn preview_there(
+        &self,
+        message: MessageId,
+        states: &dyn ServerStates,
+    ) -> Option<(ServerId, LinkPreview, bool)> {
         let (server, channel) = self.chat_shown(states)?;
         let state = states.state(server)?;
         let formatting = state.place(channel).map(PlaceInfo::formatting)?;

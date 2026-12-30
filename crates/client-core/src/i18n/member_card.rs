@@ -18,14 +18,16 @@ pub enum MemberCardLabel {
     EditMine,
     /// Title of the admin actions.
     AdminTitle,
-    /// Admin: change the nickname (F283).
+    /// Admin: tooltip of the pencil of the nickname (F283).
     Rename,
-    /// Placeholder of the nickname input.
-    NewNickname,
     /// Admin: clear the tagline (F296).
     ClearTagline,
+    /// Tooltip of the icon that kicks: what it does, and that it can be undone.
+    KickHint,
     /// Admin: remove a link (F296).
     RemoveLink,
+    /// Admin: names the picture, beside its trash (F302).
+    Photo,
     /// Admin: remove the picture (F302).
     RemoveAvatar,
     /// Warning before a link (F295).

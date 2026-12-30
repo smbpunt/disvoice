@@ -1,10 +1,10 @@
 //! Groups on screen (F318 to F321, F331): the member picker, the
-//! questions before leaving and before removing
-//! someone, what the header of a group offers (add, rename, leave) and
+//! question before leaving, what the header of a group offers (add, rename, leave) and
 //! the menu of a participant (remove).
 
 use disvoice_protocol::{ConversationKind, DirectAvailability, UserId};
 
+use super::super::arming::ArmTarget;
 use super::super::inline_edit::EditTarget;
 use super::super::intent::{DirectIntent, Intent, ParticipantIntent};
 use super::super::model::AppModel;
@@ -14,7 +14,9 @@ use super::super::model::photos::PhotoKey;
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::{FieldView, MemberMenuView, ModalView, NameView, field_view};
-use crate::i18n::{CommonLabel, ConnectionText, DirectText, GroupLabel, GroupText, Lang};
+use crate::i18n::{
+    CommonLabel, ConnectionText, DirectText, GestureLabel, GroupLabel, GroupText, Lang,
+};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 use crate::state::conversations::ListedConversation;
@@ -72,17 +74,6 @@ pub struct LeaveGroupView {
     /// « Annuler »: nothing is sent.
     pub cancel: (String, Intent),
     /// « Quitter ».
-    pub confirm: (String, Intent),
-}
-
-/// "Remove {nickname} from the group?" (F380).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoveParticipantView {
-    /// The question.
-    pub question: String,
-    /// « Annuler »: nothing is sent.
-    pub cancel: (String, Intent),
-    /// « Retirer ».
     pub confirm: (String, Intent),
 }
 
@@ -240,18 +231,6 @@ pub(super) fn actions(
     })
 }
 
-/// "Remove {nickname} from the group?" (F380); « Annuler » sends nothing.
-pub(super) fn remove_question(lang: Lang, nickname: String) -> RemoveParticipantView {
-    RemoveParticipantView {
-        question: GroupText::RemoveQuestion(nickname).text(lang),
-        cancel: cancel(lang),
-        confirm: (
-            GroupLabel::Remove.text(lang).to_owned(),
-            Intent::Direct(DirectIntent::Participant(ParticipantIntent::ConfirmRemove)),
-        ),
-    }
-}
-
 /// The menu of a participant, for the manager, never on themself
 /// (F380): open by a right click, then « Retirer du groupe ».
 pub(super) fn participant_menu(
@@ -265,17 +244,19 @@ pub(super) fn participant_menu(
     }
     let id = conversation.id();
     let open = model.direct.participant_menu == Some((server, id, user));
+    let lang = model.lang();
+    let nickname = conversation.participant(user);
+    let nickname = nickname.map(|user| user.nickname.to_string());
+    let hint = GroupText::RemoveHint(nickname.unwrap_or_default()).text(lang);
     Some(MemberMenuView {
         open: Intent::Direct(DirectIntent::Participant(ParticipantIntent::OpenMenu(
             id, user,
         ))),
         remove: open.then(|| {
-            (
-                GroupLabel::RemoveFromGroup.text(model.lang()).to_owned(),
-                Intent::Direct(DirectIntent::Participant(ParticipantIntent::Remove(
-                    id, user,
-                ))),
-            )
+            let target = ArmTarget::Participant(server, id, user);
+            let label = GroupLabel::RemoveFromGroup.text(lang);
+            let question = GestureLabel::RemoveQuestion.text(lang);
+            model.confirm_view(target, (label, question, &hint))
         }),
     })
 }

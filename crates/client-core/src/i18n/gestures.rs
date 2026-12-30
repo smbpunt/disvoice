@@ -11,6 +11,14 @@ pub enum GestureLabel {
     NameUnsaved,
     /// Beside a trash, or in place of a text, after the first press (F569).
     DeleteQuestion,
+    /// The same, for what is taken away rather than deleted (F570).
+    RemoveQuestion,
+    /// "Empty the queue", after the first press (F562).
+    ClearQuestion,
+    /// "Stop everything", after the first press (F562).
+    StopQuestion,
+    /// Beside the icon that kicks, after the first press (F570).
+    KickQuestion,
 }
 
 impl GestureLabel {

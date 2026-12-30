@@ -217,14 +217,7 @@ impl AppModel {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
         };
-        let Some(state) = states.state(server) else {
-            return Vec::new();
-        };
-        let allowed = state.messages(channel).into_iter().any(|message| {
-            message.id == id
-                && (message.author_id == state.user_id() || state.authority(channel).moderates())
-        });
-        if !allowed {
+        if !deletable((server, channel), id, states) {
             return Vec::new();
         }
         vec![Command::Request {
@@ -333,5 +326,19 @@ pub(super) fn mark_read(
         server,
         channel,
         message: last,
+    })
+}
+
+/// May I delete this message: one of mine, or any for an admin (F33, F34)?
+pub(super) fn deletable(
+    (server, channel): (ServerId, ChannelId),
+    id: MessageId,
+    states: &dyn ServerStates,
+) -> bool {
+    states.state(server).is_some_and(|state| {
+        state.messages(channel).into_iter().any(|message| {
+            message.id == id
+                && (message.author_id == state.user_id() || state.authority(channel).moderates())
+        })
     })
 }

@@ -2,8 +2,8 @@
 //! paint, and what covers them.
 
 use super::{
-    AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, ModalView, MosaicView,
-    SideView, TileStage, TileView, ViewerFeed,
+    AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, MemberView,
+    MessageView, ModalView, MosaicView, SideView, TileStage, TileView, ViewerFeed,
 };
 use crate::app::intent::SettingsTab;
 
@@ -19,12 +19,14 @@ pub(super) fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>)
 /// What keeps Tab for itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabGround {
-    /// The settings page.
+    /// The settings page, on the tabs that have a pencil, a trash or a cross.
     Settings,
     /// The administration page.
     Admin,
-    /// The card of a member over the administration page.
-    AdminCard,
+    /// The card of a member, alone or over the administration page.
+    Card,
+    /// The dialog of the picture of the server.
+    ServerPhoto,
 }
 
 impl AppView {
@@ -94,7 +96,8 @@ impl AppView {
 
     /// Something of the page takes the keyboard by Tab: the videos (F461),
     /// the bar of what plays, its card or its queue (F527, F528), the pencil of a
-    /// group (F572), and nothing is over it.
+    /// group, a menu that asks twice, the crosses of the files over the composer
+    /// (F572), and nothing is over it.
     pub fn reached_by_tab(&self) -> bool {
         // The card of the music floats over the page without closing it; any
         // other window keeps the keyboard for itself.
@@ -108,19 +111,26 @@ impl AppView {
         self.mosaic().is_some()
             || self.shows_a_banner()
             || matches!(self.side(), Some(SideView::Queue(_)))
-            || self.renames_from_the_header()
+            || self.gestures_in_the_chat()
     }
 
-    /// The displayed place has a pencil, a group I manage (F379, F572).
-    fn renames_from_the_header(&self) -> bool {
-        match &self.main {
-            MainView::Server(server) => server
-                .chat()
-                .is_some_and(|chat| chat.title.pencil.is_some()),
-            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
-                false
-            }
-        }
+    /// The displayed place has a pencil, a group I manage (F379), a menu open
+    /// on a message or a participant, or files with their cross (F571).
+    fn gestures_in_the_chat(&self) -> bool {
+        let MainView::Server(server) = &self.main else {
+            return false;
+        };
+        let participant = |member: &MemberView| {
+            let menu = member.menu.as_ref();
+            menu.is_some_and(|menu| menu.remove.is_some())
+        };
+        server.members.members.iter().any(participant)
+            || server.chat().is_some_and(|chat| {
+                let files = &chat.composer.files;
+                chat.title.pencil.is_some()
+                    || !(files.draft.is_empty() && files.editing.is_empty())
+                    || chat.messages.iter().any(MessageView::menu_open)
+            })
     }
 
     /// Does Tab move the keyboard over the page? Also in a server, offline
@@ -136,18 +146,31 @@ impl AppView {
     }
 
     /// What Tab walks in the order of the screen without ever leaving it: the
-    /// « Profil » tab, its fields and its trashes (F572), the administration
-    /// page (F575), or the card over that page (F587).
+    /// tabs of the settings with trashes or crosses (F572), the administration
+    /// page (F575), the card of a member (F587), or the dialog of the picture
+    /// of the server.
     pub fn tab_stays_in(&self) -> Option<TabGround> {
         let ground = match &self.modal {
-            Some(ModalView::Settings(settings)) if settings.tab() == SettingsTab::Profile => {
+            Some(ModalView::Settings(settings)) if self.tab_walks(settings.tab()) => {
                 TabGround::Settings
             }
-            Some(ModalView::Admin(admin)) if admin.card.is_some() => TabGround::AdminCard,
+            Some(ModalView::MemberCard(_)) => TabGround::Card,
+            Some(ModalView::Admin(admin)) if admin.card.is_some() => TabGround::Card,
+            Some(ModalView::ServerPhoto(_)) => TabGround::ServerPhoto,
             Some(ModalView::Admin(_)) => TabGround::Admin,
             _ => return None,
         };
         self.launcher.is_none().then_some(ground)
+    }
+
+    /// Has this tab something for Tab (F572)? Not while a key is awaited for a
+    /// shortcut: Tab may be that key.
+    fn tab_walks(&self, tab: SettingsTab) -> bool {
+        match tab {
+            SettingsTab::Profile | SettingsTab::Appearance => true,
+            SettingsTab::Shortcuts => !self.captures_input(),
+            SettingsTab::Audio | SettingsTab::Notifications | SettingsTab::About => false,
+        }
     }
 
     fn side(&self) -> Option<&SideView> {

@@ -5,12 +5,17 @@
 
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::ProfileLink;
+use disvoice_protocol::{
+    AvatarId, ChannelId, MessageId, PlaybackMedia, ProfileLink, Tagline, UserId,
+};
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminTarget, Intent, LibraryIntent, ProfileIntent,
+    AdminChannelIntent, AdminIntent, AdminTarget, CardTarget, DirectIntent, Intent, LibraryIntent,
+    LinkPreviewIntent, MemberCardIntent, ParticipantIntent, PlaybackOrder, ProfileIntent,
+    QueueOrder, ServerPhotoIntent, ThemeIntent,
 };
 use super::library::FolderId;
+use super::themes::library::ImportedId;
 use crate::servers::ServerId;
 
 /// Least time between the two presses: a double click confirms nothing.
@@ -20,7 +25,8 @@ const NOT_BEFORE: Duration = Duration::from_millis(500);
 const WAITS_FOR: Duration = Duration::from_secs(4);
 
 /// What a trash, a menu entry or a named button takes away. Every place
-/// that asks twice has its variant here.
+/// that asks twice has its variant here. What another can replace (a picture,
+/// a tagline) is named with its value: the new one was not asked about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArmTarget {
     /// A folder of "Your servers"; its servers stay (F176).
@@ -30,6 +36,37 @@ pub enum ArmTarget {
     /// A category, whose channels stay, or a channel with its history
     /// (F574, F580).
     Place(ServerId, AdminTarget),
+    /// A message, from its menu (F34, F226).
+    Message(ServerId, ChannelId, MessageId),
+    /// The preview of the link of a message, from the same menu (F394).
+    Preview(ServerId, ChannelId, MessageId),
+    /// A participant of a group, from their menu (F380).
+    Participant(ServerId, ChannelId, UserId),
+    /// This picture of mine on this server (F302).
+    MyPhoto(ServerId, AvatarId),
+    /// This picture of this server (F362).
+    ServerPhoto(ServerId, AvatarId),
+    /// A theme imported on this machine (F504).
+    ImportedTheme(ImportedId),
+    /// What waits in this queue (F562).
+    Queue(ServerId, ChannelId, PlaybackMedia),
+    /// What plays in this queue, and what waits (F562).
+    Playback(ServerId, ChannelId, PlaybackMedia),
+    /// What the card of this member offers an admin to take away.
+    Card(CardTarget, CardLoss),
+}
+
+/// What an admin takes away from the card of a member.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardLoss {
+    /// Their connection (F310).
+    Kick,
+    /// This picture (F302).
+    Photo(AvatarId),
+    /// This tagline (F296).
+    Tagline(Tagline),
+    /// This link (F296).
+    Link(ProfileLink),
 }
 
 impl ArmTarget {
@@ -51,8 +88,39 @@ impl ArmTarget {
             Self::Place(_, target) => {
                 Intent::Admin(AdminIntent::Channels(AdminChannelIntent::Delete(*target)))
             }
+            Self::Message(_, _, message) => Intent::DeleteMessage(*message),
+            Self::Preview(_, _, message) => {
+                Intent::LinkPreview(LinkPreviewIntent::Remove(*message))
+            }
+            Self::Participant(_, channel, user) => Intent::Direct(DirectIntent::Participant(
+                ParticipantIntent::Remove(*channel, *user),
+            )),
+            Self::MyPhoto(..) => Intent::Profile(ProfileIntent::RemovePhoto),
+            Self::ServerPhoto(..) => Intent::ServerPhoto(ServerPhotoIntent::Remove),
+            Self::ImportedTheme(theme) => Intent::Theme(ThemeIntent::Remove(*theme)),
+            Self::Queue(server, channel, media) => {
+                whole((*server, *channel), *media, QueueOrder::Clear)
+            }
+            Self::Playback(server, channel, media) => {
+                whole((*server, *channel), *media, QueueOrder::Stop)
+            }
+            Self::Card(_, loss) => Intent::MemberCard(match loss {
+                CardLoss::Kick => MemberCardIntent::Kick,
+                CardLoss::Photo(_) => MemberCardIntent::RemoveAvatar,
+                CardLoss::Tagline(_) => MemberCardIntent::ClearTagline,
+                CardLoss::Link(link) => MemberCardIntent::RemoveLink(link.clone()),
+            }),
         }
     }
+}
+
+/// An order on a whole queue.
+fn whole(
+    (server, channel): (ServerId, ChannelId),
+    media: PlaybackMedia,
+    order: QueueOrder,
+) -> Intent {
+    Intent::PlaybackOrder(server, channel, PlaybackOrder::Whole(media, order))
 }
 
 /// What a press does.

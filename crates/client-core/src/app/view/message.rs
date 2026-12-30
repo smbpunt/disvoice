@@ -147,11 +147,13 @@ fn offered(
         authority: state.authority(place.1),
         entry: state.entry(place.1),
         pin: message.pin,
+        preview: AppModel::may_remove_preview(state, message)
+            && model.shown_preview(state, message, place).is_some(),
     };
     let open = model
         .message_menu
         .is_open_on((place.0, place.1), message.id);
-    actions::views(message, body, standing, model.lang(), open)
+    actions::views(model, ((place.0, place.1), message), body, standing, open)
 }
 
 /// Text of a message ready to draw, from its document kept by the

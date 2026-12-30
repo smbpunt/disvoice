@@ -3,9 +3,9 @@
 
 use disvoice_protocol::{LinkSite, Status, UserId};
 
+use super::super::gestures::{ConfirmView, NameView};
 use super::super::moderation::ModerationView;
 use super::super::panel_types::SliderView;
-use super::super::types::FieldView;
 use super::place::CardPlacement;
 use crate::app::intent::Intent;
 use crate::app::model::photos::PhotoKey;
@@ -22,8 +22,10 @@ pub struct MemberCardView {
     pub monogram: Monogram,
     /// The member's picture, once in memory (F300, F311).
     pub photo: Option<PhotoKey>,
-    /// Current nickname.
-    pub nickname: String,
+    /// The trash of the picture, for an admin (F302).
+    pub remove_photo: Option<ConfirmView>,
+    /// Current nickname, with its pencil for an admin (F283).
+    pub nickname: NameView,
     /// Status shown by the badge; `None`: offline, or Invisible seen by
     /// another (F309). Mine shows "Invisible" (F285).
     pub status: Option<Status>,
@@ -31,6 +33,8 @@ pub struct MemberCardView {
     pub status_label: String,
     /// Tagline, plain text (F293).
     pub tagline: Option<String>,
+    /// The trash of the tagline, for an admin (F296).
+    pub remove_tagline: Option<ConfirmView>,
     /// Links, in the member's order (F295).
     pub links: Vec<CardLinkView>,
     /// "Member since…", role, "{n} messages" (F307); empty until the
@@ -53,23 +57,10 @@ pub struct MemberCardView {
     pub voice: Option<ModerationView>,
     /// Other admin actions, under their title (F310).
     pub admin: Option<CardAdminView>,
-    /// Step in progress: link warning, nickname, kick, ban.
+    /// Step in progress: link warning, ban.
     pub step: Option<CardStepView>,
     /// The cross, with its tooltip.
     pub close: CardButtonView,
-}
-
-impl MemberCardView {
-    /// The nickname input, while it is shown.
-    pub fn nickname_field(&self) -> Option<&FieldView> {
-        match &self.step {
-            Some(CardStepView::Rename { field, .. }) => Some(field),
-            Some(
-                CardStepView::Link { .. } | CardStepView::Confirm { .. } | CardStepView::Ban { .. },
-            )
-            | None => None,
-        }
-    }
 }
 
 /// A link of the card: icon of its site and handle (F295).
@@ -83,8 +74,8 @@ pub struct CardLinkView {
     pub handle: String,
     /// Click: the warning first.
     pub open: Intent,
-    /// "Remove this link", for an admin (F296).
-    pub remove: Option<CardButtonView>,
+    /// Its trash, for an admin (F296).
+    pub remove: Option<ConfirmView>,
 }
 
 /// "Send a direct message" of a card (F378).
@@ -113,7 +104,9 @@ pub struct CardButtonView {
 pub struct CardAdminView {
     /// Title of the part.
     pub title: String,
-    /// Kick, ban, role, nickname, tagline, picture, in this order.
+    /// « Expulser », an icon that asks « Expulser ? » (F570).
+    pub kick: Option<ConfirmView>,
+    /// Ban, then role.
     pub buttons: Vec<CardButtonView>,
 }
 
@@ -123,22 +116,11 @@ pub enum CardStepView {
     /// "Open this link in your browser?" with the whole address (F295),
     /// rebuilt from the site and the handle.
     Link(super::super::LinkWarningView),
-    /// New nickname typed by an admin (F283).
-    Rename {
-        /// Input of [`crate::app::intent::Field::MemberNickname`].
-        field: FieldView,
-        /// Placeholder of the input.
-        placeholder: String,
-        /// "Rename".
-        confirm: CardButtonView,
-        /// "Cancel".
-        cancel: CardButtonView,
-    },
-    /// Kick or ban to confirm.
+    /// Ban to confirm.
     Confirm {
         /// Question.
         question: String,
-        /// "Kick" or "Ban", in red.
+        /// "Ban", in red.
         confirm: CardButtonView,
         /// "Cancel".
         cancel: CardButtonView,

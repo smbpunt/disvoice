@@ -1,14 +1,15 @@
 //! A member's card across servers (F308, F310): opened on the home for
 //! the server of the entry, its actions go to that server, "Edit my
 //! profile" opens my profile there; a card of another server replaces
-//! the open one, unless a modified nickname is being typed.
+//! the open one.
 
 use disvoice_protocol::{ClientMessage, ProfileRequest, Role, UserId};
 
 use super::member_card_places::click;
 use super::{BOB, Harness, ME, user};
 use crate::app::command::{Asked, Command};
-use crate::app::intent::{CardTarget, Field, Intent, MemberCardIntent};
+use crate::app::inline_edit::EditTarget;
+use crate::app::intent::{CardAnchor, CardTarget, Field, GestureIntent, Intent, MemberCardIntent};
 use crate::servers::ServerId;
 
 const ONE: ServerId = ServerId(1);
@@ -62,8 +63,7 @@ fn edit_mine_from_the_home_opens_the_profile_of_the_card_server() {
 fn an_admin_action_from_the_home_goes_to_the_entry_server() {
     let mut harness = at_home(Role::Admin);
     click(&mut harness, CardTarget::new(TWO, user(BOB)));
-    act(&mut harness, MemberCardIntent::Kick);
-    let commands = act(&mut harness, MemberCardIntent::ConfirmKick);
+    let commands = act(&mut harness, MemberCardIntent::Kick);
     let sent = commands.iter().find_map(|command| match command {
         Command::Request {
             server,
@@ -86,14 +86,26 @@ fn a_card_of_another_server_replaces_the_open_one() {
     assert_eq!(card_server(&harness), Some(TWO));
 }
 
-/// F306: a modified nickname being typed keeps its card, even against a
-/// card of another server.
+/// F306, F587: a nickname being typed is saved on its server when a card of
+/// another one takes the place.
 #[test]
-fn a_nickname_being_typed_keeps_the_card_against_another_server() {
+fn another_card_saves_the_nickname_being_typed_on_its_server() {
     let mut harness = at_home(Role::Admin);
     click(&mut harness, CardTarget::new(ONE, user(BOB)));
-    act(&mut harness, MemberCardIntent::StartRename);
-    harness.intent(Intent::Edit(Field::MemberNickname, "Robert".to_owned()));
-    assert_eq!(click(&mut harness, CardTarget::new(TWO, user(BOB))), None);
-    assert_eq!(card_server(&harness), Some(ONE));
+    let target = EditTarget::Nickname(ONE, user(BOB));
+    harness.intent(Intent::Gesture(GestureIntent::EditName(target)));
+    harness.intent(Intent::Edit(Field::Rename, "Robert".to_owned()));
+    let anchor = CardAnchor::new(400, 300, 1440, 900);
+    let other = MemberCardIntent::Open(CardTarget::new(TWO, user(BOB)), anchor);
+    let commands = act(&mut harness, other);
+    let renamed = commands.iter().find_map(|command| match command {
+        Command::Request {
+            server,
+            message: ClientMessage::Profile(ProfileRequest::SetNickname { user_id, .. }),
+            ..
+        } => Some((*server, *user_id)),
+        _ => None,
+    });
+    assert_eq!(renamed, Some((ONE, user(BOB))));
+    assert_eq!(card_server(&harness), Some(TWO));
 }

@@ -65,6 +65,10 @@ pub(crate) const ADMIN_PAGE: &str = "AdminPage";
 /// in it (F587).
 pub(crate) const MEMBER_CARD: &str = "MemberCard";
 
+/// Context of the dialog of the picture of the server, where Tab goes round
+/// (F572).
+pub(crate) const SERVER_PHOTO: &str = "ServerPhoto";
+
 /// Context of the input fields.
 pub(crate) const TEXT_INPUT: &str = "TextInput";
 

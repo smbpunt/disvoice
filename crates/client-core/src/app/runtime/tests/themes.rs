@@ -103,7 +103,6 @@ async fn a_theme_is_imported_kept_replaced_and_removed() {
 
     let id = chosen(dir.path()).expect("choice saved");
     app.send(Intent::Theme(ThemeIntent::Remove(id)));
-    app.send(Intent::Theme(ThemeIntent::ConfirmRemove));
     let view = wait(&app, "removed", |view| {
         tab(view).is_some_and(|tab| tab.imported.is_empty())
     })

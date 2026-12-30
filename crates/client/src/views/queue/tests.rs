@@ -97,9 +97,9 @@ fn queue(titles: &[&str], motion: MotionPreference) -> QueueView {
         buttons: QueueButtonsView {
             next: None,
             clear: None,
+            clear_mine: None,
             stop: None,
         },
-        clearing: None,
         items: items.map(|(title, number)| item(number, title)).collect(),
         movable: true,
         note: None,

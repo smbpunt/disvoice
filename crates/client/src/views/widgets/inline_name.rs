@@ -3,6 +3,7 @@
 //! everything else is here, the same in every list.
 
 use disvoice_client_core::app::{GestureIntent, Intent, NameFieldView, NameView, PencilView};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Div, InteractiveElement as _, MouseButton, ParentElement as _, SharedString,
     Stateful, StatefulInteractiveElement as _, Styled as _, deferred, div, svg,
@@ -22,8 +23,6 @@ pub(crate) enum Ground {
     Page,
     /// In something already painted over the page (the card of a member):
     /// GPUI refuses a second such layer, the reason goes under the field.
-    // Drawn by a screen to come: card of a member, F586.
-    #[cfg_attr(not(test), expect(dead_code))]
     Floating,
 }
 
@@ -77,7 +76,11 @@ fn edited(
     let place = div()
         .relative()
         .w_full()
-        .min_w(t.size.folder_menu)
+        .map(|place| match ground {
+            Ground::Page => place.min_w(t.size.folder_menu),
+            // A card is narrow: the field takes the room there is.
+            Ground::Floating => place.min_w_0(),
+        })
         .child(name.invisible())
         .child(
             div()
@@ -111,6 +114,7 @@ fn edited(
             .flex()
             .flex_col()
             .gap(t.space.sm)
+            .flex_1()
             .min_w_0()
             .child(place)
             .child(reason),

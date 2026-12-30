@@ -1,13 +1,12 @@
 //! The menu of a participant of a group (F380): a right click on them,
 //! in the right column, offers « Retirer du groupe » to the manager,
-//! which asks first. The server keeps the rule: the client only hides
+//! which takes two presses (F570). The server keeps the rule: the client only hides
 //! what it would refuse.
 
 use disvoice_protocol::{ChannelId, ConversationKind, DirectRequest, UserId};
 
 use super::super::command::Command;
 use super::super::intent::ParticipantIntent;
-use super::super::modal::Modal;
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::groups::group_request;
@@ -57,8 +56,9 @@ impl AppModel {
             ParticipantIntent::OpenMenu(channel, user) => {
                 self.open_participant_menu(channel, user, states);
             }
-            ParticipantIntent::Remove(channel, user) => self.ask_remove(channel, user, states),
-            ParticipantIntent::ConfirmRemove => return self.remove_confirmed(states),
+            ParticipantIntent::Remove(channel, user) => {
+                return self.remove_participant(channel, user, states);
+            }
             // Closed already, like every menu, by any action.
             ParticipantIntent::CloseMenu => {}
         }
@@ -81,24 +81,17 @@ impl AppModel {
         }
     }
 
-    /// « Retirer du groupe »: the question comes first (F380).
-    fn ask_remove(&mut self, channel: ChannelId, user: UserId, states: &dyn ServerStates) {
-        let Some(server) = self.selected() else {
-            return;
-        };
-        if self.removal_allowed((server, channel, user), states) {
-            self.modals
-                .push(Modal::ConfirmRemove(server, channel, user));
-        }
-    }
-
-    /// « Retirer » of the question: the request goes to the server, which
+    /// « Retirer ? », pressed again: the request goes to the server, which
     /// decides (F318).
-    fn remove_confirmed(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(Modal::ConfirmRemove(server, channel, user)) = self.modals.front().cloned() else {
+    fn remove_participant(
+        &mut self,
+        channel: ChannelId,
+        user: UserId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(server) = self.selected() else {
             return Vec::new();
         };
-        self.modals.pop();
         if !self.removal_allowed((server, channel, user), states) {
             return Vec::new();
         }
@@ -111,34 +104,23 @@ impl AppModel {
         )]
     }
 
+    /// Is the menu open on this participant, whom I may remove?
+    pub(super) fn participant_waits(
+        &self,
+        spot: (ServerId, ChannelId, UserId),
+        states: &dyn ServerStates,
+    ) -> bool {
+        self.direct.participant_menu == Some(spot) && self.removal_allowed(spot, states)
+    }
+
     /// After an action or an event: the menu closes when a window opens
-    /// over the chat, and the menu and the question close when the
-    /// participant or the group is gone, or when I no longer manage it.
+    /// over the chat, when the participant or the group is gone, or when I
+    /// no longer manage it.
     pub(super) fn settle_removal(&mut self, states: &dyn ServerStates) {
         if let Some(spot) = self.direct.participant_menu
             && (!self.nothing_over_the_chat() || !self.removal_allowed(spot, states))
         {
             self.direct.participant_menu = None;
-        }
-        let stale: Vec<Modal> = self
-            .modals
-            .iter()
-            .filter(|modal| match modal {
-                Modal::ConfirmRemove(server, channel, user) => {
-                    !self.removal_allowed((*server, *channel, *user), states)
-                }
-                Modal::Fingerprint(_)
-                | Modal::InviteMismatch(_)
-                | Modal::Password(_)
-                | Modal::ConfirmRemoval(_)
-                | Modal::ConfirmLeave(..)
-                | Modal::ServerPhoto(_)
-                | Modal::OpenLink(_) => false,
-            })
-            .cloned()
-            .collect();
-        for modal in &stale {
-            self.modals.withdraw(modal);
         }
     }
 }

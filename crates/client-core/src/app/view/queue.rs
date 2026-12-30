@@ -8,16 +8,18 @@ use std::time::Duration;
 use disvoice_protocol::ChannelId;
 use disvoice_protocol::{PlaybackEntry, PlaybackEntryId, PlaybackMedia, Role};
 
+use super::super::arming::ArmTarget;
 use super::super::intent::{Intent, PlaybackOrder, QueueOrder};
 use super::super::model::AppModel;
 use super::super::model::playback::{QueueOf, sees_queue};
 use super::super::playback::{ChannelFacts, DropSide, drop_side};
 use super::super::states::ServerStates;
+use super::ConfirmView;
 use super::banner::{PlaybackBannerView, PlayingView, banner, item};
 use super::music_card::{self, MusicCardView};
 use super::playback::clock;
 use crate::desktop::MotionPreference;
-use crate::i18n::{CommonLabel, Lang, PlaybackLabel, PlaybackText};
+use crate::i18n::{GestureLabel, Lang, PlaybackLabel, PlaybackText};
 #[cfg(feature = "test-support")]
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -53,8 +55,6 @@ pub struct QueueView {
     pub music: Option<Box<MusicCardView>>,
     /// Its buttons (F562).
     pub buttons: QueueButtonsView,
-    /// The question of "Vider la file", in the place of the buttons.
-    pub clearing: Option<QueueClearView>,
     /// What waits, in order. Shared with the list, which draws only the rows on
     /// screen.
     pub items: Arc<[QueueItemView]>,
@@ -96,28 +96,22 @@ impl QueueId {
 pub struct QueueButtonsView {
     /// "Suivant", unless what plays is shown over the queue with its own.
     pub next: Option<(String, Intent)>,
-    /// "Vider la file", which asks first, or "Retirer mes demandes".
-    pub clear: Option<(String, Intent)>,
-    /// "Tout arrêter".
-    pub stop: Option<(String, Intent)>,
+    /// "Vider la file", pressed twice (admins).
+    pub clear: Option<ConfirmView>,
+    /// "Retirer mes demandes", in one press (members).
+    pub clear_mine: Option<(String, Intent)>,
+    /// "Tout arrêter", pressed twice.
+    pub stop: Option<ConfirmView>,
 }
 
 impl QueueButtonsView {
     /// Is there none?
     pub fn is_empty(&self) -> bool {
-        self.next.is_none() && self.clear.is_none() && self.stop.is_none()
+        self.next.is_none()
+            && self.clear.is_none()
+            && self.clear_mine.is_none()
+            && self.stop.is_none()
     }
-}
-
-/// The question of "Vider la file" (F562).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueClearView {
-    /// What goes, and what does not.
-    pub question: String,
-    /// "Annuler".
-    pub keep: (String, Intent),
-    /// "Vider".
-    pub clear: (String, Intent),
 }
 
 /// Where a dragged row goes, dropped on another of `items`; `None`: nowhere.
@@ -197,8 +191,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
     let topped = banner.is_some() || music.is_some();
     Some(QueueView {
         id,
-        buttons: buttons(id, state.role(), (&facts, topped), lang),
-        clearing: (model.playback.clearing == Some(of)).then(|| clearing(id, lang)),
+        buttons: buttons(model, id, state.role(), (&facts, topped)),
         movable: facts.admin().is_ok(),
         title: PlaybackLabel::Queue(media).text(lang).to_owned(),
         channel: info.name.to_string(),
@@ -217,17 +210,21 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
 
 /// `topped`: what plays is over the queue, with its own "Suivant".
 fn buttons(
+    model: &AppModel,
     id: QueueId,
     role: Role,
     (facts, topped): (&ChannelFacts<'_>, bool),
-    lang: Lang,
 ) -> QueueButtonsView {
+    let lang = model.lang();
     let QueueId(((server, channel), media)) = id;
     let button = |label: PlaybackLabel, intent| (label.text(lang).to_owned(), intent);
     let playing = facts.controlled(media).ok().filter(|_| !topped);
-    let (label, clear) = match role {
-        Role::Admin => (PlaybackLabel::ClearQueue, QueueOrder::AskClear),
-        Role::Member => (PlaybackLabel::ClearMine, QueueOrder::ClearMine),
+    let clears = facts.may_clear(media).is_ok();
+    let twice = |target, (label, question, hint): (PlaybackLabel, GestureLabel, PlaybackLabel)| {
+        model.confirm_view(
+            target,
+            (label.text(lang), question.text(lang), hint.text(lang)),
+        )
     };
     QueueButtonsView {
         next: playing.map(|playing| {
@@ -235,19 +232,24 @@ fn buttons(
             let skip = Intent::PlaybackOrder(server, channel, skip);
             button(PlaybackLabel::Next, skip)
         }),
-        clear: (facts.may_clear(media).ok()).map(|()| button(label, id.order(clear))),
-        stop: (facts.may_stop(media).ok())
-            .map(|()| button(PlaybackLabel::StopAll, id.order(QueueOrder::Stop))),
-    }
-}
-
-fn clearing(id: QueueId, lang: Lang) -> QueueClearView {
-    let keep = CommonLabel::Cancel.text(lang).to_owned();
-    let clear = PlaybackLabel::ClearConfirm.text(lang).to_owned();
-    QueueClearView {
-        question: PlaybackLabel::ClearQuestion.text(lang).to_owned(),
-        keep: (keep, id.order(QueueOrder::Keep)),
-        clear: (clear, id.order(QueueOrder::Clear)),
+        clear: (clears && role == Role::Admin).then(|| {
+            let texts = (
+                PlaybackLabel::ClearQueue,
+                GestureLabel::ClearQuestion,
+                PlaybackLabel::ClearHint,
+            );
+            twice(ArmTarget::Queue(server, channel, media), texts)
+        }),
+        clear_mine: (clears && role == Role::Member)
+            .then(|| button(PlaybackLabel::ClearMine, id.order(QueueOrder::ClearMine))),
+        stop: facts.may_stop(media).is_ok().then(|| {
+            let texts = (
+                PlaybackLabel::StopAll,
+                GestureLabel::StopQuestion,
+                PlaybackLabel::StopHint,
+            );
+            twice(ArmTarget::Playback(server, channel, media), texts)
+        }),
     }
 }
 

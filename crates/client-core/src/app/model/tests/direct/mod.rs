@@ -14,7 +14,7 @@ pub(super) mod groups;
 mod marks;
 mod notifications;
 mod pages;
-mod participants;
+pub(super) mod participants;
 mod picker_edges;
 mod rights;
 

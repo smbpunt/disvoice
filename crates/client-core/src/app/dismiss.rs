@@ -48,10 +48,9 @@ pub(crate) fn shown(
         return Some(match modal {
             Modal::Fingerprint(_) | Modal::InviteMismatch(_) => Popup::CertificateAlert,
             Modal::Password(prompt) => Popup::Window(prompt.password.changes()),
-            Modal::ConfirmRemoval(_)
-            | Modal::ConfirmLeave(..)
-            | Modal::ConfirmRemove(..)
-            | Modal::OpenLink(_) => Popup::Window(Changes::Untouched),
+            Modal::ConfirmRemoval(_) | Modal::ConfirmLeave(..) | Modal::OpenLink(_) => {
+                Popup::Window(Changes::Untouched)
+            }
             Modal::ServerPhoto(dialog) => Popup::Window(dialog.changes()),
         });
     }
@@ -62,12 +61,12 @@ pub(crate) fn shown(
         Panel::Settings(_) => Popup::Page,
         // No click closes the page (F68), only the card over it (F587).
         Panel::Admin(admin) => match &admin.card {
-            Some(card) => Popup::Window(card.changes()),
+            Some(_) => Popup::Window(Changes::Untouched),
             None => Popup::Page,
         },
         Panel::Token(token) => Popup::Window(token_changes(token)),
-        Panel::MemberCard(card) => Popup::Window(card.changes()),
-        Panel::Music(_) => Popup::Window(Changes::Untouched),
+        // A nickname being changed there is saved on the way out (F587).
+        Panel::MemberCard(_) | Panel::Music(_) => Popup::Window(Changes::Untouched),
         Panel::Group(group) => Popup::Window(group.changes()),
     })
 }

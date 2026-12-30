@@ -1,8 +1,8 @@
 //! The picture of the server in the model (F361 to F366, F377): the
 //! dialog of an admin, opened from the server menu, where a picture is
 //! chosen, prepared by the same preparation as the profile picture,
-//! previewed, then sent on "Save" ([`upload`]); « Retirer la photo ? »
-//! before `remove_server_photo`. The dialog closes when its server is no
+//! previewed, then sent on "Save" ([`upload`]); a trash sends
+//! `remove_server_photo`. The dialog closes when its server is no
 //! longer connected, when I am no longer its admin, or when it disables
 //! its picture (F366). The tiles' pictures: [`cache`].
 
@@ -11,7 +11,7 @@ mod upload;
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{ClientMessage, DirectRequest, FeatureState, Role};
+use disvoice_protocol::{AvatarId, ClientMessage, DirectRequest, FeatureState, Role};
 
 use super::super::command::{Command, Purpose};
 use super::super::field_text::Changes;
@@ -32,8 +32,6 @@ pub(crate) struct ServerPhotoDialog {
     pub(crate) stage: PhotoStage,
     /// Sending or removing, and how it ended.
     pub(crate) state: PartState,
-    /// « Retirer la photo ? » is shown (F377).
-    pub(crate) confirming: bool,
 }
 
 impl ServerPhotoDialog {
@@ -42,13 +40,12 @@ impl ServerPhotoDialog {
             server,
             stage: PhotoStage::Idle,
             state: PartState::Idle,
-            confirming: false,
         }
     }
 
     /// A chosen picture is in progress: a click outside does not lose it.
     pub(crate) fn changes(&self) -> Changes {
-        Changes::when(self.stage != PhotoStage::Idle || self.confirming)
+        Changes::when(self.stage != PhotoStage::Idle)
     }
 }
 
@@ -94,11 +91,7 @@ impl AppModel {
                 }
                 Vec::new()
             }
-            ServerPhotoIntent::Remove => {
-                self.ask_photo_removal(states);
-                Vec::new()
-            }
-            ServerPhotoIntent::ConfirmRemove => self.remove_server_photo(),
+            ServerPhotoIntent::Remove => self.remove_server_photo(states),
         }
     }
 
@@ -122,7 +115,6 @@ impl AppModel {
         }
         dialog.stage = PhotoStage::Preparing(ticket);
         dialog.state = PartState::Idle;
-        dialog.confirming = false;
         vec![Command::PreparePhoto { ticket, path }]
     }
 
@@ -150,41 +142,34 @@ impl AppModel {
         }
     }
 
-    /// "Remove the picture": « Retirer la photo ? » when the server has
+    /// The picture that the dialog in front can remove now: the server has
     /// one, nothing is previewed and no request of a picture of a server
-    /// is on its way, even from a dialog closed since (F377): a removal
-    /// never races an upload. A refused file or a preparation is dropped.
-    fn ask_photo_removal(&mut self, states: &dyn ServerStates) {
-        let Some(server) = self.server_photo_dialog().map(|dialog| dialog.server) else {
-            return;
+    /// is on its way, even from a dialog closed since: a removal never
+    /// races an upload.
+    pub(crate) fn removable_server_photo<'a>(
+        &self,
+        states: &'a dyn ServerStates,
+    ) -> Option<(ServerId, &'a AvatarId)> {
+        let Some(Modal::ServerPhoto(dialog)) = self.modals.front() else {
+            return None;
         };
-        let has_photo = states
-            .state(server)
-            .is_some_and(|state| state.server_photo().is_some());
-        let busy = self.server_photo_work.busy().is_some();
-        if let Some(dialog) = self.server_photo_dialog()
-            && has_photo
-            && !busy
+        let free = self.server_photo_work.busy().is_none()
             && dialog.state != PartState::Saving
-            && !matches!(dialog.stage, PhotoStage::Preview(..))
-        {
-            dialog.stage = PhotoStage::Idle;
-            dialog.confirming = true;
-        }
+            && !matches!(dialog.stage, PhotoStage::Preview(..));
+        let photo = states.state(dialog.server)?.server_photo()?;
+        free.then_some((dialog.server, photo))
     }
 
-    /// "Remove" of « Retirer la photo ? »: `remove_server_photo` (F362).
-    fn remove_server_photo(&mut self) -> Vec<Command> {
-        let Some(dialog) = self
-            .server_photo_dialog()
-            .filter(|dialog| dialog.confirming)
-        else {
+    /// Second press on the trash: `remove_server_photo` (F362). A refused
+    /// file or a preparation is dropped.
+    fn remove_server_photo(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, _)) = self.removable_server_photo(states) else {
             return Vec::new();
         };
-        dialog.confirming = false;
-        dialog.stage = PhotoStage::Idle;
-        dialog.state = PartState::Saving;
-        let server = dialog.server;
+        if let Some(dialog) = self.server_photo_dialog() {
+            dialog.stage = PhotoStage::Idle;
+            dialog.state = PartState::Saving;
+        }
         self.server_photo_work.removal_sent(server);
         vec![photo_request(
             server,
@@ -193,18 +178,13 @@ impl AppModel {
         )]
     }
 
-    /// Escape on the dialog: « Retirer la photo ? » first, then the dialog
-    /// (F377); `false` if the dialog is not in front.
+    /// Escape on the dialog; `false` if it is not in front.
     pub(super) fn cancel_server_photo(&mut self) -> bool {
-        let Some(dialog) = self.server_photo_dialog() else {
-            return false;
-        };
-        if dialog.confirming {
-            dialog.confirming = false;
-        } else {
+        let front = self.server_photo_dialog().is_some();
+        if front {
             self.modals.pop();
         }
-        true
+        front
     }
 
     /// The dialog closes when its picture can no longer be changed.
@@ -222,7 +202,6 @@ impl AppModel {
             | Modal::Password(_)
             | Modal::ConfirmRemoval(_)
             | Modal::ConfirmLeave(..)
-            | Modal::ConfirmRemove(..)
             | Modal::OpenLink(_) => true,
         });
     }

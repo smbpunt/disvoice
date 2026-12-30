@@ -33,11 +33,11 @@ pub(crate) fn text(text: ThemeText<'_>) -> String {
         ThemeText::AskReplace(name) => format!(
             "You already have a theme named “{name}”. Replace it with the one you are importing?"
         ),
-        ThemeText::AskRemove(Some(name)) => {
-            format!("Remove “{name}”? The file you imported is not deleted.")
+        ThemeText::RemoveHint(Some(name)) => {
+            format!("Remove “{name}”. The file you imported is not deleted.")
         }
-        ThemeText::AskRemove(None) => {
-            "Remove this theme? The file you imported is not deleted.".to_owned()
+        ThemeText::RemoveHint(None) => {
+            "Remove this theme. The file you imported is not deleted.".to_owned()
         }
         ThemeText::NotRemoved(why) => format!("This theme could not be removed: {why}"),
         ThemeText::Imported(Some(name)) => format!("“{name}” is imported and applied."),

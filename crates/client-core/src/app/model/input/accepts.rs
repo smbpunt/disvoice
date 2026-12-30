@@ -2,7 +2,7 @@
 
 use super::super::super::intent::{
     DesktopIntent, DirectIntent, Field, GestureIntent, Intent, LinkPreviewIntent, NotifyIntent,
-    ParticipantIntent, ServerThemeIntent, ThemeIntent, WebcamIntent,
+    ServerThemeIntent, ThemeIntent, WebcamIntent,
 };
 use super::super::super::modal::Modal;
 use super::super::share_viewer;
@@ -82,12 +82,6 @@ pub(super) fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
         Modal::ConfirmLeave(..) => matches!(
             intent,
             Intent::Direct(DirectIntent::ConfirmLeave) | Intent::Cancel | Intent::DismissOutside
-        ),
-        Modal::ConfirmRemove(..) => matches!(
-            intent,
-            Intent::Direct(DirectIntent::Participant(ParticipantIntent::ConfirmRemove))
-                | Intent::Cancel
-                | Intent::DismissOutside
         ),
         Modal::ServerPhoto(_) => matches!(
             intent,

@@ -14,7 +14,7 @@ mod lost;
 mod offers;
 mod opening;
 mod queue;
-mod queue_orders;
+pub(super) mod queue_orders;
 mod row;
 mod search;
 mod see_video;

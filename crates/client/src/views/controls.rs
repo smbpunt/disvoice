@@ -43,6 +43,21 @@ pub(crate) fn tool_button(
         .tooltip(Tooltip::text(hint.to_owned()))
 }
 
+/// Cross that takes away in one click what is kept nowhere else, or that one
+/// puts back in a click (F571): `hint` in its tooltip.
+pub(crate) fn cross(
+    id: impl Into<ElementId>,
+    hint: &str,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    t: &Theme,
+) -> Stateful<Div> {
+    let button = tool_button(id, icons::REMOVE, hint, t)
+        .border(t.size.border)
+        .border_color(t.color.transparent)
+        .on_click(on_click);
+    by_tab(button, t)
+}
+
 /// Chip: small button; `active` highlights it (solid button);
 /// inactive without a handler.
 pub(crate) fn chip(

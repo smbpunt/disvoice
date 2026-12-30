@@ -11,7 +11,7 @@ mod tests;
 
 use std::sync::Arc;
 
-use disvoice_client_core::app::{Intent, QueueButtonsView, QueueClearView, QueueView};
+use disvoice_client_core::app::{ConfirmView, Intent, QueueButtonsView, QueueView};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -20,10 +20,11 @@ use gpui::{
 
 pub(crate) use drag::QueueScroll;
 
-use super::controls::{by_tab, chip, danger_chip};
-use super::modals::confirmation;
+use super::controls::{by_tab, chip};
 use super::playback::banner;
-use super::widgets::{PointedRow, caption, keep_focus, link, one_line, section_label};
+use super::widgets::{
+    Look, PointedRow, caption, confirm, keep_focus, link, one_line, section_label,
+};
 use super::{Ctx, music_card};
 use crate::intents::Intents;
 use crate::theme::Theme;
@@ -58,10 +59,7 @@ pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
     let music = queue.music.as_ref();
     let music = music.map(|view| music_card::in_queue(view, ctx));
     let note = queue.note.clone();
-    let actions = match &queue.clearing {
-        Some(question) => Some(clearing(question, ctx)),
-        None => (!queue.buttons.is_empty()).then(|| buttons(&queue.buttons, ctx)),
-    };
+    let actions = (!queue.buttons.is_empty()).then(|| buttons(&queue.buttons, ctx));
     let scroll = ctx.queue_scroll.clone();
     let column = div()
         .id("queue")
@@ -96,36 +94,25 @@ pub(crate) fn list(queue: &QueueView, ctx: &Ctx) -> impl IntoElement {
 /// "Suivant", "Vider la file" or "Retirer mes demandes", "Tout arrêter".
 fn buttons(view: &QueueButtonsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let all = [
-        ("queue-next", &view.next),
-        ("queue-clear", &view.clear),
-        ("queue-stop", &view.stop),
-    ];
-    let shown = all.into_iter().filter_map(|(id, button)| {
+    let once = |id, button: &Option<(String, Intent)>| {
         let (label, intent) = button.clone()?;
         let on_click = ctx.intents.on_click_here(intent);
         Some(by_tab(chip(id, label, false, Some(on_click), t), t))
-    });
+    };
+    let twice = |button: &Option<ConfirmView>| {
+        let view = button.as_ref()?;
+        Some(confirm(view, Look::Named, ctx.intents, t))
+    };
     div()
         .flex()
         .flex_none()
         .flex_wrap()
         .gap(t.space.sm)
         .px(t.space.md)
-        .children(shown)
-}
-
-/// The question of "Vider la file", in the place of the buttons: a window over
-/// the call would pause the video that is watched (F533).
-fn clearing(view: &QueueClearView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let click = |intent: &Intent| ctx.intents.on_click_here(intent.clone());
-    let (keep, on_keep) = &view.keep;
-    let (clear, on_clear) = &view.clear;
-    let keep = chip("queue-keep", keep.clone(), false, Some(click(on_keep)), t);
-    let clear = danger_chip("queue-clear-all", clear.clone(), click(on_clear), t);
-    let actions = div().child(by_tab(keep, t)).child(by_tab(clear, t));
-    confirmation(&view.question, actions, t).flex_none()
+        .children(once("queue-next", &view.next))
+        .children(twice(&view.clear))
+        .children(once("queue-clear-mine", &view.clear_mine))
+        .children(twice(&view.stop))
 }
 
 /// What waits: the rows out of sight are not built.

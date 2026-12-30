@@ -4,10 +4,8 @@
 //! the real domain in small (F418), its thumbnail on the right. Every text
 //! is drawn as it is, plain (F415): no formatting, no link, no mention. A
 //! click on the card or on its title sends the model's action, which asks
-//! before opening (F387); the card itself opens nothing. For its author and
-//! for an admin, a cross appears at its top right corner while it is
-//! hovered (F394, F395); its click removes the preview at once and does not
-//! reach the card. A video has a "Watch together" button (F518), whose click
+//! before opening (F387); the card itself opens nothing. Its removal is in the
+//! menu of the message (F394, F570). A video has a "Watch together" button (F518), whose click
 //! does not reach the card either.
 //!
 //! The image of a direct link (F386) takes the place of the card, in the
@@ -19,7 +17,7 @@ use std::collections::HashMap;
 
 use disvoice_client_core::app::{
     CardThumbnailView, ChatView, LinkPreviewView, MessageId, PictureUse, PreviewCardView,
-    PreviewRemoveView, WatchTogetherView,
+    WatchTogetherView,
 };
 use gpui::{
     AnyElement, Div, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement as _,
@@ -43,26 +41,13 @@ pub(crate) fn render(
 ) -> Option<AnyElement> {
     match preview {
         LinkPreviewView::Card(card) => Some(card_view(id, card, ctx).into_any_element()),
-        // Its own id: two messages may show the same picture (F392). The
-        // flex row shrinks the hover box to the image, so the cross sits at
-        // its corner and shows only over it.
+        // Its own id: two messages may show the same picture (F392).
         LinkPreviewView::Image(image) => Some(
             div()
                 .id(SharedString::from(format!("link-image-{id}")))
                 .flex()
                 .pt(ctx.theme.space.xs)
-                .child(
-                    div()
-                        .group(group(id))
-                        .relative()
-                        .child(row(std::slice::from_ref(&image.image), ctx))
-                        .children(
-                            image
-                                .remove
-                                .as_ref()
-                                .map(|remove| remove_cross(id, remove, ctx)),
-                        ),
-                )
+                .child(row(std::slice::from_ref(&image.image), ctx))
                 .into_any_element(),
         ),
     }
@@ -97,8 +82,6 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
     let hover = t.color.hover;
     div()
         .id(SharedString::from(format!("link-preview-{id}")))
-        .group(group(id))
-        .relative()
         .mt(t.space.sm)
         .w(t.pictures.card_width)
         .max_w_full()
@@ -116,43 +99,6 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
         .on_click(ctx.intents.on_click(card.open.clone()))
         .child(texts(id, card, ctx))
         .children(card.thumbnail.as_ref().map(|shown| thumbnail(shown, ctx)))
-        .children(
-            card.remove
-                .as_ref()
-                .map(|remove| remove_cross(id, remove, ctx)),
-        )
-}
-
-/// Hover group of the preview of message `id`: its cross shows with it.
-fn group(id: MessageId) -> SharedString {
-    SharedString::from(format!("link-preview-group-{id}"))
-}
-
-/// The cross at the top right corner of the preview, shown while it is
-/// hovered. Its click goes no further than the cross: it opens no warning.
-fn remove_cross(
-    id: MessageId,
-    remove: &PreviewRemoveView,
-    ctx: &Painter<'_>,
-) -> impl gpui::IntoElement {
-    let t = ctx.theme;
-    let strong = t.color.text;
-    div()
-        .id(SharedString::from(format!("link-preview-remove-{id}")))
-        .absolute()
-        .top(t.space.xs)
-        .right(t.space.xs)
-        .px(t.space.xs)
-        .rounded(t.radius.sm)
-        .bg(t.color.card)
-        .text_color(t.color.faint)
-        .cursor_pointer()
-        .hover(move |style| style.text_color(strong))
-        .invisible()
-        .group_hover(group(id), |style| style.visible())
-        .child("\u{00d7}")
-        .tooltip(Tooltip::text(remove.label.clone()))
-        .on_click(ctx.intents.on_click_here(remove.intent.clone()))
 }
 
 /// Site, title, channel, description and domain, in a column.

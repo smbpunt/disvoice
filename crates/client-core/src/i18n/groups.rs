@@ -30,8 +30,6 @@ pub enum GroupLabel {
     Add,
     /// Manager: entry of the menu of a participant (F380).
     RemoveFromGroup,
-    /// Button of the question before removing a participant (F380).
-    Remove,
     /// Manager: renames the group (F318); tooltip of the pencil (F379)
     Rename,
     /// Placeholder of the name: empty, the group has none.
@@ -71,8 +69,8 @@ pub enum GroupText {
     Removed(String),
     /// The group has a new name (F320).
     Renamed(String),
-    /// The question before removing a participant, by nickname (F380).
-    RemoveQuestion(String),
+    /// Tooltip of the entry that removes a participant, by nickname (F380).
+    RemoveHint(String),
     /// Who writes, the first writer first (F327).
     Typing(Vec<String>),
     /// Who read my message in a group (F328): three nicknames at most,
@@ -126,7 +124,6 @@ mod tests {
                 "Retirer du groupe",
                 "Remove from the group",
             ),
-            (GroupLabel::Remove, "Retirer", "Remove"),
         ];
         for (label, fr, en) in labels {
             assert_eq!(label.text(Lang::Fr), fr);
@@ -159,9 +156,9 @@ mod tests {
                 "The group is now called Jeux.",
             ),
             (
-                GroupText::RemoveQuestion("bob".into()),
-                "Retirer bob du groupe ?",
-                "Remove bob from the group?",
+                GroupText::RemoveHint("bob".into()),
+                "Retirer bob du groupe",
+                "Remove bob from the group",
             ),
         ];
         for (text, fr, en) in lines {

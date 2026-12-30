@@ -50,14 +50,7 @@ impl AppModel {
             ProfileIntent::PhotoChosen(path) => self.photo_chosen(path, states),
             ProfileIntent::SavePhoto => self.save_photo(states),
             ProfileIntent::CancelPhoto => self.cancel_photo(),
-            ProfileIntent::RemovePhoto => self.ask_my_photo_removal(states),
-            ProfileIntent::ConfirmRemovePhoto => self.remove_photo(states),
-            ProfileIntent::CancelRemovePhoto => {
-                if let Some(mine) = profile_page(&mut self.panel).and_then(shown_mut) {
-                    mine.confirm_removal = false;
-                }
-                Vec::new()
-            }
+            ProfileIntent::RemovePhoto => self.remove_photo(states),
             ProfileIntent::ToggleAutoAway => self.set_away(None),
             ProfileIntent::SetAwayDelay(delay) => self.set_away(Some(delay)),
             ProfileIntent::RetryProfile => self.retry_profile(states),

@@ -126,9 +126,7 @@ pub use gestures::{ConfirmView, NameFieldView, NameView, PencilView, RenameView}
 pub use gif_types::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
-pub use groups::{
-    GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView, RemoveParticipantView,
-};
+pub use groups::{GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
@@ -141,8 +139,7 @@ pub use launcher_types::{
 };
 pub use library::{FolderView, LibraryCard, LibraryView};
 pub use link_preview::{
-    CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, PreviewRemoveView,
-    WatchTogetherView,
+    CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, WatchTogetherView,
 };
 pub use link_warning::LinkWarningView;
 pub use lookup::{LookupView, ResultView};
@@ -174,8 +171,7 @@ pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 /// The queues of a voice channel (F528).
 pub use queue::{
-    QueueButtonView, QueueButtonsView, QueueClearView, QueueId, QueueItemView, QueueView,
-    queue_drop_side,
+    QueueButtonView, QueueButtonsView, QueueId, QueueItemView, QueueView, queue_drop_side,
 };
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,

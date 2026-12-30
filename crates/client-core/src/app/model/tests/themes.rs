@@ -7,6 +7,7 @@ use std::sync::Arc;
 use disvoice_theme::{BuiltIn, Theme};
 
 use super::Harness;
+use super::gesture_lines::press_twice;
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab, ThemeIntent};
 use crate::app::interface_prefs::ThemeChoice;
@@ -16,7 +17,7 @@ use crate::app::themes::samples::prepared;
 use crate::app::view::{AppearanceView, ModalView, SettingsView, ThemeWorkView};
 
 /// Harness on the "Appearance" tab.
-fn opened() -> Harness {
+pub(super) fn opened() -> Harness {
     let mut harness = Harness::new();
     open(&mut harness);
     harness
@@ -27,7 +28,15 @@ fn open(harness: &mut Harness) {
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
 }
 
-fn tab(harness: &Harness) -> AppearanceView {
+/// The tab with an imported theme, the report of its import closed.
+pub(super) fn with_a_theme() -> Harness {
+    let mut harness = opened();
+    import(&mut harness, &prepared("Nuit", None));
+    send(&mut harness, ThemeIntent::Dismiss);
+    harness
+}
+
+pub(super) fn tab(harness: &Harness) -> AppearanceView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Appearance(view) => *view,
@@ -226,7 +235,7 @@ fn a_33rd_theme_is_refused() {
     assert!(matches!(asked, ThemeWorkView::AskReplace { .. }));
 }
 
-/// F504: a theme goes once confirmed; chosen, "System" takes its place.
+/// F504, F569: a theme goes at the second press; chosen, "System" takes its place.
 /// Refused by the disk, it stays.
 #[test]
 fn a_theme_is_removed_once_confirmed() {
@@ -234,18 +243,14 @@ fn a_theme_is_removed_once_confirmed() {
     let (night, day) = (prepared("Nuit", Some("a.png")), prepared("Jour", None));
     import(&mut harness, &day);
     import(&mut harness, &night);
-    let remove = tab(&harness).imported[1].remove.clone();
-    harness.intent(remove.clone());
-    let asked = ThemeWorkView::AskRemove {
-        name: Some("Nuit".to_owned()),
-    };
-    assert_eq!(tab(&harness).theme_work, asked);
-    harness.intent(Intent::Cancel);
-    assert!(send(&mut harness, ThemeIntent::ConfirmRemove).is_empty());
+    let remove = tab(&harness).imported[1].remove.clone().expect("a trash");
+    assert_eq!(
+        remove.hint,
+        "Retirer « Nuit ». Le fichier que vous aviez importé n'est pas effacé."
+    );
 
     let mut confirm = |result: Result<(), String>| {
-        harness.intent(remove.clone());
-        let commands = send(&mut harness, ThemeIntent::ConfirmRemove);
+        let commands = press_twice(&mut harness, &remove);
         assert!(matches!(commands.as_slice(), [Command::ForgetTheme(id)] if *id == night.id()));
         let commands = harness.model.theme_forgotten(night.id(), result);
         (commands, tab(&harness), harness.view())
@@ -266,8 +271,8 @@ fn a_theme_is_removed_once_confirmed() {
     assert_eq!(view.backdrop.picture, None);
 
     // One that is not chosen changes nothing else.
-    harness.intent(tab(&harness).imported[0].remove.clone());
-    send(&mut harness, ThemeIntent::ConfirmRemove);
+    let remove = tab(&harness).imported[0].remove.clone().expect("a trash");
+    press_twice(&mut harness, &remove);
     assert!(harness.model.theme_forgotten(day.id(), Ok(())).is_empty());
 }
 

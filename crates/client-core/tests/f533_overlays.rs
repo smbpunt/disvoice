@@ -80,7 +80,6 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ),
     ("views/image_viewer.rs", 5, "Overlay::ImageViewer"),
     ("views/launcher.rs", 2, "Overlay::Launcher"),
-    ("views/link_preview.rs", 1, CHAT),
     ("views/member_card.rs", 2, "Overlay::Window"),
     ("views/members.rs", 1, "Overlay::ParticipantMenu"),
     ("views/message_actions.rs", 2, "Overlay::MessageMenu"),

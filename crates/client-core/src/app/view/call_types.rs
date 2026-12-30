@@ -106,5 +106,5 @@ pub struct MemberMenuView {
     /// The right click on the participant.
     pub open: Intent,
     /// « Retirer du groupe », while the menu is open on them.
-    pub remove: Option<(String, Intent)>,
+    pub remove: Option<super::ConfirmView>,
 }

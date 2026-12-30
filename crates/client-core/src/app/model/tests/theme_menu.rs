@@ -258,13 +258,6 @@ fn a_question_has_its_two_answers() {
     );
     assert_eq!(accept.intent, Intent::Theme(ThemeIntent::ConfirmReplace));
     assert_eq!(asked.dismiss.as_deref(), Some("Annuler"));
-
-    harness.intent(Intent::Theme(ThemeIntent::Dismiss));
-    harness.intent(tab(&harness).imported[0].remove.clone());
-    let accept = notice(&harness).expect("a question").accept.expect("yes");
-    assert_eq!((accept.label.as_str(), accept.removes), ("Retirer", true));
-    let commands = harness.intent(accept.intent);
-    assert!(matches!(commands[..], [Command::ForgetTheme(_)]));
 }
 
 /// F501: the texts that are hard to read are listed, without the tone of a
@@ -300,9 +293,6 @@ fn a_long_name_is_cut_in_a_sentence() {
     let short = format!("« {}… »", "é".repeat(31));
     let said = notice(&harness).expect("a report").text;
     assert!(said.contains(&short), "{said}");
-    harness.intent(tab(&harness).imported[0].remove.clone());
-    let asked = notice(&harness).expect("a question").text;
-    assert!(asked.contains(&short), "{asked}");
 }
 
 /// F498: "Fixed backdrop", unticked by default, in the tab.

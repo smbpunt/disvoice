@@ -140,7 +140,7 @@ async fn what_the_tab_saves_another_client_reads() {
     alice
         .wait("picture saved", |view| {
             let photo = mine(view).and_then(|mine| mine.photo.as_ref());
-            photo.is_some_and(|photo| photo.state == PartView::Saved && photo.has_photo)
+            photo.is_some_and(|photo| photo.state == PartView::Saved && photo.remove.is_some())
         })
         .await;
 
@@ -167,11 +167,10 @@ async fn what_the_tab_saves_another_client_reads() {
     assert!(read.avatar.is_some());
 
     alice.send(profile(ProfileIntent::RemovePhoto));
-    alice.send(profile(ProfileIntent::ConfirmRemovePhoto));
     alice
         .wait("picture removed", |view| {
             let photo = mine(view).and_then(|mine| mine.photo.as_ref());
-            photo.is_some_and(|photo| photo.state == PartView::Saved && !photo.has_photo)
+            photo.is_some_and(|photo| photo.state == PartView::Saved && photo.remove.is_none())
         })
         .await;
     let read = read_profile(&mut bob, "Alicia").await;

@@ -3,9 +3,10 @@
 //! of a channel, then the page. The field and what waits with these settings
 //! open: `admin_names`.
 
-use disvoice_protocol::{Retention, Role};
+use disvoice_protocol::{LinkSite, Retention, Role};
 
 use super::admin_channels::open_settings;
+use super::member_card::{link, open_with, profile};
 use super::storage::{A, panel, read_tab, show_files, storage};
 use super::{BOB, DISCUSSION, Harness, channel, open_card, user};
 use crate::app::inline_edit::EditTarget;
@@ -93,12 +94,11 @@ fn what_waits_then_the_ban_then_the_card() {
 #[test]
 fn a_step_of_the_card_before_the_card() {
     for step in [
-        MemberCardIntent::StartRename,
-        MemberCardIntent::Kick,
+        MemberCardIntent::AskLink(link(LinkSite::Github, "bob.dev")),
         MemberCardIntent::StartBan,
     ] {
         let mut harness = page(AdminTab::Members);
-        harness.intent(open_card(BOB));
+        open_with(&mut harness, BOB, profile(BOB, "bob"));
         harness.intent(card(step.clone()));
         let shown = |view: AdminView| view.card.map(|card| card.step.is_some());
         assert_eq!(shown(panel(&harness)), Some(true), "{step:?}");

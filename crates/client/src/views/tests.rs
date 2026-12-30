@@ -13,6 +13,7 @@ mod own_share;
 mod pins;
 mod playback;
 mod player;
+mod takeaways;
 mod theme_page;
 mod themes;
 mod title_zones;

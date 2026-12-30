@@ -1,7 +1,7 @@
 //! The dialog « Photo du serveur » (F361, F362, F366, F377), without a
 //! network: opened from the server menu by an admin, the chosen file
 //! prepared by the preparation of the profile picture, previewed, then
-//! sent; « Retirer la photo ? » before `remove_server_photo`. Helpers
+//! sent; the trash, pressed twice, before `remove_server_photo`. Helpers
 //! shared by the tiles' tests.
 
 use disvoice_protocol::{
@@ -10,6 +10,7 @@ use disvoice_protocol::{
 };
 
 use super::Harness;
+use super::gesture_lines::press_twice;
 use super::profile_photo::prepared;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Intent, ServerPhotoIntent};
@@ -52,7 +53,7 @@ fn act(action: ServerPhotoIntent) -> Intent {
 }
 
 /// The dialog on screen.
-fn dialog(harness: &Harness) -> Option<ServerPhotoView> {
+pub(super) fn dialog(harness: &Harness) -> Option<ServerPhotoView> {
     match harness.view().modal {
         Some(ModalView::ServerPhoto(view)) => Some(*view),
         _ => None,
@@ -223,29 +224,17 @@ fn a_refused_picture_is_said_in_the_dialog() {
     assert!(view.choose);
 }
 
-/// F362, F377: "Remove the picture" asks « Retirer la photo ? »; Escape
-/// closes only the question, "Remove" sends `remove_server_photo`, and
-/// nothing is sent without it.
+/// F362, F569: the trash of the picture, pressed twice, sends
+/// `remove_server_photo`; the dialog closes on its answer.
 #[test]
-fn removal_asks_first_and_escape_cancels() {
+fn the_trash_removes_the_picture() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     photo_changed(&mut harness, Some("s1"));
     harness.intent(act(ServerPhotoIntent::Open(UN)));
-    assert!(
-        harness
-            .intent(act(ServerPhotoIntent::ConfirmRemove))
-            .is_empty()
-    );
     let remove = dialog(&harness).unwrap().remove.unwrap();
-    assert!(harness.intent(remove).is_empty());
-    assert!(dialog(&harness).unwrap().confirm.is_some());
-    harness.intent(Intent::Cancel);
-    let view = dialog(&harness).unwrap();
-    assert_eq!(view.confirm, None);
-
-    harness.intent(act(ServerPhotoIntent::Remove));
-    let commands = harness.intent(act(ServerPhotoIntent::ConfirmRemove));
+    assert_eq!(remove.hint, "Retirer la photo");
+    let commands = press_twice(&mut harness, &remove);
     assert_eq!(
         sent(&commands),
         [(DirectRequest::RemoveServerPhoto, ServerPhotoStep::Remove)]
@@ -270,7 +259,6 @@ fn a_refusal_after_the_dialog_closed_goes_to_the_banner() {
     photo_changed(&mut harness, Some("s1"));
     harness.intent(act(ServerPhotoIntent::Open(UN)));
     harness.intent(act(ServerPhotoIntent::Remove));
-    harness.intent(act(ServerPhotoIntent::ConfirmRemove));
     harness.intent(Intent::Cancel);
     let purpose = Purpose::ServerPhoto(ServerPhotoStep::Remove);
     let refused = Err(RequestError::Rejected(ErrorCode::Forbidden));
@@ -302,18 +290,13 @@ fn nothing_else_is_sent_while_a_picture_is_on_its_way() {
         view.note.as_deref(),
         Some("Une photo est déjà en cours d'envoi.")
     );
-    harness.intent(act(ServerPhotoIntent::Remove));
-    assert!(
-        harness
-            .intent(act(ServerPhotoIntent::ConfirmRemove))
-            .is_empty()
-    );
+    assert!(harness.intent(act(ServerPhotoIntent::Remove)).is_empty());
 }
 
-/// F377: after a refused file, or during a preparation, "Remove the
-/// picture" still asks « Retirer la photo ? » and drops the file.
+/// F377: after a refused file, or during a preparation, the trash is there,
+/// and the removal drops the file.
 #[test]
-fn removal_is_asked_after_a_refused_file_or_during_a_preparation() {
+fn the_trash_stays_after_a_refused_file_or_during_a_preparation() {
     for refused in [true, false] {
         let mut harness = Harness::new();
         let ticket = chosen(&mut harness);
@@ -324,9 +307,8 @@ fn removal_is_asked_after_a_refused_file_or_during_a_preparation() {
                 .photo_prepared(ticket, Err(crate::profile::PhotoRefusal::Gif));
         }
         let remove = dialog(&harness).unwrap().remove.expect("remove offered");
-        harness.intent(remove);
+        assert_eq!(sent(&press_twice(&mut harness, &remove)).len(), 1);
         let view = dialog(&harness).unwrap();
-        assert!(view.confirm.is_some(), "refused: {refused}");
         assert_eq!(view.error, None);
         // The preparation that ends now is no longer awaited.
         harness.model.photo_prepared(ticket, Ok(prepared()));
@@ -343,11 +325,8 @@ fn a_dialog_opened_again_waits_for_the_removal() {
     harness.connect(1, "Un", Role::Admin);
     photo_changed(&mut harness, Some("s1"));
     harness.intent(act(ServerPhotoIntent::Open(UN)));
-    harness.intent(act(ServerPhotoIntent::Remove));
-    assert_eq!(
-        sent(&harness.intent(act(ServerPhotoIntent::ConfirmRemove))).len(),
-        1
-    );
+    let commands = harness.intent(act(ServerPhotoIntent::Remove));
+    assert_eq!(sent(&commands).len(), 1);
     harness.intent(Intent::Cancel);
     assert_eq!(dialog(&harness), None);
     harness.intent(act(ServerPhotoIntent::Open(UN)));

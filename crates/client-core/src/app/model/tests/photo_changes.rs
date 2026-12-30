@@ -180,14 +180,12 @@ fn the_profile_tab_with_the_pictures_hidden() {
         Some("Les photos de profil sont masquées sur cet appareil.")
     );
     assert_eq!(shown(&harness).photo, None);
-    assert!(part.has_photo);
     let saved = harness.intent(Intent::Profile(ProfileIntent::SavePhoto));
     assert!(!saved.is_empty(), "saving stays possible");
     let mut harness = Harness::new();
     harness.intent(Intent::Files(FilesIntent::ToggleProfilePhotos));
     chosen(&mut harness);
-    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
-    let removed = harness.intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto));
+    let removed = harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
     assert!(!removed.is_empty(), "removing stays possible");
 }
 

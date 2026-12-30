@@ -55,12 +55,8 @@ pub enum ProfileIntent {
     SavePhoto,
     /// "Profile" tab: gives up the previewed picture; nothing is sent.
     CancelPhoto,
-    /// "Profile" tab: « Retirer la photo ? » first (F302, F377).
+    /// "Profile" tab: the trash of my picture, pressed twice (F302).
     RemovePhoto,
-    /// « Retirer » of the question: removes my picture.
-    ConfirmRemovePhoto,
-    /// « Annuler » of the question: nothing is sent.
-    CancelRemovePhoto,
     /// "Profile" tab: checks or unchecks "Go away automatically" (F288).
     ToggleAutoAway,
     /// "Profile" tab: delay of the automatic absence (F288).

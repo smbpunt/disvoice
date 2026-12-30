@@ -29,12 +29,10 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::QueueEmpty => "Rien n'attend dans la file.",
         PlaybackLabel::Remove => "Retirer",
         PlaybackLabel::ClearQueue => "Vider la file",
-        PlaybackLabel::ClearQuestion => {
-            "Vider la file ? Tout ce qui attend sera retiré, pour tout le monde."
-        }
-        PlaybackLabel::ClearConfirm => "Vider",
+        PlaybackLabel::ClearHint => "Retire tout ce qui attend, pour tout le monde",
         PlaybackLabel::ClearMine => "Retirer mes demandes",
         PlaybackLabel::StopAll => "Tout arrêter",
+        PlaybackLabel::StopHint => "Arrête la lecture et vide la file, pour tout le monde",
         PlaybackLabel::SeeVideo => "Aller voir la vidéo",
         PlaybackLabel::JoinVideo => "Rejoindre et voir la vidéo",
         PlaybackLabel::InVoiceNow => "En cours dans le salon vocal",

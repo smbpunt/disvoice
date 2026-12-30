@@ -131,23 +131,6 @@ fn a_card_opens_over_the_page() {
     }
 }
 
-/// F587: the nickname is typed on the card; the page keeps its own fields.
-#[test]
-fn the_card_over_the_page_takes_its_nickname() {
-    let mut harness = page();
-    harness.intent(open_card(BOB));
-    harness.intent(Intent::MemberCard(MemberCardIntent::StartRename));
-    let typed = "robert".into();
-    harness.intent(Intent::Edit(Field::MemberNickname, typed));
-    let text = |harness: &Harness| {
-        let card = panel(harness).card.expect("the card");
-        card.nickname_field().map(|field| field.text.clone())
-    };
-    assert_eq!(text(&harness).as_deref(), Some("robert"));
-    harness.intent(Intent::DismissOutside);
-    assert_eq!(text(&harness).as_deref(), Some("robert"), "being typed");
-}
-
 /// X171: "Edit my profile" on my card leaves the page for the settings.
 #[test]
 fn my_profile_leaves_the_page() {
@@ -193,7 +176,7 @@ fn tab_stays_on_the_page() {
     };
     assert_eq!(ground(&harness), Some(TabGround::Admin));
     harness.intent(open_card(BOB));
-    assert_eq!(ground(&harness), Some(TabGround::AdminCard));
+    assert_eq!(ground(&harness), Some(TabGround::Card));
     harness.intent(Intent::Cancel);
     assert_eq!(ground(&harness), Some(TabGround::Admin));
 }

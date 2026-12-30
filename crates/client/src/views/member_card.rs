@@ -1,12 +1,13 @@
 //! Card of a member (F306 to F311), floating near the click where the
 //! model placed it; a press anywhere else is reported to the model, which
-//! closes it (or keeps it while a nickname is being typed). Everything
+//! closes it (F587). Everything
 //! drawn comes from [`MemberCardView`]: no right is decided here.
 
 use disvoice_client_core::app::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardPlacement,
-    CardStepView, Field, Intent, MemberCardView,
+    CardStepView, ConfirmView, Field, Intent, MemberCardView,
 };
+use disvoice_client_core::i18n::MemberCardLabel;
 use gpui::{
     AnyElement, App, Corner, Div, InteractiveElement as _, IntoElement as _, MouseButton,
     MouseDownEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -16,9 +17,11 @@ use gpui::{
 use super::controls::{chip, danger_chip};
 use super::slider::slider;
 use super::widgets::{
-    AvatarSize, ButtonKind, Face, TIP_LAYER, avatar, button, caption, raised, status_avatar,
+    AvatarSize, ButtonKind, Face, Ground, Look, TIP_LAYER, avatar, button, caption, confirm,
+    inline_name, raised, status_avatar,
 };
 use super::{Ctx, link_warning, moderation};
+use crate::icons;
 use crate::keys::MEMBER_CARD;
 use crate::site_icons;
 use crate::theme::Theme;
@@ -77,12 +80,19 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
         .gap(t.space.xl)
         .p(t.space.x2l)
         .text_color(t.color.text)
-        .child(header(card, ctx))
+        .child(header(card, ctx, cx))
+        .children(card.remove_photo.as_ref().map(|remove| {
+            let photo = caption(MemberCardLabel::Photo.text(ctx.lang), t);
+            with_trash(photo, Some(remove), ctx)
+        }))
         .children(card.tagline.as_ref().map(|tagline| {
-            div()
+            let text = div()
+                .flex_1()
+                .min_w_0()
                 .text_size(t.text.md)
                 .whitespace_normal()
-                .child(SharedString::from(tagline.clone()))
+                .child(SharedString::from(tagline.clone()));
+            with_trash(text, card.remove_tagline.as_ref(), ctx)
         }))
         .children((!card.links.is_empty()).then(|| links(&card.links, ctx)))
         .children((!card.facts.is_empty()).then(|| facts(&card.facts, t)))
@@ -110,11 +120,24 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
                 .map(|voice| moderation::render(voice, ctx)),
         )
         .children(card.admin.as_ref().map(|admin| admin_actions(admin, ctx)))
-        .children(card.step.as_ref().map(|step| step_view(step, ctx, cx)))
+        .children(card.step.as_ref().map(|step| step_view(step, ctx)))
 }
 
-/// Picture or initials (F300, F311), nickname, status and the cross.
-fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
+/// `content`, with the trash of what it shows at the end of its row (F570).
+fn with_trash(content: Div, remove: Option<&ConfirmView>, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(t.space.md)
+        .child(content)
+        .children(remove.map(|view| confirm(view, Look::Trash, ctx.intents, t)))
+}
+
+/// Picture or initials (F300, F311), nickname with its pencil (F283), status
+/// and the cross.
+fn header(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let face = Face::new(&card.monogram, card.photo.as_ref());
     let size = AvatarSize::new(t.size.avatar_lg, t.text.xl);
@@ -122,6 +145,19 @@ fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
         Some(status) => status_avatar(face, status, size, ctx.pictures, t),
         None => avatar(face, size, ctx.pictures, t),
     };
+    let name = div()
+        .text_size(t.text.xl)
+        .font_weight(t.weight.semibold)
+        .truncate()
+        .child(SharedString::from(card.nickname.text.clone()));
+    let nickname = inline_name(
+        name,
+        &card.nickname,
+        ctx.input(Field::Rename, cx),
+        Ground::Floating,
+        ctx.intents,
+        t,
+    );
     let close = cross("card-close", &card.close.label, &card.close.intent, ctx);
     div()
         .flex()
@@ -134,13 +170,7 @@ fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    div()
-                        .text_size(t.text.xl)
-                        .font_weight(t.weight.semibold)
-                        .truncate()
-                        .child(SharedString::from(card.nickname.clone())),
-                )
+                .child(nickname)
                 .child(caption(card.status_label.clone(), t)),
         )
         .child(close)
@@ -173,40 +203,26 @@ fn links(links: &[CardLinkView], ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.opacity.hover;
     let rows = links.iter().enumerate().map(|(rank, link)| {
-        let open = div()
-            .id(SharedString::from(format!("card-link-{rank}")))
-            .flex()
-            .items_center()
-            .gap(t.space.sm)
-            .cursor_pointer()
-            .text_color(t.color.secondary)
-            .hover(move |style| style.opacity(hover))
-            .child(
-                svg()
-                    .path(site_icons::site(link.site))
-                    .size(t.size.icon)
-                    .text_color(t.color.secondary),
-            )
-            .child(SharedString::from(link.handle.clone()))
-            .tooltip(Tooltip::text(link.site_name.clone()))
-            .on_click(ctx.intents.on_click(link.open.clone()));
-        let remove = link.remove.as_ref().map(|remove| {
-            chip(
-                SharedString::from(format!("card-unlink-{rank}")),
-                remove.label.clone(),
-                false,
-                Some(ctx.intents.on_click(remove.intent.clone())),
-                t,
-            )
-        });
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(t.space.md)
-            .text_size(t.text.sm)
-            .child(open)
-            .children(remove)
+        let open_row = div().min_w_0().child(
+            div()
+                .id(SharedString::from(format!("card-link-{rank}")))
+                .flex()
+                .items_center()
+                .gap(t.space.sm)
+                .cursor_pointer()
+                .text_color(t.color.secondary)
+                .hover(move |style| style.opacity(hover))
+                .child(
+                    svg()
+                        .path(site_icons::site(link.site))
+                        .size(t.size.icon)
+                        .text_color(t.color.secondary),
+                )
+                .child(SharedString::from(link.handle.clone()))
+                .tooltip(Tooltip::text(link.site_name.clone()))
+                .on_click(ctx.intents.on_click(link.open.clone())),
+        );
+        with_trash(open_row, link.remove.as_ref(), ctx).text_size(t.text.sm)
     });
     div().flex().flex_col().gap(t.space.sm).children(rows)
 }
@@ -220,23 +236,22 @@ fn facts(facts: &[String], t: &Theme) -> Div {
         .children(facts.iter().map(|fact| caption(fact.clone(), t)))
 }
 
-/// Kick, ban, role, nickname, tagline, picture (F310).
+/// Kick, ban, role (F310).
 fn admin_actions(admin: &CardAdminView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let actions = admin.buttons.iter().enumerate().map(|(index, action)| {
-        chip(
-            SharedString::from(format!("card-admin-{index}")),
-            action.label.clone(),
-            false,
-            Some(ctx.intents.on_click(action.intent.clone())),
-            t,
-        )
+        let id = SharedString::from(format!("card-admin-{index}"));
+        let on_click = ctx.intents.on_click(action.intent.clone());
+        chip(id, action.label.clone(), false, Some(on_click), t).into_any_element()
     });
+    let kick = admin.kick.as_ref();
+    let kick = kick.map(|view| confirm(view, Look::Icon(icons::KICK), ctx.intents, t));
+    let actions = kick.map(Div::into_any_element).into_iter().chain(actions);
     moderation::titled(&admin.title, actions, t)
 }
 
 /// Step in progress, in a frame under the rest.
-fn step_view(step: &CardStepView, ctx: &Ctx, cx: &App) -> Div {
+fn step_view(step: &CardStepView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let frame = div()
         .flex()
@@ -250,15 +265,6 @@ fn step_view(step: &CardStepView, ctx: &Ctx, cx: &App) -> Div {
         .text_size(t.text.sm);
     match step {
         CardStepView::Link(warning) => frame.children(link_warning::content(warning, ctx)),
-        CardStepView::Rename {
-            placeholder,
-            confirm,
-            cancel,
-            ..
-        } => frame
-            .child(caption(placeholder.clone(), t))
-            .child(ctx.input(Field::MemberNickname, cx))
-            .child(confirm_row(confirm, cancel, ctx)),
         CardStepView::Confirm {
             question,
             confirm,
@@ -276,19 +282,7 @@ fn step_view(step: &CardStepView, ctx: &Ctx, cx: &App) -> Div {
     }
 }
 
-/// "Rename" and "Cancel" of the nickname input (F283).
-fn confirm_row(confirm: &CardButtonView, cancel: &CardButtonView, ctx: &Ctx) -> Div {
-    row(ctx.theme)
-        .child(action_button(
-            "card-rename",
-            confirm,
-            ButtonKind::Primary,
-            ctx,
-        ))
-        .child(back(cancel, ctx))
-}
-
-/// "Kick" or "Ban", in red, and "Cancel".
+/// "Ban", in red, and "Cancel".
 fn danger_row(confirm: &CardButtonView, cancel: &CardButtonView, ctx: &Ctx) -> Div {
     let confirmed = ctx.intents.on_click(confirm.intent.clone());
     row(ctx.theme)

@@ -2,7 +2,7 @@
 //! alone. The server checks the rights and remains the judge; nothing changes
 //! here before it says so.
 
-use disvoice_protocol::{PlaybackRequest, Role};
+use disvoice_protocol::{PlaybackMedia, PlaybackRequest, Role};
 
 use super::super::super::command::Command;
 use super::super::super::intent::QueueOrder;
@@ -27,24 +27,9 @@ impl AppModel {
         let facts = ChannelFacts::of(state, channel_id);
         let clear = PlaybackRequest::ClearPlaybackQueue { channel_id, media };
         let request = match asked {
-            QueueOrder::AskClear => {
-                if self.asks_before_clearing(of, states) && self.first_press(Pressed::Whole(of)) {
-                    self.playback.clearing = Some(of);
-                }
-                None
-            }
-            QueueOrder::Keep => {
-                if self.first_press(Pressed::Whole(of)) {
-                    self.playback.clearing = None;
-                }
-                None
-            }
             QueueOrder::Clear => {
-                let agreed = self.playback.clearing == Some(of);
-                (agreed && self.first_press(Pressed::Whole(of))).then(|| {
-                    self.playback.clearing = None;
-                    clear
-                })
+                let clears = takes_away(&facts, (media, asked));
+                (clears && self.first_press(Pressed::Whole(of))).then_some(clear)
             }
             // Made an admin meanwhile, it would empty the queue of all.
             QueueOrder::ClearMine => {
@@ -52,7 +37,8 @@ impl AppModel {
                 (mine && self.first_press(Pressed::Whole(of))).then_some(clear)
             }
             QueueOrder::Stop => {
-                let stops = facts.may_stop(media).is_ok() && self.first_press(Pressed::Whole(of));
+                let stops =
+                    takes_away(&facts, (media, asked)) && self.first_press(Pressed::Whole(of));
                 stops.then_some(PlaybackRequest::StopPlayback { channel_id, media })
             }
             QueueOrder::Move { entry, onto } => facts
@@ -64,25 +50,29 @@ impl AppModel {
         request.into_iter().collect()
     }
 
-    /// Would "Empty the queue" remove something there, and may I?
-    fn asks_before_clearing(
+    /// Is this queue on screen, and would `order` take something away there
+    /// that I may take?
+    pub(in super::super) fn queue_waits(
         &self,
-        ((server, channel), media): QueueOf,
+        of: QueueOf,
+        order: QueueOrder,
         states: &dyn ServerStates,
     ) -> bool {
-        states.state(server).is_some_and(|state| {
-            let facts = ChannelFacts::of(state, channel);
-            facts.admin().is_ok() && facts.may_clear(media).is_ok()
-        })
-    }
-
-    /// After each action or event: the question goes with its queue, with what
-    /// it would remove and with the right to.
-    pub(super) fn settle_clearing(&mut self, states: &dyn ServerStates) {
-        let shown = self.side.shown.queue();
+        let ((server, channel), media) = of;
         // Another page has no column.
-        let shown = shown.filter(|((server, _), _)| self.selected() == Some(*server));
-        let asked = self.playback.clearing.filter(|of| shown == Some(*of));
-        self.playback.clearing = asked.filter(|of| self.asks_before_clearing(*of, states));
+        let shown = self.side.shown.queue() == Some(of) && self.selected() == Some(server);
+        shown
+            && states
+                .state(server)
+                .is_some_and(|state| takes_away(&ChannelFacts::of(state, channel), (media, order)))
+    }
+}
+
+/// Would this order of an admin take something away, and may I?
+fn takes_away(facts: &ChannelFacts<'_>, (media, order): (PlaybackMedia, QueueOrder)) -> bool {
+    match order {
+        QueueOrder::Clear => facts.admin().is_ok() && facts.may_clear(media).is_ok(),
+        QueueOrder::Stop => facts.may_stop(media).is_ok(),
+        QueueOrder::ClearMine | QueueOrder::Move { .. } => false,
     }
 }

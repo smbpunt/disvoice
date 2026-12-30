@@ -13,7 +13,7 @@ use std::path::Path;
 use f156::source;
 
 /// Where the color of a deletion is read, as `file: function`.
-const DELETIONS: [&str; 7] = [
+const DELETIONS: [&str; 5] = [
     // Buttons of a deletion, solid then small.
     "widgets.rs: button",
     "controls.rs: danger_chip",
@@ -22,9 +22,6 @@ const DELETIONS: [&str; 7] = [
     // What two presses take away: trash, menu entry, button (F569, F570).
     "widgets/confirm.rs: confirm",
     "widgets/confirm.rs: question",
-    // "Delete" of a message, "Remove" a member of a group.
-    "message_actions.rs: menu",
-    "members.rs: menu",
 ];
 
 /// What says an error or a failure, with the key it must read.

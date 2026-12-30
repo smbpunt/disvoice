@@ -19,7 +19,6 @@ use crate::state::ServerState;
 mod channels;
 mod members;
 mod moves;
-pub(super) mod names;
 mod page;
 mod server;
 

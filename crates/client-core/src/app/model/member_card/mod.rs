@@ -13,8 +13,6 @@ pub(crate) mod rights;
 use disvoice_protocol::{AvatarId, Profile, ProfileLink, UserId};
 
 use super::super::command::Command;
-use super::super::field_text::{Changes, FieldText};
-use super::super::focus::Form;
 use super::super::intent::{
     BanChoice, CardAnchor, CardTarget, DirectIntent, Field, Intent, MemberCardIntent, Slider,
 };
@@ -24,6 +22,7 @@ use super::{AppModel, Screen};
 use crate::i18n::{CardRemoval, Translated};
 use crate::servers::ServerId;
 use actions::CardRequest;
+pub(crate) use actions::nickname;
 use live::fetch;
 use rights::CardAction;
 
@@ -84,24 +83,16 @@ pub(crate) enum CardStep {
     Idle,
     /// Warning before opening this link (F295).
     Link(ProfileLink),
-    /// Nickname given by an admin, being typed (F283).
-    Rename(FieldText),
-    /// Kick to confirm.
-    Kick,
     /// Ban duration to choose.
     Ban,
     /// Ban for this duration, to confirm.
     ConfirmBan(BanChoice),
-    /// « Retirer la photo ? » (F302, F377).
-    RemoveAvatar,
 }
 
 /// What a request of the card is for: its `ack` reads the profile again,
 /// its refusal is said in the banner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CardPurpose {
-    /// Nickname given by an admin (F283): the input stays on a refusal.
-    Rename,
     /// Role given.
     Role,
     /// Removal from the profile (F296, F302).
@@ -110,7 +101,7 @@ pub(crate) enum CardPurpose {
 
 impl MemberCard {
     /// Its own actions, on its member only: moderation, volume, blocking
-    /// (F335), the card's buttons and its nickname input.
+    /// (F335), the card's buttons and its nickname, changed in place.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
         match intent {
             Intent::Moderate(action) => action.target() == self.user,
@@ -118,11 +109,12 @@ impl MemberCard {
             Intent::Direct(
                 DirectIntent::Block(server, user) | DirectIntent::Unblock(server, user),
             ) => (*server, *user) == (self.server, self.user),
+            // The pencil has the rights of Enter in its field.
             other => matches!(
                 other,
                 Intent::MemberCard(_)
-                    | Intent::Edit(Field::MemberNickname, _)
-                    | Intent::Submit(Field::MemberNickname)
+                    | Intent::Edit(Field::Rename, _)
+                    | Intent::Submit(Field::Rename)
             ),
         }
     }
@@ -142,52 +134,6 @@ impl MemberCard {
         let stepped = self.step != CardStep::Idle;
         self.step = CardStep::Idle;
         stepped
-    }
-
-    /// A nickname typed and modified: a click outside, a link or another
-    /// card does not throw it away (F306).
-    pub(crate) fn changes(&self) -> Changes {
-        match &self.step {
-            CardStep::Rename(field) => field.changes(),
-            CardStep::Idle
-            | CardStep::Link(_)
-            | CardStep::Kick
-            | CardStep::Ban
-            | CardStep::ConfirmBan(_)
-            | CardStep::RemoveAvatar => Changes::Untouched,
-        }
-    }
-
-    /// Is a modified nickname being typed?
-    pub(crate) fn typing(&self) -> bool {
-        self.changes() == Changes::Modified
-    }
-
-    /// Form of the card, as the keyboard walks through it: the nickname
-    /// input, while it is shown.
-    pub(crate) fn form(&self) -> Option<Form> {
-        match &self.step {
-            CardStep::Rename(_) => Some(Form::MemberNickname),
-            CardStep::Idle
-            | CardStep::Link(_)
-            | CardStep::Kick
-            | CardStep::Ban
-            | CardStep::ConfirmBan(_)
-            | CardStep::RemoveAvatar => None,
-        }
-    }
-
-    /// Nickname input of the card, while it is shown.
-    pub(crate) fn nickname_mut(&mut self) -> Option<&mut FieldText> {
-        match &mut self.step {
-            CardStep::Rename(field) => Some(field),
-            CardStep::Idle
-            | CardStep::Link(_)
-            | CardStep::Kick
-            | CardStep::Ban
-            | CardStep::ConfirmBan(_)
-            | CardStep::RemoveAvatar => None,
-        }
     }
 }
 
@@ -216,27 +162,18 @@ impl AppModel {
             }
             MemberCardIntent::EditMine => self.edit_mine(states),
             MemberCardIntent::SendDirect => self.send_direct(states),
-            MemberCardIntent::StartRename => {
-                self.start_rename(states);
-                Vec::new()
-            }
-            MemberCardIntent::ConfirmRename => self.confirm_rename(states),
-            MemberCardIntent::Kick => self.ask_step(CardStep::Kick, CardAction::Kick, states),
+            MemberCardIntent::Kick => self.card_request(CardRequest::Kick, states),
             MemberCardIntent::StartBan => self.ask_step(CardStep::Ban, CardAction::Ban, states),
             MemberCardIntent::Ban(choice) => {
                 self.ask_step(CardStep::ConfirmBan(choice), CardAction::Ban, states)
             }
-            MemberCardIntent::ConfirmKick => self.card_request(CardRequest::Kick, states),
             MemberCardIntent::ConfirmBan => self.card_request(CardRequest::Ban, states),
             MemberCardIntent::SetRole(role) => self.card_request(CardRequest::Role(role), states),
             MemberCardIntent::ClearTagline => self.card_request(CardRequest::Tagline, states),
             MemberCardIntent::RemoveLink(link) => {
                 self.card_request(CardRequest::Link(link), states)
             }
-            MemberCardIntent::RemoveAvatar => {
-                self.ask_step(CardStep::RemoveAvatar, CardAction::RemoveAvatar, states)
-            }
-            MemberCardIntent::ConfirmRemoveAvatar => self.card_request(CardRequest::Avatar, states),
+            MemberCardIntent::RemoveAvatar => self.card_request(CardRequest::Avatar, states),
         }
     }
 
@@ -249,13 +186,6 @@ impl AppModel {
     ) -> Vec<Command> {
         self.enter_step(step, action, states);
         Vec::new()
-    }
-
-    /// Nickname typed in the card (F283).
-    pub(super) fn edit_card_nickname(&mut self, text: String) {
-        if let Some(field) = self.card_mut().and_then(MemberCard::nickname_mut) {
-            field.edited(text);
-        }
     }
 
     /// The open card, if there is one, alone or over the administration page
@@ -290,8 +220,7 @@ impl AppModel {
     /// one, and asks for their profile (F306, F308, F309): the member
     /// online or not, the server knows them. Their server must be on
     /// screen, alone or through the home, and its link up (connected and
-    /// synchronized): stopped or reconnecting, nothing opens. A nickname
-    /// being typed on the open card keeps it. The "who reacted" tooltip
+    /// synchronized): stopped or reconnecting, nothing opens. The "who reacted" tooltip
     /// the click may come from closes: the card covers the pointer.
     fn open_card(
         &mut self,
@@ -299,9 +228,6 @@ impl AppModel {
         anchor: CardAnchor,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if self.card().is_some_and(MemberCard::typing) {
-            return Vec::new();
-        }
         let CardTarget { server, user } = target;
         let shown = match self.screen {
             Screen::Server(displayed) => displayed == server,

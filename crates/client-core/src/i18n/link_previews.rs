@@ -1,7 +1,7 @@
 //! Link previews (F384 to F396), in French and in English: the box of the
 //! "Appearance" tab, the label of a video card, the warning before
 //! opening a link, which is the one of the profile links (F295, F387), and
-//! the cross that removes a preview (F394), and the "Link previews" tab of
+//! the entry that removes a preview (F394), and the "Link previews" tab of
 //! the admin menu (F398 to F400).
 
 use disvoice_protocol::MAX_PREVIEW_DOMAINS;
@@ -19,8 +19,10 @@ pub enum LinkPreviewLabel {
     OpenQuestion,
     /// Button of the warning that opens the link.
     Open,
-    /// Tooltip of the cross that removes a preview (F394).
+    /// Entry of the menu of a message that removes its preview (F394).
     Remove,
+    /// Its tooltip: what goes, and what stays.
+    RemoveHint,
     /// Tab of the admin menu (F399).
     Tab,
     /// The previews are enabled on the server.
@@ -73,6 +75,7 @@ fn french(label: LinkPreviewLabel) -> &'static str {
         L::OpenQuestion => MemberCardLabel::OpenLinkQuestion.text(Lang::Fr),
         L::Open => MemberCardLabel::Open.text(Lang::Fr),
         L::Remove => "Retirer l'aperçu",
+        L::RemoveHint => "Retirer l'aperçu pour tout le monde ; le message reste",
         L::Tab => "Aperçus de liens",
         L::Enabled => "Aperçus de liens activés",
         L::Disabled => "Aperçus de liens désactivés",
@@ -111,6 +114,7 @@ fn english(label: LinkPreviewLabel) -> &'static str {
         L::OpenQuestion => MemberCardLabel::OpenLinkQuestion.text(Lang::En),
         L::Open => MemberCardLabel::Open.text(Lang::En),
         L::Remove => "Remove the preview",
+        L::RemoveHint => "Remove the preview for everyone; the message stays",
         L::Tab => "Link previews",
         L::Enabled => "Link previews enabled",
         L::Disabled => "Link previews disabled",
@@ -229,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cross_speaks_both_languages() {
+    fn the_removal_speaks_both_languages() {
         assert_eq!(LinkPreviewLabel::Remove.text(Lang::Fr), "Retirer l'aperçu");
         assert_eq!(
             LinkPreviewLabel::Remove.text(Lang::En),

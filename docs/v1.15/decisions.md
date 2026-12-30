@@ -170,6 +170,8 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X179** — `members_changed` suit chaque `user_disconnected` : bannir un membre visible en envoie deux. La base est interrogée même sans date à écrire, sinon l'annonce arriverait plus vite pour un Invisible (T257).
 - **X180** — Le début de la clé ne trouve qu'un banni jamais venu : pour les autres, la clé n'est pas affichée (T257).
 - **X181** — Onglet « Canaux » (T259) : l'engrenage du canal ouvert referme ses réglages ; une durée envoyée s'affiche tout de suite et revient en arrière si le serveur refuse ; raccourcir une durée pendant un nettoyage est refusé, avec un message ; un nom tapé pendant une coupure est perdu en changeant d'onglet, le bandeau le dit.
+- **X182** — Toutes les corbeilles disent « Supprimer ? » ; un aperçu et un participant disent « Retirer ? ». Dans la fiche, la photo a sa propre ligne, pour que sa corbeille ne bouge pas entre les deux clics. Photo ou accroche remplacée entre les deux clics : plus rien n'attend (T258).
+- **X183** — Une fenêtre venue toute seule par-dessus une fiche garde le pseudo tapé sans l'envoyer ; un serveur arrêté ferme le champ sans rien envoyer (T258).
 
 ## Se servir du crayon et de la corbeille
 
@@ -178,14 +180,14 @@ Pour une nouvelle liste (T253). Une cible se désigne par un identifiant, jamais
 **Crayon**
 
 1. Une variante d'`EditTarget` (`client-core/src/app/inline_edit.rs`), avec sa longueur dans `max_chars`.
-2. Ses cas dans `app/model/gestures.rs`, que le compilateur réclame : `name_of` (nom actuel, `None` sans le droit), `judged`, `save_name` (sur place, ou envoi avec `Purpose::Rename`), `name_refusal` et `name_failed`, `name_row` (existe encore, à l'écran).
+2. Ses cas dans `app/model/gestures/names.rs` (l'administration a sa logique dans `gestures/admin.rs`), que le compilateur réclame : `name_of` (nom actuel, `None` sans le droit), `judged`, `save_name` (sur place, ou envoi avec `Purpose::Rename`), `name_refusal` et `name_failed`, `name_row` (existe encore, à l'écran).
 3. `model.name_view(texte, cible, Some(infobulle))`, puis `inline_name(…)` avec `Ground::Page`, ou `Ground::Floating` dans une fiche.
 4. Les commandes de la ligne vont à droite, après un `flex_1` : elles ne doivent pas bouger entre l'appui et le relâchement.
 
 **Corbeille**
 
 1. Une variante d'`ArmTarget` (`app/arming.rs`) ; `confirmed()` donne l'action du second clic.
-2. Son cas dans `can_wait` (`gestures.rs`) : la cible existe, à l'écran, rien par-dessus.
+2. Son cas dans `can_wait` (`gestures/waits.rs`) : la cible existe, à l'écran, rien par-dessus.
 3. `model.confirm_view(cible, (texte, question, infobulle))`, puis `confirm(…)` avec `Look::Trash`, `Look::Entry` (menu), `Look::Named` (« Vider ? ») ou `Look::Icon` (« Expulser ? »).
 
 Délais, Échap, clic ailleurs, une seule attente et Entrée tenue sont déjà gérés. Sur une nouvelle page, étendre `AppView::tab_moves` pour Tab.

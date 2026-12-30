@@ -1,9 +1,10 @@
 //! The dialog « Photo du serveur » on screen (F361, F362, F364, F377):
 //! the tile of the server, with the preview of the chosen picture or the
-//! server's own, what is happening, the actions, and « Retirer la photo ? ».
+//! server's own, what is happening, the actions, the trash of the picture.
 
 use std::sync::Arc;
 
+use super::super::arming::ArmTarget;
 use super::super::intent::{Intent, ServerPhotoIntent};
 use super::super::interface_prefs::ProfilePhotos;
 use super::super::model::AppModel;
@@ -12,8 +13,8 @@ use super::super::model::server_photo::{ServerPhotoDialog, ServerPhotoStep};
 use super::super::monogram::Monogram;
 use super::super::panels::profile::{PartState, PhotoStage};
 use super::super::states::ServerStates;
-use super::server_items;
-use crate::i18n::{Lang, ServerPhotoLabel};
+use super::{ConfirmView, server_items};
+use crate::i18n::{GestureLabel, Lang, ServerPhotoLabel};
 use crate::profile::PhotoRefusal;
 
 /// The dialog of the picture of a server, for an admin.
@@ -39,10 +40,8 @@ pub struct ServerPhotoView {
     pub save: Option<Intent>,
     /// "Cancel" of a preview.
     pub cancel_preview: Option<Intent>,
-    /// "Remove the picture", when the server has one.
-    pub remove: Option<Intent>,
-    /// « Retirer la photo ? » open: its "Remove" (F377).
-    pub confirm: Option<Intent>,
+    /// The trash of the server's picture, while it can be removed (F362).
+    pub remove: Option<ConfirmView>,
 }
 
 fn act(action: ServerPhotoIntent) -> Intent {
@@ -67,7 +66,6 @@ pub(super) fn view(
         PhotoStage::Preview(ticket, photo) => Some((*ticket, Arc::clone(&photo.bytes))),
         PhotoStage::Idle | PhotoStage::Preparing(_) | PhotoStage::Refused(_) => None,
     };
-    let has_photo = state.is_some_and(|state| state.server_photo().is_some());
     let (photo, bytes) = match (&preview, shown) {
         (Some((ticket, bytes)), true) => (Some(PhotoKey::preview(*ticket)), Some(bytes.clone())),
         (Some(_), false) => (None, None),
@@ -88,11 +86,18 @@ pub(super) fn view(
         cancel_preview: preview
             .is_some()
             .then(|| act(ServerPhotoIntent::CancelPreview)),
-        remove: (has_photo && !busy && preview.is_none()).then(|| act(ServerPhotoIntent::Remove)),
-        confirm: dialog
-            .confirming
-            .then(|| act(ServerPhotoIntent::ConfirmRemove)),
+        remove: removal(model, states),
     }
+}
+
+/// The trash of the server's picture, while it can be removed.
+fn removal(model: &AppModel, states: &dyn ServerStates) -> Option<ConfirmView> {
+    let (server, photo) = model.removable_server_photo(states)?;
+    let target = ArmTarget::ServerPhoto(server, photo.clone());
+    let lang = model.lang();
+    let (hint, question) = (ServerPhotoLabel::Remove, GestureLabel::DeleteQuestion);
+    let texts = (hint.text(lang), question.text(lang), hint.text(lang));
+    Some(model.confirm_view(target, texts))
 }
 
 /// The line that says what is happening.

@@ -112,14 +112,17 @@ fn the_banner_and_the_queue_are_reached_by_tab() {
     let progress = section(PLAYBACK, "fn track(", "\n}");
     assert!(progress.contains("if bar.movable") && progress.contains("slider::still("));
     assert!(section(QUEUE, "fn title(", "\n}").contains("by_tab(close, t)"));
-    assert!(section(QUEUE, "fn buttons(", "\n}").contains("by_tab(chip("));
-    let remove = section(ROW, "fn remove(", "\n}");
-    assert!(remove.contains("by_tab(button, t)"));
+    let buttons = section(QUEUE, "fn buttons(", "\n}");
+    assert!(buttons.contains("by_tab(chip("));
+    // The component takes the keyboard: see `gestures`.
+    assert!(buttons.contains("confirm(view, Look::Named, ctx.intents, t)"));
+    assert!(section(ROW, "fn remove(", "\n}").contains("cross(id, "));
+    let controls = include_str!("../controls.rs");
+    let cross = section(controls, "fn cross(", "\n}");
+    assert!(cross.contains("by_tab(button, t)"));
     // The frame of the keyboard colours a border that is always there.
-    assert!(remove.contains(".border(t.size.border)"));
-    let question = section(QUEUE, "fn clearing(", "\n}");
-    assert!(question.contains("by_tab(keep, t)") && question.contains("by_tab(clear, t)"));
-    let by_tab = section(include_str!("../controls.rs"), "fn by_tab(", "\n}");
+    assert!(cross.contains(".border(t.size.border)"));
+    let by_tab = section(controls, "fn by_tab(", "\n}");
     assert!(by_tab.contains(".tab_index(0)") && by_tab.contains("keep_focus"));
     let keyboard = include_str!("../../root/keyboard.rs");
     // Under a window nothing is: see `tab_moves` in `client-core`.

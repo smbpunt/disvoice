@@ -2,17 +2,18 @@
 //! profile" (F310) and the admin actions (F283, F296, F302, F310), each
 //! sent only if [`card_actions`] offers it; the server remains the judge.
 
-use disvoice_protocol::{ClientMessage, Nickname, ProfileLink, ProfileRequest, Role};
+use disvoice_protocol::{ClientMessage, ProfileLink, ProfileRequest, Role};
 
+use super::super::super::arming::CardLoss;
 use super::super::super::command::{Command, Purpose};
-use super::super::super::field_text::FieldText;
-use super::super::super::intent::SettingsTab;
+use super::super::super::intent::{CardTarget, SettingsTab};
 use super::super::super::panels::admin::ban_duration;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
 use super::{CardPurpose, CardStep, MemberCard};
-use crate::i18n::{AdminAction, CardRemoval, ProfileText, ServersLabel};
+use crate::i18n::{AdminAction, CardRemoval};
+use crate::state::ServerState;
 
 impl AppModel {
     /// Is `action` offered by the open card now?
@@ -23,9 +24,9 @@ impl AppModel {
     }
 
     /// Click on a link of the card: the warning with its address comes
-    /// first (F295), unless a modified nickname is being typed.
+    /// first (F295).
     pub(super) fn ask_link(&mut self, link: ProfileLink) {
-        let Some(card) = self.card_mut().filter(|card| !card.typing()) else {
+        let Some(card) = self.card_mut() else {
             return;
         };
         if let Some(link) = listed(card, &link) {
@@ -47,20 +48,49 @@ impl AppModel {
         commands
     }
 
-    /// Shows the nickname input, filled with the current nickname (F283).
-    pub(super) fn start_rename(&mut self, states: &dyn ServerStates) {
-        if !self.card_offers(CardAction::Rename, states) {
-            return;
+    /// Is the open card that of `member`?
+    pub(in super::super) fn card_is_of(&self, member: CardTarget) -> bool {
+        self.card()
+            .is_some_and(|card| CardTarget::new(card.server, card.user) == member)
+    }
+
+    /// The nickname that the open card of `member` lets me change (F283).
+    pub(in super::super) fn card_nickname(
+        &self,
+        member: CardTarget,
+        states: &dyn ServerStates,
+    ) -> Option<String> {
+        if !self.card_is_of(member) || !self.card_offers(CardAction::Rename, states) {
+            return None;
         }
-        let current = self
-            .card()
-            .and_then(|card| card.profile.profile())
-            .map(|profile| profile.nickname.to_string())
-            .unwrap_or_default();
-        let field = FieldText::written(&current, &mut self.revisions);
-        if let Some(card) = self.card_mut() {
-            card.step = CardStep::Rename(field);
-        }
+        nickname(self.card()?, states.state(member.server)?)
+    }
+
+    /// Does the open card of `member` offer to take this away now?
+    pub(in super::super) fn card_loses(
+        &self,
+        member: CardTarget,
+        loss: &CardLoss,
+        states: &dyn ServerStates,
+    ) -> bool {
+        let shown = self.card().filter(|_| self.card_is_of(member));
+        let profile = shown.and_then(|card| card.profile.profile());
+        let (there, action) = match loss {
+            CardLoss::Kick => (shown.is_some(), CardAction::Kick),
+            CardLoss::Photo(photo) => (
+                profile.is_some_and(|profile| profile.avatar.as_ref() == Some(photo)),
+                CardAction::RemoveAvatar,
+            ),
+            CardLoss::Tagline(tagline) => (
+                profile.is_some_and(|profile| profile.tagline.as_ref() == Some(tagline)),
+                CardAction::ClearTagline,
+            ),
+            CardLoss::Link(link) => (
+                shown.is_some_and(|card| listed(card, link).is_some()),
+                CardAction::RemoveLink,
+            ),
+        };
+        there && self.card_offers(action, states)
     }
 
     /// Shows a step that asks for a choice or a confirmation, if its
@@ -76,34 +106,6 @@ impl AppModel {
         {
             card.step = step;
         }
-    }
-
-    /// Sends the typed nickname (F283); one that cannot be a nickname is
-    /// said in the banner. The input stays until the `ack`, to be
-    /// corrected after a refusal.
-    pub(super) fn confirm_rename(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if !self.card_offers(CardAction::Rename, states) {
-            return Vec::new();
-        }
-        let Some(card) = self.card_mut() else {
-            return Vec::new();
-        };
-        let CardStep::Rename(field) = &card.step else {
-            return Vec::new();
-        };
-        let Ok(nickname) = Nickname::new(field.text().trim()) else {
-            self.say(|lang| {
-                let reason = ServersLabel::NicknameInvalid.text(lang).to_owned();
-                ProfileText::NicknameFailed(reason)
-            });
-            return Vec::new();
-        };
-        let (server, user_id) = (card.server, card.user);
-        vec![Command::Request {
-            server,
-            message: ClientMessage::Profile(ProfileRequest::SetNickname { user_id, nickname }),
-            purpose: Purpose::Card(CardPurpose::Rename),
-        }]
     }
 
     /// Kick, ban, role and removals from the profile, if offered.
@@ -137,7 +139,7 @@ impl AppModel {
 /// A request the card sends to the server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum CardRequest {
-    /// Confirmed kick.
+    /// Kick.
     Kick,
     /// Confirmed ban, for the duration of the step (never the custom one,
     /// typed in "Members").
@@ -153,7 +155,7 @@ pub(super) enum CardRequest {
 }
 
 /// Request of an action of the card, if it is offered (and confirmed,
-/// for a kick, a ban or the removal of the picture).
+/// for a ban).
 fn request(
     card: &MemberCard,
     asked: CardRequest,
@@ -162,9 +164,6 @@ fn request(
     let user_id = card.user;
     let (needed, message, purpose) = match asked {
         CardRequest::Kick => {
-            if card.step != CardStep::Kick {
-                return None;
-            }
             let message = ClientMessage::Kick { user_id };
             (CardAction::Kick, message, Purpose::Admin(AdminAction::Kick))
         }
@@ -206,7 +205,6 @@ fn removal_request(
             let request = ProfileRequest::RemoveLink { user_id, link };
             (CardAction::RemoveLink, request, CardRemoval::Link)
         }
-        CardRequest::Avatar if card.step != CardStep::RemoveAvatar => return None,
         CardRequest::Avatar => (
             CardAction::RemoveAvatar,
             ProfileRequest::RemoveAvatar { user_id },
@@ -220,6 +218,14 @@ fn removal_request(
         message,
         Purpose::Card(CardPurpose::Removal(removal)),
     ))
+}
+
+/// Nickname of the member: that of the profile, otherwise the one the state
+/// holds.
+pub(crate) fn nickname(card: &MemberCard, state: &ServerState) -> Option<String> {
+    let read = card.profile.profile().map(|profile| &profile.nickname);
+    let known = read.or_else(|| state.nickname_of(card.user));
+    known.map(ToString::to_string)
 }
 
 /// `link`, as the profile shown holds it, if it is still there.

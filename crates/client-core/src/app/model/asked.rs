@@ -61,7 +61,7 @@ impl AppModel {
             (Purpose::Profile(part), result) => self.profile_answered(server, part, result, states),
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
             (Purpose::Share(why), Err(error)) => self.share_failed(why, &error),
-            (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
+            (Purpose::Card(_), Ok(())) => self.card_acked(server),
             (Purpose::Choice(choice), result) => self.choice_answered(server, choice, result),
             (Purpose::PreviewSettings(why), result) => {
                 self.preview_settings_answered(server, why, result)

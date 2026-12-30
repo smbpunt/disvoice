@@ -3,15 +3,16 @@
 
 use disvoice_theme::{ContrastWarning, ThemeName};
 
-use super::super::intent::{Intent, SelectId, SettingsTab, ThemeIntent};
+use super::super::arming::ArmTarget;
+use super::super::intent::{Intent, SelectId, SettingsTab};
 use super::super::interface_prefs::ThemeChoice;
 use super::super::model::AppModel;
 use super::super::model::themes::ThemeWork;
 use super::super::themes::import::ImportRefusal;
 use super::super::themes::library::{Entry, ImportedId, ThemeFault};
 use super::select::{SelectOptionView, SelectView};
-use super::{AppView, ModalView};
-use crate::i18n::{Lang, SettingsLabel, ThemeLabel, ThemeText};
+use super::{AppView, ConfirmView, ModalView};
+use crate::i18n::{CommonLabel, GestureLabel, Lang, SettingsLabel, ThemeLabel, ThemeText};
 
 /// Most characters of the name of a theme inside a sentence: a name comes from
 /// a stranger, and has up to 64.
@@ -26,8 +27,8 @@ pub struct ImportedThemeView {
     pub selected: bool,
     /// What choosing it sends, or why it cannot be applied (F504).
     pub choose: Result<Intent, ThemeFault>,
-    /// Asks to remove it.
-    pub remove: Intent,
+    /// Its trash; none while another is being read or written.
+    pub remove: Option<ConfirmView>,
 }
 
 /// What the imported themes have in progress.
@@ -38,16 +39,11 @@ pub enum ThemeWorkView {
     /// A theme is being read, checked and written.
     Importing,
     /// Another theme has this name: replace it (F503)?
-    /// [`ThemeIntent::ConfirmReplace`] or [`ThemeIntent::Dismiss`].
+    /// [`ThemeIntent::ConfirmReplace`](super::super::intent::ThemeIntent) or
+    /// `Dismiss`.
     AskReplace {
         /// The name, as the new one writes it.
         name: String,
-    },
-    /// Remove this theme (F504)? [`ThemeIntent::ConfirmRemove`] or
-    /// [`ThemeIntent::Dismiss`].
-    AskRemove {
-        /// Its name, if its file tells it.
-        name: Option<String>,
     },
     /// Nothing imported, and why; every problem is there (F500).
     Refused(ImportRefusal),
@@ -173,8 +169,20 @@ fn theme(model: &AppModel, entry: &Entry) -> ImportedThemeView {
             Ok(_) => Ok(Intent::SetTheme(choice)),
             Err(fault) => Err(fault),
         },
-        remove: Intent::Theme(ThemeIntent::Remove(entry.id)),
+        remove: model
+            .removable_theme(entry.id)
+            .then(|| removal(model, entry)),
     }
+}
+
+/// The trash of a theme; its tooltip says what stays.
+fn removal(model: &AppModel, entry: &Entry) -> ConfirmView {
+    let lang = model.lang();
+    let name = entry.name.as_ref().map(ThemeName::to_string);
+    let hint = ThemeText::RemoveHint(name.as_deref().map(short_name).as_deref()).text(lang);
+    let label = CommonLabel::Remove.text(lang);
+    let question = GestureLabel::DeleteQuestion.text(lang);
+    model.confirm_view(ArmTarget::ImportedTheme(entry.id), (label, question, &hint))
 }
 
 pub(super) fn work(model: &AppModel) -> ThemeWorkView {
@@ -183,9 +191,6 @@ pub(super) fn work(model: &AppModel) -> ThemeWorkView {
         ThemeWork::Busy(_) => ThemeWorkView::Importing,
         ThemeWork::Replacing(theme) => ThemeWorkView::AskReplace {
             name: theme.name().to_string(),
-        },
-        ThemeWork::Removing(id) => ThemeWorkView::AskRemove {
-            name: name(model, *id),
         },
         ThemeWork::Refused(refusal) => ThemeWorkView::Refused(refusal.clone()),
         ThemeWork::NotRemoved(why) => ThemeWorkView::NotRemoved(why.clone()),

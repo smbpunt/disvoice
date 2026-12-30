@@ -59,7 +59,6 @@ impl AppView {
                 | Field::StorageAlertPercent
                 | Field::CleanupDays
                 | Field::CleanupDirectDays
-                | Field::MemberNickname
                 | Field::ProfileNickname
                 | Field::ProfileTagline
                 | Field::ProfileLink
@@ -83,11 +82,7 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
         (Field::PromptPassword, ModalView::Password(prompt)) => Some(&prompt.password),
         (field, ModalView::Settings(settings)) => settings.field(field),
         (Field::AdminToken, ModalView::AdminToken(token)) => Some(&token.token),
-        (Field::MemberNickname, ModalView::Admin(admin)) => {
-            admin.card.as_ref().and_then(|card| card.nickname_field())
-        }
         (field, ModalView::Admin(admin)) => admin_field(admin, field),
-        (Field::MemberNickname, ModalView::MemberCard(card)) => card.nickname_field(),
         (Field::MemberQuery, ModalView::MemberPicker(picker)) => Some(&picker.query),
         (
             Field::MemberQuery
@@ -112,7 +107,6 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::StorageAlertPercent
             | Field::CleanupDays
             | Field::CleanupDirectDays
-            | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink
@@ -162,7 +156,6 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::AdminToken
         | Field::EmojiSearch
         | Field::Search
-        | Field::MemberNickname
         | Field::Rename
         | Field::ProfileNickname
         | Field::ProfileTagline

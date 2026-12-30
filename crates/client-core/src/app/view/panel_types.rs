@@ -155,7 +155,6 @@ impl AppView {
                 | ModalView::MusicCard(_)
                 | ModalView::MemberPicker(_)
                 | ModalView::LeaveGroup(_)
-                | ModalView::RemoveParticipant(_)
                 | ModalView::ServerPhoto(_)
                 | ModalView::OpenLink(_)
                 | ModalView::WatchAgreement(_),

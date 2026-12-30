@@ -1,18 +1,16 @@
 //! The participants of a group (F379, F380): the menu of a right click
-//! that removes one, the question before, the header actions of a direct
+//! that removes one, the header actions of a direct
 //! message.
 
-use disvoice_protocol::{
-    ClientMessage, ConversationChange, DirectEvent, DirectRequest, ServerMessage,
-};
+use disvoice_protocol::{ConversationChange, DirectEvent, ServerMessage};
 
+use super::super::gesture_lines::{press, wait};
 use super::super::{BOB, Harness, ME, user};
 use super::groups::{GROUP, in_group, online, our_group, trio};
 use super::{BOB_PLACE, SERVER, listed, open, place, with_bob};
-use crate::app::command::Command;
 use crate::app::intent::{DirectIntent, Intent, ParticipantIntent};
 use crate::app::modal::Modal;
-use crate::app::view::{MemberMenuView, ModalView, RemoveParticipantView};
+use crate::app::view::MemberMenuView;
 use crate::state::conversations::fixtures::update_of;
 
 const CARL: u64 = 3;
@@ -22,21 +20,13 @@ fn participant(action: ParticipantIntent) -> Intent {
 }
 
 /// The menu of `id` in the right column, if it has one.
-fn menu_of(harness: &Harness, id: u64) -> Option<MemberMenuView> {
+pub(in super::super) fn menu_of(harness: &Harness, id: u64) -> Option<MemberMenuView> {
     let view = harness.server_view();
     view.members
         .members
         .iter()
         .find(|member| member.user == user(id))
         .and_then(|member| member.menu.clone())
-}
-
-/// The question displayed.
-fn question(harness: &Harness) -> RemoveParticipantView {
-    match harness.view().modal {
-        Some(ModalView::RemoveParticipant(question)) => question,
-        other => panic!("no question: {other:?}"),
-    }
 }
 
 /// F379, F380: the manager has the right click on the others, and never
@@ -63,7 +53,8 @@ fn the_right_click_opens_the_entry_on_that_participant() {
     let open = menu_of(&harness, BOB).unwrap().open;
     harness.intent(open);
     let entry = menu_of(&harness, BOB).unwrap().remove.expect("entry");
-    assert_eq!(entry.0, "Retirer du groupe");
+    assert_eq!(entry.label, "Retirer du groupe");
+    assert_eq!(entry.hint, "Retirer bob du groupe");
     assert_eq!(menu_of(&harness, CARL).unwrap().remove, None);
     harness.intent(participant(ParticipantIntent::CloseMenu));
     assert_eq!(menu_of(&harness, BOB).unwrap().remove, None);
@@ -102,108 +93,36 @@ fn no_menu_opens_without_the_right() {
     assert_eq!(harness.model.direct.participant_menu, None);
 }
 
-/// F380: the entry asks first, « Annuler » sends nothing, « Retirer »
-/// sends the removal.
+/// F380, F570: once I no longer manage the group, or once it is gone, the
+/// entry that waited goes with its menu, and its removal sends nothing.
 #[test]
-fn removing_asks_first_and_cancel_sends_nothing() {
-    let mut harness = in_group(ME);
-    let open = menu_of(&harness, BOB).unwrap().open;
-    harness.intent(open);
-    let entry = menu_of(&harness, BOB).unwrap().remove.unwrap().1;
-    assert!(harness.intent(entry.clone()).is_empty());
-    let asked = question(&harness);
-    assert_eq!(asked.question, "Retirer bob du groupe ?");
-    assert_eq!(asked.cancel.0, "Annuler");
-    assert_eq!(asked.confirm.0, "Retirer");
-    assert!(harness.intent(asked.cancel.1).is_empty());
-    assert!(harness.view().modal.is_none());
-
-    harness.intent(entry);
-    let commands = harness.intent(question(&harness).confirm.1);
-    assert!(matches!(
-        commands.as_slice(),
-        [Command::Request {
-            message: ClientMessage::Direct(DirectRequest::RemoveParticipant {
-                channel_id,
-                user_id,
-            }),
-            ..
-        }] if *channel_id == place(GROUP) && *user_id == user(BOB)
-    ));
-    assert!(harness.view().modal.is_none());
-}
-
-/// F380: Escape cancels the question and sends nothing.
-#[test]
-fn escape_cancels_the_question() {
-    let mut harness = in_group(ME);
-    harness.intent(participant(ParticipantIntent::Remove(
-        place(GROUP),
-        user(BOB),
-    )));
-    assert!(matches!(
-        harness.view().modal,
-        Some(ModalView::RemoveParticipant(_))
-    ));
-    assert!(harness.intent(Intent::Cancel).is_empty());
-    assert!(harness.view().modal.is_none());
-}
-
-/// F380: the question closes when the participant leaves the group, or
-/// when I am no longer its manager.
-#[test]
-fn the_question_closes_when_the_participant_or_the_right_goes() {
-    let mut harness = in_group(ME);
-    harness.intent(participant(ParticipantIntent::Remove(
-        place(GROUP),
-        user(BOB),
-    )));
-    assert!(harness.view().modal.is_some());
-    let update = update_of(
-        &our_group(ME),
-        vec![trio().remove(0), trio().remove(2)],
-        (user(ME), None),
-        ConversationChange::Left { user_id: user(BOB) },
-    );
-    harness.message(
-        SERVER,
-        ServerMessage::Direct(DirectEvent::ConversationUpdated(update)),
-    );
-    assert!(harness.view().modal.is_none(), "bob left");
-
-    let mut harness = in_group(ME);
-    harness.intent(participant(ParticipantIntent::Remove(
-        place(GROUP),
-        user(BOB),
-    )));
-    let update = update_of(
+fn what_waited_goes_with_the_right_or_the_group() {
+    let promoted = update_of(
         &our_group(ME),
         trio(),
         (user(BOB), None),
         ConversationChange::ManagerChanged,
     );
-    harness.message(
-        SERVER,
-        ServerMessage::Direct(DirectEvent::ConversationUpdated(update)),
-    );
-    assert!(harness.view().modal.is_none(), "no longer the manager");
-}
-
-/// F380: the group removed under the question closes it.
-#[test]
-fn the_question_closes_with_its_group() {
-    let mut harness = in_group(ME);
-    harness.intent(participant(ParticipantIntent::Remove(
-        place(GROUP),
-        user(BOB),
-    )));
-    harness.message(
-        SERVER,
-        ServerMessage::Direct(DirectEvent::ConversationClosed {
+    let ends = [
+        DirectEvent::ConversationUpdated(promoted),
+        DirectEvent::ConversationClosed {
             channel_id: place(GROUP),
-        }),
-    );
-    assert!(harness.view().modal.is_none());
+        },
+    ];
+    for end in ends {
+        let mut harness = in_group(ME);
+        let open = menu_of(&harness, BOB).unwrap().open;
+        harness.intent(open);
+        let entry = menu_of(&harness, BOB).unwrap().remove.expect("entry");
+        press(&mut harness, &entry.target);
+        harness.message(SERVER, ServerMessage::Direct(end));
+        assert!(!harness.view().confirming);
+        assert_eq!(harness.model.direct.participant_menu, None);
+        wait(&mut harness, 500);
+        assert!(press(&mut harness, &entry.target).is_empty());
+        let action = ParticipantIntent::Remove(place(GROUP), user(BOB));
+        assert!(harness.intent(participant(action)).is_empty());
+    }
 }
 
 /// F379: a direct message has no group action in its header, nor a menu

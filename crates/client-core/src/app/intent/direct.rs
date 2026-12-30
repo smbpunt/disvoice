@@ -43,8 +43,6 @@ pub enum ParticipantIntent {
     OpenMenu(ChannelId, UserId),
     /// A press outside the menu: it closes.
     CloseMenu,
-    /// « Retirer du groupe »: the question first.
+    /// « Retirer ? », pressed twice: removes the participant (F318).
     Remove(ChannelId, UserId),
-    /// « Retirer » of the question: removes the participant (F318).
-    ConfirmRemove,
 }

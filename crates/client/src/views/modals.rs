@@ -41,7 +41,6 @@ pub(crate) fn render(modal: &ModalView, view: &AppView, ctx: &Ctx, cx: &App) -> 
         ModalView::MusicCard(view) => return music_card::floating(view, ctx),
         ModalView::MemberPicker(view) => groups::picker(view, ctx, cx),
         ModalView::LeaveGroup(view) => groups::leave(view, ctx),
-        ModalView::RemoveParticipant(view) => groups::remove_participant(view, ctx),
         ModalView::ServerPhoto(view) => server_photo::render(view, ctx),
         ModalView::OpenLink(view) => link_warning::dialog(view, ctx),
         ModalView::WatchAgreement(view) => watch_notice::dialog(view, ctx),

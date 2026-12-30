@@ -19,7 +19,7 @@ use gpui::{
 };
 
 use super::message::Painter;
-use super::widgets::{menu_at, raised};
+use super::widgets::{Look, confirm, menu_at, raised};
 use crate::icons;
 use crate::intents::Intents;
 use crate::tooltip::Tooltip;
@@ -128,7 +128,7 @@ pub(crate) fn bar(message: &MessageView, ctx: &Painter<'_>, group: SharedString)
 }
 
 /// Menu of message `id`: "Copier" if text is selected, every permitted action, icon and text,
-/// "Supprimer" set apart at the end, in red. A press outside closes it; a
+/// what takes two presses set apart at the end, in red. A press outside closes it; a
 /// left press does nothing else (it is stopped in the capture phase, before
 /// anything under it but the title bar, F556), while a right press goes on to open the menu of the
 /// message under it.
@@ -154,7 +154,7 @@ pub(crate) fn menu(
         .children(
             usual
                 .into_iter()
-                .map(|action| action_entry(id, action, t.color.text, ctx)),
+                .map(|action| action_entry(id, action, ctx)),
         )
         .when(!apart.is_empty(), |menu| {
             menu.child(
@@ -165,11 +165,13 @@ pub(crate) fn menu(
                     .bg(t.color.divider),
             )
         })
-        .children(
-            apart
-                .into_iter()
-                .map(|action| action_entry(id, action, t.color.danger_text, ctx)),
-        )
+        .children(apart.into_iter().filter_map(|action| match &action.effect {
+            ActionEffect::Confirm(view) => {
+                let look = Look::IconEntry(icons::message_action(action.action));
+                Some(confirm(view, look, ctx.intents, t))
+            }
+            ActionEffect::Send(_) | ActionEffect::Copy(_) => None,
+        }))
         .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
             zones.press_outside(event, window, cx);
             intents.send(Intent::MessageMenu(MessageMenuIntent::Close));
@@ -179,14 +181,10 @@ pub(crate) fn menu(
 }
 
 /// Entry of the menu for an action of the message.
-fn action_entry(
-    id: MessageId,
-    action: &MessageActionView,
-    ink: Hsla,
-    ctx: &Painter<'_>,
-) -> Stateful<Div> {
+fn action_entry(id: MessageId, action: &MessageActionView, ctx: &Painter<'_>) -> Stateful<Div> {
     let id = format!("message-menu-{id}-{:?}", action.action);
     let icon = icons::message_action(action.action);
+    let ink = ctx.theme.color.text;
     entry(id, icon, action.label.clone(), ink, ctx).on_click(choose(action, ctx.intents))
 }
 
@@ -270,6 +268,8 @@ fn choose(
         match &effect {
             ActionEffect::Send(intent) => intents.send(intent.clone()),
             ActionEffect::Copy(text) => copy_and_close(text.clone(), &intents)(cx),
+            // Drawn by its own button (F570).
+            ActionEffect::Confirm(_) => {}
         }
     }
 }

@@ -65,3 +65,11 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Défauts trouvés par les tests** : la page refusait le crayon ; l'onglet plantait en développement (deux survols sur un bouton).
   - **Limites** : vu seulement par un rendu hors écran ; page refermée et rouverte avant la réponse à une durée, le choix suivant part de l'ancienne valeur.
   - **Revue** : `code-review medium`, huit remarques, toutes corrigées.
+- [x] **T258** — Client : gestes hors administration (dev senior, normale).
+  - **Fait le 30/12/2026** : fiche (crayon, corbeilles, « Expulser ? »), message, aperçu et « Retirer du groupe » dans leur menu, ma photo et celle du serveur, thème importé, « Vider la file », « Tout arrêter », croix à la place des textes. Les fenêtres et questions remplacées n'existent plus.
+  - **F569, F570, F574** : chaque ligne du § 6 est un cas de `gesture_lines/table.rs`, passé par `one_press_sends_nothing_and_the_second_sends_once`, `what_was_given_up_is_pressed_twice_again` et `what_is_gone_waits_no_more`. Dessin : `the_second_press_is_at_the_same_place`, `each_screen_draws_its_gestures_with_the_components`.
+  - **F571** : `a_cross_acts_in_one_press`, `what_goes_in_one_click_has_a_cross`. **F572** : `tab_reaches_what_takes_away`.
+  - **F283, F587** : `enter_renames_the_member`, `a_refusal_stays_under_the_nickname`, `a_press_outside_closes_the_card_with_its_name`, `a_refusal_after_the_card_is_said_in_the_banner`, `the_administration_stays_under_the_card`, `my_card_has_neither_pencil_nor_trash`.
+  - **Fusion avec T259** : une commande à gauche d'une corbeille en attente se décalait entre l'appui et le relâchement ; la question s'en va maintenant au relâchement (`a_command_beside_an_armed_trash_runs`). `model/gestures.rs` est découpé en `names`, `waits` et `admin`.
+  - **Limites** : rien vu à l'écran ; le clavier rendu à la saisie après la croix d'un fichier n'a qu'un test qui lit le code.
+  - **Revue** : `code-review medium`, cinq remarques, toutes corrigées.

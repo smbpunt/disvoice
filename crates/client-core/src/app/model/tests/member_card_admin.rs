@@ -3,16 +3,17 @@
 //! and reads each removal (F134, F135).
 
 use disvoice_protocol::{
-    ClientMessage, FeatureState, LinkHandle, LinkSite, Nickname, ProfileEvent, ProfileFeatures,
-    ProfileLink, ProfileModeration, ProfileRequest, Role, ServerMessage,
+    ClientMessage, FeatureState, LinkHandle, LinkSite, ProfileEvent, ProfileFeatures, ProfileLink,
+    ProfileModeration, ProfileRequest, Role, ServerMessage,
 };
 
 use super::alerts::{cues, notice};
+use super::gesture_lines::press_twice;
 use super::member_card::{SERVER, card, fetched, link, open_with, profile};
 use super::{BOB, Harness, ME, SALON, channel, open_card, user};
 use crate::app::CardStepView;
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{BanChoice, Field, Intent, MemberCardIntent};
+use crate::app::intent::{BanChoice, Intent, MemberCardIntent};
 use crate::app::model::member_card::CardPurpose;
 use crate::audio::CueKind;
 use crate::i18n::{AdminAction, CardRemoval};
@@ -53,6 +54,13 @@ pub(super) fn admin_labels(harness: &Harness) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Does the open card offer to kick?
+fn kicks(harness: &Harness) -> bool {
+    card(harness)
+        .admin
+        .is_some_and(|admin| admin.kick.is_some())
+}
+
 /// F310: a member sees no admin action, and sending one does nothing.
 #[test]
 fn a_member_sees_no_admin_action() {
@@ -64,15 +72,12 @@ fn a_member_sees_no_admin_action() {
     assert!(shown.links.iter().all(|link| link.remove.is_none()));
     for action in [
         MemberCardIntent::Kick,
-        MemberCardIntent::ConfirmKick,
         MemberCardIntent::Ban(BanChoice::Hour),
         MemberCardIntent::ConfirmBan,
         MemberCardIntent::SetRole(Role::Admin),
-        MemberCardIntent::StartRename,
         MemberCardIntent::ClearTagline,
         MemberCardIntent::RemoveLink(link(LinkSite::Github, "bob.dev")),
         MemberCardIntent::RemoveAvatar,
-        MemberCardIntent::ConfirmRemoveAvatar,
     ] {
         assert_eq!(
             request(&harness.intent(act(action.clone()))),
@@ -91,16 +96,18 @@ fn an_admin_sees_every_action_on_a_member_in_voice() {
     open_with(&mut harness, BOB, profile(BOB, "bob"));
     let shown = card(&harness);
     assert!(shown.voice.is_some());
+    assert_eq!(admin_labels(&harness), ["Bannir…", "Promouvoir"]);
+    assert!(shown.nickname.pencil.is_some());
+    assert!(shown.remove_photo.is_some() && shown.remove_tagline.is_some());
+    let kick = shown.admin.as_ref().and_then(|admin| admin.kick.clone());
+    let kick = kick.expect("kick");
     assert_eq!(
-        admin_labels(&harness),
-        [
-            "Expulser",
-            "Bannir…",
-            "Promouvoir",
-            "Changer le pseudo",
-            "Supprimer l'accroche",
-            "Retirer la photo"
-        ]
+        (kick.label.as_str(), kick.question.as_str()),
+        ("Expulser", "Expulser ?")
+    );
+    assert_eq!(
+        kick.hint,
+        "Expulser du serveur ; la personne pourra revenir"
     );
     assert_eq!(shown.admin.expect("admin").title, "ADMINISTRATION");
     assert!(shown.links.iter().all(|link| link.remove.is_some()));
@@ -109,10 +116,9 @@ fn an_admin_sees_every_action_on_a_member_in_voice() {
     (bare.tagline, bare.avatar, bare.role) = (None, None, Role::Admin);
     bare.links = disvoice_protocol::ProfileLinks::new(Vec::new()).unwrap();
     open_with(&mut harness, BOB, bare);
-    assert_eq!(
-        admin_labels(&harness),
-        ["Expulser", "Bannir…", "Rétrograder", "Changer le pseudo"]
-    );
+    assert_eq!(admin_labels(&harness), ["Bannir…", "Rétrograder"]);
+    let bare = card(&harness);
+    assert_eq!((bare.remove_photo, bare.remove_tagline), (None, None));
 }
 
 /// F310, F286: moving and removing only in voice, the microphone and
@@ -132,13 +138,13 @@ fn kick_and_voice_follow_what_is_seen() {
     );
     let voice = card(&harness).voice.expect("microphone");
     assert_eq!((voice.moves.len(), voice.remove), (0, None));
-    assert!(admin_labels(&harness).contains(&"Expulser".to_owned()));
+    assert!(kicks(&harness));
     // Invisible out of voice: absent from the list, as if offline.
     harness.message(
         SERVER,
         ServerMessage::UserDisconnected { user_id: user(BOB) },
     );
-    assert!(!admin_labels(&harness).contains(&"Expulser".to_owned()));
+    assert!(!kicks(&harness));
     assert_eq!(card(&harness).voice, None);
     let kick = harness.intent(act(MemberCardIntent::Kick));
     assert_eq!(request(&kick), None);
@@ -147,35 +153,22 @@ fn kick_and_voice_follow_what_is_seen() {
     hidden.status = None;
     open_with(&mut harness, 7, hidden);
     let labels = admin_labels(&harness);
-    assert!(!labels.contains(&"Expulser".to_owned()), "{labels:?}");
+    assert!(!kicks(&harness));
     assert!(labels.contains(&"Bannir…".to_owned()));
     assert_eq!(card(&harness).voice, None);
 }
 
-/// F310: kick after its confirmation, ban for a chosen duration after its
+/// F310, F570: kick at the second press, ban for a chosen duration after its
 /// confirmation, role.
 #[test]
 fn an_admin_kicks_bans_and_promotes_from_the_card() {
     let mut harness = admin();
     open_with(&mut harness, BOB, profile(BOB, "bob"));
-    assert_eq!(
-        request(&harness.intent(act(MemberCardIntent::ConfirmKick))),
-        None
-    );
-    harness.intent(act(MemberCardIntent::Kick));
-    let Some(CardStepView::Confirm {
-        question, confirm, ..
-    }) = card(&harness).step
-    else {
-        panic!("confirmation expected");
-    };
-    assert_eq!(question, "Expulser bob ? Il pourra revenir.");
+    let icon = card(&harness).admin.and_then(|admin| admin.kick);
+    let commands = press_twice(&mut harness, &icon.expect("kick"));
     let kick = ClientMessage::Kick { user_id: user(BOB) };
     let purpose = Purpose::Admin(AdminAction::Kick);
-    assert_eq!(
-        request(&harness.intent(confirm.intent)),
-        Some((kick, purpose))
-    );
+    assert_eq!(request(&commands), Some((kick, purpose)));
     harness.intent(act(MemberCardIntent::StartBan));
     let Some(CardStepView::Ban { choices, .. }) = card(&harness).step else {
         panic!("durations expected");
@@ -223,45 +216,6 @@ fn an_admin_kicks_bans_and_promotes_from_the_card() {
     assert_eq!(request(&same), None);
 }
 
-/// F283: the nickname input starts from the current nickname; a press
-/// outside keeps a typed nickname; Enter sends `set_nickname`, and the
-/// input closes on its `ack`; an impossible nickname says so and sends
-/// nothing.
-#[test]
-fn an_admin_renames_from_the_card() {
-    let mut harness = admin();
-    open_with(&mut harness, BOB, profile(BOB, "bob"));
-    harness.intent(act(MemberCardIntent::StartRename));
-    let field = harness
-        .view()
-        .field(Field::MemberNickname)
-        .cloned()
-        .expect("input");
-    assert_eq!(field.text, "bob");
-    harness.intent(Intent::Edit(Field::MemberNickname, "   ".to_owned()));
-    harness.intent(Intent::DismissOutside);
-    assert!(harness.model.card().is_some(), "typed nickname kept");
-    assert_eq!(
-        request(&harness.intent(Intent::Submit(Field::MemberNickname))),
-        None
-    );
-    assert!(notice(&harness).is_some());
-    harness.intent(Intent::Edit(Field::MemberNickname, "Robert".to_owned()));
-    let sent = request(&harness.intent(Intent::Submit(Field::MemberNickname)));
-    let rename = ClientMessage::Profile(ProfileRequest::SetNickname {
-        user_id: user(BOB),
-        nickname: Nickname::new("Robert").unwrap(),
-    });
-    let purpose = Purpose::Card(CardPurpose::Rename);
-    assert_eq!(sent, Some((rename, purpose.clone())));
-    assert!(card(&harness).step.is_some(), "kept until the ack");
-    let commands = harness
-        .model
-        .request_answered(SERVER, purpose, Ok(()), &harness.states);
-    assert!(fetched(&commands, BOB).is_some(), "read again");
-    assert_eq!(card(&harness).step, None);
-}
-
 /// F296, F302: tagline, a link and the picture removed by an admin; a
 /// refusal is said in the banner.
 #[test]
@@ -276,25 +230,19 @@ fn an_admin_removes_tagline_link_and_picture() {
     let tagline = request(&harness.intent(act(MemberCardIntent::ClearTagline)));
     let cleared = ProfileRequest::ClearTagline { user_id: bob };
     assert_eq!(tagline, removed(cleared, CardRemoval::Tagline));
-    let unlink = card(&harness).links[1].remove.clone().expect("remove");
     let steam = ProfileLink {
         site: LinkSite::Steam,
         handle: LinkHandle::new("bobby").unwrap(),
     };
     let link = ProfileRequest::RemoveLink {
         user_id: bob,
-        link: steam,
+        link: steam.clone(),
     };
     assert_eq!(
-        request(&harness.intent(unlink.intent)),
+        request(&harness.intent(act(MemberCardIntent::RemoveLink(steam)))),
         removed(link, CardRemoval::Link)
     );
-    assert_eq!(
-        request(&harness.intent(act(MemberCardIntent::RemoveAvatar))),
-        None,
-        "« Retirer la photo ? » first (F377)"
-    );
-    let picture = request(&harness.intent(act(MemberCardIntent::ConfirmRemoveAvatar)));
+    let picture = request(&harness.intent(act(MemberCardIntent::RemoveAvatar)));
     let avatar = ProfileRequest::RemoveAvatar { user_id: bob };
     assert_eq!(picture, removed(avatar, CardRemoval::Avatar));
     harness.model.request_failed(
@@ -335,7 +283,7 @@ fn a_part_switched_off_reads_again() {
     let shown = card(&harness);
     assert!(shown.tagline.is_some());
     assert!(shown.links.iter().all(|link| link.remove.is_some()));
-    assert!(admin_labels(&harness).contains(&"Supprimer l'accroche".to_owned()));
+    assert!(shown.remove_tagline.is_some());
 }
 
 /// F134, F135, F296, F302: each removal by an admin shows its banner and

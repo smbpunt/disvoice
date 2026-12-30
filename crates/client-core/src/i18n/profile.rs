@@ -24,10 +24,6 @@ pub enum ProfileLabel {
     PreviewHint,
     /// Removes my picture (F302).
     RemovePhoto,
-    /// The question before removing a picture (F377).
-    RemovePhotoQuestion,
-    /// Confirms the removal of a picture (F377).
-    Remove,
     /// Title of the nickname part (F278).
     Nickname,
     /// Title of the tagline part (F293).

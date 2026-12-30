@@ -13,6 +13,8 @@ pub enum ActionLabel {
     CopyText,
     /// Tooltip of "…", which opens the menu (F226).
     More,
+    /// Tooltip of "Delete": what will be lost (F570).
+    DeleteHint,
 }
 
 impl ActionLabel {

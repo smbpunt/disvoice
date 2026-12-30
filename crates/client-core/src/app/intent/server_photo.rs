@@ -16,8 +16,6 @@ pub enum ServerPhotoIntent {
     Save,
     /// Gives up the previewed picture; nothing is sent.
     CancelPreview,
-    /// "Remove the picture": asks « Retirer la photo ? » first (F377).
+    /// The trash, pressed twice: `remove_server_photo` (F362).
     Remove,
-    /// "Remove" of « Retirer la photo ? »: `remove_server_photo` (F362).
-    ConfirmRemove,
 }

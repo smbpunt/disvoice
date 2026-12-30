@@ -46,16 +46,16 @@ pub enum PlaybackLabel {
     QueueEmpty,
     /// Button of an item that waits.
     Remove,
-    /// Admin's button: removes all that waits, once confirmed (F562).
+    /// Admin's button: removes all that waits, in two presses (F562).
     ClearQueue,
-    /// Its question.
-    ClearQuestion,
-    /// Its answer.
-    ClearConfirm,
+    /// Its tooltip: what will be lost.
+    ClearHint,
     /// Member's button: removes what they asked for and waits (F562).
     ClearMine,
     /// Admin's button: what plays and its queue (F562).
     StopAll,
+    /// Its tooltip: what will be lost.
+    StopHint,
     /// Under the note of a video, in its voice channel (F539).
     SeeVideo,
     /// The same, out of it.

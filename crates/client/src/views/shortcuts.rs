@@ -1,6 +1,6 @@
 //! "Raccourcis" tab of the settings (F142 to F145): one row per action,
 //! with its shortcut, "Modifier" (press a key) and
-//! "Effacer"; under the row being edited, the instruction or the refusal; at the bottom,
+//! the cross that clears it (F571); under the row being edited, the instruction or the refusal; at the bottom,
 //! the system listening refusal (F103).
 
 use disvoice_client_core::app::{Intent, SettingsTab, ShortcutRowView, ShortcutsView};
@@ -8,6 +8,7 @@ use disvoice_client_core::i18n::SettingsPageLabel;
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
+use super::controls::cross;
 use super::settings::{section, system_settings};
 use super::widgets::{ButtonKind, button, caption, error_text};
 
@@ -28,7 +29,7 @@ pub(crate) fn render(view: &ShortcutsView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// A row: name, shortcut, "Modifier", "Effacer", then the instruction
+/// A row: name, shortcut, "Modifier", the cross, then the instruction
 /// or the refusal while it is being edited.
 fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
@@ -67,11 +68,10 @@ fn line(index: usize, row: &ShortcutRowView, ctx: &Ctx) -> Div {
                     Some(ctx.intents.on_click(Intent::EditShortcut(row.line))),
                     t,
                 ))
-                .child(button(
+                .child(cross(
                     SharedString::from(format!("shortcut-clear-{index}")),
                     SettingsPageLabel::ClearShortcut.text(ctx.lang),
-                    ButtonKind::Secondary,
-                    Some(ctx.intents.on_click(Intent::ClearShortcut(row.line))),
+                    ctx.intents.on_click(Intent::ClearShortcut(row.line)),
                     t,
                 )),
         )

@@ -1,7 +1,9 @@
+//! The gestures of the administration page.
+//!
 //! Names of the categories and of the channels, changed by their pencil, and
 //! what their trash takes away (F573, F574): where the "Channels" tab lets
 //! them change, what a name may be and who saves it. The gestures themselves
-//! are those of [`super::super::gestures`].
+//! are in the other modules of [`super`].
 
 use disvoice_protocol::{CategoryName, ChannelName, ClientMessage};
 
@@ -52,13 +54,21 @@ impl AppModel {
         name_of(states.state(server)?, place)
     }
 
-    /// Does it still exist, as far as `server` last said?
-    pub(in super::super) fn knows_place(
+    /// For its open field: does it still exist, and is it on screen?
+    pub(super) fn place_row(
         &self,
         server: ServerId,
         place: AdminTarget,
         states: &dyn ServerStates,
-    ) -> bool {
+    ) -> (bool, bool) {
+        (
+            self.knows_place(server, place, states),
+            self.channels_tab_in_front(server),
+        )
+    }
+
+    /// Does it still exist, as far as `server` last said?
+    fn knows_place(&self, server: ServerId, place: AdminTarget, states: &dyn ServerStates) -> bool {
         self.slot(server).is_some()
             && states
                 .state(server)
@@ -145,7 +155,7 @@ fn rename(place: AdminTarget, name: &str) -> Option<ClientMessage> {
 }
 
 /// Current name of a category or a channel; `None` if it no longer exists.
-pub(super) fn name_of(state: &ServerState, place: AdminTarget) -> Option<String> {
+pub(in super::super) fn name_of(state: &ServerState, place: AdminTarget) -> Option<String> {
     match place {
         AdminTarget::Category(id) => state
             .categories()

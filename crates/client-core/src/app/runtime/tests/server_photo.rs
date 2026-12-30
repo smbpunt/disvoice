@@ -57,7 +57,7 @@ async fn set_photo(alice: &mut Client, file: std::path::PathBuf) {
         .await;
 }
 
-/// « Retirer la photo ? », then "Remove".
+/// The trash of the picture, both presses done.
 async fn remove_photo(alice: &mut Client) {
     let server = displayed(alice);
     alice.send(ServerMenuItem::ServerPhoto.intent(server));
@@ -67,12 +67,6 @@ async fn remove_photo(alice: &mut Client) {
         })
         .await;
     alice.send(Intent::ServerPhoto(ServerPhotoIntent::Remove));
-    alice
-        .wait("question asked", |view| {
-            dialog(view).is_some_and(|dialog| dialog.confirm.is_some())
-        })
-        .await;
-    alice.send(Intent::ServerPhoto(ServerPhotoIntent::ConfirmRemove));
     alice
         .wait("picture removed", |view| view.modal.is_none())
         .await;

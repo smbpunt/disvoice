@@ -8,9 +8,10 @@ use super::super::alerts::role;
 use super::super::storage::advance;
 use super::commands::queued;
 use super::*;
-use crate::app::intent::{PlaybackOrder, QueueOrder};
+use crate::app::arming::ArmTarget;
+use crate::app::intent::{GestureIntent, PlaybackOrder, QueueOrder};
 use crate::app::playback::DropSide;
-use crate::app::view::{QueueView, SideView, queue_drop_side};
+use crate::app::view::{ConfirmView, QueueView, SideView, queue_drop_side};
 use crate::desktop::MotionPreference;
 
 const MUSIC: PlaybackMedia = PlaybackMedia::Music;
@@ -46,23 +47,44 @@ fn queue(rig: &Rig) -> QueueView {
     }
 }
 
+/// The queue on screen, if it is.
+pub(in super::super) fn shown(harness: &Harness) -> Option<QueueView> {
+    match harness.server_view().side {
+        SideView::Queue(queue) => Some(*queue),
+        _ => None,
+    }
+}
+
+/// An admin, Bob's music that waits.
+pub(in super::super) fn with_a_queue() -> Harness {
+    opened(Role::Admin, &[(8, BOB)]).harness
+}
+
 /// The buttons, from left to right.
 fn labels(rig: &Rig) -> Vec<String> {
     let buttons = queue(rig).buttons;
-    let all = [buttons.next, buttons.clear, buttons.stop];
-    all.into_iter().flatten().map(|(label, _)| label).collect()
+    let once = |button: Option<(String, Intent)>| button.map(|(label, _)| label);
+    let twice = |button: Option<ConfirmView>| button.map(|view| view.label);
+    let all = [
+        once(buttons.next),
+        twice(buttons.clear),
+        once(buttons.clear_mine),
+        twice(buttons.stop),
+    ];
+    all.into_iter().flatten().collect()
 }
 
 fn click(rig: &mut Rig, label: &str) {
-    let QueueView {
-        buttons, clearing, ..
-    } = queue(rig);
-    let asked = clearing
-        .into_iter()
-        .flat_map(|view| [view.keep, view.clear]);
-    let all = [buttons.next, buttons.clear, buttons.stop];
-    let mut all = all.into_iter().flatten().chain(asked);
-    let found = all.find(|(text, _)| text == label);
+    let buttons = queue(rig).buttons;
+    let once = [buttons.next, buttons.clear_mine].into_iter().flatten();
+    let twice = [buttons.clear, buttons.stop].into_iter().flatten();
+    let arm = |view: ConfirmView| {
+        let press = Intent::Gesture(GestureIntent::Arm(view.target));
+        (view.label, press)
+    };
+    let found = once
+        .chain(twice.map(arm))
+        .find(|(text, _)| text.as_str() == label);
     rig.intent(found.unwrap_or_else(|| panic!("no {label}")).1);
 }
 
@@ -156,33 +178,20 @@ fn next_is_in_the_queue_when_nothing_over_it_has_it() {
     }
 }
 
-/// F562, D30: only « Vider la file » asks before.
+/// F562, F570: « Vider la file » and « Tout arrêter » take two presses, each
+/// on its own queue; « Retirer mes demandes » takes one (D59).
 #[test]
-fn only_emptying_the_queue_asks_first() {
-    let mut rig = opened(Role::Admin, &[(8, BOB)]);
-    click(&mut rig, "Vider la file");
-    assert_eq!(rig.sent, []);
-    assert!(queue(&rig).clearing.is_some());
-    wait(&mut rig);
-    click(&mut rig, "Annuler");
-    assert_eq!((queue(&rig).clearing, rig.sent.len()), (None, 0));
-    whole(&mut rig, QueueOrder::Clear);
-    assert_eq!(rig.sent, [], "not without the question");
-    click(&mut rig, "Vider la file");
-    rig.intent(Intent::Cancel);
-    assert_eq!((queue(&rig).clearing, rig.sent.len()), (None, 0));
-    wait(&mut rig);
-    click(&mut rig, "Vider la file");
-    wait(&mut rig);
-    click(&mut rig, "Vider");
-    assert_eq!(rig.sent, [cleared(MUSIC)], "the music alone");
-    assert_eq!(queue(&rig).clearing, None);
-
-    let mut rig = opened(Role::Admin, &[(8, BOB)]);
-    click(&mut rig, "Tout arrêter");
+fn emptying_and_stopping_take_two_presses() {
     let (channel_id, media) = (channel(SALON), MUSIC);
     let stop = PlaybackRequest::StopPlayback { channel_id, media };
-    assert_eq!(rig.sent, [stop]);
+    for (label, expected) in [("Vider la file", cleared(MUSIC)), ("Tout arrêter", stop)] {
+        let mut rig = opened(Role::Admin, &[(8, BOB)]);
+        click(&mut rig, label);
+        assert_eq!(rig.sent, []);
+        wait(&mut rig);
+        click(&mut rig, label);
+        assert_eq!(rig.sent, [expected]);
+    }
 
     let mut rig = opened(Role::Member, &[(8, ME)]);
     click(&mut rig, "Retirer mes demandes");
@@ -190,23 +199,22 @@ fn only_emptying_the_queue_asks_first() {
 }
 
 /// A double click is one, whatever comes under the pointer after the first:
-/// the answer of the question, the row that moved up, or the button that takes
+/// the row that moved up, or the button that takes
 /// the place of « Suivant ».
 #[test]
 fn a_double_click_presses_one_button() {
     let mut rig = opened(Role::Admin, &[(8, BOB)]);
     let remove = PlaybackOrder::Remove(MUSIC, entry_id(8));
     click(&mut rig, "Vider la file");
-    click(&mut rig, "Vider");
-    assert!(queue(&rig).clearing.is_some());
-    wait(&mut rig);
-    click(&mut rig, "Annuler");
-    order(&mut rig, remove);
-    whole(&mut rig, QueueOrder::Stop);
+    click(&mut rig, "Vider la file");
     assert_eq!(rig.sent, []);
     wait(&mut rig);
+    click(&mut rig, "Vider la file");
     order(&mut rig, remove);
-    assert_eq!(rig.sent.len(), 1);
+    assert_eq!(rig.sent.len(), 1, "the row under the pointer stays");
+    wait(&mut rig);
+    order(&mut rig, remove);
+    assert_eq!(rig.sent.len(), 2);
 
     let mut rig = opened(Role::Member, &[(8, ME)]);
     order(&mut rig, PlaybackOrder::Skip(MUSIC, entry_id(7)));
@@ -215,9 +223,9 @@ fn a_double_click_presses_one_button() {
     assert_eq!(rig.sent, []);
 }
 
-/// The question goes with what it is about.
+/// F569: what waits goes with what it is about.
 #[test]
-fn the_question_goes_with_its_queue() {
+fn what_waits_goes_with_its_queue() {
     type End = fn(&mut Rig);
     let ends: [(&str, End); 5] = [
         ("empty", |rig| queued(rig, &[])),
@@ -232,11 +240,13 @@ fn the_question_goes_with_its_queue() {
         let mut rig = opened(Role::Admin, &[(8, BOB)]);
         click(&mut rig, "Vider la file");
         end(&mut rig);
-        assert_eq!(rig.harness.model.playback.clearing, None, "{name}");
+        assert!(!rig.harness.view().confirming, "{name}");
         wait(&mut rig);
         rig.sent.clear();
-        whole(&mut rig, QueueOrder::Clear);
+        let target = ArmTarget::Queue(A, channel(SALON), MUSIC);
+        rig.intent(Intent::Gesture(GestureIntent::Arm(target)));
         assert_eq!(rig.sent, [], "{name}");
+        assert!(!rig.harness.view().confirming, "{name}");
     }
 }
 
@@ -245,7 +255,6 @@ fn the_question_goes_with_its_queue() {
 fn a_member_changes_neither_the_order_nor_the_queue_of_others() {
     let mut rig = opened(Role::Member, &[(8, ME), (9, ME)]);
     drag(&mut rig, 9, 8);
-    whole(&mut rig, QueueOrder::AskClear);
     whole(&mut rig, QueueOrder::Clear);
     whole(&mut rig, QueueOrder::Stop);
     assert_eq!(rig.sent, []);

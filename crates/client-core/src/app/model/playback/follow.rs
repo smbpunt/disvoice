@@ -27,7 +27,6 @@ impl AppModel {
     fn follow_player(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.settle_held(states);
         self.settle_queue(states);
-        self.settle_clearing(states);
         self.settle_music_card(states);
         self.settle_search(states);
         let lost = &mut self.playback.lost;

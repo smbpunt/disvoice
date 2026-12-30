@@ -98,7 +98,7 @@ fn user_volume_is_kept_per_server() {
     let Some(ModalView::MemberCard(card)) = harness.view().modal else {
         panic!("fiche attendue");
     };
-    assert_eq!(card.nickname, "bob");
+    assert_eq!(card.nickname.text, "bob");
     let slider = Slider::UserVolume(user(BOB));
     assert_eq!(card.volume.expect("volume").value, "100 %");
     let commands = harness.click(slider, 250);

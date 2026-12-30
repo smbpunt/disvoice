@@ -1,6 +1,6 @@
-//! F394, F395: the cross that removes a preview, for its author and for an
-//! admin (in a channel, and in a conversation he is in); its click sends
-//! `remove_link_preview` at once and opens no warning; the author of a
+//! F394, F395, F570: the entry of the menu that removes a preview, for its
+//! author and for an admin (in a channel, and in a conversation he is in);
+//! pressed twice, it sends `remove_link_preview`; the author of a
 //! preview an admin removed gets the banner and the sound, nobody else.
 
 use disvoice_protocol::{
@@ -9,11 +9,13 @@ use disvoice_protocol::{
 };
 
 use super::super::alerts::{cues, notice};
+use super::super::gesture_lines::press_twice;
+use super::super::message_menu::menu;
 use super::super::{ANNONCES, BOB, Harness, ME, channel, message, message_id};
 use super::{SERVER, URL, add, harness, post, shown, visible, with_preview};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{Intent, LinkPreviewIntent};
-use crate::app::view::{LinkPreviewView, PreviewRemoveView};
+use crate::app::intent::{Intent, LinkPreviewIntent, MessageMenuIntent};
+use crate::app::view::{ActionEffect, ConfirmView, LinkPreviewView, MessageAction};
 use crate::audio::CueKind;
 use crate::i18n::LanguageChoice;
 use crate::servers::RequestError;
@@ -25,7 +27,7 @@ const BOB_PLACE: u64 = 40;
 
 /// Connected with this role, message 10 from `author` in "annonces" with a
 /// preview.
-fn written_by(author: u64, role: Role) -> Harness {
+pub(in super::super) fn written_by(author: u64, role: Role) -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Un", role);
     let mut sent = message(10, ANNONCES, author);
@@ -69,11 +71,16 @@ fn place() -> ChannelId {
     channel(BOB_PLACE)
 }
 
-/// The cross under message 10, if it has one.
-fn cross(harness: &Harness) -> Option<PreviewRemoveView> {
-    match shown(harness, 10).link_preview.expect("a preview") {
-        LinkPreviewView::Card(card) => card.remove,
-        LinkPreviewView::Image(image) => image.remove,
+/// The entry of the menu of message 10, if it has one; the menu is closed
+/// again.
+fn offered(harness: &mut Harness) -> Option<ConfirmView> {
+    let entries = menu(harness, 10);
+    let entry = entries
+        .into_iter()
+        .find(|entry| entry.action == MessageAction::RemovePreview)?;
+    match entry.effect {
+        ActionEffect::Confirm(view) => Some(view),
+        ActionEffect::Send(_) | ActionEffect::Copy(_) => panic!("two presses expected"),
     }
 }
 
@@ -101,41 +108,39 @@ fn moderated(channel_id: ChannelId) -> ServerMessage {
     })
 }
 
-/// F394: the author has the cross, with its tooltip.
+/// F394: the author has the entry, which says what goes.
 #[test]
-fn the_author_has_the_cross() {
-    let harness = written_by(ME, Role::Member);
-    let cross = cross(&harness).expect("cross");
-    assert_eq!(cross.label, "Retirer l'aperçu");
+fn the_author_has_the_entry() {
+    let entry = offered(&mut written_by(ME, Role::Member)).expect("entry");
+    assert_eq!(entry.label, "Retirer l'aperçu");
     assert_eq!(
-        cross.intent,
-        Intent::LinkPreview(LinkPreviewIntent::Remove(message_id(10)))
+        entry.hint,
+        "Retirer l'aperçu pour tout le monde ; le message reste"
     );
 }
 
 /// F395: an admin has it on the preview of another, in a channel.
 #[test]
-fn an_admin_has_the_cross_in_a_channel() {
-    assert!(cross(&written_by(BOB, Role::Admin)).is_some());
+fn an_admin_has_the_entry_in_a_channel() {
+    assert!(offered(&mut written_by(BOB, Role::Admin)).is_some());
 }
 
 /// F395, R1: and in a conversation he is in, by his role on the server.
 #[test]
-fn an_admin_has_the_cross_in_a_conversation() {
-    let harness = in_a_conversation(Role::Admin);
-    assert!(cross(&harness).is_some());
+fn an_admin_has_the_entry_in_a_conversation() {
+    assert!(offered(&mut in_a_conversation(Role::Admin)).is_some());
 }
 
 /// F394, F395: another member has none, in a channel or in a conversation.
 #[test]
-fn another_member_has_no_cross() {
-    assert_eq!(cross(&written_by(BOB, Role::Member)), None);
-    assert_eq!(cross(&in_a_conversation(Role::Member)), None);
+fn another_member_has_no_entry() {
+    assert_eq!(offered(&mut written_by(BOB, Role::Member)), None);
+    assert_eq!(offered(&mut in_a_conversation(Role::Member)), None);
 }
 
-/// F386: the image of a direct link has its cross too.
+/// F386: the image of a direct link has its entry too.
 #[test]
-fn a_direct_image_has_the_cross() {
+fn a_direct_image_has_the_entry() {
     let mut harness = harness();
     let url = "https://exemple.fr/chat.png";
     let mut sent = message(10, ANNONCES, ME);
@@ -146,17 +151,22 @@ fn a_direct_image_has_the_cross() {
         shown(&harness, 10).link_preview,
         Some(LinkPreviewView::Image(_))
     ));
-    assert!(cross(&harness).is_some());
+    assert!(offered(&mut harness).is_some());
 }
 
-/// F394, A7: the click sends the request at once, without confirmation, and
-/// opens no warning; the preview stays until the server removes it.
+/// F394, F570: the second press sends the request; the preview stays until
+/// the server removes it.
 #[test]
-fn the_click_sends_the_request_and_opens_nothing() {
-    for harness in [written_by(ME, Role::Member), written_by(BOB, Role::Admin)] {
-        let mut harness = harness;
-        let click = cross(&harness).expect("cross").intent;
-        let commands = harness.intent(click);
+fn the_second_press_sends_the_request() {
+    let places = [
+        written_by(ME, Role::Member),
+        written_by(BOB, Role::Admin),
+        in_a_conversation(Role::Admin),
+    ];
+    for mut harness in places {
+        let entry = offered(&mut harness).expect("entry");
+        harness.intent(Intent::MessageMenu(MessageMenuIntent::Open(message_id(10))));
+        let commands = press_twice(&mut harness, &entry);
         let expected = ClientMessage::LinkPreview(LinkPreviewRequest::RemoveLinkPreview {
             message_id: message_id(10),
         });
@@ -164,13 +174,9 @@ fn the_click_sends_the_request_and_opens_nothing() {
             removal_request(&commands),
             Some((&expected, &Purpose::RemovePreview))
         );
-        assert_eq!(commands.len(), 1, "{commands:?}");
-        assert!(harness.view().modal.is_none(), "no warning, no dialog");
+        assert!(harness.view().modal.is_none(), "no window");
         assert!(visible(&harness), "it goes with `link_preview_removed`");
     }
-    let mut admin = in_a_conversation(Role::Admin);
-    let commands = remove(&mut admin);
-    assert!(removal_request(&commands).is_some());
 }
 
 /// The model sends nothing for a preview that is not mine to remove, nor
@@ -191,10 +197,10 @@ fn nothing_is_sent_when_the_right_or_the_preview_is_missing() {
     );
 }
 
-/// A preview that does not show has no view, so no cross, and its removal
+/// A preview that does not show has no entry, and its removal
 /// asks nothing: spoiler, "Hide link previews", feature disabled.
 #[test]
-fn a_hidden_preview_has_no_cross() {
+fn a_hidden_preview_has_no_entry() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     let mut sent = message(10, ANNONCES, ME);
@@ -202,11 +208,13 @@ fn a_hidden_preview_has_no_cross() {
     harness.message(SERVER, ServerMessage::MessageCreated { message: sent });
     add(&mut harness, 10, page(URL, "exemple.fr", "Un titre"));
     assert_eq!(shown(&harness, 10).link_preview, None, "spoiler");
+    assert_eq!(offered(&mut harness), None);
     assert!(remove(&mut harness).is_empty());
 
     let mut harness = written_by(ME, Role::Admin);
     harness.intent(Intent::LinkPreview(LinkPreviewIntent::ToggleHidden));
     assert_eq!(shown(&harness, 10).link_preview, None, "hide box");
+    assert_eq!(offered(&mut harness), None);
     assert!(remove(&mut harness).is_empty());
 
     let mut harness = written_by(ME, Role::Admin);
@@ -219,6 +227,7 @@ fn a_hidden_preview_has_no_cross() {
         ServerMessage::Direct(DirectEvent::ServerFeaturesChanged { features }),
     );
     assert_eq!(shown(&harness, 10).link_preview, None, "disabled");
+    assert_eq!(offered(&mut harness), None);
     assert!(remove(&mut harness).is_empty());
 }
 

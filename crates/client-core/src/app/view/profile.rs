@@ -28,7 +28,7 @@ mod direct;
 mod photo;
 
 pub use direct::{BlockedRowView, BlockedView, DirectPartView, RefuseView};
-pub use photo::{PhotoStageView, PhotoView, RemovalQuestionView};
+pub use photo::{PhotoStageView, PhotoView};
 
 /// The "Profile" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,7 +265,9 @@ fn mine_view(
     let reading = match &mine.reading {
         Reading::Pending => ReadingView::Loading,
         Reading::Failed(why) => ReadingView::Failed(why.text(lang).to_owned()),
-        Reading::Read(_) => ReadingView::Read(Box::new(parts_view(model, server, mine, lang))),
+        Reading::Read(_) => {
+            ReadingView::Read(Box::new(parts_view(model, states, (server, mine), lang)))
+        }
     };
     let online = model
         .slot(server)
@@ -281,12 +283,17 @@ fn mine_view(
     }
 }
 
-fn parts_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -> MyPartsView {
+fn parts_view(
+    model: &AppModel,
+    states: &dyn ServerStates,
+    (server, mine): (ServerId, &MyProfile),
+    lang: Lang,
+) -> MyPartsView {
     let shows = |part| mine.shows(part);
     MyPartsView {
         nickname: field_view(&mine.nickname),
         nickname_state: part(model, &mine.parts.nickname),
-        photo: shows(ProfilePart::Photo).then(|| photo::view(model, server, mine, lang)),
+        photo: shows(ProfilePart::Photo).then(|| photo::view(model, states, (server, mine), lang)),
         tagline: shows(ProfilePart::Tagline).then(|| TaglineView {
             field: field_view(&mine.tagline),
             state: part(model, &mine.parts.tagline),

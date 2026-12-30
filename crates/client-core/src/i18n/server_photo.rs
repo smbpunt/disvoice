@@ -1,5 +1,5 @@
 //! Picture of the server (F361 to F366, F377), in French and in English:
-//! the dialog of an admin, its refusals and « Retirer la photo ? ». The
+//! the dialog of an admin and its refusals. The
 //! refusals of a chosen file are those of the profile picture (F297),
 //! the GIF one naming the picture of the server.
 
@@ -20,12 +20,8 @@ pub enum ServerPhotoLabel {
     Save,
     /// The picture is being sent or removed.
     Saving,
-    /// Asks « Retirer la photo ? » (F362).
+    /// Tooltip of the trash of the picture (F362).
     Remove,
-    /// Title of the confirmation (F377).
-    ConfirmTitle,
-    /// Button of the confirmation that removes (F377).
-    ConfirmRemove,
     /// "Hide pictures" is ticked: no preview (F364).
     Hidden,
     /// "Save" greyed: a picture of the server is being sent.
@@ -62,10 +58,6 @@ impl ServerPhotoLabel {
             (Self::Saving, _) => shared(ProfileLabel::Saving),
             (Self::Remove, Lang::Fr) => "Retirer la photo",
             (Self::Remove, Lang::En) => "Remove the picture",
-            (Self::ConfirmTitle, Lang::Fr) => "Retirer la photo ?",
-            (Self::ConfirmTitle, Lang::En) => "Remove the picture?",
-            (Self::ConfirmRemove, Lang::Fr) => "Retirer",
-            (Self::ConfirmRemove, Lang::En) => "Remove",
             (Self::Hidden, Lang::Fr) => "Les photos sont masquées sur cet appareil.",
             (Self::Hidden, Lang::En) => "Pictures are hidden on this device.",
             (Self::Busy, _) => shared(ProfileLabel::PhotoBusy),

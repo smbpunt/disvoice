@@ -2,11 +2,14 @@
 
 use std::sync::Arc;
 
+use super::super::super::arming::ArmTarget;
 use super::super::super::interface_prefs::ProfilePhotos;
 use super::super::super::model::AppModel;
 use super::super::super::panels::profile::{MyProfile, PhotoStage};
+use super::super::super::states::ServerStates;
+use super::super::ConfirmView;
 use super::{PartView, part};
-use crate::i18n::{CommonLabel, Lang, ProfileLabel};
+use crate::i18n::{GestureLabel, Lang, ProfileLabel};
 use crate::profile::PhotoRefusal;
 use crate::servers::ServerId;
 
@@ -15,8 +18,9 @@ use crate::servers::ServerId;
 pub struct PhotoView {
     /// The chosen picture.
     pub stage: PhotoStageView,
-    /// The server holds a picture of mine: it can be removed.
-    pub has_photo: bool,
+    /// Its trash: the server holds a picture of mine, and nothing is on its
+    /// way or previewed (F302).
+    pub remove: Option<ConfirmView>,
     /// Sending or removing.
     pub state: PartView,
     /// "Save" greyed: another picture is being sent, and this says so.
@@ -24,21 +28,6 @@ pub struct PhotoView {
     /// "Hide profile pictures" is ticked (F301): this line says the
     /// pictures are hidden on this device, and no preview is shown.
     pub hidden: Option<String>,
-    /// « Retirer la photo ? », while it is asked (F377): « Annuler »
-    /// sends [`ProfileIntent::CancelRemovePhoto`](crate::app::ProfileIntent),
-    /// « Retirer » `ConfirmRemovePhoto`.
-    pub removal: Option<RemovalQuestionView>,
-}
-
-/// The small box « Retirer la photo ? » (F377).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemovalQuestionView {
-    /// « Retirer la photo ? ».
-    pub question: String,
-    /// « Annuler ».
-    pub cancel: String,
-    /// « Retirer », in red.
-    pub remove: String,
 }
 
 /// The chosen picture.
@@ -60,11 +49,16 @@ pub enum PhotoStageView {
 }
 
 /// The picture part of my profile on `server`.
-pub(super) fn view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -> PhotoView {
+pub(super) fn view(
+    model: &AppModel,
+    states: &dyn ServerStates,
+    (server, mine): (ServerId, &MyProfile),
+    lang: Lang,
+) -> PhotoView {
     let sending = model.profile.sending_to(server);
     PhotoView {
         stage: photo_stage(&mine.photo, lang),
-        has_photo: mine.has_photo(),
+        remove: removal(model, states),
         state: if sending {
             PartView::Saving
         } else {
@@ -76,12 +70,17 @@ pub(super) fn view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: L
             ProfilePhotos::Hidden => Some(ProfileLabel::PhotosHidden.text(lang).to_owned()),
             ProfilePhotos::Shown => None,
         },
-        removal: mine.confirm_removal.then(|| RemovalQuestionView {
-            question: ProfileLabel::RemovePhotoQuestion.text(lang).to_owned(),
-            cancel: CommonLabel::Cancel.text(lang).to_owned(),
-            remove: ProfileLabel::Remove.text(lang).to_owned(),
-        }),
     }
+}
+
+/// The trash of my picture, while it can be removed.
+fn removal(model: &AppModel, states: &dyn ServerStates) -> Option<ConfirmView> {
+    let (server, photo) = model.removable_photo(states)?;
+    let target = ArmTarget::MyPhoto(server, photo.clone());
+    let lang = model.lang();
+    let (hint, question) = (ProfileLabel::RemovePhoto, GestureLabel::DeleteQuestion);
+    let texts = (hint.text(lang), question.text(lang), hint.text(lang));
+    Some(model.confirm_view(target, texts))
 }
 
 fn photo_stage(stage: &PhotoStage, lang: Lang) -> PhotoStageView {

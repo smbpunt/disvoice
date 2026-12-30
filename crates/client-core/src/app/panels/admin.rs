@@ -84,7 +84,6 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::AdminToken
         | Field::EmojiSearch
         | Field::Search
-        | Field::MemberNickname
         | Field::ProfileNickname
         | Field::ProfileTagline
         | Field::ProfileLink => false,
@@ -135,7 +134,6 @@ impl AdminPanel {
             | Field::AdminToken
             | Field::EmojiSearch
             | Field::Search
-            | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink => None,
@@ -158,19 +156,12 @@ impl AdminPanel {
 
     /// Closes the field open on the page.
     pub(crate) fn cancel_field(&mut self) -> bool {
-        self.card_leaves(|step| matches!(step, CardStep::Rename(_)))
-            || (self.tab == AdminTab::Channels && self.channels.new_category.take().is_some())
+        (self.tab == AdminTab::Channels && self.channels.new_category.take().is_some())
             || self.gifs.rename.take().is_some()
     }
 
     fn cancel_pending(&mut self) -> bool {
-        let asks = |step: &CardStep| {
-            matches!(
-                step,
-                CardStep::Link(_) | CardStep::Kick | CardStep::RemoveAvatar
-            )
-        };
-        self.card_leaves(asks) || self.pending.take().is_some()
+        self.card_leaves(|step| matches!(step, CardStep::Link(_))) || self.pending.take().is_some()
     }
 
     fn cancel_ban(&mut self) -> bool {
@@ -193,11 +184,11 @@ impl AdminPanel {
         self.channels.new_category = typed.filter(|name| !name.text().trim().is_empty());
     }
 
-    /// Form in front, for the keyboard (F71): that of the card over the page,
-    /// otherwise that of the tab.
+    /// Form in front, for the keyboard (F71): that of the tab, none under the
+    /// card over the page.
     pub(crate) fn form(&self) -> Option<Form> {
-        if let Some(card) = &self.card {
-            return card.form();
+        if self.card.is_some() {
+            return None;
         }
         Some(match self.tab {
             AdminTab::Channels => self.channels.form(),

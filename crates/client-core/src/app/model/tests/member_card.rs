@@ -118,7 +118,7 @@ fn a_card_shows_the_profile_near_the_click() {
     let ticket = fetched(&commands, BOB).expect("fetch_profile");
     let waiting = card(&harness);
     assert_eq!(waiting.loading.as_deref(), Some("Chargement du profil…"));
-    assert_eq!(waiting.nickname, "bob");
+    assert_eq!(waiting.nickname.text, "bob");
     assert_eq!(
         waiting.placement.left,
         1400 - crate::app::view::member_card::CARD_WIDTH
@@ -156,14 +156,16 @@ fn a_second_card_replaces_the_first() {
     assert_ne!(first, second);
     reply(&mut harness, first, profile(BOB, "bob"));
     let shown = card(&harness);
-    assert_eq!((shown.user, shown.nickname.as_str()), (user(ME), "alice"));
+    assert_eq!(
+        (shown.user, shown.nickname.text.as_str()),
+        (user(ME), "alice")
+    );
     assert_eq!(shown.tagline, None);
     assert!(shown.loading.is_some());
 }
 
 /// F306: Escape goes back from a step first, then closes; a press outside
-/// closes, whatever the step, unless a nickname is being typed (F283, see
-/// the admin tests).
+/// closes, whatever the step (F587 for the nickname being typed).
 #[test]
 fn escape_and_a_press_outside_close_the_card() {
     let mut harness = member();
@@ -287,7 +289,7 @@ fn an_open_card_follows_its_member() {
             nickname: Nickname::new("Bobby").unwrap(),
         }),
     );
-    assert_eq!(card(&harness).nickname, "Bobby");
+    assert_eq!(card(&harness).nickname.text, "Bobby");
     let picture = |harness: &Harness| {
         harness
             .model
@@ -359,7 +361,10 @@ fn a_member_who_leaves_stays_on_the_card_offline() {
     absent.status = None;
     open_with(&mut harness, 7, absent);
     let offline = card(&harness);
-    assert_eq!((offline.nickname.as_str(), offline.status), ("carl", None));
+    assert_eq!(
+        (offline.nickname.text.as_str(), offline.status),
+        ("carl", None)
+    );
     assert_eq!(offline.status_label, "Hors ligne");
 }
 

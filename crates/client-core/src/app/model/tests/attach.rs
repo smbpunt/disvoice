@@ -194,6 +194,7 @@ fn files_stay_with_their_channel_and_can_be_removed() {
     harness.intent(Intent::SelectChannel(channel(ANNONCES)));
     let shown = files(&harness);
     assert_eq!((shown.len(), shown[0].detail.as_str()), (2, "10 o"));
+    assert!(harness.view().reached_by_tab(), "their crosses (F572)");
     harness.intent(Intent::Files(FilesIntent::Remove(shown[0].id)));
     let names: Vec<_> = files(&harness).into_iter().map(|file| file.name).collect();
     assert_eq!(names, ["b.pdf"]);

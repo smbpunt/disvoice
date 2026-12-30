@@ -55,8 +55,6 @@ impl AppModel {
             | ProfileIntent::SavePhoto
             | ProfileIntent::CancelPhoto
             | ProfileIntent::RemovePhoto
-            | ProfileIntent::ConfirmRemovePhoto
-            | ProfileIntent::CancelRemovePhoto
             | ProfileIntent::ToggleAutoAway
             | ProfileIntent::SetAwayDelay(_)) => self.profile_page_intent(page, states),
         }
@@ -96,7 +94,7 @@ impl AppModel {
     pub(super) fn nickname_failed(&mut self, error: &RequestError) {
         let zone = self.zone;
         self.say(|lang| match error {
-            RequestError::Rejected(ErrorCode::NicknameTaken) => ProfileText::NicknameTaken,
+            taken if nickname_taken(taken) => ProfileText::NicknameTaken,
             other => {
                 let reason = ConnectionText::Request(other.clone(), zone).text(lang);
                 ProfileText::NicknameFailed(reason)
@@ -217,6 +215,11 @@ impl AppModel {
             Some(_) | None => Vec::new(),
         }
     }
+}
+
+/// Refused because another member has this nickname (F278).
+pub(super) fn nickname_taken(error: &RequestError) -> bool {
+    *error == RequestError::Rejected(ErrorCode::NicknameTaken)
 }
 
 /// The profile event a server message carries, if any: only a profile

@@ -57,8 +57,9 @@ impl ThemeLabel {
 pub(crate) enum ThemeText<'a> {
     /// Replace the theme of this name (F503)?
     AskReplace(&'a str),
-    /// Remove this theme (F504)? `None` when its file no longer tells its name.
-    AskRemove(Option<&'a str>),
+    /// Tooltip of the trash of a theme (F504): what is lost, and what stays.
+    /// `None` when its file no longer tells its name.
+    RemoveHint(Option<&'a str>),
     /// The theme could not be removed, and what the system says.
     NotRemoved(&'a str),
     /// Imported and applied.

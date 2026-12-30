@@ -166,10 +166,16 @@ impl Root {
         subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
         // The open list of a dropdown is no longer drawn (its row is gone,
         // its values changed): nothing has the keyboard any more. The same for
-        // the button of a video that goes away: the window takes it back.
-        subscriptions.push(cx.on_focus_lost(window, |root, window, _| {
+        // the button of a video that goes away: the window takes it back. What
+        // went from beside the composer (the cross of a file, an entry of the
+        // menu of a message) gives it back to the composer, so that Escape
+        // does not give up the message being edited.
+        subscriptions.push(cx.on_focus_lost(window, |root, window, cx| {
             if root.view.open_select.is_some() {
                 root.intents.send(Intent::Select(SelectIntent::Close));
+            } else if root.view.focus == Some(Field::Composer) {
+                root.pending_focus = Some((root.view.focus, FocusArrival::Placed));
+                cx.notify();
             } else {
                 window.focus(&root.focus);
             }

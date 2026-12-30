@@ -60,11 +60,12 @@ fn an_import_starts_from_one_file() {
     assert!(picker.contains("multiple: false") && picker.contains("directories: false"));
 }
 
-/// F504: each imported theme has its "Remove", readable or not.
+/// F504, F570: each imported theme has its trash, readable or not.
 #[test]
 fn each_imported_theme_can_be_removed() {
     let rows = section(PAGE, "fn imported(", "\n}");
-    assert!(rows.contains("theme.remove.clone()"));
+    assert!(rows.contains("theme.remove.as_ref()"));
+    assert!(rows.contains("confirm(view, Look::Trash, ctx.intents, t)"));
     assert!(rows.contains("theme.problem(ctx.lang)"));
 }
 

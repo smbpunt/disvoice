@@ -25,8 +25,6 @@ pub(crate) enum ThemeWork {
     Busy(u64),
     /// "Replace the theme of the same name?" (F503).
     Replacing(Arc<PreparedTheme>),
-    /// "Remove this theme?" (F504).
-    Removing(ImportedId),
     /// Nothing imported, and why.
     Refused(ImportRefusal),
     /// The file of a theme could not be erased; what the system says of it.
@@ -40,21 +38,30 @@ impl AppModel {
         match action {
             ThemeIntent::Import(path) => return self.import_theme(path),
             ThemeIntent::ConfirmReplace => return self.replace_theme(),
-            ThemeIntent::Remove(id) => {
-                let known = self.themes.imported.entry(id).is_some();
-                if known && !matches!(self.theme_work, ThemeWork::Busy(_)) {
-                    self.theme_work = ThemeWork::Removing(id);
-                }
-            }
-            ThemeIntent::ConfirmRemove => {
-                if let ThemeWork::Removing(id) = self.theme_work {
-                    self.theme_work = ThemeWork::Idle;
-                    return vec![Command::ForgetTheme(id)];
-                }
-            }
+            ThemeIntent::Remove(id) => return self.forget_theme(id),
             ThemeIntent::Dismiss => self.dismiss_theme_work(),
         }
         Vec::new()
+    }
+
+    /// Can this theme be removed from the "Appearance" tab now? Not while
+    /// another is being read or written.
+    pub(crate) fn removable_theme(&self, id: ImportedId) -> bool {
+        self.settings_tab() == Some(SettingsTab::Appearance)
+            && self.themes.imported.entry(id).is_some()
+            && !matches!(self.theme_work, ThemeWork::Busy(_))
+    }
+
+    /// Second press on the trash of a theme (F504). What the last import
+    /// said is read; a question it asks stays.
+    fn forget_theme(&mut self, id: ImportedId) -> Vec<Command> {
+        if !self.removable_theme(id) {
+            return Vec::new();
+        }
+        if !matches!(self.theme_work, ThemeWork::Replacing(_)) {
+            self.dismiss_theme_work();
+        }
+        vec![Command::ForgetTheme(id)]
     }
 
     /// A file chosen in the system picker; another one being read is given up.
@@ -168,10 +175,8 @@ impl AppModel {
     /// Escape in the "Appearance" tab: gives up the question asked. `false`
     /// if there was none.
     pub(super) fn cancel_theme_question(&mut self) -> bool {
-        let asked = matches!(
-            self.theme_work,
-            ThemeWork::Replacing(_) | ThemeWork::Removing(_)
-        ) && self.settings_tab() == Some(SettingsTab::Appearance);
+        let asked = matches!(self.theme_work, ThemeWork::Replacing(_))
+            && self.settings_tab() == Some(SettingsTab::Appearance);
         if asked {
             self.theme_work = ThemeWork::Idle;
         }

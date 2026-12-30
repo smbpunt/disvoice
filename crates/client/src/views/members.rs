@@ -4,7 +4,9 @@
 //! Offline members are not shown: the protocol does not give them.
 //! A click on a member opens their profile (F24).
 
-use disvoice_client_core::app::{DirectIntent, Intent, MemberView, MembersView, ParticipantIntent};
+use disvoice_client_core::app::{
+    ConfirmView, DirectIntent, Intent, MemberView, MembersView, ParticipantIntent,
+};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -13,7 +15,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{AvatarSize, Face, caption, menu_at, raised, status_avatar};
+use super::widgets::{AvatarSize, Face, Look, caption, confirm, menu_at, raised, status_avatar};
 use crate::tooltip::Tooltip;
 
 /// Online members, under the title of the right column
@@ -70,7 +72,7 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
                 .menu
                 .as_ref()
                 .and_then(|menu| menu.remove.as_ref())
-                .map(|remove| menu(member, remove, ctx)),
+                .map(|remove| menu(remove, ctx)),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
         .on_click(ctx.intents.on_open_card(member.card))
@@ -85,11 +87,10 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// The menu of a participant of a group, opened by a right click: «
-/// Retirer du groupe », in red (F380). A press outside closes it, a left
+/// Retirer du groupe », in red, pressed twice (F380, F570). A press outside closes it, a left
 /// press does nothing else but on the title bar (F556).
-fn menu(member: &MemberView, (label, intent): &(String, Intent), ctx: &Ctx) -> impl IntoElement {
+fn menu(remove: &ConfirmView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    let hover = t.color.hover;
     let (intents, zones) = (ctx.intents.clone(), ctx.title_zones.clone());
     let body = raised(t)
         .w(t.size.message_menu)
@@ -99,18 +100,7 @@ fn menu(member: &MemberView, (label, intent): &(String, Intent), ctx: &Ctx) -> i
         .rounded(t.radius.xl)
         .font_family(t.font.ui)
         .text_size(t.text.md)
-        .child(
-            div()
-                .id(SharedString::from(format!("member-remove-{}", member.user)))
-                .px(t.space.lg)
-                .py(t.space.sm)
-                .rounded(t.radius.md)
-                .cursor_pointer()
-                .text_color(t.color.danger_text)
-                .hover(move |style| style.bg(hover))
-                .child(SharedString::from(label.clone()))
-                .on_click(ctx.intents.on_click_here(intent.clone())),
-        )
+        .child(confirm(remove, Look::Entry, ctx.intents, t))
         .on_mouse_down_out(move |event: &MouseDownEvent, window, cx| {
             zones.press_outside(event, window, cx);
             intents.send(Intent::Direct(DirectIntent::Participant(

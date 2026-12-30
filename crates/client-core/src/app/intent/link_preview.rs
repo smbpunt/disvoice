@@ -1,5 +1,5 @@
 //! Actions on the link previews (F387, F394, F396, F398, F399): the click on
-//! a card, the "Open" of its warning, the cross that removes a preview, the
+//! a card, the "Open" of its warning, the entry that removes a preview, the
 //! box of the "Appearance" tab and the "Link previews" tab of the admin
 //! menu.
 

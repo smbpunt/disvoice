@@ -3,11 +3,17 @@
 //! rights are those of F33, F34, F206, F211 and F217, unchanged; the
 //! server stays the judge.
 
-use disvoice_protocol::{ChatMessage, PinState};
+use disvoice_protocol::{ChannelId, ChatMessage, PinState};
 
+use super::super::arming::ArmTarget;
 use super::super::intent::{Intent, PinIntent, ReactIntent, ReplyIntent};
-use super::MessageView;
-use crate::i18n::{ActionLabel, CommonLabel, Lang, PinsLabel, ReactionText, ReplyLabel};
+use super::super::model::AppModel;
+use super::{ConfirmView, MessageView};
+use crate::i18n::{
+    ActionLabel, CommonLabel, GestureLabel, Lang, LinkPreviewLabel, PinsLabel, ReactionText,
+    ReplyLabel,
+};
+use crate::servers::ServerId;
 use crate::state::{Authority, Entry};
 
 /// Action offered on a message, in the order of the menu.
@@ -25,6 +31,8 @@ pub enum MessageAction {
     Unpin,
     /// Copies the text as written, for every reader (F227).
     CopyText,
+    /// Removes the preview of its link: its author, or an admin (F394).
+    RemovePreview,
     /// Deletes one's own message, or any message for an admin (F33, F34).
     Delete,
 }
@@ -34,14 +42,14 @@ impl MessageAction {
     pub fn in_bar(self) -> bool {
         match self {
             Self::React | Self::Reply | Self::Edit => true,
-            Self::Pin | Self::Unpin | Self::CopyText | Self::Delete => false,
+            Self::Pin | Self::Unpin | Self::CopyText | Self::RemovePreview | Self::Delete => false,
         }
     }
 
     /// Set apart at the end of the menu, in red (F226).
     pub fn is_destructive(self) -> bool {
         match self {
-            Self::Delete => true,
+            Self::RemovePreview | Self::Delete => true,
             Self::React | Self::Reply | Self::Edit | Self::Pin | Self::Unpin | Self::CopyText => {
                 false
             }
@@ -69,6 +77,8 @@ pub enum ActionEffect {
     /// (F227), then closes the menu
     /// ([`MessageMenuIntent::Close`](super::super::intent::MessageMenuIntent::Close)).
     Copy(String),
+    /// Takes two presses (F570): the entry says so, the menu stays open.
+    Confirm(ConfirmView),
 }
 
 impl MessageView {
@@ -92,6 +102,8 @@ pub(super) struct Standing {
     pub(super) entry: Entry,
     /// Pin of the message.
     pub(super) pin: PinState,
+    /// It shows a preview that the reader may remove (F394, F395).
+    pub(super) preview: bool,
 }
 
 /// Actions permitted on a message, in menu order: the rules of F33, F34,
@@ -106,6 +118,7 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
         authority,
         entry,
         pin,
+        preview,
     } = standing;
     let open = entry == Entry::Open;
     let pin = match pin {
@@ -121,6 +134,7 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
             authority.pins() && (open || pin == MessageAction::Unpin),
         ),
         (MessageAction::CopyText, true),
+        (MessageAction::RemovePreview, preview),
         (MessageAction::Delete, own || authority.moderates()),
     ]
     .into_iter()
@@ -134,10 +148,10 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
 /// message whose menu is open carries its text, and a message without
 /// text (files only) does not offer it.
 pub(super) fn views(
-    message: &ChatMessage,
+    model: &AppModel,
+    (chat, message): ((ServerId, ChannelId), &ChatMessage),
     shown: &str,
     standing: Standing,
-    lang: Lang,
     menu_open: bool,
 ) -> (Vec<MessageActionView>, Option<Vec<MessageActionView>>) {
     let has_text = !shown.is_empty();
@@ -148,8 +162,8 @@ pub(super) fn views(
     permitted.retain(|action| *action != MessageAction::Edit || is_text);
     let view = |action| MessageActionView {
         action,
-        label: label(action, lang),
-        effect: effect(action, message, shown),
+        label: label(action, model.lang()),
+        effect: effect(model, action, (chat, message), shown),
     };
     let bar = permitted
         .iter()
@@ -171,14 +185,25 @@ fn label(action: MessageAction, lang: Lang) -> String {
         MessageAction::Pin => PinsLabel::Pin.text(lang).to_owned(),
         MessageAction::Unpin => PinsLabel::Unpin.text(lang).to_owned(),
         MessageAction::CopyText => ActionLabel::CopyText.text(lang).to_owned(),
+        MessageAction::RemovePreview => LinkPreviewLabel::Remove.text(lang).to_owned(),
         MessageAction::Delete => CommonLabel::Delete.text(lang).to_owned(),
     }
 }
 
 /// What a click does: the existing action of each entry; copying is done
 /// by the interface, of the displayed text (F281).
-fn effect(action: MessageAction, message: &ChatMessage, shown: &str) -> ActionEffect {
+fn effect(
+    model: &AppModel,
+    action: MessageAction,
+    ((server, channel), message): ((ServerId, ChannelId), &ChatMessage),
+    shown: &str,
+) -> ActionEffect {
     let id = message.id;
+    let lang = model.lang();
+    let twice = |target, question: GestureLabel, hint: &str| {
+        let texts = (label(action, lang), question.text(lang), hint);
+        ActionEffect::Confirm(model.confirm_view(target, (&texts.0, texts.1, texts.2)))
+    };
     let intent = match action {
         MessageAction::React => Intent::React(ReactIntent::OpenForMessage(id)),
         MessageAction::Reply => Intent::Reply(ReplyIntent::Start(id)),
@@ -188,177 +213,19 @@ fn effect(action: MessageAction, message: &ChatMessage, shown: &str) -> ActionEf
         MessageAction::CopyText => {
             return ActionEffect::Copy(shown.to_owned());
         }
-        MessageAction::Delete => Intent::DeleteMessage(id),
+        MessageAction::RemovePreview => {
+            let hint = LinkPreviewLabel::RemoveHint.text(lang);
+            let target = ArmTarget::Preview(server, channel, id);
+            return twice(target, GestureLabel::RemoveQuestion, hint);
+        }
+        MessageAction::Delete => {
+            let hint = ActionLabel::DeleteHint.text(lang);
+            let target = ArmTarget::Message(server, channel, id);
+            return twice(target, GestureLabel::DeleteQuestion, hint);
+        }
     };
     ActionEffect::Send(intent)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::MessageAction::{CopyText, Delete, Edit, Pin, React, Reply, Unpin};
-    use super::*;
-
-    fn standing(online: bool, own: bool, admin: bool, pinned: bool) -> Standing {
-        Standing {
-            online,
-            own,
-            authority: if admin {
-                Authority::Admin
-            } else {
-                Authority::Member
-            },
-            entry: Entry::Open,
-            pin: if pinned {
-                PinState::Pinned
-            } else {
-                PinState::Unpinned
-            },
-        }
-    }
-
-    /// F33, F206, F211, F227: a member edits and deletes only their own
-    /// messages, and never pins.
-    #[test]
-    fn a_member_acts_on_their_own_messages_only() {
-        assert_eq!(
-            permitted(standing(true, true, false, false)),
-            [React, Reply, Edit, CopyText, Delete]
-        );
-        assert_eq!(
-            permitted(standing(true, false, false, false)),
-            [React, Reply, CopyText]
-        );
-        assert_eq!(
-            permitted(standing(true, false, false, true)),
-            [React, Reply, CopyText],
-            "a pinned message gives a member nothing more"
-        );
-    }
-
-    /// F34, F217: an admin deletes and pins any message, and edits only
-    /// their own; a pinned message offers "Unpin" instead.
-    #[test]
-    fn an_admin_pins_and_deletes_any_message() {
-        assert_eq!(
-            permitted(standing(true, false, true, false)),
-            [React, Reply, Pin, CopyText, Delete]
-        );
-        assert_eq!(
-            permitted(standing(true, false, true, true)),
-            [React, Reply, Unpin, CopyText, Delete]
-        );
-        assert_eq!(
-            permitted(standing(true, true, true, false)),
-            [React, Reply, Edit, Pin, CopyText, Delete]
-        );
-    }
-
-    /// F316, F326: in a conversation, a participant, admin or member,
-    /// pins any message and deletes only their own.
-    #[test]
-    fn a_participant_pins_and_deletes_only_their_own() {
-        use disvoice_protocol::Role;
-        for role in [Role::Member, Role::Admin] {
-            let direct = |own, pinned| Standing {
-                authority: Authority::Participant,
-                ..standing(true, own, role == Role::Admin, pinned)
-            };
-            assert_eq!(
-                permitted(direct(false, false)),
-                [React, Reply, Pin, CopyText],
-                "{role:?}"
-            );
-            assert_eq!(
-                permitted(direct(false, true)),
-                [React, Reply, Unpin, CopyText]
-            );
-            assert_eq!(
-                permitted(direct(true, false)),
-                [React, Reply, Edit, Pin, CopyText, Delete]
-            );
-        }
-    }
-
-    /// F332, F336, F339: where the composer is replaced, nothing adds to the
-    /// place: no reaction, reply, edit nor pin; unpinning, copying and
-    /// deleting my message stay.
-    #[test]
-    fn a_replaced_composer_leaves_only_what_removes() {
-        let user = disvoice_protocol::UserId::new(2).unwrap();
-        for entry in [
-            Entry::Blocked(user),
-            Entry::ReadOnly(user),
-            Entry::Refused(user),
-        ] {
-            let closed = |own, pinned| Standing {
-                authority: Authority::Participant,
-                entry,
-                ..standing(true, own, false, pinned)
-            };
-            assert_eq!(permitted(closed(false, false)), [CopyText]);
-            assert_eq!(permitted(closed(false, true)), [Unpin, CopyText]);
-            assert_eq!(permitted(closed(true, false)), [CopyText, Delete]);
-        }
-    }
-
-    /// F206, F211: offline, reacting and replying are gone; the rest stays
-    /// as before (the server judges when the connection is back).
-    #[test]
-    fn offline_drops_react_and_reply() {
-        assert_eq!(
-            permitted(standing(false, true, false, false)),
-            [Edit, CopyText, Delete]
-        );
-        assert_eq!(
-            permitted(standing(false, false, true, true)),
-            [Unpin, CopyText, Delete]
-        );
-        assert_eq!(permitted(standing(false, false, false, false)), [CopyText]);
-    }
-
-    /// F226: the bar holds the actions of the menu that come first (React,
-    /// Reply, Edit), in the same order; only Delete is set apart.
-    #[test]
-    fn bar_actions_lead_the_menu_and_only_delete_is_set_apart() {
-        let all = [React, Reply, Edit, Pin, Unpin, CopyText, Delete];
-        let bar: Vec<_> = all.into_iter().filter(|a| a.in_bar()).collect();
-        assert_eq!(bar, [React, Reply, Edit]);
-        let apart: Vec<_> = all.into_iter().filter(|a| a.is_destructive()).collect();
-        assert_eq!(apart, [Delete]);
-        for flags in 0..16_u8 {
-            let actions = permitted(standing(
-                flags & 1 != 0,
-                flags & 2 != 0,
-                flags & 4 != 0,
-                flags & 8 != 0,
-            ));
-            let leading = actions.iter().take_while(|a| a.in_bar()).count();
-            let in_bar = actions.iter().filter(|a| a.in_bar()).count();
-            assert_eq!(leading, in_bar, "{actions:?}");
-            assert!(actions.contains(&CopyText), "{actions:?}");
-            assert!(
-                actions.last().is_some_and(|a| a.is_destructive())
-                    || !actions.iter().any(|a| a.is_destructive()),
-                "{actions:?}"
-            );
-        }
-    }
-
-    /// F226, F227: every action has its French and English label.
-    #[test]
-    fn labels_in_french_and_english() {
-        let expected = [
-            (React, "Réagir", "React"),
-            (Reply, "Répondre", "Reply"),
-            (Edit, "Modifier", "Edit"),
-            (Pin, "Épingler", "Pin"),
-            (Unpin, "Désépingler", "Unpin"),
-            (CopyText, "Copier le texte", "Copy text"),
-            (Delete, "Supprimer", "Delete"),
-        ];
-        for (action, fr, en) in expected {
-            assert_eq!(label(action, Lang::Fr), fr);
-            assert_eq!(label(action, Lang::En), en);
-        }
-    }
-}
+mod tests;

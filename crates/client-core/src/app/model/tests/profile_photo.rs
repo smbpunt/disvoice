@@ -148,7 +148,7 @@ fn save_uploads_then_sets_the_picture() {
         .request_answered(ALPHA, purpose, Ok(()), &harness.states);
     let photo = mine(&harness).photo.unwrap();
     assert_eq!(photo.state, PartView::Saved);
-    assert!(photo.has_photo);
+    assert!(photo.remove.is_some());
 }
 
 /// F298: the server refusing the bytes (`not_an_image`) is said; the
@@ -262,15 +262,13 @@ fn chosen_again(harness: &mut Harness) -> u64 {
     *ticket
 }
 
-/// F302, F377: « Retirer » of « Retirer la photo ? » sends
-/// `remove_avatar` of my own; without a picture (`not_found`), it is said.
+/// F302: the removal of my picture sends `remove_avatar` of my own; without a picture (`not_found`), it is said.
 #[test]
 fn remove_my_picture() {
     let mut harness = Harness::new();
     chosen(&mut harness);
-    assert!(mine(&harness).photo.unwrap().has_photo);
-    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
-    let commands = harness.intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto));
+    assert!(mine(&harness).photo.unwrap().remove.is_some());
+    let commands = harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
     let removed = ProfileRequest::RemoveAvatar {
         user_id: super::user(super::ME),
     };
@@ -281,7 +279,7 @@ fn remove_my_picture() {
         .request_answered(ALPHA, purpose.clone(), Ok(()), &harness.states);
     let photo = mine(&harness).photo.unwrap();
     assert_eq!(photo.state, PartView::Saved);
-    assert!(!photo.has_photo);
+    assert_eq!(photo.remove, None);
     assert!(
         harness
             .intent(Intent::Profile(ProfileIntent::RemovePhoto))

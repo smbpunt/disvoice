@@ -1,6 +1,6 @@
 //! Files above the composer (F235 to F238): the files of the draft with
-//! "Remove", the sends in progress with a bar per file and "Cancel", the
-//! files of the message being edited with "Remove"; and the "+" button
+//! a cross (F571), the sends in progress with a bar per file and "Cancel", the
+//! files of the message being edited with a cross; and the "+" button
 //! (F266), drawn by the composer beside the emoji button, that opens the
 //! system picker. A paste of an image (F235) is caught here before the
 //! field.
@@ -22,7 +22,7 @@ use gpui::{
 
 use super::Ctx;
 use super::attachments::{cached, draft_key};
-use super::controls::{chip, tool_button};
+use super::controls::{chip, cross, tool_button};
 use crate::icons;
 use crate::intents::Intents;
 use crate::keys::Paste;
@@ -122,7 +122,7 @@ pub(crate) fn on_paste(intents: Intents) -> impl Fn(&Paste, &mut Window, &mut Ap
 }
 
 /// A file of the draft: thumbnail of an image (F235), name, size or
-/// "Preparing…", "Remove".
+/// "Preparing…", its cross.
 fn draft(file: &DraftFileView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let remove = Intent::Files(FilesIntent::Remove(file.id));
@@ -138,11 +138,10 @@ fn draft(file: &DraftFileView, ctx: &Ctx) -> impl IntoElement {
     tile(t)
         .children(thumbnail)
         .child(label(&file.name, &file.detail, t))
-        .child(chip(
+        .child(cross(
             SharedString::from(format!("draft-file-{:?}", file.id)),
-            file.remove.clone(),
-            false,
-            Some(ctx.intents.on_click_here(remove)),
+            &file.remove,
+            ctx.intents.on_click_here(remove),
             t,
         ))
 }
@@ -199,7 +198,7 @@ fn progress(file: &OutgoingFileView, t: &Theme) -> Div {
         )
 }
 
-/// A file of the message being edited, with "Remove" (F238).
+/// A file of the message being edited, with its cross (F238).
 fn editing(file: &EditFileView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let remove = Intent::Files(FilesIntent::RemoveFromMessage(file.id));
@@ -211,11 +210,10 @@ fn editing(file: &EditFileView, ctx: &Ctx) -> impl IntoElement {
                 .truncate()
                 .child(SharedString::from(file.name.clone())),
         )
-        .child(chip(
+        .child(cross(
             SharedString::from(format!("edit-file-{}", file.id.get())),
-            file.remove.clone(),
-            false,
-            Some(ctx.intents.on_click_here(remove)),
+            &file.remove,
+            ctx.intents.on_click_here(remove),
             t,
         ))
 }

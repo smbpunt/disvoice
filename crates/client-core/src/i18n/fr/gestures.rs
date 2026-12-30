@@ -7,5 +7,9 @@ pub(crate) fn label(label: GestureLabel) -> &'static str {
         GestureLabel::NameGone => "Ce que vous renommiez n'existe plus : rien n'a été enregistré.",
         GestureLabel::NameUnsaved => "Serveur injoignable : le nouveau nom n'a pas été enregistré.",
         GestureLabel::DeleteQuestion => "Supprimer ?",
+        GestureLabel::RemoveQuestion => "Retirer ?",
+        GestureLabel::ClearQuestion => "Vider ?",
+        GestureLabel::StopQuestion => "Tout arrêter ?",
+        GestureLabel::KickQuestion => "Expulser ?",
     }
 }

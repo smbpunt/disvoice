@@ -3,9 +3,8 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 21] = [
+const FORMS: [Form; 20] = [
     Form::InlineEdit,
-    Form::MemberNickname,
     Form::AddServer,
     Form::Password,
     Form::AdminToken,
@@ -214,10 +213,6 @@ fn enter_submits_each_form() {
         (
             Field::ProfileLink,
             Some(Intent::Profile(ProfileIntent::AddLink)),
-        ),
-        (
-            Field::MemberNickname,
-            Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         ),
         (
             Field::MemberQuery,

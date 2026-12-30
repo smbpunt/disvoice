@@ -121,8 +121,6 @@ pub(crate) struct PlaybackModel {
     pub(crate) lost: Option<(Place, PlaybackCount)>,
     /// Sliders that hold for everyone, held or on their way.
     held: HashMap<SharedSlider, orders::Held>,
-    /// "Empty the queue" was clicked: the question is in the queue (F562).
-    pub(crate) clearing: Option<QueueOf>,
     /// Last button pressed among those a double click must not press twice.
     pressed: Option<(orders::Pressed, Instant)>,
     /// Muted in the player of YouTube: the next ones are too, until the client

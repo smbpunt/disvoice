@@ -6,7 +6,6 @@
 
 use disvoice_client_core::app::{
     Field, GroupActionsView, Intent, LeaveGroupView, MemberPickerView, MessageView, PickRowView,
-    RemoveParticipantView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -120,16 +119,6 @@ pub(crate) fn leave(view: &LeaveGroupView, ctx: &Ctx) -> Div {
         &view.question,
         (&view.cancel, &view.confirm),
         ("leave-cancel", "leave-confirm"),
-        ctx,
-    )
-}
-
-/// "Remove {nickname} from the group?": « Annuler » sends nothing (F380).
-pub(crate) fn remove_participant(view: &RemoveParticipantView, ctx: &Ctx) -> Div {
-    question(
-        &view.question,
-        (&view.cancel, &view.confirm),
-        ("remove-cancel", "remove-confirm"),
         ctx,
     )
 }

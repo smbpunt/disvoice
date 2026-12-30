@@ -1,26 +1,26 @@
 //! The dialog « Photo du serveur » (F361, F362, F364, F377): the tile of
 //! the server, drawn by the one tile, with the preview of the chosen
 //! picture or the server's own; "Choose a picture…", "Save", "Cancel",
-//! "Remove the picture", then « Retirer la photo ? ». Nothing here reads
+//! the trash of the picture (F570). Nothing here reads
 //! or decodes the file: the model prepared it, the cache draws it.
 
 use std::collections::HashMap;
 
 use disvoice_client_core::app::{AppView, Intent, ModalView, ServerPhotoIntent, ServerPhotoView};
 use disvoice_client_core::i18n::{CommonLabel, ServerPhotoLabel};
-use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{Div, InteractiveElement as _, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::attachments::cache::{Source, SourceKind};
 use super::modals::{buttons, card};
 use super::profile::pick_file;
-use super::widgets::{AvatarSize, ButtonKind, Face, button, caption, error_text, server_tile};
+use super::widgets::{
+    AvatarSize, ButtonKind, Face, Look, button, caption, confirm, error_text, server_tile,
+};
+use crate::keys::SERVER_PHOTO;
 
-/// The dialog, or « Retirer la photo ? » in its place.
+/// The dialog; Tab goes round in it.
 pub(super) fn render(view: &ServerPhotoView, ctx: &Ctx) -> Div {
-    if view.confirm.is_some() {
-        return confirm(view, ctx);
-    }
     let t = ctx.theme;
     let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
     let tile = server_tile(
@@ -30,6 +30,7 @@ pub(super) fn render(view: &ServerPhotoView, ctx: &Ctx) -> Div {
         t,
     );
     card(ServerPhotoLabel::Title.text(ctx.lang), t)
+        .key_context(SERVER_PHOTO)
         .child(
             div()
                 .flex()
@@ -40,6 +41,8 @@ pub(super) fn render(view: &ServerPhotoView, ctx: &Ctx) -> Div {
                     div()
                         .flex()
                         .flex_col()
+                        .flex_1()
+                        .min_w_0()
                         .gap(t.space.sm)
                         .children(view.note.as_ref().map(|line| caption(line, t)))
                         .children(error_text(view.error.as_ref(), t))
@@ -55,7 +58,7 @@ pub(super) fn render(view: &ServerPhotoView, ctx: &Ctx) -> Div {
         )))
 }
 
-/// "Choose a picture…" and "Remove the picture", or "Cancel" and "Save"
+/// "Choose a picture…" and the trash, or "Cancel" and "Save"
 /// of a preview.
 fn actions(view: &ServerPhotoView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
@@ -78,6 +81,8 @@ fn actions(view: &ServerPhotoView, ctx: &Ctx) -> Div {
                 t,
             ));
     }
+    let trash = view.remove.as_ref();
+    let trash = trash.map(|view| confirm(view, Look::Trash, ctx.intents, t));
     let chosen = |path| Intent::ServerPhoto(ServerPhotoIntent::Chosen(path));
     row.child(button(
         "server-photo-choose",
@@ -86,39 +91,7 @@ fn actions(view: &ServerPhotoView, ctx: &Ctx) -> Div {
         view.choose.then(|| pick_file(ctx.intents.clone(), chosen)),
         t,
     ))
-    .children(view.remove.as_ref().map(|remove| {
-        button(
-            "server-photo-remove",
-            ServerPhotoLabel::Remove.text(ctx.lang),
-            ButtonKind::Danger,
-            Some(ctx.intents.on_click(remove.clone())),
-            t,
-        )
-    }))
-}
-
-/// « Retirer la photo ? »: "Cancel" (as Escape) and "Remove" (F377).
-fn confirm(view: &ServerPhotoView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    card(ServerPhotoLabel::ConfirmTitle.text(ctx.lang), t).child(
-        buttons(t)
-            .child(button(
-                "server-photo-confirm-cancel",
-                CommonLabel::Cancel.text(ctx.lang),
-                ButtonKind::Secondary,
-                Some(ctx.intents.on_click(Intent::Cancel)),
-                t,
-            ))
-            .child(button(
-                "server-photo-confirm-remove",
-                ServerPhotoLabel::ConfirmRemove.text(ctx.lang),
-                ButtonKind::Danger,
-                view.confirm
-                    .clone()
-                    .map(|intent| ctx.intents.on_click(intent)),
-                t,
-            )),
-    )
+    .children(trash)
 }
 
 /// The bytes of the previewed picture of the server, offered to the cache.

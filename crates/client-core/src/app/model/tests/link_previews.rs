@@ -6,7 +6,7 @@
 mod excerpts;
 mod hiding;
 mod pictures;
-mod removal;
+pub(super) mod removal;
 mod settings;
 mod spoilers;
 mod warning;
@@ -125,7 +125,6 @@ fn a_page_shows_its_card() {
         card.open,
         Intent::LinkPreview(LinkPreviewIntent::Ask(message_id(10)))
     );
-    assert_eq!(card.remove, None, "bob's message, I am a member");
 }
 
 /// F385: a video shows "YouTube", its title and its channel.
@@ -155,7 +154,6 @@ fn a_direct_image_replaces_the_card() {
     assert_eq!(
         shown(&harness, 10).link_preview,
         Some(LinkPreviewView::Image(PreviewImageView {
-            remove: None,
             image: crate::app::view::PictureView {
                 server: SERVER,
                 picture: served("t3"),

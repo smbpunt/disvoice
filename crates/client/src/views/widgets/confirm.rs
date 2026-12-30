@@ -5,7 +5,7 @@
 use disvoice_client_core::app::{ConfirmView, GestureIntent, Intent};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, Hsla, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
+    Div, Hsla, InteractiveElement as _, MouseButton, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
 };
 
@@ -18,18 +18,16 @@ use crate::tooltip::Tooltip;
 /// How the button looks, waiting or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Look {
-    /// The trash at the end of a row; armed, a red check, the question on its
-    /// left.
+    /// The trash at the right end of its row, where it puts itself: armed, a red
+    /// check at the same place, the question on its left.
     Trash,
     /// Entry of a menu, which changes its text; the menu stays open.
     Entry,
+    /// The same with this icon, where the other entries have one.
+    IconEntry(&'static str),
     /// Button with a name, which changes its text: « Vider la file ».
-    // Drawn by a screen to come: queue and card, F570.
-    #[cfg_attr(not(test), expect(dead_code))]
     Named,
     /// This icon alone; armed, the question after it: « Expulser ? ».
-    // Drawn by a screen to come: kick, F570.
-    #[cfg_attr(not(test), expect(dead_code))]
     Icon(&'static str),
 }
 
@@ -46,8 +44,9 @@ pub(crate) fn confirm(view: &ConfirmView, look: Look, intents: &Intents, t: &The
             };
             place
                 .flex_none()
+                .ml_auto()
                 .children(view.armed.then(|| question(view, t)))
-                .child(press(framed(view, t).child(drawn), view, intents, t))
+                .child(press(framed(view, t).child(drawn), look, view, intents, t))
         }
         Look::Icon(path) => {
             let ink = if view.armed {
@@ -58,17 +57,25 @@ pub(crate) fn confirm(view: &ConfirmView, look: Look, intents: &Intents, t: &The
             let button = framed(view, t)
                 .child(icon(path, ink, t))
                 .children(view.armed.then(|| question(view, t)));
-            place.flex_none().child(press(button, view, intents, t))
+            place
+                .flex_none()
+                .child(press(button, look, view, intents, t))
         }
-        Look::Entry => {
+        Look::Entry | Look::IconEntry(_) => {
+            let drawn = match look {
+                Look::IconEntry(path) => Some(icon(path, t.color.danger_text, t).flex_none()),
+                Look::Trash | Look::Entry | Look::Named | Look::Icon(_) => None,
+            };
             let entry = framed(view, t)
+                .gap(t.space.md)
                 .w_full()
                 .px(t.space.lg)
                 .py(t.space.sm)
                 .text_size(t.text.md)
                 .text_color(t.color.danger_text)
+                .children(drawn)
                 .child(SharedString::from(view.text().to_owned()));
-            place.child(press(entry, view, intents, t))
+            place.child(press(entry, look, view, intents, t))
         }
         Look::Named => {
             let button = framed(view, t)
@@ -80,8 +87,10 @@ pub(crate) fn confirm(view: &ConfirmView, look: Look, intents: &Intents, t: &The
                 .text_size(t.text.sm)
                 .font_weight(t.weight.medium)
                 .when(view.armed, |button| button.text_color(t.color.danger_text))
-                .child(SharedString::from(view.text().to_owned()));
-            place.flex_none().child(press(button, view, intents, t))
+                .child(both_texts(view));
+            place
+                .flex_none()
+                .child(press(button, look, view, intents, t))
         }
     }
 }
@@ -103,16 +112,55 @@ fn framed(view: &ConfirmView, t: &Theme) -> Stateful<Div> {
         .tooltip(Tooltip::text(view.hint.clone()))
 }
 
-/// Its two presses, and the one elsewhere that gives it up.
-fn press(button: Stateful<Div>, view: &ConfirmView, intents: &Intents, t: &Theme) -> Stateful<Div> {
+/// Its two presses, and the one elsewhere that gives it up. A question beside
+/// the icon gives its room back when it goes: it waits for the release, so
+/// that what is pressed does not move under the pointer. The others keep
+/// their size, and a menu closes at the press.
+fn press(
+    button: Stateful<Div>,
+    look: Look,
+    view: &ConfirmView,
+    intents: &Intents,
+    t: &Theme,
+) -> Stateful<Div> {
     let button = button.when(view.armed, |button| {
         let (intents, target) = (intents.clone(), view.target.clone());
-        button.on_mouse_down_out(move |_, _, _| {
-            intents.send(Intent::Gesture(GestureIntent::Disarm(target.clone())));
-        })
+        let give_up = move || intents.send(Intent::Gesture(GestureIntent::Disarm(target.clone())));
+        match look {
+            Look::Trash | Look::Icon(_) => {
+                let right = give_up.clone();
+                button
+                    .on_mouse_up_out(MouseButton::Left, move |_, _, _| give_up())
+                    .on_mouse_up_out(MouseButton::Right, move |_, _, _| right())
+            }
+            Look::Entry | Look::IconEntry(_) | Look::Named => {
+                button.on_mouse_down_out(move |_, _, _| give_up())
+            }
+        }
     });
     let arm = Intent::Gesture(GestureIntent::Arm(view.target.clone()));
     pressable(button, arm, intents, t)
+}
+
+/// The text of the moment in the room of the longer one: the button has one
+/// width, and nothing slides under the pointer between the two presses.
+fn both_texts(view: &ConfirmView) -> Div {
+    let other = if view.armed {
+        &view.label
+    } else {
+        &view.question
+    };
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .child(SharedString::from(view.text().to_owned()))
+        .child(
+            div()
+                .h_0()
+                .invisible()
+                .child(SharedString::from(other.clone())),
+        )
 }
 
 fn question(view: &ConfirmView, t: &Theme) -> Div {

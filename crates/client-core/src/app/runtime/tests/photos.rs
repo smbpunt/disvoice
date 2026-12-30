@@ -61,7 +61,7 @@ pub(super) async fn save_photo(bob: &mut Client, file: PathBuf) {
     bob.send(Intent::Profile(ProfileIntent::SavePhoto));
     bob.wait("picture saved", |view| {
         let photo = my_tab(view).and_then(|mine| mine.parts()?.photo.as_ref());
-        photo.is_some_and(|photo| photo.state == PartView::Saved && photo.has_photo)
+        photo.is_some_and(|photo| photo.state == PartView::Saved && photo.remove.is_some())
     })
     .await;
 }
@@ -151,16 +151,10 @@ async fn a_picture_removed_by_an_admin_leaves_every_screen() {
             let Some(ModalView::MemberCard(card)) = &view.modal else {
                 return false;
             };
-            let admin = card.admin.as_ref().map(|admin| admin.buttons.as_slice());
-            let removable = admin
-                .unwrap_or_default()
-                .iter()
-                .any(|button| button.intent == Intent::MemberCard(MemberCardIntent::RemoveAvatar));
-            card.photo.is_some() && removable
+            card.photo.is_some() && card.remove_photo.is_some()
         })
         .await;
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveAvatar));
-    alice.send(Intent::MemberCard(MemberCardIntent::ConfirmRemoveAvatar));
     alice
         .wait("picture gone", |view| {
             let card =

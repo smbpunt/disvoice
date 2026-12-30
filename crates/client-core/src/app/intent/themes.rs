@@ -13,10 +13,8 @@ pub enum ThemeIntent {
     Import(PathBuf),
     /// "Replace" of the question asked for a theme of the same name.
     ConfirmReplace,
-    /// Asks to remove this imported theme; a confirmation follows (F504).
+    /// The trash of this imported theme, pressed twice (F504).
     Remove(ImportedId),
-    /// "Remove" of that confirmation.
-    ConfirmRemove,
     /// Gives up the question asked, or closes what the last import says.
     Dismiss,
 }

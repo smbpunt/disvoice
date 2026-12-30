@@ -58,8 +58,6 @@ pub struct PreviewCardView {
     pub watch: Option<WatchTogetherView>,
     /// Click on the card or its title: the warning (F387).
     pub open: Intent,
-    /// Its cross, for its author and for an admin.
-    pub remove: Option<PreviewRemoveView>,
 }
 
 /// "Watch together" button of the card of a video (F518).
@@ -69,16 +67,6 @@ pub struct WatchTogetherView {
     pub label: String,
     /// What a click does, or why the button is greyed.
     pub action: Result<Intent, String>,
-}
-
-/// Cross that removes a preview (F394, F395), drawn when the preview is
-/// hovered; its click acts at once and opens nothing else.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PreviewRemoveView {
-    /// Tooltip of the cross.
-    pub label: String,
-    /// Click on the cross.
-    pub intent: Intent,
 }
 
 /// Thumbnail of a card, served by the server of the message.
@@ -103,8 +91,6 @@ pub struct CardThumbnailView {
 pub struct PreviewImageView {
     /// The image, as an attached one: its name is the domain of the link.
     pub image: PictureView,
-    /// Its cross, for its author and for an admin.
-    pub remove: Option<PreviewRemoveView>,
 }
 
 /// Preview of a message of the displayed chat, if it shows.
@@ -115,9 +101,7 @@ pub(super) fn preview(
     (place, together): (Place, Together),
 ) -> Option<LinkPreviewView> {
     let preview = model.shown_preview(state, message, place)?;
-    let remove =
-        AppModel::may_remove_preview(state, message).then(|| remove_cross(message, model.lang()));
-    let mut shown = view(model, preview, message, (place.0, remove));
+    let mut shown = view(model, preview, message, place.0);
     if let LinkPreviewView::Card(card) = &mut shown
         && shows_a_video(preview)
     {
@@ -140,18 +124,11 @@ fn watch(message: &ChatMessage, together: Together, lang: Lang) -> Option<WatchT
     })
 }
 
-fn remove_cross(message: &ChatMessage, lang: Lang) -> PreviewRemoveView {
-    PreviewRemoveView {
-        label: LinkPreviewLabel::Remove.text(lang).to_owned(),
-        intent: Intent::LinkPreview(LinkPreviewIntent::Remove(message.id)),
-    }
-}
-
 fn view(
     model: &AppModel,
     preview: &LinkPreview,
     message: &ChatMessage,
-    (server, remove): (ServerId, Option<PreviewRemoveView>),
+    server: ServerId,
 ) -> LinkPreviewView {
     let lang = model.lang();
     let host = preview.host().as_str().to_owned();
@@ -176,7 +153,6 @@ fn view(
             thumbnail: card_thumbnail(thumbnail),
             watch: None,
             open,
-            remove,
         }),
         PreviewContent::Video {
             title,
@@ -191,11 +167,10 @@ fn view(
             thumbnail: card_thumbnail(thumbnail),
             watch: None,
             open,
-            remove,
         }),
         PreviewContent::Image { thumbnail, picture } => {
             let image = direct_image(model, (server, message), host, (thumbnail, picture));
-            LinkPreviewView::Image(PreviewImageView { image, remove })
+            LinkPreviewView::Image(PreviewImageView { image })
         }
     }
 }

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    AvatarFormat, FileName, FileSize, ProfileRequest, UploadContent, UploadId, UploadSpec,
-    UploadTarget,
+    AvatarFormat, AvatarId, FileName, FileSize, ProfileRequest, UploadContent, UploadId,
+    UploadSpec, UploadTarget,
 };
 
 use super::super::super::command::Command;
@@ -20,7 +20,7 @@ use super::super::transfers::TransferEvent;
 use super::super::transfers::sending::{UploadOrder, cancel_upload};
 use super::answers::transfer_text;
 use super::save::{Editing, save};
-use super::{profile_page, shown, shown_mut};
+use super::{page_shown, profile_page, shown, shown_mut};
 use crate::files::transfer::Content;
 use crate::profile::{PhotoRefusal, PreparedPhoto};
 use crate::servers::ServerId;
@@ -139,32 +139,34 @@ impl AppModel {
         vec![Command::Upload(Box::new(order))]
     }
 
-    /// "Remove my picture": « Retirer la photo ? » first (F302, F377).
-    pub(super) fn ask_my_photo_removal(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if let Some(Editing { mine, .. }) = self.editing(states, |features| features.photos)
-            && mine.has_photo()
-            && mine.parts.photo != PartState::Saving
-        {
-            mine.confirm_removal = true;
-        }
-        Vec::new()
-    }
-
-    /// « Retirer » of the question: removes my picture (F302).
+    /// Second press on the trash of my picture (F302).
     pub(super) fn remove_photo(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if self.removable_photo(states).is_none() {
+            return Vec::new();
+        }
         let Some(Editing {
             server, me, mine, ..
         }) = self.editing(states, |features| features.photos)
         else {
             return Vec::new();
         };
-        let asked = std::mem::take(&mut mine.confirm_removal);
-        if !asked || !mine.has_photo() || mine.parts.photo == PartState::Saving {
-            return Vec::new();
-        }
         mine.parts.photo = PartState::Saving;
         let request = ProfileRequest::RemoveAvatar { user_id: me };
         vec![save(server, request, ProfilePart::RemovePhoto)]
+    }
+
+    /// The picture that the "Profile" tab can remove now: neither while one
+    /// is on its way, nor under a preview.
+    pub(crate) fn removable_photo(
+        &self,
+        states: &dyn ServerStates,
+    ) -> Option<(ServerId, &AvatarId)> {
+        let (server, _) = self.editable(states, |features| features.photos)?;
+        let (_, mine) = page_shown(self.panel.as_ref())?.mine.as_ref()?;
+        let free = mine.parts.photo != PartState::Saving
+            && !self.profile.sending_to(server)
+            && !matches!(mine.photo, PhotoStage::Preview(..));
+        mine.avatar().filter(|_| free).map(|photo| (server, photo))
     }
 
     /// A step of a transfer of my picture, of the picture of the server,

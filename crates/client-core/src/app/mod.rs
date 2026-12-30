@@ -76,7 +76,7 @@ pub use crate::media::VideoId;
 pub use crate::notify::Level as NotifyLevel;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 /// What asks for two presses, and the names a pencil changes (F568, F569).
-pub use arming::ArmTarget;
+pub use arming::{ArmTarget, CardLoss};
 pub use audio_prefs::Disclosure;
 pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
@@ -243,7 +243,7 @@ pub use view::on_screen::TabGround;
 pub use view::profile::{
     AutoAwayView, BlockedRowView, BlockedView, DelayChoiceView, DirectPartView, LinkView,
     LinksView, MyPartsView, MyProfileView, PartView, PhotoStageView, PhotoView, ProfileView,
-    ReadingView, RefuseView, RemovalQuestionView, ServerChoiceView, SiteChoiceView, TaglineView,
+    ReadingView, RefuseView, ServerChoiceView, SiteChoiceView, TaglineView,
 };
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminChannelsView,
@@ -283,8 +283,8 @@ pub use view::{
 /// What a voice channel plays, its banner and its queue (F527, F528).
 pub use view::{
     BarLine, PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,
-    QueueButtonsView, QueueClearView, QueueId, QueueItemView, QueueView, SharedSliderView,
-    SpeedView, TimeView, VideoBar, queue_drop_side,
+    QueueButtonsView, QueueId, QueueItemView, QueueView, SharedSliderView, SpeedView, TimeView,
+    VideoBar, queue_drop_side,
 };
 /// Webcam over the share of the same person (F482), and in the channel list
 /// (F477).
@@ -299,7 +299,6 @@ pub use view::{CameraPreviewView, WebcamSendingView, WebcamView};
 /// Link previews and the warning before opening a link (F384 to F387).
 pub use view::{
     CardThumbnailView, LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView,
-    PreviewRemoveView,
 };
 pub use view::{
     CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,
@@ -323,9 +322,7 @@ pub use view::{FolderView, LibraryCard, LibraryView};
 /// "Amis en ligne" of the home (F372 to F375).
 pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 /// Groups and the member picker (F318 to F321).
-pub use view::{
-    GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView, RemoveParticipantView,
-};
+pub use view::{GroupActionsView, LeaveGroupView, MemberPickerView, PickRowView};
 /// Imported themes (F500 to F504).
 pub use view::{
     ImportedThemeView, ThemeNoticeAccept, ThemeNoticeLine, ThemeNoticeTone, ThemeNoticeView,

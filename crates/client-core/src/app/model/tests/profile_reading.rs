@@ -35,7 +35,6 @@ fn nothing_is_saved(harness: &mut Harness) {
         ProfileIntent::PhotoChosen(path),
         ProfileIntent::SavePhoto,
         ProfileIntent::RemovePhoto,
-        ProfileIntent::ConfirmRemovePhoto,
     ] {
         let commands = profile_intent(harness, intent.clone());
         assert!(commands.is_empty(), "{intent:?}: {commands:?}");

@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 44 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 48 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -51,6 +51,10 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T258.2** — Ma photo, puis celle du serveur : corbeille, sans fenêtre de confirmation.
 - **T258.3** — Supprimer un thème importé.
 - **T258.4** — File de musique : « Vider ? », « Tout arrêter ? » ; « Retirer mes demandes », toujours en texte et en un clic.
+- **T258.5** — Fiche d'un membre, en admin : crayon, taper, cliquer dehors ; la fiche se ferme et le pseudo change. Avec un pseudo pris, le bandeau le dit.
+- **T258.6** — Fiche : deux clics sans bouger la souris sur les corbeilles de la photo, de l'accroche et d'un lien, puis sur « Expulser » : le second agit.
+- **T258.7** — Modifier un message avec un fichier, aller à la croix avec Maj+Tab, Entrée, puis taper : le texte va dans la saisie.
+- **T258.8** — Raccourcis et fichiers à envoyer : la croix agit en un clic, son nom s'affiche au survol.
 
 ## Canaux
 

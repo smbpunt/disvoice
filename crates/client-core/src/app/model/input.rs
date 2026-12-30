@@ -104,7 +104,6 @@ impl AppModel {
             | Field::CleanupDirectDays
             | Field::PreviewAllowedDomain
             | Field::PreviewBlockedDomain => self.admin_typed(field, text),
-            Field::MemberNickname => self.edit_card_nickname(text),
             Field::EmojiSearch => self.search_emoji(text),
             Field::Search => self.side.search.bar.edited(text),
         }
@@ -154,14 +153,13 @@ impl AppModel {
                     | Modal::InviteMismatch(_)
                     | Modal::ConfirmRemoval(_)
                     | Modal::ConfirmLeave(..)
-                    | Modal::ConfirmRemove(..)
                     | Modal::ServerPhoto(_)
                     | Modal::OpenLink(_),
                 ),
                 _,
             ) => None,
             (None, Some(_)) => Some(Form::AddServer),
-            // A field of a row no longer in front has already closed
+            // A field of a row no longer on screen has already closed
             // (`settle_gestures`).
             (None, None) if self.types_a_name() => Some(Form::InlineEdit),
             (None, None) => match self.panel.as_ref() {
@@ -176,8 +174,7 @@ impl AppModel {
                 },
                 Some(Panel::Admin(admin)) => admin.form(),
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
-                Some(Panel::MemberCard(card)) => card.form(),
-                Some(Panel::Music(_)) => None,
+                Some(Panel::MemberCard(_) | Panel::Music(_)) => None,
                 Some(Panel::Group(_)) => Some(Form::MemberPicker),
             },
         }
@@ -229,7 +226,7 @@ impl AppModel {
     /// press ([`AppModel::take_gesture`]): launcher, password or confirmation window,
     /// form, panel (first what it has in progress), each drawn over the
     /// image viewer, then the image viewer (F242),
-    /// emoji picker (F203), the question over a queue (F562), then, displayed chat, results of a title (F517),
+    /// emoji picker (F203), then, displayed chat, results of a title (F517),
     /// edit of a message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if self.launcher.is_some() {
@@ -239,7 +236,6 @@ impl AppModel {
             Modal::Password(_)
             | Modal::ConfirmRemoval(_)
             | Modal::ConfirmLeave(..)
-            | Modal::ConfirmRemove(..)
             | Modal::InviteMismatch(_)
             | Modal::OpenLink(_),
         ) = self.modals.front()
@@ -269,7 +265,7 @@ impl AppModel {
         if self.screen == Screen::Servers && self.shelf.menu.take().is_some() {
             return Vec::new();
         }
-        if self.reacting.close_picker() || self.playback.clearing.take().is_some() {
+        if self.reacting.close_picker() {
             return Vec::new();
         }
         // Results of a title (F517), edit, then reply band (F211): nothing

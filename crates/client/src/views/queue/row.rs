@@ -9,11 +9,10 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use crate::icons;
 use crate::intents::Intents;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
-use crate::views::controls::{by_tab, tool_button};
+use crate::views::controls::cross;
 use crate::views::widgets::{PointedRow, SlidingLine, caption};
 
 /// Number, title, who asked for it, "Retirer".
@@ -68,10 +67,6 @@ pub(super) fn row(
 fn remove(item: &QueueItemView, intents: &Intents, t: &Theme) -> Option<Stateful<Div>> {
     let (label, intent) = item.remove.clone()?;
     let id = SharedString::from(format!("queue-remove-{}", item.entry));
-    let button = tool_button(id, icons::REMOVE, &label, t)
-        .debug_selector(|| format!("queue-remove-{}", item.entry))
-        .border(t.size.border)
-        .border_color(t.color.transparent)
-        .on_click(intents.on_click_here(intent));
-    Some(by_tab(button, t))
+    let button = cross(id, &label, intents.on_click_here(intent), t);
+    Some(button.debug_selector(|| format!("queue-remove-{}", item.entry)))
 }

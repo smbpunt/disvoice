@@ -5,7 +5,7 @@
 use disvoice_client_core::app::{
     AppearanceView, ImportedThemeView, Intent, ThemeIntent, ThemeWorkView,
 };
-use disvoice_client_core::i18n::{CommonLabel, ThemeLabel};
+use disvoice_client_core::i18n::ThemeLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 
@@ -13,7 +13,7 @@ use super::Ctx;
 use super::controls::{chip, toggle};
 use super::profile::pick_file;
 use super::select::select;
-use super::widgets::{caption, one_line, section_label};
+use super::widgets::{Look, caption, confirm, one_line, section_label};
 use super::{theme_notice, theme_preview};
 
 pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
@@ -35,7 +35,7 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
         )
         .children(notice.map(|notice| theme_notice::render(&notice, ctx)))
         .when(!view.imported.is_empty(), |part| {
-            part.child(imported(&view.imported, importing, ctx))
+            part.child(imported(&view.imported, ctx))
         })
         .child(toggle(
             "fixed-backdrop",
@@ -82,31 +82,22 @@ fn choice(view: &AppearanceView, importing: bool, ctx: &Ctx) -> Div {
         )))
 }
 
-/// The imported themes, each with "Remove": those that cannot be chosen any
+/// The imported themes, each with its trash: those that cannot be chosen any
 /// more too.
-fn imported(themes: &[ImportedThemeView], importing: bool, ctx: &Ctx) -> Div {
+fn imported(themes: &[ImportedThemeView], ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let rows = themes.iter().enumerate();
-    let rows = rows.map(|(rank, theme)| {
+    let rows = themes.iter().map(|theme| {
         let name = one_line(theme.label(ctx.lang));
         let problem = theme.problem(ctx.lang).map(|problem| caption(problem, t));
-        let remove = (!importing).then(|| ctx.intents.on_click(theme.remove.clone()));
+        let remove = theme.remove.as_ref();
+        let remove = remove.map(|view| confirm(view, Look::Trash, ctx.intents, t));
         div()
             .flex()
             .flex_none()
             .items_center()
             .gap(t.space.md)
             .child(div().flex_1().min_w_0().child(name).children(problem))
-            .child(
-                chip(
-                    SharedString::from(format!("theme-remove-{rank}")),
-                    CommonLabel::Remove.text(ctx.lang),
-                    false,
-                    remove,
-                    t,
-                )
-                .flex_none(),
-            )
+            .children(remove)
     });
     div()
         .flex()

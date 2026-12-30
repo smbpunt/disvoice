@@ -239,7 +239,6 @@ fn an_arriving_preview_keeps_the_reading_place() {
         thumbnail: None,
         watch: None,
         open: Intent::Cancel,
-        remove: None,
     }));
     let replaced = changed(&base, &with_preview);
     assert_eq!(replaced, range(4, 5, 5));

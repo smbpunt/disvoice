@@ -7,6 +7,7 @@
 use disvoice_protocol::{ClientMessage, ProfileEvent, ProfileRequest, ServerMessage, UserId};
 
 use super::super::super::command::{Asked, Command};
+use super::super::super::intent::CardTarget;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
@@ -60,24 +61,28 @@ impl AppModel {
         Vec::new()
     }
 
-    /// `ack` of a request of the card: the nickname input closes, and the
-    /// profile is read again, no event being sure to come for a member
+    /// `ack` of a request of the card: the profile is read again, no event being sure to come for a member
     /// offline or Invisible (F311).
-    pub(crate) fn card_acked(&mut self, server: ServerId, why: CardPurpose) -> Vec<Command> {
-        let Some(card) = self.card_mut().filter(|card| card.server == server) else {
+    pub(crate) fn card_acked(&mut self, server: ServerId) -> Vec<Command> {
+        if self.card().is_none_or(|card| card.server != server) {
             return Vec::new();
-        };
-        if why == CardPurpose::Rename && matches!(card.step, CardStep::Rename(_)) {
-            card.step = CardStep::Idle;
         }
         self.refetch_card()
     }
 
-    /// A request of the card refused: said in the banner; a refused
-    /// nickname stays in its input, to be corrected.
+    /// The nickname of `member` changed: their open card is read again, as
+    /// after its other requests.
+    pub(in super::super) fn card_renamed(&mut self, member: CardTarget) -> Vec<Command> {
+        if self.card_is_of(member) {
+            self.refetch_card()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// A request of the card refused: said in the banner.
     pub(crate) fn card_failed(&mut self, server: ServerId, why: CardPurpose, error: &RequestError) {
         match why {
-            CardPurpose::Rename => self.nickname_failed(error),
             CardPurpose::Role => self.admin_failed(server, AdminAction::SetRole, error),
             CardPurpose::Removal(removal) => {
                 let (zone, error) = (self.zone, error.clone());
@@ -119,8 +124,8 @@ impl AppModel {
         commands
     }
 
-    /// A step whose action the card no longer offers goes away: a kick
-    /// to confirm for a member no longer seen connected, for example.
+    /// A step whose action the card no longer offers goes away: a ban to
+    /// confirm once I am no longer an admin, for example.
     pub(super) fn drop_stale_step(&mut self, states: &dyn ServerStates) {
         let Some(card) = self.card() else {
             return;
@@ -140,10 +145,7 @@ impl AppModel {
 fn step_action(step: &CardStep) -> Option<CardAction> {
     match step {
         CardStep::Idle | CardStep::Link(_) => None,
-        CardStep::Rename(_) => Some(CardAction::Rename),
-        CardStep::Kick => Some(CardAction::Kick),
         CardStep::Ban | CardStep::ConfirmBan(_) => Some(CardAction::Ban),
-        CardStep::RemoveAvatar => Some(CardAction::RemoveAvatar),
     }
 }
 

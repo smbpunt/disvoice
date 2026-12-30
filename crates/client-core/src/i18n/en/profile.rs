@@ -12,8 +12,6 @@ pub(crate) fn label(label: ProfileLabel) -> &'static str {
         ProfileLabel::Preparing => "Preparing the picture…",
         ProfileLabel::PreviewHint => "Preview: cropped around its centre, 256 px at most.",
         ProfileLabel::RemovePhoto => "Remove the picture",
-        ProfileLabel::RemovePhotoQuestion => "Remove the picture?",
-        ProfileLabel::Remove => "Remove",
         ProfileLabel::Nickname => "Nickname",
         ProfileLabel::Tagline => "Tagline",
         ProfileLabel::TaglineHint => TAGLINE_HINT,

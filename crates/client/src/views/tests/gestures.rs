@@ -32,6 +32,11 @@ struct List {
     armed: bool,
     look: Look,
     menu: Option<bool>,
+    /// The row has the room of the name in a card.
+    narrow: bool,
+    /// A command shares the end of the row with the trash, as in the list of
+    /// the channels.
+    beside: bool,
 }
 
 const COMMAND: Intent = Intent::OpenHome;
@@ -92,12 +97,26 @@ impl Render for List {
                 .debug_selector(|| "row".into())
                 .flex()
                 .items_center()
-                .child(shown)
-                .child(div().flex_1())
-                .child(command),
+                .when(self.narrow, |row| row.w(px(180.)))
+                .child(if self.narrow {
+                    div().flex().flex_col().flex_1().min_w_0().child(shown)
+                } else {
+                    shown
+                })
+                .when(!self.narrow, |row| row.child(div().flex_1()).child(command)),
         );
         match self.menu {
-            None => page.child(div().flex().child(asked)),
+            None => {
+                let beside = self.beside.then(|| {
+                    div()
+                        .id("beside")
+                        .debug_selector(|| "beside".into())
+                        .size(px(20.))
+                        .on_click(self.intents.on_click(COMMAND))
+                });
+                let end = div().flex().flex_none().children(beside).child(asked);
+                page.child(div().flex().child(div().flex_1()).child(end))
+            }
             Some(open) => page.when(open, |page| {
                 let closed = cx.listener(|list, _, _, cx| {
                     list.menu = Some(false);
@@ -150,6 +169,8 @@ fn list(cx: &mut TestAppContext, editing: bool, look: Look, menu: Option<bool>) 
             armed: false,
             look,
             menu,
+            narrow: false,
+            beside: false,
         }
     });
     cx.run_until_parked();
@@ -336,6 +357,68 @@ fn the_question_is_on_the_left_of_the_check(cx: &mut TestAppContext) {
     list.read_with(cx, |list, _| assert!(!list.armed));
 }
 
+/// F569: the second press is where the first one was, whatever is on the left:
+/// the trash holds the right end of its row, and a named button keeps its
+/// width.
+#[gpui::test]
+fn the_second_press_is_at_the_same_place(cx: &mut TestAppContext) {
+    for look in [Look::Trash, Look::Named] {
+        let (list, mut out, cx) = list(cx, false, look, None);
+        let rest = bounds(cx, "confirm");
+        let edge = rest.origin + gpui::point(rest.size.width - px(2.), px(2.));
+        for _ in 0..2 {
+            cx.simulate_click(edge, Modifiers::none());
+            assert_eq!(sent(&list, &mut out, cx), [arm()], "{look:?}");
+            assert_eq!(bounds(cx, "confirm"), rest, "{look:?}");
+        }
+    }
+}
+
+/// F587: in a card, the field stays in the room of the name.
+#[gpui::test]
+fn the_field_of_a_card_takes_no_more_than_its_room(cx: &mut TestAppContext) {
+    let (list, _out, cx) = list(cx, true, Look::Trash, None);
+    list.update(cx, |list, cx| {
+        list.ground = Ground::Floating;
+        list.narrow = true;
+        cx.notify();
+    });
+    for error in [None, Some("Ce pseudo est déjà pris.".to_owned())] {
+        list.update(cx, |list, cx| {
+            list.error = error;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let (row, field) = (bounds(cx, "row"), bounds(cx, "name-field"));
+        assert!(row.contains(&field.center()));
+        assert!(field.right() <= row.right(), "{field:?} in {row:?}");
+        assert!(field.size.width > px(80.), "{field:?}");
+    }
+}
+
+/// F569: what is on the left of an armed trash does not move between the press
+/// on it and its release: the question goes at the release only, and the
+/// command runs.
+#[gpui::test]
+fn a_command_beside_an_armed_trash_runs(cx: &mut TestAppContext) {
+    let (list, mut out, cx) = list(cx, false, Look::Trash, None);
+    list.update(cx, |list, cx| {
+        (list.armed, list.beside) = (true, true);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let before = bounds(cx, "beside");
+    cx.simulate_mouse_down(before.center(), MouseButton::Left, Modifiers::none());
+    assert!(sent(&list, &mut out, cx).is_empty());
+    assert_eq!(bounds(cx, "beside"), before);
+    cx.simulate_mouse_up(before.center(), MouseButton::Left, Modifiers::none());
+    assert_eq!(sent(&list, &mut out, cx), [disarm(), COMMAND]);
+    assert!(
+        bounds(cx, "beside").left() > before.left(),
+        "room given back"
+    );
+}
+
 /// F570: the menu is still open after the first press on its entry, its text
 /// changed; a press out of the menu closes it, and gives the entry up.
 #[gpui::test]
@@ -351,11 +434,15 @@ fn the_menu_stays_open_after_the_first_press(cx: &mut TestAppContext) {
     list.read_with(cx, |list, _| assert_eq!(list.menu, Some(false)));
 }
 
-/// F570: the button with a name and the icon followed by a text take their
+/// F570: the button with a name, the entry with an icon and the icon followed by a text take their
 /// two presses at the same place.
 #[gpui::test]
 fn a_named_button_and_an_icon_ask_in_place(cx: &mut TestAppContext) {
-    for look in [Look::Named, Look::Icon(icons::TRASH)] {
+    for look in [
+        Look::Named,
+        Look::IconEntry(icons::KICK),
+        Look::Icon(icons::KICK),
+    ] {
         let (list, mut out, cx) = list(cx, false, look, None);
         let at = bounds(cx, "confirm").center();
         for _ in 0..2 {
@@ -363,7 +450,7 @@ fn a_named_button_and_an_icon_ask_in_place(cx: &mut TestAppContext) {
             assert_eq!(sent(&list, &mut out, cx), [arm()], "{look:?}");
         }
         let asks = cx.debug_bounds("question").is_some();
-        assert_eq!(asks, look != Look::Named, "{look:?}");
+        assert_eq!(asks, matches!(look, Look::Icon(_)), "{look:?}");
     }
 }
 

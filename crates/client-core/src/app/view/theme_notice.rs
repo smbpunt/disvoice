@@ -112,15 +112,6 @@ impl ThemeWorkView {
                 },
                 lang,
             ),
-            Self::AskRemove { name } => ThemeNoticeView::question(
-                ThemeText::AskRemove(name.as_deref().map(short_name).as_deref()).text(lang),
-                ThemeNoticeAccept {
-                    label: CommonLabel::Remove.text(lang).to_owned(),
-                    intent: Intent::Theme(ThemeIntent::ConfirmRemove),
-                    removes: true,
-                },
-                lang,
-            ),
             Self::Refused(refusal) => refused(refusal, lang),
             Self::NotRemoved(why) => failed(ThemeText::NotRemoved(why)),
             Self::Imported { name, warnings } => imported(name.as_deref(), warnings, lang),

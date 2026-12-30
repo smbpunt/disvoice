@@ -12,8 +12,6 @@ pub(crate) fn label(label: ProfileLabel) -> &'static str {
         ProfileLabel::Preparing => "Préparation de la photo…",
         ProfileLabel::PreviewHint => "Aperçu : recadrée au centre, 256 px au plus.",
         ProfileLabel::RemovePhoto => "Retirer la photo",
-        ProfileLabel::RemovePhotoQuestion => "Retirer la photo ?",
-        ProfileLabel::Remove => "Retirer",
         ProfileLabel::Nickname => "Pseudo",
         ProfileLabel::Tagline => "Accroche",
         ProfileLabel::TaglineHint => TAGLINE_HINT,

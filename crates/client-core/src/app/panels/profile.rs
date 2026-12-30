@@ -6,7 +6,7 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink, Tagline,
+    AvatarId, FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink, Tagline,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
@@ -127,8 +127,6 @@ pub(crate) struct MyProfile {
     /// Last typed link refused.
     pub(crate) link_error: Option<LinkRefusal>,
     pub(crate) photo: PhotoStage,
-    /// « Retirer la photo ? » is asked (F377).
-    pub(crate) confirm_removal: bool,
     pub(crate) parts: Parts,
     /// Nickname, tagline and links on their way (F376).
     pub(crate) sent: InFlight,
@@ -155,7 +153,6 @@ impl MyProfile {
             links_changes: Changes::Untouched,
             link_error: None,
             photo: PhotoStage::Idle,
-            confirm_removal: false,
             parts: Parts::default(),
             sent: InFlight::default(),
             direct: super::direct::DirectPart::default(),
@@ -282,9 +279,9 @@ impl MyProfile {
         }
     }
 
-    /// Does the server hold a picture of mine?
-    pub(crate) fn has_photo(&self) -> bool {
-        self.read().is_some_and(|profile| profile.avatar.is_some())
+    /// The picture of mine that the server holds.
+    pub(crate) fn avatar(&self) -> Option<&AvatarId> {
+        self.read()?.avatar.as_ref()
     }
 }
 
@@ -336,15 +333,10 @@ impl ProfilePage {
         }
     }
 
-    /// Escape: gives up the confirmation of an import, then « Retirer la
-    /// photo ? » (F377), then the previewed picture; `false` if there was
-    /// nothing (the page then closes).
+    /// Escape: gives up the confirmation of an import, then the previewed
+    /// picture; `false` if there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         if self.identity.cancel() {
-            return true;
-        }
-        if let Some((_, mine)) = self.mine.as_mut().filter(|(_, mine)| mine.confirm_removal) {
-            mine.confirm_removal = false;
             return true;
         }
         match self.mine.as_mut().map(|(_, mine)| &mut mine.photo) {

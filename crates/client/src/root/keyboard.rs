@@ -10,7 +10,8 @@ use gpui::{
 
 use super::Root;
 use crate::keys::{
-    ADMIN_PAGE, Cancel, Copy, FocusNext, FocusPrevious, MEMBER_CARD, ROOT, SETTINGS_PAGE,
+    ADMIN_PAGE, Cancel, Copy, FocusNext, FocusPrevious, MEMBER_CARD, ROOT, SERVER_PHOTO,
+    SETTINGS_PAGE,
 };
 use crate::text_input::{InputEvent, TextInput};
 use crate::views;
@@ -155,7 +156,8 @@ fn context(ground: TabGround) -> &'static str {
     match ground {
         TabGround::Settings => SETTINGS_PAGE,
         TabGround::Admin => ADMIN_PAGE,
-        TabGround::AdminCard => MEMBER_CARD,
+        TabGround::Card => MEMBER_CARD,
+        TabGround::ServerPhoto => SERVER_PHOTO,
     }
 }
 

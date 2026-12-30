@@ -85,15 +85,11 @@ pub enum PlaybackOrder {
 /// Button of a whole queue, or row dragged in it (F562).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueueOrder {
-    /// "Empty the queue": asks first (admins).
-    AskClear,
-    /// Not after all.
-    Keep,
-    /// The answer: removes what waits.
+    /// "Empty the queue", pressed twice: removes what waits (admins).
     Clear,
     /// "Remove my requests": those that wait (members).
     ClearMine,
-    /// "Stop everything": what plays, and its queue (admins).
+    /// "Stop everything", pressed twice: what plays, and its queue (admins).
     Stop,
     /// A row dropped on another takes its place (admins).
     Move {

@@ -1,23 +1,18 @@
 //! "Profile" tab saved without "Save" (F376) and the picture removed
-//! after « Retirer la photo ? » (F377).
+//! by its trash (F569).
 
 use std::time::Duration;
 
-use disvoice_protocol::{
-    AvatarId, ClientMessage, LinkSite, Nickname, ProfileRequest, Role, Tagline,
-};
+use disvoice_protocol::{AvatarId, LinkSite, Nickname, ProfileRequest, Role, Tagline};
 
-use super::member_card::{card, open_with, profile as card_profile};
-use super::member_card_admin::{act, admin, request};
-use super::profile_page::{ALPHA, answer, github, mine, open, page, profile, sent};
+use super::gesture_lines::press_twice;
+use super::profile_page::{ALPHA, answer, github, mine, open, profile, sent};
 use super::profile_photo::prepared;
 use super::storage::advance;
-use super::{BOB, Harness, ME, user};
-use crate::app::CardStepView;
+use super::{Harness, ME, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{Field, Intent, MemberCardIntent, ProfileIntent, SettingsTab};
+use crate::app::intent::{Field, Intent, ProfileIntent, SettingsTab};
 use crate::app::panels::profile::ProfilePart;
-use crate::app::view::ModalView;
 use crate::app::view::profile::PartView;
 
 /// The tab open on Alpha, my profile read with the tagline "Avant", on a
@@ -147,7 +142,7 @@ fn the_picture_waits_for_its_save_button() {
 }
 
 /// My profile read with a picture.
-fn with_photo() -> Harness {
+pub(super) fn with_photo() -> Harness {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
     let commands = open(&mut harness);
@@ -157,77 +152,13 @@ fn with_photo() -> Harness {
     harness
 }
 
-/// F377: « Retirer la photo » asks first; « Annuler » and Escape close
-/// the box and send nothing; « Retirer » removes.
+/// F302, F569: the trash of my picture, pressed twice, removes it.
 #[test]
-fn removing_my_picture_asks_first() {
+fn the_trash_removes_my_picture() {
     let mut harness = with_photo();
-    let asked = harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
-    assert!(asked.is_empty());
-    let question = mine(&harness).photo.unwrap().removal.expect("box");
-    assert_eq!(
-        (question.question.as_str(), question.cancel.as_str()),
-        ("Retirer la photo ?", "Annuler")
-    );
-    assert_eq!(question.remove, "Retirer");
-    let cancelled = harness.intent(Intent::Profile(ProfileIntent::CancelRemovePhoto));
-    assert!(cancelled.is_empty());
-    assert_eq!(mine(&harness).photo.unwrap().removal, None);
-    assert!(
-        harness
-            .intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto))
-            .is_empty(),
-        "nothing to confirm once cancelled"
-    );
-
-    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
-    assert!(harness.intent(Intent::Cancel).is_empty());
-    assert_eq!(mine(&harness).photo.unwrap().removal, None);
-    assert!(page(&harness).mine.is_some(), "Escape closes the box only");
-
-    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
-    let removed = harness.intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto));
+    let trash = mine(&harness).photo.unwrap().remove.expect("a trash");
+    assert_eq!(trash.hint, "Retirer la photo");
+    let removed = press_twice(&mut harness, &trash);
     let request = ProfileRequest::RemoveAvatar { user_id: user(ME) };
     assert_eq!(sent(&removed), [(request, ProfilePart::RemovePhoto)]);
-}
-
-/// F302, F377: an admin removing a member's picture is asked too;
-/// « Annuler » and Escape send nothing.
-#[test]
-fn an_admin_removing_a_picture_is_asked_first() {
-    let mut harness = admin();
-    let mut read = card_profile(BOB, "bob");
-    read.avatar = Some(AvatarId::new("a_2").unwrap());
-    open_with(&mut harness, BOB, read);
-    assert_eq!(
-        request(&harness.intent(act(MemberCardIntent::RemoveAvatar))),
-        None
-    );
-    let Some(CardStepView::Confirm {
-        question, cancel, ..
-    }) = card(&harness).step
-    else {
-        panic!("confirmation expected");
-    };
-    assert_eq!(question, "Retirer la photo ?");
-    assert_eq!(request(&harness.intent(cancel.intent)), None);
-    assert_eq!(card(&harness).step, None);
-
-    harness.intent(act(MemberCardIntent::RemoveAvatar));
-    assert_eq!(request(&harness.intent(Intent::Cancel)), None);
-    assert!(matches!(
-        harness.view().modal,
-        Some(ModalView::MemberCard(_))
-    ));
-    assert_eq!(card(&harness).step, None);
-    assert_eq!(
-        request(&harness.intent(act(MemberCardIntent::ConfirmRemoveAvatar))),
-        None,
-        "nothing to confirm once cancelled"
-    );
-
-    harness.intent(act(MemberCardIntent::RemoveAvatar));
-    let removed = request(&harness.intent(act(MemberCardIntent::ConfirmRemoveAvatar)));
-    let expected = ClientMessage::Profile(ProfileRequest::RemoveAvatar { user_id: user(BOB) });
-    assert_eq!(removed.map(|(message, _)| message), Some(expected));
 }
