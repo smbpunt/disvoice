@@ -184,9 +184,12 @@ fn a_category_typed_is_given_up_from_its_tab_only() {
     ] {
         harness.intent(Intent::Admin(action));
     }
-    assert!(panel(&harness).members.ban.is_some());
+    assert!(panel(&harness).members.ban().is_some());
     harness.intent(Intent::Cancel);
-    assert!(panel(&harness).members.ban.is_none(), "at the first press");
+    assert!(
+        panel(&harness).members.ban().is_none(),
+        "at the first press"
+    );
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     assert!(typed(&harness));
 }

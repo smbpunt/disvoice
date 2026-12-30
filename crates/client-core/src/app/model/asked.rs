@@ -30,6 +30,7 @@ impl AppModel {
                 self.friend_direct_answered((target, anchor), result, states)
             }
             Asked::Members(ticket) => self.members_found(ticket, result),
+            Asked::AdminMembers(ticket) => self.member_page_arrived(server, ticket, result, states),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
             Asked::ServerTheme(ticket) => self.server_theme_answered(server, ticket, result),
             Asked::Launch(ticket) => {

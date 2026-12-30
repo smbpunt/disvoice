@@ -5,7 +5,7 @@
 use disvoice_protocol::Role;
 
 use super::super::super::command::Command;
-use super::super::super::intent::{AdminIntent, AdminTab, GifIntent, Intent};
+use super::super::super::intent::{AdminIntent, AdminMemberIntent, AdminTab, GifIntent, Intent};
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::states::ServerStates;
@@ -49,7 +49,14 @@ impl AppModel {
                 }
             }
             // From the state of the server, or by `settle_gifs`.
-            AdminTab::Channels | AdminTab::Members | AdminTab::Gifs | AdminTab::Theme => Vec::new(),
+            AdminTab::Channels | AdminTab::Gifs | AdminTab::Theme => Vec::new(),
+            // Sent by `settle_member_lists`.
+            AdminTab::Members => {
+                if let Some(panel) = self.admin_page_mut() {
+                    panel.members.lists.ask();
+                }
+                Vec::new()
+            }
         }
     }
 
@@ -113,7 +120,15 @@ impl AppModel {
     pub(in super::super) fn admin_page_refuses(&self, intent: &Intent) -> bool {
         let command = match intent {
             Intent::Admin(action) => {
-                !matches!(action, AdminIntent::ShowTab(_) | AdminIntent::Close)
+                // The last two ask nothing of the server.
+                !matches!(
+                    action,
+                    AdminIntent::ShowTab(_)
+                        | AdminIntent::Close
+                        | AdminIntent::Members(
+                            AdminMemberIntent::CancelBan | AdminMemberIntent::ClearSearch
+                        )
+                )
             }
             // Files chosen in the window of the system, open before the cut:
             // the list of the imports says what becomes of them.

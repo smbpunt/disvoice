@@ -21,8 +21,6 @@ pub struct AdminView {
     pub tab: AdminTab,
     /// Server refusal or input error.
     pub error: Option<String>,
-    /// Confirmation requested before a destructive action.
-    pub confirm: Option<String>,
     /// "Channels" tab.
     pub channels: AdminChannelsView,
     /// "Members" tab.

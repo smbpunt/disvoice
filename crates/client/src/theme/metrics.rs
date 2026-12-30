@@ -211,6 +211,8 @@ pub(crate) struct Sizes {
     pub(crate) channel_setting: Pixels,
     /// Width of the category of a channel to create (F582).
     pub(crate) admin_new_parent: Pixels,
+    /// Role of a member, in their row of the administration (F585).
+    pub(crate) admin_member_role: Pixels,
     /// Width of the menu of a folder (F176).
     pub(crate) folder_menu: Pixels,
     /// Width of the menu of a message (F226).
@@ -369,6 +371,7 @@ impl Sizes {
             channel_settings_beside: px(1140.),
             channel_setting: px(176.),
             admin_new_parent: px(134.),
+            admin_member_role: px(116.),
             folder_menu: px(220.),
             message_menu: px(200.),
             select_menu: px(160.),

@@ -11,10 +11,10 @@ use disvoice_protocol::{
 };
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTarget, CardTarget, DirectIntent,
-    DomainList, GifIntent, Intent, LibraryIntent, LinkPreviewIntent, MemberCardIntent,
-    ParticipantIntent, PlaybackOrder, ProfileIntent, QueueOrder, ServerPhotoIntent,
-    ServerThemeIntent, ThemeIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTarget, CardTarget,
+    DirectIntent, DomainList, GifIntent, Intent, LibraryIntent, LinkPreviewIntent,
+    MemberCardIntent, ParticipantIntent, PlaybackOrder, ProfileIntent, QueueOrder,
+    ServerPhotoIntent, ServerThemeIntent, ThemeIntent,
 };
 use super::library::FolderId;
 use super::themes::library::ImportedId;
@@ -40,6 +40,8 @@ pub enum ArmTarget {
     Place(ServerId, AdminTarget),
     /// A GIF of the library; the messages already sent keep it (F588).
     Gif(ServerId, GifId),
+    /// The connection of a member, from their row of the administration (F585).
+    Kick(ServerId, UserId),
     /// A message, from its menu (F34, F226).
     Message(ServerId, ChannelId, MessageId),
     /// The preview of the link of a message, from the same menu (F394).
@@ -99,6 +101,9 @@ impl ArmTarget {
                 Intent::Admin(AdminIntent::Channels(AdminChannelIntent::Delete(*target)))
             }
             Self::Gif(_, gif) => Intent::Gifs(GifIntent::Remove(gif.clone())),
+            Self::Kick(_, user) => {
+                Intent::Admin(AdminIntent::Members(AdminMemberIntent::Kick(*user)))
+            }
             Self::Message(_, _, message) => Intent::DeleteMessage(*message),
             Self::Preview(_, _, message) => {
                 Intent::LinkPreview(LinkPreviewIntent::Remove(*message))

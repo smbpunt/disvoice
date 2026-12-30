@@ -113,6 +113,9 @@ log = "0.4"
 # (C and C++, no assembly). Never in a distributed binary: the real
 # encoders and decoders are the system's (`crates/platform`).
 openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
+# Members put in the database of a test server: more than a page of them
+# (F584). Already in the tree through the server.
+rusqlite.workspace = true
 tempfile.workspace = true
 # Paused clock (refresh of the launcher every 3 seconds, F452).
 tokio = { workspace = true, features = ["test-util"] }

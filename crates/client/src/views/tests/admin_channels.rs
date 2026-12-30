@@ -121,7 +121,7 @@ pub(in super::super) fn channel(id: u64, kind: ChannelKindView, open: bool) -> A
     }
 }
 
-fn select(title: &str) -> SelectView {
+pub(super) fn select(title: &str) -> SelectView {
     SelectView {
         id: SelectId::new(title.to_owned()),
         title: title.into(),

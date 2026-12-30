@@ -1,21 +1,30 @@
-//! "Members" tab of the administration menu (F41): role, kick, ban.
+//! "Members" tab of the administration menu (F41, F585): role, kick, ban and
+//! its end.
 
-use disvoice_protocol::ClientMessage;
+use disvoice_protocol::{ClientMessage, ErrorCode, UserId};
 
 use super::super::super::intent::AdminMemberIntent;
-use super::super::super::panels::admin::{Pending, ban_duration};
+use super::super::super::panels::admin::ban_duration;
 use super::{Form, Request};
 use crate::i18n::{AdminAction, Translated};
+use crate::servers::RequestError;
+use crate::state::ServerState;
 
-/// An action of the tab: what it sends, if anything.
-pub(super) fn act(form: Form<'_>, action: AdminMemberIntent) -> Option<Request> {
+/// An action of the tab: what it sends, if anything. Nothing is done to
+/// oneself from there (D52).
+pub(super) fn act(
+    form: Form<'_>,
+    action: AdminMemberIntent,
+    state: &ServerState,
+) -> Option<Request> {
+    let other = |user: UserId| (user != state.user_id()).then_some(user);
     match action {
         AdminMemberIntent::Kick(user) => {
-            form.panel.pending = Some(Pending::Kick(user));
-            None
+            let user_id = other(user)?;
+            Some((ClientMessage::Kick { user_id }, AdminAction::Kick))
         }
         AdminMemberIntent::StartBan(user) => {
-            form.panel.start_ban(user, form.revisions);
+            form.panel.start_ban(other(user)?, form.revisions);
             None
         }
         AdminMemberIntent::SelectBan(choice) => {
@@ -25,12 +34,39 @@ pub(super) fn act(form: Form<'_>, action: AdminMemberIntent) -> Option<Request> 
             }
             None
         }
+        AdminMemberIntent::CancelBan => {
+            form.panel.members.ban = None;
+            None
+        }
         AdminMemberIntent::ConfirmBan => ban(form),
-        AdminMemberIntent::SetRole(user_id, role) => Some((
-            ClientMessage::SetRole { user_id, role },
-            AdminAction::SetRole,
-        )),
+        AdminMemberIntent::LiftBan(public_key) => {
+            Some((ClientMessage::Unban { public_key }, AdminAction::LiftBan))
+        }
+        AdminMemberIntent::SetRole(user, role) => {
+            let user_id = other(user)?;
+            let message = ClientMessage::SetRole { user_id, role };
+            Some((message, AdminAction::SetRole))
+        }
+        // Sent by `settle_member_lists`.
+        AdminMemberIntent::SeeMore(list) => {
+            form.panel.members.lists.see_more(list);
+            None
+        }
+        AdminMemberIntent::Retry => {
+            form.panel.members.lists.ask();
+            None
+        }
+        AdminMemberIntent::ClearSearch => {
+            form.panel.members.search.write("", form.revisions);
+            None
+        }
     }
+}
+
+/// Refused because nobody else would be an admin: the only reason the server
+/// has to find a change of role impossible.
+pub(super) fn keeps_last_admin(action: AdminAction, error: &RequestError) -> bool {
+    action == AdminAction::SetRole && *error == RequestError::Rejected(ErrorCode::InvalidState)
 }
 
 fn ban(form: Form<'_>) -> Option<Request> {

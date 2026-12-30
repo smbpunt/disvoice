@@ -6,6 +6,8 @@ pub(super) mod actions;
 #[cfg(feature = "share")]
 pub(super) mod admin;
 #[cfg(feature = "share")]
+pub(super) mod admin_members;
+#[cfg(feature = "share")]
 pub(super) mod alerts;
 #[cfg(feature = "audio")]
 pub(super) mod audio;

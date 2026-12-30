@@ -9,14 +9,17 @@ use super::super::command::{Command, Purpose};
 use super::super::field_text::Revisions;
 use super::super::intent::{AdminIntent, AdminServerIntent};
 use super::super::panels::Panel;
-use super::super::panels::admin::{AdminPanel, Pending};
+use super::super::panels::admin::AdminPanel;
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Notice, Translated};
+use crate::i18n::{
+    AdminAction, AdminLabel, AdminText, ConnectionText, MembersLabel, Notice, Translated,
+};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
 mod channels;
+mod member_lists;
 mod members;
 pub(crate) mod moves;
 mod page;
@@ -100,9 +103,16 @@ impl AppModel {
         if deletes && *error == RequestError::Rejected(ErrorCode::NotFound) {
             return;
         }
+        if self.member_action_failed(server, action, error) {
+            return;
+        }
         let zone = self.zone;
+        let last_admin = members::keeps_last_admin(action, error);
         let text = Notice::new(|lang| {
-            let reason = ConnectionText::Request(error.clone(), zone).text(lang);
+            let reason = match last_admin {
+                true => MembersLabel::LastAdmin.text(lang).to_owned(),
+                false => ConnectionText::Request(error.clone(), zone).text(lang),
+            };
             AdminText::Failed { action, reason }
         });
         match self.panel.as_mut() {
@@ -140,16 +150,8 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Com
         // Handled above, without a request.
         AdminIntent::Open | AdminIntent::Close | AdminIntent::ShowTab(_) => None,
         AdminIntent::Channels(action) => return channels::act(form, action, state),
-        AdminIntent::Members(action) => members::act(form, action),
+        AdminIntent::Members(action) => members::act(form, action, state),
         AdminIntent::Server(action) => server::act(form, action),
-        AdminIntent::Confirm => confirm(form.panel),
     };
     request.map(|request| command(server, request))
-}
-
-fn confirm(panel: &mut AdminPanel) -> Option<Request> {
-    let request = match panel.pending.take()? {
-        Pending::Kick(user_id) => (ClientMessage::Kick { user_id }, AdminAction::Kick),
-    };
-    Some(request)
 }

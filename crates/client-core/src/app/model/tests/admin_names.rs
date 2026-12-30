@@ -236,7 +236,6 @@ fn the_second_press_deletes() {
         let commands = press(&mut harness, place);
         assert_eq!(sent(&commands).remove(0).0, expected);
         assert_eq!(armed(&harness), 0);
-        assert_eq!(panel(&harness).confirm, None);
     }
 }
 

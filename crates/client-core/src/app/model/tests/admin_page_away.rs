@@ -93,7 +93,7 @@ fn the_page_waits_for_its_server() {
     ] {
         assert!(harness.intent(refused.clone()).is_empty(), "{refused:?}");
         let view = panel(&harness);
-        assert!(view.error.is_none() && view.confirm.is_none());
+        assert!(view.error.is_none());
         assert_eq!(view.channels.new_channel.text, "photos");
     }
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));

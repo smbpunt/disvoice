@@ -45,6 +45,8 @@ pub enum AdminAction {
     Kick,
     /// Ban (F41).
     Ban,
+    /// End of a ban before its time (F585).
+    LiftBan,
     /// Rename of the server.
     RenameServer,
     /// Change of the server password.
@@ -193,15 +195,13 @@ pub enum AdminLabel {
     VoiceGroup,
     /// Group: screen shares, webcams, music and videos.
     MediaGroup,
-    /// Title of the online members, in capitals.
-    Online,
     /// Button that kicks a member.
     KickButton,
     /// Button that opens the ban of a member.
     StartBan,
     /// Button that confirms the ban.
     ConfirmBan,
-    /// Field of the duration, in capitals.
+    /// Placeholder of the duration typed.
     DurationHint,
     /// Closes the page (F575).
     BackToServer,
@@ -229,8 +229,6 @@ pub enum AdminText {
         /// Reason of the refusal.
         reason: String,
     },
-    /// Confirmation before kicking this member.
-    ConfirmKick(String),
     /// Title of the menu, with the server name.
     Title(String),
     /// Title of the ban of this member.

@@ -52,6 +52,7 @@ impl AppView {
                 | Field::ServerPassword
                 | Field::BanDuration
                 | Field::GifQuery
+                | Field::AdminMemberQuery
                 | Field::StorageMaxFile
                 | Field::StorageTotalQuota
                 | Field::StorageMemberQuota
@@ -99,6 +100,7 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::ServerPassword
             | Field::BanDuration
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
@@ -123,11 +125,8 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         Field::NewCategory => admin.channels.new_category.as_ref(),
         Field::NewChannel => Some(&admin.channels.new_channel),
         Field::ServerPassword => Some(&admin.server.password),
-        Field::BanDuration => admin
-            .members
-            .ban
-            .as_ref()
-            .and_then(|ban| ban.custom.as_ref()),
+        Field::BanDuration => admin.members.ban().and_then(|ban| ban.custom.as_ref()),
+        Field::AdminMemberQuery => Some(&admin.members.search.field),
         Field::GifQuery => (admin.gifs.as_ref())
             .and_then(|gifs| gifs.search.as_ref())
             .map(|search| &search.field),

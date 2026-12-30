@@ -43,6 +43,8 @@ pub enum Field {
     Search,
     /// Administration: search in the GIF library (F588).
     GifQuery,
+    /// Administration: search in the members (F584).
+    AdminMemberQuery,
     /// Storage: maximum size of a file typed (F259).
     StorageMaxFile,
     /// Storage: total quota of the server typed, empty for none (F259).
@@ -73,7 +75,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 28] = [
+    pub const ALL: [Field; 29] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -90,6 +92,7 @@ impl Field {
         Field::EmojiSearch,
         Field::Search,
         Field::GifQuery,
+        Field::AdminMemberQuery,
         Field::StorageMaxFile,
         Field::StorageTotalQuota,
         Field::StorageMemberQuota,
@@ -125,7 +128,9 @@ impl Field {
             Field::ProfileNickname => Some(MAX_NICKNAME_CHARS),
             Field::ProfileTagline => Some(MAX_TAGLINE_CHARS),
             Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
-            Field::MemberQuery => Some(disvoice_protocol::MAX_MEMBER_QUERY_CHARS),
+            Field::MemberQuery | Field::AdminMemberQuery => {
+                Some(disvoice_protocol::MAX_MEMBER_QUERY_CHARS)
+            }
             // A host name, and the final dot that is removed.
             Field::PreviewAllowedDomain | Field::PreviewBlockedDomain => {
                 Some(MAX_PREVIEW_HOST_CHARS + 1)
@@ -153,6 +158,7 @@ impl Field {
             | Field::EmojiSearch
             | Field::Search
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
@@ -200,6 +206,7 @@ impl Field {
             | Field::EmojiSearch
             | Field::Search
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

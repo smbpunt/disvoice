@@ -1,20 +1,21 @@
 //! The members whose avatar is on screen (F300), with their picture, in
 //! the order they are fetched within the budget: me on every connected
 //! server (top bar, bottom panel, "Profile" tab), the member of the open
-//! card, then on the displayed server the voice participants of its
-//! rooms, the authors of the rows the thread drew (the latest first) and
-//! of the [`MARGIN`] rows on each side, the other participants of my
-//! direct messages (F323), then the members column in its order; on the
-//! home screen, the voice participants of every server, the authors
-//! of "Talking about you" and the members shown in "Amis en ligne"
-//! (F372). Only the servers online and whose
-//! pictures are enabled count. The pass reads at most the rows near the
-//! visible zone, whatever the length of the thread.
+//! card, the rows of the "Members" tab of the administration (F585), then on
+//! the displayed server the voice participants of its rooms, the authors of
+//! the rows the thread drew (the latest first) and of the [`MARGIN`] rows on
+//! each side, the other participants of my direct messages (F323), then the
+//! members column in its order; on the home screen, the voice participants of
+//! every server, the authors of "Talking about you" and the members shown in
+//! "Amis en ligne" (F372). Only the servers online and whose pictures are
+//! enabled count. The pass reads at most the rows near the visible zone,
+//! whatever the length of the thread.
 
 use std::collections::BTreeSet;
 
 use disvoice_protocol::{AvatarId, ChannelId, ChannelKind, ChatMessage, MessageId};
 
+use super::super::panels::admin::MembersPanel;
 use super::super::states::ServerStates;
 use super::photos::photos_enabled;
 use super::replies::last_unread_notice;
@@ -50,6 +51,8 @@ pub(crate) struct PhotoInputs {
     channel: Option<ChannelId>,
     card: Option<(Member, Option<AvatarId>)>,
     rows: u64,
+    /// Rows of the "Members" tab of the administration.
+    members: Option<(ServerId, u64)>,
     /// Servers unfolded by « Voir tout » (F375).
     friends: BTreeSet<ServerId>,
 }
@@ -122,6 +125,9 @@ impl AppModel {
                 .card()
                 .map(|card| ((card.server, card.user), card.read_avatar().cloned())),
             rows: self.files.rows.revision,
+            members: self
+                .members_tab_shown()
+                .map(|(server, members)| (server, members.lists.revision())),
             friends: self.friends.expanded.clone(),
         }
     }
@@ -147,6 +153,11 @@ impl AppModel {
             && let Some((_, state)) = servers.iter().find(|(server, _)| *server == card.server)
         {
             wants.push(state, (card.server, card.user), card.read_avatar());
+        }
+        if let Some((shown, members)) = self.members_tab_shown()
+            && let Some((_, state)) = servers.iter().find(|(server, _)| *server == shown)
+        {
+            tab_wants(&mut wants, shown, state, members);
         }
         match self.screen {
             Screen::Server(shown) => {
@@ -219,6 +230,32 @@ impl AppModel {
                 wants.author(state, server, message);
             }
         }
+    }
+}
+
+/// The rows of the "Members" tab, in their order: connected, offline, banned.
+fn tab_wants<'a>(
+    wants: &mut Wants<'a>,
+    server: ServerId,
+    state: &'a ServerState,
+    members: &'a MembersPanel,
+) {
+    for user in state.column() {
+        wants.push(state, (server, user.user_id), None);
+    }
+    let Some(lists) = members.lists.shown() else {
+        return;
+    };
+    for member in lists.offline.rows() {
+        wants.push(state, (server, member.user_id), member.avatar.as_ref());
+    }
+    for member in lists
+        .bans
+        .rows()
+        .iter()
+        .filter_map(|ban| ban.member.as_ref())
+    {
+        wants.push(state, (server, member.user_id), member.avatar.as_ref());
     }
 }
 

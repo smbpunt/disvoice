@@ -3,16 +3,13 @@
 //! refuses, what asks for a confirmation and the information banner. The
 //! content of each tab is in its own module.
 
-use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, AppView, Intent};
-use disvoice_client_core::i18n::CommonLabel;
+use disvoice_client_core::app::{AdminTab, AdminView, AppView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::controls::{chip, danger_chip};
-use super::modals::confirmation;
 use super::widgets::{caption, error_text, panel};
 use super::{
     Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_server,
@@ -115,7 +112,6 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             error_text(admin.error.as_ref(), t)
                 .map(|text| text.whitespace_normal().max_w(t.size.settings_page)),
         )
-        .children(admin.confirm.as_ref().map(|text| confirm(text, ctx)))
         .children(
             removal.map(|removal| admin_storage::removal(removal, ctx).max_w(t.size.settings_page)),
         )
@@ -169,27 +165,4 @@ pub(super) fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
                 body.flex_none().max_w(t.size.settings_page)
             }
         })
-}
-
-/// Confirmation before a deletion or a kick.
-fn confirm(text: &str, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    confirmation(
-        text,
-        div()
-            .child(chip(
-                "cancel-pending",
-                CommonLabel::Cancel.text(ctx.lang),
-                false,
-                Some(ctx.intents.on_click(Intent::Cancel)),
-                t,
-            ))
-            .child(danger_chip(
-                "confirm-pending",
-                CommonLabel::Confirm.text(ctx.lang),
-                ctx.intents.on_click(Intent::Admin(AdminIntent::Confirm)),
-                t,
-            )),
-        t,
-    )
 }

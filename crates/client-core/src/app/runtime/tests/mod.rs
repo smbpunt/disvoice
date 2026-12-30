@@ -27,6 +27,7 @@ mod library;
 mod logs;
 mod member_card;
 mod member_count;
+mod members;
 mod mentions;
 mod moderation;
 mod music;

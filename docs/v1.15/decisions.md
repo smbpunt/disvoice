@@ -176,6 +176,8 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X185** — Glisser un canal (T260) : la moitié survolée décide du côté, et non le sens du geste comme dans la file, sinon on ne pourrait pas viser une catégorie vide. Moitié haute d'une catégorie : fin du groupe au-dessus ; moitié basse : première place dedans. Sur la ligne de création : hors catégorie, en premier ; sous la liste : à la fin. Échap annule le glisser et ne ferme rien d'autre.
 - **X186** — « Rendre public » n'est plus affiché quand le serveur l'est déjà : il n'y a rien à effacer (T263).
 - **X187** — Expulsé, banni ou rétrogradé pendant la saisie d'un nom sur la page : la saisie est abandonnée, sans envoi, et le bandeau garde la vraie raison (T263).
+- **X188** — Onglet « Membres » (T262) : pendant une recherche, les lignes déjà là restent, filtrées et sans nombre, jusqu'à la réponse ; une recherche n'attend que 200 ms par page lue ; un bannissement fini pour nous mais encore donné par le serveur est redemandé toutes les 30 secondes ; une lecture refusée le dit, avec « Réessayer ».
+- **X189** — Sous 12 heures, la dernière connexion se dit en heures, même si c'était la veille (T262).
 
 ## Se servir du crayon et de la corbeille
 

@@ -2475,6 +2475,7 @@ dependencies = [
  "opus",
  "rcgen",
  "rtrb",
+ "rusqlite",
  "rustls",
  "schemars",
  "serde",

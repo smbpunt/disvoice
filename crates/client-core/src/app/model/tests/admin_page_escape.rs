@@ -9,6 +9,7 @@ use super::admin_channels::open_settings;
 use super::member_card::{link, open_with, profile};
 use super::storage::{A, panel, read_tab, show_files, storage};
 use super::{BOB, DISCUSSION, Harness, channel, open_card, user};
+use crate::app::arming::ArmTarget;
 use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
     AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent, Intent, MemberCardIntent,
@@ -72,21 +73,35 @@ fn a_dropdown_before_a_field() {
     closes(harness);
 }
 
-/// Pending kick, then ban choice, then card, then page.
+/// Pending kick, then ban choice, then page.
 #[test]
-fn what_waits_then_the_ban_then_the_card() {
+fn what_waits_then_the_ban() {
     let mut harness = page(AdminTab::Members);
     harness.intent(members(AdminMemberIntent::StartBan(user(BOB))));
-    harness.intent(members(AdminMemberIntent::Kick(user(BOB))));
-    harness.intent(open_card(BOB));
+    let kick = GestureIntent::Arm(ArmTarget::Kick(A, user(BOB)));
+    harness.intent(Intent::Gesture(kick));
     let state = |view: &AdminView| {
-        let ban = view.members.ban.is_some();
-        (view.confirm.is_some(), ban, view.card.is_some())
+        let rows = view.members.members();
+        let mut kicks = rows.filter_map(|row| row.commands.as_ref()?.kick.as_ref());
+        let armed = kicks.any(|kick| kick.armed);
+        (armed, view.members.ban().is_some())
     };
-    assert_eq!(state(&panel(&harness)), (true, true, true));
-    assert_eq!(state(&escape(&mut harness)), (false, true, true));
-    assert_eq!(state(&escape(&mut harness)), (false, false, true));
-    assert_eq!(state(&escape(&mut harness)), (false, false, false));
+    assert_eq!(state(&panel(&harness)), (true, true));
+    assert_eq!(state(&escape(&mut harness)), (false, true));
+    assert_eq!(state(&escape(&mut harness)), (false, false));
+    closes(harness);
+}
+
+/// Ban choice, then card, then page.
+#[test]
+fn the_ban_then_the_card() {
+    let mut harness = page(AdminTab::Members);
+    harness.intent(members(AdminMemberIntent::StartBan(user(BOB))));
+    harness.intent(open_card(BOB));
+    let state = |view: &AdminView| (view.members.ban().is_some(), view.card.is_some());
+    assert_eq!(state(&panel(&harness)), (true, true));
+    assert_eq!(state(&escape(&mut harness)), (false, true));
+    assert_eq!(state(&escape(&mut harness)), (false, false));
     closes(harness);
 }
 

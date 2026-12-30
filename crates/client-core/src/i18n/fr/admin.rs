@@ -81,11 +81,10 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::KeepGroup => "Durées de garde",
         AdminLabel::VoiceGroup => "Vocal",
         AdminLabel::MediaGroup => "Partage et médias",
-        AdminLabel::Online => "EN LIGNE",
         AdminLabel::KickButton => "Expulser",
         AdminLabel::StartBan => "Bannir…",
         AdminLabel::ConfirmBan => "Bannir",
-        AdminLabel::DurationHint => "DURÉE (EX. 45M, 2H, 3J)",
+        AdminLabel::DurationHint => "45m, 2h, 3j",
         AdminLabel::BackToServer => "Retour au serveur",
         AdminLabel::Reconnecting => "Reconnexion…",
     }
@@ -109,6 +108,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::DeleteChannel => "Suppression du canal",
         AdminAction::Kick => "Expulsion",
         AdminAction::Ban => "Bannissement",
+        AdminAction::LiftBan => "Levée du bannissement",
         AdminAction::RenameServer => "Renommage du serveur",
         AdminAction::SetPassword => "Changement du mot de passe",
         AdminAction::ServerMute => "Coupure du micro",
@@ -128,7 +128,7 @@ fn ban_choice(choice: BanChoice) -> &'static str {
     match choice {
         BanChoice::Hour => "1 heure",
         BanChoice::Day => "1 jour",
-        BanChoice::Week => "7 jours",
+        BanChoice::Week => "1 semaine",
         BanChoice::Month => "30 jours",
         BanChoice::Custom => "Autre durée",
         BanChoice::Permanent => "Définitif",
@@ -138,7 +138,6 @@ fn ban_choice(choice: BanChoice) -> &'static str {
 pub(crate) fn text(text: &AdminText) -> String {
     match text {
         AdminText::Failed { action, reason } => format!("{} : {reason}", action_label(*action)),
-        AdminText::ConfirmKick(name) => format!("Expulser {name} ? Il pourra revenir."),
         AdminText::Title(server) => format!("Administration — {server}"),
         AdminText::BanWho(name) => format!("Bannir {name} :"),
     }

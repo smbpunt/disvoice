@@ -52,6 +52,7 @@ impl AppModel {
                 self.nothing_over_the_panel() && self.card_loses(*member, loss, states)
             }
             ArmTarget::Gif(server, gif) => self.gif_to_change(*server, gif).is_some(),
+            ArmTarget::Kick(server, user) => self.member_to_kick(*server, *user, states),
             ArmTarget::Place(server, target) => self.may_change_place(*server, *target, states),
             ArmTarget::Password(server) => self.password_waits(*server, states),
             ArmTarget::Domain(server, list, domain) => {

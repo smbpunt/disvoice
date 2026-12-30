@@ -33,6 +33,7 @@ impl AppModel {
     ) -> Vec<Command> {
         let commands = self.drop_name();
         if let Some(name) = self.name_of(&target, states) {
+            self.gestures.on_card = self.card().is_some();
             self.gestures.edit = Some(InlineEdit::open(target, &name, &mut self.revisions));
             self.focus_moved = Some(FocusMove {
                 form: Form::InlineEdit,
@@ -59,7 +60,7 @@ impl AppModel {
             EditTarget::Place(server, place) => self.place_to_rename(server, place, states),
             EditTarget::Gif(server, ref gif) => self.gif_to_change(server, gif),
             EditTarget::Nickname(server, user) => {
-                self.card_nickname(CardTarget::new(server, user), states)
+                self.nickname_to_change(CardTarget::new(server, user), states)
             }
             EditTarget::ServerName(server) => self.server_to_rename(server, states),
         }
@@ -152,6 +153,9 @@ impl AppModel {
                 let Ok(nickname) = Nickname::new(&name) else {
                     return Vec::new();
                 };
+                if self.row_waits(server) {
+                    return Vec::new();
+                }
                 let request = ProfileRequest::SetNickname { user_id, nickname };
                 self.send_name((server, target), name, ClientMessage::Profile(request))
             }
@@ -210,6 +214,7 @@ impl AppModel {
         }
         match target {
             EditTarget::Nickname(server, user) if error.is_none() => {
+                self.members_renamed(server);
                 self.card_renamed(CardTarget::new(server, user))
             }
             EditTarget::Gif(server, gif) => {
@@ -285,14 +290,16 @@ impl AppModel {
             EditTarget::Gif(server, ref gif) => {
                 (self.slot(server).is_some(), self.gif_in_front(server, gif))
             }
-            // The card closed or replaced, the name is kept (F587); a window
-            // that comes over it takes nothing, and its server stopped has
-            // no one left to rename.
-            EditTarget::Nickname(server, user) => (
-                self.slot(server)
-                    .is_some_and(|slot| !matches!(slot.status, ConnectionStatus::Stopped(_))),
-                self.card_is_of(CardTarget::new(server, user)),
-            ),
+            // The card or the tab left, the name is kept (F587); a window that
+            // comes over the card takes nothing, and its server stopped has no
+            // one left to rename.
+            EditTarget::Nickname(server, user) => {
+                let stopped = self
+                    .slot(server)
+                    .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
+                let row = self.nickname_row(CardTarget::new(server, user), states);
+                (!stopped && row != Row::Gone, row == Row::Shown)
+            }
         };
         match (exists, shown) {
             (false, _) => Row::Gone,

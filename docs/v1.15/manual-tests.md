@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 52 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 53 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -85,6 +85,7 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T262.4** — Deux admins, liste ouverte chez les deux : rôle, pseudo, bannissement et expulsion de l'un se voient chez l'autre en deux secondes au plus.
 - **T262.5** — Changer le rôle d'un membre hors ligne ; il se connecte avec le nouveau.
 - **T262.6** — Ma ligne et ma fiche : rien à changer. Un membre resté connecté longtemps s'en va : « à l'instant ».
+- **T262.7** — À 860 pixels, puis en grand : lignes lisibles, rôle et icônes alignés à droite. Avec Tab, cadre visible sur chaque commande ; Échap ferme d'abord le menu du rôle.
 
 ## Serveur, Aperçus de liens, Thème
 

@@ -131,6 +131,7 @@ impl Engine {
         let due = due.into_iter().flatten().min();
         let resized = self.model.videos_settle_in();
         let player = self.model.playback_due_in();
+        let members = self.model.members_due_in();
         let woken = tokio::select! {
             inbound = inbox.intents.recv() => match inbound? {
                 Inbound::Intent(intent) => {
@@ -201,6 +202,9 @@ impl Engine {
             }
             () = tokio::time::sleep(player.unwrap_or_default()), if player.is_some() => {
                 Woken::Refresh(self.model.playback_tick(&self.manager))
+            }
+            () = tokio::time::sleep(members.unwrap_or_default()), if members.is_some() => {
+                Woken::Refresh(self.model.settle_member_lists(&self.manager))
             }
             _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
             _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),

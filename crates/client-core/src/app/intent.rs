@@ -48,7 +48,7 @@ use crate::media::VideoId;
 use crate::servers::ServerId;
 pub use admin::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
-    Arrow, BanChoice, Moderation, PlaceSpot, VideoLimit,
+    Arrow, BanChoice, MemberList, Moderation, PlaceSpot, VideoLimit,
 };
 pub use desktop::DesktopIntent;
 pub use direct::{DirectIntent, ParticipantIntent};

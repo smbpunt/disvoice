@@ -91,6 +91,7 @@ impl StorageView {
             | Field::EmojiSearch
             | Field::Search
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink

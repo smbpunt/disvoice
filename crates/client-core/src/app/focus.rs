@@ -126,8 +126,9 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminChannels(CategoryEntry::Hidden) => &[Field::NewChannel],
         // The new category is under the list.
         Form::AdminChannels(CategoryEntry::Shown) => &[Field::NewChannel, Field::NewCategory],
-        Form::AdminMembers(BanEntry::Hidden) => &[],
-        Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
+        Form::AdminMembers(BanEntry::Hidden) => &[Field::AdminMemberQuery],
+        // Under the row of the member, below the search.
+        Form::AdminMembers(BanEntry::Shown) => &[Field::AdminMemberQuery, Field::BanDuration],
         Form::AdminServer => &[Field::ServerPassword],
         Form::AdminStorage(TotalQuotaEntry::Typed) => &[
             Field::StorageMaxFile,
@@ -231,8 +232,8 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::BanDuration => admin(AdminIntent::Members(AdminMemberIntent::ConfirmBan)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
-        // The list follows what is typed (F588).
-        Field::GifQuery => None,
+        // The list follows what is typed (F584, F588).
+        Field::GifQuery | Field::AdminMemberQuery => None,
         Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota

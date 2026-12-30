@@ -95,6 +95,7 @@ impl AppModel {
             | Field::ServerPassword
             | Field::BanDuration
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

@@ -98,3 +98,11 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **F568, F573** : `model/tests/admin_server_name.rs`. **F579** : `a_page_lost_while_typing_sends_and_says_nothing` (nom du serveur et canal ; expulsé, banni, rôle perdu).
   - **Limite** : largeurs non vues à l'écran.
   - **Revue** : `code-review medium` par un agent Opus, trois remarques, corrigées en un renvoi : corbeille du thème qui changeait de ligne à 860 pixels au premier clic ; fausse raison dans le bandeau après une expulsion pendant la saisie ; nom envoyé après la perte du rôle. Les deux dernières touchaient aussi les canaux (T259).
+- [x] **T262** — Client : onglet « Membres » (dev senior, normale).
+  - **Fait le 31/12/2026** : trois groupes avec leur nombre, recherche, « Voir plus », rôle dans un menu, bannissement sous la ligne, levée en un clic, dates en français et en anglais. Les pages sont relues par un automate pur (`app/member_lists/`), une lecture à la fois.
+  - **F584** : `pages_follow_each_other`, `moves_during_see_more`, `moves_during_a_reading`, `a_burst_is_one_reading`, `the_total_follows_a_page_not_loaded`, `bans_have_pages`, `a_page_older_than_a_rename_is_read_again`, `three_groups_with_their_number`, `a_search_filters_the_three_groups`, `see_more_waits_for_retry_after_a_refusal` ; vrai serveur : `the_pages_follow_the_server` (120 absents).
+  - **F585, F40, F41, F65** : `the_second_press_kicks`, `only_the_connected_are_kicked`, `the_role_is_a_dropdown`, `the_last_admin_is_not_demoted`, `the_pencil_renames`, `my_row_has_no_command`, `a_ban_is_prepared_under_the_row`, `a_ban_is_lifted_in_one_click`, `the_end_of_a_ban_empties_its_row` ; vrai serveur : `an_offline_member_is_changed_banned_and_forgiven`.
+  - **F586** : `an_invisible_member_is_a_member_gone` (même ligne, même place, mêmes commandes), `an_invisible_member_in_voice_is_online`, `the_last_connection_in_words` ; vrai serveur : `an_invisible_member_moves_with_the_voice`.
+  - **Mise en page**, de 860 à 1 750 pixels : `a_row_holds_its_commands`, `the_ban_opens_under_the_row`.
+  - **Limites** : onglet jamais vu à l'écran ; qui part peut n'être dans aucun groupe pendant une seconde environ ; toutes les lignes chargées sont dessinées, non mesuré avec plusieurs centaines ; la photo ne s'ouvre qu'à la souris.
+  - **Revue** : `code-review medium`, six remarques, toutes corrigées.

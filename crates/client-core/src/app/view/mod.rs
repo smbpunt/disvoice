@@ -96,8 +96,8 @@ pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use admin::{
     AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
-    AdminMembersView, AdminServerView, BanOption, BanView, ChannelSettingsView, RoleChange,
-    VoiceSettingsView,
+    AdminMembersView, AdminServerView, BanOption, BanView, BannedView, ChannelSettingsView,
+    MemberCommandsView, MemberGroupView, MemberSearchView, VoiceSettingsView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};

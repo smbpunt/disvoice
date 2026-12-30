@@ -115,7 +115,12 @@ impl AppModel {
     pub(in super::super) fn say_unsaved_name(&mut self) {
         let edit = self.gestures.edit.as_ref();
         let kept = edit.filter(|edit| !edit.is_sent()).map(|edit| &edit.target);
-        if let Some(EditTarget::Place(..) | EditTarget::Gif(..) | EditTarget::ServerName(_)) = kept
+        if let Some(
+            EditTarget::Place(..)
+            | EditTarget::Gif(..)
+            | EditTarget::ServerName(_)
+            | EditTarget::Nickname(..),
+        ) = kept
         {
             self.say(|_| GestureLabel::NameUnsaved);
         }

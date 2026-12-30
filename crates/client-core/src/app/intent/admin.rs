@@ -9,7 +9,7 @@ mod members;
 mod server;
 
 pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
-pub use members::{AdminMemberIntent, BanChoice};
+pub use members::{AdminMemberIntent, BanChoice, MemberList};
 pub use server::{AdminServerIntent, VideoLimit};
 
 /// Tab of the admin menu.
@@ -47,8 +47,6 @@ pub enum AdminIntent {
     Members(AdminMemberIntent),
     /// "Server" tab.
     Server(AdminServerIntent),
-    /// Confirms the pending action (deletion, kick).
-    Confirm,
 }
 
 /// Voice moderation of a participant (F108, F110, F111), offered to

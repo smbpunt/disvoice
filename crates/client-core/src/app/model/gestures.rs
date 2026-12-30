@@ -4,6 +4,7 @@
 //! where it is on screen, what its name may be and who saves it.
 
 mod admin;
+mod members;
 mod names;
 mod waits;
 
@@ -23,6 +24,8 @@ use crate::i18n::GestureLabel;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Gestures {
     pub(crate) edit: Option<InlineEdit>,
+    /// The nickname in the field is that of the card, not of a row under it.
+    on_card: bool,
     pub(crate) arming: Arming,
 }
 

@@ -29,8 +29,10 @@ pub(crate) mod home;
 mod inline_edit;
 mod intent;
 mod interface_prefs;
+mod last_seen;
 mod library;
 mod log_view;
+mod member_lists;
 mod modal;
 mod model;
 mod monogram;
@@ -101,8 +103,8 @@ pub use disvoice_protocol::Emoji;
 pub use disvoice_protocol::LinkSite;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, Role,
-    Status, UserId,
+    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId,
+    PublicKey, Role, Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
@@ -148,8 +150,8 @@ pub use intent::WebcamIntent;
 pub use intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
     Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent, KeyPress,
-    LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent, PlaceSpot, SettingsTab,
-    ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
+    LogLevelFilter, MemberList, Moderation, ModifierKey, Modifiers, ParticipantIntent, PlaceSpot,
+    SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
     UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
@@ -249,17 +251,18 @@ pub use view::profile::{
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminChannelsView,
     AdminGroupView, AdminMemberView, AdminMembersView, AdminServerView, AdminView, AppView,
-    AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView, CallStatus,
-    CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChannelSettingsView,
-    ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption,
-    DevicesView, DirectRowView, DirectSectionView, EntryClosedView, ExportStatus, ExportView,
-    FieldView, FingerprintView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView,
-    LevelMenuView, LevelOption, LevelView, LogsView, MainView, MemberMenuView, MemberView,
-    MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
+    AppearanceOption, AppearanceView, AudioView, BanOption, BanView, BannedView, CallBarView,
+    CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
+    ChannelSettingsView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
+    ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
+    ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView,
+    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
+    MemberCommandsView, MemberGroupView, MemberMenuView, MemberSearchView, MemberView, MembersView,
+    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
     NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParticipantIcon, ParticipantView,
-    PasswordView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
-    ServerMenuItem, ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView,
-    ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
+    PasswordView, PushToTalkView, RemoveServerView, SendingView, ServerItem, ServerMenuItem,
+    ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareMenuRow,
+    ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
     SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerFeed, ViewerSoundView,
     ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView, VoiceSettingsView,
 };

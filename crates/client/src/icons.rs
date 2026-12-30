@@ -105,6 +105,8 @@ pub(crate) const COPY: &str = WINDOW_RESTORE;
 pub(crate) const TRASH: &str = "icons/trash-2.svg";
 /// Kicks a member (F570).
 pub(crate) const KICK: &str = "icons/user-x.svg";
+/// Bans a member (F585).
+pub(crate) const BAN: &str = "icons/ban.svg";
 /// Red check of the second press of a trash (F569).
 pub(crate) const CHECK: &str = "icons/check.svg";
 /// Category of the "Canaux" tab (D47).
@@ -113,7 +115,7 @@ pub(crate) const LAYERS: &str = "icons/layers.svg";
 pub(crate) const GRIP: &str = "icons/grip-vertical.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 52] = [
+const EMBEDDED: [(&str, &[u8]); 53] = [
     (LAYERS, include_bytes!("../assets/icons/layers.svg")),
     (GRIP, include_bytes!("../assets/icons/grip-vertical.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
@@ -183,6 +185,7 @@ const EMBEDDED: [(&str, &[u8]); 52] = [
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
     (CHECK, include_bytes!("../assets/icons/check.svg")),
     (KICK, include_bytes!("../assets/icons/user-x.svg")),
+    (BAN, include_bytes!("../assets/icons/ban.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
     (VOLUME, include_bytes!("../assets/icons/volume-2.svg")),
     (VOLUME_OFF, include_bytes!("../assets/icons/volume-x.svg")),

@@ -69,11 +69,13 @@ impl AppModel {
     /// them (F214). The displayed chat starts again at the bottom, without
     /// highlight.
     /// The pictures of the thread follow it too (F240 to F242), and the
-    /// GIFs of the picker or the admin menu what is shown (F250, F251).
+    /// GIFs of the picker or the admin menu what is shown (F250, F251), and
+    /// the lists of the members (F584).
     pub(super) fn settle_thread(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = self.follow_shown_chat(states);
         commands.extend(self.settle_pictures(states));
         commands.extend(self.settle_gifs(states));
+        commands.extend(self.settle_member_lists(states));
         commands
     }
 

@@ -451,7 +451,7 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | T258.1 à T258.8 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, file. | |
 | T259.1 à T259.5, **T260.1** à T260.6 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | |
 | T261.1 à T261.4 | GIF : recherche, place gardée, grille fluide. | |
-| **T262.1**, T262.2, **T262.3** à T262.6 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | |
+| **T262.1**, T262.2, **T262.3** à T262.7 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | |
 | T263.1, T263.2 | Autres onglets. | |
 
 ## 12. Mesures chiffrées

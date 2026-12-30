@@ -26,6 +26,9 @@ pub(crate) enum Asked {
     CreateGroup,
     /// Members searched by the member picker (F321), by its ticket.
     Members(u64),
+    /// A page of the "Members" tab of the administration (F584), by its
+    /// ticket.
+    AdminMembers(u64),
     /// My blocked members, for the "Profile" tab (F335), by its ticket.
     Blocked(u64),
     /// Theme of the server (F509), by its ticket.

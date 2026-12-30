@@ -118,7 +118,7 @@ fn my_voice_is_on_the_page() {
 fn a_card_opens_over_the_page() {
     let mut harness = page();
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));
-    let row = panel(&harness).members.members.into_iter();
+    let row = panel(&harness).members.online.rows.into_iter();
     let bob = row.filter(|row| row.id == user(BOB)).map(|row| row.card);
     let card = Intent::MemberCard(MemberCardIntent::Close);
     for close in [Intent::DismissOutside, card] {
@@ -160,7 +160,7 @@ fn another_tab_starts_clean() {
     )));
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     let view = panel(&harness);
-    assert!(harness.view().renaming.is_none() && view.members.ban.is_none());
+    assert!(harness.view().renaming.is_none() && view.members.ban().is_none());
     assert!(view.channels.settings.is_none());
     assert_eq!(view.channels.new_channel.text, "photos");
 }

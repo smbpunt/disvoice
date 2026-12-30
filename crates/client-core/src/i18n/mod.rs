@@ -13,6 +13,8 @@
 #[cfg(feature = "share")]
 mod admin;
 #[cfg(feature = "share")]
+mod admin_members;
+#[cfg(feature = "share")]
 mod alerts;
 #[cfg(feature = "audio")]
 mod audio;
@@ -68,6 +70,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "share")]
 pub use admin::{AdminAction, AdminLabel, AdminText};
+#[cfg(feature = "share")]
+pub use admin_members::{Ago, MemberGroup, MembersLabel, MembersText};
 #[cfg(feature = "share")]
 pub use alerts::AlertText;
 #[cfg(feature = "audio")]

@@ -196,7 +196,6 @@ async fn kick_and_ban_are_heard_and_shown() {
     alice.send(Intent::Admin(AdminIntent::Members(
         AdminMemberIntent::Kick(carol_id),
     )));
-    alice.send(Intent::Admin(AdminIntent::Confirm));
     heard_once(&mut bob_sound, CueKind::Kicked).await;
     let view = notice_is(
         &mut carol,

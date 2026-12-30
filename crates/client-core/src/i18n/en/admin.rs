@@ -83,11 +83,10 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::KeepGroup => "How long things stay",
         AdminLabel::VoiceGroup => "Voice",
         AdminLabel::MediaGroup => "Sharing and media",
-        AdminLabel::Online => "ONLINE",
         AdminLabel::KickButton => "Kick",
         AdminLabel::StartBan => "Ban…",
         AdminLabel::ConfirmBan => "Ban",
-        AdminLabel::DurationHint => "DURATION (E.G. 45M, 2H, 3D)",
+        AdminLabel::DurationHint => "45m, 2h, 3d",
         AdminLabel::BackToServer => "Back to server",
         AdminLabel::Reconnecting => "Reconnecting…",
     }
@@ -111,6 +110,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::DeleteChannel => "Channel deletion",
         AdminAction::Kick => "Kick",
         AdminAction::Ban => "Ban",
+        AdminAction::LiftBan => "Lifting the ban",
         AdminAction::RenameServer => "Server renaming",
         AdminAction::SetPassword => "Password change",
         AdminAction::ServerMute => "Mute mic",
@@ -130,7 +130,7 @@ fn ban_choice(choice: BanChoice) -> &'static str {
     match choice {
         BanChoice::Hour => "1 hour",
         BanChoice::Day => "1 day",
-        BanChoice::Week => "7 days",
+        BanChoice::Week => "1 week",
         BanChoice::Month => "30 days",
         BanChoice::Custom => "Other duration",
         BanChoice::Permanent => "Permanent",
@@ -140,7 +140,6 @@ fn ban_choice(choice: BanChoice) -> &'static str {
 pub(crate) fn text(text: &AdminText) -> String {
     match text {
         AdminText::Failed { action, reason } => format!("{}: {reason}", action_label(*action)),
-        AdminText::ConfirmKick(name) => format!("Kick {name}? They can come back."),
         AdminText::Title(server) => format!("Administration — {server}"),
         AdminText::BanWho(name) => format!("Ban {name}:"),
     }

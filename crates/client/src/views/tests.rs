@@ -3,6 +3,7 @@
 
 pub(super) mod admin_channels;
 mod admin_gifs;
+mod admin_members;
 mod admin_theme;
 mod banners;
 mod bubbles;
@@ -193,8 +194,9 @@ fn admin_texts_wrap_instead_of_overflowing() {
     ] {
         assert!(confirmation.contains(style), "{style}");
     }
-    let admin = include_str!("admin.rs");
-    assert!(section(admin, "fn confirm(", "\n}").contains("confirmation("));
+    let members = include_str!("admin_members.rs");
+    assert!(section(members, "fn named", "\n}").contains(".truncate()"));
+    assert!(section(members, "fn members_tab", "\n}").contains(".whitespace_normal()"));
     let storage = include_str!("admin_storage.rs");
     assert!(section(storage, "fn removal", "\n}").contains("confirmation("));
     let outcome = section(storage, "fn outcome_row", "\n}");

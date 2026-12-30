@@ -9,7 +9,7 @@ mod server;
 
 pub(crate) use channels::ChannelsPanel;
 pub(crate) use gifs::GifsPanel;
-pub(crate) use members::{BanDraft, MembersPanel, ban_duration};
+pub(crate) use members::{BanDraft, MembersPanel, ROLE_SELECT, ban_duration, role_select};
 pub(crate) use server::ServerPanel;
 
 use disvoice_protocol::{ChannelId, UserId};
@@ -22,12 +22,6 @@ use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
 use crate::i18n::Translated;
 use crate::servers::ServerId;
-
-/// Destructive action awaiting its confirmation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pending {
-    Kick(UserId),
-}
 
 /// Administration page of a server.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +36,6 @@ pub(crate) struct AdminPanel {
     pub(crate) server_tab: ServerPanel,
     /// "GIF" tab.
     pub(crate) gifs: GifsPanel,
-    pub(crate) pending: Option<Pending>,
     /// Card of a member over the page (F587).
     pub(crate) card: Option<Box<MemberCard>>,
     /// Last server refusal or input error, rendered in the displayed
@@ -62,6 +55,7 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::ServerPassword
         | Field::BanDuration
         | Field::GifQuery
+        | Field::AdminMemberQuery
         | Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota
@@ -95,10 +89,9 @@ impl AdminPanel {
             server,
             tab: AdminTab::Channels,
             channels: ChannelsPanel::new(revisions),
-            members: MembersPanel::default(),
+            members: MembersPanel::new(revisions),
             server_tab: ServerPanel::new(revisions),
             gifs: GifsPanel::new(revisions),
-            pending: None,
             card: None,
             error: None,
             storage: StoragePanel::new(revisions),
@@ -113,6 +106,7 @@ impl AdminPanel {
             Field::ServerPassword => self.server_tab.field_mut(field),
             Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
             Field::GifQuery => Some(&mut self.gifs.search),
+            Field::AdminMemberQuery => Some(&mut self.members.search),
             Field::StorageMaxFile => Some(&mut self.storage.max_file),
             Field::StorageTotalQuota => Some(&mut self.storage.total_quota),
             Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
@@ -159,7 +153,7 @@ impl AdminPanel {
     }
 
     fn cancel_pending(&mut self) -> bool {
-        self.card_leaves(|step| matches!(step, CardStep::Link(_))) || self.pending.take().is_some()
+        self.card_leaves(|step| matches!(step, CardStep::Link(_)))
     }
 
     fn cancel_ban(&mut self) -> bool {
@@ -210,7 +204,6 @@ impl AdminPanel {
 
     /// Prepares the ban of a user.
     pub(crate) fn start_ban(&mut self, user: UserId, revisions: &mut Revisions) {
-        self.pending = None;
         self.members.start_ban(user, revisions);
     }
 }

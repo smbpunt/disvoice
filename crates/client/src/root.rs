@@ -218,6 +218,9 @@ impl Root {
                 if let Some(label) = views::admin_lists::placeholder(input.field()) {
                     input.set_placeholder(label.text(view.lang), cx);
                 }
+                if let Some(text) = views::admin_members::placeholder(input.field(), view.lang) {
+                    input.set_placeholder(text, cx);
+                }
                 if input.field() == Field::GifQuery {
                     input.set_placeholder(
                         disvoice_client_core::i18n::GifLabel::Search.text(view.lang),

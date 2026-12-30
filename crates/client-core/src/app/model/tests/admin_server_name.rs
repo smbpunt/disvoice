@@ -6,10 +6,12 @@ use disvoice_protocol::{BanExpiry, ClientMessage, ErrorCode, Role, ServerMessage
 use super::admin_page_escape::page;
 use super::alerts::role;
 use super::storage::{A, panel};
-use super::{DISCUSSION, Harness, ME, channel};
+use super::{BOB, DISCUSSION, Harness, ME, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::inline_edit::EditTarget;
-use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, Field, GestureIntent, Intent};
+use crate::app::intent::{
+    AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, BanChoice, Field, GestureIntent, Intent,
+};
 use crate::app::view::NameView;
 use crate::servers::{ConnectionStatus, RequestError, ServerEventKind, StopReason};
 
@@ -169,14 +171,15 @@ fn lose(harness: &mut Harness, loss: Loss) -> Vec<Command> {
     harness.event(A, ServerEventKind::Status(status))
 }
 
-/// F579: thrown out or demoted while typing the name of the server or of a
-/// channel, nothing is sent, and the banner keeps saying why.
+/// F579, X187: thrown out or demoted while typing the name of the server, of a
+/// channel or of a member, nothing is sent, and the banner keeps saying why.
 #[test]
 fn a_page_lost_while_typing_sends_and_says_nothing() {
     let talk = AdminTarget::Channel(channel(DISCUSSION));
     let fields = [
         (AdminTab::Server, EditTarget::ServerName(A)),
         (AdminTab::Channels, EditTarget::Place(A, talk)),
+        (AdminTab::Members, EditTarget::Nickname(A, user(BOB))),
     ];
     for (tab, target) in fields {
         for loss in [Loss::Right, Loss::Kicked, Loss::Banned] {
@@ -206,5 +209,34 @@ fn a_page_lost_while_typing_sends_and_says_nothing() {
             assert!(harness.model.gestures.edit.is_none(), "{case}");
             assert_eq!(harness.view().said().map(str::to_owned), why, "{case}");
         }
+    }
+}
+
+/// F579, X187: the same with a ban being prepared, its duration half typed.
+#[test]
+fn a_page_lost_while_preparing_a_ban_bans_nobody() {
+    for loss in [Loss::Right, Loss::Kicked, Loss::Banned] {
+        let mut idle = page(AdminTab::Members);
+        lose(&mut idle, loss);
+        let why = idle.view().said().map(str::to_owned);
+        assert!(why.is_some(), "{loss:?}");
+
+        let mut harness = page(AdminTab::Members);
+        for action in [
+            AdminMemberIntent::StartBan(user(BOB)),
+            AdminMemberIntent::SelectBan(BanChoice::Custom),
+        ] {
+            harness.intent(Intent::Admin(AdminIntent::Members(action)));
+        }
+        harness.intent(Intent::Edit(Field::BanDuration, "2".into()));
+        assert!(panel(&harness).members.ban().is_some(), "{loss:?}");
+        let commands = lose(&mut harness, loss);
+        let request = |command: &&Command| matches!(command, Command::Request { .. });
+        assert!(
+            !commands.iter().any(|c| request(&c)),
+            "{loss:?}: {commands:?}"
+        );
+        assert_eq!(harness.view().modal, None, "{loss:?}");
+        assert_eq!(harness.view().said().map(str::to_owned), why, "{loss:?}");
     }
 }

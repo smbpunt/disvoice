@@ -124,7 +124,14 @@ async fn own_id(client: &mut Client) -> UserId {
         })
         .await;
     let me = admin_view(&view)
-        .and_then(|admin| admin.members.members.iter().find(|member| member.me))
+        .and_then(|admin| {
+            admin
+                .members
+                .online
+                .rows
+                .iter()
+                .find(|member| member.me.is_some())
+        })
         .expect("oneself among the members")
         .id;
     client.send(Intent::Cancel);
@@ -172,7 +179,12 @@ pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
         .wait("membre en ligne", |view| {
             admin_view(view).is_some_and(|panel| {
                 panel.tab == AdminTab::Members
-                    && panel.members.members.iter().any(|m| m.nickname == nickname)
+                    && panel
+                        .members
+                        .online
+                        .rows
+                        .iter()
+                        .any(|m| m.name.text == nickname)
             })
         })
         .await;
@@ -180,9 +192,10 @@ pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
         .and_then(|panel| {
             panel
                 .members
-                .members
+                .online
+                .rows
                 .iter()
-                .find(|m| m.nickname == nickname)
+                .find(|m| m.name.text == nickname)
         })
         .expect("membre")
         .id
@@ -206,8 +219,14 @@ async fn ban_for_two_hours(alice: &mut Client, bob: &mut Client) {
     .await;
     alice
         .wait("Bob is no longer online", |view| {
-            admin_view(view)
-                .is_some_and(|admin| admin.members.members.iter().all(|m| m.nickname != "bob"))
+            admin_view(view).is_some_and(|admin| {
+                admin
+                    .members
+                    .online
+                    .rows
+                    .iter()
+                    .all(|m| m.name.text != "bob")
+            })
         })
         .await;
 }

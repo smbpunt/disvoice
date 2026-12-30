@@ -39,6 +39,7 @@ impl ProfileField {
             | Field::EmojiSearch
             | Field::Search
             | Field::GifQuery
+            | Field::AdminMemberQuery
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

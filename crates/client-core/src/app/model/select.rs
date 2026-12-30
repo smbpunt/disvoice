@@ -42,6 +42,16 @@ impl SelectMenu {
         self.open.as_ref().map(|open| open.number)
     }
 
+    /// Which one is open.
+    pub(super) fn id(&self) -> Option<&SelectId> {
+        self.open.as_ref().map(|open| &open.list.id)
+    }
+
+    /// Closes it: what it was about is no longer on screen.
+    pub(super) fn close(&mut self) {
+        self.open = None;
+    }
+
     /// Highlighted place of dropdown `id`, if it is the open one and still
     /// offers `choices`.
     pub(crate) fn highlighted(

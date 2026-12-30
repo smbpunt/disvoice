@@ -4,6 +4,8 @@
 mod about;
 mod admin;
 mod admin_channels;
+mod admin_member_groups;
+mod admin_member_lists;
 mod admin_members;
 mod admin_moves;
 mod admin_names;
