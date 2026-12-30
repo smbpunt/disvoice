@@ -35,7 +35,7 @@ pub enum ServersLabel {
     Role(Role),
     /// Entrée du menu du serveur (F65).
     MenuItem(ServerMenuItem),
-    /// Accueil : onglet de la barre du haut et « ← Accueil » (F164, F165).
+    /// Accueil : onglet de la barre du haut et maison d'un serveur (F164, F589).
     Home,
     /// Onglet de la barre du haut et titre de la liste des serveurs (F164).
     YourServers,

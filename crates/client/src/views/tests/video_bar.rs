@@ -43,7 +43,7 @@ fn smallest_call(t: &Theme) -> (Pixels, Pixels) {
     let width = column - t.space.md * 2.;
     let bar = t.video_bar.height(t.video_bar.form(width), t.size.border);
     let under = t.space.md + call_bar(t) + t.space.md + t.space.x4l;
-    let left = height - top_bar::height(t) - t.size.call_header - t.space.md - bar - under;
+    let left = height - top_bar::height(t) - t.size.banner - t.space.md - bar - under;
     (left, under)
 }
 

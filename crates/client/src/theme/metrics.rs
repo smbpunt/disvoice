@@ -112,11 +112,14 @@ pub(crate) struct Sizes {
     pub(crate) tile: Pixels,
     /// Minimum height of a counter badge.
     pub(crate) pill: Pixels,
-    /// Height of a header bar (chat, server).
+    /// Height of the header of the other screens ("Vos serveurs").
     pub(crate) header: Pixels,
-    /// Height of the top of the call view: the name of the channel, or the
-    /// information banner (F559).
-    pub(crate) call_header: Pixels,
+    /// Height of the banners over the columns of a server: server, channel,
+    /// private message, call view (F590). `header` stays that of the other
+    /// screens.
+    pub(crate) banner: Pixels,
+    /// House of the top row, side (F589).
+    pub(crate) home_button: Pixels,
     /// Logo of the top bar (F163, F164), square.
     pub(crate) logo: Pixels,
     /// Width of the channels column (and of the home panel).
@@ -317,7 +320,8 @@ impl Sizes {
             tile: px(44.),
             pill: px(20.),
             header: px(52.),
-            call_header: px(79.),
+            banner: px(68.),
+            home_button: px(38.),
             logo: px(30.),
             channels_column: px(248.),
             settings_column: px(220.),

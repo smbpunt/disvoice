@@ -126,7 +126,7 @@ pub(crate) fn level_menu(menu: &LevelMenuView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     raised(t)
         .absolute()
-        .top(t.size.header)
+        .top(t.size.banner)
         .left(t.space.md)
         .right(t.space.md)
         .flex()

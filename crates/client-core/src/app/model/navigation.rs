@@ -1,5 +1,5 @@
 //! Navigation (F164 to F166): the displayed screen (home, "Your servers"
-//! or a server), the top bar tabs, "← Home" and the
+//! or a server), the top bar tabs, the house and the
 //! return to the call view from the call bar; within a server, the
 //! chat of a room or the call view (F181, F184).
 
@@ -99,7 +99,7 @@ impl AppModel {
         }
     }
 
-    /// "Home" or "← Home" tab (F164, F165).
+    /// "Home" tab, or the house of a server (F164, F589).
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
         self.home.expanded = false;

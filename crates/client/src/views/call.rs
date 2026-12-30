@@ -106,7 +106,7 @@ fn header(call: &CallView, said: Option<&NoticeView>, ctx: &Ctx) -> Div {
         .justify_between()
         .gap(t.space.x2l)
         .flex_none()
-        .h(t.size.call_header)
+        .h(t.size.banner)
         .px(t.space.md);
     let lost = call.music_lost.as_ref();
     let lost = lost.filter(|_| call.seats_the_player());

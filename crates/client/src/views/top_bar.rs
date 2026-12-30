@@ -1,7 +1,7 @@
 //! Top row, title bar of the main window on every screen (F228): outside a
 //! server, logo and « disvoice », « Accueil » and « Vos serveurs » tabs,
 //! settings and my avatar (F164, R2); in an open server, the centred search
-//! bar (F220). Then « ← Accueil », at the top of a server (F165). The
+//! bar (F220) and the house (F589), alone for an offline server. The
 //! mock-up's notifications do not exist. What the row carries is decided
 //! by the model; the window buttons and gestures are in `window_controls`.
 
@@ -14,7 +14,7 @@ use gpui::{
 
 use super::controls::{settings_gear, tab, tab_bar};
 use super::widgets::{AvatarSize, Face, status_avatar};
-use super::{Ctx, search_results, window_controls};
+use super::{Ctx, home_button, search_results, window_controls};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -27,8 +27,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> im
     let t = ctx.theme;
     let (content, centered) = match &view.title_bar {
         TitleBarView::Navigation(open) => (navigation(*open, view, ctx), None),
-        TitleBarView::Search(_) => (div(), Some(search(ctx, cx))),
-        TitleBarView::Blank => (div(), None),
+        TitleBarView::Search(_) => (div(), Some(server_row(Some(search(ctx, cx)), ctx))),
+        TitleBarView::Blank => (div(), Some(server_row(None, ctx))),
     };
     // The Windows buttons are flush with the top right corner (F264): the
     // row has no padding, its content does.
@@ -72,17 +72,16 @@ pub(crate) fn frame(window: &Window, ctx: &Ctx) -> Option<AnyElement> {
     })
 }
 
-/// In an open server: the search bar, centred on the whole window rather
-/// than between the system buttons (F220). The layer itself takes no
-/// mouse event, so the row around the bar still moves the window.
+/// In a server: the house, beside the search bar of an open one.
+fn server_row(search: Option<Div>, ctx: &Ctx) -> Div {
+    let home = home_button::button(ctx.intents, ctx.lang, ctx.theme);
+    home_button::beside_search(home, search, ctx.theme)
+}
+
+/// The search bar, which blocks the mouse; around it the row still moves the
+/// window.
 fn search(ctx: &Ctx, cx: &App) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(div().occlude().child(search_results::bar(ctx, cx)))
+    div().occlude().child(search_results::bar(ctx, cx))
 }
 
 /// Outside a server: logo, the `open` tab highlighted, settings and my
@@ -174,31 +173,4 @@ fn logo(ctx: &Ctx) -> Div {
                 .font_weight(t.weight.semibold)
                 .child(CommonLabel::AppName.text(ctx.lang)),
         )
-}
-
-/// "← Accueil", at the top of the channels panel or of the screen of an
-/// offline server (F165).
-pub(crate) fn back_home(ctx: &Ctx) -> impl IntoElement {
-    let t = ctx.theme;
-    let hover = t.color.text;
-    div()
-        .id("back-home")
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(t.space.xs)
-        .px(t.space.x2l)
-        .pt(t.space.md)
-        .text_size(t.text.sm)
-        .text_color(t.color.muted)
-        .cursor_pointer()
-        .hover(move |style| style.text_color(hover))
-        .child(
-            svg()
-                .size(t.size.icon_sm)
-                .path(icons::CHEVRON_LEFT)
-                .text_color(t.color.muted),
-        )
-        .child(ServersLabel::Home.text(ctx.lang))
-        .on_click(ctx.intents.on_click(Intent::OpenHome))
 }

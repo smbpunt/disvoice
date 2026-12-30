@@ -91,6 +91,13 @@ impl AppView {
             || matches!(self.side(), Some(SideView::Queue(_)))
     }
 
+    /// Does Tab move the keyboard over the page? Also in a server, offline
+    /// included, for the house of the top row (F589), and nothing is over it.
+    pub fn tab_moves(&self) -> bool {
+        let server = matches!(self.main, MainView::Server(_) | MainView::Offline(_));
+        self.reached_by_tab() || (server && !self.covered())
+    }
+
     fn side(&self) -> Option<&SideView> {
         match &self.main {
             MainView::Server(server) => Some(&server.side),

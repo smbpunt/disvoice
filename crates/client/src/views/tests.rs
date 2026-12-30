@@ -2,6 +2,7 @@
 //! client has no rendering in tests.
 
 mod admin_theme;
+mod banners;
 mod bubbles;
 mod launcher;
 mod notices;

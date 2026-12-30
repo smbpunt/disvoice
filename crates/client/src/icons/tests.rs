@@ -45,7 +45,7 @@ fn every_embedded_icon_loads_from_the_binary() {
     let icons: Vec<&str> = ALL
         .map(path)
         .into_iter()
-        .chain([CHEVRON_LEFT])
+        .chain([CHEVRON_LEFT, HOUSE])
         .chain(library)
         .chain(FormatButton::ALL.map(format))
         .chain([REPLY, PENCIL, PIN_OFF, TRASH])

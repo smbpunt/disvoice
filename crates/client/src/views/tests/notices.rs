@@ -52,13 +52,13 @@ fn a_banner_leaves_its_room_to_the_video() {
     let above = section(MAIN_AREA, "let said = view.notice", "notice::bar(");
     assert!(above.contains("!view.notice_over_the_call()"));
     let header = section(CALL, "fn header(", "\n}");
-    assert!(header.contains(".h(t.size.call_header)"));
+    assert!(header.contains(".h(t.size.banner)"));
     assert!(header.contains("row.child(notice::bar(said, TipSide::Above, ctx)"));
     for theme in [BuiltIn::Light, BuiltIn::Dark] {
         let t = built_in(theme);
         // The line height of GPUI is the golden ratio.
         let line = (t.text.md * 1.618).max(t.size.icon);
         let bar = line + t.space.md * 2. + px(2.);
-        assert!(bar <= t.size.call_header, "{bar:?}");
+        assert!(bar <= t.size.banner, "{bar:?}");
     }
 }

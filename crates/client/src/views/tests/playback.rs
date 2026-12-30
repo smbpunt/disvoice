@@ -122,8 +122,19 @@ fn the_banner_and_the_queue_are_reached_by_tab() {
     let by_tab = section(include_str!("../controls.rs"), "fn by_tab(", "\n}");
     assert!(by_tab.contains(".tab_index(0)") && by_tab.contains("keep_focus"));
     let keyboard = include_str!("../../root/keyboard.rs");
-    // Under a window nothing is: see `reached_by_tab` in `client-core`.
-    assert!(keyboard.contains(".when(view.reached_by_tab(), "));
+    // Under a window nothing is: see `tab_moves` in `client-core`.
+    assert!(keyboard.contains(".when(view.tab_moves(), "));
+}
+
+/// F589: in a text channel alone, Tab stays in the composer, although the root
+/// reaches the house: with nothing to come back by, Enter would leave the
+/// server.
+#[test]
+fn tab_stays_in_the_composer_of_a_channel_alone() {
+    let keyboard = include_str!("../../root/keyboard.rs");
+    let leaves = section(keyboard, "let leaves =", ";");
+    assert!(leaves.contains("self.view.reached_by_tab()"));
+    assert!(!leaves.contains("tab_moves"));
 }
 
 /// F529: a command is offered with what it does.

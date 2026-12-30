@@ -30,6 +30,7 @@ mod fit;
 mod gif_picker;
 mod groups;
 pub(crate) mod home;
+mod home_button;
 pub(crate) mod home_calm;
 pub(crate) mod home_cards;
 pub(crate) mod image_viewer;

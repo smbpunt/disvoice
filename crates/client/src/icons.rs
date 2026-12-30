@@ -14,8 +14,10 @@ pub(crate) const HEADPHONES: &str = "icons/headphones.svg";
 const HEADPHONE_OFF: &str = "icons/headphone-off.svg";
 /// Priority speaker (F439).
 const MEGAPHONE: &str = "icons/megaphone.svg";
-/// Chevron of "← Accueil", at the top of a server (F165).
+/// Previous image of the viewer (F242).
 pub(crate) const CHEVRON_LEFT: &str = "icons/chevron-left.svg";
+/// House of the top row of a server, back to the home (F589).
+pub(crate) const HOUSE: &str = "icons/house.svg";
 /// Logo of the top bar (F163, F164): the sound bars, in the
 /// text color.
 pub(crate) const LOGO_BARS: &str = "logo/bars.svg";
@@ -103,7 +105,7 @@ pub(crate) const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 47] = [
+const EMBEDDED: [(&str, &[u8]); 48] = [
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
@@ -120,6 +122,7 @@ const EMBEDDED: [(&str, &[u8]); 47] = [
         CHEVRON_LEFT,
         include_bytes!("../assets/icons/chevron-left.svg"),
     ),
+    (HOUSE, include_bytes!("../assets/icons/house.svg")),
     (LOGO_BARS, include_bytes!("../assets/logo/bars.svg")),
     (LOGO_DOT, include_bytes!("../assets/logo/dot.svg")),
     (STAR, include_bytes!("../assets/icons/star.svg")),

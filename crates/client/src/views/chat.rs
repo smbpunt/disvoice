@@ -63,7 +63,7 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
         .flex()
         .items_center()
         .gap(t.space.md)
-        .h(t.size.header)
+        .h(t.size.banner)
         .flex_shrink_0()
         .px(t.space.x3l)
         .border_b(t.size.border)

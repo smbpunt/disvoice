@@ -1,7 +1,6 @@
 //! Main part: home (F150), or invitation to add a server
 //! when there is none, "Vos serveurs" tab (F164), offline
-//! server, or a synced server: channels with "← Accueil" (F165,
-//! F180), chat or call view in the center (F181, F184) and right
+//! server, or a synced server: channels (F180), chat or call view in the center (F181, F184) and right
 //! column, online members or pins (F183, F218); information
 //! banners, and reminder of the share watched in its separate window
 //! (F154); neutral line when my nickname changed while I was offline
@@ -16,7 +15,7 @@ use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _,
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, button, link, panel, two_tone};
-use super::{Ctx, call, call_bar, channels, chat, home, notice, servers, side_panel, top_bar};
+use super::{Ctx, call, call_bar, channels, chat, home, notice, servers, side_panel};
 use crate::theme::Theme;
 use crate::tooltip::TipSide;
 
@@ -225,13 +224,7 @@ fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {
             ))
             .child(settings_button(ctx)),
     );
-    // Offline, the server opens on its state, with "← Accueil"
-    // (F165).
-    panel(t)
-        .flex()
-        .flex_col()
-        .child(top_bar::back_home(ctx))
-        .child(page.flex_1().min_h_0())
+    panel(t).flex().flex_col().child(page.flex_1().min_h_0())
 }
 
 /// Adding a server (F01) and settings page, reachable without a server

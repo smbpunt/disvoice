@@ -41,6 +41,8 @@ pub(crate) use metrics::{Opacities, Radii, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;
 pub(crate) use search::SearchSizes;
 pub(crate) use shadows::Shadows;
+#[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
+pub(crate) use title_bar::CaptionButtons;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use title_bar::TitleBarSizes;
 #[cfg(target_os = "windows")]

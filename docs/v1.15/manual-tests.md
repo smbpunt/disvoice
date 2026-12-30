@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 38 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 40 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
 
 ## Préparation
 
@@ -31,6 +31,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T254.1** — Windows et macOS : la maison est à gauche de la loupe, la recherche reste centrée, la photo respire, les deux lignes s'alignent.
 - **T254.2** — Fenêtre à 860 pixels, puis serveur hors ligne : maison à la même place. La cliquer ne déplace pas la fenêtre.
 - **T254.3** — Vue d'appel, message privé, vidéo regardée : bandeau à la bonne hauteur, rien de coupé.
+- **T254.4** — Au clavier : dans un canal texte simple, Tab reste dans la saisie. Serveur hors ligne, Tab atteint la maison, avec un cadre visible, et Entrée ramène à l'accueil.
+- **T254.5** — Menu du serveur et menu « Notifications » : ils s'ouvrent juste sous le bandeau.
 
 ## Page d'administration
 

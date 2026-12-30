@@ -1,5 +1,5 @@
-//! Channels column (F180): "← Accueil" (F165), the server (initials,
-//! name, "{n} en ligne") and its menu (F65, including copying the invitation
+//! Channels column (F180): the server (initials,
+//! name, "{n} en ligne", F590) and its menu (F65, including copying the invitation
 //! link F104), channels by category (F10, F11), participants of
 //! voice channels and their count, who is speaking (F12, F25), their
 //! microphone/headset state and the mute by an admin as icons (F109, F140), unread
@@ -22,7 +22,7 @@ use super::widgets::{
     Face, caption, floating_menu, link, mention_pill, panel, raised, section_label, server_tile,
     tile_size, unread_pill,
 };
-use super::{Ctx, channel_videos, notifications, participants, playing, top_bar, user_panel};
+use super::{Ctx, channel_videos, notifications, participants, playing, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -36,7 +36,6 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .w(t.size.channels_column)
         .h_full()
         .flex_shrink_0()
-        .child(top_bar::back_home(ctx))
         .child(header(server, ctx))
         .child(
             div()
@@ -76,9 +75,9 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         .flex()
         .items_center()
         .gap(t.space.lg)
-        .h(t.size.header)
+        .h(t.size.banner)
         .flex_none()
-        .px(t.space.x2l)
+        .px(t.space.xl)
         .border_b(t.size.border)
         .border_color(t.color.divider)
         .child(server_tile(
@@ -137,7 +136,7 @@ fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div 
     let hover = t.color.hover;
     raised(t)
         .absolute()
-        .top(t.size.header)
+        .top(t.size.banner)
         .left(t.space.md)
         .right(t.space.md)
         .flex()

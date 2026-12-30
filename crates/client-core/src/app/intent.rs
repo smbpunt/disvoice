@@ -146,7 +146,7 @@ pub enum Intent {
     /// Displays a server, alone on screen (F06, F165).
     SelectServer(ServerId),
     /// Displays the home: "Home" tab of the top bar, or
-    /// "← Home" in a server (F164, F165).
+    /// the house of a server (F164, F165, F589).
     OpenHome,
     /// Displays the "Your servers" tab of the top bar (F164).
     OpenServers,

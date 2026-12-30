@@ -117,6 +117,28 @@ fn a_server_is_opened_then_left() {
     assert_eq!(harness.model.screen, Screen::Home);
 }
 
+/// F589: Tab reaches the house of a server, offline included, without
+/// anything else on the page; not outside a server, nor under the settings.
+#[test]
+fn the_keyboard_reaches_the_house_of_a_server() {
+    let mut harness = two_servers_at_home();
+    assert!(!harness.view().tab_moves());
+    harness.intent(Intent::SelectServer(A));
+    assert!(harness.view().tab_moves() && !harness.view().reached_by_tab());
+    harness.intent(Intent::OpenSettings);
+    assert!(!harness.view().tab_moves());
+    harness.intent(Intent::Cancel);
+
+    harness.event(
+        B,
+        ServerEventKind::Status(ConnectionStatus::Stopped(StopReason::Kicked)),
+    );
+    harness.states.servers.remove(&B);
+    harness.intent(Intent::SelectServer(B));
+    assert!(matches!(harness.view().main, MainView::Offline(_)));
+    assert!(harness.view().tab_moves());
+}
+
 /// F166: the call bar is there on every screen as long as one is in
 /// voice, settings excluded, and absent outside voice. Outside the call view,
 /// it names the room and the server.

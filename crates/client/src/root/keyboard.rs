@@ -36,9 +36,10 @@ impl Root {
                     cx.propagate();
                 }
             }))
-            // From the window itself, Tab goes to the videos of the call view,
-            // to the banner, to the card of the music and to the queue.
-            .when(view.reached_by_tab(), |root| {
+            // From the window itself, Tab goes to the house of a server, to the
+            // videos of the call view, to the banner, to the card of the music
+            // and to the queue.
+            .when(view.tab_moves(), |root| {
                 root.on_action(|_: &FocusNext, window, _| window.focus_next())
                     .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
             })
@@ -66,7 +67,7 @@ impl Root {
         let composer = self.view.focus == Some(Field::Composer);
         composer
             && self.view.open_select.is_none()
-            && self.view.reached_by_tab()
+            && self.view.tab_moves()
             && !self.focus.is_focused(window)
             && !self
                 .inputs
@@ -108,7 +109,7 @@ fn lists_open(view: &AppView) -> bool {
     match &view.main {
         MainView::Server(server) => server
             .chat()
-            .is_some_and(|chat| !chat.composer.suggestions.is_empty()),
+            .is_some_and(|chat| chat.composer.arrows_choose()),
         MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => false,
     }
 }

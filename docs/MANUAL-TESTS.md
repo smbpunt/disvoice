@@ -446,7 +446,7 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | --- | --- | --- |
 | **T252.1** à T252.3 | Voix : qui sort et revient s'entend toujours, sous son nom ; une soirée sur le NAS. | |
 | **T253.1**, **T253.2**, T253.3 à T253.5 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes. | |
-| **T254.1** à T254.3 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne. | |
+| **T254.1** à T254.5 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne, clavier, menus. | |
 | **T256.1** à T256.6 | Page d'administration : largeurs, vocal, Échap, coupure du serveur, fiche, vidéo. | |
 | T258.1 à T258.4 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, file. | |
 | T259.1 à T259.3, **T260.1** à T260.4 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | |

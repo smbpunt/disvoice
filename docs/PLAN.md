@@ -71,7 +71,7 @@ Croisements :
 
 ### Tâches
 
-Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T254 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
 - [ ] **T252** — **Serveur : voix perdue** (F591).
   - Réutiliser les lignes libérées, repos d'une seconde, plafond de 50, avertissement au journal, retour au repos si l'offre est abandonnée ([choix](v1.15/decisions.md#vocal)). Fichiers : `server/voice/tracks.rs`, `sdp.rs`, `peer.rs` ; l'heure passe par `relay/seats.rs`, `relay/sessions.rs` et `relay/music.rs` ; commentaires de `constants.rs` et `loadtest/music/passers.rs`. Préciser dans `PROTOCOL.md` qu'un `mid` est réutilisé.
@@ -89,7 +89,6 @@ Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
     | Le menu reste ouvert après le premier clic | — |
 
   - Tests : ceux de F568 à F570, avec une horloge fausse.
-- [ ] **T254** — **Client : en-tête et maison** (F165, F589, F590). `top_bar`, `channels`, `chat`, `call`, `main_area`, `notifications`, `metrics` ; icône `house`. La maison est posée à part, pour ne pas décentrer la recherche. Tests : place à 860 pixels et hors ligne, hauteurs égales.
 - [ ] **T255** — **Serveur : dernière connexion** (F586). Migration `0028`, date écrite au départ et au passage en Invisible, à l'entrée au registre et à la sortie d'Invisible ([choix](v1.15/decisions.md#serveur-et-base)). Tests : migration (membre existant sans date, nouveau membre avec) ; connexion Invisible, passage dans les deux sens, vocal en Invisible, serveur plein, session remplacée ; départ, expulsion, arrêt du serveur ; départ d'un Invisible sans trace.
 - [ ] **T256** — **Client : page d'administration** (F68, F575, F577 à F579, F587).
   - Page, onglets, bandeau, bloc vocal, Échap, Tab, fermeture et reconnexion. Les onglets gardent leur contenu actuel ; la colonne de droite vient avec T259.
