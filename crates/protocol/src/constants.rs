@@ -6,7 +6,7 @@ pub use playback::*;
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 15;
+pub const PROTOCOL_VERSION: u32 = 16;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -285,6 +285,9 @@ pub const MEMBER_SEARCH_SIZE: usize = 25;
 
 /// Maximum length of a member search, in characters (F321).
 pub const MAX_MEMBER_QUERY_CHARS: usize = 32;
+
+/// Maximum number of members in `offline_members`, of bans in `bans` (F584).
+pub const MEMBER_PAGE_SIZE: usize = 50;
 
 /// Delay after which a "typing" indicator is erased without news, in
 /// seconds (F327).

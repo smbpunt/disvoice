@@ -75,6 +75,18 @@ pub fn matches(query: &str, body: &str) -> bool {
     Query::new(query).matches(body)
 }
 
+/// Rule of F321, the only reference for a search by nickname: the rule of
+/// F221, or, when `query` has no word of two characters, the start of the
+/// nickname, ignoring case and accents.
+pub fn matches_nickname(query: &str, nickname: &str) -> bool {
+    let words = Query::new(query);
+    if words.is_empty() {
+        fold(nickname).starts_with(fold(query.trim()).as_str())
+    } else {
+        words.matches(nickname)
+    }
+}
+
 /// Text to index for a message: its folded words, without duplicates, in
 /// order, separated by a space.
 ///

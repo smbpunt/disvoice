@@ -1,6 +1,6 @@
 //! Folding, words and search rule (F221).
 
-use disvoice_text::{Query, fold, index_text, matches, words};
+use disvoice_text::{Query, fold, index_text, matches, matches_nickname, words};
 
 fn folded_words(text: &str) -> Vec<String> {
     words(&fold(text)).map(str::to_owned).collect()
@@ -143,4 +143,16 @@ fn index_and_rule_agree() {
             assert_eq!(by_index, matches(query, body), "{query:?} in {body:?}");
         }
     }
+}
+
+/// F321: the words by their start, or the start of the nickname when the
+/// query has no word of two characters.
+#[test]
+fn a_nickname_answers_by_words_or_by_its_start() {
+    assert!(matches_nickname("eli", "Éliane"));
+    assert!(matches_nickname("dupont mar", "Marie Dupont"));
+    assert!(!matches_nickname("ian", "Éliane"));
+    assert!(matches_nickname("é", "Éliane"));
+    assert!(matches_nickname("e", "éliane"));
+    assert!(!matches_nickname("l", "Éliane"));
 }

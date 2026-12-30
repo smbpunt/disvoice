@@ -46,7 +46,7 @@ impl World {
         let clock = Arc::new(ManualClock::new(Timestamp(START)));
         let shared: Arc<dyn Clock> = clock.clone();
         let (hub, sightings) = hub::spawn(&Layout::default(), shared);
-        let task = LastSeenTask::spawn(database.clone(), sightings);
+        let task = LastSeenTask::spawn(database.clone(), hub.clone(), sightings);
         Self {
             folder,
             database,
@@ -157,6 +157,48 @@ async fn a_date_refused_by_the_database_is_written_later() {
     }
 }
 
+/// Does `inbox` hold the announcement, now or after a wait?
+async fn announced(inbox: &mut mpsc::Receiver<ServerMessage>) -> bool {
+    let changed = ServerMessage::Members(disvoice_protocol::MemberEvent::MembersChanged);
+    let waiting = async {
+        while let Some(message) = inbox.recv().await {
+            if message == changed {
+                return true;
+            }
+        }
+        false
+    };
+    let waited = tokio::time::timeout(Duration::from_millis(300), waiting).await;
+    waited.unwrap_or(false)
+}
+
+/// F584: the admins are told once the date can be read, so not while the
+/// database refuses it; the next writing tells it, whatever it writes.
+#[tokio::test]
+async fn the_admins_are_told_once_the_date_is_written() {
+    let world = World::new(3).await;
+    let [admin, first, second] = world.users[..] else {
+        unreachable!()
+    };
+    let (_, mut inbox) = world.join(admin, Status::Online).await;
+    world.hub.set_role(admin, Role::Admin).await.unwrap();
+    let file = rusqlite::Connection::open(world.folder.path().join(FILE)).unwrap();
+    let broken = "CREATE TRIGGER broken BEFORE UPDATE OF last_seen_at ON users
+                  BEGIN SELECT RAISE(ABORT, 'broken'); END";
+    file.execute_batch(broken).unwrap();
+    let (serial, _first) = world.join(first, Status::Online).await;
+    world.hub.leave(first, serial).await.unwrap();
+    assert!(!announced(&mut inbox).await, "not written");
+    file.execute_batch("DROP TRIGGER broken").unwrap();
+    // An arrival alone: it makes nobody offline, but the first one waits.
+    let (serial, _second) = world.join(second, Status::Online).await;
+    assert!(announced(&mut inbox).await, "written with the arrival");
+    assert!(!announced(&mut inbox).await, "told once");
+    world.hub.leave(second, serial).await.unwrap();
+    assert!(announced(&mut inbox).await);
+    world.stop().await;
+}
+
 fn sightings(at: i64, users: &[u64]) -> Sightings {
     let seen = users.iter().map(|id| Sighting {
         user_id: UserId::new(*id).unwrap(),
@@ -166,6 +208,7 @@ fn sightings(at: i64, users: &[u64]) -> Sightings {
     Sightings {
         at: Timestamp(at),
         seen: seen.collect(),
+        offline: OfflineMembers::Joined,
     }
 }
 

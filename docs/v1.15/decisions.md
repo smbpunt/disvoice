@@ -126,6 +126,7 @@ X164 à X166 sont tranchés le 30/12/2026 (D57 à D59), les autres acceptés le 
 
 ## Limites connues d'avance
 
+- Changer le rôle d'un Invisible répond avec environ 0,7 ms d'écart par rapport à un absent : visible seulement en répétant la mesure.
 - Un Invisible qui sort du vocal se devine : tout le monde l'a vu, puis sa ligne dit « il y a 3 jours ». C'est la règle de la spec.
 - Un admin nommé dans le fichier mais jamais venu n'est pas dans la liste. Un admin banni garde son rôle, et le retrouve à la levée.
 - Le pseudo d'un banni n'est pas libéré.
@@ -166,6 +167,8 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X176** — Le journal du serveur suit la règle des dates (T255) : passer en Invisible s'y écrit comme un départ, et rien n'y dit la connexion d'un Invisible. S5 de la V1.7, qui notait toutes les connexions, ne vaut plus. Les actions de modération restent nommées.
 - **X177** — Passer en Invisible pendant un vocal écrit la date, mais `members_changed` ne part qu'à la sortie du vocal : jusque-là tout le monde le voit en ligne, et l'annonce le trahirait (T257).
 - **X178** — Sur la page d'administration (T256) : « Retour au serveur » ferme tout d'un coup ; changer d'onglet abandonne ce qui est en cours dans l'onglet quitté, sauf le texte tapé et un nettoyage déjà envoyé ; en vocal sur un autre serveur, le bloc vocal dit le canal et le serveur.
+- **X179** — `members_changed` suit chaque `user_disconnected` : bannir un membre visible en envoie deux. La base est interrogée même sans date à écrire, sinon l'annonce arriverait plus vite pour un Invisible (T257).
+- **X180** — Le début de la clé ne trouve qu'un banni jamais venu : pour les autres, la clé n'est pas affichée (T257).
 
 ## Se servir du crayon et de la corbeille
 

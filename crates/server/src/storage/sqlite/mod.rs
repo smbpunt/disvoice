@@ -8,6 +8,7 @@ mod gifs;
 mod layout;
 mod layout_edit;
 mod link_previews;
+mod members;
 mod moderation;
 mod pins;
 mod places;

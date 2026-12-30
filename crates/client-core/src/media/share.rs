@@ -317,6 +317,7 @@ impl ScreenSignal {
             | ServerMessage::Priority(_)
             // Protocol 14 (music and videos): nothing to do with sharing.
             | ServerMessage::Playback(_)
+            | ServerMessage::Members(_)
             // Protocol 13 (theme of the server): nothing to do with sharing.
             | ServerMessage::Theme(_)
             | ServerMessage::ServerMuteChanged { .. }

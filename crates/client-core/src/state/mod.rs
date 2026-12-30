@@ -249,6 +249,8 @@ impl ServerState {
             | ServerMessage::CleanupApplied { .. } => {}
             // Protocol 14 (music and videos): `playback.rs`.
             ServerMessage::Playback(event) => self.playback_event(event, now),
+            // Protocol 16: pages of the administration, not a state.
+            ServerMessage::Members(_) => {}
             // Protocol 13 (theme of the server): `theme.rs`.
             ServerMessage::Theme(event) => self.theme_event(event),
             // Protocol 12 (several videos): `video.rs`.

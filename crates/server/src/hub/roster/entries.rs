@@ -7,7 +7,7 @@ use disvoice_protocol::{ServerMessage, Status, UserId};
 
 use super::visibility::{self, Presence, Watcher};
 use super::{Entry, OnlineSession};
-use crate::hub::sightings::{Passage, Sighting};
+use crate::hub::sightings::{OfflineMembers, Passage, Sighting};
 
 /// Online sessions, one per identity.
 #[derive(Debug, Default)]
@@ -15,6 +15,8 @@ pub(super) struct Entries {
     online: HashMap<UserId, Entry>,
     /// Seen since the last [`take_sightings`](Self::take_sightings).
     sightings: Vec<Sighting>,
+    /// What became of the offline members since then.
+    offline: OfflineMembers,
 }
 
 impl Entries {
@@ -41,7 +43,9 @@ impl Entries {
         let user_id = entry.session.user.user_id;
         let now = entry.session.user.status;
         let old = self.online.get(&user_id);
+        let before = old.map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
         let old = old.map(|old| old.session.user.status);
+        self.compare(before, entry.seen_by(Watcher::Other));
         if visibility::noted(now) {
             self.saw(&entry, Passage::Arrival);
         } else if old.is_some_and(visibility::noted) {
@@ -53,6 +57,7 @@ impl Entries {
     /// Takes the session of this user out.
     pub(super) fn remove(&mut self, user_id: UserId) -> Option<Entry> {
         let entry = self.online.remove(&user_id)?;
+        self.compare(entry.seen_by(Watcher::Other), Presence::Hidden);
         if visibility::noted(entry.session.user.status) {
             self.saw(&entry, Passage::Departure);
         }
@@ -81,12 +86,22 @@ impl Entries {
         if let Some(passage) = passage(was, entry.session.user.status) {
             self.sightings.push(sighting(entry, passage));
         }
+        self.offline = self
+            .offline
+            .and(offline(before, entry.seen_by(Watcher::Other)));
         Some((before, entry))
     }
 
-    /// Who was seen since the last call, in order.
-    pub(super) fn take_sightings(&mut self) -> Vec<Sighting> {
-        std::mem::take(&mut self.sightings)
+    /// Who was seen since the last call, in order, and what became of the
+    /// offline members.
+    pub(super) fn take_sightings(&mut self) -> (Vec<Sighting>, OfflineMembers) {
+        let seen = std::mem::take(&mut self.sightings);
+        (seen, std::mem::take(&mut self.offline))
+    }
+
+    /// The others saw `before` of a member, and now see `after`.
+    fn compare(&mut self, before: Presence, after: Presence) {
+        self.offline = self.offline.and(offline(before, after));
     }
 
     fn saw(&mut self, entry: &Entry, passage: Passage) {
@@ -100,6 +115,16 @@ fn sighting(entry: &Entry, passage: Passage) -> Sighting {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
         passage,
+    }
+}
+
+/// Is a member offline for the others, once what they see of them goes from
+/// `before` to `after`? Exactly when `user_disconnected` tells it.
+fn offline(before: Presence, after: Presence) -> OfflineMembers {
+    match (before, after) {
+        (Presence::Shown(_), Presence::Hidden) => OfflineMembers::Joined,
+        (Presence::Hidden, Presence::Hidden | Presence::Shown(_))
+        | (Presence::Shown(_), Presence::Shown(_)) => OfflineMembers::Same,
     }
 }
 

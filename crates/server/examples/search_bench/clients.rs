@@ -134,6 +134,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::StorageAlert { .. }
         | ServerMessage::Profile(_)
         | ServerMessage::Playback(_)
+        | ServerMessage::Members(_)
         | ServerMessage::Direct(_)
         | ServerMessage::LinkPreview(_)
         | ServerMessage::Priority(_)

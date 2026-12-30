@@ -7,6 +7,7 @@ use crate::messages::config_events::ConfigEvent;
 use crate::messages::direct_events::DirectEvent;
 use crate::messages::history::History;
 use crate::messages::link_preview::LinkPreviewEvent;
+use crate::messages::members::MemberEvent;
 use crate::messages::playback_events::PlaybackEvent;
 use crate::messages::priority::PriorityEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
@@ -379,4 +380,7 @@ pub enum ServerMessage {
     /// Music and videos (F514 to F564); in JSON, tagged by `type`.
     #[serde(untagged)]
     Playback(PlaybackEvent),
+    /// Messages of protocol 16 (F584, F586); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Members(MemberEvent),
 }

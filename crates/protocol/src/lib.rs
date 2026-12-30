@@ -29,6 +29,7 @@ pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
 pub use messages::history::History;
 pub use messages::link_preview::{LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings};
+pub use messages::members::{MemberEvent, MemberRequest};
 pub use messages::playback_events::{CompanionState, PlaybackEvent};
 pub use messages::playback_requests::PlaybackRequest;
 pub use messages::priority::{PriorityEvent, PriorityRequest};
@@ -83,6 +84,10 @@ pub use types::link_preview::{
     PreviewPixels, PreviewPixelsRule,
 };
 pub use types::lists::{BoundedList, ListRule};
+pub use types::members::{
+    Ban, BanCursor, BanPage, BanPageRule, BannedMember, OfflineCursor, OfflineMember,
+    OfflineMembers, OfflineMembersRule,
+};
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
     CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,

@@ -180,7 +180,8 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. })
         | ServerMessage::Theme(_) => false,
         // To the admins, about the whole server.
-        ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewSettings(_)) => false,
+        ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewSettings(_))
+        | ServerMessage::Members(_) => false,
         // Responses to the admins alone who request them: a member receives
         // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config(_)

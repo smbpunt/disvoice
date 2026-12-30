@@ -119,7 +119,8 @@ impl LayoutEdit {
             | ClientMessage::Priority(_)
             | ClientMessage::Video(_)
             | ClientMessage::Theme(_)
-            | ClientMessage::Playback(_) => return None,
+            | ClientMessage::Playback(_)
+            | ClientMessage::Members(_) => return None,
         };
         Some(edit)
     }

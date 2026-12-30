@@ -13,7 +13,6 @@ mod largest;
 
 #[test]
 fn constants_of_version_fifteen() {
-    assert_eq!(PROTOCOL_VERSION, 15);
     assert_eq!((MAX_PLAYBACK_QUEUE, PLAYBACK_PAGE_SIZE), (200, 50), "F519");
     assert_eq!(MAX_YOUTUBE_WAIT_MS, 1_800_000, "F564: 30 minutes");
 }

@@ -105,6 +105,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Theme(_)
         // Music and videos of the voice channels, never of a conversation.
         | ServerMessage::Playback(_)
+        | ServerMessage::Members(_)
         | ServerMessage::Profile(_) => true,
         ServerMessage::Priority(event) => kept_priority(event),
     }

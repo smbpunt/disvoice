@@ -97,7 +97,7 @@ pub(crate) async fn expel(
 /// `ban`: bans the identity (F41), permanently or for a duration; if
 /// they are connected, they receive `disconnected` (`banned`). The refusal at
 /// reconnection is done by `auth::login`, from the key. Then their
-/// conversations learn it (F332).
+/// conversations learn it (F332), and the admins (`members_changed`).
 pub(crate) async fn ban(
     context: &Context,
     caller: Caller,
@@ -124,12 +124,12 @@ pub(crate) async fn ban(
     // An offline target will be refused at their next connection.
     expel(context, target, reason).await?;
     crate::direct::banned(context, target).await;
-    Ok(())
+    crate::members::changed(context).await
 }
 
 /// `unban`: lifts the ban of this identity (F90); they can
-/// come back right away, and their conversations open again (F332). Key not
-/// banned: `not_found`.
+/// come back right away, and their conversations open again (F332); the admins
+/// receive `members_changed`. Key not banned: `not_found`.
 pub(crate) async fn unban(
     context: &Context,
     caller: Caller,
@@ -148,7 +148,7 @@ pub(crate) async fn unban(
     if let Some(user) = user {
         crate::direct::unbanned(context, user).await;
     }
-    Ok(())
+    crate::members::changed(context).await
 }
 
 /// `server_mute` (F108, F109): mutes or unmutes the mic of a user,

@@ -215,6 +215,9 @@ pub(crate) async fn dispatch(
         ClientMessage::Playback(request) => {
             crate::playback::handle(context, caller, request_id, request).await
         }
+        ClientMessage::Members(request) => {
+            crate::members::handle(context, caller, request_id, request).await
+        }
     }
 }
 

@@ -223,6 +223,8 @@ impl AppModel {
                 self.playback_told(server, event, states);
                 Vec::new()
             }
+            // Protocol 16 (offline members and bans): not shown yet.
+            ServerMessage::Members(_) => Vec::new(),
         }
     }
 

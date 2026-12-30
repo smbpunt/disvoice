@@ -96,6 +96,7 @@ impl VoiceSignal {
             | ServerMessage::Priority(_)
             // Protocol 14 (music and videos): not followed yet (T206).
             | ServerMessage::Playback(_)
+            | ServerMessage::Members(_)
             // Protocol 13 (theme of the server): nothing to do with voice.
             | ServerMessage::Theme(_)
             | ServerMessage::ServerMuteChanged { .. }

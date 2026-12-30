@@ -14,6 +14,7 @@ pub(crate) mod gifs;
 pub(crate) mod ids;
 pub(crate) mod link_preview;
 pub(crate) mod lists;
+pub(crate) mod members;
 pub(crate) mod mention;
 pub(crate) mod model;
 pub(crate) mod opus;

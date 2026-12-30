@@ -61,8 +61,25 @@ pub(crate) struct Effects {
 }
 
 /// Broadcasts the effects of an application. `revision` numbers the new
-/// layout, taken in the database thread right after the write.
+/// layout, taken in the database thread right after the write. A ban set or
+/// lifted ends with `members_changed` to the admins, even if the rest
+/// failed: it is written (F584). So is a role, announced by its own change
+/// unless a failure came before it.
 pub(crate) async fn publish(
+    context: &Context,
+    effects: Effects,
+    revision: LayoutRevision,
+) -> Result<(), ErrorCode> {
+    let bans_moved = !(effects.bans.is_empty() && effects.unbans.is_empty());
+    let roles_moved = !effects.roles.is_empty();
+    let told = tell(context, effects, revision).await;
+    if bans_moved || (roles_moved && told.is_err()) {
+        crate::members::changed(context).await?;
+    }
+    told
+}
+
+async fn tell(
     context: &Context,
     effects: Effects,
     revision: LayoutRevision,

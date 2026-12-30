@@ -11,6 +11,7 @@ pub(crate) mod frame;
 pub(crate) mod gifs;
 pub(crate) mod history;
 pub(crate) mod link_preview;
+pub(crate) mod members;
 pub(crate) mod playback_events;
 pub(crate) mod playback_requests;
 pub(crate) mod priority;
@@ -60,3 +61,6 @@ pub(crate) mod tests_v14;
 
 #[cfg(test)]
 mod tests_v15;
+
+#[cfg(test)]
+mod tests_v16;

@@ -29,7 +29,7 @@ use visibility::{Presence, Watcher};
 use super::chat::ChatEvent;
 use super::conversation::{Delivery, Reader};
 use super::scope::{LayoutRevision, Policies, Scope};
-use super::sightings::Sighting;
+use super::sightings::{OfflineMembers, Sighting};
 use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
 use crate::server_info::Layout;
@@ -291,8 +291,9 @@ impl Roster {
         self.entries.clear();
     }
 
-    /// Who came or left since the last call, in order (F586).
-    pub(crate) fn take_sightings(&mut self) -> Vec<Sighting> {
+    /// Who came or left since the last call, in order, and whether anyone is
+    /// offline because of it (F586).
+    pub(crate) fn take_sightings(&mut self) -> (Vec<Sighting>, OfflineMembers) {
         self.entries.take_sightings()
     }
 

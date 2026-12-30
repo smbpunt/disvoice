@@ -227,7 +227,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         // Protocol 11: no sound announces a priority speaker (F439).
         | ServerMessage::Priority(_)
         // Protocol 13: the new colors are enough.
-        | ServerMessage::Theme(_) => Alert::default(),
+        | ServerMessage::Theme(_)
+        // Protocol 16: `user_disconnected` already says it.
+        | ServerMessage::Members(_) => Alert::default(),
     }
 }
 

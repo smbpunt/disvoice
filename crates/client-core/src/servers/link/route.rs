@@ -2,8 +2,8 @@
 //! session, response to a request, WebRTC signalling or event.
 
 use disvoice_protocol::{
-    DirectEvent, DisconnectReason, ErrorCode, MediaSession, PlaybackEvent, ProfileEvent, RequestId,
-    ServerMessage, ThemeEvent, UploadId,
+    DirectEvent, DisconnectReason, ErrorCode, MediaSession, MemberEvent, PlaybackEvent,
+    ProfileEvent, RequestId, ServerMessage, ThemeEvent, UploadId,
 };
 
 /// What a server message asks of the connection.
@@ -61,6 +61,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             PlaybackEvent::PlaybackQueued { request_id, .. }
             | PlaybackEvent::PlaybackFailed { request_id, .. }
             | PlaybackEvent::PlaybackSearchResults { request_id, .. },
+        )
+        | ServerMessage::Members(
+            MemberEvent::OfflineMembers { request_id, .. } | MemberEvent::Bans { request_id, .. },
         ) => Route::Reply(*request_id),
         ServerMessage::Error {
             request_id: None, ..
@@ -135,6 +138,8 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             | PlaybackEvent::PlaybackStopped { .. }
             | PlaybackEvent::PlaybackStatus { .. },
         )
+        // Protocol 16 broadcast.
+        | ServerMessage::Members(MemberEvent::MembersChanged)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
@@ -144,7 +149,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{PlaybackFailure, SessionDescription, ThemeEvent};
+    use disvoice_protocol::{
+        HistoryState, MemberCount, PlaybackFailure, SessionDescription, ThemeEvent,
+    };
 
     use super::*;
 
@@ -180,6 +187,21 @@ mod tests {
         });
         assert!(matches!(route(&answer), Route::Reply(RequestId(4))));
         let change = ServerMessage::Theme(ThemeEvent::ServerThemeChanged { theme: None });
+        assert!(matches!(route(&change), Route::Event));
+    }
+
+    /// F584: a page of bans goes back to its request, the announcement to
+    /// everyone.
+    #[test]
+    fn a_page_answers_its_request_and_its_change_is_an_event() {
+        let answer = ServerMessage::Members(MemberEvent::Bans {
+            request_id: RequestId(4),
+            bans: Default::default(),
+            total: MemberCount::new(0).unwrap(),
+            state: HistoryState::Complete,
+        });
+        assert!(matches!(route(&answer), Route::Reply(RequestId(4))));
+        let change = ServerMessage::Members(MemberEvent::MembersChanged);
         assert!(matches!(route(&change), Route::Event));
     }
 }

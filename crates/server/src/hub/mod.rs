@@ -35,7 +35,7 @@ pub(crate) use roster::{
 };
 pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
 use sightings::SightingOutlet;
-pub(crate) use sightings::{Passage, Sighting, Sightings};
+pub(crate) use sightings::{OfflineMembers, Passage, Sighting, Sightings};
 
 /// Capacity of the send queue of each session.
 pub(crate) const OUTBOX_CAPACITY: usize = 256;
@@ -311,7 +311,8 @@ async fn run(
         }
         let stopping = matches!(command, Command::Shutdown);
         handle(&mut roster, command);
-        outlet.send(roster.take_sightings());
+        let (seen, offline) = roster.take_sightings();
+        outlet.send(seen, offline);
         if stopping {
             outlet.close();
         }

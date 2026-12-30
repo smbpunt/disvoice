@@ -177,7 +177,8 @@ fn touches_config(message: &ClientMessage) -> bool {
             | VideoRequest::SetVideoViews { .. },
         )
         // The theme of the server is not in the file (F512).
-        | ClientMessage::Theme(_) => false,
+        | ClientMessage::Theme(_)
+        | ClientMessage::Members(_) => false,
     }
 }
 

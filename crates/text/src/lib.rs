@@ -14,7 +14,8 @@
 //! - [`excerpt`] and [`search_excerpt`] render the one-line excerpt of a
 //!   message (F193, F222);
 //! - [`fold`], [`words`], [`Query`], [`matches`] and [`index_text`] carry
-//!   the search rule (F221).
+//!   the search rule (F221), [`matches_nickname`] that of the nicknames
+//!   (F321).
 
 #![warn(missing_docs)]
 
@@ -35,4 +36,4 @@ pub use excerpt::{Excerpt, Segment, SegmentKind, excerpt, search_excerpt};
 pub use first_link::{FirstLink, first_link};
 pub use fold::{fold, words};
 pub use plain::plain;
-pub use search::{Query, index_text, matches};
+pub use search::{Query, index_text, matches, matches_nickname};

@@ -239,14 +239,15 @@ async fn bind_websocket(
 }
 
 /// Starts the registry of the sessions, from the layout read from the
-/// database, and what notes when each member was last seen.
+/// database, and what notes when each member was last seen and tells the
+/// admins.
 async fn spawn_hub(
     database: &Database,
     clock: &Arc<dyn Clock>,
 ) -> Result<(HubHandle, LastSeenTask), StartError> {
     let layout = database.call(|store| store.layout()).await??;
     let (hub, sightings) = crate::hub::spawn(&layout, Arc::clone(clock));
-    let last_seen = LastSeenTask::spawn(database.clone(), sightings);
+    let last_seen = LastSeenTask::spawn(database.clone(), hub.clone(), sightings);
     Ok((hub, last_seen))
 }
 

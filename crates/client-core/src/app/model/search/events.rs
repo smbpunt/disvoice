@@ -94,6 +94,8 @@ impl AppModel {
             M::Theme(_) => Vec::new(),
             // Protocol 14 (music and videos): nothing to do with messages.
             M::Playback(_) => Vec::new(),
+            // Offline members and bans: no message in them.
+            M::Members(_) => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),

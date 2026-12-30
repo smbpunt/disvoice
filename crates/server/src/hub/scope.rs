@@ -64,6 +64,9 @@ pub(crate) enum Scope {
     /// The sessions that manage the music and videos: admins
     /// (`playback_status`, F546).
     PlaybackStatus,
+    /// The sessions that list the offline members and the bans: admins
+    /// (`members_changed`, F584).
+    Members,
 }
 
 /// Number of a layout, increasing in the order of the writes in the database.
@@ -160,6 +163,7 @@ impl Policies {
             Scope::Storage => rights::sees_storage(viewer.role),
             Scope::PreviewSettings => rights::sees_preview_settings(viewer.role),
             Scope::PlaybackStatus => rights::playback::sees_playback_status(viewer.role),
+            Scope::Members => rights::members::sees_members(viewer.role),
         }
     }
 
@@ -249,6 +253,8 @@ mod tests {
         assert!(policies.admits(other(), admin, Scope::PreviewSettings));
         assert!(!policies.admits(other(), member, Scope::PlaybackStatus));
         assert!(policies.admits(other(), admin, Scope::PlaybackStatus));
+        assert!(!policies.admits(other(), member, Scope::Members));
+        assert!(policies.admits(other(), admin, Scope::Members));
     }
 
     #[test]

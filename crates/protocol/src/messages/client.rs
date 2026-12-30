@@ -7,6 +7,7 @@ use crate::messages::config_requests::ConfigRequest;
 use crate::messages::direct_requests::DirectRequest;
 use crate::messages::file_requests::FileRequest;
 use crate::messages::link_preview::LinkPreviewRequest;
+use crate::messages::members::MemberRequest;
 use crate::messages::playback_requests::PlaybackRequest;
 use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
@@ -392,4 +393,7 @@ pub enum ClientMessage {
     /// Requests of protocol 14 (F514 to F546); in JSON, tagged by `type`.
     #[serde(untagged)]
     Playback(PlaybackRequest),
+    /// Requests of protocol 16 (F584); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Members(MemberRequest),
 }

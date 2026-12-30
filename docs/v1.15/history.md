@@ -45,3 +45,11 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Au passage** : un message arrivé derrière la page ou les réglages est marqué lu à leur fermeture.
   - **Limites** : page jamais vue à l'écran ; Tab n'atteint encore que les champs et la colonne de gauche.
   - **Revue** : `code-review medium`, quatre remarques, toutes corrigées.
+- [x] **T257** — Protocole 16 et membres au serveur (dev senior, sensible).
+  - **Fait le 30/12/2026** : `fetch_offline_members`, `fetch_bans`, `offline_members`, `bans`, `members_changed` ; `server/members/` (`offline`, `bans`, `page`), droit dans `rights/members.rs` ; règle de F321 dans `crates/text` (`matches_nickname`). Pas de migration.
+  - **F586** : `an_invisible_member_is_told_like_one_who_left` et `leaving_voice_invisible_is_told_like_leaving_the_server` jouent la même histoire sur deux serveurs et comparent tout ce que reçoit l'admin ; `someone_is_offline_once_the_others_no_longer_see_them`, `every_way_out_of_sight_makes_someone_offline`, `the_admins_are_told_once_the_date_is_written`.
+  - **F584** : `tests/member_lists.rs` (ordre, pages qui bougent, bannis jamais venus ou expirés, recherche, refus d'un membre, messages privés coupés), `tests/members_changed.rs` (chaque origine).
+  - **Mesures** (build de développement) : page sur 1 000 identités, 11 ms, 20 à 22 ms avec recherche ; pire page, 18 300 octets (hors ligne) et 24 636 (bannis).
+  - **Fuite trouvée et fermée** : avec un long historique, `set_role` répondait en 140 ms pour un absent et 3 ms pour un Invisible. Le serveur fait maintenant le même travail pour les deux (6,6 et 7,2 ms) : `answers_take_the_same_time`, à lancer avec `--ignored`.
+  - **Limites** : environ 0,7 ms d'écart restent sur `set_role` ; l'annonce d'un rôle changé par la configuration quand une étape précédente échoue n'a pas de test propre.
+  - **Revue** : `code-review medium`, trois remarques, toutes corrigées ; protocole, droits, listes et annonces lus par l'orchestrateur.

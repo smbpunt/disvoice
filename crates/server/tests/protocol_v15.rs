@@ -1,38 +1,19 @@
-//! Protocol 15 (T237), against a real server: a version 14 client is
-//! refused; music or videos are always said, and the volume of everyone is no
-//! more.
+//! Protocol 15 (T237), against a real server: music or videos are always
+//! said, and the volume of everyone is no more. The refusal of an older
+//! client is in `protocol_v16.rs`.
 
 mod common;
 mod files_common;
 mod raw_common;
 mod support;
 
-use common::{Client, config, config_with_admin, start_server};
-use disvoice_protocol::{ErrorCode, PROTOCOL_VERSION, RequestId, ServerMessage};
+use common::{Client, config_with_admin, start_server};
+use disvoice_protocol::{ErrorCode, ServerMessage};
 use files_common::Session;
-use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"salon\"\ntype = \"voice\"";
-
-/// A client speaking version 14 (0.14.0-beta.1) receives
-/// `unsupported_version` with version 15, then the connection closes.
-#[tokio::test]
-async fn version_fourteen_clients_are_refused() {
-    assert_eq!(PROTOCOL_VERSION, 15);
-    let data = tempfile::tempdir().unwrap();
-    let server = start_server(config(""), data.path()).await;
-    let mut raw = Raw::open(server.local_addr()).await;
-    raw.auth(&Client::new().identity, "ancien", 14).await;
-    let ServerMessage::Error { request_id, error } = raw.error().await else {
-        unreachable!()
-    };
-    assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 15 });
-    assert!(matches!(raw.receive().await, Received::Closed));
-    server.shutdown().await;
-}
 
 /// F519, F526: what version 15 no longer has, or always asks for, is
 /// `malformed_message`, even for an admin.

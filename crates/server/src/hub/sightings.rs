@@ -30,13 +30,37 @@ pub(crate) struct Sighting {
     pub(crate) passage: Passage,
 }
 
-/// Everyone seen in one command of the registry.
+/// What became of the offline members, for the others. Not told by the
+/// passages: an invisible member seated in voice is still shown, and is
+/// offline once they leave it, long after their departure was noted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum OfflineMembers {
+    /// Nobody more among them.
+    #[default]
+    Same,
+    /// Someone the others saw is now among them: `user_disconnected` told it.
+    Joined,
+}
+
+impl OfflineMembers {
+    /// What became of them in two times.
+    pub(crate) fn and(self, next: Self) -> Self {
+        match (self, next) {
+            (Self::Same, Self::Same) => Self::Same,
+            (Self::Joined, _) | (_, Self::Joined) => Self::Joined,
+        }
+    }
+}
+
+/// What one command of the registry made seen; never empty.
 #[derive(Debug)]
 pub(crate) struct Sightings {
     /// When.
     pub(crate) at: Timestamp,
-    /// Who, in order; never empty.
+    /// Who was seen, in order.
     pub(crate) seen: Vec<Sighting>,
+    /// Is anyone offline because of it?
+    pub(crate) offline: OfflineMembers,
 }
 
 /// Where the sightings go, in the order of the commands.
@@ -55,14 +79,14 @@ impl SightingOutlet {
     }
 
     /// Dates and sends what a command just made seen.
-    pub(super) fn send(&self, seen: Vec<Sighting>) {
-        if seen.is_empty() {
+    pub(super) fn send(&self, seen: Vec<Sighting>, offline: OfflineMembers) {
+        if seen.is_empty() && offline == OfflineMembers::Same {
             return;
         }
         if let Some(sender) = &self.sender {
             let at = self.clock.now();
             // Gone: nobody notes them.
-            let _ = sender.send(Sightings { at, seen });
+            let _ = sender.send(Sightings { at, seen, offline });
         }
     }
 

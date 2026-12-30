@@ -5,6 +5,7 @@ use tokio::sync::mpsc;
 
 use super::super::tests::{limit, roster, user};
 use super::super::{OnlineSession, Roster, ServerFull};
+use crate::hub::sightings::OfflineMembers::{self, Joined, Same};
 use crate::hub::sightings::Passage::{self, Arrival, Departure};
 use crate::rights::HistoryFloor;
 
@@ -37,7 +38,7 @@ fn join(roster: &mut Roster, who: u64, status: Status) -> u64 {
 
 /// Who was seen since the last call.
 fn seen(roster: &mut Roster) -> Vec<(u64, Passage)> {
-    let sightings = roster.take_sightings().into_iter();
+    let sightings = roster.take_sightings().0.into_iter();
     sightings.map(|s| (s.user_id.get(), s.passage)).collect()
 }
 
@@ -149,4 +150,63 @@ fn every_way_out_is_a_departure() {
     assert_eq!(seen(&mut roster), [(2, Departure)]);
     roster.clear();
     assert_eq!(seen(&mut roster), [(4, Departure)]);
+}
+
+/// What became of the offline members since the last call.
+fn offline(roster: &mut Roster) -> OfflineMembers {
+    roster.take_sightings().1
+}
+
+/// Someone joins the offline members exactly when the others stop seeing
+/// them. X177: an invisible member in voice only does at the voice exit,
+/// which is not a departure.
+#[test]
+fn someone_is_offline_once_the_others_no_longer_see_them() {
+    let mut roster = roster();
+    let serial = join(&mut roster, 1, Status::Online);
+    assert_eq!(offline(&mut roster), Same);
+    roster.set_status(id(1), serial, Status::Away);
+    assert_eq!(offline(&mut roster), Same);
+    roster.set_in_voice(id(1), true);
+    roster.set_status(id(1), serial, Status::Invisible);
+    let (seen, became) = roster.take_sightings();
+    assert_eq!((seen.len(), became), (1, Same), "dated, but still shown");
+    roster.set_in_voice(id(1), false);
+    let (seen, became) = roster.take_sightings();
+    assert_eq!((seen.len(), became), (0, Joined));
+    assert!(roster.leave(id(1), serial));
+    assert_eq!(offline(&mut roster), Same, "already offline");
+}
+
+/// Whatever ends what the others saw; an invisible session tells nothing
+/// of itself.
+#[test]
+fn every_way_out_of_sight_makes_someone_offline() {
+    for (status, in_voice, expected) in [
+        (Status::Online, false, Joined),
+        (Status::Invisible, false, Same),
+        (Status::Invisible, true, Joined),
+    ] {
+        let enter = |roster: &mut Roster| {
+            let serial = join(roster, 1, status);
+            roster.set_in_voice(id(1), in_voice);
+            assert_eq!(offline(roster), Same, "{status:?} enters");
+            serial
+        };
+        let mut roster = roster();
+        let serial = enter(&mut roster);
+        roster.leave(id(1), serial);
+        assert_eq!(offline(&mut roster), expected, "{status:?} left");
+        enter(&mut roster);
+        roster.disconnect(id(1), DisconnectReason::Kicked);
+        assert_eq!(offline(&mut roster), expected, "{status:?} kicked");
+        enter(&mut roster);
+        join(&mut roster, 1, Status::Invisible);
+        // The seat of the replaced session shows them until it is freed.
+        let shown = if in_voice { Same } else { expected };
+        assert_eq!(offline(&mut roster), shown, "{status:?} replaced");
+        roster.set_in_voice(id(1), false);
+        let freed = if in_voice { Joined } else { Same };
+        assert_eq!(offline(&mut roster), freed, "{status:?} seat freed");
+    }
 }

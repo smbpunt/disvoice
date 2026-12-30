@@ -8,23 +8,13 @@ use disvoice_protocol::{
     ConversationKind, DirectEvent, ErrorCode, MEMBER_SEARCH_SIZE, MemberMatch, MemberMatches,
     MemberQuery, RequestId, Role, UserId,
 };
-use disvoice_text::{Query, fold};
+use disvoice_text::matches_nickname;
 
 use super::store::MemberRow;
 use super::{current_role, features, run, send_to};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::direct::{self, Target};
-
-/// Does `nickname` answer `query` (F221, F321)?
-pub(super) fn answers(query: &str, nickname: &str) -> bool {
-    let words = Query::new(query);
-    if words.is_empty() {
-        fold(nickname).starts_with(fold(query.trim()).as_str())
-    } else {
-        words.matches(nickname)
-    }
-}
 
 /// The 25 first members of `rows` (by nickname) that `requester`, of role
 /// `role`, finds with `query`: neither themselves nor the banned.
@@ -35,7 +25,7 @@ fn matches(
 ) -> Vec<MemberMatch> {
     rows.into_iter()
         .filter(|row| direct::can_find(requester, row.user_id, row.banned))
-        .filter(|row| answers(query, row.nickname.as_str()))
+        .filter(|row| matches_nickname(query, row.nickname.as_str()))
         .take(MEMBER_SEARCH_SIZE)
         .map(|row| {
             let target = Target {
@@ -92,18 +82,6 @@ mod tests {
             banned,
             refuses: false,
         }
-    }
-
-    /// F221, F321: words by their start, case and accents ignored; one
-    /// character searches the start of the nickname.
-    #[test]
-    fn a_nickname_answers_by_words_or_by_its_start() {
-        assert!(answers("eli", "Éliane"));
-        assert!(answers("dupont mar", "Marie Dupont"));
-        assert!(!answers("ian", "Éliane"));
-        assert!(answers("é", "Éliane"));
-        assert!(answers("e", "éliane"));
-        assert!(!answers("l", "Éliane"));
     }
 
     /// F321: neither the requester nor the banned; 25 at most.

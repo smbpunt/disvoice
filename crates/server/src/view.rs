@@ -13,6 +13,7 @@ use disvoice_protocol::{
 
 use crate::hub::{LayoutRevision, OnlineSession};
 use crate::layout::Applied;
+use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
 use crate::playback::{self, Deck};
 use crate::profile::MemberCounter;
@@ -80,14 +81,22 @@ pub(crate) async fn snapshot_for(
 /// sent in the turn of the announcements, for an older setting not to follow
 /// the announcement of a newer one (F438, F474, F506). Who watches the shares
 /// (F460) and who speaks in their channel (F171) follow.
+///
+/// Offline, nothing is sent but all is gathered the same, from the same
+/// history floor: the admin who changes the role of an invisible member
+/// would otherwise wait longer, or less, for their answer than for an
+/// offline one (F586).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let gather = async {
-        let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {
-            return Ok(None);
-        };
+        let session = context.hub.session_of(user).await.map_err(internal)?;
+        let known = context.database.call(move |store| store.user_by_id(user));
+        let known = known.await.map_err(internal)?.map_err(internal)?;
+        let floor = known.map(|known| known.history_floor).unwrap_or_default();
+        let absent = Viewer::new(Role::Member, floor);
+        let viewer = session.as_ref().map_or(absent, OnlineSession::viewer);
         let users = context.hub.users_for(user).await.map_err(internal)?;
-        let server = snapshot_for(context, user, session.viewer(), users).await?;
-        Ok(Some(server))
+        let server = snapshot_for(context, user, viewer, users).await?;
+        Ok(session.map(|_| server))
     };
     let send = async |server: Option<ServerSnapshot>| {
         let Some(server) = server else {
@@ -129,12 +138,19 @@ async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCod
 /// a demoted admin loses their priority (F429),
 /// a demoted admin leaves a reserved voice channel and loses what they may no
 /// longer share or launch (F119, F541), then the target receives
-/// `view_refreshed` (F75).
+/// `view_refreshed` (F75), and the admins `members_changed`, even if the
+/// rest failed: the role is written (F584).
 pub(crate) async fn change_role(
     context: &Context,
     user: UserId,
     role: Role,
 ) -> Result<(), ErrorCode> {
+    let followed = follow_role(context, user, role).await;
+    crate::members::changed(context).await?;
+    followed
+}
+
+async fn follow_role(context: &Context, user: UserId, role: Role) -> Result<(), ErrorCode> {
     context.hub.set_role(user, role).await.map_err(internal)?;
     priority_requests::role_changed(context, user, role).await?;
     let layout = context

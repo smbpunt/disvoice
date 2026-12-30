@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 30/12/2026
 
 - **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte.
-- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 et 145 faites. Prochaine étape : 146.
+- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 à 146 faites. Prochaine étape : 147.
 - **À côté** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent pas la V1.15.
 
 ## En attente
@@ -72,11 +72,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T256 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
+Faites : T252 à T257 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
-- [ ] **T257** — **Protocole 16 et membres au serveur** (F584, F586).
-  - Types, deux demandes, `members_changed` ([choix](v1.15/decisions.md#protocole-16)) ; `server/members/` ; règle de recherche dans `crates/text` ; tous les `match` ; `PROTOCOL.md`, dont la ligne sur `set_role` hors ligne, devenue fausse.
-  - Tests : pages quand la liste bouge ; droits (`tests/roles.rs`) ; banni jamais venu, bannissement expiré ; messages privés coupés ; page au pire cas sous 48 Kio ; `members_changed` pour chaque origine et après chaque date de départ, aux admins seuls ; **Invisible et hors ligne impossibles à distinguer**. Mesurer une page sur 1 000 identités.
 - [ ] **T258** — **Client : gestes hors administration** (F283, F310, F570, F571, F574, F587). La fiche : crayon, corbeilles, « Expulser ? », clic dehors, ma propre fiche. Message et aperçu dans leur menu, « Retirer du groupe », ma photo et celle du serveur, thème importé, « Vider la file », « Tout arrêter », croix à la place des textes. Tests : pour chacun, un seul clic n'envoie rien, le second envoie une fois.
 - [ ] **T259** — **Client : onglet « Canaux »** (F258, F576, F578, F580, F582, F583). Liste par catégorie, gestes, création sur une ligne, panneau de réglages, colonnes et seuil de 1 140, durées sans « Appliquer ». Les flèches ↑ ↓ et le menu « Catégorie » restent jusqu'à T260. Tests : largeurs de F576 ; Échap avec les réglages ouverts ; ordre égal à celui de la barre de gauche ; durée allongée, raccourcie ; canal supprimé pendant ses réglages.
 - [ ] **T260** — **Client : ranger les canaux** (F581). Glisser, défilement au bord, flèches sur la poignée ; les anciens moyens disparaissent. Tests : ceux de F581, avec la position envoyée au serveur.

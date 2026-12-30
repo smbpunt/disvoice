@@ -110,6 +110,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Theme(_)
         // Protocol 14: nor what the voice channels play.
         | ServerMessage::Playback(_)
+        | ServerMessage::Members(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

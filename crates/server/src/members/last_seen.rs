@@ -2,6 +2,10 @@
 //! dates, in the order the registry saw the members come and leave. It also
 //! logs them, so that the logs say no more than the database of an invisible
 //! session: nothing. The registry never waits for it.
+//!
+//! It then tells the admins that the offline members changed, once their
+//! dates can be read: `members_changed` follows every `user_disconnected`,
+//! whatever made it, and nothing else of what it does.
 
 use std::collections::HashMap;
 
@@ -10,7 +14,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::auth::login::UserWriter;
-use crate::hub::{Passage, Sighting, Sightings};
+use crate::hub::{HubHandle, OfflineMembers, Passage, Sighting, Sightings};
 use crate::provisioning::Atomic;
 use crate::storage::{Database, StoreError};
 
@@ -22,9 +26,13 @@ const MAX_BATCH: usize = 256;
 pub(crate) struct LastSeenTask(JoinHandle<()>);
 
 impl LastSeenTask {
-    /// Starts writing what the registry sees.
-    pub(crate) fn spawn(database: Database, sightings: mpsc::UnboundedReceiver<Sightings>) -> Self {
-        Self(tokio::spawn(run(database, sightings)))
+    /// Starts writing what the registry behind `hub` sees.
+    pub(crate) fn spawn(
+        database: Database,
+        hub: HubHandle,
+        sightings: mpsc::UnboundedReceiver<Sightings>,
+    ) -> Self {
+        Self(tokio::spawn(run(database, hub, sightings)))
     }
 
     /// Waits until everything is written. To be called once the registry is
@@ -36,32 +44,60 @@ impl LastSeenTask {
     }
 }
 
-async fn run(database: Database, mut sightings: mpsc::UnboundedReceiver<Sightings>) {
+async fn run(
+    database: Database,
+    hub: HubHandle,
+    mut sightings: mpsc::UnboundedReceiver<Sightings>,
+) {
     let mut batch = Vec::new();
-    let mut dates = Dates::new();
+    let mut due = Due::default();
     while sightings.recv_many(&mut batch, MAX_BATCH).await > 0 {
         batch.iter().flat_map(|s| &s.seen).for_each(log);
-        dates.extend(dates_of(&batch));
+        due.add(&batch);
         batch.clear();
-        note(&database, &mut dates).await;
+        due.settle(&database, &hub).await;
     }
-    if !dates.is_empty() {
+    if !due.dates.is_empty() {
         // Not written so far: last try before the database is closed.
-        note(&database, &mut dates).await;
+        due.settle(&database, &hub).await;
     }
 }
 
 /// Last date of each member, not written yet.
 type Dates = HashMap<UserId, Timestamp>;
 
-/// Writes these dates, all at once. On return, `dates` is empty and they can
-/// be read; after a failure, which is logged, they stay for the next time.
-async fn note(database: &Database, dates: &mut Dates) {
-    let pending = dates.clone();
-    let written = database.call(move |store| write(store, &pending)).await;
-    match written.and_then(|written| written) {
-        Ok(()) => dates.clear(),
-        Err(error) => tracing::warn!("last seen dates not written: {error}"),
+/// What is still to be done of what the registry saw.
+#[derive(Default)]
+struct Due {
+    dates: Dates,
+    /// Are the admins still to be told?
+    offline: OfflineMembers,
+}
+
+impl Due {
+    fn add(&mut self, batch: &[Sightings]) {
+        self.dates.extend(dates_of(batch));
+        let became = batch.iter().map(|sightings| sightings.offline);
+        self.offline = became.fold(self.offline, OfflineMembers::and);
+    }
+
+    /// Writes the dates, all at once, then tells the admins; after a failure,
+    /// which is logged, all stays due for the next time. The database is
+    /// asked even without a date to write: an invisible member who leaves
+    /// voice has none, and the announcement would come sooner for them.
+    async fn settle(&mut self, database: &Database, hub: &HubHandle) {
+        let dates = self.dates.clone();
+        let written = database.call(move |store| write(store, &dates)).await;
+        if let Err(error) = written.and_then(|written| written) {
+            tracing::warn!("last seen dates not written: {error}");
+            return;
+        }
+        self.dates.clear();
+        match std::mem::take(&mut self.offline) {
+            OfflineMembers::Same => {}
+            // Registry gone: nobody is there to be told.
+            OfflineMembers::Joined => drop(super::announce(hub).await),
+        }
     }
 }
 
