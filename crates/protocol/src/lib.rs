@@ -35,6 +35,7 @@ pub use messages::playback_requests::PlaybackRequest;
 pub use messages::priority::{PriorityEvent, PriorityRequest};
 pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
+pub use messages::roles::{RoleEvent, RoleRequest};
 pub use messages::server::ServerMessage;
 pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
 pub use messages::theme::{ThemeEvent, ThemeRequest};
@@ -77,7 +78,7 @@ pub use types::gifs::{
 };
 pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, FileId, FileMarker, Id, MessageId,
-    MessageMarker, UploadId, UploadMarker, UserId, UserMarker,
+    MessageMarker, RoleId, RoleMarker, UploadId, UploadMarker, UserId, UserMarker,
 };
 pub use types::link_preview::{
     LinkPreview, PreviewContent, PreviewPicture, PreviewPictureId, PreviewPictureIdRule,
@@ -85,13 +86,13 @@ pub use types::link_preview::{
 };
 pub use types::lists::{BoundedList, ListRule};
 pub use types::members::{
-    Ban, BanCursor, BanPage, BanPageRule, BannedMember, OfflineCursor, OfflineMember,
+    Ban, BanCursor, BanPage, BanPageRule, BannedMember, MemberFilter, OfflineCursor, OfflineMember,
     OfflineMembers, OfflineMembersRule,
 };
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
     CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,
-    ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess,
+    ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, ServerAccess,
     ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
 };
 pub use types::opus::opus_duration;
@@ -121,6 +122,13 @@ pub use types::priority::{PriorityAttenuation, PriorityState};
 pub use types::profile::{
     FeatureState, LinkHandle, LinkHandleRule, LinkSite, MemberCount, MemberCountRule, Profile,
     ProfileFeatures, ProfileLink, ProfileLinks, ProfileModeration, Status, Tagline, TaglineRule,
+};
+pub use types::roles::{
+    Access, ChangedMembers, ChangedMembersRule, HeldRoles, HeldRolesRule, MemberStanding,
+    Protection, Protections, ProtectionsRule, RightState, RoleColor, RoleIds, RoleIdsRule,
+    RoleInfo, RoleKind, RoleList, RoleListRule, RoleName, RoleNameKey, RoleNameRule, RoleSettings,
+    RoleSettingsList, RoleSettingsRule, RolesView, ServerRight, ServerRights, ServerRightsRule,
+    Standing,
 };
 pub use types::share::{
     ShareAudio, ShareEnd, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,

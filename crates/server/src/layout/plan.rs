@@ -12,6 +12,7 @@ use crate::server_info::Layout;
 
 mod edit;
 mod kind;
+mod seen;
 
 pub(crate) use edit::LayoutEdit;
 use kind::{new_channel_kind, with_bitrate, with_playback, with_share, with_webcam};
@@ -22,6 +23,10 @@ pub(crate) enum LayoutError {
     /// Unknown channel or category.
     #[error("channel or category not found")]
     NotFound,
+    /// Deletion of a category that holds a channel the requester does not see
+    /// (F599).
+    #[error("the category holds a hidden channel")]
+    HoldsHidden,
     /// Bitrate, or right to share, to send a webcam or to launch music or a
     /// video, requested for a text channel.
     #[error("the channel is not a voice channel")]

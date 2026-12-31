@@ -8,9 +8,9 @@ mod playback_common;
 mod raw_common;
 
 use common::{Client, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, CompanionState, ErrorCode, PlaybackPolicy, Role,
-    SharePolicy,
+    ChannelId, ChannelKind, CompanionState, ErrorCode, PlaybackPolicy, SharePolicy,
 };
 use files_common::Session;
 use playback_common::{
@@ -139,7 +139,7 @@ async fn a_member_is_refused_and_changes_nothing() {
 
     for role in [Role::Admin, Role::Member] {
         let user_id = bob.user_id;
-        let request = ClientMessage::SetRole { user_id, role };
+        let request = common::roles::set_role(user_id, role);
         root.ask(request).await.0.unwrap();
         if role == Role::Admin {
             let known = (ON, CompanionState::NotConfigured);
@@ -181,7 +181,7 @@ async fn admin_of(root: &mut Session, address: std::net::SocketAddr) -> Client {
     let client = Client::new();
     let user_id = Session::open(address, &client, "ada").await.user_id;
     let role = Role::Admin;
-    let request = ClientMessage::SetRole { user_id, role };
+    let request = common::roles::set_role(user_id, role);
     root.ask(request).await.0.unwrap();
     client
 }

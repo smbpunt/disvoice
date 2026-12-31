@@ -11,10 +11,10 @@ use std::time::Instant;
 
 use anyhow::Context;
 use disvoice_client_core::{
-    ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, ServerEvent,
+    ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, Role, ServerEvent,
     ServerEventKind, ServerManager, ServerState,
 };
-use disvoice_protocol::{ChannelAudience, ChannelId, ChatMessage, Role, ServerMessage, UserId};
+use disvoice_protocol::{ChannelAudience, ChannelId, ChatMessage, ServerMessage, UserId};
 
 use crate::config::{ApiKey, Limits};
 use crate::confirm::{Answer, Confirmations};
@@ -230,7 +230,7 @@ impl<P: LlmProvider> Bot<P> {
             .users()
             .iter()
             .find(|user| user.user_id == message.author_id)
-            .map(|user| user.role);
+            .map(|user| Role::of(&user.standing));
         let incoming = classify(message, self.channel, self.gate, state.user_id(), role);
         match incoming {
             Incoming::OtherChannel | Incoming::ChannelClosed => {}

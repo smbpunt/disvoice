@@ -1,5 +1,6 @@
 //! Categories and channels (F10, F11, F13, F26, F53, F73 storage side):
-//! reserved to admins, each change broadcasts to each session the
+//! for whoever manages the channels, their settings for the admins (F599); each
+//! change broadcasts to each session the
 //! layout it sees.
 
 mod plan;
@@ -16,8 +17,8 @@ pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter, app
 
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
-use crate::server_info::SettingsStore;
+use crate::rights::{authorize, visible_layout};
+use crate::server_info::{LayoutStore, SettingsStore};
 use store::EditError;
 
 /// Handles a layout message received by `dispatch`.
@@ -97,7 +98,7 @@ impl From<LayoutError> for ErrorCode {
     fn from(error: LayoutError) -> Self {
         match error {
             LayoutError::NotFound => ErrorCode::NotFound,
-            LayoutError::NotVoice => ErrorCode::InvalidState,
+            LayoutError::NotVoice | LayoutError::HoldsHidden => ErrorCode::InvalidState,
         }
     }
 }
@@ -117,9 +118,14 @@ impl From<EditError> for ErrorCode {
 /// members, leave it (`voice_left`). The members who gain a channel opened to
 /// everyone receive `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
-    let manages = |role| authorize(role, Action::ManageChannels);
+    let (by, action) = (caller.user_id, edit.action());
+    let manages = move |powers| authorize(powers, action);
     let applied = context
-        .run_if(caller.user_id, manages, move |store| {
+        .run_if(by, manages, move |store| {
+            // What one does not see does not exist (F599), whatever the edit.
+            let layout = store.layout()?;
+            let seen = visible_layout(store.viewer_now(by, None)?, &layout);
+            let edit = edit.on_whole(&layout, &seen).map_err(EditError::Refused)?;
             // Default bitrate read from the database: it changes live.
             let default_bitrate = store.server_settings()?.default_bitrate;
             apply(store, edit, default_bitrate)

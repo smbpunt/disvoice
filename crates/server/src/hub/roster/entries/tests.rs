@@ -1,8 +1,9 @@
 //! F586: what makes a member seen, on the pure roster.
 
+use crate::rights::fixtures::Rank;
 use crate::rights::table_of;
 use crate::server_info::Layout;
-use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, Status, UserId};
+use disvoice_protocol::{DisconnectReason, OnlineUser, ServerMessage, Status, UserId};
 use tokio::sync::mpsc;
 
 use super::super::tests::{limit, roster, user};
@@ -10,6 +11,7 @@ use super::super::{OnlineSession, Roster, ServerFull};
 use crate::hub::sightings::OfflineMembers::{self, Joined, Same};
 use crate::hub::sightings::Passage::{self, Arrival, Departure};
 use crate::rights::HistoryFloor;
+use crate::rights::Powers;
 
 const NOTED: [Status; 3] = [Status::Online, Status::Away, Status::DoNotDisturb];
 
@@ -66,8 +68,9 @@ fn an_invisible_session_is_never_seen() {
     roster.set_in_voice(id(1), true);
     roster.set_status(id(1), serial, Status::Invisible);
     roster.set_in_voice(id(1), false);
-    roster.follow(table_of(2, &[(1, Role::Admin)], Layout::default()));
-    assert_eq!(roster.role_of(id(1)), Some(Role::Admin));
+    roster.follow(table_of(2, &[(1, Rank::Admin)], Layout::default()));
+    let standing = roster.standing_of(id(1));
+    assert_eq!(standing.map(|(powers, _)| powers), Some(Powers::admin()));
     assert!(roster.leave(id(1), serial));
     join(&mut roster, 1, Status::Invisible);
     roster.set_in_voice(id(1), true);

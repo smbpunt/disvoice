@@ -9,10 +9,11 @@ mod raw_common;
 mod youtube_common;
 
 use PlaybackMedia::{Music, Video};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEvent,
     PlaybackMedia, PlaybackPage, PlaybackQueue, PlaybackQueueChange, PlaybackRequest,
-    PlaybackState, Role, ServerMessage, ServerSnapshot,
+    PlaybackState, ServerMessage, ServerSnapshot,
 };
 use play_common::{Bench, ask, control, join, leave, playback_events, plays, watch};
 
@@ -47,7 +48,7 @@ async fn an_invisible_channel_tells_nothing() {
     let mut root = bench.member("chef").await;
     let user_id = root.user_id;
     let role = Role::Admin;
-    let promotion = ClientMessage::SetRole { user_id, role };
+    let promotion = common::roles::set_role(user_id, role);
     bench.root.ask(promotion).await.0.unwrap();
     join(&mut root, hidden).await.unwrap();
     let entry = bench.play(&mut root, hidden, ("secret", 600)).await;
@@ -191,7 +192,7 @@ async fn a_guest_of_a_reserved_channel_is_told_what_plays() {
     let mut boss = bench.member("chef").await;
     let user_id = boss.user_id;
     let role = Role::Admin;
-    let promotion = ClientMessage::SetRole { user_id, role };
+    let promotion = common::roles::set_role(user_id, role);
     bench.root.ask(promotion).await.0.unwrap();
     join(&mut boss, hidden).await.unwrap();
     let entry = bench.play(&mut boss, hidden, ("secret", 600)).await;
@@ -235,7 +236,7 @@ async fn a_refreshed_state_holds_what_plays() {
     let mut bob = bench.member("bob").await;
     let user_id = boss.user_id;
     let role = Role::Admin;
-    let promotion = ClientMessage::SetRole { user_id, role };
+    let promotion = common::roles::set_role(user_id, role);
     bench.root.ask(promotion).await.0.unwrap();
     join(&mut boss, hidden).await.unwrap();
     bench.play(&mut boss, hidden, ("secret", 600)).await;

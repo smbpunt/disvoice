@@ -6,9 +6,10 @@ use std::path::Path;
 
 use anyhow::Context;
 use disvoice_client_core::{
-    ConnectError, ConnectRequest, Fingerprint, Identity, IdentityOrigin, KnownServers, connect,
+    ConnectError, ConnectRequest, Fingerprint, Identity, IdentityOrigin, KnownServers, Role,
+    connect,
 };
-use disvoice_protocol::{PublicKey, Role};
+use disvoice_protocol::PublicKey;
 
 /// What the trial connection learned.
 struct Pinned {
@@ -29,7 +30,7 @@ pub(crate) fn run(dir: &Path, request: ConnectRequest) -> anyhow::Result<()> {
             .map_err(|error| explain(error, &request, dir))?;
         let pinned = Pinned {
             fingerprint: connection.certificate_fingerprint(),
-            role: connection.welcome().role,
+            role: connection.welcome().role(),
         };
         if let Err(error) = connection.close().await {
             tracing::debug!("fermeture de la connexion d'essai : {error}");

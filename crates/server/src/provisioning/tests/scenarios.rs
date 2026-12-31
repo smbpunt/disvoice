@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, ChangeAction, ChannelAudience, ChannelId, ChannelKind, DeletionPolicy,
-    HistoryMode, Role, ServerName, Timestamp,
+    HistoryMode, ServerName, Timestamp,
 };
 
 use super::*;
@@ -189,7 +189,7 @@ fn check_effects(effects: &super::super::Effects) {
     assert_eq!(effects.server_name, ServerName::new("Après").ok());
     assert_eq!(effects.max_users.map(|max| max.value()), Some(3));
     assert_eq!(effects.default_bitrate, Bitrate::from_kbps(96).ok());
-    assert_eq!(effects.roles, [(other(), Role::Admin)]);
+    assert_eq!(effects.admins, [other()]);
     assert_eq!(effects.bans.len(), 1);
     let layout = effects.layout.as_ref().expect("layout changed");
     let ids: Vec<u64> = layout.after.channels.iter().map(|c| c.id.get()).collect();

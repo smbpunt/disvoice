@@ -1,7 +1,8 @@
 //! Pages of my conversations (F323, F324): the bound of the next page,
 //! the relaunch toward announced unread, a first page asked again.
 
-use disvoice_protocol::{DirectEvent, HistoryState, Role, ServerMessage, UnreadCount};
+use crate::state::Role;
+use disvoice_protocol::{DirectEvent, HistoryState, ServerMessage, UnreadCount};
 
 use super::super::{Harness, ME, welcome};
 use super::{BOB_PLACE, SERVER, answer, asked_page, listed, page, place, with_bob};

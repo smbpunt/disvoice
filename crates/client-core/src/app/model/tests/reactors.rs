@@ -1,9 +1,9 @@
 //! "Who reacted" tooltip (F208), an admin's "Remove" (F210),
 //! message deleted or server cut while it is open.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, Nickname, OwnReaction, ReactionChange, ReactionCount, Reactor, Role,
-    ServerMessage,
+    ClientMessage, Nickname, OwnReaction, ReactionChange, ReactionCount, Reactor, ServerMessage,
 };
 
 use super::reactions::{

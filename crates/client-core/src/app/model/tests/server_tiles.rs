@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::Harness;
 use super::home::home;

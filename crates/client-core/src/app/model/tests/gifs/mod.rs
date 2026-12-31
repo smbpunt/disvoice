@@ -7,9 +7,10 @@ mod library;
 mod pictures;
 mod send;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, ErrorCode, FilePolicy, FileRequest, FileSize, GifCursor, GifId, GifItem,
-    GifLibraryState, GifName, GifPage, PixelSize, RequestId, Role, ServerMessage,
+    GifLibraryState, GifName, GifPage, PixelSize, RequestId, ServerMessage,
 };
 
 use super::Harness;

@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 use disvoice_server::RunningServer;
 
 use super::admin::{admin_view, member_id, redeem};

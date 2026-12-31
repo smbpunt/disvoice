@@ -6,7 +6,8 @@ mod renewed;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, FileRequest, GifItem, GifName, RenameGif, Role};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, FileRequest, GifItem, GifName, RenameGif};
 
 use super::super::Harness;
 use super::super::pins::SERVER;

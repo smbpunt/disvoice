@@ -14,9 +14,10 @@ mod storage_common;
 mod youtube_common;
 
 use direct_common::{direct_with, list};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     BanDuration, ChannelAudience, ChannelId, CleanupAction, ClientMessage, ErrorCode,
-    PlaybackOutcome, PlaybackTarget, Retention, Role, ServerMessage,
+    PlaybackOutcome, PlaybackTarget, Retention, ServerMessage,
 };
 use files_common::Session;
 use note_common::{Bench, Wrote, is_note, next_wrote, play, rows_left, skip, video_id};
@@ -40,7 +41,7 @@ async fn titles(admin: &mut Session, channel: ChannelId) -> Vec<String> {
 
 async fn set_role(admin: &mut Session, target: &Session, role: Role) {
     let user_id = target.user_id;
-    let request = ClientMessage::SetRole { user_id, role };
+    let request = common::roles::set_role(user_id, role);
     admin.ask(request).await.0.unwrap();
 }
 

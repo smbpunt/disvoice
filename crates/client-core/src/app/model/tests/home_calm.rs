@@ -2,7 +2,8 @@
 //! rooms, pills of the other servers, greeting nickname and last
 //! visit.
 
-use disvoice_protocol::{Nickname, Role, ServerMessage, Timestamp, VoiceState};
+use crate::state::Role;
+use disvoice_protocol::{Nickname, ServerMessage, Timestamp, VoiceState};
 
 use super::home::{home, set_unread, unread};
 use super::{BOB, DISCUSSION, Harness, SALON, channel, user, welcome};
@@ -96,7 +97,7 @@ fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
         .map(|user_id| disvoice_protocol::OnlineUser {
             user_id: user(user_id),
             nickname: disvoice_protocol::Nickname::new(format!("p{user_id}")).unwrap(),
-            role: Role::Member,
+            standing: crate::state::role::fixtures::standing(Role::Member),
             status: disvoice_protocol::Status::Online,
             avatar: None,
         })

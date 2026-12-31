@@ -23,6 +23,7 @@ fn message(number: u64, body: &str, pin: PinState) -> ChatMessage {
         id: id(number),
         channel_id: channel(1),
         author_id: UserId::new(2).expect("auteur"),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new("bob").expect("pseudo"),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new(body).expect("texte")),

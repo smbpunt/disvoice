@@ -1,10 +1,11 @@
 //! A displayed conversation (F316, F317, F325, F333, F378): its files and
 //! GIFs, its mentions, hiding it and opening it again, renames.
 
+use crate::state::Role;
 use disvoice_protocol::{
     AvatarId, ClientMessage, DirectEvent, DirectRequest, FilePolicy, History, HistoryState,
     MessageBody, MessageContent, MessageId, Nickname, OnlineUser, PinnedMessages, ProfileEvent,
-    Role, ServerMessage, Status,
+    ServerMessage, Status,
 };
 
 use super::super::member_card::{card, open_card, open_with, profile};
@@ -71,7 +72,7 @@ fn mentions_are_the_participants_only() {
             user: OnlineUser {
                 user_id: user(3),
                 nickname: Nickname::new("carl").unwrap(),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: Status::Online,
                 avatar: None,
             },

@@ -4,9 +4,10 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ErrorCode, PlaybackAction, PlaybackDuration, PlaybackMedia, PlaybackRequest, PlaybackSpeed,
-    PlaybackState, Role,
+    PlaybackState,
 };
 
 use super::super::alerts::notice;

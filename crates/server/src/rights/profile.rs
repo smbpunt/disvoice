@@ -1,31 +1,14 @@
 //! Rights on the profiles (F278, F283, F293 to F296, F302, F303, F312):
-//! everyone changes their own, an admin also changes the nickname of another
-//! and removes the tagline, a link or the picture of anyone. Reading a
+//! everyone changes their own; that of another goes through
+//! [`Roles::act_on`]. Reading a
 //! profile is open to every session (F277); a part disabled by the server
-//! reads empty, except for an admin, and no picture is served.
+//! reads empty, except for whoever manages the members, and no picture is served.
 
 use disvoice_protocol::{
-    ErrorCode, FeatureState, ProfileFeatures, ProfileLinks, Role, Tagline, UserId,
+    ErrorCode, FeatureState, ProfileFeatures, ProfileLinks, ServerRight, Tagline, UserId,
 };
 
-use super::{Action, Denied, Ownership, authorize};
-
-/// Authorizes `caller`, of role `role`, to change the profile of `target`:
-/// their own always, another's for an admin only (F283).
-pub(crate) fn authorize_profile_change(
-    role: Role,
-    caller: UserId,
-    target: UserId,
-) -> Result<(), Denied> {
-    authorize(role, Action::EditProfile(Ownership::of(caller, target)))
-}
-
-/// Authorizes `clear_tagline` and `remove_link`: admins only, whoever the
-/// target, the admin included; a member is refused even on themselves, they
-/// have `set_tagline` and `set_links` (F296).
-pub(crate) fn authorize_profile_moderation(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ModerateProfile)
-}
+use super::{Denied, Gesture, Ownership, Powers, Roles};
 
 /// The part of the profile is disabled by the server (F312).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -48,10 +31,10 @@ pub(crate) fn require_part(state: FeatureState) -> Result<(), PartDisabled> {
     }
 }
 
-/// Refusal of a change of a profile: the role, or the part disabled.
+/// Refusal of a change of a profile: the roles, or the part disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ProfileRefusal {
-    /// The role does not allow it.
+    /// The roles do not allow it.
     #[error(transparent)]
     Denied(#[from] Denied),
     /// The part is disabled by the server (F312).
@@ -68,21 +51,19 @@ impl From<ProfileRefusal> for ErrorCode {
     }
 }
 
-/// Authorizes `caller`, of role `role`, to remove the picture of `target`
-/// (F302): their own while pictures are enabled (`photos`, F312), admins
-/// included; another's for an admin only, whatever the parts enabled.
+/// Authorizes `by` to remove the picture of `target` (F302): their own while
+/// pictures are enabled (`photos`, F312), admins included; another's by
+/// managing the members, whatever the parts enabled.
 pub(crate) fn authorize_avatar_removal(
-    role: Role,
-    caller: UserId,
+    roles: &Roles,
+    by: UserId,
     target: UserId,
     photos: FeatureState,
 ) -> Result<(), ProfileRefusal> {
-    match Ownership::of(caller, target) {
-        Ownership::Own => {
-            authorize(role, Action::EditProfile(Ownership::Own))?;
-            Ok(require_part(photos)?)
-        }
-        Ownership::Others => Ok(authorize(role, Action::ModerateProfile)?),
+    roles.act_on(by, target, Gesture::RemoveAvatar)?;
+    match Ownership::of(by, target) {
+        Ownership::Own => Ok(require_part(photos)?),
+        Ownership::Others => Ok(()),
     }
 }
 
@@ -96,18 +77,18 @@ pub(crate) fn can_read_avatars(photos: FeatureState) -> bool {
     }
 }
 
-/// Tagline and links of a profile as a reader of role `role` sees them: a
-/// disabled part reads empty, except for an admin, who still reads it to be
+/// Tagline and links of a profile as a reader sees them: a disabled part reads
+/// empty, except for whoever manages the members, who still reads it to be
 /// able to remove it (F312, P6).
 pub(crate) fn parts_for(
-    role: Role,
+    powers: Powers,
     features: ProfileFeatures,
     tagline: Option<Tagline>,
     links: ProfileLinks,
 ) -> (Option<Tagline>, ProfileLinks) {
-    let reads = |state| match (role, state) {
-        (Role::Admin, _) | (Role::Member, FeatureState::Enabled) => true,
-        (Role::Member, FeatureState::Disabled) => false,
+    let reads = |state| match state {
+        FeatureState::Enabled => true,
+        FeatureState::Disabled => powers.has(ServerRight::ManageMembers),
     };
     let tagline = tagline.filter(|_| reads(features.taglines));
     let links = if reads(features.links) {
@@ -123,30 +104,10 @@ mod tests {
     use disvoice_protocol::{LinkHandle, LinkSite, ProfileLink};
 
     use super::*;
+    use crate::rights::fixtures::{Rank, roles_of};
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
-    }
-
-    #[test]
-    fn everyone_changes_their_own_profile() {
-        for role in [Role::Member, Role::Admin] {
-            assert!(authorize_profile_change(role, user(1), user(1)).is_ok());
-        }
-    }
-
-    #[test]
-    fn only_admins_change_the_profile_of_another() {
-        assert!(authorize_profile_change(Role::Admin, user(1), user(2)).is_ok());
-        let denied = authorize_profile_change(Role::Member, user(1), user(2)).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
-    }
-
-    #[test]
-    fn only_admins_remove_a_tagline_or_a_link() {
-        assert!(authorize_profile_moderation(Role::Admin).is_ok());
-        let denied = authorize_profile_moderation(Role::Member).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
     }
 
     #[test]
@@ -157,20 +118,29 @@ mod tests {
     }
 
     /// F302, F312: one's own picture while pictures are enabled, admins
-    /// included; another's for an admin only, enabled or not.
+    /// included; another's by managing the members, enabled or not.
     #[test]
-    fn a_picture_is_removed_by_its_owner_or_an_admin() {
+    fn a_picture_is_removed_by_its_owner_or_a_moderator() {
+        let roles = roles_of(&[
+            (1, Rank::Member),
+            (2, Rank::Admin),
+            (3, Rank::With(ServerRight::ManageMembers)),
+            (4, Rank::Member),
+        ]);
+        let remove = |by, target, photos| {
+            let removed = authorize_avatar_removal(&roles, user(by), user(target), photos);
+            removed.map_err(ErrorCode::from)
+        };
         let (on, off) = (FeatureState::Enabled, FeatureState::Disabled);
-        for role in [Role::Member, Role::Admin] {
-            assert_eq!(authorize_avatar_removal(role, user(1), user(1), on), Ok(()));
-            let refused = authorize_avatar_removal(role, user(1), user(1), off).unwrap_err();
-            assert_eq!(ErrorCode::from(refused), ErrorCode::ProfilePartDisabled);
+        for own in 1..=3 {
+            assert_eq!(remove(own, own, on), Ok(()));
+            assert_eq!(remove(own, own, off), Err(ErrorCode::ProfilePartDisabled));
         }
         for photos in [on, off] {
-            let admin = authorize_avatar_removal(Role::Admin, user(1), user(2), photos);
-            assert_eq!(admin, Ok(()));
-            let member = authorize_avatar_removal(Role::Member, user(1), user(2), photos);
-            assert_eq!(ErrorCode::from(member.unwrap_err()), ErrorCode::Forbidden);
+            assert_eq!(remove(2, 1, photos), Ok(()));
+            assert_eq!(remove(3, 1, photos), Ok(()));
+            assert_eq!(remove(3, 2, photos), Err(ErrorCode::Forbidden));
+            assert_eq!(remove(4, 1, photos), Err(ErrorCode::Forbidden));
         }
     }
 
@@ -181,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn a_disabled_part_reads_empty_except_for_an_admin() {
+    fn a_disabled_part_reads_empty_except_for_a_moderator() {
         let tagline = Some(Tagline::new("Salut").unwrap());
         let link = ProfileLink {
             site: LinkSite::Github,
@@ -194,15 +164,17 @@ mod tests {
             taglines: FeatureState::Disabled,
         };
         let full = (tagline.clone(), links.clone());
-        let read = |role, features| parts_for(role, features, tagline.clone(), links.clone());
-        assert_eq!(read(Role::Member, ProfileFeatures::default()), full);
-        assert_eq!(read(Role::Admin, disabled), full);
+        let read = |powers, features| parts_for(powers, features, tagline.clone(), links.clone());
+        assert_eq!(read(Powers::member(), ProfileFeatures::default()), full);
+        assert_eq!(read(Powers::admin(), disabled), full);
+        let manager = Powers::with(ServerRight::ManageMembers);
+        assert_eq!(read(manager, disabled), full);
         let empty = (None, ProfileLinks::default());
-        assert_eq!(read(Role::Member, disabled), empty);
+        assert_eq!(read(Powers::member(), disabled), empty);
         let only_links = ProfileFeatures {
             links: FeatureState::Enabled,
             ..disabled
         };
-        assert_eq!(read(Role::Member, only_links), (None, links.clone()));
+        assert_eq!(read(Powers::member(), only_links), (None, links.clone()));
     }
 }

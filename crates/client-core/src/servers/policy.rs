@@ -207,6 +207,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::Forbidden
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }

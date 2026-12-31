@@ -9,9 +9,10 @@ mod speaking;
 mod versions;
 mod videos;
 
+use crate::rights::fixtures::{Rank, standing_of};
 use disvoice_protocol::{
     ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,
-    Position, Role, ServerMessage, ServerMute,
+    Position, ServerMessage, ServerMute,
 };
 
 use disvoice_protocol::{
@@ -86,10 +87,10 @@ impl VoiceHandle {
 }
 
 /// Users 1 to 9: these are members, the others admins.
-fn roles(members: &[u64]) -> Vec<(u64, Role)> {
+fn roles(members: &[u64]) -> Vec<(u64, Rank)> {
     let role = |id| match members.contains(&id) {
-        true => Role::Member,
-        false => Role::Admin,
+        true => Rank::Member,
+        false => Rank::Admin,
     };
     (1..=9).map(|id| (id, role(id))).collect()
 }
@@ -124,7 +125,7 @@ async fn setup_with_hub(
         let online = OnlineUser {
             user_id: user(*id),
             nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status: disvoice_protocol::Status::Online,
             avatar: None,
         };

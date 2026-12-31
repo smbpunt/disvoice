@@ -2,25 +2,25 @@
 //! member, and who sees the storage alert. Setting the quotas, seeing the
 //! storage and cleaning up are `Action::ManageStorage`.
 
-use disvoice_protocol::{Role, StorageAlert};
+use disvoice_protocol::StorageAlert;
 
-use super::{Action, is_allowed};
+use super::{Action, Powers, decide};
 
-/// Is a user of this role bound by the quota of a member (F259)? Admins
+/// Is someone with these powers bound by the quota of a member (F259)? Admins
 /// are not.
-pub(crate) fn bound_by_member_quota(role: Role) -> bool {
-    !is_allowed(role, Action::ManageStorage)
+pub(crate) fn bound_by_member_quota(powers: Powers) -> bool {
+    !decide(powers, Action::ManageStorage).is_allowed()
 }
 
-/// Does a user of this role see the storage and its alert (F255, F260)?
-pub(crate) fn sees_storage(role: Role) -> bool {
-    is_allowed(role, Action::ManageStorage)
+/// Does someone with these powers see the storage and its alert (F255, F260)?
+pub(crate) fn sees_storage(powers: Powers) -> bool {
+    decide(powers, Action::ManageStorage).is_allowed()
 }
 
-/// Storage alert as a user of this role sees it (F260): the admins, who see
+/// Storage alert as someone with these powers sees it (F260): the admins, who see
 /// the storage, get it; a member always gets `none`.
-pub(crate) fn storage_alert_for(role: Role, alert: StorageAlert) -> StorageAlert {
-    if sees_storage(role) {
+pub(crate) fn storage_alert_for(powers: Powers, alert: StorageAlert) -> StorageAlert {
+    if sees_storage(powers) {
         alert
     } else {
         StorageAlert::None
@@ -35,8 +35,8 @@ mod tests {
 
     #[test]
     fn only_members_are_bound_by_the_member_quota() {
-        assert!(bound_by_member_quota(Role::Member));
-        assert!(!bound_by_member_quota(Role::Admin));
+        assert!(bound_by_member_quota(Powers::member()));
+        assert!(!bound_by_member_quota(Powers::admin()));
     }
 
     #[test]
@@ -48,7 +48,10 @@ mod tests {
         )
         .unwrap();
         let alert = StorageAlert::NearLimit(near);
-        assert_eq!(storage_alert_for(Role::Admin, alert), alert);
-        assert_eq!(storage_alert_for(Role::Member, alert), StorageAlert::None);
+        assert_eq!(storage_alert_for(Powers::admin(), alert), alert);
+        assert_eq!(
+            storage_alert_for(Powers::member(), alert),
+            StorageAlert::None
+        );
     }
 }

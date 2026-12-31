@@ -3,9 +3,10 @@
 //! you", nor pinned list, nor search result that shows it; the quote of a
 //! reply cannot carry one (`QuotedContent` has no preview).
 
+use crate::state::Role;
 use disvoice_protocol::{
     HistoryState, LinkPreviewEvent, MentionSet, MentionedUsers, MessageBody, MessageContent,
-    PinState, Role, ServerMessage,
+    PinState, ServerMessage,
 };
 
 use super::super::pins::{SERVER, items, opened, toggle};

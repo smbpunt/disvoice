@@ -290,7 +290,11 @@ fn print_welcome(connection: &Connection) {
         welcome.server.name,
         connection.certificate_fingerprint()
     );
-    println!("Utilisateur {} — rôle {:?}", welcome.user_id, welcome.role);
+    println!(
+        "Utilisateur {} — rôle {:?}",
+        welcome.user_id,
+        welcome.role()
+    );
     for channel in &welcome.server.channels {
         let category = channel
             .category_id

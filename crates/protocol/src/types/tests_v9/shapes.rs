@@ -41,6 +41,7 @@ fn message(place: u64) -> ChatMessage {
         author_id: user(1),
         author_nickname: Nickname::new("m1").unwrap(),
         author_avatar: None,
+        author_role: RoleId::new(4).unwrap(),
         content: MessageContent::text(MessageBody::new("salut").unwrap()),
         created_at: Timestamp(300),
         edited_at: None,

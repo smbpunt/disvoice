@@ -2,18 +2,20 @@ use std::sync::Arc;
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, FilePolicy,
-    HistoryMode, PlaybackPolicy, Position, Retention, SharePolicy, VideoKind, VoiceLeaveReason,
+    HistoryMode, PlaybackPolicy, Position, Retention, ServerRight, SharePolicy, VideoKind,
+    VoiceLeaveReason,
 };
 
 use super::*;
+use crate::rights::fixtures::{Rank, roles_of};
 use crate::rights::playback::{LaunchLost, LaunchRefusal};
+use crate::rights::{Gesture, Ownership};
 
 /// Table of this number, with these users and these channels, music and
 /// videos on.
-pub(crate) fn table_of(revision: u64, roles: &[(u64, Role)], layout: Layout) -> Arc<RightsTable> {
-    let roles = roles.iter().map(|(id, role)| (user(*id), *role)).collect();
+pub(crate) fn table_of(revision: u64, ranks: &[(u64, Rank)], layout: Layout) -> Arc<RightsTable> {
     let stored = StoredRights {
-        roles,
+        roles: Arc::new(roles_of(ranks)),
         layout,
         playback: FeatureState::Enabled,
     };
@@ -60,6 +62,8 @@ fn place(id: u64) -> ChannelId {
 
 const MEMBER: u64 = 1;
 const ADMIN: u64 = 2;
+/// Moderates the voice, and nothing else.
+const MODERATOR: u64 = 3;
 const UNKNOWN: u64 = 9;
 
 /// Channel 1 text, 2 voice, 3 voice reserved to admins, 4 voice where only
@@ -79,14 +83,20 @@ fn table() -> Arc<RightsTable> {
             voice_of(4, SharePolicy::Admins, PlaybackPolicy::Admins),
         ],
     };
-    table_of(1, &[(MEMBER, Role::Member), (ADMIN, Role::Admin)], layout)
+    let moderator = Rank::With(ServerRight::ModerateVoice);
+    let ranks = [
+        (MEMBER, Rank::Member),
+        (ADMIN, Rank::Admin),
+        (MODERATOR, moderator),
+    ];
+    table_of(1, &ranks, layout)
 }
 
 #[test]
 fn an_unknown_identity_or_channel_has_no_right() {
     let table = table();
     let unknown = user(UNKNOWN);
-    assert_eq!(table.role_of(unknown), None);
+    assert_eq!(table.powers_of(unknown), None);
     assert_eq!(table.may_join(unknown, place(2)), Err(ErrorCode::NotFound));
     let sends = table.may_send_video(unknown, place(2), VideoKind::Share);
     assert_eq!(sends, Err(ErrorCode::Forbidden));
@@ -97,8 +107,8 @@ fn an_unknown_identity_or_channel_has_no_right() {
         assert_eq!(lost, Some(VoiceLeaveReason::Restricted));
     }
     // Not even over what is one's own.
-    let own = table.authorize(unknown, Action::DeleteMessage(super::super::Ownership::Own));
-    assert_eq!(own.unwrap_err().role, None);
+    let own = table.authorize(unknown, Action::EditMessage(Ownership::Own));
+    assert_eq!(own.unwrap_err().why, WhyNot::UnknownIdentity);
     assert_eq!(
         table.may_join(user(ADMIN), place(9)),
         Err(ErrorCode::NotFound)
@@ -139,12 +149,15 @@ fn a_seat_is_lost_with_its_channel() {
     }
 }
 
-/// F110, F111: the right first, then the channel; a member is a guest where
-/// they would not see the channel.
+/// F110, F111, F600: the right first, then the channels; a member is a guest
+/// where they would not see the channel.
 #[test]
 fn an_admin_moves_a_member_as_a_guest_of_a_reserved_channel() {
     let table = table();
-    let moves = |by, who, channel| table.may_move(user(by), user(who), place(channel));
+    let moves = |by, who, channel| {
+        let target = (user(who), (who != UNKNOWN).then(|| place(2)));
+        table.may_move((user(by), None), target, place(channel))
+    };
     assert_eq!(moves(ADMIN, MEMBER, 2), Ok(false));
     assert_eq!(moves(ADMIN, MEMBER, 3), Ok(true));
     assert_eq!(moves(ADMIN, MEMBER, 1), Err(ErrorCode::InvalidState));
@@ -153,6 +166,46 @@ fn an_admin_moves_a_member_as_a_guest_of_a_reserved_channel() {
     for (by, who) in [(MEMBER, ADMIN), (ADMIN, ADMIN), (UNKNOWN, MEMBER)] {
         assert_eq!(moves(by, who, 9), Err(ErrorCode::Forbidden), "{by} {who}");
     }
+}
+
+/// F600: a moderator acts from the outside in the channels they see, not
+/// in that where they are a guest; elsewhere, their target answers like
+/// someone out of the voice, whatever the gesture.
+#[test]
+fn a_moderator_acts_only_in_the_channels_they_see() {
+    let table = table();
+    let by = |seat: Option<u64>| (user(MODERATOR), seat.map(place));
+    let target = |seat: Option<u64>| (user(MEMBER), seat.map(place));
+    for gesture in [
+        Gesture::Mute,
+        Gesture::Move,
+        Gesture::RemoveFromVoice,
+        Gesture::StopVideo,
+    ] {
+        let acts = |by, target| {
+            let done = table.act_in_voice(by, target, gesture);
+            done.map(|_| ()).map_err(ErrorCode::from)
+        };
+        let elsewhere = acts(by(None), target(None));
+        let away = match gesture {
+            Gesture::StopVideo => ErrorCode::NotFound,
+            _ => ErrorCode::InvalidState,
+        };
+        assert_eq!(elsewhere, Err(away), "{gesture:?}");
+        assert_eq!(acts(by(None), target(Some(2))), Ok(()), "{gesture:?}");
+        assert_eq!(acts(by(None), target(Some(3))), elsewhere, "{gesture:?}");
+        assert_eq!(acts(by(Some(3)), target(Some(3))), elsewhere);
+        let admin = acts((user(ADMIN), None), target(Some(3)));
+        assert_eq!(admin, Ok(()), "{gesture:?}");
+    }
+    // The channel of destination is one they see too.
+    let moves = |channel| table.may_move(by(None), target(Some(2)), place(channel));
+    assert_eq!(moves(4), Ok(false));
+    assert_eq!(moves(3), Err(ErrorCode::NotFound));
+    assert_eq!(moves(9), Err(ErrorCode::NotFound));
+    // Nobody is brought where one is only a guest.
+    let joined = table.may_move(by(Some(3)), target(Some(2)), place(3));
+    assert_eq!(joined, Err(ErrorCode::NotFound));
 }
 
 /// F119, F469, F541, F542: videos and launches follow the settings of the

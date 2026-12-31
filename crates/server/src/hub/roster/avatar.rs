@@ -90,7 +90,8 @@ fn catch_up(session: &mut OnlineSession, revision: ProfileRevision, avatar: &Opt
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Nickname, OnlineUser, Role, Status};
+    use crate::rights::fixtures::{Rank, standing_of};
+    use disvoice_protocol::{Nickname, OnlineUser, Status};
     use tokio::sync::mpsc;
 
     use super::*;
@@ -117,7 +118,7 @@ mod tests {
         let user = OnlineUser {
             user_id: user(id),
             nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status,
             avatar: None,
         };

@@ -69,7 +69,7 @@ fn reply_targets_are_checked<S: Setup>(mut store: S) {
     let carol = create_user(&mut store, 3, "carol");
     let carol = Requester {
         user_id: carol.id,
-        viewer: viewer(Role::Member, carol.history_floor),
+        viewer: viewer(Powers::member(), carol.history_floor),
         now: Timestamp(0),
     };
     let refused = reply(&mut store, carol, channel, "non", old.id);
@@ -125,7 +125,7 @@ fn quotes_are_hidden_from_later_readers<S: Setup>(mut store: S) {
     let old = post(&mut store, member(alice), channel, "avant carol");
     let carol = create_user(&mut store, 3, "carol");
     let answer = reply(&mut store, member(bob), channel, "réponse", old.id).unwrap();
-    let carol_viewer = viewer(Role::Admin, carol.history_floor);
+    let carol_viewer = viewer(Powers::admin(), carol.history_floor);
     let (page, _) = history(&store, carol_viewer, channel, None).unwrap();
     assert_eq!(page.len(), 1);
     assert_eq!(page[0].id, answer.id);

@@ -3,9 +3,11 @@
 //! names of the requests, to explain a refusal of the server.
 
 use disvoice_protocol::{
-    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, Role, ServerAccess,
+    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, ServerAccess,
     SharePolicy, VideoDefinition,
 };
+
+use crate::state::Role;
 
 use super::{Lang, en, fr};
 use crate::app::BanChoice;

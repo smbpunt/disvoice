@@ -3,8 +3,9 @@
 //! online members, chat of a room without leaving the call and return through
 //! the voice room.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChannelId, Nickname, OnlineUser, Role, SelfVoice, ServerMessage, ServerMute, SpeakingState,
+    ChannelId, Nickname, OnlineUser, SelfVoice, ServerMessage, ServerMute, SpeakingState,
     VoiceJoinReason, VoiceLeaveReason,
 };
 
@@ -89,7 +90,7 @@ fn online(harness: &mut Harness, id: u64, name: &str) {
     let user = OnlineUser {
         user_id: user(id),
         nickname: Nickname::new(name).unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     };

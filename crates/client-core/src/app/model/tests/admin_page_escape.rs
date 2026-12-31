@@ -3,7 +3,8 @@
 //! of a channel, then the page. The field and what waits with these settings
 //! open: `admin_names`.
 
-use disvoice_protocol::{LinkSite, Retention, Role};
+use crate::state::Role;
+use disvoice_protocol::{LinkSite, Retention};
 
 use super::admin_channels::open_settings;
 use super::member_card::{link, open_with, profile};

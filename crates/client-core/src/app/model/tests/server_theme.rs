@@ -4,8 +4,9 @@
 
 use std::sync::Arc;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, RequestId, Role, ServerMessage, ServerTheme, ThemeEvent, ThemeId, ThemeRequest,
+    ClientMessage, RequestId, ServerMessage, ServerTheme, ThemeEvent, ThemeId, ThemeRequest,
     ThemeValues,
 };
 use disvoice_theme::{BuiltIn, Theme};

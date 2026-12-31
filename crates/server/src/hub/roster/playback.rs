@@ -11,7 +11,7 @@ use crate::rights::playback::sees_queue;
 
 impl Roster {
     /// Sends the messages on a queue of a voice channel to those who are in it
-    /// and to the admins, as long as they see the channel.
+    /// and to those who moderate the voice, as long as they see the channel.
     pub(crate) fn broadcast_queue(&mut self, broadcast: &QueueBroadcast) {
         let QueueBroadcast {
             channel,
@@ -23,7 +23,7 @@ impl Roster {
         for message in messages {
             deliver(&mut self.entries, |user, session| {
                 let seated = present.contains(&user);
-                (sees_queue(session.user.role, seated)
+                (sees_queue(session.powers, seated)
                     && policies.admits(user, session.viewer(), scope))
                 .then(|| message.clone())
             });
@@ -44,12 +44,13 @@ impl Roster {
 mod tests {
     use disvoice_protocol::{
         ChannelId, PlaybackEvent, PlaybackFailure, PlaybackMedia, PlaybackQueueChange, RequestId,
-        Role, ServerMessage,
+        ServerMessage,
     };
     use tokio::sync::mpsc;
 
     use super::super::tests::{drain, limit, roster, session, user};
     use super::*;
+    use crate::rights::fixtures::Rank;
 
     /// F543: those inside and the admins; not the other members, nor someone
     /// inside from whom the channel was just hidden.
@@ -58,7 +59,7 @@ mod tests {
         for (channel, reached) in [(1, [true, false, true]), (2, [false, false, true])] {
             let mut roster = roster();
             let mut inboxes = Vec::new();
-            for (id, role) in [(1, Role::Member), (2, Role::Member), (3, Role::Admin)] {
+            for (id, role) in [(1, Rank::Member), (2, Rank::Member), (3, Rank::Admin)] {
                 let (outbox, inbox) = mpsc::channel(8);
                 roster.join(session(id, role, 0), outbox, limit(5)).unwrap();
                 inboxes.push(inbox);
@@ -91,7 +92,7 @@ mod tests {
         let mut roster = roster();
         let mut join = || {
             let (outbox, inbox) = mpsc::channel(8);
-            let joined = roster.join(session(1, Role::Member, 0), outbox, limit(5));
+            let joined = roster.join(session(1, Rank::Member, 0), outbox, limit(5));
             (joined.unwrap().serial, inbox)
         };
         let ((first, _), (second, mut inbox)) = (join(), join());

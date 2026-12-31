@@ -13,7 +13,8 @@ mod support;
 use std::net::SocketAddr;
 
 use common::{Client, config_with_admin, start_server};
-use disvoice_protocol::{ClientMessage, ErrorCode, MAX_THEME_BACKGROUND_BYTES, Role, ThemeId};
+use disvoice_client_core::Role;
+use disvoice_protocol::{ErrorCode, MAX_THEME_BACKGROUND_BYTES, ThemeId};
 use files_common::{Session, bearer, stored_files};
 use server_theme_common::{
     assert_theme, bare, changes, download, fetch_after, give, heavy_png, pictured, png, remove,
@@ -65,7 +66,7 @@ async fn trio(server: SocketAddr, admin: &Client) -> [Listener; 3] {
     let alice = Session::open(server, &Client::new(), "alice").await;
     let bob = Session::open(server, &Client::new(), "bob").await;
     let (user_id, role) = (alice.user_id, Role::Admin);
-    let promote = ClientMessage::SetRole { user_id, role };
+    let promote = common::roles::set_role(user_id, role);
     assert_eq!(root.ask(promote).await.0, Ok(()));
     [root, alice, bob].map(Listener::new)
 }

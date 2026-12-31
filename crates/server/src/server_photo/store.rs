@@ -5,13 +5,13 @@
 //! leaves the disk with its last reference, never through a cleanup or the
 //! retention.
 
-use disvoice_protocol::{AvatarId, AvatarSize, ErrorCode, FeatureState, Role, Timestamp, UploadId};
+use disvoice_protocol::{AvatarId, AvatarSize, ErrorCode, FeatureState, Timestamp, UploadId};
 
 use crate::files::{BlobHash, Destination, UploadFilter, UploadReader, UploadUse, UploadWriter};
 use crate::profile::Attached;
 use crate::provisioning::Atomic;
 use crate::rights::{
-    Denied, ServerPhotoDisabled, SessionKey, authorize_server_photo, require_server_photo,
+    Denied, Powers, ServerPhotoDisabled, SessionKey, authorize_server_photo, require_server_photo,
     shown_server_photo,
 };
 use crate::server_info::SettingsStore;
@@ -89,7 +89,7 @@ impl From<ServerPhotoError> for ErrorCode {
     }
 }
 
-/// `set_server_photo` of upload `id` by session `caller` of role `role` at
+/// `set_server_photo` of upload `id` by session `caller` with these powers at
 /// `now` (F361), in one transaction, refusals in the order of the protocol:
 /// the role, the upload (unknown, of another session, for another target,
 /// expired), not received whole, the picture disabled (F366), then the
@@ -97,14 +97,14 @@ impl From<ServerPhotoError> for ErrorCode {
 /// the upload becomes the picture and leaves the pending ones.
 pub(crate) fn attach<S>(
     store: &mut S,
-    (caller, role, now): (SessionKey, Role, Timestamp),
+    (caller, powers, now): (SessionKey, Powers, Timestamp),
     id: UploadId,
 ) -> Result<Attached, ServerPhotoError>
 where
     S: UploadReader + UploadWriter + SettingsStore + ServerPhotoWriter + Atomic,
 {
     store.atomically(|store| {
-        authorize_server_photo(role)?;
+        authorize_server_photo(powers)?;
         let ready = crate::files::ready_upload(store, (caller, now), Destination::ServerPhoto, id)?;
         let upload = match ready {
             Ok(upload) => upload,
@@ -123,15 +123,15 @@ where
     })
 }
 
-/// `remove_server_photo` by a caller of role `role` (F362), in one
+/// `remove_server_photo` by a caller with these powers (F362), in one
 /// transaction: the role, the picture disabled (F366), then the picture
 /// (`not_found` without one).
-pub(crate) fn remove<S>(store: &mut S, role: Role) -> Result<(), ServerPhotoError>
+pub(crate) fn remove<S>(store: &mut S, powers: Powers) -> Result<(), ServerPhotoError>
 where
     S: SettingsStore + ServerPhotoWriter + Atomic,
 {
     store.atomically(|store| {
-        authorize_server_photo(role)?;
+        authorize_server_photo(powers)?;
         require_server_photo(store.server_settings()?.server_photo)?;
         if !store.clear_server_photo()? {
             return Err(ServerPhotoError::NotFound);

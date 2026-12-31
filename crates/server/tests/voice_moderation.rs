@@ -10,9 +10,10 @@ mod voice_common;
 use std::time::Duration;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, ErrorCode, MessageBody, Role, ServerMessage,
-    ServerMute, SpeakingState, UserId,
+    ChannelAudience, ChannelId, ClientMessage, ErrorCode, MessageBody, ServerMessage, ServerMute,
+    SpeakingState, UserId,
 };
 use voice_common::{Member, Speaker, VoiceServer, converse, start_with_admin};
 

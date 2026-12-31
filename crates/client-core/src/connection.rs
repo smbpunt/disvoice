@@ -5,9 +5,10 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
     AdminToken, AuthRequest, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken,
-    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword,
+    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage, ServerPassword,
     ServerSnapshot, Status, UserId,
 };
 use rustls::pki_types::ServerName;
@@ -125,8 +126,6 @@ pub struct Welcome {
     /// My nickname on this server: the server's, which the client keeps
     /// in place of its own (F279).
     pub nickname: Nickname,
-    /// Role on this server.
-    pub role: Role,
     /// Server state.
     pub server: ServerSnapshot,
     /// Token of this session for the file transfers (F230); its `Debug`
@@ -275,7 +274,6 @@ async fn authenticate(
         ServerMessage::Welcome(welcome) => Ok(Welcome {
             user_id: welcome.user_id,
             nickname: welcome.nickname,
-            role: welcome.role,
             server: welcome.server,
             file_token: welcome.file_token,
             direct_policy: welcome.direct_policy,
@@ -284,6 +282,13 @@ async fn authenticate(
         ServerMessage::Error { error, .. } => Err(ConnectError::Rejected(error)),
         // Only `welcome` or `error` can answer `auth`.
         other => Err(unexpected(&other).into()),
+    }
+}
+
+impl Welcome {
+    /// My role on this server.
+    pub fn role(&self) -> Role {
+        Role::mine(&self.server.roles)
     }
 }
 
@@ -325,12 +330,11 @@ impl Connection {
     }
 
     /// Enters the admin token of the first start (F42); returns the new
-    /// role. Other messages received in the meantime remain available via
-    /// `next_message`.
+    /// role. Other messages received in the meantime, `roles_changed` among
+    /// them, remain available via `next_message`.
     pub async fn redeem_admin_token(&mut self, token: AdminToken) -> Result<Role, ConnectionError> {
         self.request(ClientMessage::RedeemAdminToken { token })
             .await?;
-        self.welcome.role = Role::Admin;
         Ok(Role::Admin)
     }
 

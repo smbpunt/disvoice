@@ -6,9 +6,10 @@ mod common;
 mod video_common;
 mod voice_common;
 
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareEnd, SharePolicy, ShareStopReason,
-    VideoEvent, VideoLimits, WebcamInfo, WebcamsPerChannel,
+    ClientMessage, ErrorCode, ServerMessage, ShareEnd, SharePolicy, ShareStopReason, VideoEvent,
+    VideoLimits, WebcamInfo, WebcamsPerChannel,
 };
 use video_common::{
     received, seated, server_and_admin, share_stopped, start_share, start_webcam, state_seen,
@@ -102,10 +103,7 @@ async fn a_webcam_needs_the_right_of_the_channel() {
     alice.request(start_share()).await.unwrap();
     assert!(state_seen(&server).await.webcams.is_empty());
 
-    let set_role = |role| ClientMessage::SetRole {
-        user_id: alice.user_id,
-        role,
-    };
+    let set_role = |role| common::roles::set_role(alice.user_id, role);
     let (promote, demote) = (set_role(Role::Admin), set_role(Role::Member));
     admin.request(promote).await.unwrap();
     alice.request(start_webcam()).await.unwrap();

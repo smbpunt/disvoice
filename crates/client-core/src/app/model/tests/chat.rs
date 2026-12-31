@@ -2,9 +2,10 @@
 //! F31), history (F32), editing and deletion (F33, F34), real
 //! time and unreads (F35), chat of a voice channel without joining it (F06).
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChatMessage, ClientMessage, History, HistoryState, MAX_MESSAGE_CHARS, MessageBody,
-    PinnedMessages, Role, ServerMessage, Timestamp,
+    PinnedMessages, ServerMessage, Timestamp,
 };
 
 use super::message_menu::offered;

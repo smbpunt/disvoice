@@ -1,7 +1,7 @@
 //! Liste des serveurs, ajout d'un serveur, liens d'invitation et accueil
 //! (F01, F05, F65, F70, F104 à F107, F153).
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::{Lang, en, fr};
 use crate::app::ServerMenuItem;

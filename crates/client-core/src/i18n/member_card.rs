@@ -1,7 +1,9 @@
 //! Card of a member (F306 to F311): its labels, its sentences and the
 //! names of the link sites (F294, F295).
 
-use disvoice_protocol::{LinkSite, Role};
+use disvoice_protocol::LinkSite;
+
+use crate::state::Role;
 
 use super::{Lang, en, fr};
 

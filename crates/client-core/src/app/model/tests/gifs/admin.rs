@@ -1,8 +1,9 @@
 //! "GIF" tab of the admin menu (F251, F252): the state of the library, and imports file by file (refusals, uploads cancelled
 //! on the server, files the client could not prepare).
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, FileRequest, GifLibraryState, Role, ServerMessage, UploadId,
+    ClientMessage, ErrorCode, FileRequest, GifLibraryState, ServerMessage, UploadId,
 };
 
 use super::super::Harness;

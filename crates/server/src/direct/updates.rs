@@ -3,8 +3,8 @@
 
 use disvoice_protocol::{
     ChannelId, ConversationChange, ConversationKind, ConversationState, ConversationUpdate,
-    ConversationUpdateParts, DirectEvent, ErrorCode, Participant, Participants, Role,
-    ServerMessage, Timestamp, UserId,
+    ConversationUpdateParts, DirectEvent, ErrorCode, Participant, Participants, ServerMessage,
+    Timestamp, UserId,
 };
 
 use super::rules::{others, readers};
@@ -12,6 +12,7 @@ use super::store::{DirectError, Head};
 use crate::chat::ChannelLookup;
 use crate::hub::Delivery;
 use crate::net::{Context, internal};
+use crate::rights::Powers;
 use crate::rights::direct::{self, Blocks, Counterpart, GroupAction, GroupRefusal, Seat};
 use crate::storage::SqliteStore;
 
@@ -41,8 +42,8 @@ pub(super) struct Member {
     user: UserId,
     /// As the other member sees them: banned, refusing direct messages.
     counterpart: Counterpart,
-    /// Their role, which lifts the refusal of the other (F339).
-    role: Role,
+    /// What they may do, which may lift the refusal of the other (F339).
+    powers: Powers,
 }
 
 impl Changed {
@@ -50,7 +51,7 @@ impl Changed {
     /// someone who takes no part in it.
     fn state_for(&self, reader: UserId) -> Option<ConversationState> {
         let mut members = self.members.iter();
-        let role = members.find(|member| member.user == reader)?.role;
+        let powers = members.find(|member| member.user == reader)?.powers;
         let counterpart = match self.head.kind {
             ConversationKind::Direct => self
                 .members
@@ -59,7 +60,7 @@ impl Changed {
                 .map(|member| member.counterpart),
             ConversationKind::Group => None,
         };
-        Some(direct::state(counterpart, role))
+        Some(direct::state(counterpart, powers))
     }
 }
 
@@ -76,7 +77,7 @@ pub(super) fn changed(
         members.push(Member {
             user,
             counterpart: db.counterpart(user, now)?,
-            role: db.role_now(user)?,
+            powers: db.powers_now(user)?,
         });
     }
     Ok(Changed {

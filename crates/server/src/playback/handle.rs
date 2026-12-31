@@ -6,14 +6,14 @@ use std::sync::Arc;
 use disvoice_protocol::{
     ChannelId, ChannelPlayback, ErrorCode, MessageId, Nickname, PlaybackAction, PlaybackCount,
     PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition,
-    PlaybackRequester, PlaylistId, PreviewTitle, QueuePlace, Role, UserId, VideoId,
+    PlaybackRequester, PlaylistId, PreviewTitle, QueuePlace, UserId, VideoId,
 };
 use tokio::sync::{mpsc, oneshot};
 
 use super::channels::AddRefusal;
 use super::reports::Finding;
 use crate::music::sound::Supply;
-use crate::rights::RightsTable;
+use crate::rights::{Powers, RightsTable};
 use crate::storage::RightsFollower;
 use crate::voice::{Participant, SoundReport, VoiceEvent};
 
@@ -44,7 +44,7 @@ impl Deck {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Asker {
     pub(super) who: Participant,
-    pub(super) role: Role,
+    pub(super) powers: Powers,
 }
 
 /// Request on what a channel plays; the rights are checked by the task, which

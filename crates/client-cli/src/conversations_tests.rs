@@ -5,7 +5,7 @@
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, DirectPeer, DirectPeers,
-    HistoryMode, Id, PeerMessages, Position, ServerAccess, ServerMessage, ServerName,
+    HistoryMode, Id, PeerMessages, Position, RolesView, ServerAccess, ServerMessage, ServerName,
     ServerSnapshot, UnreadCount,
 };
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ pub(crate) fn layout() -> Vec<ChannelInfo> {
 }
 
 pub(crate) fn chat_message(place: u64) -> Value {
-    json!({"id": 5, "channel_id": place, "author_id": 2, "author_nickname": "plume",
+    json!({"id": 5, "channel_id": place, "author_id": 2, "author_role": 2, "author_nickname": "plume",
         "author_avatar": null, "kind": "text", "body": "texte", "attachments": [],
         "mention_spans": [],
         "created_at": 1, "edited_at": null, "mentions": {"kind": "users", "users": []},
@@ -130,6 +130,15 @@ fn unread(place: u64) -> UnreadCount {
     }
 }
 
+/// What a server that has only the first role tells a visitor.
+fn roles() -> RolesView {
+    let value = json!({
+        "list": [{"id": 1, "name": "Admin", "color": "gray", "kind": "admin"}],
+        "access": {"kind": "member", "rights": [], "may_give": []},
+    });
+    serde_json::from_value(value).unwrap()
+}
+
 pub(crate) fn snapshot() -> ServerSnapshot {
     let peer = DirectPeer {
         user_id: Id::new(2).unwrap(),
@@ -137,6 +146,7 @@ pub(crate) fn snapshot() -> ServerSnapshot {
     };
     ServerSnapshot {
         playbacks: Vec::new(),
+        roles: roles(),
         name: ServerName::new("Test").unwrap(),
         access: ServerAccess::Public,
         default_bitrate: Bitrate::DEFAULT,

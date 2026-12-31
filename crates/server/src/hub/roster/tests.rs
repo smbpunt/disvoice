@@ -1,28 +1,37 @@
+use crate::rights::fixtures::{Rank, powers, roles_told, standing_of, standings_told};
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, MessageId,
-    Nickname, Position, Role,
+    Nickname, Position,
 };
 
 use super::*;
-use crate::rights::table_of as table;
+use crate::rights::{Powers, table_of as table};
 use crate::server_info::Layout;
 
 pub(super) fn user(id: u64) -> OnlineUser {
     OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(format!("user{id}")).unwrap(),
-        role: Role::Member,
+        standing: standing_of(Rank::Member),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     }
 }
 
-pub(super) fn session(id: u64, role: Role, floor: u64) -> OnlineSession {
-    OnlineSession::new(OnlineUser { role, ..user(id) }, HistoryFloor::new(floor))
+pub(super) fn session(id: u64, rank: Rank, floor: u64) -> OnlineSession {
+    let standing = standing_of(rank);
+    let user = OnlineUser {
+        standing,
+        ..user(id)
+    };
+    OnlineSession {
+        powers: powers(rank),
+        ..OnlineSession::new(user, HistoryFloor::new(floor))
+    }
 }
 
 fn member(id: u64) -> OnlineSession {
-    session(id, Role::Member, 0)
+    session(id, Rank::Member, 0)
 }
 
 fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
@@ -55,10 +64,10 @@ fn layout() -> Layout {
 pub(super) fn roster() -> Roster {
     let mut roster = Roster::default();
     let everyone = [
-        (1, Role::Member),
-        (2, Role::Admin),
-        (3, Role::Member),
-        (4, Role::Member),
+        (1, Rank::Member),
+        (2, Rank::Admin),
+        (3, Rank::Member),
+        (4, Rank::Member),
     ];
     roster.follow(table(1, &everyone, layout()));
     roster
@@ -159,10 +168,10 @@ fn scoped_broadcasts_follow_each_session_rights() {
     let (member_tx, mut member_rx) = mpsc::channel(8);
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
     roster
-        .join(session(1, Role::Member, 10), member_tx, limit(5))
+        .join(session(1, Rank::Member, 10), member_tx, limit(5))
         .unwrap();
     roster
-        .join(session(2, Role::Admin, 10), admin_tx, limit(5))
+        .join(session(2, Rank::Admin, 10), admin_tx, limit(5))
         .unwrap();
     let (public, reserved) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
     let event = |channel_id| ServerMessage::MessageDeleted {
@@ -193,9 +202,9 @@ fn layout_is_published_per_session_and_roles_follow() {
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
     roster.join(member(1), member_tx, limit(5)).unwrap();
     roster
-        .join(session(2, Role::Admin, 0), admin_tx, limit(5))
+        .join(session(2, Rank::Admin, 0), admin_tx, limit(5))
         .unwrap();
-    let roles = [(1, Role::Member), (2, Role::Admin)];
+    let roles = [(1, Rank::Member), (2, Rank::Admin)];
     let renamed = || {
         let mut layout = layout();
         layout.channels[0].name = ChannelName::new("renamed").unwrap();
@@ -214,15 +223,13 @@ fn layout_is_published_per_session_and_roles_follow() {
         channel_id: reserved,
         message_id: MessageId::new(1).unwrap(),
     };
-    let promoted = [(1, Role::Admin), (2, Role::Admin)];
+    let promoted = [(1, Rank::Admin), (2, Rank::Admin)];
     roster.follow(table(3, &promoted, renamed()));
     roster.broadcast_to(Scope::Channel(reserved), &event);
-    let changed = ServerMessage::RoleChanged {
-        user_id: user(1).user_id,
-        role: Role::Admin,
-    };
-    assert_eq!(drain(&mut member_rx), [changed, event]);
-    assert_eq!(roster.sessions()[0].viewer().role, Role::Admin);
+    let changed = standings_told(&promoted[..1]);
+    let mine = roles_told(&promoted, 1);
+    assert_eq!(drain(&mut member_rx), [mine, changed, event]);
+    assert_eq!(roster.sessions()[0].viewer().powers, Powers::admin());
 }
 
 /// F110: the guest of a reserved channel receives its voice, not its chat; when
@@ -271,10 +278,10 @@ fn chat_broadcasts_choose_the_quote_for_each_reader() {
     let (late_tx, mut late_rx) = mpsc::channel(8);
     roster.join(member(1), veteran_tx, limit(5)).unwrap();
     roster
-        .join(session(2, Role::Member, 5), newcomer_tx, limit(5))
+        .join(session(2, Rank::Member, 5), newcomer_tx, limit(5))
         .unwrap();
     roster
-        .join(session(3, Role::Admin, 9), late_tx, limit(5))
+        .join(session(3, Rank::Admin, 9), late_tx, limit(5))
         .unwrap();
     let quoted = disvoice_protocol::Reply::Available {
         message_id: MessageId::new(4).unwrap(),
@@ -288,6 +295,7 @@ fn chat_broadcasts_choose_the_quote_for_each_reader() {
         id: MessageId::new(8).unwrap(),
         channel_id: ChannelId::new(1).unwrap(),
         author_id: user(1).user_id,
+        author_role: disvoice_protocol::RoleId::new(4).unwrap(),
         author_nickname: user(1).nickname,
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(

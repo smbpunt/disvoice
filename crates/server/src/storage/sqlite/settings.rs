@@ -7,7 +7,7 @@ use disvoice_protocol::{
 use rusqlite::{OptionalExtension, params};
 
 use super::layout::insert_layout;
-use super::{RightsTouch, SqliteStore, decode, id_to_sql};
+use super::{SqliteStore, decode, id_to_sql};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::password::PasswordDigest;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
@@ -43,7 +43,7 @@ impl BootstrapStore for SqliteStore {
         )?;
         insert_layout(&transaction, layout)?;
         transaction.commit()?;
-        self.rights = RightsTouch::Touched;
+        self.touch_rights();
         Ok(())
     }
 }
@@ -172,13 +172,14 @@ impl AdminTokenStore for SqliteStore {
         let transaction = self.connection.savepoint()?;
         transaction.execute("UPDATE settings SET admin_token = NULL WHERE id = 1", [])?;
         transaction.execute(
-            "INSERT INTO admin_keys (public_key, added_at)
-             SELECT public_key, ?2 FROM users WHERE id = ?1
-             ON CONFLICT (public_key) DO NOTHING",
+            "INSERT INTO role_holders (public_key, role_id, given_at)
+             SELECT u.public_key, r.id, ?2 FROM users u, roles r
+             WHERE u.id = ?1 AND r.kind = 'admin'
+             ON CONFLICT (public_key, role_id) DO NOTHING",
             params![id_to_sql(user)?, now.0],
         )?;
         transaction.commit()?;
-        self.rights = RightsTouch::Touched;
+        self.touch_roles();
         Ok(())
     }
 }
@@ -186,9 +187,9 @@ impl AdminTokenStore for SqliteStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::login::{RoleLookup, UserWriter};
+    use crate::auth::login::UserWriter;
     use crate::auth::password;
-    use disvoice_protocol::{Nickname, PublicKey, Role, ServerPassword};
+    use disvoice_protocol::{Nickname, PublicKey, ServerPassword};
 
     fn settings() -> InitialSettings {
         let digest = password::hash(&ServerPassword::new("secret").unwrap()).unwrap();
@@ -241,6 +242,6 @@ mod tests {
             .unwrap();
         store.consume_admin_token(user.id, Timestamp(5)).unwrap();
         assert_eq!(store.pending_admin_token().unwrap(), None);
-        assert_eq!(store.role_of_key(&key).unwrap(), Role::Admin);
+        assert!(store.powers_now(user.id).unwrap().is_admin());
     }
 }

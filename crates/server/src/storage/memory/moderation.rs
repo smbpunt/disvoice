@@ -1,7 +1,8 @@
 //! Admin keys, bans and settings in memory.
 
 use disvoice_protocol::{
-    Bitrate, FeatureState, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoLimits,
+    Bitrate, FeatureState, PublicKey, RoleId, ServerMute, ServerName, Timestamp, UserId,
+    VideoLimits,
 };
 
 use super::MemoryStore;
@@ -13,8 +14,14 @@ use crate::moderation::{
     AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
 };
 use crate::playback::settings::{CompanionKey, PlaybackSettingsWriter};
+use crate::rights::fixtures;
 use crate::server_info::ServerSettings;
 use crate::storage::StoreError;
+
+/// The role of the admins.
+fn admin() -> RoleId {
+    fixtures::id(fixtures::ADMIN)
+}
 
 impl MemoryStore {
     pub(super) fn settings_mut(&mut self) -> Result<&mut ServerSettings, StoreError> {
@@ -30,20 +37,21 @@ impl UserDirectory for MemoryStore {
 
 impl AdminKeys for MemoryStore {
     fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError> {
-        let mut keys = self.admin_keys.clone();
+        let admins = self.holders.iter().filter(|(_, role)| *role == admin());
+        let mut keys: Vec<PublicKey> = admins.map(|(key, _)| *key).collect();
         keys.sort_by_key(|key| *key.as_bytes());
         Ok(keys)
     }
 
     fn add_admin_key(&mut self, key: &PublicKey, _: Timestamp) -> Result<(), StoreError> {
-        if !self.admin_keys.contains(key) {
-            self.admin_keys.push(*key);
+        if !self.holders.contains(&(*key, admin())) {
+            self.holders.push((*key, admin()));
         }
         Ok(())
     }
 
     fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
-        self.admin_keys.retain(|admin| admin != key);
+        self.holders.retain(|held| *held != (*key, admin()));
         Ok(())
     }
 }

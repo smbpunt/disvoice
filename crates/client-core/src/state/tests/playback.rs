@@ -266,16 +266,13 @@ fn a_queue_no_longer_told_is_forgotten() {
     assert_eq!(state.playback_queue(id(3), VIDEO), None);
 
     let mut admin = voice_welcome();
-    admin.role = Role::Admin;
+    admin.server.roles = crate::state::role::fixtures::roles(Role::Admin);
     let mut state = ServerState::from_welcome(&admin);
     queued(&mut state, &[8]);
     state.apply(&left(1));
     assert!(state.playback_queue(id(3), VIDEO).is_some());
     // Demoted, outside the channel: no longer told.
-    state.apply(&ServerMessage::RoleChanged {
-        user_id: id(1),
-        role: Role::Member,
-    });
+    state.apply(&crate::state::role::fixtures::my_role(Role::Member));
     assert_eq!(state.playback_queue(id(3), VIDEO), None);
 }
 
@@ -299,7 +296,7 @@ fn a_gone_channel_plays_nothing() {
 #[test]
 fn the_music_program_is_for_the_admins() {
     let mut admin = voice_welcome();
-    admin.role = Role::Admin;
+    admin.server.roles = crate::state::role::fixtures::roles(Role::Admin);
     let mut state = ServerState::from_welcome(&admin);
     assert_eq!(state.music_program(), None);
     state.apply(&ServerMessage::Playback(PlaybackEvent::PlaybackStatus {
@@ -307,10 +304,7 @@ fn the_music_program_is_for_the_admins() {
         companion: CompanionState::Absent,
     }));
     assert_eq!(state.music_program(), Some(&CompanionState::Absent));
-    state.apply(&ServerMessage::RoleChanged {
-        user_id: id(1),
-        role: Role::Member,
-    });
+    state.apply(&crate::state::role::fixtures::my_role(Role::Member));
     assert_eq!(state.music_program(), None);
 }
 

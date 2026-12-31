@@ -3,7 +3,8 @@
 //! panel, the launcher) removes the image from the call view;
 //! with nothing over it, it is there.
 
-use disvoice_protocol::{ErrorCode, Role, ShareAudio};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, ShareAudio};
 
 use super::Harness;
 use super::invite::link;

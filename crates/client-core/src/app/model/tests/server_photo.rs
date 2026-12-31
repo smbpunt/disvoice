@@ -4,9 +4,10 @@
 //! sent; the trash, pressed twice, before `remove_server_photo`. Helpers
 //! shared by the tiles' tests.
 
+use crate::state::Role;
 use disvoice_protocol::{
     AvatarFormat, AvatarId, AvatarPixels, ClientMessage, DirectEvent, DirectRequest, ErrorCode,
-    FeatureState, Role, ServerFeatures, ServerMessage, UploadContent, UploadId, UploadTarget,
+    FeatureState, ServerFeatures, ServerMessage, UploadContent, UploadId, UploadTarget,
 };
 
 use super::Harness;
@@ -349,12 +350,6 @@ fn the_dialog_closes_when_the_admin_role_goes() {
     harness.connect(1, "Un", Role::Admin);
     harness.intent(act(ServerPhotoIntent::Open(UN)));
     assert!(dialog(&harness).is_some());
-    harness.message(
-        UN,
-        ServerMessage::RoleChanged {
-            user_id: super::user(super::ME),
-            role: Role::Member,
-        },
-    );
+    harness.message(UN, crate::state::role::fixtures::my_role(Role::Member));
     assert_eq!(dialog(&harness), None);
 }

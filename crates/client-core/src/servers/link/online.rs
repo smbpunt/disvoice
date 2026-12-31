@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelKind, ClientMessage, ErrorCode, RequestId, Role, ServerMessage, ServerMute, UserId,
+    ChannelKind, ClientMessage, ErrorCode, RequestId, RoleEvent, RolesView, ServerMessage,
+    ServerMute, UserId,
 };
 use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -96,8 +97,8 @@ impl Online<'_> {
                 })
             });
         self.link.follow_access(welcome.server.access);
-        // The role may have been lost while disconnected (F431).
-        let role = self.announced_role(welcome.role);
+        // The right may have been lost while disconnected (F431).
+        let lost = self.announced_rights(&welcome.server.roles);
         self.link.emit(LinkEvent::Welcome {
             welcome: Box::new(welcome),
             fingerprint,
@@ -105,7 +106,7 @@ impl Online<'_> {
             #[cfg(feature = "share")]
             local_ip,
         });
-        if let Some(ticket) = role {
+        if let Some(ticket) = lost {
             self.link.emit(LinkEvent::Settled(ticket));
         }
         self.link
@@ -212,18 +213,16 @@ impl Online<'_> {
         if self.cuts_my_microphone(message) {
             return Some(self.link.shared.cuts.announce());
         }
-        if let ServerMessage::RoleChanged { user_id, role } = message
-            && *user_id == self.me
-        {
-            return self.announced_role(*role);
+        if let ServerMessage::Roles(RoleEvent::RolesChanged { roles }) = message {
+            return self.announced_rights(roles);
         }
         None
     }
 
     /// Announces the loss of the right to speak with priority, for a member
     /// of the active voice's server.
-    fn announced_role(&self, role: Role) -> Option<CutTicket> {
-        let lost = !ServerRight::ModerateVoice.given_by(role);
+    fn announced_rights(&self, roles: &RolesView) -> Option<CutTicket> {
+        let lost = !ServerRight::ModerateVoice.given_by(roles);
         (lost && self.link.is_active()).then(|| self.link.shared.cuts.announce_priority_loss())
     }
 

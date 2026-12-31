@@ -6,8 +6,9 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ClientMessage, ErrorCode, Role, SelfVoice, ServerMessage, VoiceJoinReason,
+    ChannelAudience, ClientMessage, ErrorCode, SelfVoice, ServerMessage, VoiceJoinReason,
 };
 use voice_common::{Member, start, start_with_admin};
 

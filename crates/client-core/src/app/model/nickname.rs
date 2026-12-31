@@ -230,7 +230,7 @@ fn profile_of(message: &ServerMessage) -> Option<&ProfileEvent> {
         M::Profile(profile) => Some(profile),
         M::Hello { .. } | M::Welcome { .. } | M::Ack { .. } | M::Error { .. } => None,
         M::Disconnected { .. } | M::UserConnected { .. } | M::UserDisconnected { .. } => None,
-        M::RoleChanged { .. } | M::ServerRenamed { .. } | M::ServerAccessChanged { .. } => None,
+        M::Roles(_) | M::ServerRenamed { .. } | M::ServerAccessChanged { .. } => None,
         M::DefaultBitrateChanged { .. } | M::Video(_) => None,
         M::ViewRefreshed { .. } | M::LayoutChanged { .. } | M::MessageCreated { .. } => None,
         M::MessageEdited { .. } | M::MessageDeleted { .. } | M::History { .. } => None,

@@ -16,8 +16,9 @@ mod support;
 
 use blocking_common::apply_edited_with;
 use common::{Client, config, config_with_admin};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, DeletionPolicy, DisconnectReason, PublicKey, Role, ServerMessage, Status,
+    ClientMessage, DeletionPolicy, DisconnectReason, PublicKey, ServerMessage, Status,
 };
 use files_common::Session;
 use last_seen_common::{World, at, date_in, fetch_status};
@@ -28,7 +29,7 @@ use storage_common::start_server;
 
 fn role(session: &Session, role: Role) -> ClientMessage {
     let user_id = session.user_id;
-    ClientMessage::SetRole { user_id, role }
+    common::roles::set_role(user_id, role)
 }
 
 /// However someone leaves, the admin is told once, after

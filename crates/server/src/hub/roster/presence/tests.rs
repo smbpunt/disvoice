@@ -1,8 +1,10 @@
 //! Status and voice seat of the online sessions, on the pure roster.
 
+use crate::rights::Powers;
+use crate::rights::fixtures::{Rank, standing_of};
 use disvoice_protocol::{
-    ChannelId, DisconnectReason, Nickname, OnlineUser, ProfileEvent, Role, ServerMessage,
-    SpeakingState, Status, UserId,
+    ChannelId, DisconnectReason, Nickname, OnlineUser, ProfileEvent, ServerMessage, SpeakingState,
+    Status, UserId,
 };
 use tokio::sync::mpsc;
 
@@ -21,14 +23,17 @@ fn user(value: u64, status: Status) -> OnlineUser {
     OnlineUser {
         user_id: id(value),
         nickname: Nickname::new(format!("user{value}")).unwrap(),
-        role: Role::Member,
+        standing: standing_of(Rank::Member),
         status,
         avatar: None,
     }
 }
 
 fn session(value: u64, status: Status) -> OnlineSession {
-    OnlineSession::new(user(value, status), HistoryFloor::default())
+    OnlineSession {
+        powers: Powers::member(),
+        ..OnlineSession::new(user(value, status), HistoryFloor::default())
+    }
 }
 
 /// Joins `value` with `status` and announces it as the registry does.

@@ -2,8 +2,10 @@
 //! test per row of the table of § 2 of `docs/v1.3/spec.md`, exact text and sound
 //! of the event, whichever server is displayed.
 
+use crate::state::Role;
+use crate::state::role::fixtures;
 use disvoice_protocol::{
-    BanExpiry, Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, Position, Role,
+    BanExpiry, Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, Position,
     ServerMessage, ServerMute, ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason,
     Timestamp, VoiceJoinReason, VoiceLeaveReason,
 };
@@ -290,9 +292,9 @@ fn a_ban_read_while_connecting_raises_nothing() {
 }
 
 pub(super) fn role(who: u64, role: Role) -> ServerMessage {
-    ServerMessage::RoleChanged {
-        user_id: user(who),
-        role,
+    match who {
+        ME => fixtures::my_role(role),
+        _ => fixtures::role_of(user(who), role),
     }
 }
 
@@ -312,6 +314,8 @@ fn row_promoted_but_not_by_my_own_token() {
     harness.intent(Intent::OpenAdminToken);
     harness.intent(Intent::Edit(Field::AdminToken, "ab".repeat(16)));
     harness.intent(Intent::RedeemToken);
+    // The roles are told again meanwhile, mine being the same.
+    harness.message(A, role(ME, Role::Member));
     let commands = harness.message(A, role(ME, Role::Admin));
     assert!(cues(&commands).is_empty());
     assert_eq!(notice(&harness), None);

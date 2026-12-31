@@ -20,7 +20,7 @@ pub(crate) struct SessionKey {
 
 /// Authorizes `viewer` to send files in `channel`: they must be able to
 /// write there (otherwise the channel does not exist for them, F74), then
-/// the file setting of the channel must allow their role (F236,
+/// the file setting of the channel must name them (F236,
 /// `files_not_allowed`). In a conversation, every participant sends files
 /// whatever the setting (F317).
 pub(crate) fn authorize_files(
@@ -29,8 +29,8 @@ pub(crate) fn authorize_files(
     policy: ChannelPolicy,
     files: FilePolicy,
 ) -> Result<(), Denied> {
-    authorize(viewer.role, chat_action(viewer, channel, policy))?;
-    authorize_in(viewer.role, policy, Action::SendFiles(files))
+    authorize(viewer.powers, chat_action(viewer, channel, policy))?;
+    authorize_in(viewer.powers, policy, Action::SendFiles(files))
 }
 
 /// May `caller` write the bytes of an upload, cancel it or attach it to a
@@ -49,10 +49,10 @@ pub(crate) fn can_read_file(viewer: Viewer, policy: ChannelPolicy, message: Mess
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelAudience, ErrorCode, HistoryMode, Role};
+    use disvoice_protocol::{ChannelAudience, ErrorCode, HistoryMode};
 
     use super::*;
-    use crate::rights::HistoryFloor;
+    use crate::rights::{HistoryFloor, Powers};
 
     fn channel() -> ChannelId {
         ChannelId::new(3).unwrap()
@@ -66,8 +66,8 @@ mod tests {
         }
     }
 
-    fn viewer(role: Role) -> Viewer {
-        Viewer::new(role, HistoryFloor::new(10))
+    fn viewer(powers: Powers) -> Viewer {
+        Viewer::new(powers, HistoryFloor::new(10))
     }
 
     /// F236: everyone / admins / nobody, admins included in "nobody".
@@ -75,12 +75,12 @@ mod tests {
     fn the_file_setting_decides_by_role() {
         let open = policy(ChannelAudience::Everyone, HistoryMode::Full);
         let cases = [
-            (FilePolicy::Everyone, Role::Member, true),
-            (FilePolicy::Everyone, Role::Admin, true),
-            (FilePolicy::Admins, Role::Member, false),
-            (FilePolicy::Admins, Role::Admin, true),
-            (FilePolicy::Nobody, Role::Member, false),
-            (FilePolicy::Nobody, Role::Admin, false),
+            (FilePolicy::Everyone, Powers::member(), true),
+            (FilePolicy::Everyone, Powers::admin(), true),
+            (FilePolicy::Admins, Powers::member(), false),
+            (FilePolicy::Admins, Powers::admin(), true),
+            (FilePolicy::Nobody, Powers::member(), false),
+            (FilePolicy::Nobody, Powers::admin(), false),
         ];
         for (files, role, allowed) in cases {
             let result = authorize_files(viewer(role), channel(), open, files);
@@ -96,7 +96,7 @@ mod tests {
     fn a_reserved_channel_is_not_found_before_its_file_setting() {
         let reserved = policy(ChannelAudience::Admins, HistoryMode::Full);
         let denied = authorize_files(
-            viewer(Role::Member),
+            viewer(Powers::member()),
             channel(),
             reserved,
             FilePolicy::Everyone,
@@ -125,14 +125,14 @@ mod tests {
         let since = policy(ChannelAudience::Everyone, HistoryMode::SinceJoin);
         let old = MessageId::new(10).unwrap();
         let new = MessageId::new(11).unwrap();
-        assert!(!can_read_file(viewer(Role::Member), since, old));
-        assert!(can_read_file(viewer(Role::Member), since, new));
+        assert!(!can_read_file(viewer(Powers::member()), since, old));
+        assert!(can_read_file(viewer(Powers::member()), since, new));
         let reserved = policy(ChannelAudience::Admins, HistoryMode::Full);
-        assert!(!can_read_file(viewer(Role::Member), reserved, new));
-        assert!(can_read_file(viewer(Role::Admin), reserved, new));
+        assert!(!can_read_file(viewer(Powers::member()), reserved, new));
+        assert!(can_read_file(viewer(Powers::admin()), reserved, new));
         let guest = Viewer {
             guest: Some(channel()),
-            ..viewer(Role::Member)
+            ..viewer(Powers::member())
         };
         assert!(!can_read_file(guest, reserved, new));
     }

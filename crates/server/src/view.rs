@@ -5,7 +5,7 @@
 //! when its write published the new rights (`storage::publication`).
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, UserId,
+    ChannelId, ChannelInfo, ErrorCode, OnlineUser, ServerMessage, ServerSnapshot, UserId,
 };
 
 use crate::hub::{Repeated, StateSent};
@@ -13,24 +13,26 @@ use crate::layout::Applied;
 use crate::net::{Context, internal};
 use crate::playback::Deck;
 use crate::profile::MemberCounter;
-use crate::rights::{self, RightsRevision, Viewer};
+use crate::rights::{self, Powers, RightsRevision, Viewer};
+use crate::roles::RolesReader;
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
 use crate::server_theme::ServerThemeReader;
 use crate::storage::StoreError;
 
 /// Server state as seen by `user`, `guest` of a reserved voice channel or not,
-/// for `welcome` and `view_refreshed`; and their role, read with it: a state
-/// is never filtered by the role of before.
+/// for `welcome` and `view_refreshed`; what they may do is read with it: a
+/// state is never filtered by the rights of before.
 pub(crate) async fn snapshot_for(
     context: &Context,
     (user, guest): (UserId, Option<ChannelId>),
     users: Vec<OnlineUser>,
-) -> Result<(ServerSnapshot, Role), ErrorCode> {
-    let (viewer, settings, layout, member_count, photo, theme) = context
+) -> Result<ServerSnapshot, ErrorCode> {
+    let (viewer, roles, settings, layout, member_count, photo, theme) = context
         .run(move |store| {
             let read = (
                 store.viewer_now(user, guest)?,
+                store.roles_now()?,
                 store.server_settings()?,
                 store.layout()?,
                 store.member_count()?,
@@ -52,6 +54,7 @@ pub(crate) async fn snapshot_for(
         settings,
         program: context.music.presence(),
         layout,
+        roles: roles.view_for(user).map_err(internal)?,
         photo,
         theme,
         users,
@@ -66,7 +69,7 @@ pub(crate) async fn snapshot_for(
         alert: crate::files::current_alert(context),
         member_count,
     };
-    Ok((server_info::snapshot(viewer, view), viewer.role))
+    Ok(server_info::snapshot(viewer, view))
 }
 
 /// Sends `view_refreshed` to `user` if online: what they are allowed
@@ -102,7 +105,7 @@ async fn refresh_once(context: &Context, user: UserId) -> Result<Option<Vec<Deck
         let session = context.hub.session_of(user).await.map_err(internal)?;
         let guest = session.as_ref().and_then(|session| session.guest);
         let users = context.hub.users_for(user).await.map_err(internal)?;
-        let (server, _) = snapshot_for(context, (user, guest), users).await?;
+        let server = snapshot_for(context, (user, guest), users).await?;
         Ok((since, session.map(|_| server)))
     };
     let send = async |(since, server): (RightsRevision, Option<ServerSnapshot>)| {
@@ -143,12 +146,12 @@ impl Effect {
     }
 }
 
-/// What follows a change of the role of `user` (promotion, demotion, admin
-/// token), whose write already published the new rights: `role_changed`, then
-/// a demoted admin lost their priority (F429), left a reserved voice channel
-/// and lost what they may no longer share or launch (F119, F541). The target
-/// receives `view_refreshed` (F75), and the admins `members_changed`, even if
-/// the rest failed: the role is written (F584).
+/// What follows a role given to `user` or taken back (F594, admin token), whose
+/// write already published the new rights: `member_roles_changed`, then whoever
+/// lost a right lost their priority (F429), left a reserved voice channel and
+/// lost what they may no longer share or launch (F119, F541). The target
+/// receives `view_refreshed` (F75), and those who list the members
+/// `members_changed`, even if the rest failed: the role is written (F584).
 pub(crate) async fn follow_role(
     context: &Context,
     user: UserId,
@@ -163,12 +166,32 @@ pub(crate) async fn follow_role(
     refreshed
 }
 
+/// What follows a change of the roles themselves, whose write already published
+/// the new rights: those of `changed`, whose rights on the server are not what
+/// they were, receive `view_refreshed` if they are connected, and those who
+/// list the members `members_changed`.
+pub(crate) async fn follow_roles(context: &Context, changed: &[UserId]) -> Result<(), ErrorCode> {
+    let refreshed = refresh_all(context, changed).await;
+    crate::members::changed(context).await?;
+    refreshed
+}
+
+async fn refresh_all(context: &Context, users: &[UserId]) -> Result<(), ErrorCode> {
+    for session in context.hub.sessions().await.map_err(internal)? {
+        let user = session.user.user_id;
+        if users.contains(&user) {
+            refresh(context, user).await?;
+        }
+    }
+    Ok(())
+}
+
 /// What follows a change of the channels, whose write already published the
 /// new rights: `layout_changed` filtered for each, seats and videos freed. The
 /// contents of the deleted channels are erased, then the sessions that gain
 /// access to an existing channel (opened to everyone) receive
-/// `view_refreshed`, but `moved`, whose role changed too: they receive it with
-/// their role.
+/// `view_refreshed`, but `moved`, whose roles changed too: they receive it with
+/// their roles.
 pub(crate) async fn follow_layout(
     context: &Context,
     applied: Applied,
@@ -184,17 +207,17 @@ pub(crate) async fn follow_layout(
         crate::files::collect(context).await;
     }
     for session in context.hub.sessions().await.map_err(internal)? {
-        let user = session.user;
-        if !moved.contains(&user.user_id) && gains_access(user.role, &before, &after) {
-            refresh(context, user.user_id).await?;
+        let user = session.user.user_id;
+        if !moved.contains(&user) && gains_access(session.powers, &before, &after) {
+            refresh(context, user).await?;
         }
     }
     Ok(())
 }
 
-/// Does `role` now see a channel that already existed but was hidden from them?
-fn gains_access(role: Role, before: &Layout, after: &Layout) -> bool {
-    let viewer = Viewer::new(role, Default::default());
+/// Does someone with these powers now see a channel that already existed but was hidden from them?
+fn gains_access(powers: Powers, before: &Layout, after: &Layout) -> bool {
+    let viewer = Viewer::new(powers, Default::default());
     let seen_before = rights::visible_channels(viewer, before);
     rights::visible_channels(viewer, after)
         .iter()
@@ -237,14 +260,14 @@ mod tests {
     fn only_a_channel_made_public_is_a_gain() {
         let reserved = layout(vec![channel(1, ChannelAudience::Admins)]);
         let public = layout(vec![channel(1, ChannelAudience::Everyone)]);
-        assert!(gains_access(Role::Member, &reserved, &public));
-        assert!(!gains_access(Role::Admin, &reserved, &public));
-        assert!(!gains_access(Role::Member, &public, &reserved));
+        assert!(gains_access(Powers::member(), &reserved, &public));
+        assert!(!gains_access(Powers::admin(), &reserved, &public));
+        assert!(!gains_access(Powers::member(), &public, &reserved));
         // A created channel arrives through `layout_changed`, without full state.
         let created = layout(vec![
             channel(1, ChannelAudience::Admins),
             channel(2, ChannelAudience::Everyone),
         ]);
-        assert!(!gains_access(Role::Member, &reserved, &created));
+        assert!(!gains_access(Powers::member(), &reserved, &created));
     }
 }

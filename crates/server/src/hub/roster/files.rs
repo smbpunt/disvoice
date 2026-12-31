@@ -88,7 +88,8 @@ impl Roster {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Nickname, OnlineUser, Role};
+    use crate::rights::fixtures::{Rank, standing_of};
+    use disvoice_protocol::{Nickname, OnlineUser};
     use tokio::sync::mpsc;
 
     use super::*;
@@ -112,7 +113,7 @@ mod tests {
         let user = OnlineUser {
             user_id,
             nickname: Nickname::new(format!("user{id}")).unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status: disvoice_protocol::Status::Online,
             avatar: None,
         };

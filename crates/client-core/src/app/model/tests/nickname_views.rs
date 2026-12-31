@@ -3,9 +3,9 @@
 //! results, the home, the reply band and the "who reacted" tooltip
 //! show the new nickname, even for what was read before the rename.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    MentionSet, MentionedUsers, MessageBody, Nickname, OwnReaction, ProfileEvent, Role,
-    ServerMessage,
+    MentionSet, MentionedUsers, MessageBody, Nickname, OwnReaction, ProfileEvent, ServerMessage,
 };
 
 use super::home::busy;

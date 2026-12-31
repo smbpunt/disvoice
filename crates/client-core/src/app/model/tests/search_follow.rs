@@ -4,7 +4,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelFormatting, Role, SearchScope, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ChannelFormatting, SearchScope, ServerMessage};
 
 use super::pins::{DONE, MORE, SERVER, opened};
 use super::search::{found, items, results, search, search_request, shown, written};

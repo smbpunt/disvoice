@@ -1,6 +1,7 @@
 //! The model and the server states of a test, driven as the engine does.
 
-use disvoice_protocol::{Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::ServerMessage;
 
 use super::super::AppModel;
 use super::{TestStates, saved, slide, themes, welcome};

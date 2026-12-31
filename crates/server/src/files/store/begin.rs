@@ -102,7 +102,7 @@ where
             bound: bound_of(destination),
             thumbnail: file.content.thumbnail_size().map_or(0, |t| t.get()),
             pending: store.pending_count(owner)?,
-            member_bound: rights::bound_by_member_quota(viewer.role),
+            member_bound: rights::bound_by_member_quota(viewer.powers),
         };
         let usage = Usage {
             server: store.server_usage()?,
@@ -182,13 +182,13 @@ fn destination<S: ChannelLookup + FileReader>(
                 store,
                 (channel_id, policy),
                 (user, now),
-                Use::Write(viewer.role),
+                Use::Write(viewer.powers),
             )?
             .map_err(BeginError::Direct)?;
             Ok(Destination::Channel(channel_id))
         }
         UploadTarget::GifLibrary => {
-            crate::gifs::admit_import(viewer.role, parts.library, &file.content)?;
+            crate::gifs::admit_import(viewer.powers, parts.library, &file.content)?;
             Ok(Destination::GifLibrary)
         }
         UploadTarget::Avatar => {
@@ -196,12 +196,12 @@ fn destination<S: ChannelLookup + FileReader>(
             Ok(Destination::Avatar)
         }
         UploadTarget::ServerPhoto => {
-            rights::authorize_server_photo(viewer.role)?;
+            rights::authorize_server_photo(viewer.powers)?;
             rights::require_server_photo(parts.server_photo)?;
             Ok(Destination::ServerPhoto)
         }
         UploadTarget::ThemeBackground => {
-            rights::authorize_server_theme(viewer.role)?;
+            rights::authorize_server_theme(viewer.powers)?;
             Ok(Destination::ThemeBackground)
         }
     }

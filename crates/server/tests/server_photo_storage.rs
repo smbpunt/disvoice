@@ -16,9 +16,9 @@ mod storage_common;
 use avatar_common::{GENERAL, download, png};
 use common::{Client, config_with_admin};
 use direct_common::direct_with;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    CleanupAction, ClientMessage, Days, DeletionPolicy, ErrorCode, QuotaScope, Retention, Role,
-    ServerMessage,
+    CleanupAction, Days, DeletionPolicy, ErrorCode, QuotaScope, Retention, ServerMessage,
 };
 use files_common::{Session, file, stored_files};
 use server_photo_common::{begin, give};
@@ -77,32 +77,16 @@ async fn the_picture_counts_in_no_member_quota() {
         .await
         .unwrap();
     let user_id = alice.user_id;
-    let role = |role| ClientMessage::SetRole { user_id, role };
+    let role = |role| common::roles::set_role(user_id, role);
     let promote = role(Role::Admin);
     assert_eq!(root.ask(promote).await.0, Ok(()));
     alice
-        .wait_for(|m| {
-            matches!(
-                m,
-                ServerMessage::RoleChanged {
-                    role: Role::Admin,
-                    ..
-                }
-            )
-        })
+        .wait_for(|m| *m == common::roles::role_changed(user_id, Role::Admin))
         .await;
     give(&mut alice, address, &png(900, 2)).await;
     assert_eq!(root.ask(role(Role::Member)).await.0, Ok(()));
     alice
-        .wait_for(|m| {
-            matches!(
-                m,
-                ServerMessage::RoleChanged {
-                    role: Role::Member,
-                    ..
-                }
-            )
-        })
+        .wait_for(|m| *m == common::roles::role_changed(user_id, Role::Member))
         .await;
     assert_eq!(
         alice.begin(general, file("b", 1001)).await,

@@ -2,8 +2,9 @@
 //! (F182): tabs, open a server and leave it, call bar on
 //! each screen in voice, return to the call view.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    Nickname, OnlineUser, Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason,
+    Nickname, OnlineUser, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason,
 };
 
 use super::{BOB, DISCUSSION, Harness, SALON, channel, open_card, slide, user};
@@ -365,7 +366,7 @@ fn the_voice_volume_holds_without_the_voice_roster() {
             user: OnlineUser {
                 user_id: dave,
                 nickname: Nickname::new("Dave").expect("pseudo"),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: disvoice_protocol::Status::Online,
                 avatar: None,
             },

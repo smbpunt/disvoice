@@ -34,8 +34,8 @@ pub(crate) enum Scope {
         /// User told.
         user: UserId,
     },
-    /// Who watches a share (F460): its sharer and the admins, those who see
-    /// the channel.
+    /// Who watches a share (F460): its sharer and those who moderate the
+    /// voice, those who see the channel.
     Watchers {
         /// Voice channel of the share.
         channel: ChannelId,
@@ -62,7 +62,7 @@ pub(crate) enum Scope {
     /// The sessions that manage the music and videos: admins
     /// (`playback_status`, F546).
     PlaybackStatus,
-    /// The sessions that list the offline members and the bans: admins
+    /// The sessions that list the offline members and the bans
     /// (`members_changed`, F584).
     Members,
 }
@@ -123,10 +123,10 @@ impl Policies {
                 .channels
                 .get(&channel)
                 .is_some_and(|policy| rights::can_read_chat(viewer, *policy)),
-            Scope::Storage => rights::sees_storage(viewer.role),
-            Scope::PreviewSettings => rights::sees_preview_settings(viewer.role),
-            Scope::PlaybackStatus => rights::playback::sees_playback_status(viewer.role),
-            Scope::Members => rights::members::sees_members(viewer.role),
+            Scope::Storage => rights::sees_storage(viewer.powers),
+            Scope::PreviewSettings => rights::sees_preview_settings(viewer.powers),
+            Scope::PlaybackStatus => rights::playback::sees_playback_status(viewer.powers),
+            Scope::Members => rights::members::sees_members(viewer.powers),
         }
     }
 
@@ -141,8 +141,9 @@ impl Policies {
 mod tests {
     use super::*;
     use crate::rights::HistoryFloor;
+    use crate::rights::Powers;
     use disvoice_protocol::{
-        ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position, Role,
+        ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position,
     };
 
     fn channel(id: u64, audience: ChannelAudience, history: HistoryMode) -> ChannelInfo {
@@ -161,8 +162,8 @@ mod tests {
         }
     }
 
-    fn viewer(role: Role, floor: u64) -> Viewer {
-        Viewer::new(role, HistoryFloor::new(floor))
+    fn viewer(powers: Powers, floor: u64) -> Viewer {
+        Viewer::new(powers, HistoryFloor::new(floor))
     }
 
     fn policies(layout: &Layout) -> Policies {
@@ -188,7 +189,7 @@ mod tests {
     #[test]
     fn scopes_follow_the_rights_of_each_viewer() {
         let policies = policies(&layout(ChannelAudience::Admins));
-        let (member, admin) = (viewer(Role::Member, 5), viewer(Role::Admin, 5));
+        let (member, admin) = (viewer(Powers::member(), 5), viewer(Powers::admin(), 5));
         let public = ChannelId::new(1).unwrap();
         let reserved = ChannelId::new(2).unwrap();
         let message = |channel, id| Scope::Message {
@@ -229,7 +230,7 @@ mod tests {
     #[test]
     fn unknown_channels_reach_nobody_and_deleted_ones_keep_their_policy() {
         let mut policies = policies(&layout(ChannelAudience::Admins));
-        let member = viewer(Role::Member, 0);
+        let member = viewer(Powers::member(), 0);
         let unknown = ChannelId::new(9).unwrap();
         assert!(!policies.admits(other(), member, Scope::Channel(unknown)));
         policies.update(&Layout::default());
@@ -247,15 +248,15 @@ mod tests {
     fn departures_reach_the_leaving_user_exactly_once() {
         let policies = policies(&layout(ChannelAudience::Admins));
         let reserved = ChannelId::new(2).unwrap();
-        let (leaving, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
+        let (leaving, member) = (UserId::new(7).unwrap(), viewer(Powers::member(), 0));
         let departure = Scope::Departure {
             channel: reserved,
             user: leaving,
         };
         assert!(policies.admits(leaving, member, departure));
         assert!(!policies.admits(other(), member, departure));
-        assert!(policies.admits(other(), viewer(Role::Admin, 0), departure));
-        assert!(policies.admits(leaving, viewer(Role::Admin, 0), departure));
+        assert!(policies.admits(other(), viewer(Powers::admin(), 0), departure));
+        assert!(policies.admits(leaving, viewer(Powers::admin(), 0), departure));
     }
 
     /// F440: only the present user receives it, and no longer once the
@@ -263,14 +264,14 @@ mod tests {
     #[test]
     fn present_scope_reaches_that_user_only_while_they_see_the_channel() {
         let policies = policies(&layout(ChannelAudience::Admins));
-        let (present, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
+        let (present, member) = (UserId::new(7).unwrap(), viewer(Powers::member(), 0));
         let scope = |channel| Scope::Present {
             channel: ChannelId::new(channel).unwrap(),
             user: present,
         };
         assert!(policies.admits(present, member, scope(1)));
         assert!(!policies.admits(other(), member, scope(1)));
-        assert!(!policies.admits(other(), viewer(Role::Admin, 0), scope(1)));
+        assert!(!policies.admits(other(), viewer(Powers::admin(), 0), scope(1)));
         assert!(!policies.admits(present, member, scope(2)));
         let guest = Viewer {
             guest: ChannelId::new(2).ok(),
@@ -291,11 +292,11 @@ mod tests {
         };
         let reached = |scope| {
             [
-                (sharer, Role::Member),
-                (admin, Role::Admin),
-                (other(), Role::Member),
+                (sharer, Powers::member()),
+                (admin, Powers::admin()),
+                (other(), Powers::member()),
             ]
-            .map(|(user, role)| policies.admits(user, viewer(role, 0), scope))
+            .map(|(user, powers)| policies.admits(user, viewer(powers, 0), scope))
         };
         assert_eq!(reached(scope(1, None)), [true, true, false]);
         assert_eq!(reached(scope(2, None)), [false, true, false]);

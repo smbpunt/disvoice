@@ -12,7 +12,7 @@ use crate::rights::parts_for;
 /// user is `not_found`. A banned member keeps their profile. The status is
 /// the one the registry shows the caller: `null` for an offline member, and
 /// for an invisible one outside voice, whoever asks but themselves (F286).
-/// A disabled part reads empty, except for an admin (F312); the picture is
+/// A disabled part reads empty, except for whoever manages the members (F312); the picture is
 /// always given (F303). `direct` says what the caller can do from it,
 /// never a block (F378).
 pub(super) async fn fetch(
@@ -23,22 +23,22 @@ pub(super) async fn fetch(
 ) -> Result<(), ErrorCode> {
     let reader = caller.user_id;
     let now = context.clock.now();
-    let (role, stored, details, avatar, direct) = context
+    let (powers, stored, details, avatar, direct) = context
         .run(move |db| {
-            let role = db.role_now(reader)?;
+            let powers = db.powers_now(reader)?;
             let stored = store::read_profile(db, target)?;
             let details = parts::read_parts(db, target)?;
             let avatar = db.avatar_of(target)?;
-            let direct = crate::direct::availability(db, (reader, role), target, now)?;
-            Ok::<_, store::ProfileError>((role, stored, details, avatar, direct))
+            let direct = crate::direct::availability(db, (reader, powers), target, now)?;
+            Ok::<_, store::ProfileError>((powers, stored, details, avatar, direct))
         })
         .await?;
     let status = context.hub.status_seen(target, caller.user_id).await;
-    let (tagline, links) = parts_for(role, details.features, details.tagline, details.links);
+    let (tagline, links) = parts_for(powers, details.features, details.tagline, details.links);
     let profile = Profile {
         user_id: target,
         nickname: stored.nickname,
-        role: stored.role,
+        standing: stored.standing,
         status: status.map_err(internal)?,
         tagline,
         links,

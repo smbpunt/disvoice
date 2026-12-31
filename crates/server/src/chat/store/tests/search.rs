@@ -85,7 +85,7 @@ fn the_floor_hides_old_messages<S: Searching>(mut store: S) {
     let kept = post(&mut store, member(alice), full, "vieux café").id;
     let carol = create_user(&mut store, 3, "carol");
     let fresh = post(&mut store, member(alice), since_join, "café neuf").id;
-    let reader = viewer(Role::Member, carol.history_floor);
+    let reader = viewer(Powers::member(), carol.history_floor);
     assert_eq!(ids(&on_server(&store, reader, "cafe")), [fresh, kept]);
     assert_eq!(
         ids(&on_server(&store, member(alice).viewer, "cafe")),

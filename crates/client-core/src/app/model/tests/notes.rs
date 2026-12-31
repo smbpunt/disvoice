@@ -2,10 +2,11 @@
 //! sentence in the thread, its excerpt wherever a message is quoted, and
 //! nothing that counts, rings or notifies.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChatMessage, EntryNote, MessageContent, Nickname, PlaybackCount, PlaybackMedia, PlaybackNote,
-    PlaybackOutcome, PlaylistId, PlaylistNote, PreviewTitle, QuotedContent, Reply, Role,
-    ServerMessage, VideoId,
+    PlaybackOutcome, PlaylistId, PlaylistNote, PreviewTitle, QuotedContent, Reply, ServerMessage,
+    VideoId,
 };
 
 use super::alerts::cues;

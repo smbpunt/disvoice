@@ -31,24 +31,17 @@ const EXCLUDED: &str = "client-core/src/app/runtime/measure";
 
 /// Lines allowed to read a role or a policy, by file, and why. One more line,
 /// even in these files, makes the test fail.
-const SHOWN: [(&str, &str, &[&str]); 15] = [
+const SHOWN: [(&str, &str, &[&str]); 13] = [
     (
-        "client-core/src/state/mod.rs",
-        "keeps my role, for `rights.rs`",
+        "client-core/src/state/role.rs",
+        "says whether someone is an admin, to show it, until T272",
         &[
-            "let mut state = Self::from_snapshot(me, welcome.role, &welcome.server, now);",
-            "self.role",
+            "if standing.has(Protection::Admin) {",
+            "Access::Admin { .. } => Self::Admin,",
+            "Access::Member { .. } => Self::Member,",
+            "let role_id = known.find(|role| role.kind == RoleKind::Admin)?.id;",
+            "Role::mine(&self.roles)",
         ],
-    ),
-    (
-        "client-core/src/state/layout.rs",
-        "keeps my role across a refreshed view",
-        &[".map_or(self.role, |user| user.role);"],
-    ),
-    (
-        "client-core/src/servers/link/online.rs",
-        "hands my role over to `rights.rs`, before there is a state",
-        &["let role = self.announced_role(welcome.role);"],
     ),
     (
         "client-core/src/app/model/events.rs",
@@ -64,6 +57,7 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
         "client-core/src/app/model/alerts.rs",
         "says that my role changed",
         &[
+            "role_changed(Role::mine(roles), known)",
             "Role::Admin if known.redeeming => Alert::default(),",
             "Role::Admin => Alert::target(CueKind::Promoted, AlertText::Promoted(server)),",
             "Role::Member => Alert::target(CueKind::Demoted, AlertText::Demoted(server)),",
@@ -73,8 +67,8 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
         "client-core/src/app/model/member_card/rights.rs",
         "names the role that the button gives, the one they do not have",
         &[
-            "profile.map(|profile| profile.role).or_else(|| {",
-            "online.map(|online| online.role)",
+            ".map(|profile| Role::of(&profile.standing))",
+            "online.map(|online| Role::of(&online.standing))",
             "Role::Admin => Role::Member,",
             "Role::Member => Role::Admin,",
         ],
@@ -82,7 +76,7 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
     (
         "client-core/src/app/view/member_card/mod.rs",
         "label of the role on the card",
-        &["MemberCardLabel::Role(profile.role).text(lang).to_owned(),"],
+        &["MemberCardLabel::Role(Role::of(&profile.standing))"],
     ),
     (
         "client-core/src/app/view/server.rs",
@@ -93,8 +87,8 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
         "client-core/src/app/view/admin/members.rs",
         "label and choice of the role of each member",
         &[
-            "role: user.role,",
-            "role: member.role,",
+            "role: Role::of(&user.standing),",
+            "role: Role::of(&member.standing),",
             "let role = MemberCardLabel::Role(known.role).text(self.lang);",
             "role: self.role(&known),",
             "&known.role,",
@@ -125,7 +119,7 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
         "client-core/src/admin_tools/users.rs",
         "label of the role in the list of users",
         &[
-            "let role = match profile.role {",
+            "let role = match Role::of(&profile.standing) {",
             "Role::Admin => \"admin\",",
             "Role::Member => \"membre\",",
         ],
@@ -143,8 +137,11 @@ const SHOWN: [(&str, &str, &[&str]); 15] = [
 ];
 
 /// Types whose variants say who may do something.
-const TYPES: [&str; 5] = [
+const TYPES: [&str; 8] = [
     "Role",
+    "RoleKind",
+    "Access",
+    "Protection",
     "ChannelAudience",
     "FilePolicy",
     "SharePolicy",
@@ -266,12 +263,15 @@ fn roles_and_policies_are_read_in_one_place() {
 fn each_way_to_read_a_right_is_found() {
     for source in [
         "if state.role() == Role::Admin {}",
+        "matches!(roles.access, Access::Admin { .. })",
+        "if standing.has(Protection::Admin) {}",
+        "role.kind == RoleKind::Admin",
         "if state.role() != other {}",
         "match user.role { _ => {} }",
         "let same = user\n    .role\n    .eq(&mine);",
-        "let admin = disvoice_protocol::Role::Admin;",
-        "use disvoice_protocol::Role as Rank;",
-        "use disvoice_protocol::Role::*;",
+        "let admin = disvoice_client_core::Role::Admin;",
+        "use disvoice_client_core::Role as Rank;",
+        "use disvoice_client_core::Role::*;",
         "matches!(policy, FilePolicy::Everyone)",
         "matches!(policy, SharePolicy::Nobody)",
         "matches!(policy, PlaybackPolicy::Admins)",
@@ -285,7 +285,7 @@ fn each_way_to_read_a_right_is_found() {
 #[test]
 fn what_is_not_a_right_is_not_found() {
     for source in [
-        "use disvoice_protocol::{Role, SharePolicy};",
+        "use disvoice_protocol::{Access, SharePolicy};",
         "SetRole(UserId, Role),",
         "ServersLabel::Role(name)",
         "// Role::Admin",

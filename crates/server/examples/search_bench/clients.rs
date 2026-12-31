@@ -93,7 +93,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::Disconnected { .. }
         | ServerMessage::UserConnected { .. }
         | ServerMessage::UserDisconnected { .. }
-        | ServerMessage::RoleChanged { .. }
+        | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }

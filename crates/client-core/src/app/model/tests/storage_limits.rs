@@ -3,8 +3,9 @@
 //! typed, total quota read-only when the environment sets it; banner shown
 //! to the admins of the server near its limit only.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaSource, Role,
+    ClientMessage, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaSource,
     ServerMessage, StorageAlert, StorageLimits, StorageReport,
 };
 

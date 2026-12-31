@@ -48,9 +48,9 @@ pub(super) async fn typing(
             return Err(DirectError::NotFound);
         };
         direct::enabled(standing.features, standing.kind)?;
-        let role = db.role_now(user)?;
+        let powers = db.powers_now(user)?;
         // Blocked, refused or read only: nothing relayed, nor said.
-        if direct::admit(standing, Use::Write(role)).is_err() {
+        if direct::admit(standing, Use::Write(powers)).is_err() {
             return Ok(Vec::new());
         }
         let blocks = db.blocks_among(channel)?;

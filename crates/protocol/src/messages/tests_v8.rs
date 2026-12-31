@@ -47,7 +47,7 @@ fn profile() -> Profile {
     Profile {
         user_id: user(7),
         nickname: nickname("Alice"),
-        role: Role::Admin,
+        standing: crate::types::tests_v17::admin(),
         status: Some(Status::DoNotDisturb),
         tagline: Some(Tagline::new("Toujours en vocal").unwrap()),
         links: ProfileLinks::new(vec![
@@ -238,7 +238,7 @@ fn profile_answer_and_server_counters_shapes() {
             profile: profile(),
         }),
         json!({"type": "profile", "request_id": 4, "profile": {
-            "user_id": 7, "nickname": "Alice", "role": "admin", "status": "do_not_disturb",
+            "user_id": 7, "nickname": "Alice", "roles": [1], "protections": ["admin"], "status": "do_not_disturb",
             "tagline": "Toujours en vocal",
             "links": [{"site": "github", "handle": "alice"},
                       {"site": "youtube", "handle": "alice.tv"}],
@@ -288,11 +288,11 @@ fn new_error_codes_shapes() {
 
 #[test]
 fn welcome_carries_nickname_and_server_counters() {
-    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
+    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
         "categories": [], "channels": [],
-        "users": [{"user_id": 1, "nickname": "alice", "role": "member",
+        "users": [{"user_id": 1, "nickname": "alice", "roles": [4], "protections": [],
                    "status": "invisible", "avatar": null},
-                  {"user_id": 2, "nickname": "bob", "role": "admin",
+                  {"user_id": 2, "nickname": "bob", "roles": [1], "protections": ["admin"],
                    "status": "do_not_disturb", "avatar": "b2"}],
         "voice_states": [], "unread": [], "shares": [], "webcams": [], "playbacks": [],
         "video_limits": VideoLimits::default(),
@@ -304,7 +304,7 @@ fn welcome_carries_nickname_and_server_counters() {
         "features": {"direct_messages": "enabled", "groups": "enabled", "server_photo": "enabled",
                      "link_previews": "enabled", "playback": "enabled", "music": "disabled"}});
     let welcome = json!({"type": "welcome", "user_id": 1, "nickname": "alice",
-        "role": "member", "server": snapshot, "file_token": "A".repeat(43),
+        "server": snapshot, "file_token": "A".repeat(43),
         "direct_policy": "everyone", "blocked": []});
     let read: ServerMessage = serde_json::from_value(welcome.clone()).unwrap();
     let ServerMessage::Welcome(parsed) = &read else {
@@ -345,7 +345,7 @@ fn user_connected_carries_status_and_avatar() {
         user: OnlineUser {
             user_id: user(3),
             nickname: nickname("carol"),
-            role: Role::Member,
+            standing: crate::types::tests_v17::member(),
             status,
             avatar: avatar.map(|id| AvatarId::new(id).unwrap()),
         },
@@ -353,10 +353,10 @@ fn user_connected_carries_status_and_avatar() {
     assert_server(
         connected(Status::Away, Some("c3")),
         json!({"type": "user_connected", "user": {"user_id": 3, "nickname": "carol",
-               "role": "member", "status": "away", "avatar": "c3"}}),
+               "roles": [4], "protections": [], "status": "away", "avatar": "c3"}}),
     );
     let frame = json!({"type": "user_connected", "user": {"user_id": 3,
-        "nickname": "carol", "role": "member", "status": "online", "avatar": null}});
+        "nickname": "carol", "roles": [4], "protections": [], "status": "online", "avatar": null}});
     assert_server(connected(Status::Online, None), frame.clone());
     for field in ["status", "avatar"] {
         let mut without = frame.clone();

@@ -2,7 +2,9 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use disvoice_protocol::{AdminToken, Nickname, PublicKey, Role, ServerName, Timestamp, UserId};
+use crate::rights::Powers;
+use crate::rights::fixtures::{Rank, powers};
+use disvoice_protocol::{AdminToken, Nickname, PublicKey, ServerName, Timestamp, UserId};
 
 use super::super::{Database, StoreError};
 use super::*;
@@ -116,13 +118,13 @@ async fn each_change_reaches_everyone_in_order_before_the_answer() {
         .unwrap()
         .unwrap();
     let promoted = log.take();
-    for (tables, role) in [(&created, Role::Member), (&promoted, Role::Admin)] {
+    for (tables, role) in [(&created, Rank::Visitor), (&promoted, Rank::Admin)] {
         let names: Vec<_> = tables.iter().map(|(name, _)| *name).collect();
         assert_eq!(names, NAMES);
         assert!(
             tables
                 .iter()
-                .all(|(_, table)| table.role_of(user) == Some(role))
+                .all(|(_, table)| table.powers_of(user) == Some(powers(role)))
         );
         assert!(
             tables
@@ -150,7 +152,7 @@ async fn a_transaction_gives_a_single_table() {
     let tables = log.take();
     assert_eq!(tables.len(), NAMES.len());
     for (_, table) in tables {
-        assert_eq!(table.role_of(user), Some(Role::Admin));
+        assert_eq!(table.powers_of(user), Some(Powers::admin()));
         assert_eq!(table.layout().channels.len(), 1);
     }
 }
@@ -191,8 +193,8 @@ async fn rights_that_could_not_be_read_are_published_later() {
     file.execute_batch(hide).unwrap();
     let promote = |store: &mut SqliteStore| store.add_admin_key(&key(1), Timestamp(2));
     assert!(database.call(promote).await.is_err());
-    let role = database.call(move |store| store.role_now(user)).await;
-    assert_eq!(role.unwrap().unwrap(), Role::Admin);
+    let now = database.call(move |store| store.powers_now(user)).await;
+    assert_eq!(now.unwrap().unwrap(), Powers::admin());
     assert_eq!(log.take().len(), 0);
 
     let show = "ALTER TABLE channels RENAME COLUMN hidden TO name";
@@ -207,5 +209,5 @@ async fn rights_that_could_not_be_read_are_published_later() {
         }
     };
     let tables = tokio::time::timeout(RETRY * 10, published).await.unwrap();
-    assert_eq!(tables[0].1.role_of(user), Some(Role::Admin));
+    assert_eq!(tables[0].1.powers_of(user), Some(Powers::admin()));
 }

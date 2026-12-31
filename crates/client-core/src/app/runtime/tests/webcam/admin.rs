@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, Role};
+use crate::state::Role;
 
 use super::super::alerts::{heard_for, heard_once, in_salon, notice_is, silent};
 use super::super::share::{participant, sharing_client};
@@ -23,10 +23,7 @@ async fn a_webcam_is_heard_once_and_turned_off_by_an_admin() {
     carole.add_server(server, "carole").await;
     let mut carole_sound = in_salon(&mut carole).await;
     let carole_id = participant(&mut carole, "carole").await;
-    let promoted = ClientMessage::SetRole {
-        user_id: carole_id,
-        role: Role::Admin,
-    };
+    let promoted = crate::state::role::fixtures::set_role(carole_id, Role::Admin);
     stage.bob_asks(promoted).await;
     heard_once(&mut carole_sound, CueKind::Promoted).await;
 

@@ -10,9 +10,10 @@ mod playback_common;
 mod raw_common;
 mod youtube_common;
 
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelId, ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
-    PlaybackEntryId, PlaybackFailure, PlaybackPolicy, PlaybackState, Role, ServerMessage, UserId,
+    PlaybackEntryId, PlaybackFailure, PlaybackPolicy, PlaybackState, ServerMessage, UserId,
 };
 use files_common::Session;
 use play_common::{Bench, CHANNELS, Launched, Refused, join, watch};
@@ -24,7 +25,7 @@ const REFUSED: Launched = Err(Refused::Error(ErrorCode::Forbidden));
 const TOO_LATE: Launched = Err(Refused::Failed(PlaybackFailure::NoLongerAllowed));
 
 async fn set_role(admin: &mut Session, user_id: UserId, role: Role) {
-    let request = ClientMessage::SetRole { user_id, role };
+    let request = common::roles::set_role(user_id, role);
     admin.ask(request).await.0.unwrap();
 }
 

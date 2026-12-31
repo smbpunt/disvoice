@@ -2,7 +2,8 @@
 //! closing without effect, arrows, empty list, current value out of the
 //! list, Escape before everything else, one list at a time.
 
-use disvoice_protocol::{ErrorCode, Role};
+use crate::state::Role;
+use disvoice_protocol::ErrorCode;
 
 use super::{BOB, Harness, open_card};
 use crate::app::intent::{

@@ -3,14 +3,15 @@
 //! the server shown, one setting changed at a time, refusals said, admins
 //! only.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChannelKind, ClientMessage, ErrorCode, FrameRate, Role, ServerMessage, ShareDefinition,
-    SharePolicy, VideoBitrate, VideoDefinition, VideoEvent, VideoLimits, VideoRequest,
-    WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    ChannelKind, ClientMessage, ErrorCode, FrameRate, ServerMessage, ShareDefinition, SharePolicy,
+    VideoBitrate, VideoDefinition, VideoEvent, VideoLimits, VideoRequest, WebcamBitrate,
+    WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::admin_channels::open_settings;
-use super::{DISCUSSION, Harness, ME, SALON, channel, user};
+use super::{DISCUSSION, Harness, SALON, channel};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent, VideoLimit,
@@ -365,10 +366,7 @@ fn only_an_admin_has_the_video_settings() {
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);
     assert!(admin_view(&demoted).is_some());
-    let demotion = ServerMessage::RoleChanged {
-        user_id: user(ME),
-        role: Role::Member,
-    };
+    let demotion = crate::state::role::fixtures::my_role(Role::Member);
     demoted.message(A, demotion);
     for harness in [&mut member, &mut demoted] {
         assert_eq!(admin_view(harness), None);

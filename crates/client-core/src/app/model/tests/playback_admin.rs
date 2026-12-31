@@ -2,14 +2,15 @@
 //! channel and the switch of the server, as the server last told them; state of
 //! the music program (F546).
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelKind, ClientMessage, CompanionState, DirectEvent, ErrorCode, FeatureState,
-    PlaybackEvent, PlaybackPolicy, PlaybackRequest, Role, ServerFeatures, ServerMessage,
+    PlaybackEvent, PlaybackPolicy, PlaybackRequest, ServerFeatures, ServerMessage,
     companion::{CompanionFault, CompanionVersion},
 };
 
 use super::admin_channels::open_settings;
-use super::{DISCUSSION, Harness, ME, SALON, channel, user, welcome};
+use super::{DISCUSSION, Harness, SALON, channel, welcome};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{AdminView, ModalView, SelectView};
@@ -153,10 +154,7 @@ fn only_an_admin_has_these_settings() {
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);
     assert!(admin_view(&demoted).is_some());
-    let demotion = ServerMessage::RoleChanged {
-        user_id: user(ME),
-        role: Role::Member,
-    };
+    let demotion = crate::state::role::fixtures::my_role(Role::Member);
     demoted.message(A, demotion);
     for harness in [&mut member, &mut demoted] {
         assert_eq!(admin_view(harness), None);

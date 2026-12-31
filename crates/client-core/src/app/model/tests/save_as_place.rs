@@ -4,7 +4,8 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::ServerMessage;
 
 use super::pictures::{file_id, picture, pictures, thread, with_files};
 use super::pins::SERVER;

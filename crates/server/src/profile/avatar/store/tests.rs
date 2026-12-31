@@ -13,7 +13,9 @@ use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::{MessageDraft, MessageReader, MessageWriter};
 use crate::files::{BlobIndex, Part, Signature, UploadDraft, UsageReader};
 use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::moderation::AdminKeys;
 use crate::profile::ProfileFeaturesWriter;
+use crate::roles::RolesReader;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -33,6 +35,8 @@ trait Store:
     + MessageReader
     + MessageWriter
     + ChannelWriter
+    + RolesReader
+    + AdminKeys
 {
 }
 impl<S> Store for S where
@@ -51,6 +55,8 @@ impl<S> Store for S where
         + MessageReader
         + MessageWriter
         + ChannelWriter
+        + RolesReader
+        + AdminKeys
 {
 }
 
@@ -256,8 +262,10 @@ fn removal_checks_the_right_then_the_picture<S: Store>(mut store: S) {
         Some((b"\x89PNG\r\n\x1a\n", Signature::Png)),
     );
     attach(&mut store, (bob, Timestamp(0)), png).unwrap();
-    let member = (alice.user, Role::Member);
-    let admin = (alice.user, Role::Admin);
+    let admin = session(&mut store, 3).user;
+    let key = store.user_by_id(admin).unwrap().unwrap().public_key;
+    store.add_admin_key(&key, Timestamp(0)).unwrap();
+    let member = alice.user;
     let unknown = disvoice_protocol::UserId::new(99).unwrap();
     assert_eq!(
         refused(remove(&mut store, member, bob.user).unwrap_err()),
@@ -276,7 +284,7 @@ fn removal_checks_the_right_then_the_picture<S: Store>(mut store: S) {
         ErrorCode::NotFound
     );
     photos(&mut store, FeatureState::Disabled);
-    let own = (bob.user, Role::Member);
+    let own = bob.user;
     assert_eq!(
         refused(remove(&mut store, own, bob.user).unwrap_err()),
         ErrorCode::ProfilePartDisabled
@@ -340,7 +348,7 @@ fn messages_carry_the_picture_of_their_author<S: Store>(mut store: S) {
         panic!("picture expected");
     };
     assert_eq!(read(&store), Some(avatar));
-    remove(&mut store, (alice.user, Role::Member), alice.user).unwrap();
+    remove(&mut store, alice.user, alice.user).unwrap();
     assert_eq!(read(&store), None);
 }
 

@@ -3,7 +3,8 @@
 //! a failed or refused picture, a new identifier; and the "Storage" tab's
 //! line.
 
-use disvoice_protocol::{FeatureState, ProfileEvent, ProfileFeatures, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{FeatureState, ProfileEvent, ProfileFeatures, ServerMessage};
 
 use super::member_card::{card, open_card};
 use super::photos::{SERVER, arrive, avatar, cancels, fetches, key, picture, pictured, set_avatar};

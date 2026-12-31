@@ -2,7 +2,8 @@
 //! edits, click that jumps or that the server refuses, results
 //! requested again when what I can read changes, excerpts and spoilers.
 
-use disvoice_protocol::{ErrorCode, HistoryMode, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, HistoryMode, ServerMessage};
 
 use super::pins::{DONE, MORE, SERVER, opened, refuse};
 use super::search::{found, items, results, search, search_request, shown, written};

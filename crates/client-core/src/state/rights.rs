@@ -1,15 +1,15 @@
 //! What I may do on a server, read here and nowhere else in the client: a
 //! right of the server ([`ServerState::may`]), an action in a place of chat
-//! or voice ([`ServerState::may_in`]), a gesture on a member or on their
-//! message ([`ServerState::may_on`]). The rest of the client reads a role or
+//! or voice ([`ServerState::may_in`]), a gesture on a member
+//! ([`ServerState::may_on`]) or on a message ([`ServerState::may_on_message`]). The rest of the client reads a role or
 //! a channel policy only to show it, which `tests/rights_in_one_place.rs`
 //! checks.
 //!
-//! The names are those of V1.16; the answers still come from the two roles
-//! and the channel policies of protocol 16. They only hide or grey what the
-//! server would refuse: it checks everything again and stays the judge. What
-//! is not a right stays with the caller: the connection, a feature switched
-//! off, a member who is not there.
+//! The rights of the server are those that it gives me ([`Access`]); the
+//! channels still have the policies of before (T269). They only hide or grey
+//! what the server would refuse: it checks everything again and stays the
+//! judge. What is not a right stays with the caller: the connection, a feature
+//! switched off, a member who is not there.
 
 #![cfg_attr(
     not(feature = "share"),
@@ -17,8 +17,9 @@
 )]
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChannelKind, FilePolicy, PlaybackPolicy, Role,
-    SharePolicy, UserId,
+    Access, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage, FilePolicy,
+    PlaybackPolicy, Protection, RoleId, RoleKind, RolesView, ServerRight as GivenRight,
+    SharePolicy, Standing, UserId,
 };
 
 use super::ServerState;
@@ -35,8 +36,6 @@ pub(crate) enum ServerRight {
     ModerateVoice,
     /// Kick, ban, correct a nickname or a profile.
     ManageMembers,
-    /// Give or take away a role.
-    GrantRoles,
     /// Import, rename and remove the GIFs of the library.
     ManageGifs,
     /// What stays with the admins: the administration page, the settings of
@@ -92,8 +91,6 @@ pub(crate) enum MemberGesture {
     CleanProfile,
     /// Give them a role, or take it away.
     GiveRole,
-    /// On a message they wrote in this place.
-    Message(ChannelId, MessageGesture),
 }
 
 /// Gesture on a message, mine or not.
@@ -106,31 +103,34 @@ pub(crate) enum MessageGesture {
 }
 
 impl ServerRight {
-    /// Does this role give the right? For what is told before it enters the
+    /// Do my roles give the right? For what is told before it enters the
     /// state; anywhere else, [`ServerState::may`].
-    pub(crate) fn given_by(self, role: Role) -> bool {
-        match self {
-            Self::ModerateMessages
-            | Self::ModerateVoice
-            | Self::ManageMembers
-            | Self::GrantRoles
-            | Self::ManageGifs
-            | Self::Administer => is_admin(role),
+    pub(crate) fn given_by(self, roles: &RolesView) -> bool {
+        let right = match self {
+            Self::ModerateMessages => GivenRight::ModerateMessages,
+            Self::ModerateVoice => GivenRight::ModerateVoice,
+            Self::ManageMembers => GivenRight::ManageMembers,
+            Self::ManageGifs => GivenRight::ManageGifs,
+            Self::Administer => return is_admin(roles),
+        };
+        match &roles.access {
+            Access::Admin { .. } => true,
+            Access::Member { rights, .. } => rights.as_slice().contains(&right),
         }
     }
 }
 
-fn is_admin(role: Role) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => false,
+fn is_admin(roles: &RolesView) -> bool {
+    match roles.access {
+        Access::Admin { .. } => true,
+        Access::Member { .. } => false,
     }
 }
 
 impl ServerState {
     /// Do I have this right on the server?
     pub(crate) fn may(&self, right: ServerRight) -> bool {
-        right.given_by(self.role())
+        right.given_by(&self.roles)
     }
 
     /// May I do this in `place`?
@@ -174,32 +174,95 @@ impl ServerState {
         }
     }
 
-    /// May I do this to `member`? To myself, only what concerns my messages:
-    /// the rest of what is mine is not a gesture on a member.
+    /// May I do this to `member`? Nothing to myself. What protects them is only
+    /// known here of whoever is connected; of the others, see
+    /// [`may_on_known`](Self::may_on_known).
     pub(crate) fn may_on(&self, member: UserId, gesture: MemberGesture) -> bool {
+        self.may_on_known(member, None, gesture)
+    }
+
+    /// The same, `told` being what a profile says of the roles of the member,
+    /// for whoever is not connected.
+    pub(crate) fn may_on_known(
+        &self,
+        member: UserId,
+        told: Option<&Standing>,
+        gesture: MemberGesture,
+    ) -> bool {
         let mine = member == self.user_id();
         match gesture {
             MemberGesture::Mute
             | MemberGesture::MoveVoice
             | MemberGesture::StopShare
-            | MemberGesture::StopWebcam => !mine && self.may(ServerRight::ModerateVoice),
+            | MemberGesture::StopWebcam => {
+                let protected = self.is_protected((member, told), &[Protection::Admin]);
+                !mine
+                    && !protected
+                    && self.may(ServerRight::ModerateVoice)
+                    && self.reaches_in_voice(member)
+            }
             MemberGesture::Kick
             | MemberGesture::Ban
             | MemberGesture::Rename
-            | MemberGesture::CleanProfile => !mine && self.may(ServerRight::ManageMembers),
-            MemberGesture::GiveRole => !mine && self.may(ServerRight::GrantRoles),
-            MemberGesture::Message(place, MessageGesture::Delete) => {
-                mine || self.moderates_messages(place)
+            | MemberGesture::CleanProfile => {
+                let stopped_by = [Protection::Admin, Protection::ManageMembers];
+                let protected = self.is_protected((member, told), &stopped_by);
+                !mine && !protected && self.may(ServerRight::ManageMembers)
             }
-            // In a conversation too, for an admin who takes part in it (F395).
-            MemberGesture::Message(_, MessageGesture::RemovePreview) => {
-                mine || self.may(ServerRight::ModerateMessages)
+            // The only choice for now is to be an admin or not (T272).
+            MemberGesture::GiveRole => !mine && self.is_admin(),
+        }
+    }
+
+    /// May I do this to a message, mine or not? In a conversation, to mine
+    /// only: nobody moderates it.
+    pub(crate) fn may_on_message(&self, message: &ChatMessage, gesture: MessageGesture) -> bool {
+        match gesture {
+            MessageGesture::Delete | MessageGesture::RemovePreview => {
+                let mine = message.author_id == self.user_id();
+                let protected = self.shows_admin(message.author_role) && !self.is_admin();
+                mine || (!protected && self.moderates_messages(message.channel_id))
             }
         }
     }
 
+    /// Does one of these protect this member from me?
+    fn is_protected(
+        &self,
+        (member, told): (UserId, Option<&Standing>),
+        protections: &[Protection],
+    ) -> bool {
+        let user = self.users().iter().find(|user| user.user_id == member);
+        let standing = user.map(|user| &user.standing).or(told);
+        let protects = |kind: &Protection| standing.is_some_and(|standing| standing.has(*kind));
+        !self.is_admin() && protections.iter().any(protects)
+    }
+
+    /// Is it the admins' role, the highest one, always shown first?
+    fn shows_admin(&self, role: RoleId) -> bool {
+        let mut known = self.roles.list.as_slice().iter();
+        known.any(|known| known.id == role && known.kind == RoleKind::Admin)
+    }
+
+    /// Only the admins act on whoever is out of the voice channels that they
+    /// see (F600).
+    fn reaches_in_voice(&self, member: UserId) -> bool {
+        let channel = self
+            .voice_channel_of(member)
+            .and_then(|id| self.channel(id));
+        self.is_admin() || channel.is_some_and(|info| self.sees(info))
+    }
+
+    /// Do I see it, otherwise than as a guest (F110)?
+    fn sees(&self, info: &ChannelInfo) -> bool {
+        match info.audience {
+            ChannelAudience::Everyone => true,
+            ChannelAudience::Admins => self.is_admin(),
+        }
+    }
+
     fn is_admin(&self) -> bool {
-        is_admin(self.role())
+        is_admin(&self.roles)
     }
 
     fn in_conversation(&self, place: ChannelId) -> bool {
@@ -239,14 +302,11 @@ impl ServerState {
         let ChannelKind::Voice { playback, .. } = info.kind else {
             return false;
         };
-        let sees = match info.audience {
-            ChannelAudience::Everyone => true,
-            ChannelAudience::Admins => self.is_admin(),
-        };
-        sees && match playback {
-            PlaybackPolicy::Everyone => true,
-            PlaybackPolicy::Admins => self.is_admin(),
-            PlaybackPolicy::Nobody => false,
-        }
+        self.sees(info)
+            && match playback {
+                PlaybackPolicy::Everyone => true,
+                PlaybackPolicy::Admins => self.is_admin(),
+                PlaybackPolicy::Nobody => false,
+            }
     }
 }

@@ -1,7 +1,8 @@
 //! "Profile" tab (F288, F292, F294): links typed then saved, and the
 //! automatic absence.
 
-use disvoice_protocol::{LinkSite, ProfileRequest, Role};
+use crate::state::Role;
+use disvoice_protocol::{LinkSite, ProfileRequest};
 
 use super::Harness;
 use super::profile_page::{ALPHA, answer, github, mine, open, page, profile, sent};

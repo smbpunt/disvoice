@@ -2,7 +2,8 @@
 //! their profile once read, and after a reconnection only once that
 //! profile is read again.
 
-use disvoice_protocol::{ProfileEvent, RequestId, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ProfileEvent, RequestId, ServerMessage};
 
 use super::member_card::{card, fetched, open_card, profile};
 use super::photos::{SERVER, arrive, avatar, fetches, key, picture};

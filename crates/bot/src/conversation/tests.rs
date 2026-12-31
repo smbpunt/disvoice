@@ -27,6 +27,7 @@ pub(crate) fn message_of(id: u64, author: &str, content: MessageContent) -> Chat
         id: Id::new(id).unwrap(),
         channel_id: Id::new(5).unwrap(),
         author_id: Id::new(2).unwrap(),
+        author_role: disvoice_protocol::Id::new(2).unwrap(),
         author_nickname: Nickname::new(author).unwrap(),
         author_avatar: None,
         content,

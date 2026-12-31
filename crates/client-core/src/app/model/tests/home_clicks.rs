@@ -2,7 +2,8 @@
 //! marked as read, a card without unreads opens the remembered room, and the
 //! forced return to the home folds "Talking about you".
 
-use disvoice_protocol::{Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::ServerMessage;
 
 use super::home::{busy, set_unread, unread};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, SALON, channel, message};

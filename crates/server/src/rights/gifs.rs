@@ -2,9 +2,9 @@
 //! who manages it. Reading it is open to every session; sending one of its
 //! GIFs is sending a file (`files`).
 
-use disvoice_protocol::{ChannelAudience, Role};
+use disvoice_protocol::ChannelAudience;
 
-use super::{Action, ChannelPolicy, Denied, Place, authorize};
+use super::{Action, ChannelPolicy, Denied, Place, Powers, authorize};
 
 /// Do the GIFs sent in a channel set by `policy` feed the library, and
 /// count as sends of its GIFs (F249, F250)? Only in a channel of the layout
@@ -17,15 +17,19 @@ pub(crate) fn feeds_gif_library(policy: ChannelPolicy) -> bool {
     }
 }
 
-/// Authorizes a user of this role to import, rename and remove GIFs, and
-/// to enable or disable the library (F251, F252): admins only.
-pub(crate) fn authorize_gif_library(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageGifs)
+/// Authorizes someone to import, rename and remove GIFs (F251, F598).
+pub(crate) fn authorize_gifs(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageGifs)
+}
+
+/// Authorizes someone to enable or disable the library (F252): admins only.
+pub(crate) fn authorize_gif_library(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageServer)
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ErrorCode, HistoryMode};
+    use disvoice_protocol::{ErrorCode, HistoryMode, ServerRight};
 
     use super::*;
 
@@ -57,10 +61,19 @@ mod tests {
         assert!(!feeds_gif_library(conversation));
     }
 
+    /// F251, F252, F598: managing the GIFs is not switching the library.
     #[test]
-    fn only_admins_manage_the_library() {
-        assert!(authorize_gif_library(Role::Admin).is_ok());
-        let denied = authorize_gif_library(Role::Member).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+    fn the_gifs_are_managed_by_right_and_the_library_by_the_admins() {
+        for right in ServerRight::ALL {
+            let powers = Powers::with(right);
+            let manages = right == ServerRight::ManageGifs;
+            assert_eq!(authorize_gifs(powers).is_ok(), manages, "{right:?}");
+            assert!(authorize_gif_library(powers).is_err(), "{right:?}");
+        }
+        for allowed in [authorize_gifs, authorize_gif_library] {
+            assert!(allowed(Powers::admin()).is_ok());
+            let denied = allowed(Powers::member()).unwrap_err();
+            assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+        }
     }
 }

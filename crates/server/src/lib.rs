@@ -33,6 +33,7 @@ mod profile;
 mod provisioning;
 mod random;
 mod rights;
+mod roles;
 mod server;
 mod server_info;
 mod server_photo;

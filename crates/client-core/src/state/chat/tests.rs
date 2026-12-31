@@ -6,6 +6,7 @@ fn message(id: u64, author: u64) -> ChatMessage {
         id: MessageId::new(id).unwrap(),
         channel_id: ChannelId::new(1).unwrap(),
         author_id: UserId::new(author).unwrap(),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new("auteur").unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),

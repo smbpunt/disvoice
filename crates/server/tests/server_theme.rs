@@ -14,9 +14,10 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use common::{Client, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    BackgroundFormat, BanDuration, ClientMessage, ErrorCode, FileToken, RequestId, Role,
-    ServerMessage, ServerPassword, ThemeId, ThemeRequest, UserId,
+    BackgroundFormat, BanDuration, ClientMessage, ErrorCode, FileToken, RequestId, ServerMessage,
+    ServerPassword, ThemeId, ThemeRequest, UserId,
 };
 use files_common::{Session, stored_files};
 use raw_common::{Raw, Received};
@@ -33,7 +34,7 @@ async fn welcomed(server: SocketAddr, nickname: &str) -> Option<ThemeId> {
 
 /// `set_role`, as `admin`.
 async fn set_role(admin: &mut Session, user_id: UserId, role: Role) {
-    let request = ClientMessage::SetRole { user_id, role };
+    let request = common::roles::set_role(user_id, role);
     assert_eq!(admin.ask(request).await.0, Ok(()));
 }
 
@@ -173,7 +174,7 @@ async fn a_demotion_counts_before_the_session_reads_it() {
         let user_id = chief.user_id;
         set_role(&mut root, user_id, Role::Admin).await;
         let role = Role::Member;
-        let demotion = ClientMessage::SetRole { user_id, role };
+        let demotion = common::roles::set_role(user_id, role);
         let removal = ClientMessage::Theme(ThemeRequest::RemoveServerTheme);
         chief.raw.send(500, demotion).await;
         chief.raw.send(501, set_request(&bare("Givre"), None)).await;

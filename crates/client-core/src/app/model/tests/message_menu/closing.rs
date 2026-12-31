@@ -2,7 +2,8 @@
 
 use super::{open, open_on, sent};
 
-use disvoice_protocol::{ErrorCode, History, HistoryState, PinnedMessages, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, History, HistoryState, PinnedMessages, ServerMessage};
 
 use super::super::call::in_call;
 use super::super::pins::{DONE, SERVER, chat, opened, page};

@@ -55,7 +55,7 @@ fn pinning_is_for_admins<S: Setup>(mut store: S) {
     let late = create_user(&mut store, 3, "carol");
     let late_admin = Requester {
         user_id: late.id,
-        viewer: viewer(Role::Admin, late.history_floor),
+        viewer: viewer(Powers::admin(), late.history_floor),
         now: Timestamp(0),
     };
     let unknown = MessageId::new(999).unwrap();
@@ -100,7 +100,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = viewer(Role::Member, carol.history_floor);
+    let carol = viewer(Powers::member(), carol.history_floor);
     let draft = MessageDraft {
         channel_id: channel,
         author_id: alice,

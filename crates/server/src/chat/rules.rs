@@ -55,6 +55,7 @@ mod tests {
             id: MessageId::new(id).unwrap(),
             channel_id: ChannelId::new(1).unwrap(),
             author_id: UserId::new(1).unwrap(),
+            author_role: disvoice_protocol::RoleId::new(4).unwrap(),
             author_nickname: Nickname::new("alice").unwrap(),
             author_avatar: None,
             content: disvoice_protocol::MessageContent::text(MessageBody::new("salut").unwrap()),

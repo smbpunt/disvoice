@@ -5,7 +5,8 @@ mod common;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::ConnectionError;
-use disvoice_protocol::{ErrorCode, Role, ServerMessage};
+use disvoice_client_core::Role;
+use disvoice_protocol::{ErrorCode, ServerMessage};
 
 /// F42: the first to enter the token becomes admin, the token is then
 /// invalidated, and the role persists.
@@ -45,11 +46,7 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
     )
     .await
     {
-        saw_promotion |= message
-            == ServerMessage::RoleChanged {
-                user_id: alice_id,
-                role: Role::Admin,
-            };
+        saw_promotion |= message == common::roles::role_changed(alice_id, Role::Admin);
     }
     assert!(saw_promotion);
     // F75: Alice receives the full state as seen by an admin.
@@ -65,14 +62,14 @@ async fn first_redeemer_of_admin_token_becomes_admin() {
     .await
     .expect("view_refreshed after the token");
     let me = refreshed.users.iter().find(|user| user.user_id == alice_id);
-    assert_eq!(me.map(|user| user.role), Some(Role::Admin));
+    assert_eq!(me.map(|user| Role::of(&user.standing)), Some(Role::Admin));
 
     alice_connection.close().await.unwrap();
     let again = alice
         .connect(server.local_addr(), "alice", None)
         .await
         .unwrap();
-    assert_eq!(again.welcome().role, Role::Admin);
+    assert_eq!(again.welcome().role(), Role::Admin);
     server.shutdown().await;
 
     let restarted = start_server(config(""), data.path()).await;
@@ -90,11 +87,11 @@ async fn configured_admin_key_is_admin() {
         .connect(server.local_addr(), "chef", None)
         .await
         .unwrap();
-    assert_eq!(connection.welcome().role, Role::Admin);
+    assert_eq!(connection.welcome().role(), Role::Admin);
     let member = Client::new()
         .connect(server.local_addr(), "membre", None)
         .await
         .unwrap();
-    assert_eq!(member.welcome().role, Role::Member);
+    assert_eq!(member.welcome().role(), Role::Member);
     server.shutdown().await;
 }

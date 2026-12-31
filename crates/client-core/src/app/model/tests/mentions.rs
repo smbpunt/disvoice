@@ -2,9 +2,9 @@
 //! highlighting (F112), highlight, pill distinct from the unread
 //! counter and sound, subject to "Interface sounds" (F115).
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, MentionSet, MentionedUsers, MessageBody, Nickname, OnlineUser, Role,
-    ServerMessage,
+    ClientMessage, MentionSet, MentionedUsers, MessageBody, Nickname, OnlineUser, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, message, user};
@@ -28,7 +28,7 @@ fn harness(role: Role) -> Harness {
             user: OnlineUser {
                 user_id: user(JEAN),
                 nickname: Nickname::new("Jean Pierre").unwrap(),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: disvoice_protocol::Status::Online,
                 avatar: None,
             },
@@ -148,7 +148,7 @@ fn a_picked_prefix_nickname_does_not_reopen_the_list() {
             user: OnlineUser {
                 user_id: user(4),
                 nickname: Nickname::new("Jean").unwrap(),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: disvoice_protocol::Status::Online,
                 avatar: None,
             },
@@ -297,7 +297,7 @@ fn a_complete_mention_is_sent_as_typed() {
             user: OnlineUser {
                 user_id: user(5),
                 nickname: Nickname::new("bob le bricoleur").unwrap(),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: disvoice_protocol::Status::Online,
                 avatar: None,
             },

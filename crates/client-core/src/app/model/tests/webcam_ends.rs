@@ -4,7 +4,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, Role, SharePolicy, ShareStopReason};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, SharePolicy, ShareStopReason};
 
 use super::launcher_menu::rights;
 use super::share::{A, go_live, in_voice, share_commands, share_request};

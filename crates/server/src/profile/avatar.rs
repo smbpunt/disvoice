@@ -1,6 +1,6 @@
 //! Profile pictures (F298 to F303): `set_avatar` makes a received upload
-//! one's picture, `remove_avatar` removes one's own or, for an admin,
-//! anyone's. A change goes to every session (`avatar_changed`), whether the
+//! one's picture, `remove_avatar` removes one's own or, for whoever
+//! manages the members, another's. A change goes to every session (`avatar_changed`), whether the
 //! member is connected, offline or invisible: it is not a presence (S12).
 //! The previous picture leaves the disk with its last reference.
 
@@ -46,8 +46,8 @@ pub(super) async fn set(context: &Context, caller: Caller, id: UploadId) -> Resu
 }
 
 /// `remove_avatar`: the right first, then the target and its picture
-/// (`not_found` without one). A target whose picture an admin removed is
-/// told if connected (`profile_moderated`), never the admin themselves.
+/// (`not_found` without one). A target whose picture another removed is
+/// told if connected (`profile_moderated`).
 pub(super) async fn remove(
     context: &Context,
     caller: Caller,
@@ -56,10 +56,7 @@ pub(super) async fn remove(
     let user = caller.user_id;
     let revisions = context.hub.profile_revisions();
     let revision = context
-        .run(move |db| {
-            let role = db.role_now(user)?;
-            store::remove(db, (user, role), target).map(|()| revisions.next())
-        })
+        .run(move |db| store::remove(db, user, target).map(|()| revisions.next()))
         .await?;
     tracing::info!(
         "picture of user {target} removed by user {}",

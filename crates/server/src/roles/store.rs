@@ -1,0 +1,104 @@
+//! Writing of the roles, on the database thread: each job reads the rights,
+//! judges by them and writes in a single transaction.
+
+use disvoice_protocol::{RoleKind, Timestamp, UserId};
+
+use super::RolesReader;
+use super::plan::{Plan, RoleEdit, RoleRefused, plan};
+use crate::moderation::{AdminKeys, UserDirectory, removes_last_admin};
+use crate::provisioning::Atomic;
+use crate::rights::{Action, Denied, Gesture, OwnRights, Role, authorize};
+use crate::storage::{SqliteStore, StoreError};
+use crate::view::Effect;
+
+/// Refusal of a change of the roles, or storage error.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum RoleError {
+    /// The rights do not allow it.
+    #[error(transparent)]
+    Denied(#[from] Denied),
+    /// The rules of the list refuse it.
+    #[error(transparent)]
+    Refused(#[from] RoleRefused),
+    /// Nobody has this identifier.
+    #[error("unknown member")]
+    UnknownTarget,
+    /// The server would have no admin left (F594).
+    #[error("last admin")]
+    LastAdmin,
+    /// Storage error.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+/// Changes the list of the roles for `by`, an admin; returns those whose
+/// rights on the server are not what they were.
+pub(super) fn edit(
+    store: &mut SqliteStore,
+    by: UserId,
+    edit: RoleEdit,
+) -> Result<Vec<UserId>, RoleError> {
+    store.atomically(|store| {
+        authorize(store.powers_now(by)?, Action::ManageRoles)?;
+        let before = store.roles_now()?;
+        match plan(before.list(), edit)? {
+            Plan::Create(role, rank) => {
+                let id = store.insert_role(&role)?;
+                let mut list = before.list().to_vec();
+                let created = Role {
+                    id,
+                    name: role.name,
+                    color: role.color,
+                    kind: RoleKind::Custom,
+                    parent: Some(role.parent),
+                    rights: OwnRights::default(),
+                };
+                list.insert(rank.min(list.len()), created);
+                store.save_roles(&list)?;
+            }
+            Plan::Save(list) => store.save_roles(&list)?,
+            Plan::Delete(list, id) => {
+                // The children first: a parent is never missing.
+                store.save_roles(&list)?;
+                store.delete_role(id)?;
+            }
+        }
+        Ok(store.roles_now()?.other_rights_than(&before))
+    })
+}
+
+/// Gives a role to `target`, or takes it back, for `by`: judged on what the
+/// role gives, and on who has what, at the instant of the write.
+pub(super) fn hand(
+    store: &mut SqliteStore,
+    by: UserId,
+    (target, gesture): (UserId, Gesture),
+    now: Timestamp,
+) -> Result<Effect, RoleError> {
+    store.atomically(|store| {
+        let roles = store.roles_now()?;
+        roles.act_on(by, target, gesture)?;
+        let user = store.user_by_id(target)?;
+        let key = user.ok_or(RoleError::UnknownTarget)?.public_key;
+        let held = |role| roles.holds(target, role);
+        match gesture {
+            Gesture::GiveRole(role) if !held(role) => {
+                store.add_holder(&key, role, now)?;
+                Ok(Effect::Changed)
+            }
+            Gesture::TakeRole(role) if held(role) => {
+                let admins = roles.role(role).map(|role| role.kind) == Some(RoleKind::Admin);
+                if admins && removes_last_admin(&store.admin_keys()?, &key) {
+                    return Err(RoleError::LastAdmin);
+                }
+                store.remove_holder(&key, role)?;
+                Ok(Effect::Changed)
+            }
+            // What they have, or have not, already. No other gesture comes here.
+            _ => Ok(Effect::Unchanged),
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests;

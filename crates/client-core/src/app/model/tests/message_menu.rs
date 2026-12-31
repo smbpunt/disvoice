@@ -8,7 +8,8 @@ mod closing;
 
 use std::time::Duration;
 
-use disvoice_protocol::{ChatMessage, MessageBody, PinState, Role};
+use crate::state::Role;
+use disvoice_protocol::{ChatMessage, MessageBody, PinState};
 
 use super::pins::{SERVER, chat, opened, shown};
 use super::replies::created;

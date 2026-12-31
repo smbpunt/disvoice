@@ -1,15 +1,15 @@
-//! Same scenarios in memory and in SQLite: roles by key, last admin,
+//! Same scenarios in memory and in SQLite: admins by key,
 //! bans by key, unban, stable order of the lists.
 
 use super::*;
-use crate::auth::login::{
-    BanLookup, LoginError, LoginRequest, RoleLookup, UserLookup, UserWriter, login,
-};
+use crate::auth::login::{BanLookup, LoginError, LoginRequest, UserLookup, UserWriter, login};
 use crate::profile::MemberCounter;
 use crate::provisioning::Atomic;
+use crate::rights::fixtures::{Rank, standing_of};
+use crate::roles::RolesReader;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
-use disvoice_protocol::{BanDuration, BanSeconds, Nickname};
+use disvoice_protocol::{BanDuration, BanSeconds, Nickname, Standing};
 
 trait Store:
     UserDirectory
@@ -17,7 +17,7 @@ trait Store:
     + BanWriter
     + BanList
     + BanLookup
-    + RoleLookup
+    + RolesReader
     + UserLookup
     + UserWriter
     + MuteStore
@@ -32,7 +32,7 @@ impl<S> Store for S where
         + BanWriter
         + BanList
         + BanLookup
-        + RoleLookup
+        + RolesReader
         + UserLookup
         + UserWriter
         + MemberCounter
@@ -51,38 +51,13 @@ fn create<S: Store>(store: &mut S, byte: u8, nickname: &str) -> UserId {
         .id
 }
 
-fn connect<S: Store>(store: &mut S, byte: u8, nickname: &str) -> Result<Role, LoginError> {
+fn connect<S: Store>(store: &mut S, byte: u8, nickname: &str) -> Result<Standing, LoginError> {
     let request = LoginRequest {
         public_key: key(byte),
         nickname: Nickname::new(nickname).unwrap(),
         now: Timestamp(0),
     };
-    login(store, &request).map(|logged| logged.role)
-}
-
-/// Promotion, demotion, last admin not demotable.
-fn roles<S: Store>(mut store: S) {
-    let alice = create(&mut store, 1, "alice");
-    let bob = create(&mut store, 2, "bob");
-    set_role(&mut store, alice, Role::Admin, Timestamp(0)).unwrap();
-    set_role(&mut store, alice, Role::Admin, Timestamp(1)).unwrap();
-    assert_eq!(store.admin_keys().unwrap(), [key(1)]);
-    assert_eq!(store.role_of_key(&key(1)).unwrap(), Role::Admin);
-    assert!(matches!(
-        set_role(&mut store, alice, Role::Member, Timestamp(0)),
-        Err(ModerationError::LastAdmin)
-    ));
-    // Demoting a member removes no admin.
-    set_role(&mut store, bob, Role::Member, Timestamp(0)).unwrap();
-    set_role(&mut store, bob, Role::Admin, Timestamp(0)).unwrap();
-    set_role(&mut store, alice, Role::Member, Timestamp(0)).unwrap();
-    assert_eq!(store.admin_keys().unwrap(), [key(2)]);
-    assert_eq!(store.role_of_key(&key(1)).unwrap(), Role::Member);
-    let unknown = UserId::new(99).unwrap();
-    assert!(matches!(
-        set_role(&mut store, unknown, Role::Admin, Timestamp(0)),
-        Err(ModerationError::NotFound)
-    ));
+    login(store, &request).map(|logged| logged.standing)
 }
 
 /// A key declared admin before its first connection is admin from its
@@ -92,8 +67,14 @@ fn admin_declared_before_first_login<S: Store>(mut store: S) {
     store.add_admin_key(&key(3), Timestamp(0)).unwrap();
     store.add_admin_key(&key(9), Timestamp(5)).unwrap();
     assert_eq!(store.admin_keys().unwrap(), [key(3), key(9)]);
-    assert_eq!(connect(&mut store, 9, "mcp").unwrap(), Role::Admin);
-    assert_eq!(connect(&mut store, 4, "membre").unwrap(), Role::Member);
+    assert_eq!(
+        connect(&mut store, 9, "mcp").unwrap(),
+        standing_of(Rank::Admin)
+    );
+    assert_eq!(
+        connect(&mut store, 4, "membre").unwrap(),
+        standing_of(Rank::Visitor)
+    );
 }
 
 /// Ban of a known user, of a never-seen key, then lifted.
@@ -140,7 +121,10 @@ fn bans<S: Store>(mut store: S) {
     assert_eq!(listed, [key(0), key(1)]);
 
     unban(&mut store, &key(0)).unwrap();
-    assert_eq!(connect(&mut store, 0, "inconnu").unwrap(), Role::Member);
+    assert_eq!(
+        connect(&mut store, 0, "inconnu").unwrap(),
+        standing_of(Rank::Visitor)
+    );
     assert!(matches!(
         unban(&mut store, &key(0)),
         Err(ModerationError::NotFound)
@@ -152,16 +136,6 @@ fn bans<S: Store>(mut store: S) {
             expiry: BanExpiry::Permanent
         }]
     );
-}
-
-#[test]
-fn roles_in_memory() {
-    roles(MemoryStore::default());
-}
-
-#[test]
-fn roles_in_sqlite() {
-    roles(SqliteStore::open_in_memory().unwrap());
 }
 
 #[test]

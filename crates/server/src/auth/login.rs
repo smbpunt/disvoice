@@ -4,12 +4,13 @@
 //! of an identity it knows (F279): a login never renames anyone.
 
 use disvoice_protocol::{
-    BanExpiry, MemberCount, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId,
+    BanExpiry, MemberCount, Nickname, NicknameKey, PublicKey, Standing, Timestamp, UserId,
 };
 
 use crate::profile::MemberCounter;
 use crate::provisioning::Atomic;
 use crate::rights::HistoryFloor;
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 /// User as stored.
@@ -56,13 +57,6 @@ pub(crate) trait BanLookup {
     fn ban_of(&self, key: &PublicKey) -> Result<Option<BanExpiry>, StoreError>;
 }
 
-/// Reading of the role, which comes from the list of admin keys: a key can
-/// appear there before the first login of its identity.
-pub(crate) trait RoleLookup {
-    /// Role of this identity.
-    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError>;
-}
-
 /// Login request, signature and password already verified.
 #[derive(Debug, Clone)]
 pub(crate) struct LoginRequest {
@@ -82,8 +76,8 @@ pub(crate) struct LoggedIn {
     pub(crate) user_id: UserId,
     /// Nickname of the identity on this server (F279).
     pub(crate) nickname: Nickname,
-    /// Role, according to the admin keys.
-    pub(crate) role: Role,
+    /// Their roles, and what protects them.
+    pub(crate) standing: Standing,
     /// History floor.
     pub(crate) history_floor: HistoryFloor,
     /// Number of members once logged in, this identity included (F314).
@@ -111,13 +105,12 @@ pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKe
 
 /// Logs in an identity in one transaction: a known identity keeps its
 /// nickname, whatever the client sends (F279), and only the ban is checked;
-/// a new identity needs a free nickname (F04) and is created. The role is
-/// read from the admin keys. The date of the visit is not noted here: only
+/// a new identity needs a free nickname (F04) and is created. The date of the visit is not noted here: only
 /// the registry knows whether the session is let in, and shown (F586). To be
 /// run on the database thread.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
-    S: UserLookup + UserWriter + BanLookup + RoleLookup + MemberCounter + Atomic,
+    S: UserLookup + UserWriter + BanLookup + RolesReader + MemberCounter + Atomic,
 {
     store.atomically(|store| {
         let user = match store.user_by_key(&request.public_key)? {
@@ -127,10 +120,13 @@ where
             }
             None => welcome_newcomer(store, request)?,
         };
+        let standing = store.roles_now()?.standing_of(user.id);
+        let standing = standing
+            .ok_or_else(|| StoreError::Corrupt(format!("user {} without a role", user.id)))?;
         Ok(LoggedIn {
             user_id: user.id,
             nickname: user.nickname,
-            role: store.role_of_key(&request.public_key)?,
+            standing,
             history_floor: user.history_floor,
             members: store.member_count()?,
         })
@@ -165,6 +161,7 @@ fn refuse_if_banned<S: BanLookup>(store: &S, request: &LoginRequest) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rights::fixtures::{Rank, standing_of};
     use crate::storage::memory::MemoryStore;
 
     fn request(key: u8, nickname: &str) -> LoginRequest {
@@ -179,7 +176,7 @@ mod tests {
     fn first_login_creates_member() {
         let mut store = MemoryStore::default();
         let logged = login(&mut store, &request(1, "alice")).unwrap();
-        assert_eq!(logged.role, Role::Member);
+        assert_eq!(logged.standing, standing_of(Rank::Visitor));
         assert_eq!(logged.members.get(), 1);
         let again = login(&mut store, &request(1, "alice")).unwrap();
         assert_eq!(again.user_id, logged.user_id);
@@ -258,12 +255,12 @@ mod tests {
     /// The role comes from the admin keys, including for a key declared before
     /// the first login of its identity.
     #[test]
-    fn role_comes_from_admin_keys() {
+    fn the_roles_come_from_the_keys() {
         let mut store = MemoryStore::default();
         store.declare_admin(PublicKey::from_bytes([1; 32]));
         let alice = login(&mut store, &request(1, "alice")).unwrap();
-        assert_eq!(alice.role, Role::Admin);
+        assert_eq!(alice.standing, standing_of(Rank::Admin));
         let bob = login(&mut store, &request(2, "bob")).unwrap();
-        assert_eq!(bob.role, Role::Member);
+        assert_eq!(bob.standing, standing_of(Rank::Visitor));
     }
 }

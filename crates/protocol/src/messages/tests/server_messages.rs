@@ -40,7 +40,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         users: vec![OnlineUser {
             user_id: user(1),
             nickname: Nickname::new("alice").unwrap(),
-            role: Role::Member,
+            standing: crate::types::tests_v17::member(),
             status: Status::Invisible,
             avatar: Some(AvatarId::new("a1").unwrap()),
         }],
@@ -70,6 +70,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         theme: Some(ThemeId::from_bytes([7; 16])),
         features: ServerFeatures::default(),
         direct_peers: DirectPeers::default(),
+        roles: crate::types::tests_v17::roles_view(),
     };
     vec![
         Hello {
@@ -81,7 +82,6 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         Welcome(crate::Welcome {
             user_id: user(1),
             nickname: Nickname::new("alice").unwrap(),
-            role: Role::Admin,
             server: snapshot.clone(),
             file_token: FileToken::from_bytes([3; 32]),
             direct_policy: DirectPolicy::Nobody,
@@ -107,16 +107,19 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
             user: OnlineUser {
                 user_id: user(1),
                 nickname: Nickname::new("alice").unwrap(),
-                role: Role::Member,
+                standing: crate::types::tests_v17::member(),
                 status: Status::Away,
                 avatar: None,
             },
         },
         UserDisconnected { user_id: user(1) },
-        RoleChanged {
-            user_id: user(1),
-            role: Role::Admin,
-        },
+        Roles(RoleEvent::MemberRolesChanged {
+            members: ChangedMembers::new(vec![MemberStanding {
+                user_id: user(1),
+                standing: crate::types::tests_v17::admin(),
+            }])
+            .unwrap(),
+        }),
         ServerRenamed {
             name: ServerName::new("Autre").unwrap(),
         },

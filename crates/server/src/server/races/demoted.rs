@@ -2,13 +2,14 @@
 //! and waited, the write finds a member.
 
 use disvoice_protocol::{
-    BanDuration, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy, OutgoingContent, Role,
-    ServerMute, ServerName,
+    BanDuration, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy, OutgoingContent,
+    RoleRequest, ServerMute, ServerName,
 };
 
 use super::*;
 use crate::layout::LayoutEdit;
 use crate::moderation::AdminKeys;
+use crate::rights::fixtures;
 use crate::server_info::{LayoutStore, SettingsStore};
 
 /// What an admin does to `message_id`, to its author, to the channels and to
@@ -32,10 +33,10 @@ fn admin_requests(
             user_id,
             state: ServerMute::Muted,
         },
-        ClientMessage::SetRole {
+        ClientMessage::Roles(RoleRequest::GrantRole {
             user_id,
-            role: Role::Admin,
-        },
+            role_id: fixtures::id(fixtures::ADMIN),
+        }),
         ClientMessage::SetServerName {
             name: ServerName::new("Pris").unwrap(),
         },
@@ -94,8 +95,8 @@ async fn a_demoted_admin_changes_nothing() {
     say(&mut target, "toujours là").await;
     let page = target.fetch_history(channel(CHAT), None).await.unwrap();
     assert_eq!(page.messages.len(), 2);
-    let role = world.server.database.call(move |db| db.role_now(user_id));
-    assert_eq!(role.await.unwrap().unwrap(), Role::Member);
+    let powers = world.server.database.call(move |db| db.powers_now(user_id));
+    assert!(!powers.await.unwrap().unwrap().is_admin());
     world.server.shutdown().await;
 }
 

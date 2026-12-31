@@ -6,9 +6,8 @@ mod common;
 mod voice_common;
 
 use common::Client;
-use disvoice_protocol::{
-    ChannelId, ClientMessage, Role, ServerMessage, SpeakingState, Status, UserId,
-};
+use disvoice_client_core::Role;
+use disvoice_protocol::{ChannelId, ClientMessage, ServerMessage, SpeakingState, Status, UserId};
 use voice_common::{Member, Speaker, VoiceServer, join, start_with_admin};
 
 fn speaking(state: SpeakingState) -> ClientMessage {
@@ -132,10 +131,7 @@ async fn who_speaks_is_told_again_after_a_refreshed_view() {
     let mut bob = Member::connect(&server, "bob").await;
     bob.request(join(server.lobby)).await.unwrap();
     so_far(&mut bob).await;
-    let promote = ClientMessage::SetRole {
-        user_id: bob.user_id,
-        role: Role::Admin,
-    };
+    let promote = common::roles::set_role(bob.user_id, Role::Admin);
     chief.request(promote).await.unwrap();
     bob.expect(|message| matches!(message, ServerMessage::ViewRefreshed { .. }))
         .await;

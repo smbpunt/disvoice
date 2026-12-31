@@ -4,9 +4,10 @@
 //! view, watched share). Each place gives the card of its member, on its
 //! server; an offline member has one too (F309); `@all` opens nothing.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChatMessage, ClientMessage, MentionSet, OwnReaction, ProfileRequest, ReactionCount, Reactor,
-    Role, ServerMessage, UserId,
+    ServerMessage, UserId,
 };
 
 use super::call::{call, in_call};

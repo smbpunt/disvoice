@@ -1,22 +1,24 @@
 //! `fetch_offline_members` (F584): every member but those the requester sees
-//! connected, themselves and the banned. An invisible member needs no rule
+//! connected, themselves and the banned; the visitors alone if asked for. An invisible member needs no rule
 //! of their own: whoever is not seen connected is here.
 
 use std::collections::HashSet;
 
 use disvoice_protocol::{
-    BanExpiry, ErrorCode, MemberEvent, MemberQuery, OfflineCursor, OfflineMember, OfflineMembers,
-    RequestId, Timestamp, UserId,
+    BanExpiry, ErrorCode, MemberEvent, MemberFilter, MemberQuery, OfflineCursor, OfflineMember,
+    OfflineMembers, RequestId, Timestamp, UserId,
 };
 use disvoice_text::matches_nickname;
 
 use super::page::page;
 use crate::net::{Context, internal};
+use crate::roles::RolesReader;
+use crate::storage::StoreError;
 
 /// Member of the server, as the database knows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KnownMember {
-    /// The member, as an admin who does not see them connected reads them.
+    /// The member, as whoever does not see them connected reads them.
     pub(crate) member: OfflineMember,
     /// End of their last ban, active or not.
     pub(crate) ban: Option<BanExpiry>,
@@ -27,14 +29,19 @@ pub(super) async fn fetch(
     context: &Context,
     requester: UserId,
     request_id: RequestId,
-    (query, after): (Option<MemberQuery>, Option<OfflineCursor>),
+    (query, filter): (Option<MemberQuery>, MemberFilter),
+    after: Option<OfflineCursor>,
 ) -> Result<MemberEvent, ErrorCode> {
     let known = context
-        .database
-        .call(|store| store.known_members())
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run(move |store| {
+            let mut known = store.known_members()?;
+            if filter == MemberFilter::Visitors {
+                let roles = store.roles_now()?;
+                known.retain(|known| roles.is_visitor(known.member.user_id));
+            }
+            Ok::<_, StoreError>(known)
+        })
+        .await?;
     // After the database: someone who connects meanwhile is not listed.
     let seen = context.hub.users_for(requester).await.map_err(internal)?;
     let mut connected: HashSet<UserId> = seen.iter().map(|user| user.user_id).collect();
@@ -70,9 +77,10 @@ fn offline(
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Nickname, Role};
+    use disvoice_protocol::Nickname;
 
     use super::*;
+    use crate::rights::fixtures::{Rank, standing_of};
 
     fn known(id: u64, nickname: &str, ban: Option<BanExpiry>) -> KnownMember {
         KnownMember {
@@ -80,7 +88,7 @@ mod tests {
                 user_id: UserId::new(id).unwrap(),
                 nickname: Nickname::new(nickname).unwrap(),
                 avatar: None,
-                role: Role::Member,
+                standing: standing_of(Rank::Member),
                 last_seen: None,
             },
             ban,

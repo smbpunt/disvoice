@@ -9,9 +9,10 @@ mod support;
 use common::Client;
 use config_common::{Target, apply, backups, channel, revision, setup, two_channels};
 use disvoice_client_core::ConnectError;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     BanExpiry, Bitrate, ChangeAction, ChannelId, ChannelName, ChannelType, ClientMessage,
-    ConfigRevision, ConfigText, DeletionPolicy, DisconnectReason, ErrorCode, Role, ServerMessage,
+    ConfigRevision, ConfigText, DeletionPolicy, DisconnectReason, ErrorCode, ServerMessage,
     ServerName,
 };
 use support::{rejection, wait_for};
@@ -314,10 +315,7 @@ async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
         other => panic!("ban expected: {:?}", other.map(|_| ())),
     }
     let me = promoted.welcome().user_id;
-    let role = ServerMessage::RoleChanged {
-        user_id: me,
-        role: Role::Admin,
-    };
+    let role = common::roles::role_changed(me, Role::Admin);
     wait_for(&mut promoted, |m| *m == role).await;
     wait_for(&mut promoted, |m| {
         matches!(m, ServerMessage::ViewRefreshed { .. })
@@ -327,10 +325,7 @@ async fn banned_key_is_disconnected_and_admins_follow_the_toml() {
     // Removed from the TOML, the key becomes a member again, live.
     target.admins.pop();
     apply(&mut setup.chief, &target).await;
-    let role = ServerMessage::RoleChanged {
-        user_id: me,
-        role: Role::Member,
-    };
+    let role = common::roles::role_changed(me, Role::Member);
     wait_for(&mut promoted, |m| *m == role).await;
     wait_for(&mut promoted, |m| {
         matches!(m, ServerMessage::ViewRefreshed { .. })

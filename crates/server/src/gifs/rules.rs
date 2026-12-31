@@ -2,14 +2,14 @@
 //! library refuses what would read it or bring something into it, and only
 //! a GIF is imported.
 
-use disvoice_protocol::{ErrorCode, GifLibraryState, ImageFormat, Role, UploadContent};
+use disvoice_protocol::{ErrorCode, GifLibraryState, ImageFormat, UploadContent};
 
-use crate::rights::{self, Denied};
+use crate::rights::{self, Denied, Powers};
 
 /// Request refused by the library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum LibraryRefusal {
-    /// Managing the library is for admins (`forbidden`).
+    /// One may not manage the library (`forbidden`).
     #[error(transparent)]
     Denied(#[from] Denied),
     /// The library is disabled (F252).
@@ -53,11 +53,11 @@ pub(crate) fn announced_gif(content: &UploadContent) -> bool {
 /// (`forbidden`), the library enabled (`gif_library_disabled`), an image of
 /// format GIF (`not_a_gif`).
 pub(crate) fn admit_import(
-    role: Role,
+    powers: Powers,
     state: GifLibraryState,
     content: &UploadContent,
 ) -> Result<(), LibraryRefusal> {
-    rights::authorize_gif_library(role)?;
+    rights::authorize_gifs(powers)?;
     require_enabled(state)?;
     if announced_gif(content) {
         Ok(())
@@ -85,13 +85,13 @@ mod tests {
     fn an_import_is_checked_right_first_then_state_then_format() {
         let gif = image(ImageFormat::Gif);
         let (enabled, disabled) = (GifLibraryState::Enabled, GifLibraryState::Disabled);
-        assert_eq!(admit_import(Role::Admin, enabled, &gif), Ok(()));
-        let member = admit_import(Role::Member, disabled, &UploadContent::File);
+        assert_eq!(admit_import(Powers::admin(), enabled, &gif), Ok(()));
+        let member = admit_import(Powers::member(), disabled, &UploadContent::File);
         assert_eq!(member.map_err(ErrorCode::from), Err(ErrorCode::Forbidden));
-        let off = admit_import(Role::Admin, disabled, &UploadContent::File);
+        let off = admit_import(Powers::admin(), disabled, &UploadContent::File);
         assert_eq!(off, Err(LibraryRefusal::Disabled));
         for content in [UploadContent::File, image(ImageFormat::Png)] {
-            let refused = admit_import(Role::Admin, enabled, &content);
+            let refused = admit_import(Powers::admin(), enabled, &content);
             assert_eq!(refused.map_err(ErrorCode::from), Err(ErrorCode::NotAGif));
         }
     }

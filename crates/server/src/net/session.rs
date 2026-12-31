@@ -118,7 +118,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SetChannelFormatting { .. }
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
-        | ClientMessage::SetRole { .. }
+        | ClientMessage::Roles(_)
         | ClientMessage::SetServerName { .. }
         | ClientMessage::Config(ConfigRequest::ApplyConfig { .. })
         // `[link_previews]` of the file (F398).

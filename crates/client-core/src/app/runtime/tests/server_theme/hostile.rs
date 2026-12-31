@@ -80,7 +80,6 @@ async fn welcome_of_a_real_one(data: &Path) -> Welcome {
     Welcome {
         user_id: said.user_id,
         nickname: said.nickname,
-        role: said.role,
         server: said.server,
         file_token: said.file_token,
         direct_policy: said.direct_policy,

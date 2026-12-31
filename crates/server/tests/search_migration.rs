@@ -20,7 +20,11 @@ use search_common::{SERVER, bodies, first_page};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Takes a database back to version 7, the last migration (0026) first.
-const DOWNGRADE: &str = "DROP TABLE playback_notes;
+const DOWNGRADE: &str = "DROP TABLE role_rights;
+     DROP TABLE role_holders;
+     DROP TABLE roles;
+     CREATE TABLE admin_keys (public_key BLOB PRIMARY KEY, added_at INTEGER NOT NULL);
+     DROP TABLE playback_notes;
      ALTER TABLE channels DROP COLUMN playback;
      ALTER TABLE settings DROP COLUMN companion_key;
      ALTER TABLE settings DROP COLUMN playback_enabled;

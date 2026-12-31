@@ -2,9 +2,8 @@
 //! state (F140), the label without volume (F141), and the state announced to the
 //! server from my buttons.
 
-use disvoice_protocol::{
-    Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason, VoiceLeaveReason,
-};
+use crate::state::Role;
+use disvoice_protocol::{SelfVoice, ServerMessage, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
 use super::{BOB, Harness, ME, SALON, channel, open_card, user};
 use crate::app::intent::{Intent, Slider};

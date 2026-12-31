@@ -70,7 +70,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester, id, Use::Write(requester.viewer.role))?
+        let channel = require_readable(store, requester, id, Use::Write(requester.viewer.powers))?
             .0
             .channel_id;
         let present = store.reactions_of(id)?;
@@ -143,7 +143,7 @@ where
 {
     store.atomically(|store| {
         let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
-        authorize_in(requester.viewer.role, policy, Action::ClearReaction)?;
+        authorize_in(requester.viewer.powers, policy, Action::ClearReaction)?;
         let channel = message.channel_id;
         Ok(store.clear_reaction(id, emoji)?.then_some(channel))
     })

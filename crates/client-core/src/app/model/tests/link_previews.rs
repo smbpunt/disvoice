@@ -11,9 +11,10 @@ mod settings;
 mod spoilers;
 mod warning;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChatMessage, History, LinkPreview, LinkPreviewEvent, MessageBody, MessageContent,
-    PinnedMessages, PreviewContent, PreviewLabel, PreviewTitle, Role, ServerMessage,
+    PinnedMessages, PreviewContent, PreviewLabel, PreviewTitle, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, Harness, channel, message, message_id};

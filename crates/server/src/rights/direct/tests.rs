@@ -3,7 +3,8 @@
 use disvoice_protocol::{ErrorCode, FilePolicy};
 
 use super::*;
-use crate::rights::{Denied, authorize_in};
+use crate::rights::fixtures::{Rank, roles_of};
+use crate::rights::{Denied, Gesture, authorize_in, authorize_on_message};
 
 fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
@@ -27,7 +28,7 @@ fn seat(user_id: u64, floor: u64, listing: Listing) -> Seat {
 fn only_participants_reach_a_conversation() {
     let policy = policy(Some(seat(1, 4, Listing::Hidden))).unwrap();
     assert_eq!(policy.place, Place::Conversation(HistoryFloor::new(4)));
-    for role in [Role::Member, Role::Admin] {
+    for role in [Powers::member(), Powers::admin()] {
         let viewer = crate::rights::Viewer::new(role, HistoryFloor::new(0));
         assert!(!crate::rights::can_read_message(viewer, policy, id(4)));
         assert!(crate::rights::can_read_message(viewer, policy, id(5)));
@@ -35,7 +36,7 @@ fn only_participants_reach_a_conversation() {
     assert_eq!(super::policy(None), None);
     // The global floor of the user does not count: a direct message is
     // read from its own floor.
-    let late = crate::rights::Viewer::new(Role::Member, HistoryFloor::new(100));
+    let late = crate::rights::Viewer::new(Powers::member(), HistoryFloor::new(100));
     let direct = super::policy(Some(seat(1, 0, Listing::Shown))).unwrap();
     assert!(crate::rights::can_read_message(late, direct, id(1)));
 }
@@ -45,16 +46,14 @@ fn only_participants_reach_a_conversation() {
 #[test]
 fn the_role_gives_nothing_in_a_conversation() {
     let policy = policy(Some(seat(1, 0, Listing::Shown))).unwrap();
-    for role in [Role::Member, Role::Admin] {
+    for role in [Powers::member(), Powers::admin()] {
         let refused = |action| {
             matches!(authorize_in(role, policy, action),
                 Err(denied @ Denied { .. }) if ErrorCode::from(denied) == ErrorCode::Forbidden)
         };
-        assert!(refused(Action::DeleteMessage(Ownership::Others)));
         assert!(refused(Action::EditMessage(Ownership::Others)));
         assert!(refused(Action::ClearReaction));
         assert!(refused(Action::MentionEveryone));
-        assert!(authorize_in(role, policy, Action::DeleteMessage(Ownership::Own)).is_ok());
         assert!(authorize_in(role, policy, Action::Pin).is_ok());
         let files = Action::SendFiles(FilePolicy::Nobody);
         assert!(authorize_in(role, policy, files).is_ok());
@@ -62,8 +61,18 @@ fn the_role_gives_nothing_in_a_conversation() {
     }
     // In a channel, the role still decides.
     let channel = ChannelPolicy::default();
-    assert!(authorize_in(Role::Admin, channel, Action::Pin).is_ok());
-    assert!(authorize_in(Role::Member, channel, Action::Pin).is_err());
+    let roles = roles_of(&[(1, Rank::Member), (2, Rank::Admin)]);
+    for gesture in [Gesture::DeleteMessage, Gesture::RemovePreview] {
+        let on = |by, author, place| {
+            let allowed = authorize_on_message(&roles, (user(by), user(author)), place, gesture);
+            allowed.map_err(ErrorCode::from)
+        };
+        assert_eq!(on(2, 1, policy), Err(ErrorCode::Forbidden), "{gesture:?}");
+        assert_eq!(on(1, 1, policy), Ok(()), "{gesture:?}");
+        assert_eq!(on(2, 1, channel), Ok(()), "{gesture:?}");
+    }
+    assert!(authorize_in(Powers::admin(), channel, Action::Pin).is_ok());
+    assert!(authorize_in(Powers::member(), channel, Action::Pin).is_err());
 }
 
 /// F322, F325: hidden participants receive nothing; a participant

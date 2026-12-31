@@ -2,8 +2,9 @@
 //! participant pins, nobody deletes another's message or removes
 //! another's reaction, an admin included.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    History, HistoryState, MessageReaction, OwnReaction, PinnedMessages, ReactionCount, Role,
+    History, HistoryState, MessageReaction, OwnReaction, PinnedMessages, ReactionCount,
     ServerMessage,
 };
 

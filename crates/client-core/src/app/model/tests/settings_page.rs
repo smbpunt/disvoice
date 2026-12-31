@@ -3,9 +3,9 @@
 //! reduction unavailable (F126), "Test my microphone" (F127). The
 //! logs (F64, F149) are in `about`.
 
-use disvoice_protocol::{Role, ServerMessage};
+use crate::state::Role;
 
-use super::{Harness, ME, user};
+use super::Harness;
 #[cfg(feature = "deepfilter")]
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::Command;
@@ -113,10 +113,7 @@ fn server_menu_follows_the_role() {
 
     harness.message(
         ServerId(1),
-        ServerMessage::RoleChanged {
-            user_id: user(ME),
-            role: Role::Admin,
-        },
+        crate::state::role::fixtures::my_role(Role::Admin),
     );
     harness.intent(Intent::ToggleServerMenu);
     let menu = harness.server_view().menu.expect("menu ouvert");

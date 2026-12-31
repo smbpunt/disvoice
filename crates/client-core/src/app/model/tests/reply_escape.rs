@@ -3,7 +3,7 @@
 //! picker, editing a message); a band hidden behind the
 //! call view is not cancelled.
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::call::in_call;
 use super::pins::{DONE, SERVER, chat, opened, page};

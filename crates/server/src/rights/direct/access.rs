@@ -5,9 +5,10 @@
 
 use disvoice_protocol::{
     ConversationKind, ConversationState, DirectAvailability, ErrorCode, FeatureState, MAX_BLOCKED,
-    Participant, Role, UserId,
+    Participant, UserId,
 };
 
+use crate::rights::Powers;
 use crate::server_info::DirectFeatures;
 
 /// What a request does in a conversation it names.
@@ -18,9 +19,9 @@ pub(crate) enum Use {
     /// Take back what one put there: delete one's message, remove one's
     /// reaction, unpin.
     Withdraw,
-    /// Write, by a requester of this role: post a message, edit, react,
+    /// Write, by a requester with these powers: post a message, edit, react,
     /// pin, send a file.
-    Write(Role),
+    Write(Powers),
 }
 
 /// Why a conversation refuses a request, or a member cannot be reached.
@@ -103,7 +104,7 @@ pub(crate) fn admit(standing: Standing, what: Use) -> Result<(), DirectRefusal> 
         Use::Read | Use::Withdraw => Ok(()),
         Use::Write(_) if peer.banned => Err(DirectRefusal::ReadOnly),
         Use::Write(_) if peer.blocked => Err(DirectRefusal::Unavailable),
-        Use::Write(role) if peer.refuses && role != Role::Admin => Err(DirectRefusal::Unavailable),
+        Use::Write(powers) if peer.refuses && !powers.is_admin() => Err(DirectRefusal::Unavailable),
         Use::Write(_) => Ok(()),
     }
 }
@@ -118,14 +119,14 @@ pub(crate) struct Counterpart {
     pub(crate) refuses: bool,
 }
 
-/// State of a conversation for a reader of role `role`, whose other member
+/// State of a conversation for a reader with these powers, whose other member
 /// in a direct message is `counterpart` (`None` for a group, always open):
 /// read only while they are banned (F332), refused while they refuse direct
 /// messages and the reader is not an admin (F339).
-pub(crate) fn state(counterpart: Option<Counterpart>, role: Role) -> ConversationState {
+pub(crate) fn state(counterpart: Option<Counterpart>, powers: Powers) -> ConversationState {
     match counterpart {
         Some(other) if other.banned => ConversationState::ReadOnly,
-        Some(other) if other.refuses && role != Role::Admin => ConversationState::Refused,
+        Some(other) if other.refuses && !powers.is_admin() => ConversationState::Refused,
         Some(_) | None => ConversationState::Open,
     }
 }
@@ -142,18 +143,22 @@ pub(crate) struct Target {
     pub(crate) refuses: bool,
 }
 
-/// May a requester of role `role` open a conversation with `target`, or
+/// May a requester with these powers open a conversation with `target`, or
 /// add them to a group (F332, F336, F337, F339)? Always the direct message
 /// of the two once written to (`written`, never for a group), given as it
 /// is; otherwise not if they are banned, blocked the requester, or refuse
 /// direct messages, the last one lifted for an admin. A block of the
 /// requester does not prevent opening: writing is refused there
 /// afterwards.
-pub(crate) fn can_reach(target: Target, written: bool, role: Role) -> Result<(), DirectRefusal> {
+pub(crate) fn can_reach(
+    target: Target,
+    written: bool,
+    powers: Powers,
+) -> Result<(), DirectRefusal> {
     if written {
         return Ok(());
     }
-    let refused = target.refuses && role != Role::Admin;
+    let refused = target.refuses && !powers.is_admin();
     if target.banned || target.blocks_requester || refused {
         Err(DirectRefusal::Unavailable)
     } else {
@@ -161,13 +166,13 @@ pub(crate) fn can_reach(target: Target, written: bool, role: Role) -> Result<(),
     }
 }
 
-/// What a requester of role `role` can do from the profile of `target`
+/// What a requester with these powers can do from the profile of `target`
 /// (F339, F378): banned, refused (unless admin), or available. A block
 /// never shows there.
-pub(crate) fn availability(target: Target, role: Role) -> DirectAvailability {
+pub(crate) fn availability(target: Target, powers: Powers) -> DirectAvailability {
     if target.banned {
         DirectAvailability::Banned
-    } else if target.refuses && role != Role::Admin {
+    } else if target.refuses && !powers.is_admin() {
         DirectAvailability::Refused
     } else {
         DirectAvailability::Available

@@ -7,11 +7,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, anyhow, bail};
-use disvoice_client_core::{Connection, ServerState};
+use disvoice_client_core::{Connection, Role, ServerState};
 use disvoice_protocol::{
     ChannelId, ChannelKind, ClientMessage, PlaybackEvent, PlaybackMedia, PlaybackPosition,
-    PlaybackRequest, PlaybackTarget, RequestId, Role, SelfVoice, ServerMessage, VideoId,
-    YoutubeLink,
+    PlaybackRequest, PlaybackTarget, RequestId, SelfVoice, ServerMessage, VideoId, YoutubeLink,
 };
 use tokio::time::Instant;
 
@@ -217,7 +216,7 @@ async fn fetch(connection: &mut Connection, channel_id: ChannelId) -> anyhow::Re
 async fn look(connection: &mut Connection, channel: &VoiceChannel) -> anyhow::Result<Told> {
     let state = ServerState::from_welcome(connection.welcome());
     let (channel_id, _) = find_channel(&state, &channel.channel)?;
-    match connection.welcome().role {
+    match connection.welcome().role() {
         Role::Member => enter(connection, channel_id).await?,
         Role::Admin => {}
     }

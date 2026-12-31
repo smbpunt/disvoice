@@ -2,7 +2,8 @@
 //! text of a mention received since launch, three entries then
 //! "See the other {n} mentions", a click opens the room.
 
-use disvoice_protocol::{MentionSet, MentionedUsers, MessageBody, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{MentionSet, MentionedUsers, MessageBody, ServerMessage};
 
 use super::home::{busy, set_unread, unread};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};

@@ -4,7 +4,7 @@
 //! (`launches`, `find`).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, FeatureState, PlaybackFailure, PlaybackMedia, PlaybackRequester, Role,
+    ChannelId, ErrorCode, FeatureState, PlaybackFailure, PlaybackMedia, PlaybackRequester,
     Timestamp, UserId,
 };
 
@@ -12,12 +12,13 @@ use super::channels::AddRefusal;
 use super::find::Item;
 use super::handle::{Added, Addition, Deck, NewEntry, Playlist};
 use super::notes::may_write;
-use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
+use crate::auth::login::{BanLookup, UserRecord};
 use crate::chat::ChannelLookup;
 use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
 use crate::rights::playback::{LaunchLost, LaunchRefusal, may_launch};
-use crate::rights::voice_channel;
+use crate::rights::{Powers, voice_channel};
+use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
 
@@ -188,7 +189,7 @@ pub(crate) async fn renamed(context: &Context, user: UserId) -> Result<(), Error
 /// What the right to launch depends on, read at once.
 struct Known {
     requester: PlaybackRequester,
-    role: Role,
+    powers: Powers,
     state: FeatureState,
     layout: Layout,
     /// Do they write in the text channel?
@@ -198,7 +199,7 @@ struct Known {
 impl Known {
     fn allows(&self, voice: ChannelId) -> Result<(), LaunchError> {
         let place = voice_channel(&self.layout, voice).map_err(|_| LaunchError::NotInChannel)?;
-        may_launch(self.role, self.state, place.kind)?;
+        may_launch(self.powers, self.state, place.kind)?;
         if self.writes {
             Ok(())
         } else {
@@ -213,7 +214,7 @@ fn known<S>(
     now: Timestamp,
 ) -> Result<Known, StoreError>
 where
-    S: UserDirectory + RoleLookup + BanLookup + SettingsStore + LayoutStore + ChannelLookup,
+    S: UserDirectory + RolesReader + BanLookup + SettingsStore + LayoutStore + ChannelLookup,
 {
     let user = store.user_by_id(user_id)?;
     let user = user.ok_or_else(|| StoreError::Corrupt(format!("user {user_id} vanished")))?;
@@ -222,7 +223,7 @@ where
             user_id,
             nickname: user.nickname,
         },
-        role: store.role_of_key(&user.public_key)?,
+        powers: powers_in(store, user_id)?,
         state: store.server_settings()?.playback.state,
         layout: store.layout()?,
         writes: may_write(store, (user_id, text_channel), now)?,

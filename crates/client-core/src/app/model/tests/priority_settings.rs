@@ -2,12 +2,12 @@
 //! menu (F437, F438, F485): a dropdown, display that follows the answer of
 //! the server only, refusal displayed, admins only.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, PriorityAttenuation, PriorityEvent, PriorityRequest, Role,
-    ServerMessage,
+    ClientMessage, ErrorCode, PriorityAttenuation, PriorityEvent, PriorityRequest, ServerMessage,
 };
 
-use super::{Harness, ME, user};
+use super::Harness;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{ModalView, SelectView};
@@ -160,13 +160,7 @@ fn only_an_admin_has_the_line() {
 
     let mut admin = server_tab(Role::Admin);
     assert!(line(&admin).is_some());
-    admin.message(
-        A,
-        ServerMessage::RoleChanged {
-            user_id: user(ME),
-            role: Role::Member,
-        },
-    );
+    admin.message(A, crate::state::role::fixtures::my_role(Role::Member));
     assert_eq!(line(&admin), None);
     assert!(set(&mut admin, 80).is_empty());
 }

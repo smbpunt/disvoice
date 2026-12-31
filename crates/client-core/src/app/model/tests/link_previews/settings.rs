@@ -3,9 +3,10 @@
 //! the three settings whole, reads a domain before it goes and says the
 //! refusals, « Domaine invalide. » included.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, ErrorCode, FeatureState, LinkPreviewEvent, LinkPreviewRequest,
-    LinkPreviewSettings, PreviewDomain, PreviewDomains, Role, ServerMessage,
+    LinkPreviewSettings, PreviewDomain, PreviewDomains, ServerMessage,
 };
 
 use super::super::{Harness, gesture_lines};

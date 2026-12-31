@@ -2,11 +2,12 @@
 //! does it: nothing is read from what the session knew before, and nothing can
 //! change between the judgement and the write. The rules stay in `rights`.
 
-use disvoice_protocol::{ErrorCode, Role, UserId};
+use disvoice_protocol::{ErrorCode, UserId};
 
 use super::dispatch::Caller;
 use super::{Context, internal};
-use crate::rights::{Denied, Viewer};
+use crate::rights::{Denied, Gesture, Powers, Viewer};
+use crate::roles::RolesReader;
 use crate::storage::{SqliteStore, StoreError};
 
 /// A failure of the storage is logged, and hidden from the client.
@@ -30,12 +31,12 @@ impl Context {
         done.map_err(E::into)
     }
 
-    /// Runs `job` if `judge` accepts the role that `user` has at that very
+    /// Runs `job` if `judge` accepts what `user` may do at that very
     /// moment.
     pub(crate) async fn run_if<R, E>(
         &self,
         user: UserId,
-        judge: impl FnOnce(Role) -> Result<(), Denied> + Send + 'static,
+        judge: impl FnOnce(Powers) -> Result<(), Denied> + Send + 'static,
         job: impl FnOnce(&mut SqliteStore) -> Result<R, E> + Send + 'static,
     ) -> Result<R, ErrorCode>
     where
@@ -43,19 +44,38 @@ impl Context {
         E: Into<ErrorCode>,
     {
         self.run(move |db| {
-            judge(db.role_now(user)?)?;
+            judge(db.powers_now(user)?)?;
             job(db).map_err(E::into)
         })
         .await
     }
 
-    /// Refuses what `judge` does not accept of the role that `user` has now.
+    /// Runs `job` if `by` may do this to `target` at that very moment (F598):
+    /// the ranks of both are those of the instant of the write.
+    pub(crate) async fn run_against<R, E>(
+        &self,
+        (by, target): (UserId, UserId),
+        gesture: Gesture,
+        job: impl FnOnce(&mut SqliteStore) -> Result<R, E> + Send + 'static,
+    ) -> Result<R, ErrorCode>
+    where
+        R: Send + 'static,
+        E: Into<ErrorCode>,
+    {
+        self.run(move |db| {
+            db.roles_now()?.act_on(by, target, gesture)?;
+            job(db).map_err(E::into)
+        })
+        .await
+    }
+
+    /// Refuses what `judge` does not accept of what `user` may do now.
     /// For what is not written in the database, or to refuse before a long
     /// preparation whose write judges again.
     pub(crate) async fn judge(
         &self,
         user: UserId,
-        judge: impl FnOnce(Role) -> Result<(), Denied> + Send + 'static,
+        judge: impl FnOnce(Powers) -> Result<(), Denied> + Send + 'static,
     ) -> Result<(), ErrorCode> {
         self.run_if(user, judge, |_| Ok::<_, StoreError>(())).await
     }

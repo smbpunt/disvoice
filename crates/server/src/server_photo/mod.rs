@@ -30,8 +30,8 @@ pub(crate) async fn set(context: &Context, caller: Caller, id: UploadId) -> Resu
     let (session, now) = (caller.session(), context.clock.now());
     let outcome = context
         .run(move |db| {
-            let role = db.role_now(session.user)?;
-            store::attach(db, (session, role, now), id)
+            let powers = db.powers_now(session.user)?;
+            store::attach(db, (session, powers, now), id)
         })
         .await?;
     files::collect(context).await;
@@ -49,8 +49,8 @@ pub(crate) async fn remove(context: &Context, caller: Caller) -> Result<(), Erro
     let user = caller.user_id;
     context
         .run(move |db| {
-            let role = db.role_now(user)?;
-            store::remove(db, role)
+            let powers = db.powers_now(user)?;
+            store::remove(db, powers)
         })
         .await?;
     tracing::info!("user {} removed the picture of the server", caller.user_id);

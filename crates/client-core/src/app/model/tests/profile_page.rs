@@ -1,10 +1,11 @@
 //! "Profile" tab (F288, F292 to F305): the server shown, the parts the
 //! server disables, what is sent and the refusals said.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, ErrorCode, FeatureState, LinkHandle, LinkSite, MemberCount, Nickname, Profile,
     ProfileEvent, ProfileFeatures, ProfileLink, ProfileLinks, ProfileRequest, QuotaScope,
-    RequestId, Role, ServerMessage, Tagline, Timestamp,
+    RequestId, ServerMessage, Tagline, Timestamp,
 };
 
 use super::{Harness, ME, user, welcome};
@@ -66,7 +67,7 @@ pub(super) fn profile(tagline: Option<&str>, links: &[(LinkSite, &str)]) -> Prof
     Profile {
         user_id: user(ME),
         nickname: Nickname::new("alice").unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: None,
         tagline: tagline.map(|text| Tagline::new(text).unwrap()),
         links: ProfileLinks::new(links).unwrap(),

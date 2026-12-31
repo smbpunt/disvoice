@@ -35,11 +35,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelPlayback, ClientMessage, CurrentPlayback, Nickname, PlaybackClock, PlaybackEntry,
     PlaybackEntryId, PlaybackEvent, PlaybackMedia, PlaybackPosition, PlaybackQueue,
-    PlaybackRequest, PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, Role,
-    ServerMessage, VideoId, VoiceJoinReason,
+    PlaybackRequest, PlaybackRequester, PlaybackSpeed, PlaybackState, PreviewTitle, ServerMessage,
+    VideoId, VoiceJoinReason,
 };
 
 use super::alerts::voice_joined;

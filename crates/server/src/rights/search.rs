@@ -71,7 +71,7 @@ pub(crate) fn search_in_channel(
     channel: ChannelId,
     policy: ChannelPolicy,
 ) -> Result<Searchable, Denied> {
-    authorize(viewer.role, chat_action(viewer, channel, policy))?;
+    authorize(viewer.powers, chat_action(viewer, channel, policy))?;
     let floor = readable_floor(viewer, policy).unwrap_or(viewer.history_floor);
     Ok(Searchable::of(floor, [(channel, policy)]))
 }
@@ -89,10 +89,10 @@ pub(crate) fn search_on_server(viewer: Viewer, channels: &[ChannelInfo]) -> Sear
 #[cfg(test)]
 mod tests {
     use disvoice_protocol::{
-        ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, Position, Role,
+        ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, Position,
     };
 
-    use super::super::can_read_message;
+    use super::super::{Powers, can_read_message};
     use super::*;
 
     fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
@@ -132,11 +132,11 @@ mod tests {
         let floor = HistoryFloor::new(5);
         let guest = Viewer {
             guest: Some(id(3)),
-            ..Viewer::new(Role::Member, floor)
+            ..Viewer::new(Powers::member(), floor)
         };
         vec![
-            Viewer::new(Role::Member, floor),
-            Viewer::new(Role::Admin, floor),
+            Viewer::new(Powers::member(), floor),
+            Viewer::new(Powers::admin(), floor),
             guest,
         ]
     }

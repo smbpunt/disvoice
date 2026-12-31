@@ -3,7 +3,7 @@
 use disvoice_protocol::{
     BeginUpload, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, FileName,
     FilePolicy, FileSize, HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize,
-    Position, PublicKey, Role, ThumbnailSize, UploadContent, UploadTarget,
+    Position, PublicKey, ThumbnailSize, UploadContent, UploadTarget,
 };
 use sha2::{Digest, Sha256};
 
@@ -13,6 +13,7 @@ use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::{AttachmentWriter, MessageDraft, MessageWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::rights::HistoryFloor;
+use crate::rights::Powers;
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -112,8 +113,12 @@ fn session<S: Store>(store: &mut S, key: u8) -> SessionKey {
     }
 }
 
-fn viewer(role: Role) -> Viewer {
-    Viewer::new(role, HistoryFloor::default())
+fn as_member(owner: SessionKey) -> (SessionKey, Powers) {
+    (owner, Powers::member())
+}
+
+fn viewer(powers: Powers) -> Viewer {
+    Viewer::new(powers, HistoryFloor::default())
 }
 
 fn spec(size: u64, image: bool) -> UploadSpec {
@@ -139,10 +144,10 @@ fn request(channel_id: ChannelId, size: u64, image: bool) -> BeginUpload {
 
 fn begin_as<S: Store>(
     store: &mut S,
-    (owner, role): (SessionKey, Role),
+    (owner, powers): (SessionKey, Powers),
     request: BeginUpload,
 ) -> Result<UploadId, BeginError> {
-    begin(store, (owner, viewer(role)), request, Timestamp(0))
+    begin(store, (owner, viewer(powers)), request, Timestamp(0))
 }
 
 fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
@@ -151,8 +156,8 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
     let admins = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Admins);
     let nobody = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Nobody);
     let reserved = channel(&mut store, ChannelAudience::Admins, FilePolicy::Everyone);
-    let member = (alice, Role::Member);
-    let admin = (alice, Role::Admin);
+    let member = as_member(alice);
+    let admin = (alice, Powers::admin());
     assert!(begin_as(&mut store, member, request(open, 1, false)).is_ok());
     let refused = |result: Result<UploadId, BeginError>| ErrorCode::from(result.unwrap_err());
     let denied = begin_as(&mut store, member, request(admins, 1, false));
@@ -167,11 +172,8 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
         request(reserved, disvoice_protocol::MAX_FILE_BYTES, false),
     );
     assert_eq!(refused(hidden), ErrorCode::NotFound);
-    let unknown = begin_as(
-        &mut store,
-        member,
-        request(ChannelId::new(99).unwrap(), 1, false),
-    );
+    let nowhere = ChannelId::new(99).unwrap();
+    let unknown = begin_as(&mut store, member, request(nowhere, 1, false));
     assert_eq!(refused(unknown), ErrorCode::NotFound);
     let large = begin_as(
         &mut store,
@@ -193,14 +195,14 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
 /// Two uploads are accepted so far: 8 more reach the limit, the 11th is
 /// refused; another session has its own 10.
 fn ten_uploads_wait_at_most<S: Store>(mut store: S, alice: SessionKey, open: ChannelId) {
-    let member = (alice, Role::Member);
+    let member = as_member(alice);
     let refused = |result: Result<UploadId, BeginError>| ErrorCode::from(result.unwrap_err());
     for _ in 2..MAX_PENDING_UPLOADS {
         assert!(begin_as(&mut store, member, request(open, 1, false)).is_ok());
     }
     let eleventh = begin_as(&mut store, member, request(open, 1, false));
     assert_eq!(refused(eleventh), ErrorCode::TooManyUploads);
-    let other = (SessionKey { serial: 2, ..alice }, Role::Member);
+    let other = as_member(SessionKey { serial: 2, ..alice });
     assert!(begin_as(&mut store, other, request(open, 1, false)).is_ok());
 }
 
@@ -216,8 +218,8 @@ fn parts_are_received_once_by_their_session<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
     let bob = session(&mut store, 2);
     let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
-    let file = begin_as(&mut store, (alice, Role::Member), request(open, 5, false)).unwrap();
-    let image = begin_as(&mut store, (alice, Role::Member), request(open, 5, true)).unwrap();
+    let file = begin_as(&mut store, as_member(alice), request(open, 5, false)).unwrap();
+    let image = begin_as(&mut store, as_member(alice), request(open, 5, true)).unwrap();
     assert_eq!(
         writable_part(&store, (alice, Timestamp(0)), file, Part::File).unwrap(),
         5
@@ -282,7 +284,8 @@ fn post_file<S: Store>(
     bytes: &[u8],
 ) -> MessageId {
     let size = bytes.len() as u64;
-    let upload = begin_as(store, (owner, Role::Admin), request(channel, size, false)).unwrap();
+    let by = (owner, Powers::admin());
+    let upload = begin_as(store, by, request(channel, size, false)).unwrap();
     record(store, upload, Part::File, bytes);
     let draft = MessageDraft {
         channel_id: channel,
@@ -301,7 +304,7 @@ fn contents_leave_with_their_last_reference<S: Store>(mut store: S) {
     let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
     let first = post_file(&mut store, alice, open, b"same");
     let second = post_file(&mut store, alice, open, b"same");
-    let cancelled = begin_as(&mut store, (alice, Role::Member), request(open, 4, false)).unwrap();
+    let cancelled = begin_as(&mut store, as_member(alice), request(open, 4, false)).unwrap();
     record(&mut store, cancelled, Part::File, b"gone");
     assert!(store.take_unreferenced().unwrap().is_empty());
     let bob = SessionKey { serial: 2, ..alice };
@@ -333,14 +336,14 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
     post_file(&mut store, alice, open, b"public");
     post_file(&mut store, alice, reserved, b"secret");
     let (public, secret) = (FileId::new(1).unwrap(), FileId::new(2).unwrap());
-    let member = viewer(Role::Member);
+    let member = viewer(Powers::member());
     let read = |store: &S, viewer, id| {
         readable_file(store, (alice.user, viewer), (id, Part::File), Timestamp(0)).unwrap()
     };
     assert_eq!(read(&store, member, public), Some(hash_of(b"public")));
     assert_eq!(read(&store, member, secret), None);
     assert_eq!(
-        read(&store, viewer(Role::Admin), secret),
+        read(&store, viewer(Powers::admin()), secret),
         Some(hash_of(b"secret"))
     );
     let guest = Viewer {
@@ -359,11 +362,19 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
     post_file(&mut store, alice, since_join, b"old");
     let old = FileId::new(3).unwrap();
     assert_eq!(
-        read(&store, Viewer::new(Role::Member, HistoryFloor::new(3)), old),
+        read(
+            &store,
+            Viewer::new(Powers::member(), HistoryFloor::new(3)),
+            old
+        ),
         None
     );
     assert_eq!(
-        read(&store, Viewer::new(Role::Member, HistoryFloor::new(2)), old),
+        read(
+            &store,
+            Viewer::new(Powers::member(), HistoryFloor::new(2)),
+            old
+        ),
         Some(hash_of(b"old"))
     );
     assert_eq!(read(&store, member, FileId::new(9).unwrap()), None);

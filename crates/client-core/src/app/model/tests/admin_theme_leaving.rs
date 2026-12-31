@@ -3,7 +3,8 @@
 //! right lost, the server left. Nothing stays blocked, and nothing is said at
 //! another server.
 
-use disvoice_protocol::{ErrorCode, Role};
+use crate::state::Role;
+use disvoice_protocol::ErrorCode;
 
 use super::admin_theme::{accept, act, notice, offer, open, role, tab};
 use super::admin_theme_sending::{answer, receive, refused, set, upload_id, uploaded};

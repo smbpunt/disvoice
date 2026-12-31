@@ -5,9 +5,8 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{
-    ChannelFormatting, ClientMessage, MessageBody, Role, ServerMessage, Timestamp,
-};
+use crate::state::Role;
+use disvoice_protocol::{ChannelFormatting, ClientMessage, MessageBody, ServerMessage, Timestamp};
 
 use super::admin_channels::open_settings;
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};

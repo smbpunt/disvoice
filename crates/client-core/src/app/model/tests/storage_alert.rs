@@ -5,7 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{AlertPercent, NearLimit, Percent, Role, ServerMessage, StorageAlert};
+use crate::state::Role;
+use disvoice_protocol::{AlertPercent, NearLimit, Percent, ServerMessage, StorageAlert};
 
 use super::Harness;
 use super::storage::{A, TestClock, advance, storage};

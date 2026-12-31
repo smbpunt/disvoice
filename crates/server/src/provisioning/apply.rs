@@ -8,7 +8,7 @@ use std::collections::HashMap;
 mod features;
 
 use disvoice_protocol::{
-    CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, Role, Timestamp, UserId,
+    CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, Timestamp, UserId,
 };
 
 use super::effects::Effects;
@@ -253,11 +253,11 @@ fn execute_access<S: ConfigWriter>(
     match change {
         Change::AddAdmin(key) => {
             store.add_admin_key(key, stamp.now)?;
-            effects.roles.push((*key, Role::Admin));
+            effects.admins.push(*key);
         }
         Change::RemoveAdmin(key) => {
             store.remove_admin_key(key)?;
-            effects.roles.push((*key, Role::Member));
+            effects.admins.push(*key);
         }
         Change::Ban(ban) => {
             store.record_ban(&BanRecord {

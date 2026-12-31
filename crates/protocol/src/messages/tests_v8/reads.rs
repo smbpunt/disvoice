@@ -24,7 +24,7 @@ fn span(start: u64, length: u64, id: u64, nickname: &str) -> MentionSpan {
 fn created(body: Value, spans: Value, quoted: Value, quoted_spans: Value) -> Value {
     json!({"type": "message_created", "message": {
         "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-        "author_avatar": "p1", "body": body, "attachments": [], "mention_spans": spans, "kind": "text",
+        "author_avatar": "p1", "author_role": 4, "body": body, "attachments": [], "mention_spans": spans, "kind": "text",
         "created_at": 0, "edited_at": null, "mentions": {"kind": "users", "users": [7]},
         "reply": {"state": "available", "message_id": 4, "author_id": 3,
                   "author_nickname": "bob", "body": quoted, "attachment": "a.png",
@@ -157,13 +157,12 @@ fn invalid_spans_make_the_frame_invalid() {
 }
 
 #[test]
-fn author_avatar_is_required() {
-    let mut frame = created(json!("a"), json!([]), json!("b"), json!([]));
-    frame["message"]
-        .as_object_mut()
-        .unwrap()
-        .remove("author_avatar");
-    assert!(serde_json::from_value::<ServerMessage>(frame).is_err());
+fn author_avatar_and_role_are_required() {
+    for field in ["author_avatar", "author_role"] {
+        let mut frame = created(json!("a"), json!([]), json!("b"), json!([]));
+        frame["message"].as_object_mut().unwrap().remove(field);
+        assert!(serde_json::from_value::<ServerMessage>(frame).is_err());
+    }
 }
 
 #[test]
@@ -203,7 +202,7 @@ fn tagline_field_is_required() {
 
 #[test]
 fn profile_fields_are_required() {
-    let full = json!({"user_id": 7, "nickname": "Alice", "role": "member", "status": null,
+    let full = json!({"user_id": 7, "nickname": "Alice", "roles": [4], "protections": [], "status": null,
         "tagline": null, "links": [], "avatar": null, "member_since": 0, "message_count": 0,
         "direct": "available"});
     assert!(serde_json::from_value::<Profile>(full.clone()).is_ok());

@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    PlaybackAction, PlaybackDuration, PlaybackMedia, PlaybackRequest, PlaybackState, Role,
+    PlaybackAction, PlaybackDuration, PlaybackMedia, PlaybackRequest, PlaybackState,
 };
 
 use super::super::{DISCUSSION, slide};

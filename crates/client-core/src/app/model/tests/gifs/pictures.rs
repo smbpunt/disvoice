@@ -6,7 +6,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{FileSize, GifItem, Role};
+use crate::state::Role;
+use disvoice_protocol::{FileSize, GifItem};
 
 use super::super::Harness;
 use super::super::pictures::{cancels, file_id, picture, thread};

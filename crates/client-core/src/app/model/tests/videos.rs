@@ -2,9 +2,10 @@
 //! network: what the clicks and the screen displayed ask of the server and of
 //! the chain.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason, VideoEvent,
-    VideoKind, VideoRequest, ViewAudio, ViewVersion,
+    ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareStopReason, VideoEvent, VideoKind,
+    VideoRequest, ViewAudio, ViewVersion,
 };
 
 use super::call::call;

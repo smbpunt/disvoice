@@ -2,9 +2,10 @@
 //! the model with the server's rules, sent as requests; the target hears
 //! and reads each removal (F134, F135).
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, FeatureState, LinkHandle, LinkSite, ProfileEvent, ProfileFeatures, ProfileLink,
-    ProfileModeration, ProfileRequest, Role, ServerMessage,
+    ProfileModeration, ProfileRequest, RoleEvent, ServerMessage, ServerRight,
 };
 
 use super::alerts::{cues, notice};
@@ -113,7 +114,8 @@ fn an_admin_sees_every_action_on_a_member_in_voice() {
     assert!(shown.links.iter().all(|link| link.remove.is_some()));
     // Nothing to remove, nothing offered; an admin is demoted.
     let mut bare = profile(BOB, "bob");
-    (bare.tagline, bare.avatar, bare.role) = (None, None, Role::Admin);
+    (bare.tagline, bare.avatar) = (None, None);
+    bare.standing = crate::state::role::fixtures::standing(Role::Admin);
     bare.links = disvoice_protocol::ProfileLinks::new(Vec::new()).unwrap();
     open_with(&mut harness, BOB, bare);
     assert_eq!(admin_labels(&harness), ["Bannir…", "Rétrograder"]);
@@ -156,6 +158,28 @@ fn kick_and_voice_follow_what_is_seen() {
     assert!(!kicks(&harness));
     assert!(labels.contains(&"Bannir…".to_owned()));
     assert_eq!(card(&harness).voice, None);
+}
+
+/// F598: whoever manages the members is offered nothing on an admin who is
+/// away: the profile tells what protects them.
+#[test]
+fn an_admin_who_is_away_is_protected_too() {
+    use crate::state::role::fixtures::{roles_with, standing};
+    const GONE: u64 = 9;
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    let roles = roles_with(&[ServerRight::ManageMembers]);
+    harness.message(
+        SERVER,
+        ServerMessage::Roles(RoleEvent::RolesChanged { roles }),
+    );
+    let mut offered = |role| {
+        let mut gone = profile(GONE, "ana");
+        gone.standing = standing(role);
+        open_with(&mut harness, GONE, gone);
+        !admin_labels(&harness).is_empty()
+    };
+    assert_eq!((offered(Role::Member), offered(Role::Admin)), (true, false));
 }
 
 /// F310, F570: kick at the second press, ban for a chosen duration after its
@@ -206,10 +230,7 @@ fn an_admin_kicks_bans_and_promotes_from_the_card() {
     let unasked = harness.intent(act(MemberCardIntent::ConfirmBan));
     assert_eq!(request(&unasked), None);
     let promote = request(&harness.intent(act(MemberCardIntent::SetRole(Role::Admin))));
-    let role = ClientMessage::SetRole {
-        user_id: user(BOB),
-        role: Role::Admin,
-    };
+    let role = crate::state::role::fixtures::set_role(user(BOB), Role::Admin);
     assert_eq!(promote, Some((role, Purpose::Card(CardPurpose::Role))));
     // The role already held is not offered.
     let same = harness.intent(act(MemberCardIntent::SetRole(Role::Member)));

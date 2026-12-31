@@ -1,7 +1,7 @@
 //! The two lists as they are gathered, page after page.
 
 use disvoice_protocol::{
-    Ban, HistoryState, MemberEvent, MemberQuery, MemberRequest, OfflineMember,
+    Ban, HistoryState, MemberEvent, MemberFilter, MemberQuery, MemberRequest, OfflineMember,
 };
 
 use super::super::intent::MemberList;
@@ -50,6 +50,7 @@ impl Lists {
         match list {
             MemberList::Offline => MemberRequest::FetchOfflineMembers {
                 query,
+                filter: MemberFilter::Everyone,
                 after: self.offline.end(),
             },
             MemberList::Bans => MemberRequest::FetchBans {

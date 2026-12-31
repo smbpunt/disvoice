@@ -12,6 +12,7 @@ use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::cleanup::StorageReader;
 use crate::files::{BlobIndex, Part, Signature, UploadDraft, UsageReader};
 use crate::profile::{AvatarReader, AvatarWriter, ProfileFeaturesWriter, readable_avatar};
+use crate::rights::Powers;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -135,7 +136,7 @@ fn attach_refusals_come_in_order<S: Store>(mut store: S) {
         Destination::ServerPhoto,
         Some((PNG, Signature::Png)),
     );
-    let refusal = attach(&mut store, at(Role::Member), ready).unwrap_err();
+    let refusal = attach(&mut store, at(Powers::member()), ready).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::Forbidden);
     let avatar = upload(
         &mut store,
@@ -143,15 +144,15 @@ fn attach_refusals_come_in_order<S: Store>(mut store: S) {
         Destination::Avatar,
         Some((PNG, Signature::Png)),
     );
-    let refusal = attach(&mut store, at(Role::Admin), avatar).unwrap_err();
+    let refusal = attach(&mut store, at(Powers::admin()), avatar).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::UnknownUpload);
     let waiting = upload(&mut store, root, Destination::ServerPhoto, None);
-    let refusal = attach(&mut store, at(Role::Admin), waiting).unwrap_err();
+    let refusal = attach(&mut store, at(Powers::admin()), waiting).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::UploadIncomplete);
     store
         .set_server_photo_state(FeatureState::Disabled)
         .unwrap();
-    let refusal = attach(&mut store, at(Role::Admin), ready).unwrap_err();
+    let refusal = attach(&mut store, at(Powers::admin()), ready).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::ServerPhotoDisabled);
     store.set_server_photo_state(FeatureState::Enabled).unwrap();
     let gif = upload(
@@ -160,11 +161,11 @@ fn attach_refusals_come_in_order<S: Store>(mut store: S) {
         Destination::ServerPhoto,
         Some((b"GIF89a", Signature::Gif)),
     );
-    let not_an_image = attach(&mut store, at(Role::Admin), gif).unwrap();
+    let not_an_image = attach(&mut store, at(Powers::admin()), gif).unwrap();
     assert_eq!(not_an_image, Attached::NotAnImage);
     assert!(store.upload(gif).unwrap().is_none(), "the upload is erased");
     assert_eq!(store.server_photo().unwrap(), None);
-    let Attached::Set(id) = attach(&mut store, at(Role::Admin), ready).unwrap() else {
+    let Attached::Set(id) = attach(&mut store, at(Powers::admin()), ready).unwrap() else {
         panic!("a new picture");
     };
     assert_eq!(shown(&store).unwrap(), Some(id));
@@ -181,7 +182,7 @@ fn attach_refusals_come_in_order_on_both_stores() {
 /// it; the profile pictures disabled leave it alone.
 fn replace_disable_and_remove<S: Store>(mut store: S) {
     let root = session(&mut store, 1);
-    let at = (root, Role::Admin, Timestamp(5));
+    let at = (root, Powers::admin(), Timestamp(5));
     let first = upload(
         &mut store,
         root,
@@ -215,18 +216,18 @@ fn replace_disable_and_remove<S: Store>(mut store: S) {
         .unwrap();
     assert_eq!(shown(&store).unwrap(), None);
     assert_eq!(readable_avatar(&store, &new).unwrap(), None);
-    let refusal = remove(&mut store, Role::Admin).unwrap_err();
+    let refusal = remove(&mut store, Powers::admin()).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::ServerPhotoDisabled);
     assert_eq!(store.storage_usage().unwrap().server_photo_bytes, 16);
     store.set_server_photo_state(FeatureState::Enabled).unwrap();
     assert_eq!(shown(&store).unwrap(), Some(new.clone()));
-    let refusal = remove(&mut store, Role::Member).unwrap_err();
+    let refusal = remove(&mut store, Powers::member()).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::Forbidden);
-    remove(&mut store, Role::Admin).unwrap();
+    remove(&mut store, Powers::admin()).unwrap();
     assert_eq!(store.server_photo().unwrap(), None);
     assert_eq!(store.storage_usage().unwrap().server_photo_bytes, 0);
     assert_eq!(store.take_unreferenced().unwrap(), [hash_of(webp)]);
-    let refusal = remove(&mut store, Role::Admin).unwrap_err();
+    let refusal = remove(&mut store, Powers::admin()).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::NotFound);
 }
 
@@ -247,7 +248,7 @@ fn no_member_quota<S: Store>(mut store: S) {
         Destination::ServerPhoto,
         Some((PNG, Signature::Png)),
     );
-    attach(&mut store, (root, Role::Admin, Timestamp(5)), ready).unwrap();
+    attach(&mut store, (root, Powers::admin(), Timestamp(5)), ready).unwrap();
     assert_eq!(store.member_usage(root.user).unwrap(), 0);
     assert_eq!(store.storage_usage().unwrap().avatars_bytes, 0);
 }

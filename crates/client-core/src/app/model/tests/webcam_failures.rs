@@ -1,7 +1,8 @@
 //! Webcams of the others that cannot be shown, without a network: why is said
 //! in their place (F478), and nothing is asked for in a loop.
 
-use disvoice_protocol::{ErrorCode, Role, ShareAudio};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, ShareAudio};
 
 use super::share::{A, in_voice, started};
 use super::share_watch::{CAROLE, accept_lists, share};

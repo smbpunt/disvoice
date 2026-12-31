@@ -3,7 +3,8 @@
 //! profile" opens my profile there; a card of another server replaces
 //! the open one.
 
-use disvoice_protocol::{ClientMessage, ProfileRequest, Role, UserId};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ProfileRequest, UserId};
 
 use super::member_card_places::click;
 use super::{BOB, Harness, ME, user};

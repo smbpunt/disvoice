@@ -2,9 +2,10 @@
 //! (F207), "who reacted" tooltip (F208), limit of 5 announced by the
 //! picker and server refusal (F209), an admin's "Remove" (F210).
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, Emoji, ErrorCode, History, HistoryState, MessageReaction, OwnReaction,
-    PinnedMessages, ReactionChange, ReactionCount, Role, ServerMessage,
+    PinnedMessages, ReactionChange, ReactionCount, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, Harness, ME, channel, message, message_id, user};

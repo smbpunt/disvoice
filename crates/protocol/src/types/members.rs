@@ -12,7 +12,7 @@ use crate::types::avatar::AvatarId;
 use crate::types::binary::PublicKey;
 use crate::types::ids::UserId;
 use crate::types::lists::{BoundedList, ListRule, ordered_by};
-use crate::types::model::Role;
+use crate::types::roles::Standing;
 use crate::types::text::Nickname;
 use crate::types::values::{BanExpiry, Timestamp};
 
@@ -26,8 +26,9 @@ pub struct OfflineMember {
     /// Profile picture; `null`: none.
     #[serde(deserialize_with = "Option::deserialize")]
     pub avatar: Option<AvatarId>,
-    /// Role.
-    pub role: Role,
+    /// Their roles, and what protects them.
+    #[serde(flatten)]
+    pub standing: Standing,
     /// Last time they were seen connected (F586); `null`: not known.
     #[serde(deserialize_with = "Option::deserialize")]
     pub last_seen: Option<Timestamp>,
@@ -41,6 +42,18 @@ impl OfflineMember {
             user_id: self.user_id,
         }
     }
+}
+
+/// Which members a list of the offline members holds (F616). In JSON:
+/// `"everyone"` or `"visitors"`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MemberFilter {
+    /// All of them.
+    #[default]
+    Everyone,
+    /// Those whom nobody gave a role.
+    Visitors,
 }
 
 /// Place in the list of the offline members. Their order is that of the

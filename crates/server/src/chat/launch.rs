@@ -36,7 +36,7 @@ fn writable<S: ChannelLookup>(
         Place::Conversation(_) => return Err(ChatError::InvalidState),
     }
     let viewer = requester.viewer;
-    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
+    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
     Ok(())
 }
 

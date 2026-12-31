@@ -71,6 +71,7 @@ fn message(body: &str, heavy: bool) -> ChatMessage {
         id: largest_id(),
         channel_id: largest_id(),
         author_id: largest_id(),
+        author_role: largest_id(),
         author_nickname: longest_nickname(),
         author_avatar: None,
         content: content.into(),

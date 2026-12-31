@@ -33,7 +33,7 @@ use super::conversation::{Delivery, Reader};
 use super::scope::{Policies, Scope};
 use super::sightings::{OfflineMembers, Sighting};
 use crate::config::MaxUsers;
-use crate::rights::{self, HistoryFloor, RightsTable, Viewer};
+use crate::rights::{self, HistoryFloor, Powers, RightsTable, Viewer};
 
 /// Send queue of a session.
 pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
@@ -49,6 +49,9 @@ pub(crate) struct OnlineSession {
     /// User with the status chosen by their session (F284): what the others
     /// see of it is decided by `visibility::presence`, never read here.
     pub(crate) user: OnlineUser,
+    /// What they may do, as the registry last learned it; nothing before their
+    /// session is in.
+    pub(crate) powers: Powers,
     /// History floor.
     pub(crate) history_floor: HistoryFloor,
     /// Reserved channel where an admin moved them (F110).
@@ -64,6 +67,7 @@ impl OnlineSession {
     pub(crate) fn new(user: OnlineUser, history_floor: HistoryFloor) -> Self {
         Self {
             user,
+            powers: Powers::NONE,
             history_floor,
             guest: None,
             nickname_revision: ProfileRevision::default(),
@@ -74,7 +78,7 @@ impl OnlineSession {
     /// What this session sees.
     pub(crate) fn viewer(&self) -> Viewer {
         Viewer {
-            role: self.user.role,
+            powers: self.powers,
             history_floor: self.history_floor,
             guest: self.guest,
         }
@@ -129,7 +133,7 @@ pub(crate) struct Roster {
     last_serial: u64,
     entries: Entries,
     policies: Policies,
-    /// The last rights received: who has which role, and the channels.
+    /// The last rights received: who has which roles, and the channels.
     rights: Arc<RightsTable>,
     /// Last number of members broadcast (F314).
     members: Option<MemberCount>,

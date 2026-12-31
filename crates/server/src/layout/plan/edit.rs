@@ -1,11 +1,14 @@
-//! The changes of the layout that an admin can ask for.
+//! The changes of the layout that one can ask for, and by which right.
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId, ChannelName,
     ChannelType, FilePolicy, HistoryMode, PlaybackPolicy, Position, Retention, SharePolicy,
 };
 
-/// Layout change requested by an admin.
+use crate::rights::Action;
+use crate::server_info::Layout;
+
+/// Layout change requested by someone, or by the configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LayoutEdit {
     /// New category in last position.
@@ -87,4 +90,64 @@ pub(crate) enum LayoutEdit {
         keep_files: Retention,
         keep_messages: Retention,
     },
+}
+
+impl LayoutEdit {
+    /// What one must be allowed to do for it (F598, F599): a channel is
+    /// managed by right, its settings are for the admins.
+    pub(crate) fn action(&self) -> Action {
+        match self {
+            Self::CreateCategory { .. }
+            | Self::RenameCategory { .. }
+            | Self::MoveCategory { .. }
+            | Self::DeleteCategory { .. }
+            | Self::CreateChannel { .. }
+            | Self::RenameChannel { .. }
+            | Self::MoveChannel { .. }
+            | Self::DeleteChannel { .. } => Action::ManageChannels,
+            Self::SetChannelBitrate { .. }
+            | Self::SetChannelHistory { .. }
+            | Self::SetChannelAudience { .. }
+            | Self::SetChannelShare { .. }
+            | Self::SetChannelWebcam { .. }
+            | Self::SetChannelPlayback { .. }
+            | Self::SetChannelFormatting { .. }
+            | Self::SetChannelFiles { .. }
+            | Self::SetChannelRetention { .. } => Action::SetChannels,
+        }
+    }
+
+    /// Are the channel and the category that it names in `seen`, what the
+    /// requester sees?
+    pub(super) fn is_within(&self, seen: &Layout) -> bool {
+        let (channel, category) = self.names();
+        channel.is_none_or(|id| seen.channels.iter().any(|known| known.id == id))
+            && category.is_none_or(|id| seen.categories.iter().any(|known| known.id == id))
+    }
+
+    fn names(&self) -> (Option<ChannelId>, Option<CategoryId>) {
+        match self {
+            Self::CreateCategory { .. } => (None, None),
+            Self::RenameCategory { category_id, .. }
+            | Self::MoveCategory { category_id, .. }
+            | Self::DeleteCategory { category_id } => (None, Some(*category_id)),
+            Self::CreateChannel { category_id, .. } => (None, *category_id),
+            Self::MoveChannel {
+                channel_id,
+                category_id,
+                ..
+            } => (Some(*channel_id), *category_id),
+            Self::RenameChannel { channel_id, .. }
+            | Self::DeleteChannel { channel_id }
+            | Self::SetChannelBitrate { channel_id, .. }
+            | Self::SetChannelHistory { channel_id, .. }
+            | Self::SetChannelAudience { channel_id, .. }
+            | Self::SetChannelShare { channel_id, .. }
+            | Self::SetChannelWebcam { channel_id, .. }
+            | Self::SetChannelPlayback { channel_id, .. }
+            | Self::SetChannelFormatting { channel_id, .. }
+            | Self::SetChannelFiles { channel_id, .. }
+            | Self::SetChannelRetention { channel_id, .. } => (Some(*channel_id), None),
+        }
+    }
 }

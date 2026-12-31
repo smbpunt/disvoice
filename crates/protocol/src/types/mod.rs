@@ -27,6 +27,7 @@ pub(crate) mod preview_host;
 pub(crate) mod preview_text;
 pub(crate) mod priority;
 pub(crate) mod profile;
+pub(crate) mod roles;
 pub(crate) mod share;
 pub(crate) mod spans;
 pub(crate) mod storage;
@@ -64,3 +65,6 @@ pub(crate) mod tests_v14;
 
 #[cfg(test)]
 mod tests_v15;
+
+#[cfg(test)]
+pub(crate) mod tests_v17;

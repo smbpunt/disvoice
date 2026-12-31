@@ -26,7 +26,7 @@ impl Playbacks {
             Order::Move { entry_id, before } => self.move_entry(asker, entry_id, before),
             Order::Clear(deck) => self.clear(asker, deck),
             Order::Stop(deck) => {
-                if !may_stop(asker.role) {
+                if !may_stop(asker.powers) {
                     return Err(ErrorCode::Forbidden);
                 }
                 self.change(deck, |_| Outcome::Over);
@@ -40,7 +40,7 @@ impl Playbacks {
             Order::Plays { entry_id, played } => self.plays(asker, entry_id, played, now),
             Order::Refuses { entry_id, finding } => self.refuses(asker, entry_id, finding, now),
             Order::Fetch { channel } => {
-                if !sees_queue(asker.role, self.sits(asker, channel)) {
+                if !sees_queue(asker.powers, self.sits(asker, channel)) {
                     return Err(ErrorCode::Forbidden);
                 }
                 self.untold.asked.push((asker.who.user, channel));
@@ -87,7 +87,7 @@ impl Playbacks {
         before: Option<PlaybackEntryId>,
     ) -> Result<(), ErrorCode> {
         // First of all: a member learns nothing of the entries they name.
-        if !may_reorder(asker.role) {
+        if !may_reorder(asker.powers) {
             return Err(ErrorCode::Forbidden);
         }
         if let Some((deck, _)) = self.find(entry_id) {
@@ -98,7 +98,7 @@ impl Playbacks {
 
     /// F524: the current entry goes on.
     fn clear(&mut self, asker: Asker, deck: Deck) -> Result<(), ErrorCode> {
-        let clearing = may_clear(asker.role, self.sits(asker, deck.channel));
+        let clearing = may_clear(asker.powers, self.sits(asker, deck.channel));
         let clearing = clearing.ok_or(ErrorCode::Forbidden)?;
         self.change(deck, |queue| {
             queue.remove_waiting(|entry| match clearing {
@@ -159,7 +159,7 @@ impl Playbacks {
         let user = asker.who.user;
         self.try_change(deck, |queue| {
             let requester = queue.current().shown.requester.user_id;
-            let word = match passes_alone(asker.role, user, requester) {
+            let word = match passes_alone(asker.powers, user, requester) {
                 true => Word::Decides,
                 false => Word::Counts,
             };

@@ -3,9 +3,10 @@
 //! start of an edit all show the displayed text, each span with the
 //! current nickname; a rename reaches what is already loaded.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChatMessage, MAX_MESSAGE_CHARS, MentionSet, MentionSpan, MentionedUsers, MessageBody,
-    MessageContent, Nickname, ProfileEvent, QuotedContent, Reply, Role, ServerMessage, TextContent,
+    MessageContent, Nickname, ProfileEvent, QuotedContent, Reply, ServerMessage, TextContent,
 };
 
 use super::home::busy;

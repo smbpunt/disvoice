@@ -44,6 +44,9 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
             "la configuration du serveur est trop grande pour être transmise.".to_owned()
         }
         ErrorCode::NotFound => not_found(tool),
+        ErrorCode::RoleCycle => {
+            "ce rôle a déjà les droits de celui-ci : il ne peut pas les lui donner.".to_owned()
+        }
         ErrorCode::InvalidState => {
             "action impossible dans l'état courant du serveur (par exemple sur cette session \
              elle-même)."
@@ -219,6 +222,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::Forbidden
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }

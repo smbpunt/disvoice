@@ -6,8 +6,9 @@ mod video_common;
 mod voice_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, Role, ServerMessage, SharePolicy, UserId, VideoEvent, VideoView, ViewAudio,
+    ClientMessage, ServerMessage, SharePolicy, UserId, VideoEvent, VideoView, ViewAudio,
     ViewVersion,
 };
 use video_common::{received, seated, server_and_admin, start_share, start_webcam};
@@ -106,10 +107,7 @@ async fn an_admin_named_then_demoted_gains_then_loses_the_lists() {
     let mut carol = Member::connect(&server, "carole").await;
     watch(&mut bob, &alice, ViewVersion::Full).await;
     assert_eq!(lists(&mut carol).await, []);
-    let set_role = |role| ClientMessage::SetRole {
-        user_id: carol.user_id,
-        role,
-    };
+    let set_role = |role| common::roles::set_role(carol.user_id, role);
     let (promote, demote) = (set_role(Role::Admin), set_role(Role::Member));
     let watched = (alice.user_id, vec![bob.user_id]);
     let unwatched = (alice.user_id, vec![]);

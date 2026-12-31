@@ -3,7 +3,7 @@
 //! followed as long as "System" is chosen; model texts
 //! in the displayed language (F187, F188).
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 use disvoice_theme::BuiltIn;
 
 use super::Harness;

@@ -1,9 +1,10 @@
 //! Groups (F318 to F321, F331): the member picker, the name of a group,
 //! what its manager and the others may do, leaving it, its discreet lines.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, Conversation, ConversationChange, DirectAvailability, DirectEvent,
-    DirectRequest, MemberMatch, MemberMatches, Nickname, OnlineUser, Participant, RequestId, Role,
+    DirectRequest, MemberMatch, MemberMatches, Nickname, OnlineUser, Participant, RequestId,
     ServerMessage, Status,
 };
 
@@ -58,7 +59,7 @@ pub(super) fn online(harness: &mut Harness, id: u64, nickname: &str) {
             user: OnlineUser {
                 user_id: user(id),
                 nickname: Nickname::new(nickname).unwrap(),
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: Status::Online,
                 avatar: None,
             },

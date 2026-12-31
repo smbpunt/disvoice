@@ -169,7 +169,7 @@ fn an_added_preview_out_of_the_rules_is_refused() {
 fn a_message_carries_its_preview() {
     let frame = |link_preview: Value| {
         json!({"type": "message_created", "message": {"id": 9, "channel_id": 4,
-            "author_id": 1, "author_nickname": "alice", "author_avatar": null,
+            "author_id": 1, "author_nickname": "alice", "author_avatar": null, "author_role": 4,
             "body": "voir https://exemple.fr/a", "attachments": [], "mention_spans": [], "kind": "text",
             "created_at": 0, "edited_at": null, "mentions": {"kind": "users", "users": []},
             "reply": null, "pin": "unpinned", "link_preview": link_preview}})

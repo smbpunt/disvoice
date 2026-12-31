@@ -1,8 +1,9 @@
 //! What the server answers to the commands of the chat (F519, F520).
 
+use crate::state::Role;
 use disvoice_protocol::{
     ErrorCode, FeatureState, PlaybackCount, PlaybackEvent, PlaybackFailure, QueuePlace, RequestId,
-    Role, ServerMessage,
+    ServerMessage,
 };
 
 use super::super::alerts::notice;

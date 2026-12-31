@@ -7,8 +7,8 @@
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
     Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
-    ProfileEvent, ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits,
-    UserId, VideoLimits,
+    ProfileEvent, ProfileFeatures, PublicKey, ServerMessage, ServerName, StorageLimits, UserId,
+    VideoLimits,
 };
 
 use crate::auth::login::UserLookup;
@@ -53,8 +53,8 @@ pub(crate) struct Effects {
     /// Music and videos switched on or off, or new key of the music program
     /// (F542, F545).
     pub(crate) playback: Option<Switch>,
-    /// Keys entered into or left from the admins, and their new role.
-    pub(crate) roles: Vec<(PublicKey, Role)>,
+    /// Keys entered into or left from the admins.
+    pub(crate) admins: Vec<PublicKey>,
     /// Bans set or extended.
     pub(crate) bans: Vec<BanEntry>,
     /// Bans lifted.
@@ -67,7 +67,7 @@ pub(crate) struct Effects {
 /// unless a failure came before it.
 pub(crate) async fn publish(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     let bans_moved = !(effects.bans.is_empty() && effects.unbans.is_empty());
-    let roles_moved = !effects.roles.is_empty();
+    let roles_moved = !effects.admins.is_empty();
     let told = tell(context, effects).await;
     if bans_moved || (roles_moved && told.is_err()) {
         crate::members::changed(context).await?;
@@ -92,7 +92,7 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
         link_previews,
         preview_domains,
         playback,
-        roles,
+        admins,
         bans,
         unbans,
     } = effects;
@@ -112,7 +112,7 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     }
     publish_features(context, (gif_library, profile_features)).await?;
     apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
-    let moved = users_of(context, roles).await?;
+    let moved = users_of(context, admins).await?;
     if let Some(applied) = layout {
         follow_layout(context, applied, &moved).await?;
     }
@@ -161,12 +161,9 @@ async fn publish_admin_settings(
 
 /// Those of the keys entered into or left from the admins who have already
 /// connected.
-async fn users_of(
-    context: &Context,
-    roles: Vec<(PublicKey, Role)>,
-) -> Result<Vec<UserId>, ErrorCode> {
+async fn users_of(context: &Context, admins: Vec<PublicKey>) -> Result<Vec<UserId>, ErrorCode> {
     let mut users = Vec::new();
-    for (key, _) in roles {
+    for key in admins {
         users.extend(user_of(context, key).await?);
     }
     Ok(users)

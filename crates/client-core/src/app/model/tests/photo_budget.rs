@@ -5,7 +5,8 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{History, HistoryState, Nickname, OnlineUser, Role, ServerMessage, Status};
+use crate::state::Role;
+use disvoice_protocol::{History, HistoryState, Nickname, OnlineUser, ServerMessage, Status};
 
 use super::member_card::{card, open_card};
 use super::photos::{SERVER, arrive, avatar, fetches, key, picture};
@@ -58,7 +59,7 @@ pub(super) fn crowding() -> (Harness, Vec<String>) {
         let joined = OnlineUser {
             user_id: user(id),
             nickname: Nickname::new(format!("m{id:03}")).unwrap(),
-            role: Role::Member,
+            standing: crate::state::role::fixtures::standing(Role::Member),
             status: Status::Online,
             avatar: Some(avatar(&format!("a{id}"))),
         };

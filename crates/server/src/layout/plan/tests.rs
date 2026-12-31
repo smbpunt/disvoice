@@ -28,7 +28,7 @@ fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
 }
 
 /// Outside any category: channel 1; category 1: channels 2, 3, 4; category 2: channel 5.
-fn layout() -> Layout {
+pub(super) fn layout() -> Layout {
     Layout {
         categories: vec![category(1, 0), category(2, 1)],
         channels: vec![
@@ -41,11 +41,11 @@ fn layout() -> Layout {
     }
 }
 
-fn cat(id: u64) -> CategoryId {
+pub(super) fn cat(id: u64) -> CategoryId {
     CategoryId::new(id).unwrap()
 }
 
-fn chan(id: u64) -> ChannelId {
+pub(super) fn chan(id: u64) -> ChannelId {
     ChannelId::new(id).unwrap()
 }
 

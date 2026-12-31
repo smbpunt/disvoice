@@ -179,7 +179,7 @@ async fn admit(
 /// the turn of the announcements: none about an older setting, already under
 /// way, follows a `welcome` that says the newer one (F438, F474). The
 /// `welcome` is sent outside it: a slow client holds nobody up. The login
-/// waits for the turn too: the role and the ban it reads are not those of
+/// waits for the turn too: the roles and the ban it reads are not those of
 /// before the wait.
 async fn enter(
     context: &Context,
@@ -226,7 +226,7 @@ async fn welcome(
     let direct = crate::direct::welcome_parts(context, user.user_id).await;
     // Last: the clocks of what plays run from the moment it is read.
     let server = crate::view::snapshot_for(context, (user.user_id, None), ticket.users).await;
-    let ((server, role), (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
+    let (server, (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
         Ok(read) => read,
         Err(error) => {
             // Registry stopped: the session is no longer there anyway.
@@ -237,7 +237,6 @@ async fn welcome(
     Ok(ServerMessage::Welcome(Welcome {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
-        role,
         server,
         file_token,
         direct_policy,
@@ -277,7 +276,7 @@ async fn register(
     let user_info = OnlineUser {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
-        role: user.role,
+        standing: user.standing.clone(),
         status,
         avatar,
     };

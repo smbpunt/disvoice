@@ -3,10 +3,10 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, DirectEvent, FeatureState, PlaybackAction, PlaybackMedia, PlaybackRequest,
-    PlaybackSpeed, PlaybackState, PlaybackTarget, Role, ServerFeatures, ServerMessage,
-    VoiceLeaveReason,
+    PlaybackSpeed, PlaybackState, PlaybackTarget, ServerFeatures, ServerMessage, VoiceLeaveReason,
 };
 
 use super::super::alerts::voice_left;

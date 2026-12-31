@@ -8,9 +8,10 @@ mod support;
 use std::path::Path;
 
 use common::{Client, config, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_client_core::{ConnectError, Connection};
 use disvoice_protocol::{
-    BanExpiry, ChannelKind, ChannelName, ChannelType, ErrorCode, Role, ServerMessage,
+    BanExpiry, ChannelKind, ChannelName, ChannelType, ErrorCode, ServerMessage,
 };
 use rusqlite::Connection as Database;
 use support::wait_for;
@@ -44,18 +45,18 @@ async fn admin_key_declared_before_first_connection() {
     let mcp = Client::new();
     let server = start_server(config_with_admin(&mcp, ""), data.path()).await;
     let first = mcp.connect(server.local_addr(), "mcp", None).await.unwrap();
-    assert_eq!(first.welcome().role, Role::Admin);
+    assert_eq!(first.welcome().role(), Role::Admin);
     first.close().await.unwrap();
     server.shutdown().await;
 
     let server = start_server(config(""), data.path()).await;
     let again = mcp.connect(server.local_addr(), "mcp", None).await.unwrap();
-    assert_eq!(again.welcome().role, Role::Admin);
+    assert_eq!(again.welcome().role(), Role::Admin);
     let member = Client::new()
         .connect(server.local_addr(), "membre", None)
         .await
         .unwrap();
-    assert_eq!(member.welcome().role, Role::Member);
+    assert_eq!(member.welcome().role(), Role::Member);
     server.shutdown().await;
 }
 

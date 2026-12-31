@@ -1,7 +1,9 @@
 //! "Members" tab of the administration menu on screen (F584 to F586): the
 //! three groups, their rows and the ban being prepared.
 
-use disvoice_protocol::{AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, Role, UserId};
+use disvoice_protocol::{AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, UserId};
+
+use crate::state::Role;
 
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
@@ -183,7 +185,7 @@ impl Tab<'_> {
             user: user.user_id,
             nickname: user.nickname.as_str(),
             avatar: user.avatar.as_ref(),
-            role: user.role,
+            role: Role::of(&user.standing),
         });
         if let Some(commands) = row.commands.as_mut() {
             commands.kick = Some(self.kick(user.user_id));
@@ -201,7 +203,7 @@ impl Tab<'_> {
                 user: member.user_id,
                 nickname: member.nickname.as_str(),
                 avatar: member.avatar.as_ref(),
-                role: member.role,
+                role: Role::of(&member.standing),
             })
         }
     }

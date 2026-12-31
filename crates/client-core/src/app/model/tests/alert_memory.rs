@@ -1,7 +1,8 @@
 //! What the alerts keep or forget (F134, F135): role announced
 //! without change, my own departures, pending "moved" banner.
 
-use disvoice_protocol::{Role, ServerMessage, VoiceLeaveReason};
+use crate::state::Role;
+use disvoice_protocol::{ServerMessage, VoiceLeaveReason};
 
 use super::alerts::{A, JEUX, cues, in_salon, notice, role, voice_left};
 use super::{Harness, ME, SALON, channel};

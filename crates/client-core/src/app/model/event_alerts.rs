@@ -11,6 +11,7 @@ use super::alerts::{Alert, Known, Told, alert, channel_info, moved_banner, stop_
 use crate::i18n::{AlertText, Notice};
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 impl AppModel {
     /// Sound and banner of a message, from what I know.
@@ -62,9 +63,8 @@ impl AppModel {
         state: &ServerState,
         found: &mut Alert,
     ) {
-        if let ServerMessage::RoleChanged { user_id, .. } = message
-            && *user_id == state.user_id()
-        {
+        // A change of another role comes in between, and answers nothing.
+        if state.tells_my_roles(message) && state.may(ServerRight::Administer) {
             self.alerts.redeeming = None;
         }
         if let ServerMessage::VoiceMoved { channel_id } = message {

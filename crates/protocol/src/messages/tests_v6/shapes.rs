@@ -20,6 +20,7 @@ fn chat_message(content: MessageContent, reply: Option<Reply>) -> ChatMessage {
         author_id: UserId::new(1).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
         author_avatar: None,
+        author_role: RoleId::new(4).unwrap(),
         content,
         created_at: Timestamp(0),
         edited_at: None,

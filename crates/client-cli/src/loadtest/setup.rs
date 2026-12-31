@@ -4,10 +4,10 @@
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{
-    ConnectRequest, Connection, Identity, KnownServers, ServerState, connect,
+    ConnectRequest, Connection, Identity, KnownServers, Role, ServerState, connect,
 };
 use disvoice_protocol::{
-    AdminToken, Bitrate, ChannelId, ChannelName, ChannelType, Role, VideoDefinition, VideoLimits,
+    AdminToken, Bitrate, ChannelId, ChannelName, ChannelType, VideoDefinition, VideoLimits,
 };
 
 use super::{LoadtestArgs, args::VideoArgs};
@@ -42,16 +42,17 @@ pub(super) async fn prepare_channels(
     let mut connection = connect(request, identity, known)
         .await
         .map_err(|error| crate::explain(error, &request.address))?;
-    if let Some(token) = &args.admin_token {
-        let token = AdminToken::from_hex(token).context("invalid admin token")?;
-        connection
-            .redeem_admin_token(token)
-            .await
-            .context("admin token rejected")?;
-    }
+    let role = match &args.admin_token {
+        Some(token) => {
+            let token = AdminToken::from_hex(token).context("invalid admin token")?;
+            let redeemed = connection.redeem_admin_token(token).await;
+            redeemed.context("admin token rejected")?
+        }
+        None => connection.welcome().role(),
+    };
     let mut state = ServerState::from_welcome(connection.welcome());
     check_limits(&state.video_limits(), &args.video)?;
-    let admin = connection.welcome().role == Role::Admin;
+    let admin = role == Role::Admin;
     if args.music.music && !admin {
         bail!("--music needs an admin: it moves the entries of a queue");
     }

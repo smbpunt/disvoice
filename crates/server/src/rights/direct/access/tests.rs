@@ -1,7 +1,7 @@
 //! Tests of who may write to whom: each couple (blocked, blocker, refusal,
 //! admin, banned, disabled) for opening and for writing.
 
-use disvoice_protocol::{ConversationKind, ConversationState, Participant, Role, UserId};
+use disvoice_protocol::{ConversationKind, ConversationState, Participant, UserId};
 
 use super::*;
 
@@ -23,7 +23,9 @@ fn direct(peer: Peer) -> Standing {
     }
 }
 
-const ALL_WRITES: [Use; 2] = [Use::Write(Role::Member), Use::Write(Role::Admin)];
+fn all_writes() -> [Use; 2] {
+    [Powers::member(), Powers::admin()].map(Use::Write)
+}
 
 /// F336: a block, either way, refuses writing with the same code as a
 /// refusal; reading and taking back stay allowed.
@@ -33,7 +35,7 @@ fn a_block_either_way_refuses_writing_only() {
         blocked: true,
         ..NOBODY
     });
-    for what in ALL_WRITES {
+    for what in all_writes() {
         assert_eq!(admit(blocked, what), Err(DirectRefusal::Unavailable));
     }
     assert_eq!(admit(blocked, Use::Read), Ok(()));
@@ -53,13 +55,13 @@ fn a_refusal_closes_writing_but_not_to_an_admin() {
         ..NOBODY
     });
     assert_eq!(
-        admit(refuses, Use::Write(Role::Member)),
+        admit(refuses, Use::Write(Powers::member())),
         Err(DirectRefusal::Unavailable)
     );
-    assert_eq!(admit(refuses, Use::Write(Role::Admin)), Ok(()));
+    assert_eq!(admit(refuses, Use::Write(Powers::admin())), Ok(()));
     assert_eq!(admit(refuses, Use::Read), Ok(()));
     assert_eq!(admit(refuses, Use::Withdraw), Ok(()));
-    assert_eq!(admit(direct(NOBODY), Use::Write(Role::Member)), Ok(()));
+    assert_eq!(admit(direct(NOBODY), Use::Write(Powers::member())), Ok(()));
 }
 
 /// F332, F339: the state of a direct message for its reader: read only
@@ -68,17 +70,17 @@ fn a_refusal_closes_writing_but_not_to_an_admin() {
 #[test]
 fn the_state_says_banned_then_refused() {
     let other = |banned, refuses| Some(Counterpart { banned, refuses });
-    for role in [Role::Member, Role::Admin] {
+    for role in [Powers::member(), Powers::admin()] {
         assert_eq!(state(other(true, true), role), ConversationState::ReadOnly);
         assert_eq!(state(other(false, false), role), ConversationState::Open);
         assert_eq!(state(None, role), ConversationState::Open);
     }
     assert_eq!(
-        state(other(false, true), Role::Member),
+        state(other(false, true), Powers::member()),
         ConversationState::Refused
     );
     assert_eq!(
-        state(other(false, true), Role::Admin),
+        state(other(false, true), Powers::admin()),
         ConversationState::Open
     );
 }
@@ -92,7 +94,7 @@ fn a_banned_peer_makes_the_direct_message_read_only() {
         blocked: true,
         refuses: true,
     });
-    for what in ALL_WRITES {
+    for what in all_writes() {
         assert_eq!(admit(banned, what), Err(DirectRefusal::ReadOnly));
     }
     assert_eq!(admit(banned, Use::Withdraw), Ok(()));
@@ -116,7 +118,7 @@ fn disabled_features_refuse_everything_of_their_kind() {
             features: off,
             peer: None,
         };
-        for what in [Use::Read, Use::Withdraw, Use::Write(Role::Admin)] {
+        for what in [Use::Read, Use::Withdraw, Use::Write(Powers::admin())] {
             assert_eq!(admit(standing, what), Err(DirectRefusal::MessagesDisabled));
         }
     }
@@ -137,7 +139,7 @@ fn a_group_lets_everyone_write() {
         features: DirectFeatures::default(),
         peer: None,
     };
-    for what in ALL_WRITES {
+    for what in all_writes() {
         assert_eq!(admit(group, what), Ok(()));
     }
 }
@@ -152,13 +154,13 @@ fn reaching_a_member_for_each_couple() {
         refuses: false,
     };
     let cases = [
-        (free, Role::Member, Ok(())),
+        (free, Powers::member(), Ok(())),
         (
             Target {
                 banned: true,
                 ..free
             },
-            Role::Admin,
+            Powers::admin(),
             Err(DirectRefusal::Unavailable),
         ),
         (
@@ -166,7 +168,7 @@ fn reaching_a_member_for_each_couple() {
                 blocks_requester: true,
                 ..free
             },
-            Role::Admin,
+            Powers::admin(),
             Err(DirectRefusal::Unavailable),
         ),
         (
@@ -174,7 +176,7 @@ fn reaching_a_member_for_each_couple() {
                 refuses: true,
                 ..free
             },
-            Role::Member,
+            Powers::member(),
             Err(DirectRefusal::Unavailable),
         ),
         (
@@ -182,7 +184,7 @@ fn reaching_a_member_for_each_couple() {
                 refuses: true,
                 ..free
             },
-            Role::Admin,
+            Powers::admin(),
             Ok(()),
         ),
     ];
@@ -211,7 +213,7 @@ fn availability_never_shows_a_block() {
         ..free
     };
     assert_eq!(
-        availability(blocks, Role::Member),
+        availability(blocks, Powers::member()),
         DirectAvailability::Available
     );
     let banned = Target {
@@ -219,7 +221,7 @@ fn availability_never_shows_a_block() {
         ..free
     };
     assert_eq!(
-        availability(banned, Role::Admin),
+        availability(banned, Powers::admin()),
         DirectAvailability::Banned
     );
     let refuses = Target {
@@ -227,11 +229,11 @@ fn availability_never_shows_a_block() {
         ..free
     };
     assert_eq!(
-        availability(refuses, Role::Member),
+        availability(refuses, Powers::member()),
         DirectAvailability::Refused
     );
     assert_eq!(
-        availability(refuses, Role::Admin),
+        availability(refuses, Powers::admin()),
         DirectAvailability::Available
     );
 }

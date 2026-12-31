@@ -1,7 +1,7 @@
 //! Server events: connection state, synchronization and
 //! real-time messages (F35).
 
-use disvoice_protocol::{History, MessageId, ServerMessage, UserId};
+use disvoice_protocol::{History, MessageId, ServerMessage};
 
 use super::super::command::Command;
 use super::super::states::ServerStates;
@@ -9,7 +9,6 @@ use super::chat::mark_read;
 use super::{AppModel, Slot};
 use crate::i18n::ChatText;
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
-use crate::state::ServerState;
 
 impl AppModel {
     /// Applies a server event, already applied to its state by the
@@ -142,8 +141,8 @@ impl AppModel {
                 commands.extend(self.drop_gone_channel_levels(server, states));
                 commands
             }
-            ServerMessage::RoleChanged { user_id, .. } => {
-                self.role_changed(server, *user_id, states);
+            ServerMessage::Roles(_) => {
+                self.roles_changed(server, message, states);
                 Vec::new()
             }
             ServerMessage::ShareStarted { share } => {
@@ -255,11 +254,15 @@ impl AppModel {
         commands
     }
 
-    /// A role changes: ours makes the administration menu appear or
-    /// disappear.
-    fn role_changed(&mut self, server: ServerId, user: UserId, states: &dyn ServerStates) {
-        let me = states.state(server).map(ServerState::user_id);
-        if me == Some(user) {
+    /// Roles change: mine make the administration menu appear or disappear.
+    fn roles_changed(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        states: &dyn ServerStates,
+    ) {
+        let state = states.state(server);
+        if state.is_some_and(|state| state.tells_my_roles(message)) {
             self.own_role_changed(server, states);
         }
     }

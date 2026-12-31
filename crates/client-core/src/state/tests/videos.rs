@@ -165,10 +165,7 @@ fn the_right_of_the_channel_says_who_may_film() {
         let mut state = ServerState::from_welcome(&welcome);
         assert_eq!(films(&state, 10), member, "{policy:?}");
         assert!(!films(&state, 12) && !films(&state, 99));
-        state.apply(&ServerMessage::RoleChanged {
-            user_id: id(1),
-            role: Role::Admin,
-        });
+        state.apply(&crate::state::role::fixtures::my_role(Role::Admin));
         assert_eq!(films(&state, 10), admin, "{policy:?}");
     }
 }

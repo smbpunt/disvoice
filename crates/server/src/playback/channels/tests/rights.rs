@@ -12,7 +12,7 @@ const ADMINS: PlaybackPolicy = PlaybackPolicy::Admins;
 
 /// Table where Bob is an admin, channel 1 lets these people launch.
 fn table(revision: u64, policy: PlaybackPolicy) -> std::sync::Arc<crate::rights::RightsTable> {
-    let roles = [(ALICE, Role::Member), (BOB, Role::Admin)];
+    let roles = [(ALICE, Rank::Member), (BOB, Rank::Admin)];
     let channels = vec![voice_of(1, SharePolicy::Everyone, policy)];
     let layout = Layout {
         channels,
@@ -58,7 +58,7 @@ fn nothing_remains_without_channel_or_identity() {
     assert_eq!(refused.unwrap_err(), ErrorCode::Forbidden);
 
     let mut playbacks = alice_launched();
-    let roles = [(ALICE, Role::Admin)];
+    let roles = [(ALICE, Rank::Admin)];
     playbacks.follow(table_of(2, &roles, Layout::default()), s(1));
     assert_eq!(requesters(&playbacks), []);
     let late = playbacks.add_playlist(vec![new_entry(ALICE, 1)], s(1));

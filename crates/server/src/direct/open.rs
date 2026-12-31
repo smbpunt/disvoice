@@ -41,8 +41,8 @@ pub(super) async fn open_direct(
                 return Err(DirectError::NotFound);
             }
             let written = db.direct_of(pair)?.is_some_and(|(_, written)| written);
-            let role = db.role_now(requester)?;
-            check_reach(db, (requester, role), (target, written), now)?;
+            let powers = db.powers_now(requester)?;
+            check_reach(db, (requester, powers), (target, written), now)?;
             let id = db.open_direct(pair, requester, now)?;
             db.conversation(id, requester, now)?
                 .ok_or(DirectError::NotFound)

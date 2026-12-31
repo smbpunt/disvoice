@@ -3,8 +3,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    PriorityAttenuation, PriorityEvent, PriorityState, Role, SelfVoice, ServerMessage, ServerMute,
+    PriorityAttenuation, PriorityEvent, PriorityState, SelfVoice, ServerMessage, ServerMute,
     VoiceJoinReason,
 };
 
@@ -84,9 +85,7 @@ fn nothing_is_lowered_while_i_have_the_priority() {
     priority(&mut harness, SERVER, ME, PriorityState::Normal);
     assert_eq!(duck(&harness), others(70, &[BOB]));
 
-    let role = Role::Admin;
-    let user_id = user(ME);
-    harness.message(SERVER, ServerMessage::RoleChanged { user_id, role });
+    harness.message(SERVER, crate::state::role::fixtures::my_role(Role::Admin));
     let on = PriorityVoice::On { press: 1 };
     let asked = harness.model.priority_voice_changed(on, &harness.states);
     assert_eq!(asked.len(), 1);

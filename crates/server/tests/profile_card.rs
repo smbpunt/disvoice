@@ -12,8 +12,9 @@ mod support;
 use std::time::{Duration, Instant};
 
 use common::{Client, config, config_with_admin};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    BanDuration, ClientMessage, ErrorCode, ProfileLinks, Role, ServerMessage, Status, UserId,
+    BanDuration, ClientMessage, ErrorCode, ProfileLinks, ServerMessage, Status, UserId,
 };
 use files_common::Session;
 use profile_common::{GENERAL, fetch_profile};
@@ -44,7 +45,7 @@ async fn profiles_of_known_members_connected_or_not() {
     let alice_id = alice.user_id;
     let me = fetch_profile(&mut alice, alice_id).await.unwrap();
     assert_eq!(me.nickname.as_str(), "alice");
-    assert_eq!(me.role, Role::Admin);
+    assert_eq!(Role::of(&me.standing), Role::Admin);
     assert_eq!(me.status, Some(Status::Online));
     assert_eq!(me.member_since, START);
     assert_eq!(me.message_count.get(), 0);
@@ -52,7 +53,7 @@ async fn profiles_of_known_members_connected_or_not() {
     let offline = fetch_profile(&mut alice, bob_id).await.unwrap();
     assert_eq!(offline.user_id, bob_id);
     assert_eq!(offline.nickname.as_str(), "bob");
-    assert_eq!(offline.role, Role::Member);
+    assert_eq!(Role::of(&offline.standing), Role::Member);
     assert_eq!(offline.status, None);
     assert_eq!(offline.tagline, None);
     assert_eq!(offline.links, ProfileLinks::default());

@@ -9,7 +9,6 @@ use crate::*;
 
 #[test]
 fn constants_of_version_sixteen() {
-    assert_eq!(PROTOCOL_VERSION, 16);
     assert_eq!(MEMBER_PAGE_SIZE, 50, "F584");
 }
 
@@ -54,19 +53,27 @@ fn a_page_is_asked_from_the_last_row_received() {
     let kind = "fetch_offline_members";
     let first = MemberRequest::FetchOfflineMembers {
         query: None,
+        filter: MemberFilter::Everyone,
         after: None,
     };
-    assert_request(first, json!({"type": kind, "query": null, "after": null}));
+    assert_request(
+        first,
+        json!({"type": kind, "query": null, "filter": "everyone", "after": null}),
+    );
     for last_seen in [Some(Timestamp(9)), None] {
         let next = MemberRequest::FetchOfflineMembers {
             query: query("bo"),
+            filter: MemberFilter::Visitors,
             after: Some(OfflineCursor {
                 last_seen,
                 user_id: user(4),
             }),
         };
         let after = json!({"last_seen": last_seen, "user_id": 4});
-        assert_request(next, json!({"type": kind, "query": "bo", "after": after}));
+        assert_request(
+            next,
+            json!({"type": kind, "query": "bo", "filter": "visitors", "after": after}),
+        );
         assert!(!accepts::<OfflineCursor>(without(&after, "last_seen")));
     }
     let bans = MemberRequest::FetchBans {
@@ -92,7 +99,7 @@ fn offline(id: u64, last_seen: Option<i64>) -> OfflineMember {
         user_id: user(id),
         nickname: Nickname::new("bob").unwrap(),
         avatar: None,
-        role: Role::Member,
+        standing: crate::types::tests_v17::member(),
         last_seen: last_seen.map(Timestamp),
     }
 }
@@ -109,7 +116,7 @@ fn ban(byte: u8, banned_at: i64, member: Option<BannedMember>) -> Ban {
 #[test]
 fn the_offline_members_have_this_shape() {
     let written = |id: u64, last_seen: Value| {
-        json!({"user_id": id, "nickname": "bob", "avatar": null, "role": "member",
+        json!({"user_id": id, "nickname": "bob", "avatar": null, "roles": [4], "protections": [],
                "last_seen": last_seen})
     };
     let members = vec![offline(4, Some(9)), offline(2, None)];
@@ -123,7 +130,7 @@ fn the_offline_members_have_this_shape() {
     let expected = json!({"type": "offline_members", "request_id": 7, "members": rows,
                           "total": 60, "state": "more"});
     assert_event(event, expected);
-    for field in ["avatar", "last_seen", "role"] {
+    for field in ["avatar", "last_seen", "roles", "protections"] {
         let row = without(&written(4, json!(9)), field);
         assert!(!accepts::<OfflineMember>(row), "{field}");
     }
@@ -206,6 +213,18 @@ fn heaviest_names() -> (Nickname, Option<AvatarId>) {
     (nickname, Some(avatar))
 }
 
+/// Someone with every role of a server that has as many as it can: 50, whose
+/// identifiers were reached by creating 1,000 of them.
+fn heaviest_standing() -> Standing {
+    let ids: Vec<u64> = (951..=1000).collect();
+    let all = [
+        Protection::Admin,
+        Protection::ManageMembers,
+        Protection::GiveRoles,
+    ];
+    crate::types::tests_v17::standing(&ids, &all)
+}
+
 /// Size of the heaviest page of both answers, under the limit of a page.
 #[test]
 fn the_heaviest_pages_fit() {
@@ -217,7 +236,7 @@ fn the_heaviest_pages_fit() {
         user_id,
         nickname: nickname.clone(),
         avatar: avatar.clone(),
-        role: Role::Member,
+        standing: heaviest_standing(),
         last_seen: Some(Timestamp(i64::MIN)),
     });
     let members = MemberEvent::OfflineMembers {

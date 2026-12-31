@@ -44,8 +44,8 @@ pub(super) fn act(
         }
         AdminMemberIntent::SetRole(user, role) => {
             let user_id = other(user)?;
-            let message = ClientMessage::SetRole { user_id, role };
-            Some((message, AdminAction::SetRole))
+            let request = state.role_request(user_id, role)?;
+            Some((ClientMessage::Roles(request), AdminAction::SetRole))
         }
         // Sent by `settle_member_lists`.
         AdminMemberIntent::SeeMore(list) => {

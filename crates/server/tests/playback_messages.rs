@@ -13,10 +13,11 @@ mod storage_common;
 mod youtube_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChatMessage, ClientMessage, MessageContent, MessageId,
     PlaybackAction, PlaybackCount, PlaybackEvent, PlaybackMedia, PlaybackNote, PlaybackOutcome,
-    PlaybackReport, PlaylistId, PlaylistNote, PreviewTitle, Role, ServerMessage, ServerSnapshot,
+    PlaybackReport, PlaylistId, PlaylistNote, PreviewTitle, ServerMessage, ServerSnapshot,
 };
 use files_common::Session;
 use note_common::Wrote::Left;
@@ -29,10 +30,7 @@ fn launched(title: &str) -> note_common::Wrote {
 }
 
 async fn promote(bench: &mut Bench, member: &Session) {
-    let request = ClientMessage::SetRole {
-        user_id: member.user_id,
-        role: Role::Admin,
-    };
+    let request = common::roles::set_role(member.user_id, Role::Admin);
     bench.root.ask(request).await.0.unwrap();
 }
 

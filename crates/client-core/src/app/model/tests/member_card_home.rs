@@ -3,8 +3,9 @@
 //! nothing. Number of members under the server name and on its home
 //! card (F169, F314).
 
+use crate::state::Role;
 use disvoice_protocol::{
-    MemberCount, MentionSet, MentionedUsers, MessageBody, ProfileEvent, Role, ServerMessage,
+    MemberCount, MentionSet, MentionedUsers, MessageBody, ProfileEvent, ServerMessage,
 };
 
 use super::home::{busy, home, set_unread, unread};

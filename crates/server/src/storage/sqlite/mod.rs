@@ -19,6 +19,7 @@ mod profile_parts;
 mod provisioning;
 mod reactions;
 mod rights;
+mod roles;
 mod search;
 mod server_photo;
 mod server_theme;
@@ -28,12 +29,15 @@ mod uploads;
 mod users;
 mod video_limits;
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::sync::Arc;
 
 use rusqlite::Connection;
 
 use super::StoreError;
 use super::migrations::migrate;
+use crate::rights::Roles;
 pub(super) use chat::insert_spans;
 pub(super) use rights::RightsTouch;
 
@@ -44,6 +48,9 @@ pub(crate) struct SqliteStore {
     /// Did a write touch the rights since they were last published? Every
     /// writer of a role, of a member or of a channel says so.
     rights: RightsTouch,
+    /// The roles, as last read from the database; `None` once a write touched
+    /// them. Every job needs them, and nobody else writes in this database.
+    roles: RefCell<Option<Arc<Roles>>>,
 }
 
 impl SqliteStore {
@@ -72,6 +79,7 @@ impl SqliteStore {
         Ok(Self {
             connection,
             rights: RightsTouch::default(),
+            roles: RefCell::default(),
         })
     }
 }
@@ -79,15 +87,6 @@ impl SqliteStore {
 /// Converts a value read from the database to a validated type.
 fn decode<T, E: std::fmt::Display>(result: Result<T, E>) -> Result<T, StoreError> {
     result.map_err(|error| StoreError::Corrupt(error.to_string()))
-}
-
-/// Role of a member whose key is listed in `admin_keys` (`admin`) or not.
-fn role_from_sql(admin: bool) -> disvoice_protocol::Role {
-    if admin {
-        disvoice_protocol::Role::Admin
-    } else {
-        disvoice_protocol::Role::Member
-    }
 }
 
 /// Converts a `COUNT(*)` read from SQLite.

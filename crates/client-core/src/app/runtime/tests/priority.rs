@@ -4,9 +4,10 @@
 
 use std::time::{Duration, Instant};
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelId, ChannelName, ChannelType, ClientMessage, PriorityEvent, PriorityRequest,
-    PriorityState, Role, SelfVoice, ServerMessage, UserId,
+    PriorityState, SelfVoice, ServerMessage, UserId,
 };
 use disvoice_server::RunningServer;
 
@@ -140,10 +141,12 @@ impl Stage {
 
     async fn set_role(&mut self, role: Role) {
         let user_id = self.alice_id;
-        self.send(ClientMessage::SetRole { user_id, role }).await;
-        self.receive(|message| matches!(message, ServerMessage::RoleChanged { user_id: changed, .. } if changed == user_id)
-                .then_some(()))
+        self.send(crate::state::role::fixtures::set_role(user_id, role))
             .await;
+        self.receive(|message| {
+            (message == crate::state::role::fixtures::role_of(user_id, role)).then_some(())
+        })
+        .await;
     }
 
     /// The listener follows the key, and Alice's chain knows her role.

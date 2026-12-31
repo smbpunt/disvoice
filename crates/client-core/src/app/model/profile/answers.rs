@@ -157,6 +157,7 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::HandshakeTimeout
         | ErrorCode::Forbidden
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached

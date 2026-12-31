@@ -67,8 +67,8 @@ where
 {
     store.atomically(|store| {
         let (message, policy) =
-            require_readable(store, requester, id, Use::Write(requester.viewer.role))?;
-        authorize_in(requester.viewer.role, policy, Action::Pin)?;
+            require_readable(store, requester, id, Use::Write(requester.viewer.powers))?;
+        authorize_in(requester.viewer.powers, policy, Action::Pin)?;
         if message.pin == PinState::Pinned {
             return Ok(None);
         }
@@ -92,7 +92,7 @@ where
 {
     store.atomically(|store| {
         let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
-        authorize_in(requester.viewer.role, policy, Action::Pin)?;
+        authorize_in(requester.viewer.powers, policy, Action::Pin)?;
         Ok(store.delete_pin(id)?.then_some(message.channel_id))
     })
 }
@@ -121,7 +121,7 @@ where
 {
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
-    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
+    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
     let floor = rights::readable_floor(viewer, policy);
     let rows = store.pinned_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
     let (rows, state) = page(rows, HISTORY_PAGE_SIZE);

@@ -2,7 +2,8 @@
 //! pencil, saved by Enter or by the press outside that closes the card; what
 //! the server refuses once the card is closed is said in the banner.
 
-use disvoice_protocol::{ClientMessage, ErrorCode, LinkSite, ProfileRequest, Role};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode, LinkSite, ProfileRequest};
 
 use super::alerts::{notice, role};
 use super::member_card::{SERVER, card, fetched, link, open_with, profile};

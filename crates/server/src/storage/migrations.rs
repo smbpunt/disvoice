@@ -67,6 +67,7 @@ const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0026_playback.sql")),
     script(include_str!("../../migrations/0027_playlist_notes.sql")),
     script(include_str!("../../migrations/0028_last_seen.sql")),
+    script(include_str!("../../migrations/0029_roles.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -164,6 +165,9 @@ mod tests_0027;
 
 #[cfg(test)]
 mod tests_0028;
+
+#[cfg(test)]
+mod tests_0029;
 
 #[cfg(test)]
 mod tests {
@@ -269,8 +273,8 @@ mod tests {
         migrate(&mut connection).unwrap();
         let admins: Vec<(String, i64)> = pairs(
             &connection,
-            "SELECT u.nickname, a.added_at FROM admin_keys a
-             JOIN users u ON u.public_key = a.public_key ORDER BY u.id",
+            "SELECT u.nickname, h.given_at FROM role_holders h
+             JOIN users u ON u.public_key = h.public_key WHERE h.role_id = 1 ORDER BY u.id",
         );
         assert_eq!(admins, [("alice".to_owned(), 10), ("carol".to_owned(), 30)]);
         let bans: Vec<(String, Option<i64>)> = pairs(

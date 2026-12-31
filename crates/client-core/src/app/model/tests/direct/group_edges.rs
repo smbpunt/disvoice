@@ -2,7 +2,8 @@
 //! the server's refusals, a name taken away, a group closed under its
 //! windows, a resynchronization.
 
-use disvoice_protocol::{ConversationChange, DirectEvent, ErrorCode, Role, ServerMessage, UserId};
+use crate::state::Role;
+use disvoice_protocol::{ConversationChange, DirectEvent, ErrorCode, ServerMessage, UserId};
 
 use super::super::{BOB, Harness, ME, welcome};
 use super::groups::{GROUP, in_group, our_group, trio};

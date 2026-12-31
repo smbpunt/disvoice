@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    Role, SelfVoice, ServerMessage, ShareAudio, ShareStopReason, SpeakingState, VideoEvent,
+    SelfVoice, ServerMessage, ShareAudio, ShareStopReason, SpeakingState, VideoEvent,
     VoiceJoinReason,
 };
 

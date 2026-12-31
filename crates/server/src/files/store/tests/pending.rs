@@ -8,10 +8,15 @@ use super::*;
 fn uploads_expire_and_leave_with_their_session<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
     let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
-    let first = begin_as(&mut store, (alice, Role::Member), request(open, 1, false)).unwrap();
+    let first = begin_as(
+        &mut store,
+        (alice, Powers::member()),
+        request(open, 1, false),
+    )
+    .unwrap();
     let late = begin(
         &mut store,
-        (alice, viewer(Role::Member)),
+        (alice, viewer(Powers::member())),
         request(open, 1, false),
         Timestamp(1_000),
     )
@@ -57,8 +62,8 @@ fn quotas_count_pending_uploads<S: Store>(mut store: S) {
         ..crate::files::default_limits()
     };
     store.set_storage_limits(limits).unwrap();
-    let alice = (session(&mut store, 1), Role::Member);
-    let admin = (session(&mut store, 2), Role::Admin);
+    let alice = (session(&mut store, 1), Powers::member());
+    let admin = (session(&mut store, 2), Powers::admin());
     let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
     let first = begin_as(&mut store, alice, request(open, 30, false)).unwrap();
     assert!(begin_as(&mut store, alice, request(open, 20, false)).is_ok());

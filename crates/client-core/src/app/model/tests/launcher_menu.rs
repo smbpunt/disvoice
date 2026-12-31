@@ -1,7 +1,8 @@
 //! The one button of the call bar (F448), its menu (F458), and the tabs that
 //! the system or the channel does not allow (F129, F469).
 
-use disvoice_protocol::{ChannelKind, Role, ServerMessage, ShareAudio, SharePolicy};
+use crate::state::Role;
+use disvoice_protocol::{ChannelKind, ServerMessage, ShareAudio, SharePolicy};
 
 use super::launcher::shown;
 use super::share::{A, accepted, announce, go_live, in_voice, launcher, share_commands};

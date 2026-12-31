@@ -1,13 +1,13 @@
 //! Administration menu: visible to admins only (F40, table of
 //! roles), categories and channels (F13), bitrate (F26), server name and password, readable refusals.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, Role,
-    ServerMessage,
+    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
 };
 
 use super::admin_channels::{open_settings, settings};
-use super::{DISCUSSION, Harness, ME, user};
+use super::{DISCUSSION, Harness};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Field, Intent,
@@ -75,13 +75,7 @@ fn admin_menu_only_for_admins() {
     assert!(harness.server_view().admin);
     assert_eq!(panel(&harness).title, "Alpha");
     // Demoted during the session: the menu disappears.
-    harness.message(
-        A,
-        ServerMessage::RoleChanged {
-            user_id: user(ME),
-            role: Role::Member,
-        },
-    );
+    harness.message(A, crate::state::role::fixtures::my_role(Role::Member));
     assert!(harness.view().modal.is_none());
     assert!(!harness.server_view().admin);
 }

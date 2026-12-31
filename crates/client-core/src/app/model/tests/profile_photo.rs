@@ -4,9 +4,10 @@
 
 use std::sync::Arc;
 
+use crate::state::Role;
 use disvoice_protocol::{
     AvatarFormat, AvatarId, AvatarPixels, ErrorCode, ProfileEvent, ProfileRequest, QuotaScope,
-    Role, ServerMessage, UploadContent, UploadId, UploadTarget,
+    ServerMessage, UploadContent, UploadId, UploadTarget,
 };
 
 use super::Harness;

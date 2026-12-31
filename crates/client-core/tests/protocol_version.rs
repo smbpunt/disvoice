@@ -1,7 +1,7 @@
-//! T119, T141, T153, T166, T197, T204, T237, T257: a version 16 client refuses a server
+//! T119, T141, T153, T166, T197, T204, T237, T257, T267: a version 17 client refuses a server
 //! that announces the previous version in its `hello`, before sending anything. The server
 //! side (an older client refused by the server) is in
-//! `crates/server/tests/protocol_v16.rs`.
+//! `crates/server/tests/protocol_v17.rs`.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -32,9 +32,9 @@ async fn real_server(data: &Path) -> RunningServer {
         .unwrap()
 }
 
-/// A server speaking version 15: TLS with the real certificate, WebSocket,
-/// `hello` with version 15, then whatever the client sends is kept.
-async fn version_fifteen_server(
+/// A server speaking version 16: TLS with the real certificate, WebSocket,
+/// `hello` with version 16, then whatever the client sends is kept.
+async fn version_sixteen_server(
     data: &Path,
 ) -> (std::net::SocketAddr, tokio::task::JoinHandle<usize>) {
     let certificate = CertificateDer::from_pem_file(data.join("cert.pem")).unwrap();
@@ -54,7 +54,7 @@ async fn version_fifteen_server(
         let tls = acceptor.accept(tcp).await.unwrap();
         let mut ws = tokio_tungstenite::accept_async(tls).await.unwrap();
         let hello = ServerMessage::Hello {
-            protocol_version: 15,
+            protocol_version: 16,
             server_name: ServerName::new("Ancien").unwrap(),
             access: ServerAccess::Public,
             challenge: Challenge::from_bytes([5; 32]),
@@ -74,11 +74,11 @@ async fn version_fifteen_server(
 }
 
 #[tokio::test]
-async fn a_version_fifteen_server_is_refused() {
-    assert_eq!(PROTOCOL_VERSION, 16);
+async fn a_version_sixteen_server_is_refused() {
+    assert_eq!(PROTOCOL_VERSION, 17);
     let data = tempfile::tempdir().unwrap();
     let real = real_server(data.path()).await;
-    let (address, serving) = version_fifteen_server(data.path()).await;
+    let (address, serving) = version_sixteen_server(data.path()).await;
     let dir = tempfile::tempdir().unwrap();
     let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
     let request = ConnectRequest {
@@ -91,7 +91,7 @@ async fn a_version_fifteen_server_is_refused() {
     assert!(
         matches!(
             refused,
-            Some(ConnectError::UnsupportedVersion { server: 15 })
+            Some(ConnectError::UnsupportedVersion { server: 16 })
         ),
         "{refused:?}"
     );

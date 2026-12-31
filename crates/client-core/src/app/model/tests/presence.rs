@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    MentionSet, OnlineUser, ProfileEvent, Role, ServerMessage, Status, VoiceJoinReason,
+    MentionSet, OnlineUser, ProfileEvent, ServerMessage, Status, VoiceJoinReason,
 };
 
 use super::alerts::{A, cues, in_salon, notice, role, voice_joined};
@@ -350,7 +351,7 @@ fn the_member_list_follows_the_statuses() {
     let carol = OnlineUser {
         user_id: user(3),
         nickname: disvoice_protocol::Nickname::new("carol").unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: Status::Away,
         avatar: None,
     };

@@ -56,7 +56,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Disconnected { .. }
         | ServerMessage::UserConnected { .. }
         | ServerMessage::UserDisconnected { .. }
-        | ServerMessage::RoleChanged { .. }
+        | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }

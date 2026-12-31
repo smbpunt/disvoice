@@ -15,9 +15,10 @@ use std::collections::BTreeSet;
 use std::time::Instant;
 
 use common::{Client, config_with_admin};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     BanDuration, BanExpiry, BanSeconds, ClientMessage, ErrorCode, HistoryState, OfflineCursor,
-    Role, Status, Timestamp, UserId,
+    Status, Timestamp, UserId,
 };
 use last_seen_common::{World, at};
 use members_common::{
@@ -35,6 +36,14 @@ impl World {
         self.close(session).await;
         self.admin.wait_for(is_members_changed).await;
         user_id
+    }
+
+    /// Members written in the file while the server runs: it reads who there
+    /// is again after the next change of the roles.
+    async fn seed(&mut self, count: u32, at: impl Fn(u32) -> Option<i64>) {
+        seed_members(self.data.path(), count, at);
+        let promoted = common::roles::grant(self.admin.user_id, common::roles::MEMBER);
+        self.admin.ask(promoted).await.0.unwrap();
     }
 
     /// The members of every page after this place, of a list of `total`.
@@ -63,15 +72,12 @@ async fn the_last_one_gone_comes_first() {
     let _erin = world.enter(&Client::new(), "erin", Status::Away).await;
     let forget = format!("UPDATE users SET last_seen_at = NULL WHERE id = {bob}");
     execute(world.data.path(), &forget);
-    let promote = ClientMessage::SetRole {
-        user_id: carol,
-        role: Role::Admin,
-    };
+    let promote = common::roles::set_role(carol, Role::Admin);
     world.admin.ask(promote).await.0.unwrap();
 
     let page = offline_page(&mut world.admin, None, None).await.unwrap();
     let rows = page.rows.iter();
-    let rows = rows.map(|m| (m.user_id, m.role, m.last_seen.map(|at| at.0)));
+    let rows = rows.map(|m| (m.user_id, Role::of(&m.standing), m.last_seen.map(|at| at.0)));
     let expected = [
         (dave, Role::Member, at(30)),
         (carol, Role::Admin, at(20)),
@@ -116,9 +122,9 @@ async fn pages_have_neither_hole_nor_double_while_the_list_moves() {
     let bob_id = bob.user_id;
     world.close(bob).await;
     world.admin.wait_for(is_members_changed).await;
-    seed_members(world.data.path(), 130, |n| {
-        (n <= 100).then(|| 1_000 - i64::from(n / 3))
-    });
+    world
+        .seed(130, |n| (n <= 100).then(|| 1_000 - i64::from(n / 3)))
+        .await;
     let late = format!("UPDATE users SET last_seen_at = 1 WHERE id = {bob_id}");
     execute(world.data.path(), &late);
     let everyone = BTreeSet::from_iter(world.next_pages(None, 131).await);
@@ -238,10 +244,7 @@ async fn a_search_filters_both_lists() {
 async fn a_member_lists_nobody() {
     let mut world = World::open().await;
     let mut bob = world.enter(&Client::new(), "bob", Status::Online).await;
-    let role = |role| ClientMessage::SetRole {
-        user_id: bob.user_id,
-        role,
-    };
+    let role = |role| common::roles::set_role(bob.user_id, role);
     let (promote, demote) = (role(Role::Admin), role(Role::Member));
     for listing in [ask_offline(None, None), ask_bans(Some("x"), None)] {
         let refused = Err(ErrorCode::Forbidden);
@@ -274,7 +277,7 @@ async fn the_lists_work_without_direct_messages() {
 #[ignore = "measure"]
 async fn a_page_among_a_thousand_identities_is_quick() {
     let mut world = World::open().await;
-    seed_members(world.data.path(), 1_000, |n| Some(i64::from(n)));
+    world.seed(1_000, |n| Some(i64::from(n))).await;
     for text in [None, Some("old9"), Some("o")] {
         let mut times = Vec::new();
         for _ in 0..50 {

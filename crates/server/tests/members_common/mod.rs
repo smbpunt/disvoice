@@ -7,8 +7,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    Ban, BanCursor, BanDuration, ClientMessage, ErrorCode, HistoryState, MemberEvent, MemberQuery,
-    MemberRequest, OfflineCursor, OfflineMember, PublicKey, ServerMessage, UserId,
+    Ban, BanCursor, BanDuration, ClientMessage, ErrorCode, HistoryState, MemberEvent, MemberFilter,
+    MemberQuery, MemberRequest, OfflineCursor, OfflineMember, PublicKey, ServerMessage, UserId,
 };
 
 use crate::files_common::Session;
@@ -31,7 +31,11 @@ fn query(text: Option<&str>) -> Option<MemberQuery> {
 
 pub fn ask_offline(text: Option<&str>, after: Option<OfflineCursor>) -> ClientMessage {
     let query = query(text);
-    ClientMessage::Members(MemberRequest::FetchOfflineMembers { query, after })
+    ClientMessage::Members(MemberRequest::FetchOfflineMembers {
+        query,
+        filter: MemberFilter::Everyone,
+        after,
+    })
 }
 
 pub fn ask_bans(text: Option<&str>, after: Option<BanCursor>) -> ClientMessage {

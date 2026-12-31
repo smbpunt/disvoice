@@ -1,5 +1,5 @@
-//! Tagline and links (F293 to F296): a member changes their own, an admin
-//! removes those of anyone. A change goes to every session
+//! Tagline and links (F293 to F296): a member changes their own, whoever
+//! manages the members removes those of another. A change goes to every session
 //! (`profile_changed`), whether the member is connected, offline or
 //! invisible: it is not a presence (S12).
 
@@ -12,7 +12,7 @@ use super::parts::{self, Outcome};
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Ownership, authorize_profile_moderation};
+use crate::rights::{Gesture, Ownership};
 
 /// `set_tagline`: one's own tagline, or none; refused when taglines are
 /// disabled (`profile_part_disabled`, F312).
@@ -47,14 +47,15 @@ pub(super) async fn set_links(
     announce(context, user, outcome).await
 }
 
-/// `clear_tagline` (admins, F296): the right first, then the target.
+/// `clear_tagline` (F296, F598): the right first, then the target.
 pub(super) async fn clear_tagline(
     context: &Context,
     caller: Caller,
     target: UserId,
 ) -> Result<(), ErrorCode> {
+    let moderation = (caller.user_id, target);
     let outcome = context
-        .run_if(caller.user_id, authorize_profile_moderation, move |db| {
+        .run_against(moderation, Gesture::ClearProfile, move |db| {
             parts::clear_tagline(db, target)
         })
         .await?;
@@ -75,7 +76,7 @@ pub(super) async fn clear_tagline(
     .await
 }
 
-/// `remove_link` (admins, F296): the right first, then the target, then
+/// `remove_link` (F296, F598): the right first, then the target, then
 /// the link (`not_found` if absent).
 pub(super) async fn remove_link(
     context: &Context,
@@ -83,8 +84,9 @@ pub(super) async fn remove_link(
     target: UserId,
     link: ProfileLink,
 ) -> Result<(), ErrorCode> {
+    let moderation = (caller.user_id, target);
     context
-        .run_if(caller.user_id, authorize_profile_moderation, move |db| {
+        .run_against(moderation, Gesture::ClearProfile, move |db| {
             parts::remove_link(db, target, &link)
         })
         .await?;
@@ -107,7 +109,7 @@ async fn announce(context: &Context, user_id: UserId, outcome: Outcome) -> Resul
 }
 
 /// `profile_moderated` to the target alone, after `profile_changed`, if
-/// connected and if it is not the admin themselves (F296); nothing is kept
+/// connected and if they did not do it themselves (F296); nothing is kept
 /// for an offline target (L6).
 async fn moderated(
     context: &Context,

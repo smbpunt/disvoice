@@ -19,7 +19,7 @@ pub(crate) async fn set(
     caller: Caller,
     percent: PriorityAttenuation,
 ) -> Result<(), ErrorCode> {
-    let manages = |role| authorize(role, Action::ManageServer);
+    let manages = |powers| authorize(powers, Action::ManageServer);
     let changed = context
         .run_if(caller.user_id, manages, move |store| {
             if store.server_settings()?.priority_attenuation == percent {

@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelId, ConversationChange, ConversationKind, ConversationName, ErrorCode, GroupInvitees,
-    RequestId, Role, Timestamp, UserId,
+    RequestId, Timestamp, UserId,
 };
 
 use super::open::respond;
@@ -15,6 +15,7 @@ use super::{features, run};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::provisioning::Atomic;
+use crate::rights::Powers;
 use crate::rights::direct::{self, GroupAction};
 use crate::storage::SqliteStore;
 
@@ -42,8 +43,8 @@ pub(super) async fn create(
     let row = run(context, move |db| {
         db.atomically(|db| {
             direct::enabled(features(db)?, ConversationKind::Group)?;
-            let role = db.role_now(creator)?;
-            check_members(db, (creator, role), &invitees, now)?;
+            let powers = db.powers_now(creator)?;
+            check_members(db, (creator, powers), &invitees, now)?;
             let channel = db.insert_group(creator, &invitees, name.as_ref(), now)?;
             db.conversation(channel, creator, now)?
                 .ok_or(DirectError::NotFound)
@@ -58,7 +59,7 @@ pub(super) async fn create(
 /// (F318).
 fn check_members(
     db: &SqliteStore,
-    (creator, role): (UserId, Role),
+    (creator, powers): (UserId, Powers),
     invitees: &[UserId],
     now: Timestamp,
 ) -> Result<(), DirectError> {
@@ -68,7 +69,7 @@ fn check_members(
         }
     }
     for invitee in invitees {
-        check_reach(db, (creator, role), (*invitee, false), now)?;
+        check_reach(db, (creator, powers), (*invitee, false), now)?;
     }
     for member in std::iter::once(&creator).chain(invitees) {
         if !within_group_limit(db.group_count(*member)?) {

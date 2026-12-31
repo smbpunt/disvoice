@@ -5,8 +5,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChatMessage, History, HistoryMode, MessageBody, PinnedMessages, Role, ServerMessage, Timestamp,
+    ChatMessage, History, HistoryMode, MessageBody, PinnedMessages, ServerMessage, Timestamp,
 };
 
 use super::pins::{

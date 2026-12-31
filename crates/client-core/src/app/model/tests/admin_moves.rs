@@ -6,7 +6,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{CategoryId, ClientMessage, ErrorCode, Position, Role};
+use crate::state::Role;
+use disvoice_protocol::{CategoryId, ClientMessage, ErrorCode, Position};
 
 use super::admin::{admin, request};
 use super::admin_channels::{act, layout, rows};

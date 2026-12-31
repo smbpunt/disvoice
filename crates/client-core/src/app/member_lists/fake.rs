@@ -1,10 +1,11 @@
 //! What a server knows of its members, and its pages, for the tests of the
 //! lists: cut and searched as the real one does.
 
+use crate::state::Role;
 use disvoice_protocol::{
     Ban, BanExpiry, BanPage, BannedMember, HistoryState, MEMBER_PAGE_SIZE, MemberCount,
-    MemberEvent, MemberQuery, MemberRequest, Nickname, OfflineMember, OfflineMembers, PublicKey,
-    RequestId, Role, Timestamp, UserId,
+    MemberEvent, MemberFilter, MemberQuery, MemberRequest, Nickname, OfflineMember, OfflineMembers,
+    PublicKey, RequestId, Timestamp, UserId,
 };
 use disvoice_text::matches_nickname;
 
@@ -21,7 +22,7 @@ pub(crate) fn gone(user: u64, minute: u64) -> OfflineMember {
         user_id: UserId::new(user).unwrap(),
         nickname: Nickname::new(format!("m{user}")).unwrap(),
         avatar: None,
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         last_seen: Some(at(minute)),
     }
 }
@@ -40,6 +41,14 @@ pub(crate) fn banned(user: u64, minute: u64, expiry: BanExpiry) -> Ban {
     }
 }
 
+/// Whoever is not an admin was given no role here.
+fn in_filter(filter: MemberFilter, row: &OfflineMember) -> bool {
+    match filter {
+        MemberFilter::Everyone => true,
+        MemberFilter::Visitors => Role::of(&row.standing) == Role::Member,
+    }
+}
+
 fn at(minute: u64) -> Timestamp {
     Timestamp(i64::try_from(minute).unwrap() * 60_000)
 }
@@ -52,11 +61,16 @@ impl Server {
             query.is_none_or(|query| matches_nickname(query.as_str(), nickname.as_str()))
         };
         match request {
-            MemberRequest::FetchOfflineMembers { query, after } => {
+            MemberRequest::FetchOfflineMembers {
+                query,
+                filter,
+                after,
+            } => {
                 let found = self
                     .offline
                     .iter()
-                    .filter(|row| named(query, &row.nickname));
+                    .filter(|row| named(query, &row.nickname))
+                    .filter(|row| in_filter(*filter, row));
                 let (rows, total, state) = cut(found, OfflineMember::cursor, after.as_ref());
                 MemberEvent::OfflineMembers {
                     request_id,

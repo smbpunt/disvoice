@@ -24,6 +24,7 @@ pub(crate) fn said(id: u64, place: u64, (author, nickname): (u64, &str), at: i64
         id: MessageId::new(id).unwrap(),
         channel_id: ChannelId::new(place).unwrap(),
         author_id: UserId::new(author).unwrap(),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new(nickname).unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(

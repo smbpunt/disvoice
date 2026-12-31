@@ -2,7 +2,8 @@
 //! access given by the system (F449), the definition (F454), and what releases
 //! the camera (F486).
 
-use disvoice_protocol::{Role, VideoDefinition, VideoEvent, VideoLimits, WebcamDefinition};
+use crate::state::Role;
+use disvoice_protocol::{VideoDefinition, VideoEvent, VideoLimits, WebcamDefinition};
 
 use super::Harness;
 use super::launcher::{settings, shown, tiles};

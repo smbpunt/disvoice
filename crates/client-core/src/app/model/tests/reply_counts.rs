@@ -4,9 +4,10 @@
 //! servers", and the "Notify me when someone replies to my messages"
 //! checkbox that removes them, highlight and sound included.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChatMessage, History, MentionSet, MentionedUsers, MessageBody, PinnedMessages, Role,
-    ServerMessage, UnreadCount,
+    ChatMessage, History, MentionSet, MentionedUsers, MessageBody, PinnedMessages, ServerMessage,
+    UnreadCount,
 };
 
 use super::home::{busy, figures, home, set_unread, unread};

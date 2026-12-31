@@ -71,7 +71,7 @@ fn a_member_reads_before_his_role_counts<S: Setup>(mut store: S) {
     let carol = create_user(&mut store, 3, "carol");
     let carol = Requester {
         user_id: carol.id,
-        viewer: viewer(Role::Member, carol.history_floor),
+        viewer: viewer(Powers::member(), carol.history_floor),
         now: Timestamp(0),
     };
     let seen = post(&mut store, member(alice), channel, "après carol").id;

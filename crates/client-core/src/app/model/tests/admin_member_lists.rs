@@ -5,9 +5,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    Ban, BanExpiry, ClientMessage, MemberEvent, Nickname, OnlineUser, PublicKey, Role,
-    ServerMessage, Status, Timestamp,
+    Ban, BanExpiry, ClientMessage, MemberEvent, Nickname, OnlineUser, PublicKey, ServerMessage,
+    Status, Timestamp,
 };
 
 use super::admin::panel;
@@ -41,7 +42,7 @@ impl Shown for Harness {
         let user = OnlineUser {
             user_id: user(id),
             nickname: Nickname::new(format!("m{id}")).unwrap(),
-            role: Role::Member,
+            standing: crate::state::role::fixtures::standing(Role::Member),
             status: Status::Online,
             avatar: None,
         };

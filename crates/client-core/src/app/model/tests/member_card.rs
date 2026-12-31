@@ -2,9 +2,10 @@
 //! profile asked at the opening and followed live; a link opens behind
 //! its warning; my own card leads to my profile.
 
+use crate::state::Role;
 use disvoice_protocol::{
     AvatarId, ClientMessage, LinkHandle, LinkSite, MemberCount, Nickname, Profile, ProfileEvent,
-    ProfileLink, ProfileLinks, ProfileRequest, RequestId, Role, ServerMessage, Status, Tagline,
+    ProfileLink, ProfileLinks, ProfileRequest, RequestId, ServerMessage, Status, Tagline,
     Timestamp,
 };
 
@@ -45,7 +46,7 @@ pub(super) fn profile(id: u64, nickname: &str) -> Profile {
     Profile {
         user_id: user(id),
         nickname: Nickname::new(nickname).unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: Some(Status::Online),
         tagline: Some(Tagline::new("Toujours en vocal").unwrap()),
         links: ProfileLinks::new(vec![
@@ -308,10 +309,7 @@ fn an_open_card_follows_its_member() {
     assert_eq!(picture(&harness), Some(p2));
     harness.message(
         SERVER,
-        ServerMessage::RoleChanged {
-            user_id: user(BOB),
-            role: Role::Admin,
-        },
+        crate::state::role::fixtures::role_of(user(BOB), Role::Admin),
     );
     assert_eq!(card(&harness).facts[1], "Admin");
     harness.message(

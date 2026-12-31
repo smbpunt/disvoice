@@ -9,9 +9,10 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_client_core::Connection;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelName, ClientMessage, ErrorCode, HistoryMode, Role,
-    ServerMessage, ServerSnapshot, SpeakingState, UnreadCount, UserId, VoiceState,
+    ChannelAudience, ChannelId, ChannelName, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
+    ServerSnapshot, SpeakingState, UnreadCount, UserId, VoiceState,
 };
 use disvoice_server::RunningServer;
 use policy_common::{
@@ -252,10 +253,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
 
     setup.chief.set_role(member_id, Role::Admin).await.unwrap();
     let received = collect_until(&mut member, is_view_refreshed).await;
-    let promoted = ServerMessage::RoleChanged {
-        user_id: member_id,
-        role: Role::Admin,
-    };
+    let promoted = common::roles::role_changed(member_id, Role::Admin);
     position(&received, &promoted);
     let server = refreshed(&received);
     assert!(
@@ -275,10 +273,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
 
     setup.chief.set_role(member_id, Role::Member).await.unwrap();
     let received = collect_until(&mut member, is_view_refreshed).await;
-    let demoted = ServerMessage::RoleChanged {
-        user_id: member_id,
-        role: Role::Member,
-    };
+    let demoted = common::roles::role_changed(member_id, Role::Member);
     // After their demotion, nothing more of the reserved channel, except their own
     // departure (`restricted`, F136): the following full state no longer shows it.
     let left = ServerMessage::VoiceLeft {

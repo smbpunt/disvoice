@@ -2,7 +2,7 @@
 //! profile" (F310) and the admin actions (F283, F296, F302, F310), each
 //! sent only if [`card_actions`] offers it; the server remains the judge.
 
-use disvoice_protocol::{ClientMessage, ProfileLink, ProfileRequest, Role};
+use disvoice_protocol::{ClientMessage, ProfileLink, ProfileRequest};
 
 use super::super::super::arming::CardLoss;
 use super::super::super::command::{Command, Purpose};
@@ -13,7 +13,7 @@ use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
 use super::{CardPurpose, CardStep, MemberCard};
 use crate::i18n::{AdminAction, CardRemoval};
-use crate::state::ServerState;
+use crate::state::{Role, ServerState};
 
 impl AppModel {
     /// Is `action` offered by the open card now?
@@ -121,7 +121,7 @@ impl AppModel {
             return Vec::new();
         };
         let offered = card_actions(card, state);
-        let Some((message, purpose)) = request(card, asked, &offered) else {
+        let Some((message, purpose)) = request((card, state), asked, &offered) else {
             return Vec::new();
         };
         let server = card.server;
@@ -157,7 +157,7 @@ pub(super) enum CardRequest {
 /// Request of an action of the card, if it is offered (and confirmed,
 /// for a ban).
 fn request(
-    card: &MemberCard,
+    (card, state): (&MemberCard, &ServerState),
     asked: CardRequest,
     offered: &[CardAction],
 ) -> Option<(ClientMessage, Purpose)> {
@@ -176,7 +176,7 @@ fn request(
             (CardAction::Ban, message, Purpose::Admin(AdminAction::Ban))
         }
         CardRequest::Role(role) => {
-            let message = ClientMessage::SetRole { user_id, role };
+            let message = ClientMessage::Roles(state.role_request(user_id, role)?);
             let purpose = Purpose::Card(CardPurpose::Role);
             (CardAction::Role(role), message, purpose)
         }

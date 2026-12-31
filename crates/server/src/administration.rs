@@ -3,7 +3,7 @@
 //! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
-    Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, Role, ServerMessage, ServerName,
+    Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, ServerMessage, ServerName,
     ServerPassword, StorageLimits, VideoLimits,
 };
 
@@ -12,7 +12,7 @@ use crate::config::MaxUsers;
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, Denied, authorize};
+use crate::rights::{Action, Denied, Powers, authorize};
 use crate::storage::StoreError;
 
 /// Writing of the server settings.
@@ -45,8 +45,8 @@ pub(crate) trait LimitsWriter {
 }
 
 /// Right to change the settings of the server.
-fn manages(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageServer)
+fn manages(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageServer)
 }
 
 /// `set_server_name`: stores then broadcasts `server_renamed`.

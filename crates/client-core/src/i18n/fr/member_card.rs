@@ -1,6 +1,8 @@
 //! Fiche d'un membre, en français.
 
-use disvoice_protocol::{LinkSite, Role};
+use disvoice_protocol::LinkSite;
+
+use crate::state::Role;
 
 use crate::i18n::member_card::{CardRemoval, MemberCardLabel, MemberCardText};
 

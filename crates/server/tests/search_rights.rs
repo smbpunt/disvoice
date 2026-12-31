@@ -11,9 +11,9 @@ mod support;
 mod voice_common;
 
 use common::{Client, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ClientMessage, ErrorCode, HistoryState, Reply, Role, SEARCH_PAGE_SIZE,
-    ServerMessage,
+    ChannelAudience, ClientMessage, ErrorCode, HistoryState, Reply, SEARCH_PAGE_SIZE, ServerMessage,
 };
 use policy_common::{channel_named, post};
 use reaction_common::CHANNELS;

@@ -3,7 +3,9 @@
 //! actions (F283, F296, F302, F310). The server remains the sole judge of
 //! rights; the voice moderation keeps [`super::Moderation`].
 
-use disvoice_protocol::{ProfileLink, Role, UserId};
+use disvoice_protocol::{ProfileLink, UserId};
+
+use crate::state::Role;
 
 use super::admin::BanChoice;
 use crate::servers::ServerId;

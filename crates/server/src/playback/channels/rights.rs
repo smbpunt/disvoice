@@ -38,20 +38,27 @@ impl Playbacks {
         }
     }
 
-    /// The session `who` and its role now, to run this request; `forbidden`
-    /// for an unknown identity. An admin, who reaches the channels where they
-    /// are not, learns whether the one they name exists; a member is only told
-    /// whether they are in it.
+    /// The session `who` and what it may do now, to run this request;
+    /// `forbidden` for an unknown identity. Whoever moderates the voice, who
+    /// reaches the channels where they are not, learns whether the one they
+    /// name is among those they see (F600); a member is only told whether they
+    /// are in it.
     pub(in crate::playback) fn asker(
         &self,
         who: Participant,
         order: &Order,
     ) -> Result<Asker, ErrorCode> {
-        let role = self.rights.role_of(who.user).ok_or(ErrorCode::Forbidden)?;
-        if let Some(channel) = named_channel(order).filter(|_| learns_channels(role)) {
+        let powers = self.rights.powers_of(who.user);
+        let powers = powers.ok_or(ErrorCode::Forbidden)?;
+        let asker = Asker { who, powers };
+        if let Some(channel) = named_channel(order).filter(|_| learns_channels(powers)) {
+            let seat = self.sits(asker, channel).then_some(channel);
+            if !self.rights.sees_voice((who.user, seat), channel) {
+                return Err(ErrorCode::NotFound);
+            }
             voice_channel(self.rights.layout(), channel)?;
         }
-        Ok(Asker { who, role })
+        Ok(asker)
     }
 }
 

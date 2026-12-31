@@ -4,7 +4,8 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{Role, ShareAudio, ShareSource};
+use crate::state::Role;
+use disvoice_protocol::{ShareAudio, ShareSource};
 
 use super::share::{A, answered, in_voice, launcher, share_commands, share_request};
 use super::{DISCUSSION, Harness, SALON, channel};

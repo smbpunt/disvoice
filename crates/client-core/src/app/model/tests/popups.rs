@@ -2,7 +2,8 @@
 //! alert (F68, F69), Esc unchanged; Tab, Shift+Tab and Enter in
 //! the forms (F71, F72).
 
-use disvoice_protocol::{ClientMessage, ErrorCode, Role};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode};
 
 use super::{BOB, Harness, open_card};
 use crate::app::command::Command;

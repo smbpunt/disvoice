@@ -3,7 +3,8 @@
 //! a time per part, what is saved meanwhile sent at the answer; what is
 //! typed when the tab goes is sent to its server; refusals said.
 
-use disvoice_protocol::{ErrorCode, LinkSite, ProfileRequest, Role};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, LinkSite, ProfileRequest};
 
 use super::Harness;
 use super::alerts::notice;

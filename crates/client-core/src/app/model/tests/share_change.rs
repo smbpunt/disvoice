@@ -2,8 +2,9 @@
 //! F486): the launcher opened on what is shared, what replaces it at "Share"
 //! only, and the share that goes on when it cannot.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareDefinition, ShareSource,
+    ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareDefinition, ShareSource,
     ShareStopReason, VideoDefinition, VideoEvent, VideoLimits, VideoRequest,
 };
 

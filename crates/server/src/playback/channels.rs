@@ -148,7 +148,7 @@ impl Playbacks {
                 self.is_in(user, channel)
             }
         };
-        if may_control(asker.role, caller, requester, seated) {
+        if may_control(asker.powers, caller, requester, seated) {
             Ok(())
         } else {
             Err(ErrorCode::Forbidden)

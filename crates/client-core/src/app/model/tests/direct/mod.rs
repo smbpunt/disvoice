@@ -18,9 +18,10 @@ pub(super) mod participants;
 mod picker_edges;
 mod rights;
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelId, ClientMessage, Conversation, ConversationCursor, ConversationList, DirectEvent,
-    DirectRequest, HistoryState, Participant, RequestId, Role, ServerMessage, Timestamp,
+    DirectRequest, HistoryState, Participant, RequestId, ServerMessage, Timestamp,
 };
 
 use super::{BOB, Harness, ME, welcome};

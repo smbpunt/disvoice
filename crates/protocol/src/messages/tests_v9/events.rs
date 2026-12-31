@@ -13,7 +13,7 @@ fn group_json() -> Value {
             {"user_id": 2, "nickname": "bob", "avatar": null, "joined_at": 150, "seen": null}],
         "state": "open", "created_at": 100, "activity_at": 300,
         "last_message": {"id": 9, "channel_id": 40, "author_id": 1, "author_nickname": "alice",
-            "author_avatar": "a1", "body": "salut", "attachments": [], "mention_spans": [], "kind": "text",
+            "author_avatar": "a1", "author_role": 4, "body": "salut", "attachments": [], "mention_spans": [], "kind": "text",
             "created_at": 300, "edited_at": null,
             "mentions": {"kind": "users", "users": []}, "reply": null,
             "pin": "unpinned", "link_preview": null},

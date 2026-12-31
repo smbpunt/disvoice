@@ -1,8 +1,9 @@
 //! Header button of the pinned list (F218): only when a message that I can
 //! read is pinned in the displayed chat, loaded or not.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    History, HistoryAnchor, HistoryMode, MessageId, PinnedMessages, Role, ServerMessage,
+    History, HistoryAnchor, HistoryMode, MessageId, PinnedMessages, ServerMessage,
 };
 
 use super::history::history_anchor;

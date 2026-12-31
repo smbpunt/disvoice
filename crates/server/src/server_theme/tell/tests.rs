@@ -1,7 +1,8 @@
 //! What is told of the theme while another announcement holds the turn and
 //! the theme changes again.
 
-use disvoice_protocol::{Nickname, OnlineUser, Role, Status, ThemeValues};
+use crate::rights::fixtures::{Rank, standing_of};
+use disvoice_protocol::{Nickname, OnlineUser, Status, ThemeValues};
 use tokio::sync::{Notify, mpsc};
 
 use super::*;
@@ -22,13 +23,13 @@ struct World {
 impl World {
     async fn new() -> Self {
         let hub = hub::spawn(std::sync::Arc::new(crate::SystemClock)).0;
-        let member = [(listener_id().get(), Role::Member)];
+        let member = [(listener_id().get(), Rank::Member)];
         hub.follow(table_of(1, &member, Layout::default())).await;
         let (outbox, listener) = mpsc::channel(8);
         let user = OnlineUser {
             user_id: listener_id(),
             nickname: Nickname::new("bob").unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status: Status::Online,
             avatar: None,
         };

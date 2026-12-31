@@ -17,6 +17,7 @@ use crate::chat::{
 };
 use crate::rights::direct::Seat;
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
+use crate::roles::{RolesReader, powers_in};
 use crate::storage::StoreError;
 
 /// Message as stored: the nickname of the author and of each span is read
@@ -101,6 +102,7 @@ impl MemoryStore {
             id: stored.id,
             channel_id: stored.channel_id,
             author_id: stored.author_id,
+            author_role: self.roles_now()?.highest_of(stored.author_id).unwrap(),
             author_nickname: self.nickname_of(stored.author_id)?,
             author_avatar: self
                 .avatars
@@ -305,7 +307,7 @@ impl MentionDirectory for MemoryStore {
             .map(|user| MentionProfile {
                 user_id: user.id,
                 nickname: user.nickname.clone(),
-                viewer: Viewer::new(self.role_by_key(&user.public_key), user.history_floor),
+                viewer: Viewer::new(powers_in(self, user.id).unwrap(), user.history_floor),
             })
             .collect())
     }

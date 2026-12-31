@@ -5,7 +5,8 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use disvoice_protocol::{MessageBody, MessageContent, Role, ServerMessage, Timestamp};
+use crate::state::Role;
+use disvoice_protocol::{MessageBody, MessageContent, ServerMessage, Timestamp};
 
 use super::mention_spans::{content, renamed, span};
 use super::pins::{SERVER, chat};

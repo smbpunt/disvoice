@@ -15,9 +15,9 @@ mod support;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_client_core::Connection;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageId, Reply, Role, ServerMessage,
-    UnreadCount,
+    ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageId, Reply, ServerMessage, UnreadCount,
 };
 use policy_common::{ask, body, channel_named, collect_until, post};
 

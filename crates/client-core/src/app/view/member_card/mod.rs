@@ -32,7 +32,7 @@ use crate::i18n::{
     MemberCardLabel, MemberCardText, PresenceLabel, SettingsLabel, VoiceLabel,
 };
 use crate::profile::link_address;
-use crate::state::ServerState;
+use crate::state::{Role, ServerState};
 
 /// The open card, if its server is still known.
 pub(super) fn view(
@@ -238,7 +238,9 @@ fn facts(profile: &Profile, model: &AppModel, lang: Lang) -> Vec<String> {
         .unwrap_or_default();
     vec![
         MemberCardText::MemberSince(since).text(lang),
-        MemberCardLabel::Role(profile.role).text(lang).to_owned(),
+        MemberCardLabel::Role(Role::of(&profile.standing))
+            .text(lang)
+            .to_owned(),
         MemberCardText::Messages(profile.message_count.get()).text(lang),
     ]
 }

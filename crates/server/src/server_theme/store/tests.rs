@@ -15,6 +15,7 @@ use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::cleanup::StorageReader;
 use crate::files::{BlobIndex, Part, Signature, UploadDraft};
+use crate::rights::Powers;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -132,7 +133,7 @@ fn code(error: ServerThemeError) -> ErrorCode {
 /// reference left, then neither has the last one.
 fn a_theme_is_replaced_then_removed<S: Store>(mut store: S) {
     let root = session(&mut store, 1);
-    let at = (root, Role::Admin, Timestamp(5));
+    let at = (root, Powers::admin(), Timestamp(5));
     assert_eq!(store.server_theme_id().unwrap(), None);
     let first = upload(&mut store, root, Some(b"braise"));
     let old = put(
@@ -170,9 +171,9 @@ fn a_theme_is_replaced_then_removed<S: Store>(mut store: S) {
     assert_eq!(readable_background(&store, bare).unwrap(), None);
     assert_eq!(store.storage_usage().unwrap().server_theme_bytes, 0);
     assert_eq!(store.take_unreferenced().unwrap(), [hash_of(b"givre")]);
-    remove(&mut store, Role::Admin).unwrap();
+    remove(&mut store, Powers::admin()).unwrap();
     assert_eq!(store.server_theme().unwrap(), None);
-    let again = remove(&mut store, Role::Admin).unwrap_err();
+    let again = remove(&mut store, Powers::admin()).unwrap_err();
     assert_eq!(code(again), ErrorCode::NotFound);
 }
 
@@ -189,7 +190,7 @@ fn a_theme_is_replaced_then_removed_on_both_stores() {
 fn a_refusal_changes_nothing<S: Store>(mut store: S) {
     let root = session(&mut store, 1);
     let other = session(&mut store, 2);
-    let admin = (root, Role::Admin, Timestamp(5));
+    let admin = (root, Powers::admin(), Timestamp(5));
     let first = upload(&mut store, root, Some(b"braise"));
     put(
         &mut store,
@@ -203,8 +204,8 @@ fn a_refusal_changes_nothing<S: Store>(mut store: S) {
     let waiting = upload(&mut store, root, None);
     let elsewhere = upload(&mut store, other, Some(b"givre"));
     let ready = checked(ready, b"givre");
-    let member = (root, Role::Member, Timestamp(5));
-    let late = (root, Role::Admin, Timestamp(1_000));
+    let member = (root, Powers::member(), Timestamp(5));
+    let late = (root, Powers::admin(), Timestamp(1_000));
     let gone = checked(UploadId::new(99).unwrap(), b"givre");
     for (requester, image, refusal) in [
         (member, &ready, ErrorCode::Forbidden),
@@ -234,7 +235,7 @@ fn a_refusal_changes_nothing<S: Store>(mut store: S) {
     }
     let refused = put(&mut store, member, &values("Givre"), None).unwrap_err();
     assert_eq!(code(refused), ErrorCode::Forbidden);
-    let refused = remove(&mut store, Role::Member).unwrap_err();
+    let refused = remove(&mut store, Powers::member()).unwrap_err();
     assert_eq!(code(refused), ErrorCode::Forbidden);
     assert_eq!(store.server_theme().unwrap(), kept);
     assert!(store.take_unreferenced().unwrap().is_empty());
@@ -252,7 +253,7 @@ fn a_refusal_changes_nothing_on_both_stores() {
 /// passes. The upload counts in no member quota.
 fn a_lowered_quota_refuses_an_image<S: Store>(mut store: S) {
     let root = session(&mut store, 1);
-    let at = (root, Role::Admin, Timestamp(5));
+    let at = (root, Powers::admin(), Timestamp(5));
     let id = upload(&mut store, root, Some(b"braise"));
     assert_eq!(store.member_usage(root.user).unwrap(), 0);
     let limit = |store: &mut S, bytes| {
@@ -286,7 +287,7 @@ fn a_lowered_quota_refuses_an_image_on_both_stores() {
 /// takes it from the other.
 fn a_shared_content_stays_until_its_last_reference<S: Store>(mut store: S) {
     let root = session(&mut store, 1);
-    let at = (root, Role::Admin, Timestamp(5));
+    let at = (root, Powers::admin(), Timestamp(5));
     let first = upload(&mut store, root, Some(b"braise"));
     let second = upload(&mut store, root, Some(b"braise"));
     let old = put(
@@ -306,7 +307,7 @@ fn a_shared_content_stays_until_its_last_reference<S: Store>(mut store: S) {
     assert_ne!(old, new, "the same theme imported again is another one");
     assert!(store.take_unreferenced().unwrap().is_empty());
     let third = upload(&mut store, root, Some(b"braise"));
-    remove(&mut store, Role::Admin).unwrap();
+    remove(&mut store, Powers::admin()).unwrap();
     assert!(store.take_unreferenced().unwrap().is_empty());
     store.remove_uploads(UploadFilter::One(third)).unwrap();
     assert_eq!(store.take_unreferenced().unwrap(), [hash_of(b"braise")]);

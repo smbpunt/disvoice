@@ -3,7 +3,8 @@
 //! four excerpts; a nickname with a space; a typed marker; the home
 //! already open when someone else is renamed.
 
-use disvoice_protocol::{ChatMessage, Nickname, OnlineUser, Reply, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ChatMessage, Nickname, OnlineUser, Reply, ServerMessage};
 
 use super::home::busy;
 use super::mention_spans::{content, joined, mentioning, pieces, renamed, span};
@@ -134,7 +135,7 @@ fn a_message_that_mentions_me_is_highlighted() {
     let jean = OnlineUser {
         user_id: user(JEAN),
         nickname: Nickname::new("Jean Pierre").unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     };

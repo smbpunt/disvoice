@@ -5,10 +5,11 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelStorage, CleanupAction, CleanupCount, CleanupReport, CleanupTarget, ClientMessage,
-    DeletionPolicy, ErrorCode, FileRequest, MaxFileSize, QuotaBytes, RequestId, Role,
-    ServerMessage, StorageLimits, StorageReport, Timestamp,
+    DeletionPolicy, ErrorCode, FileRequest, MaxFileSize, QuotaBytes, RequestId, ServerMessage,
+    StorageLimits, StorageReport, Timestamp,
 };
 
 use super::{DISCUSSION, Harness, channel};

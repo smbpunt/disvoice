@@ -13,14 +13,14 @@ use disvoice_protocol::{ChatMessage, FeatureState, MessageId, Timestamp};
 use super::super::attachments::{AttachmentWriter, MessageChange, check_change};
 use super::super::place::{ChannelLookup, require_message, require_readable};
 use super::{
-    Action, ChatError, MentionDirectory, MessageReader, MessageWriter, Requester,
-    authorize_on_message, mentions_of,
+    Action, ChatError, MentionDirectory, MessageReader, MessageWriter, Requester, mentions_of,
 };
 use crate::link_preview::settings::PreviewSettingsReader;
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects, Subject};
 use crate::link_preview::stored::PreviewState;
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
+use crate::rights::{Ownership, authorize_in};
 use crate::storage::StoreError;
 
 /// What an edit did to the link preview of its message (F397).
@@ -67,10 +67,11 @@ where
         + Atomic,
 {
     let (message, policy) =
-        require_readable(store, requester, id, Use::Write(requester.viewer.role))?;
-    let caller = (requester.viewer.role, requester.user_id);
-    authorize_on_message(caller, policy, message.author_id, Action::EditMessage)?;
-    let author = (requester.user_id, requester.viewer.role);
+        require_readable(store, requester, id, Use::Write(requester.viewer.powers))?;
+    let ownership = Ownership::of(requester.user_id, message.author_id);
+    let powers = requester.viewer.powers;
+    authorize_in(powers, policy, Action::EditMessage(ownership))?;
+    let author = (requester.user_id, requester.viewer.powers);
     check_change(&message, change)?;
     let body = change.body.as_ref();
     let place = (message.channel_id, policy);

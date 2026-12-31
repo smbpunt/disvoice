@@ -11,14 +11,8 @@ use super::ServerState;
 
 impl ServerState {
     /// What the session sees has changed: the state is replaced, unread messages and
-    /// presences included. The role is the one the user list
-    /// gives for oneself.
+    /// presences and roles included.
     pub(super) fn view_refreshed(&mut self, server: &ServerSnapshot, now: Instant) {
-        let role = server
-            .users
-            .iter()
-            .find(|user| user.user_id == self.me)
-            .map_or(self.role, |user| user.role);
         let renamed = std::mem::take(&mut self.renamed);
         let conversations = std::mem::take(&mut self.conversations);
         let controls = std::mem::take(&mut self.controls);
@@ -26,7 +20,7 @@ impl ServerState {
         let lowered = std::mem::take(&mut self.lowered);
         let playbacks = std::mem::take(&mut self.playbacks);
         let voice = self.voice.clone();
-        *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server, now);
+        *self = Self::from_snapshot((self.me, self.nickname.clone()), server, now);
         self.renamed = renamed;
         // Not in the snapshot, and not sent again.
         self.wanted = wanted;

@@ -8,7 +8,7 @@ use disvoice_protocol::{
 use super::*;
 use crate::state::conversations::fixtures::{direct, group, participant, said};
 use crate::state::places::PlaceInfo;
-use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture};
+use crate::state::rights::{ChannelAction, MessageGesture};
 
 /// Conversation with "bob" (2), not in the layout.
 const BOB_PLACE: u64 = 40;
@@ -216,14 +216,11 @@ fn pinning_and_moderating_follow_the_place() {
     for role in [Role::Admin, Role::Member] {
         let mut state = ServerState::from_welcome(&welcome());
         state.apply(&page(vec![direct(BOB_PLACE, with_bob(), 2_000, (None, 0))]));
-        state.apply(&ServerMessage::RoleChanged {
-            user_id: id(1),
-            role,
-        });
+        state.apply(&crate::state::role::fixtures::my_role(role));
         let pins = |place| state.may_in(place, ChannelAction::Pin);
-        let moderates = |place| {
-            let delete = MemberGesture::Message(place, MessageGesture::Delete);
-            let deletes = state.may_on(id(2), delete);
+        let moderates = |place: ChannelId| {
+            let theirs = said(78, place.get(), (2, "bob"), 3_000);
+            let deletes = state.may_on_message(&theirs, MessageGesture::Delete);
             assert_eq!(state.may_in(place, ChannelAction::ClearReaction), deletes);
             deletes
         };

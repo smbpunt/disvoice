@@ -6,6 +6,7 @@
 pub mod fake_net;
 pub mod fake_site;
 pub mod fake_tls;
+pub mod roles;
 
 use std::net::SocketAddr;
 use std::path::Path;

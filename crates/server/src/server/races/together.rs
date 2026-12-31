@@ -1,14 +1,16 @@
 //! A role and a channel changed by one application, and first connections in
 //! the middle of a change.
 
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ConfigText, DeletionPolicy, Role, ServerName, ServerSnapshot, Timestamp,
+    ChannelAudience, ConfigText, DeletionPolicy, ServerName, ServerSnapshot, Timestamp,
     VoiceLeaveReason,
 };
 
 use super::*;
 use crate::layout::LayoutEdit;
 use crate::moderation::AdminKeys;
+use crate::rights::fixtures::{Rank, standings_told};
 
 /// Everything `session` hears until the server takes this name, which `root`
 /// gives it: the effects of what `root` asked before are then all told.
@@ -47,7 +49,7 @@ async fn apply(root: &mut Connection, admins: &[&Person], audience: &str) {
 
 /// T265: one application reserves the voice channel and demotes someone
 /// seated in it, then the reverse. No message ever shows them the channel
-/// with the role of a member, they leave it once, and they get one state.
+/// without being an admin, they leave it once, and they get one state.
 #[tokio::test]
 async fn a_role_and_a_channel_change_together() {
     let (root, bob) = (Person::new("root"), Person::new("bob"));
@@ -61,10 +63,7 @@ async fn a_role_and_a_channel_change_together() {
     let (chat, voice) = (channel(CHAT), channel(VOICE));
     let shows = |message: &ServerMessage| matches!(message, ServerMessage::LayoutChanged { channels, .. } if channels.iter().any(|c| c.id == voice));
     assert!(!told.iter().any(shows), "{told:?}");
-    let demoted = ServerMessage::RoleChanged {
-        user_id: me(&session),
-        role: Role::Member,
-    };
+    let demoted = standings_told(&[(me(&session).get(), Rank::Visitor)]);
     assert_eq!(told.iter().filter(|m| **m == demoted).count(), 1);
     let left = ServerMessage::VoiceLeft {
         user_id: me(&session),
@@ -110,8 +109,8 @@ async fn a_first_connection_finds_the_rights_of_now() {
         bob.enter(&world.server)
     );
     let seen = |session: &Connection| session.welcome().server.channels.len();
-    assert_eq!((admin.welcome().role, seen(&admin)), (Role::Admin, 2));
-    assert_eq!((member.welcome().role, seen(&member)), (Role::Member, 1));
+    assert_eq!((admin.welcome().role(), seen(&admin)), (Role::Admin, 2));
+    assert_eq!((member.welcome().role(), seen(&member)), (Role::Member, 1));
     assert_eq!(ask(&mut admin, closed::enter_voice()).await, Ok(()));
     let refused = ask(&mut member, closed::enter_voice()).await;
     assert_eq!(refused, Err(ErrorCode::NotFound));
@@ -138,7 +137,7 @@ async fn a_change_without_effect_is_told_once() {
     let told = heard(&mut chief, &mut session, "un").await;
     let layouts = |m: &&ServerMessage| matches!(m, ServerMessage::LayoutChanged { .. });
     assert_eq!(told.iter().filter(layouts).count(), 1);
-    let changed = ServerMessage::RoleChanged { user_id, role };
+    let changed = standings_told(&[(user_id.get(), Rank::Visitor)]);
     assert_eq!(told.iter().filter(|m| **m == changed).count(), 1);
     world.server.shutdown().await;
 }

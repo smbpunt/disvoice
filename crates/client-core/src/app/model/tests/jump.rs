@@ -5,8 +5,9 @@
 mod detached;
 mod follow;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ErrorCode, History, HistoryAnchor, HistoryState, PinnedMessages, Role, ServerMessage,
+    ErrorCode, History, HistoryAnchor, HistoryState, PinnedMessages, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, channel, history_anchor, message, message_id};

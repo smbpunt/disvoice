@@ -53,6 +53,8 @@ impl Atomic for SqliteStore {
         if result.is_err() {
             // What was written is cancelled: it touched nothing.
             self.rights = touched;
+            // Nor are the roles those read meanwhile.
+            self.forget_roles();
         }
         result
     }

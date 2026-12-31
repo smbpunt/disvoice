@@ -1,5 +1,5 @@
 //! Removal of a preview (F394, F395, F423, F428): by its author, or by an
-//! admin who reads the message, in a conversation he takes part in too.
+//! admin in a channel: in a conversation, everyone removes their own only.
 //! The texts and pictures go, files included; the readers hear it, the
 //! author too when an admin removed it; the message does not change. A
 //! message one cannot read answers as an unknown one.
@@ -210,12 +210,11 @@ async fn an_admin_removing_his_own_preview_is_not_told_moderated() {
     previews.server.shutdown().await;
 }
 
-/// F395, F330, F428: an admin who does not take part in a conversation
-/// neither removes nor sees its previews: his request answers as for an
-/// unknown message; the admin who takes part removes that of another
-/// participant, who is told.
+/// F395, F330, F428, X208: an admin removes the preview of nobody else in a
+/// conversation. Outside it, his request answers as for an unknown message; in
+/// it, it is refused, and only his own preview goes.
 #[tokio::test]
-async fn in_a_conversation_only_a_participant_admin_removes() {
+async fn in_a_conversation_an_admin_removes_only_their_own() {
     let previews = Previews::start("").await;
     with_picture(&previews);
     let mut admin = previews.admin_session().await;
@@ -235,10 +234,14 @@ async fn in_a_conversation_only_a_participant_admin_removes() {
     let with_admin = direct_with(&mut alice, admin.user_id).await;
     let shared = alice.send(with_admin, Some(LINK), &[]).await.unwrap();
     preview_of(&mut admin, shared.id).await;
-    remove(&mut admin, shared.id).await.unwrap();
+    let refused = remove(&mut admin, shared.id).await;
+    assert_eq!(refused, Err(ErrorCode::Forbidden));
     let to_alice = received(&mut alice, QUIET).await;
-    assert!(to_alice.iter().any(|m| is_removed(m, shared.id)));
-    assert!(to_alice.iter().any(|m| is_moderated(m, shared.id)));
+    assert!(!to_alice.iter().any(|m| is_removed(m, shared.id)));
+    assert!(!to_alice.iter().any(|m| is_moderated(m, shared.id)));
+    let own = admin.send(with_admin, Some(LINK), &[]).await.unwrap();
+    preview_of(&mut alice, own.id).await;
+    remove(&mut admin, own.id).await.unwrap();
     previews.server.shutdown().await;
 }
 

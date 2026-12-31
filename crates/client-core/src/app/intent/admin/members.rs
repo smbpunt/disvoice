@@ -1,6 +1,8 @@
 //! Actions of the "Members" tab of the admin menu (F41).
 
-use disvoice_protocol::{PublicKey, Role, UserId};
+use disvoice_protocol::{PublicKey, UserId};
+
+use crate::state::Role;
 
 /// Ban duration offered (F41).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

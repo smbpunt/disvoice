@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
     Attachment, ChannelFormatting, ChatMessage, FileId, FileKind, FileName, FileSize, History,
-    HistoryState, ImageFormat, MessageBody, PinnedMessages, PixelSize, Role, ServerMessage,
-    TextContent,
+    HistoryState, ImageFormat, MessageBody, PinnedMessages, PixelSize, ServerMessage, TextContent,
 };
 
 use super::pins::{SERVER, chat, opened};

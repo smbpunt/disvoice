@@ -28,7 +28,7 @@ use super::super::states::ServerStates;
 use super::AppModel;
 use super::bodies::{Kept, Place, spoilers};
 use crate::servers::ServerId;
-use crate::state::rights::{MemberGesture, MessageGesture};
+use crate::state::rights::MessageGesture;
 use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
@@ -56,11 +56,9 @@ impl AppModel {
     }
 
     /// May I remove the preview of this message (F394, F395)? Its author
-    /// may, and an admin of the server.
+    /// may, and in a channel whoever moderates the messages.
     pub(crate) fn may_remove_preview(state: &ServerState, message: &ChatMessage) -> bool {
-        let removes = MessageGesture::RemovePreview;
-        let gesture = MemberGesture::Message(message.channel_id, removes);
-        state.may_on(message.author_id, gesture)
+        state.may_on_message(message, MessageGesture::RemovePreview)
     }
 
     /// Actions on the link previews.

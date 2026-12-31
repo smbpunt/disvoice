@@ -5,11 +5,9 @@
 //! each launch and after each change of role, right or switch, the others at
 //! each request.
 
-use disvoice_protocol::{
-    ChannelId, ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, Role, UserId,
-};
+use disvoice_protocol::{ChannelId, ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, UserId};
 
-use super::{Action, Denied, RightsTable, authorize, voice_channel};
+use super::{Action, Denied, Powers, RightsTable, authorize, decide, voice_channel};
 
 /// Why a user cannot launch music or a video.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -31,11 +29,11 @@ impl From<LaunchRefusal> for ErrorCode {
     }
 }
 
-/// May a user of this role launch in a channel of this kind, while music and
+/// May someone with these powers launch in a channel of this kind, while music and
 /// videos are in `state` on the server? "Nobody" holds for the admins too; a
 /// text channel plays nothing.
 pub(crate) fn may_launch(
-    role: Role,
+    powers: Powers,
     state: FeatureState,
     channel: ChannelKind,
 ) -> Result<(), LaunchRefusal> {
@@ -47,67 +45,59 @@ pub(crate) fn may_launch(
         ChannelKind::Voice { playback, .. } => playback,
         ChannelKind::Text => PlaybackPolicy::Nobody,
     };
-    let allowed = match policy {
-        PlaybackPolicy::Everyone => true,
-        PlaybackPolicy::Admins => role == Role::Admin,
-        PlaybackPolicy::Nobody => false,
-    };
-    if allowed {
+    if decide(powers, Action::Launch(policy)).is_allowed() {
         Ok(())
     } else {
         Err(LaunchRefusal::Forbidden)
     }
 }
 
-/// May `caller`, of this role, control an entry asked for by `requester`
-/// (pause, position, skip, removal, speed)? An admin always, from
-/// outside the channel too; a member only from inside: what they asked for
+/// May `caller` control an entry asked for by `requester` (pause, position,
+/// skip, removal, speed)? Whoever controls those of the others always, from
+/// outside the channel too; the others only from inside: what they asked for
 /// themselves, or what someone who left the channel asked for. The requester
 /// who comes back takes it over again. `seated` tells who is in the voice
 /// channel of the entry now.
 pub(crate) fn may_control(
-    role: Role,
+    powers: Powers,
     caller: UserId,
     requester: UserId,
     seated: impl Fn(UserId) -> bool,
 ) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => seated(caller) && (caller == requester || !seated(requester)),
-    }
+    controls_all(powers) || (seated(caller) && (caller == requester || !seated(requester)))
 }
 
-/// Does someone of this role learn whether a voice channel exists, by asking
-/// something about it from outside? A member is only told whether they are in
-/// it.
-pub(crate) fn learns_channels(role: Role) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => false,
-    }
+/// Do they control the entries of the others (F522)?
+fn controls_all(powers: Powers) -> bool {
+    decide(powers, Action::ControlPlayback).is_allowed()
 }
 
-/// Does the player of `caller`, of this role, decide alone that a video
-/// asked for by `requester` does not play (F536)? The others need everyone who
-/// watches it.
-pub(crate) fn passes_alone(role: Role, caller: UserId, requester: UserId) -> bool {
-    role == Role::Admin || caller == requester
+/// Do they moderate what the voice channels play, those they see (F600)?
+fn moderates(powers: Powers) -> bool {
+    decide(powers, Action::ModerateVoice).is_allowed()
+}
+
+/// Does someone with these powers learn whether a voice channel that they see
+/// exists, by asking something about it from outside? The others are only told
+/// whether they are in it.
+pub(crate) fn learns_channels(powers: Powers) -> bool {
+    moderates(powers)
+}
+
+/// Does the player of `caller` decide alone that a video asked for by
+/// `requester` does not play (F536)? The others need everyone who watches it.
+pub(crate) fn passes_alone(powers: Powers, caller: UserId, requester: UserId) -> bool {
+    controls_all(powers) || caller == requester
 }
 
 /// Stops the music or the videos of a channel, from outside it too (F524).
-pub(crate) fn may_stop(role: Role) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => false,
-    }
+pub(crate) fn may_stop(powers: Powers) -> bool {
+    moderates(powers)
 }
 
 /// Changes the order of a queue, from outside its channel too (F562).
-pub(crate) fn may_reorder(role: Role) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => false,
-    }
+pub(crate) fn may_reorder(powers: Powers) -> bool {
+    controls_all(powers)
 }
 
 /// Entries that wait and that someone may remove at once (F524).
@@ -119,35 +109,33 @@ pub(crate) enum Clearing {
     Own,
 }
 
-/// What may a caller of this role, `seated` or not in the voice channel, clear
-/// of its queue (F524)? `None`: nothing.
-pub(crate) fn may_clear(role: Role, seated: bool) -> Option<Clearing> {
-    match role {
-        Role::Admin => Some(Clearing::All),
-        Role::Member => seated.then_some(Clearing::Own),
+/// What may someone with these powers, `seated` or not in the voice channel,
+/// clear of its queue (F524)? `None`: nothing.
+pub(crate) fn may_clear(powers: Powers, seated: bool) -> Option<Clearing> {
+    if moderates(powers) {
+        Some(Clearing::All)
+    } else {
+        seated.then_some(Clearing::Own)
     }
 }
 
-/// Does someone of this role, `seated` or not in the voice channel, see its
-/// queues (F543)? What plays is seen by whoever sees the channel
+/// Does someone with these powers, `seated` or not in a voice channel that they
+/// see, see its queues (F543)? What plays is seen by whoever sees the channel
 /// (`can_see_voice`).
-pub(crate) fn sees_queue(role: Role, seated: bool) -> bool {
-    match role {
-        Role::Admin => true,
-        Role::Member => seated,
-    }
+pub(crate) fn sees_queue(powers: Powers, seated: bool) -> bool {
+    seated || moderates(powers)
 }
 
-/// Authorizes a caller of this role to switch music and videos on or off for
-/// the server, and to read their status (F542, F546): admins only.
-pub(crate) fn authorize_playback_settings(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageServer)
+/// Authorizes someone to switch music and videos on or off for the server, and
+/// to read their status (F542, F546): admins only.
+pub(crate) fn authorize_playback_settings(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageServer)
 }
 
-/// Does a session of this role receive `playback_status` after each change
-/// (F546)? The admins only.
-pub(crate) fn sees_playback_status(role: Role) -> bool {
-    authorize_playback_settings(role).is_ok()
+/// Does a session receive `playback_status` after each change (F546)? The
+/// admins only.
+pub(crate) fn sees_playback_status(powers: Powers) -> bool {
+    authorize_playback_settings(powers).is_ok()
 }
 
 /// Why a launch asked for by someone no longer stands.
@@ -163,18 +151,18 @@ pub(crate) enum LaunchLost {
 
 impl RightsTable {
     /// May `user`, connected or not, launch in this voice channel (F541,
-    /// F542)? Someone who left keeps their role, and an admin demoted while
-    /// away has lost it.
+    /// F542)? Someone who left keeps their roles, and an admin demoted while
+    /// away has lost theirs.
     pub(crate) fn may_launch(&self, user: UserId, id: ChannelId) -> Result<(), LaunchLost> {
         let kind = voice_channel(self.layout(), id).map_err(|_| LaunchLost::NoChannel)?;
-        let role = self.role_of(user).ok_or(LaunchRefusal::Forbidden)?;
-        Ok(may_launch(role, self.playback(), kind.kind)?)
+        let powers = self.powers_of(user).ok_or(LaunchRefusal::Forbidden)?;
+        Ok(may_launch(powers, self.playback(), kind.kind)?)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Bitrate, SharePolicy};
+    use disvoice_protocol::{Bitrate, ServerRight, SharePolicy};
 
     use super::*;
 
@@ -197,17 +185,18 @@ mod tests {
         }
     }
 
-    fn launches(role: Role, state: FeatureState) -> [bool; 3] {
-        POLICIES.map(|policy| may_launch(role, state, voice(policy, SharePolicy::Everyone)).is_ok())
+    fn launches(powers: Powers, state: FeatureState) -> [bool; 3] {
+        POLICIES
+            .map(|policy| may_launch(powers, state, voice(policy, SharePolicy::Everyone)).is_ok())
     }
 
     /// F541: each value of the right, for each role; "nobody" is for the
     /// admins too.
     #[test]
     fn the_right_of_the_channel_names_who_launches() {
-        assert_eq!(launches(Role::Member, ON), [true, false, false]);
-        assert_eq!(launches(Role::Admin, ON), [true, true, false]);
-        for role in [Role::Member, Role::Admin] {
+        assert_eq!(launches(Powers::member(), ON), [true, false, false]);
+        assert_eq!(launches(Powers::admin(), ON), [true, true, false]);
+        for role in [Powers::member(), Powers::admin()] {
             let text = may_launch(role, ON, ChannelKind::Text);
             assert_eq!(text, Err(LaunchRefusal::Forbidden));
         }
@@ -221,7 +210,7 @@ mod tests {
             SharePolicy::Admins,
             SharePolicy::Nobody,
         ] {
-            let member = |policy| may_launch(Role::Member, ON, voice(policy, others)).is_ok();
+            let member = |policy| may_launch(Powers::member(), ON, voice(policy, others)).is_ok();
             assert_eq!(POLICIES.map(member), [true, false, false], "{others:?}");
         }
     }
@@ -230,7 +219,7 @@ mod tests {
     /// is not that of a missing right.
     #[test]
     fn nobody_launches_while_switched_off() {
-        for role in [Role::Member, Role::Admin] {
+        for role in [Powers::member(), Powers::admin()] {
             assert_eq!(launches(role, OFF), [false; 3]);
             let refused = may_launch(
                 role,
@@ -262,35 +251,43 @@ mod tests {
             (bob, &[alice], false),
             (bob, &[], false),
         ] {
-            assert_eq!(control(Role::Member, caller, seated), member, "{seated:?}");
-            assert!(control(Role::Admin, caller, seated), "{seated:?}");
+            assert_eq!(
+                control(Powers::member(), caller, seated),
+                member,
+                "{seated:?}"
+            );
+            assert!(control(Powers::admin(), caller, seated), "{seated:?}");
         }
     }
 
-    /// F524, F543, F562: from inside the channel, a member sees the queue and
-    /// clears what they asked for; an admin does it all, from outside too.
+    /// F524, F543, F562, F600: from inside the channel, a member sees the queue
+    /// and clears what they asked for; whoever moderates the voice sees, clears
+    /// and stops it all, from outside too, but its order is for the admins.
     #[test]
-    fn the_queue_is_for_those_inside_and_the_admins() {
+    fn the_queue_is_for_those_inside_and_the_moderators() {
+        let moderator = Powers::with(ServerRight::ModerateVoice);
         for (role, seated, sees, clears, stops) in [
-            (Role::Member, false, false, None, false),
-            (Role::Member, true, true, Some(Clearing::Own), false),
-            (Role::Admin, false, true, Some(Clearing::All), true),
-            (Role::Admin, true, true, Some(Clearing::All), true),
+            (Powers::member(), false, false, None, false),
+            (Powers::member(), true, true, Some(Clearing::Own), false),
+            (moderator, false, true, Some(Clearing::All), true),
+            (moderator, true, true, Some(Clearing::All), true),
+            (Powers::admin(), false, true, Some(Clearing::All), true),
+            (Powers::admin(), true, true, Some(Clearing::All), true),
         ] {
             assert_eq!(sees_queue(role, seated), sees, "{role:?} {seated}");
             assert_eq!(may_clear(role, seated), clears, "{role:?} {seated}");
             assert_eq!(may_stop(role), stops, "{role:?}");
-            assert_eq!(may_reorder(role), stops, "{role:?}");
+            assert_eq!(may_reorder(role), role.is_admin(), "{role:?}");
         }
     }
 
     /// F542, F546: the switch and the status are for the admins.
     #[test]
     fn only_admins_change_and_follow_the_settings() {
-        assert_eq!(authorize_playback_settings(Role::Admin), Ok(()));
-        assert!(sees_playback_status(Role::Admin));
-        let denied = authorize_playback_settings(Role::Member).map_err(ErrorCode::from);
+        assert_eq!(authorize_playback_settings(Powers::admin()), Ok(()));
+        assert!(sees_playback_status(Powers::admin()));
+        let denied = authorize_playback_settings(Powers::member()).map_err(ErrorCode::from);
         assert_eq!(denied, Err(ErrorCode::Forbidden));
-        assert!(!sees_playback_status(Role::Member));
+        assert!(!sees_playback_status(Powers::member()));
     }
 }

@@ -15,13 +15,14 @@ mod texts;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
+use crate::state::Role;
 use disvoice_protocol::{
     Attachment, Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FilePolicy, FileSize,
     FileToken, GifLibraryState, History, HistoryMode, HistoryState, ImageFormat, MemberCount,
     MentionSet, MessageId, Nickname, OnlineUser, PinState, PinnedMessages, PixelSize, Position,
-    ProfileFeatures, Retention, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
-    Status, StorageAlert, TextContent, Timestamp, UserId, VideoLimits,
+    ProfileFeatures, Retention, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Status,
+    StorageAlert, TextContent, Timestamp, UserId, VideoLimits,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -317,6 +318,7 @@ fn message(
         id: MessageId::new(index + 1).ok()?,
         channel_id: channel,
         author_id: UserId::new(author).ok()?,
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new(nickname).ok()?,
         author_avatar: photos::avatar(case, author),
         content: match case {
@@ -354,8 +356,8 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
     Some(Welcome {
         user_id: me,
         nickname: Nickname::new("alice").ok()?,
-        role: Role::Member,
         server: ServerSnapshot {
+            roles: crate::state::role::fixtures::roles(Role::Member),
             webcams: Vec::new(),
             playbacks: Vec::new(),
             video_limits: VideoLimits::default(),
@@ -378,7 +380,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
             users: [OnlineUser {
                 user_id: me,
                 nickname: Nickname::new("alice").ok()?,
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: Status::Online,
                 avatar: None,
             }]

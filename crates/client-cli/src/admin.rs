@@ -6,9 +6,9 @@ use std::path::Path;
 
 use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
-use disvoice_client_core::Connection;
+use disvoice_client_core::{Connection, Role};
 use disvoice_protocol::{
-    BanDuration, BanSeconds, PublicKey, Role, ServerMute, ServerName, ServerPassword,
+    BanDuration, BanSeconds, PublicKey, ServerMute, ServerName, ServerPassword,
 };
 
 use crate::ServerArgs;

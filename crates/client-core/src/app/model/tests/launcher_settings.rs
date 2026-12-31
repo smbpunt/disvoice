@@ -2,8 +2,9 @@
 //! (F454), kept from one launch to the next under the limits of each server
 //! (F472), then "Share".
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, FrameRate, Role, ServerMessage, ShareAudio, ShareDefinition, ShareSource,
+    ClientMessage, FrameRate, ServerMessage, ShareAudio, ShareDefinition, ShareSource,
     VideoDefinition, VideoEvent, VideoLimits,
 };
 

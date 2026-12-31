@@ -7,7 +7,7 @@ use super::{BOB, Harness, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider};
 use crate::app::view::{ModalView, SettingsView, SliderView};
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 /// Clicks the edges and the middle of the bar, then beyond each edge,
 /// and compares the displayed value and the handle's place with the

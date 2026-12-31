@@ -1,6 +1,6 @@
 //! Card of a member, in English.
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use crate::i18n::fr::member_card::site_name;
 use crate::i18n::member_card::{CardRemoval, MemberCardLabel, MemberCardText};

@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{Role, ServerMessage, ServerMute};
+use crate::state::Role;
+use disvoice_protocol::{ServerMessage, ServerMute};
 
 use super::storage::{TestClock, advance};
 use super::{BOB, Harness, ME, open_card, user};
@@ -131,7 +132,7 @@ fn a_text_no_longer_true_does_not_come_back() {
     harness.close_notice();
     assert_eq!(said(&mut harness), None);
 
-    let role = |role| ServerMessage::RoleChanged { user_id, role };
+    let role = crate::state::role::fixtures::my_role;
     harness.message(A, role(Role::Admin));
     harness.message(A, role(Role::Member));
     harness.message(A, role(Role::Admin));

@@ -3,10 +3,13 @@
 //! share (F460).
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelKind, ErrorCode, Role, SharePolicy, UserId, VideoKind,
+    ChannelAudience, ChannelId, ChannelKind, ErrorCode, SharePolicy, UserId, VideoKind,
 };
 
-use super::{Action, Denied, Ownership, RightsTable, Viewer, can_see_voice, voice_channel};
+use super::{
+    Action, Denied, Gesture, Ownership, RightsTable, Seated, Viewer, can_see_voice, decide,
+    voice_channel,
+};
 
 /// Right to send a video of this kind in a channel of this kind; a text
 /// channel carries none.
@@ -19,7 +22,8 @@ pub(crate) fn video_policy(channel: ChannelKind, video: VideoKind) -> SharePolic
 }
 
 /// Does `viewer` learn who watches a share of this channel, theirs or not?
-/// The sharer and the admins, as long as they see the channel.
+/// The sharer and those who moderate the voice, as long as they see the
+/// channel.
 pub(crate) fn can_see_watchers(
     viewer: Viewer,
     share: Ownership,
@@ -28,7 +32,7 @@ pub(crate) fn can_see_watchers(
 ) -> bool {
     let concerned = match share {
         Ownership::Own => true,
-        Ownership::Others => viewer.role == Role::Admin,
+        Ownership::Others => decide(viewer.powers, Action::ModerateVoice).is_allowed(),
     };
     concerned && can_see_voice(viewer, channel, audience)
 }
@@ -46,21 +50,23 @@ impl RightsTable {
         Ok(self.authorize(user, Action::SendVideo(video_policy(kind, video)))?)
     }
 
-    /// May `caller` stop a video of `sender` (F124, F477)?
-    pub(crate) fn may_stop_video(&self, caller: UserId, sender: UserId) -> Result<(), Denied> {
-        self.authorize(caller, Action::StopVideo(Ownership::of(caller, sender)))
+    /// May `by` stop a video of `sender`, theirs or in a channel they see (F124,
+    /// F477, F600)?
+    pub(crate) fn may_stop_video(&self, by: Seated, sender: Seated) -> Result<(), Denied> {
+        self.act_in_voice(by, sender, Gesture::StopVideo)
+            .map(|_| ())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Bitrate, ErrorCode};
+    use disvoice_protocol::{Bitrate, ErrorCode, ServerRight};
 
     use super::*;
-    use crate::rights::{HistoryFloor, authorize};
+    use crate::rights::{HistoryFloor, Powers, authorize};
 
-    fn authorize_video(role: Role, policy: SharePolicy) -> Result<(), Denied> {
-        authorize(role, Action::SendVideo(policy))
+    fn authorize_video(powers: Powers, policy: SharePolicy) -> Result<(), Denied> {
+        authorize(powers, Action::SendVideo(policy))
     }
 
     const POLICIES: [SharePolicy; 3] = [
@@ -92,21 +98,22 @@ mod tests {
 
     #[test]
     fn a_video_is_sent_by_those_its_right_names() {
-        let allowed = |role| POLICIES.map(|policy| authorize_video(role, policy).is_ok());
-        assert_eq!(allowed(Role::Member), [true, false, false]);
-        assert_eq!(allowed(Role::Admin), [true, true, false]);
-        let denied = authorize_video(Role::Member, SharePolicy::Admins).unwrap_err();
+        let allowed = |powers| POLICIES.map(|policy| authorize_video(powers, policy).is_ok());
+        assert_eq!(allowed(Powers::member()), [true, false, false]);
+        assert_eq!(allowed(Powers::admin()), [true, true, false]);
+        let denied = authorize_video(Powers::member(), SharePolicy::Admins).unwrap_err();
         assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
     }
 
-    /// F460: the sharer and the admins, nobody else, and only in a channel
-    /// they see.
+    /// F460, F600: the sharer and those who moderate the voice, nobody else, and
+    /// only in a channel they see.
     #[test]
-    fn watchers_are_told_to_the_sharer_and_the_admins() {
+    fn watchers_are_told_to_the_sharer_and_the_moderators() {
         let channel = ChannelId::new(2).unwrap();
         let sees = |viewer, share, audience| can_see_watchers(viewer, share, channel, audience);
-        let viewer = |role| Viewer::new(role, HistoryFloor::default());
-        let (member, admin) = (viewer(Role::Member), viewer(Role::Admin));
+        let viewer = |powers| Viewer::new(powers, HistoryFloor::default());
+        let (member, admin) = (viewer(Powers::member()), viewer(Powers::admin()));
+        let moderator = viewer(Powers::with(ServerRight::ModerateVoice));
         let (own, others) = (Ownership::Own, Ownership::Others);
         let guest = Viewer {
             guest: Some(channel),
@@ -117,6 +124,7 @@ mod tests {
             (member, others, [false, false]),
             (guest, own, [true, true]),
             (guest, others, [false, false]),
+            (moderator, others, [true, false]),
             (admin, own, [true, true]),
             (admin, others, [true, true]),
         ] {

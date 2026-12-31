@@ -17,11 +17,12 @@ use disvoice_protocol::{
     UserId,
 };
 
-use crate::auth::login::{BanLookup, RoleLookup};
+use crate::auth::login::BanLookup;
 use crate::chat::{ChannelLookup, ChatPlace, MessageDraft, MessageReader};
 use crate::moderation::UserDirectory;
 use crate::provisioning::Atomic;
 use crate::rights::{self, Action};
+use crate::roles::{RolesReader, powers_in};
 use crate::storage::StoreError;
 
 /// Where a note goes: kept with the entry from its launch, apart from what the
@@ -120,7 +121,13 @@ where
 /// can no longer write in the channel.
 fn write<S>(store: &mut S, draft: &NoteDraft) -> Result<Option<ChatMessage>, StoreError>
 where
-    S: UserDirectory + RoleLookup + BanLookup + ChannelLookup + MessageReader + NoteWriter + Atomic,
+    S: UserDirectory
+        + RolesReader
+        + BanLookup
+        + ChannelLookup
+        + MessageReader
+        + NoteWriter
+        + Atomic,
 {
     store.atomically(|store| {
         if !may_write(store, (draft.author_id, draft.channel_id), draft.created_at)? {
@@ -142,7 +149,7 @@ pub(super) fn may_write<S>(
     now: Timestamp,
 ) -> Result<bool, StoreError>
 where
-    S: UserDirectory + RoleLookup + BanLookup + ChannelLookup,
+    S: UserDirectory + RolesReader + BanLookup + ChannelLookup,
 {
     let Some(author) = store.user_by_id(user)? else {
         return Ok(false);
@@ -153,8 +160,7 @@ where
     }
     Ok(match store.chat_place(channel)? {
         Some(ChatPlace::Channel(policy)) => {
-            let role = store.role_of_key(&author.public_key)?;
-            rights::is_allowed(role, Action::Chat(policy))
+            rights::authorize(powers_in(store, user)?, Action::Chat(policy)).is_ok()
         }
         Some(ChatPlace::Conversation(_)) | None => false,
     })

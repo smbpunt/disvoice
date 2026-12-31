@@ -16,7 +16,7 @@ use super::{marks, reactions, replies};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::state::ServerState;
-use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture};
+use crate::state::rights::{ChannelAction, MessageGesture};
 use crate::state::shown::{Shown, written};
 
 /// Message (F31, F33).
@@ -146,7 +146,6 @@ fn offered(
         PinState::Pinned => ChannelAction::Unpin,
         PinState::Unpinned => ChannelAction::Pin,
     };
-    let deletes = MemberGesture::Message(place.1, MessageGesture::Delete);
     let standing = Standing {
         online,
         own: message.author_id == state.user_id(),
@@ -154,7 +153,7 @@ fn offered(
         reacts: state.may_in(place.1, ChannelAction::React),
         pin: message.pin,
         pins: state.may_in(place.1, pin_action),
-        deletes: state.may_on(message.author_id, deletes),
+        deletes: state.may_on_message(message, MessageGesture::Delete),
         preview: AppModel::may_remove_preview(state, message)
             && model.shown_preview(state, message, place).is_some(),
     };

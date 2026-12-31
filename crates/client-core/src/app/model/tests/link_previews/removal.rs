@@ -1,11 +1,12 @@
 //! F394, F395, F570: the entry of the menu that removes a preview, for its
-//! author and for an admin (in a channel, and in a conversation he is in);
+//! author and for an admin in a channel, never in a conversation;
 //! pressed twice, it sends `remove_link_preview`; the author of a
 //! preview an admin removed gets the banner and the sound, nobody else.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelId, ClientMessage, DirectEvent, ErrorCode, FeatureState, LinkPreviewEvent,
-    LinkPreviewRequest, MessageBody, MessageContent, Role, ServerFeatures, ServerMessage,
+    LinkPreviewRequest, MessageBody, MessageContent, ServerFeatures, ServerMessage,
 };
 
 use super::super::alerts::{cues, notice};
@@ -125,10 +126,10 @@ fn an_admin_has_the_entry_in_a_channel() {
     assert!(offered(&mut written_by(BOB, Role::Admin)).is_some());
 }
 
-/// F395, R1: and in a conversation he is in, by his role on the server.
+/// F395, X208: not in a conversation he is in: nobody moderates one.
 #[test]
-fn an_admin_has_the_entry_in_a_conversation() {
-    assert!(offered(&mut in_a_conversation(Role::Admin)).is_some());
+fn an_admin_has_no_entry_in_a_conversation() {
+    assert_eq!(offered(&mut in_a_conversation(Role::Admin)), None);
 }
 
 /// F394, F395: another member has none, in a channel or in a conversation.
@@ -158,11 +159,7 @@ fn a_direct_image_has_the_entry() {
 /// the server removes it.
 #[test]
 fn the_second_press_sends_the_request() {
-    let places = [
-        written_by(ME, Role::Member),
-        written_by(BOB, Role::Admin),
-        in_a_conversation(Role::Admin),
-    ];
+    let places = [written_by(ME, Role::Member), written_by(BOB, Role::Admin)];
     for mut harness in places {
         let entry = offered(&mut harness).expect("entry");
         harness.intent(Intent::MessageMenu(MessageMenuIntent::Open(message_id(10))));

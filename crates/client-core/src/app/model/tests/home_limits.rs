@@ -2,7 +2,7 @@
 //! blocking window, limit of 5 cards in the view, buttons towards
 //! "Your servers" and adding a server (F169, F171).
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::home::{busy, figures, home, set_unread, unread};
 use super::{Harness, saved};

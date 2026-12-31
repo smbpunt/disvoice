@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{Role, ShareAudio};
+use crate::state::Role;
+use disvoice_protocol::ShareAudio;
 
 use super::share::{A, go_live, in_voice, started};
 use super::share_watch::{CAROLE, share, watch};

@@ -3,9 +3,9 @@
 //! targets me; my toggles; "Interface sounds" unticked and headset
 //! muted.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChannelAudience, Role, ServerMessage, ServerMute, ShareStopReason, VoiceJoinReason,
-    VoiceLeaveReason,
+    ChannelAudience, ServerMessage, ServerMute, ShareStopReason, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::alerts::{
@@ -191,10 +191,7 @@ fn row_shared_window_closed() {
 fn rows_promoted_demoted_not_witnessed() {
     let mut harness = witness();
     for role in [Role::Admin, Role::Member] {
-        let changed = ServerMessage::RoleChanged {
-            user_id: user(BOB),
-            role,
-        };
+        let changed = crate::state::role::fixtures::role_of(user(BOB), role);
         assert!(heard(&mut harness, changed).is_empty());
     }
 }

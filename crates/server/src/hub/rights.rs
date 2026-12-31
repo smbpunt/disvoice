@@ -38,7 +38,7 @@ pub(super) enum RightsCommand {
 pub(crate) enum Repeated {
     /// The channels, `layout_changed`.
     Layout,
-    /// The role of this user, `role_changed`.
+    /// The roles of this user, `member_roles_changed`.
     Role(UserId),
 }
 

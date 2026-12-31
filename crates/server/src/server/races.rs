@@ -5,6 +5,7 @@
 
 mod closed;
 mod demoted;
+mod ranks;
 mod together;
 
 use std::sync::mpsc;
@@ -120,9 +121,8 @@ struct Held<R> {
 }
 
 impl<R> Held<R> {
-    /// Waits until `count` requests are behind the write, then lets it go on;
-    /// what it returned.
-    async fn release_after(self, count: u64) -> R {
+    /// Waits until `count` requests are behind the write.
+    async fn reached(&self, count: u64) {
         let arrived = async {
             // The thread is held: what is asked stays behind the write.
             while self.database.asked() < self.before + count {
@@ -130,6 +130,11 @@ impl<R> Held<R> {
             }
         };
         tokio::time::timeout(PATIENCE, arrived).await.unwrap();
+    }
+
+    /// Same, then lets it go on; what it returned.
+    async fn release_after(self, count: u64) -> R {
+        self.reached(count).await;
         self.release.send(()).unwrap();
         self.write.await.unwrap()
     }

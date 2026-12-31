@@ -47,8 +47,8 @@ pub(super) async fn add(
             if db.seat(channel, member)?.is_some() {
                 return Ok(None);
             }
-            let role = db.role_now(manager)?;
-            check_reach(db, (manager, role), (member, false), now)?;
+            let powers = db.powers_now(manager)?;
+            check_reach(db, (manager, powers), (member, false), now)?;
             if !has_room(db.participant_count(channel)?) {
                 return Err(DirectError::Full);
             }

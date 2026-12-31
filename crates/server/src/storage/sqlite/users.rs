@@ -1,10 +1,10 @@
-//! Users, role read from the admin keys, bans by key.
+//! Users, bans by key.
 
-use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
+use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
-use super::{RightsTouch, SqliteStore, decode, id_from_sql, id_to_sql};
-use crate::auth::login::{BanLookup, RoleLookup, UserLookup, UserRecord, UserWriter};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
@@ -92,7 +92,7 @@ impl UserWriter for SqliteStore {
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
         // A newcomer has the rights of everyone from now on, not before.
-        self.rights = RightsTouch::Touched;
+        self.touch_roles();
         Ok(UserRecord {
             id: id_from_sql(id)?,
             public_key: *key,
@@ -106,17 +106,6 @@ impl UserWriter for SqliteStore {
             .prepare_cached("UPDATE users SET last_seen_at = ?2 WHERE id = ?1")?
             .execute(params![id_to_sql(user)?, at.0])?;
         Ok(())
-    }
-}
-
-impl RoleLookup for SqliteStore {
-    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError> {
-        let listed: bool = self.connection.query_row(
-            "SELECT EXISTS (SELECT 1 FROM admin_keys WHERE public_key = ?1)",
-            [key.as_bytes().as_slice()],
-            |row| row.get(0),
-        )?;
-        Ok(super::role_from_sql(listed))
     }
 }
 

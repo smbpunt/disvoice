@@ -11,6 +11,7 @@ use crate::messages::members::MemberRequest;
 use crate::messages::playback_requests::PlaybackRequest;
 use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
+use crate::messages::roles::RoleRequest;
 use crate::messages::theme::ThemeRequest;
 use crate::messages::video::VideoRequest;
 use crate::types::binary::{AdminToken, PublicKey};
@@ -19,7 +20,7 @@ use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{
-    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Role, SpeakingState,
+    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, SpeakingState,
 };
 use crate::types::share::{ShareAudio, ShareEnd, SharePolicy, ShareSource};
 use crate::types::text::{
@@ -335,13 +336,6 @@ pub enum ClientMessage {
         /// Banned identity.
         public_key: PublicKey,
     },
-    /// Promotes or demotes a user.
-    SetRole {
-        /// Targeted user.
-        user_id: UserId,
-        /// New role.
-        role: Role,
-    },
     /// Renames the server.
     SetServerName {
         /// New name.
@@ -396,4 +390,7 @@ pub enum ClientMessage {
     /// Requests of protocol 16 (F584); in JSON, tagged by `type`.
     #[serde(untagged)]
     Members(MemberRequest),
+    /// Requests of protocol 17 (F592 to F596); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Roles(RoleRequest),
 }

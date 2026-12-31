@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::photos::{
     CAROL, SERVER, arrive, avatar, back, fetches, key, picture, pictured, set_avatar,

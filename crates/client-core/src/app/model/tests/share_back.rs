@@ -4,7 +4,8 @@
 //! wherever one is, except under a blocking window; a server
 //! refusal after "Watch" leaves the call view with its avatars.
 
-use disvoice_protocol::{ErrorCode, Role};
+use crate::state::Role;
+use disvoice_protocol::ErrorCode;
 
 use super::call::{call, chat_channel};
 use super::share::{A, share_commands};

@@ -3,8 +3,9 @@
 //! it is; such a message offers no "Copy text". A search result found by
 //! a file name shows that name (F245).
 
+use crate::state::Role;
 use disvoice_protocol::{
-    FileName, ImageFormat, MentionSet, MentionedUsers, QuotedText, Reply, Role, ServerMessage,
+    FileName, ImageFormat, MentionSet, MentionedUsers, QuotedText, Reply, ServerMessage,
 };
 
 use super::pictures::{image, plain, shown, thread, with_files};

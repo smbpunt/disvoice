@@ -4,7 +4,7 @@
 //! Admins and bans are sorted by public key: one can declare an
 //! admin or ban an identity that never connected.
 
-use disvoice_protocol::{BanExpiry, PublicKey, Role, ServerMute, Timestamp, UserId};
+use disvoice_protocol::{BanExpiry, PublicKey, ServerMute, Timestamp, UserId};
 
 use crate::auth::login::UserRecord;
 use crate::storage::StoreError;
@@ -85,9 +85,6 @@ pub(crate) enum ModerationError {
     /// Unknown user, or identity not banned.
     #[error("target not found")]
     NotFound,
-    /// The operation would remove the last admin.
-    #[error("last admin")]
-    LastAdmin,
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -151,30 +148,6 @@ where
 /// Would removing `target` from the admins leave the server without admin?
 pub(crate) fn removes_last_admin(admins: &[PublicKey], target: &PublicKey) -> bool {
     admins.len() == 1 && admins.contains(target)
-}
-
-/// Stores the role of a known user: their key enters the admins
-/// or leaves them. Demoting the last admin is refused.
-pub(crate) fn set_role<S>(
-    store: &mut S,
-    user: UserId,
-    role: Role,
-    now: Timestamp,
-) -> Result<(), ModerationError>
-where
-    S: UserDirectory + AdminKeys,
-{
-    let key = require_user(store, user)?.public_key;
-    match role {
-        Role::Admin => store.add_admin_key(&key, now)?,
-        Role::Member => {
-            if removes_last_admin(&store.admin_keys()?, &key) {
-                return Err(ModerationError::LastAdmin);
-            }
-            store.remove_admin_key(&key)?;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

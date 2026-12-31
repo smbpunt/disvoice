@@ -2,7 +2,7 @@
 //! preview (F383).
 
 use disvoice_client_core::Welcome;
-use disvoice_protocol::{BlockedIds, DirectPolicy, FileToken, Id, Nickname, Role};
+use disvoice_protocol::{BlockedIds, DirectPolicy, FileToken, Id, Nickname};
 use serde_json::json;
 
 use super::*;
@@ -19,7 +19,6 @@ fn state() -> ServerState {
     ServerState::from_welcome(&Welcome {
         user_id: Id::new(1).unwrap(),
         nickname: Nickname::new("lecteur").unwrap(),
-        role: Role::Member,
         server: snapshot(),
         file_token: FileToken::from_bytes(Default::default()),
         direct_policy: DirectPolicy::default(),

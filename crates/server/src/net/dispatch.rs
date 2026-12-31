@@ -6,7 +6,7 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
+    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, UserId,
 };
 
 use super::{Context, internal};
@@ -21,7 +21,7 @@ use crate::voice::video_requests as video;
 use crate::voice::{Participant, VideoId};
 use crate::{administration, attenuation, chat, files, moderation, provisioning, server_theme};
 
-/// Whose session it is. Never what they may do: their role is read where it
+/// Whose session it is. Never what they may do: their roles are read where it
 /// is judged, in the database or in the table of the rights.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caller {
@@ -162,9 +162,7 @@ pub(crate) async fn dispatch(
             moderation::ban(context, caller, user_id, duration).await
         }
         ClientMessage::Unban { public_key } => moderation::unban(context, caller, public_key).await,
-        ClientMessage::SetRole { user_id, role } => {
-            moderation::set_role(context, caller, user_id, role).await
-        }
+        ClientMessage::Roles(request) => crate::roles::handle(context, caller, request).await,
         ClientMessage::SetServerName { name } => {
             administration::set_server_name(context, caller, name).await
         }
@@ -223,9 +221,12 @@ async fn redeem_admin_token(
     let result = context
         .database
         .call(move |store| {
-            let before = store.role_now(user_id)?;
+            let before = store.powers_now(user_id)?;
             redeem(store, user_id, &token, now)?;
-            Ok(Effect::of(&before, &Role::Admin))
+            Ok(match before.is_admin() {
+                true => Effect::Unchanged,
+                false => Effect::Changed,
+            })
         })
         .await
         .map_err(internal)?;

@@ -15,20 +15,23 @@ mod server_theme;
 mod storage;
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use disvoice_protocol::{
     AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
-    ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp,
+    ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, RoleId, Timestamp,
     UserId, VideoLimits,
 };
 
 use super::StoreError;
 use crate::auth::admin_token::AdminTokenStore;
-use crate::auth::login::{BanLookup, RoleLookup, UserLookup, UserRecord, UserWriter};
+use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings, NewChannel};
 use crate::config::MaxUsers;
 use crate::moderation::AdminKeys;
-use crate::rights::HistoryFloor;
+use crate::rights::fixtures::{Rank, one_per_right};
+use crate::rights::{HistoryFloor, Roles};
+use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 
 /// In-memory database.
@@ -39,7 +42,9 @@ pub(crate) struct MemoryStore {
     joined: HashMap<UserId, Timestamp>,
     /// Last time each user was seen (F586).
     last_seen: HashMap<UserId, Timestamp>,
-    admin_keys: Vec<PublicKey>,
+    /// Roles given to each identity, known or not; the list of the roles is
+    /// that of a new server.
+    holders: Vec<(PublicKey, RoleId)>,
     voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
     settings: Option<ServerSettings>,
@@ -89,26 +94,22 @@ impl MemoryStore {
 
     /// Declares an admin key, known or not.
     pub(crate) fn declare_admin(&mut self, key: PublicKey) {
-        self.admin_keys.push(key);
+        self.give(key, Rank::Admin);
     }
 
-    /// Role of a known user, according to the admin keys.
-    pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
-        let key = self.users.iter().find(|u| u.id == user)?.public_key;
-        Some(self.role_by_key(&key))
+    /// Gives a role to an identity, known or not.
+    pub(crate) fn give(&mut self, key: PublicKey, rank: Rank) {
+        self.holders.extend(rank.role().map(|role| (key, role)));
+    }
+
+    /// May this known user do everything?
+    pub(crate) fn is_admin(&self, user: UserId) -> bool {
+        powers_in(self, user).unwrap().is_admin()
     }
 
     /// Last time a user was seen.
     pub(crate) fn last_seen(&self, user: UserId) -> Option<Timestamp> {
         self.last_seen.get(&user).copied()
-    }
-
-    pub(super) fn role_by_key(&self, key: &PublicKey) -> Role {
-        if self.admin_keys.contains(key) {
-            Role::Admin
-        } else {
-            Role::Member
-        }
     }
 
     fn next_id<M>(count: usize) -> Result<Id<M>, StoreError> {
@@ -179,9 +180,15 @@ impl UserWriter for MemoryStore {
     }
 }
 
-impl RoleLookup for MemoryStore {
-    fn role_of_key(&self, key: &PublicKey) -> Result<Role, StoreError> {
-        Ok(self.role_by_key(key))
+impl RolesReader for MemoryStore {
+    fn roles_now(&self) -> Result<Arc<Roles>, StoreError> {
+        let given = self.users.iter().flat_map(|user| {
+            let held = self.holders.iter();
+            let held = held.filter(|(key, _)| *key == user.public_key);
+            let held = held.map(|(_, role)| (user.id, Some(*role)));
+            held.chain([(user.id, None)])
+        });
+        Ok(Arc::new(Roles::new(one_per_right(), given)))
     }
 }
 

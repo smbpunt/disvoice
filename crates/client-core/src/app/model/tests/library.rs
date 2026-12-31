@@ -2,7 +2,7 @@
 //! tab actions, name field, saving of the
 //! arrangement, removed server.
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::{Harness, saved};
 use crate::app::command::{Command, Origin};

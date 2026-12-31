@@ -3,9 +3,8 @@
 //! `:name` completion next to mentions (F204, F113), click beside the
 //! picker (F203), reaction that is neither unread nor mention (F207).
 
-use disvoice_protocol::{
-    ClientMessage, OwnReaction, ReactionChange, ReactionCount, Role, ServerMessage,
-};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, OwnReaction, ReactionChange, ReactionCount, ServerMessage};
 
 use super::reactions::{
     LIMIT, POST, SERVER, chat, emoji, four, harness, picker_content, react, reaction, requests,

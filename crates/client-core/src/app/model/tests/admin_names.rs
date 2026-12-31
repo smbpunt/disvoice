@@ -328,7 +328,7 @@ fn escape_goes_from_the_field_to_the_settings() {
 #[test]
 fn the_field_leaves_with_the_page() {
     let mut harness = typing(TALK(), "raid");
-    let member = super::alerts::role(super::ME, disvoice_protocol::Role::Member);
+    let member = super::alerts::role(super::ME, crate::state::Role::Member);
     let member: ServerMessage = member;
     harness.message(A, member);
     let view = harness.view();

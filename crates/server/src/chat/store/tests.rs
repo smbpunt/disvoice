@@ -14,7 +14,7 @@ mod search;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState,
-    MentionSet, Nickname, Position, PublicKey, Role,
+    MentionSet, Nickname, Position, PublicKey,
 };
 
 use super::*;
@@ -27,6 +27,8 @@ use crate::gifs::GifIntake;
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::link_preview::settings::{PreviewSettingsReader, PreviewSettingsWriter};
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects};
+use crate::moderation::AdminKeys;
+use crate::roles::RolesReader;
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -56,6 +58,8 @@ trait Store:
     + PreviewRemover
     + PreviewSettingsReader
     + PreviewSettingsWriter
+    + RolesReader
+    + AdminKeys
 {
 }
 impl<S> Store for S where
@@ -83,6 +87,8 @@ impl<S> Store for S where
         + PreviewRemover
         + PreviewSettingsReader
         + PreviewSettingsWriter
+        + RolesReader
+        + AdminKeys
 {
 }
 
@@ -170,14 +176,14 @@ fn reading(viewer: Viewer) -> Requester {
     }
 }
 
-fn viewer(role: Role, floor: HistoryFloor) -> Viewer {
-    Viewer::new(role, floor)
+fn viewer(powers: Powers, floor: HistoryFloor) -> Viewer {
+    Viewer::new(powers, floor)
 }
 
 fn member(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        viewer: viewer(Role::Member, HistoryFloor::default()),
+        viewer: viewer(Powers::member(), HistoryFloor::default()),
         now: Timestamp(0),
     }
 }
@@ -185,9 +191,16 @@ fn member(user_id: UserId) -> Requester {
 fn admin(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        viewer: viewer(Role::Admin, HistoryFloor::default()),
+        viewer: viewer(Powers::admin(), HistoryFloor::default()),
         now: Timestamp(0),
     }
+}
+
+/// Makes an admin of whoever has this key: a gesture on a message reads the
+/// roles of both in the storage.
+fn promote<S: Store>(store: &mut S, key: u8) {
+    let key = PublicKey::from_bytes([key; 32]);
+    store.add_admin_key(&key, Timestamp(0)).unwrap();
 }
 
 fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &str) -> ChatMessage {
@@ -255,6 +268,7 @@ fn deletion_by_author_or_admin<S: Setup>(mut store: S) {
         delete(&mut store, member(alice), first.id).unwrap(),
         (channel, Holding::Nothing)
     );
+    promote(&mut store, 2);
     let deleted = delete(&mut store, admin(bob), second.id).unwrap();
     assert_eq!(deleted, (channel, Holding::Nothing));
     let error = delete(&mut store, admin(bob), second.id).unwrap_err();

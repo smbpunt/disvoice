@@ -1,10 +1,11 @@
 //! Fake link for tests: remembers the requests sent and returns
 //! prepared responses, or the same refusal to all.
 
+use crate::state::Role;
 use disvoice_protocol::{
     BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupTarget, ConfigChange,
     ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, MemberCount, Nickname, OnlineUser,
-    Profile, ProfileFeatures, ProfileLinks, PublicKey, Role, StorageReport, Timestamp, UserId,
+    Profile, ProfileFeatures, ProfileLinks, PublicKey, StorageReport, Timestamp, UserId,
 };
 
 use super::link::{
@@ -50,7 +51,7 @@ pub(super) fn user(id: u64, nickname: &str, role: Role) -> OnlineUser {
     OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(nickname).unwrap(),
-        role,
+        standing: crate::state::role::fixtures::standing(role),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     }
@@ -61,7 +62,7 @@ pub(super) fn profile(user: &OnlineUser) -> Profile {
     Profile {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
-        role: user.role,
+        standing: user.standing.clone(),
         status: Some(user.status),
         tagline: None,
         links: ProfileLinks::default(),

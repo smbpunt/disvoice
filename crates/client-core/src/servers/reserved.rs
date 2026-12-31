@@ -51,7 +51,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::Kick { .. }
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
-        | ClientMessage::SetRole { .. }
+        | ClientMessage::Roles(_)
         | ClientMessage::SetServerName { .. }
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Config(ConfigRequest::GetConfig)

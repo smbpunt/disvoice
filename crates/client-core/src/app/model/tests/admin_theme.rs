@@ -3,7 +3,8 @@
 //! and what stays of it when one leaves. Helpers shared with
 //! `admin_theme_sending`.
 
-use disvoice_protocol::{Role, ServerMessage, ThemeId};
+use crate::state::Role;
+use disvoice_protocol::ThemeId;
 use disvoice_theme::MAX_PROBLEMS;
 
 use super::Harness;
@@ -80,8 +81,7 @@ pub(super) fn offer(harness: &mut Harness, name: &str, image: Option<&str>) {
 }
 
 pub(super) fn role(harness: &mut Harness, role: Role) -> Vec<Command> {
-    let me = harness.states.servers[&UN].user_id();
-    harness.message(UN, ServerMessage::RoleChanged { user_id: me, role })
+    harness.message(UN, crate::state::role::fixtures::my_role(role))
 }
 
 fn read(values: &str) -> Result<PreparedTheme, ImportRefusal> {

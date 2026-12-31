@@ -2,7 +2,8 @@
 //! "← Home", figures of connected servers only, cards and click
 //! on a card, "Join".
 
-use disvoice_protocol::{History, HistoryState, PinnedMessages, Role, ServerMessage, UnreadCount};
+use crate::state::Role;
+use disvoice_protocol::{History, HistoryState, PinnedMessages, ServerMessage, UnreadCount};
 
 use super::{
     ANNONCES, BOB, DISCUSSION, Harness, SALON, channel, history_request, message, saved, welcome,

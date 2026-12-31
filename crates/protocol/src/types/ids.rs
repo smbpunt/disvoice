@@ -28,6 +28,9 @@ pub enum CategoryMarker {}
 /// Marker of message identifiers.
 #[derive(Debug)]
 pub enum MessageMarker {}
+/// Marker of role identifiers.
+#[derive(Debug)]
+pub enum RoleMarker {}
 /// Marker of stored file identifiers.
 #[derive(Debug)]
 pub enum FileMarker {}
@@ -43,6 +46,8 @@ pub type ChannelId = Id<ChannelMarker>;
 pub type CategoryId = Id<CategoryMarker>;
 /// Identifier of a chat message.
 pub type MessageId = Id<MessageMarker>;
+/// Identifier of a role (F592).
+pub type RoleId = Id<RoleMarker>;
 /// Identifier of a file attached to a message (F231); never designates a
 /// GIF of the library (F254).
 pub type FileId = Id<FileMarker>;

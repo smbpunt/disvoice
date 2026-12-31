@@ -150,6 +150,7 @@ mod tests {
             id: MessageId::new(id).unwrap(),
             channel_id,
             author_id: UserId::new(1).unwrap(),
+            author_role: disvoice_protocol::RoleId::new(4).unwrap(),
             author_nickname: Nickname::new("u1").unwrap(),
             author_avatar: None,
             content: MessageContent::text(MessageBody::new("a".repeat(chars)).unwrap()),

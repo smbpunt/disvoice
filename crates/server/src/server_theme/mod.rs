@@ -84,7 +84,7 @@ async fn set(
     let (session, now) = (caller.session(), context.clock.now());
     let given = context
         .run(move |db| {
-            let requester = (session, db.role_now(session.user)?, now);
+            let requester = (session, db.powers_now(session.user)?, now);
             store::put(db, requester, &values, image.as_ref())
         })
         .await?;
@@ -98,8 +98,8 @@ async fn remove(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
     let user = caller.user_id;
     context
         .run(move |db| {
-            let role = db.role_now(user)?;
-            store::remove(db, role)
+            let powers = db.powers_now(user)?;
+            store::remove(db, powers)
         })
         .await?;
     tracing::info!("user {} removed the theme of the server", caller.user_id);

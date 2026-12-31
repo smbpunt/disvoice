@@ -1,8 +1,9 @@
 //! One's own webcam, without a network: from the camera chosen in the launcher
 //! to the channel, then changed (F456, F471, F486), and what is refused.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareStopReason, VideoDefinition, VideoEvent,
+    ClientMessage, ErrorCode, ServerMessage, ShareStopReason, VideoDefinition, VideoEvent,
     VideoRequest, WebcamDefinition,
 };
 

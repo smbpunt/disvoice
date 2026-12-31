@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::sync::mpsc as blocking;
 use std::time::Duration;
 
-use disvoice_protocol::{Nickname, OnlineUser, PublicKey, Role, ServerMessage, Status};
+use crate::rights::fixtures::{Rank, standing_of};
+use disvoice_protocol::{Nickname, OnlineUser, PublicKey, ServerMessage, Status};
 use tempfile::TempDir;
 
 use super::*;
@@ -46,7 +47,7 @@ impl World {
         let clock = Arc::new(ManualClock::new(Timestamp(START)));
         let shared: Arc<dyn Clock> = clock.clone();
         let (hub, sightings) = hub::spawn(shared);
-        let members: Vec<_> = users.iter().map(|id| (id.get(), Role::Member)).collect();
+        let members: Vec<_> = users.iter().map(|id| (id.get(), Rank::Member)).collect();
         hub.follow(table_of(1, &members, Layout::default())).await;
         let task = LastSeenTask::spawn(database.clone(), hub.clone(), sightings);
         Self {
@@ -63,7 +64,7 @@ impl World {
         let user = OnlineUser {
             user_id,
             nickname: Nickname::new(format!("user{user_id}")).unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status,
             avatar: None,
         };
@@ -184,9 +185,9 @@ async fn the_admins_are_told_once_the_date_is_written() {
     };
     let (_, mut inbox) = world.join(admin, Status::Online).await;
     let roles = [
-        (admin.get(), Role::Admin),
-        (first.get(), Role::Member),
-        (second.get(), Role::Member),
+        (admin.get(), Rank::Admin),
+        (first.get(), Rank::Member),
+        (second.get(), Rank::Member),
     ];
     world
         .hub

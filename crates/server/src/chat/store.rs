@@ -4,7 +4,7 @@
 //! predating their arrival does not exist for them (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Role, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Timestamp, UnreadCount, UserId,
 };
 
 use super::attachments::{AttachmentWriter, MessageFiles, attach_files, check_files};
@@ -21,9 +21,10 @@ use crate::link_preview::store::PreviewLookup;
 use crate::provisioning::Atomic;
 use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{
-    self, Action, ChannelPolicy, Denied, HistoryFloor, Place, Viewer, authorize, authorize_in,
-    authorize_on_message,
+    self, Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Place, Powers, Viewer, authorize,
+    authorize_in, authorize_on_message,
 };
+use crate::roles::RolesReader;
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
@@ -175,19 +176,19 @@ pub(crate) enum ChatError {
 pub(crate) struct Requester {
     /// User.
     pub(crate) user_id: UserId,
-    /// Current role and history floor.
+    /// What they may do now, and their history floor.
     pub(crate) viewer: Viewer,
     /// Instant of the request: a ban is read at it (F332).
     pub(crate) now: Timestamp,
 }
 
 /// Mentions of `body`, message `id` of place `channel` set by `policy`,
-/// written by `author` of role `role`: only those who can read it are
+/// written by `author` with these powers: only those who can read it are
 /// kept (F112, F114, F116), the participants of a conversation only, where
 /// nobody mentions everyone (F316); and the spans of its `@nickname` (F281).
 fn mentions_of<S: MentionDirectory + ChannelLookup>(
     store: &S,
-    (author, role): (UserId, Role),
+    (author, powers): (UserId, Powers),
     body: Option<&MessageBody>,
     (channel, policy): (ChannelId, ChannelPolicy),
     id: MessageId,
@@ -213,7 +214,7 @@ fn mentions_of<S: MentionDirectory + ChannelLookup>(
             ),
         })
         .collect();
-    let everyone = authorize_in(role, policy, Action::MentionEveryone).is_ok();
+    let everyone = authorize_in(powers, policy, Action::MentionEveryone).is_ok();
     Ok(resolve(body.as_str(), author, everyone, &known))
 }
 
@@ -254,7 +255,7 @@ where
         + Atomic,
 {
     let policy = require_post(store, viewer, draft)?;
-    let author = (draft.author_id, viewer.role);
+    let author = (draft.author_id, viewer.powers);
     let place = (draft.channel_id, policy);
     store.atomically(|store| {
         let sender = (draft.author_id, viewer);
@@ -287,10 +288,10 @@ fn require_post<S: ChannelLookup + MessageReader>(
         viewer,
         now: draft.created_at,
     };
-    let post = Use::Write(viewer.role);
+    let post = Use::Write(viewer.powers);
     let policy = require_policy(store, requester, draft.channel_id, post)?;
     authorize(
-        viewer.role,
+        viewer.powers,
         rights::chat_action(viewer, draft.channel_id, policy),
     )?;
     if let Some(target) = draft.reply_to {
@@ -299,8 +300,8 @@ fn require_post<S: ChannelLookup + MessageReader>(
     Ok(policy)
 }
 
-/// Deletes a message: their own, or any for an admin in a channel (F33,
-/// F34); one's own only in a conversation (F326). Returns the channel of the
+/// Deletes a message: their own, or that of another by moderating the
+/// messages of a channel (F33, F34, F598); one's own only in a conversation (F326). Returns the channel of the
 /// message, and whether files or pictures of its preview lost a reference
 /// (F389).
 pub(crate) fn delete<S>(
@@ -309,11 +310,12 @@ pub(crate) fn delete<S>(
     id: MessageId,
 ) -> Result<(ChannelId, Holding), ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter + PreviewLookup,
+    S: ChannelLookup + RolesReader + MessageReader + MessageWriter + PreviewLookup,
 {
     let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
-    let caller = (requester.viewer.role, requester.user_id);
-    authorize_on_message(caller, policy, message.author_id, Action::DeleteMessage)?;
+    let people = (requester.user_id, message.author_id);
+    let roles = store.roles_now()?;
+    authorize_on_message(&roles, people, policy, Gesture::DeleteMessage)?;
     let pictures = store.holds_preview_pictures(id)?;
     store.delete_message(id)?;
     let holding = match message.content.attachments().is_empty() && !pictures {
@@ -347,7 +349,7 @@ where
 {
     let policy = require_policy(store, requester, channel, Use::Read)?;
     let viewer = requester.viewer;
-    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
+    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
     let (found, _) = require_readable(store, requester, message, Use::Read)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);

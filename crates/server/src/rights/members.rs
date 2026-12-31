@@ -1,34 +1,48 @@
 //! Rights on the members of the server that are not connected and on the
-//! bans (F584): admins only, who moderate them.
+//! bans (F584): who acts on the members lists them, who bans lists the bans.
 
-use disvoice_protocol::Role;
+use super::{Action, Denied, Powers, authorize};
 
-use super::{Action, Denied, authorize};
-
-/// Authorizes a caller of this role to list the offline members and the
-/// bans.
-pub(crate) fn authorize_members(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::Moderate)
+/// Authorizes someone to list the offline members: whoever manages them or
+/// gives them roles.
+pub(crate) fn authorize_members(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ListMembers)
 }
 
-/// Does a session of this role receive `members_changed`? Whoever can list
-/// the members.
-pub(crate) fn sees_members(role: Role) -> bool {
-    authorize_members(role).is_ok()
+/// Authorizes someone to list the bans and to lift one.
+pub(crate) fn authorize_bans(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageBans)
+}
+
+/// Does a session receive `members_changed`? Whoever can list the members.
+pub(crate) fn sees_members(powers: Powers) -> bool {
+    authorize_members(powers).is_ok()
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::ErrorCode;
+    use disvoice_protocol::{ErrorCode, ServerRight};
 
     use super::*;
 
+    /// F584, F598: each right alone, for each list.
     #[test]
-    fn only_admins_list_the_members() {
-        assert_eq!(authorize_members(Role::Admin), Ok(()));
-        let refused = authorize_members(Role::Member).unwrap_err();
-        assert_eq!(ErrorCode::from(refused), ErrorCode::Forbidden);
-        assert!(sees_members(Role::Admin));
-        assert!(!sees_members(Role::Member));
+    fn the_lists_are_for_those_who_act_on_them() {
+        for right in ServerRight::ALL {
+            let powers = Powers::with(right);
+            let (manages, gives) = (
+                right == ServerRight::ManageMembers,
+                right == ServerRight::GiveRoles,
+            );
+            assert_eq!(sees_members(powers), manages || gives, "{right:?}");
+            assert_eq!(authorize_bans(powers).is_ok(), manages, "{right:?}");
+        }
+        assert_eq!(authorize_members(Powers::admin()), Ok(()));
+        assert_eq!(authorize_bans(Powers::admin()), Ok(()));
+        for refused in [authorize_members, authorize_bans] {
+            let refused = refused(Powers::member()).unwrap_err();
+            assert_eq!(ErrorCode::from(refused), ErrorCode::Forbidden);
+        }
+        assert!(!sees_members(Powers::member()));
     }
 }

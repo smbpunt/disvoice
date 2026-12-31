@@ -4,12 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::direct_members::{BlockedIds, DirectPolicy};
 use crate::types::ids::UserId;
-use crate::types::model::{Role, ServerSnapshot};
+use crate::types::model::ServerSnapshot;
 use crate::types::text::Nickname;
 use crate::types::token::FileToken;
 
-/// `welcome`: authentication succeeded; identity, role and full state of
-/// the server.
+/// `welcome`: authentication succeeded; identity and full state of the
+/// server, with the roles and the rights of the session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Welcome {
     /// Identifier assigned to the identity.
@@ -17,8 +17,6 @@ pub struct Welcome {
     /// Nickname of the identity on this server, which the client keeps in
     /// place of its own (F279).
     pub nickname: Nickname,
-    /// Role of the user.
-    pub role: Role,
     /// State of the server.
     pub server: ServerSnapshot,
     /// Token of the HTTP file requests of this session (F230).

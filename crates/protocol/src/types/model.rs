@@ -1,4 +1,4 @@
-//! Shared state structures: roles, channels, users, messages.
+//! Shared state structures: channels, users, messages.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,28 +9,19 @@ use crate::types::content::MessageContent;
 use crate::types::direct_members::{DirectPeers, ServerFeatures};
 use crate::types::files::{FileLimits, FilePolicy};
 use crate::types::gifs::GifLibraryState;
-use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
+use crate::types::ids::{CategoryId, ChannelId, MessageId, RoleId, UserId};
 use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
 use crate::types::playback::{ChannelPlayback, PlaybackPolicy};
 use crate::types::priority::PriorityAttenuation;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
+use crate::types::roles::{RolesView, Standing};
 use crate::types::share::{ShareInfo, SharePolicy};
 use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
 use crate::types::video::{VideoLimits, WebcamInfo};
 use crate::types::voice::{SelfVoice, ServerMute};
-
-/// Role of a user on a server. In JSON: `"member"` or `"admin"`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    /// Member: join, speak, write, manage their own messages.
-    Member,
-    /// Admin: all the rights of the roles table.
-    Admin,
-}
 
 /// Access to the server. In JSON: `"public"` or `"password_protected"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,8 +160,9 @@ pub struct OnlineUser {
     pub user_id: UserId,
     /// Nickname.
     pub nickname: Nickname,
-    /// Role.
-    pub role: Role,
+    /// Their roles, and what protects them.
+    #[serde(flatten)]
+    pub standing: Standing,
     /// Status shown to the session; `invisible` only about itself (F285).
     pub status: Status,
     /// Profile picture; `null`: none (F300).
@@ -223,6 +215,8 @@ pub struct ServerSnapshot {
     pub categories: Vec<CategoryInfo>,
     /// Channels, sorted by category then position.
     pub channels: Vec<ChannelInfo>,
+    /// Roles of the server, and the rights of the session (F592 to F598).
+    pub roles: RolesView,
     /// Connected users visible to the session, oneself included (F286).
     pub users: Vec<OnlineUser>,
     /// Presences in voice channels.
@@ -283,6 +277,9 @@ pub struct ChatMessage {
     /// Profile picture of the author; `null`: none (F300).
     #[serde(deserialize_with = "Option::deserialize")]
     pub author_avatar: Option<AvatarId>,
+    /// Highest role of the author, connected or not; its name and its color
+    /// are in `RolesView`.
+    pub author_role: RoleId,
     /// Plain text, files and mention spans, or note of a playback: in JSON,
     /// the field `kind`, then `body` (text or `null`), `attachments` and
     /// `mention_spans` (F30, F234, F281), or `media`, `video_id`, `title`

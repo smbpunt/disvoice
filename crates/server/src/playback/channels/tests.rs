@@ -1,16 +1,18 @@
 //! Seats, rights and refusals, over several channels; the clock is moved by
 //! hand.
 
+use crate::rights::fixtures::Rank;
 use disvoice_protocol::{
     PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
     PlaybackPolicy, PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle,
-    QueuePlace, Role, ServerMessage, SharePolicy, VideoId,
+    QueuePlace, ServerMessage, SharePolicy, VideoId,
 };
 
 use super::*;
 use crate::playback::handle::{Added, Addition, NewEntry, Order, Played, Playlist};
 use crate::playback::notes::NoteOrder;
 use crate::playback::reports::Finding;
+use crate::rights::Powers;
 use crate::rights::{table_of, voice_of};
 use crate::server_info::Layout;
 
@@ -45,13 +47,13 @@ fn who(id: u64) -> Participant {
 }
 
 fn member(id: u64) -> Asker {
-    let role = Role::Member;
-    Asker { who: who(id), role }
+    let (who, powers) = (who(id), Powers::member());
+    Asker { who, powers }
 }
 
 fn admin(id: u64) -> Asker {
-    let role = Role::Admin;
-    Asker { who: who(id), role }
+    let (who, powers) = (who(id), Powers::admin());
+    Asker { who, powers }
 }
 
 fn new_entry(requester: u64, place: u64) -> NewEntry {
@@ -91,7 +93,7 @@ fn open_playbacks() -> Playbacks {
         categories: Vec::new(),
         channels: [1, 2, 3].map(voice).to_vec(),
     };
-    let members = [ALICE, BOB, CAROL].map(|id| (id, Role::Member));
+    let members = [ALICE, BOB, CAROL].map(|id| (id, Rank::Member));
     playbacks.follow(table_of(1, &members, layout), s(0));
     playbacks
 }
@@ -202,8 +204,8 @@ fn a_replaced_session_is_no_longer_there() {
     let skip = control(1, PlaybackAction::Skip);
     assert_eq!(playbacks.run(member(ALICE), skip, s(2)), FORBIDDEN);
     assert_eq!(playbacks.run(member(ALICE), watch(1), s(2)), NOT_THERE);
-    let role = Role::Member;
-    let newer = Asker { who: newer, role };
+    let powers = Powers::member();
+    let newer = Asker { who: newer, powers };
     assert_eq!(playbacks.run(newer, watch(1), s(2)), Ok(()));
 }
 

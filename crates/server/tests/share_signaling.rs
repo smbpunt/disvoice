@@ -8,9 +8,10 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession, OfferSession,
-    OfferedTracks, Role, ServerMessage, SessionDescription, ShareAudio, ShareEnd, SharePolicy,
+    OfferedTracks, ServerMessage, SessionDescription, ShareAudio, ShareEnd, SharePolicy,
     ShareSource, ShareStopReason, UserId,
 };
 use voice_common::{Member, VoiceServer, full_view, set_views, start_with_admin};

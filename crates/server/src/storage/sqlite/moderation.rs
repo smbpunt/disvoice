@@ -7,7 +7,7 @@ use disvoice_protocol::{
 use rusqlite::params;
 
 use super::users::{expiry_from_sql, key_from_sql};
-use super::{RightsTouch, SqliteStore, decode, id_from_sql, id_to_sql};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
@@ -25,29 +25,32 @@ impl UserDirectory for SqliteStore {
 
 impl AdminKeys for SqliteStore {
     fn admin_keys(&self) -> Result<Vec<PublicKey>, StoreError> {
-        let mut statement = self
-            .connection
-            .prepare_cached("SELECT public_key FROM admin_keys ORDER BY public_key")?;
+        let mut statement = self.connection.prepare_cached(
+            "SELECT h.public_key FROM role_holders h JOIN roles r ON r.id = h.role_id
+                 WHERE r.kind = 'admin' ORDER BY h.public_key",
+        )?;
         let rows = statement.query_map([], |row| row.get::<_, Vec<u8>>(0))?;
         rows.map(|bytes| key_from_sql(bytes?)).collect()
     }
 
     fn add_admin_key(&mut self, key: &PublicKey, now: Timestamp) -> Result<(), StoreError> {
         self.connection.execute(
-            "INSERT INTO admin_keys (public_key, added_at) VALUES (?1, ?2)
-             ON CONFLICT (public_key) DO NOTHING",
+            "INSERT INTO role_holders (public_key, role_id, given_at)
+             SELECT ?1, id, ?2 FROM roles WHERE kind = 'admin'
+             ON CONFLICT (public_key, role_id) DO NOTHING",
             params![key.as_bytes().as_slice(), now.0],
         )?;
-        self.rights = RightsTouch::Touched;
+        self.touch_roles();
         Ok(())
     }
 
     fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
         self.connection.execute(
-            "DELETE FROM admin_keys WHERE public_key = ?1",
+            "DELETE FROM role_holders WHERE public_key = ?1
+             AND role_id IN (SELECT id FROM roles WHERE kind = 'admin')",
             [key.as_bytes().as_slice()],
         )?;
-        self.rights = RightsTouch::Touched;
+        self.touch_roles();
         Ok(())
     }
 }

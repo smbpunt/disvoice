@@ -2,11 +2,10 @@
 //! the "Shortcuts" tab, whether it may open the microphone, and what the
 //! voice's server is told.
 
-use disvoice_protocol::{
-    ClientMessage, PriorityRequest, PriorityState, Role, ServerMessage, SpeakingState,
-};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, PriorityRequest, PriorityState, SpeakingState};
 
-use super::{Harness, ME, SALON, channel, user};
+use super::{Harness, SALON, channel};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Intent, KeyPress, Modifiers, SettingsTab};
 use crate::app::view::{ModalView, SettingsView, ShortcutRowView};
@@ -48,10 +47,9 @@ fn press(name: &str) -> Intent {
 }
 
 fn role(harness: &mut Harness, server: u32, role: Role) {
-    let user_id = user(ME);
     harness.message(
         ServerId(server),
-        ServerMessage::RoleChanged { user_id, role },
+        crate::state::role::fixtures::my_role(role),
     );
 }
 

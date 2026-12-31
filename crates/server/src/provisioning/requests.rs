@@ -1,18 +1,18 @@
 //! The three configuration requests of the protocol, authorized by
 //! `Action::ManageConfig`; their responses go to the requester alone.
 
-use disvoice_protocol::{ConfigEvent, ConfigText, DeletionPolicy, ErrorCode, Role, ServerMessage};
+use disvoice_protocol::{ConfigEvent, ConfigText, DeletionPolicy, ErrorCode, ServerMessage};
 
 use super::{
     ApplyRequest, BACKUP_DIR, Stamp, WireRevision, apply_text, current_config, effects, plan_text,
 };
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, Denied, authorize};
+use crate::rights::{Action, Denied, Powers, authorize};
 
 /// Right to read the configuration and to apply one.
-fn manages(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageConfig)
+fn manages(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageConfig)
 }
 
 /// `get_config`: the current configuration, to the requester alone (F87).

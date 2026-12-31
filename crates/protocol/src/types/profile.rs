@@ -9,7 +9,7 @@ use crate::types::avatar::AvatarId;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::direct_members::DirectAvailability;
 use crate::types::ids::UserId;
-use crate::types::model::Role;
+use crate::types::roles::Standing;
 use crate::types::text::{Alphabet, BoundedText, Edges, Lines, Nickname, TextRule};
 use crate::types::values::Timestamp;
 
@@ -219,8 +219,9 @@ pub struct Profile {
     pub user_id: UserId,
     /// Current nickname.
     pub nickname: Nickname,
-    /// Role.
-    pub role: Role,
+    /// Their roles, and what protects them.
+    #[serde(flatten)]
+    pub standing: Standing,
     /// Status shown to the requester; `null`: offline, or invisible for
     /// someone else than the member (F286).
     #[serde(deserialize_with = "Option::deserialize")]

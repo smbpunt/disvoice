@@ -115,10 +115,10 @@ async fn eight_clients_on_two_channels_pass_the_load_test() {
         "3",
     ];
     let stdout = loadtest(client.path(), &server, &options).await;
-    // T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257: the 8
-    // clients connected with version 16 (the server refuses any other version, see
+    // T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257, T267: the 8
+    // clients connected with version 17 (the server refuses any other version, see
     // `crates/server/tests/handshake.rs`).
-    assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 16);
+    assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 17);
     // 2 channels of 4: 3 speakers each, 150 measured frames per speaker.
     assert!(stdout.contains("Clients : 8 dont 6 locuteurs"), "{stdout}");
     assert!(stdout.contains("0 mal attribuées"), "{stdout}");
@@ -321,5 +321,40 @@ async fn more_webcams_than_the_server_takes_are_refused_at_once() {
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("webcams_per_channel"), "{stderr}");
+    server.shutdown().await;
+}
+
+/// F42: on a new server, the token makes the tool an admin right away: it
+/// creates the channels that it needs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_admin_token_lets_the_tool_create_its_channels() {
+    let client = tempfile::tempdir().unwrap();
+    let config = Config::from_toml(
+        "name = \"Charge\"\nmax_users = 60\ndefault_bitrate_kbps = 64\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+    )
+    .unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let options = ServerOptions::new(config, data.path().to_path_buf());
+    let server = start(options).await.unwrap();
+    let token = server
+        .admin_token()
+        .expect("token of a new server")
+        .to_hex();
+    let options = [
+        "--admin-token",
+        &token,
+        "--clients",
+        "4",
+        "--channels",
+        "2",
+        "--speakers-per-channel",
+        "1",
+        "--seconds",
+        "1",
+        "--max-p95-delay-ms",
+        SCREEN_LOAD_P95_DELAY_MS,
+    ];
+    loadtest(client.path(), &server, &options).await;
     server.shutdown().await;
 }

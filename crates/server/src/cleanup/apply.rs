@@ -11,9 +11,7 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{
-    ChannelId, CleanupCount, CleanupTarget, ErrorCode, Role, ServerMessage, UserId,
-};
+use disvoice_protocol::{ChannelId, CleanupCount, CleanupTarget, ErrorCode, ServerMessage, UserId};
 
 use super::plan::{BATCH_PAUSE, batch_size};
 use super::store::{self, CleanError, Job, Notice, Progress, Removed};
@@ -21,7 +19,7 @@ use crate::chat::{self, About};
 use crate::hub::ChatEvent;
 use crate::net::{Context, internal};
 use crate::provisioning::BACKUP_DIR;
-use crate::rights::{self, Action, ChannelPolicy, Denied, authorize};
+use crate::rights::{self, Action, ChannelPolicy, Denied, Powers, authorize};
 use crate::server_info::LayoutStore;
 use crate::storage::SqliteStore;
 
@@ -49,14 +47,14 @@ impl Cleaner {
     fn require(self, db: &SqliteStore) -> Result<(), CleanError> {
         match self {
             Cleaner::Server => Ok(()),
-            Cleaner::Admin(user) => Ok(manages_storage(db.role_now(user)?)?),
+            Cleaner::Admin(user) => Ok(manages_storage(db.powers_now(user)?)?),
         }
     }
 }
 
 /// Right over the storage: to see it, to clean it, to set its limits.
-pub(super) fn manages_storage(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageStorage)
+pub(super) fn manages_storage(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageStorage)
 }
 
 /// What `target` would remove now, without touching anything.

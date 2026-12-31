@@ -2,9 +2,10 @@
 //! are in [`super::tabs`]): where it
 //! is shown, what it sends, and what makes it go.
 
+use crate::state::Role;
 use disvoice_protocol::{
     AvatarId, ClientMessage, ConversationChange, DirectEvent, DirectRequest, LinkPreviewEvent,
-    LinkPreviewRequest, PlaybackRequest, ProfileEvent, ProfileRequest, Role, ServerMessage,
+    LinkPreviewRequest, PlaybackRequest, ProfileEvent, ProfileRequest, ServerMessage,
 };
 
 use super::super::alerts::role;

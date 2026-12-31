@@ -160,7 +160,8 @@ impl AppModel {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Nickname, Role, UserId};
+    use crate::state::Role;
+    use disvoice_protocol::{Nickname, UserId};
 
     use super::*;
 
@@ -168,7 +169,7 @@ mod tests {
         OnlineUser {
             user_id: UserId::new(id).unwrap(),
             nickname: Nickname::new(nickname).unwrap(),
-            role: Role::Member,
+            standing: crate::state::role::fixtures::standing(Role::Member),
             status: Status::Online,
             avatar: None,
         }

@@ -13,9 +13,17 @@ use super::presence::Participant;
 use super::relay::Relay;
 use super::views::VideoId;
 
-/// Gesture of an admin on the voice of a user.
+/// Gesture of a moderator on the voice of a user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Moderation {
+    /// Asks whether `by` may mute them, before the write: nobody but the relay
+    /// knows who is in voice, and where (F600).
+    CanMute {
+        /// Who asks for it.
+        by: UserId,
+        /// User to mute, or to give their microphone back.
+        user: UserId,
+    },
     /// Mutes or unmutes their mic (F108): already written, and judged with
     /// the write.
     Mute(UserId, ServerMute, MuteRevision),
@@ -140,6 +148,7 @@ pub(super) fn moderate(
     now: Instant,
 ) -> Result<(), ErrorCode> {
     match order {
+        Moderation::CanMute { by, user } => relay.can_mute((by, user)),
         Moderation::Mute(user, state, revision) => {
             relay.set_mute(user, state, revision);
             Ok(())

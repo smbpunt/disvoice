@@ -21,6 +21,7 @@ fn message(message: u64, author: u64) -> ChatMessage {
         id: id(message),
         channel_id: ChannelId::new(1).unwrap(),
         author_id: user(author),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new(if author == ME { "alice" } else { "bob" }).unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(

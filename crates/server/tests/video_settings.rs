@@ -11,8 +11,9 @@ mod video_settings_common;
 use std::net::SocketAddr;
 
 use common::{Client, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, SharePolicy, ShareSource,
+    ChannelId, ClientMessage, ErrorCode, ServerMessage, ShareAudio, SharePolicy, ShareSource,
     ShareStopReason, VideoLimits, VideoRequest, WebcamBitrate, WebcamsPerChannel,
 };
 use disvoice_server::RunningServer;
@@ -55,7 +56,7 @@ impl Setup {
 
     async fn role(&mut self, member: &Session, role: Role) {
         let user_id = member.user_id;
-        let request = ClientMessage::SetRole { user_id, role };
+        let request = common::roles::set_role(user_id, role);
         self.root.ask(request).await.0.unwrap();
     }
 }

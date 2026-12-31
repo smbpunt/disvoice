@@ -111,15 +111,16 @@ impl Relay {
         Ok(())
     }
 
-    /// `by` stops this video, theirs or, for an admin, that of another (F124,
-    /// F477); `claimed`: why, according to them. `not_found` if it is not on.
+    /// `by` stops this video, theirs or, for whoever moderates the voice, that of
+    /// another in a channel they see (F124, F477, F600); `claimed`: why, according to them. `not_found` if it is not on.
     pub(crate) fn stop_video_by(
         &mut self,
         by: UserId,
         video: VideoId,
         claimed: ShareEnd,
     ) -> Result<(), ErrorCode> {
-        self.rights.may_stop_video(by, video.user)?;
+        let (stopper, sender) = (self.seated(by), self.seated(video.user));
+        self.rights.may_stop_video(stopper, sender)?;
         let reason = stop_reason(Ownership::of(by, video.user), claimed);
         self.stop_video(video, reason)
     }

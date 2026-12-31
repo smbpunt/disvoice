@@ -351,14 +351,13 @@ fn version_five_shapes_are_refused() {
         "pin": "unpinned", "link_preview": null});
     assert!(serde_json::from_value::<ChatMessage>(message).is_err());
     let welcome = |extra: Option<&str>| {
-        let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
+        let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [], "shares": [],
             "webcams": [], "playbacks": [], "video_limits": VideoLimits::default(), "priority_attenuation_percent": 70,
             "file_limits": {"max_file_bytes": 10485760}, "gif_library": "enabled",
             "storage_alert": {"kind": "none"}, "member_count": 1, "photo": null, "theme": null, "direct_peers": [],
             "profile_features": ProfileFeatures::default(), "features": ServerFeatures::default()});
-        let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
-                   "direct_policy": "everyone", "blocked": []});
+        let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "direct_policy": "everyone", "blocked": []});
         if let Some(token) = extra {
             value["file_token"] = json!(token);
         }

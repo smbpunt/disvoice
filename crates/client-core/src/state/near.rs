@@ -1,10 +1,10 @@
 //! What the avatars on screen read (F300): the loaded messages near the
 //! visible zone of a thread, an online member by identifier, and the
-//! order of the members column (F183); the members who leave or change role.
+//! order of the members column (F183); the members who leave or whose roles change.
 
 #[cfg(feature = "share")]
 use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
-use disvoice_protocol::{OnlineUser, Role, UserId};
+use disvoice_protocol::{OnlineUser, RoleEvent, UserId};
 
 use super::ServerState;
 
@@ -15,14 +15,21 @@ impl ServerState {
         self.videos_of_left(user_id);
     }
 
-    pub(super) fn role_changed(&mut self, user_id: UserId, role: Role) {
-        if user_id == self.me {
-            self.role = role;
+    pub(super) fn role_event(&mut self, event: &RoleEvent) {
+        match event {
+            RoleEvent::RolesChanged { roles } => {
+                self.roles = roles.clone();
+                self.follow_queues_told(self.me);
+            }
+            RoleEvent::MemberRolesChanged { members } => {
+                for member in members.as_slice() {
+                    let mut users = self.users.iter_mut();
+                    if let Some(user) = users.find(|user| user.user_id == member.user_id) {
+                        user.standing = member.standing.clone();
+                    }
+                }
+            }
         }
-        if let Some(user) = self.users.iter_mut().find(|user| user.user_id == user_id) {
-            user.role = role;
-        }
-        self.follow_queues_told(user_id);
     }
 }
 

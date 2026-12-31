@@ -2,11 +2,12 @@
 //! outside closes it whatever the step, a step whose action is no longer offered goes away, and
 //! the profile is read again after the `ack` of a request of the card.
 
-use disvoice_protocol::{ClientMessage, LinkSite, ProfileRequest, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, LinkSite, ProfileRequest};
 
 use super::member_card::{SERVER, card, fetched, link, open_with, profile, reply};
 use super::member_card_admin::{act, admin, admin_labels, request};
-use super::{BOB, ME, SALON, channel, user};
+use super::{BOB, SALON, channel, user};
 use crate::app::command::Purpose;
 use crate::app::intent::{BanChoice, Intent, MemberCardIntent};
 use crate::app::model::member_card::CardPurpose;
@@ -69,7 +70,7 @@ fn a_role_given_is_read_again_after_its_ack() {
         .model
         .request_answered(SERVER, purpose, Ok(()), &harness.states);
     let ticket = fetched(&commands, 7).expect("read again");
-    absent.role = Role::Admin;
+    absent.standing = crate::state::role::fixtures::standing(Role::Admin);
     reply(&mut harness, ticket, absent);
     assert!(admin_labels(&harness).contains(&"Rétrograder".to_owned()));
 }
@@ -102,12 +103,6 @@ fn a_step_no_longer_offered_goes_away() {
     harness.intent(act(MemberCardIntent::StartBan));
     harness.intent(act(MemberCardIntent::Ban(BanChoice::Hour)));
     assert!(card(&harness).step.is_some());
-    harness.message(
-        SERVER,
-        ServerMessage::RoleChanged {
-            user_id: user(ME),
-            role: Role::Member,
-        },
-    );
+    harness.message(SERVER, crate::state::role::fixtures::my_role(Role::Member));
     assert_eq!(card(&harness).step, None);
 }

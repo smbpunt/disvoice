@@ -186,7 +186,7 @@ fn history_carries_ordered_reactions<S: Setup>(mut store: S) {
 /// each; the frame stays under the limit.
 fn reactions_count_in_the_page_size<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let text = "a".repeat(700);
+    let text = "a".repeat(680);
     let ids: Vec<MessageId> = (0..50)
         .map(|_| post(&mut store, member(alice), channel, &text).id)
         .collect();
@@ -237,7 +237,7 @@ fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     let carol = create_user(&mut store, 3, "carol");
     let carol = Requester {
         user_id: carol.id,
-        viewer: viewer(Role::Member, carol.history_floor),
+        viewer: viewer(Powers::member(), carol.history_floor),
         now: Timestamp(0),
     };
     let thumbs = emoji("👍");

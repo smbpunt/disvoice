@@ -12,9 +12,10 @@ mod youtube_common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, CurrentPlayback, MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS,
-    PlaybackEvent, PlaybackMedia, Role, ServerMessage, Status,
+    CurrentPlayback, MAX_FRAME_BYTES, MAX_NICKNAME_CHARS, MAX_PREVIEW_TITLE_CHARS, PlaybackEvent,
+    PlaybackMedia, ServerMessage, Status,
 };
 use files_common::Session;
 use music_common::{Program, declared, key, launched};
@@ -154,10 +155,7 @@ async fn a_refreshed_state_holds_ones_own_channel_first() {
             assert_eq!(queued, Ok((0, 1, 1)));
         }
     }
-    let promotion = ClientMessage::SetRole {
-        user_id: alice.user_id,
-        role: Role::Admin,
-    };
+    let promotion = common::roles::set_role(alice.user_id, Role::Admin);
     bench.root.ask(promotion).await.0.unwrap();
     let refreshed = |message: &_| matches!(message, ServerMessage::ViewRefreshed { .. });
     let ServerMessage::ViewRefreshed { server } = alice.wait_for(refreshed).await else {

@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
-use disvoice_protocol::{AvatarId, Nickname, OnlineUser, Role, Status, UserId};
+use crate::state::Role;
+use disvoice_protocol::{AvatarId, Nickname, OnlineUser, Status, UserId};
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 
 use super::MeasureCase;
@@ -57,7 +58,7 @@ pub(super) fn members(case: MeasureCase) -> Vec<OnlineUser> {
             Some(OnlineUser {
                 user_id: UserId::new(id).ok()?,
                 nickname: Nickname::new(nickname).ok()?,
-                role: Role::Member,
+                standing: crate::state::role::fixtures::standing(Role::Member),
                 status: Status::Online,
                 avatar: avatar(case, id),
             })

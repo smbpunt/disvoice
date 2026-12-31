@@ -1,8 +1,9 @@
 //! The queue in the right column (F528, F543): who opens it, on which
 //! channel, what it shows and when it closes.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChannelAudience, PlaybackAction, PlaybackMedia, PlaybackRequest, Role, VoiceLeaveReason,
+    ChannelAudience, PlaybackAction, PlaybackMedia, PlaybackRequest, VoiceLeaveReason,
 };
 
 use super::super::DISCUSSION;

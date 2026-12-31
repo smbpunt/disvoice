@@ -1,13 +1,14 @@
 //! Profile operations on the storage, to be run in one go on the database
 //! thread. The traits are defined here, on the consumer side.
 
-use disvoice_protocol::{ErrorCode, MemberCount, Nickname, Role, Timestamp, UserId};
+use disvoice_protocol::{ErrorCode, MemberCount, Nickname, Standing, Timestamp, UserId};
 
-use crate::auth::login::{RoleLookup, UserLookup, nickname_available};
+use crate::auth::login::{UserLookup, nickname_available};
 use crate::moderation::UserDirectory;
 use crate::net::internal;
 use crate::provisioning::Atomic;
 use crate::rights::PartDisabled;
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 /// Number of members of the server (F314).
@@ -100,8 +101,8 @@ where
 pub(crate) struct StoredProfile {
     /// Current nickname.
     pub(crate) nickname: Nickname,
-    /// Role, according to the admin keys.
-    pub(crate) role: Role,
+    /// Their roles, and what protects them.
+    pub(crate) standing: Standing,
     /// First connection.
     pub(crate) member_since: Timestamp,
     /// Messages still present.
@@ -111,12 +112,13 @@ pub(crate) struct StoredProfile {
 /// Profile of a known user, connected or not, banned or not (F277).
 pub(crate) fn read_profile<S>(store: &S, user: UserId) -> Result<StoredProfile, ProfileError>
 where
-    S: UserDirectory + RoleLookup + MemberStats,
+    S: UserDirectory + RolesReader + MemberStats,
 {
     let record = store.user_by_id(user)?.ok_or(ProfileError::NotFound)?;
+    let standing = store.roles_now()?.standing_of(user);
     Ok(StoredProfile {
         nickname: record.nickname,
-        role: store.role_of_key(&record.public_key)?,
+        standing: standing.ok_or(ProfileError::NotFound)?,
         member_since: store.member_since(user)?,
         message_count: store.message_count(user)?,
     })
@@ -124,7 +126,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::PublicKey;
+    use disvoice_protocol::{Protection, PublicKey};
 
     use super::*;
     use crate::auth::login::UserWriter;
@@ -192,10 +194,11 @@ mod tests {
         store.declare_admin(PublicKey::from_bytes([2; 32]));
         let alice = read_profile(&store, ids[0]).unwrap();
         assert_eq!(alice.nickname.as_str(), "alice");
-        assert_eq!(alice.role, Role::Member);
+        assert!(!alice.standing.has(Protection::Admin));
         assert_eq!(alice.member_since, Timestamp(10));
         assert_eq!(alice.message_count.get(), 0);
-        assert_eq!(read_profile(&store, ids[1]).unwrap().role, Role::Admin);
+        let bob = read_profile(&store, ids[1]).unwrap();
+        assert!(bob.standing.has(Protection::Admin));
         assert_eq!(store.member_count().unwrap().get(), 2);
     }
 }

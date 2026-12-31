@@ -68,6 +68,7 @@ fn heaviest_message(largest: u64) -> ChatMessage {
         author_id: id(largest),
         author_nickname: longest_nickname(),
         author_avatar: Some(AvatarId::new("a".repeat(MAX_AVATAR_ID_CHARS)).unwrap()),
+        author_role: RoleId::new(4).unwrap(),
         content: content.into(),
         created_at: Timestamp(i64::MIN),
         edited_at: Some(Timestamp(i64::MIN)),

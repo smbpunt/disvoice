@@ -1,7 +1,8 @@
 //! Files attached to the draft (F234 to F236): prepared outside the model,
 //! kept per channel, refused with their reason.
 
-use disvoice_protocol::{FileLimits, FilePolicy, FileSize, MaxFileSize, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{FileLimits, FilePolicy, FileSize, MaxFileSize, ServerMessage};
 use std::path::PathBuf;
 
 use super::pins::{SERVER, opened};

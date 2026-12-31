@@ -199,7 +199,7 @@ fn a_refused_duration_goes_back() {
     assert!(error.starts_with("Rétention impossible"), "{error}");
 
     keep_messages(&mut harness, Days365);
-    let mut state = ServerState::from_welcome(&welcome("Alpha", disvoice_protocol::Role::Admin));
+    let mut state = ServerState::from_welcome(&welcome("Alpha", crate::state::Role::Admin));
     state.apply(&ServerMessage::LayoutChanged {
         categories: harness.states.servers[&A].categories().to_vec(),
         channels: harness.states.servers[&A].channels().to_vec(),

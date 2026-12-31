@@ -18,9 +18,11 @@ pub(crate) use message::{Addressing, MessagePlace, message_cue};
 pub(crate) use playback::{HeardPlayback, Told};
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, Status, UserId, VoiceJoinReason,
+    ChannelId, ChannelInfo, RoleEvent, ServerMessage, ServerMute, Status, UserId, VoiceJoinReason,
     VoiceLeaveReason,
 };
+
+use crate::state::Role;
 
 use super::super::time::TimeZoneChoice;
 use crate::audio::{CueKind, CueSwitches, MuteState};
@@ -67,7 +69,7 @@ pub(crate) struct AlertMemory {
     /// view that shows it.
     pub(crate) pending_move: Option<(ServerId, ChannelId)>,
     /// My known role on each server, before the current message: the
-    /// server also announces an unchanged role.
+    /// server also announces what does not change it.
     pub(crate) roles: HashMap<ServerId, Role>,
     /// The videos of my voice channel, as told since I came (F554).
     pub(crate) playback: HeardPlayback,
@@ -177,7 +179,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
             channel_id,
             reason,
         } => video::share_stopped(*user_id, *channel_id, *reason, known),
-        ServerMessage::RoleChanged { user_id, role } => role_changed(*user_id, *role, known),
+        ServerMessage::Roles(RoleEvent::RolesChanged { roles }) => {
+            role_changed(Role::mine(roles), known)
+        }
         ServerMessage::Video(event) => video::alert(event, known),
         ServerMessage::Playback(event) => playback::alert(event, known),
         ServerMessage::Profile(event) => profile::alert(event, known),
@@ -189,6 +193,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::Disconnected { .. }
         | ServerMessage::UserConnected { .. }
         | ServerMessage::UserDisconnected { .. }
+        | ServerMessage::Roles(RoleEvent::MemberRolesChanged { .. })
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }
@@ -358,10 +363,10 @@ fn mute(user: UserId, state: ServerMute, known: &Known) -> Alert {
     )
 }
 
-/// My role changes (F134): nothing for the others, nothing when it does not
-/// really change, nothing when I become admin through my own token.
-fn role_changed(user: UserId, role: Role, known: &Known) -> Alert {
-    if user != known.me() || known.previous_role == Some(role) {
+/// My role changes (F134): nothing when it does not really change, nothing when
+/// I become admin through my own token.
+fn role_changed(role: Role, known: &Known) -> Alert {
+    if known.previous_role == Some(role) {
         return Alert::default();
     }
     let server = known.server();

@@ -1,5 +1,4 @@
-//! Members of the server, connected or not: the lists the admins ask for by
-//! pages, offline members and bans (F584), the announcement that they
+//! Members of the server, connected or not: the lists read by pages, offline members and bans (F584), the announcement that they
 //! changed, and when each member was last seen (F586).
 
 mod bans;
@@ -14,10 +13,10 @@ pub(crate) use offline::KnownMember;
 use crate::hub::{HubClosed, HubHandle, Scope};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::members::authorize_members;
+use crate::rights::members::{authorize_bans, authorize_members};
 
-/// Handles a request on the members, for an admin, with their role of now:
-/// a demoted one no longer lists anyone. The answer goes to their session
+/// Handles a request on the members, judged by what the caller may do now: who
+/// lost the right no longer lists anyone. The answer goes to their session
 /// alone, after the `ack`.
 pub(crate) async fn handle(
     context: &Context,
@@ -25,12 +24,18 @@ pub(crate) async fn handle(
     request_id: RequestId,
     request: MemberRequest,
 ) -> Result<(), ErrorCode> {
-    context.judge(caller.user_id, authorize_members).await?;
+    let by = caller.user_id;
     let event = match request {
-        MemberRequest::FetchOfflineMembers { query, after } => {
-            offline::fetch(context, caller.user_id, request_id, (query, after)).await?
+        MemberRequest::FetchOfflineMembers {
+            query,
+            filter,
+            after,
+        } => {
+            context.judge(by, authorize_members).await?;
+            offline::fetch(context, by, request_id, (query, filter), after).await?
         }
         MemberRequest::FetchBans { query, after } => {
+            context.judge(by, authorize_bans).await?;
             bans::fetch(context, request_id, (query, after)).await?
         }
     };
@@ -39,7 +44,7 @@ pub(crate) async fn handle(
     answered.map_err(internal)
 }
 
-/// `members_changed` to the admins: a ban, its lifting or a role was just
+/// `members_changed` to those who list them: a ban, its lifting or a role was just
 /// written. Whether the target is there or not, invisible or not, changes
 /// nothing to it (F586).
 pub(crate) async fn changed(context: &Context) -> Result<(), ErrorCode> {

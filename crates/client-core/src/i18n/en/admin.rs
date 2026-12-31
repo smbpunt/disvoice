@@ -1,9 +1,11 @@
 //! Administration, in English.
 
 use disvoice_protocol::{
-    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, Role, ServerAccess,
+    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, ServerAccess,
     SharePolicy,
 };
+
+use crate::state::Role;
 
 use crate::app::BanChoice;
 use crate::i18n::FormattingLabel;

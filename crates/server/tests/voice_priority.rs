@@ -5,9 +5,10 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ClientMessage, ErrorCode, PriorityEvent, PriorityRequest,
-    PriorityState, Role, SelfVoice, ServerMessage, ServerMute, SpeakingState, UserId,
+    PriorityState, SelfVoice, ServerMessage, ServerMute, SpeakingState, UserId,
 };
 use voice_common::{Member, Speaker, VoiceServer, join, start_with_admin};
 
@@ -183,16 +184,11 @@ async fn the_priority_ends_when_released_muted_or_demoted() {
     let unmuted = scene.second.request(mute(ServerMute::Unmuted)).await;
     unmuted.unwrap();
     // Still in the channel: the speaker is told too.
-    let demote = ClientMessage::SetRole {
-        user_id: boss_id,
-        role: Role::Member,
-    };
+    let demote = common::roles::set_role(boss_id, Role::Member);
     scene.ends_by_second(demote).await;
     scene
         .boss
-        .expect(|message| {
-            matches!(message, ServerMessage::RoleChanged { user_id, .. } if *user_id == boss_id)
-        })
+        .expect(|message| *message == common::roles::role_changed(boss_id, Role::Member))
         .await;
     let ended = changed(boss_id, scene.server.lobby, PriorityState::Normal);
     assert_eq!(next_priority(&mut scene.boss).await, ended);

@@ -3,8 +3,9 @@
 //! offline, banner and sound of a nickname changed by an admin, sending
 //! `set_nickname` and its refusal.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Nickname, ProfileEvent, ProfileModeration, ProfileRequest, Role,
+    ClientMessage, ErrorCode, Nickname, ProfileEvent, ProfileModeration, ProfileRequest,
     ServerMessage,
 };
 

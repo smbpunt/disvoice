@@ -1,9 +1,10 @@
 //! Pinned messages (F217, F218): right column, list and its pages, click
 //! that jumps, actions by role and server refusal.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ChannelFormatting, ChatMessage, ClientMessage, ErrorCode, History, HistoryState, MessageBody,
-    PinState, PinnedMessages, Role, ServerMessage,
+    PinState, PinnedMessages, ServerMessage,
 };
 
 use super::message_menu::{menu, offered};

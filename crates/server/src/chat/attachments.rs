@@ -124,7 +124,7 @@ where
                 server: store.server_usage()?,
                 member: store.member_usage(author)?,
             };
-            let bound = rights::bound_by_member_quota(viewer.role);
+            let bound = rights::bound_by_member_quota(viewer.powers);
             check_stored(gif.entry.size, bound, limits, usage).map_err(ChatError::Limit)?;
             Ok(vec![gif.entry.clone()])
         }
@@ -234,6 +234,7 @@ mod tests {
             id: MessageId::new(1).unwrap(),
             channel_id: ChannelId::new(1).unwrap(),
             author_id: UserId::new(1).unwrap(),
+            author_role: disvoice_protocol::RoleId::new(4).unwrap(),
             author_nickname: Nickname::new("alice").unwrap(),
             author_avatar: None,
             content: TextContent::new(body.map(|text| MessageBody::new(text).unwrap()), files)

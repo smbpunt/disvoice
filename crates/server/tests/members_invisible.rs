@@ -16,7 +16,8 @@ mod support;
 use std::time::{Duration, Instant};
 
 use common::{Client, config_with_admin};
-use disvoice_protocol::{ClientMessage, ErrorCode, Role, ServerMessage, Status, UserId};
+use disvoice_client_core::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, Status, UserId};
 use files_common::Session;
 use last_seen_common::{World, at};
 use members_common::{
@@ -156,8 +157,7 @@ impl Story {
         let (answer, told) = rename(&mut self.world.admin, user_id, "robert").await;
         self.note("rename", Some(answer), told).await;
         for (what, role) in [("promotion", Role::Admin), ("demotion", Role::Member)] {
-            self.ask(what, ClientMessage::SetRole { user_id, role })
-                .await;
+            self.ask(what, common::roles::set_role(user_id, role)).await;
             self.hidden_comes_and_goes().await;
         }
         let salon = self.world.admin.channel("salon");
@@ -306,7 +306,7 @@ async fn answers_take_the_same_time() {
     world.close(carol).await;
     let hidden = world.enter(&Client::new(), "bob", Status::Invisible).await;
     let requests = |user_id| {
-        let role = |role| ClientMessage::SetRole { user_id, role };
+        let role = |role| common::roles::set_role(user_id, role);
         let kick = ClientMessage::Kick { user_id };
         [role(Role::Admin), role(Role::Member), kick]
     };

@@ -12,8 +12,9 @@ mod storage_common;
 mod support;
 
 use common::{Client, config_with_admin};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    BanDuration, ClientMessage, DisconnectReason, ErrorCode, PROTOCOL_VERSION, Role, ServerMessage,
+    BanDuration, ClientMessage, DisconnectReason, ErrorCode, PROTOCOL_VERSION, ServerMessage,
     Status,
 };
 use files_common::Session;
@@ -225,11 +226,11 @@ async fn a_full_server_counts_invisible_members() {
     server.shutdown().await;
 }
 
-/// `set_role` on an invisible member out of voice and on an offline one:
-/// the same messages for a member and for the admin (none); the invisible
-/// member hears their own.
+/// The roles of an invisible member out of voice and of an offline one: the
+/// same message to a member and to the admin, which says nothing of where they
+/// are; the invisible member hears it too.
 #[tokio::test]
-async fn the_role_of_an_invisible_member_is_their_own_news() {
+async fn the_role_of_an_invisible_member_is_told_like_one_away() {
     let data = tempfile::tempdir().unwrap();
     let admin_client = Client::new();
     let config = config_with_admin(&admin_client, GENERAL);
@@ -244,32 +245,25 @@ async fn the_role_of_an_invisible_member_is_their_own_news() {
     admin.wait_for(|m| *m == disconnected(dave_id)).await;
     let mut bob = Session::open_as(address, &Client::new(), "bob", Status::Invisible).await;
     let bob_id = bob.user_id;
-    fence(&mut carol, &mut [&mut admin, &mut bob]).await;
+    let mut fencer = Session::open(address, &Client::new(), "erin").await;
+    fence(&mut fencer, &mut [&mut carol, &mut admin, &mut bob]).await;
 
     let mut heard = Vec::new();
     for target in [bob_id, dave_id] {
-        let set_role = ClientMessage::SetRole {
-            user_id: target,
-            role: Role::Member,
-        };
+        let set_role = common::roles::set_role(target, Role::Member);
         let (answer, mut by_admin) = admin.ask(set_role).await;
         assert_eq!(answer, Ok(()));
-        let all = fence(&mut carol, &mut [&mut admin]).await;
-        by_admin.extend(all[0].iter().cloned());
-        heard.push((role_changes(&by_admin), "admin"));
-        let all = fence(&mut admin, &mut [&mut carol]).await;
-        heard.push((role_changes(&all[0]), "member"));
+        let all = fence(&mut fencer, &mut [&mut carol, &mut admin]).await;
+        by_admin.extend(all[1].iter().cloned());
+        heard.push((target, role_changes(&by_admin), "admin"));
+        heard.push((target, role_changes(&all[0]), "member"));
     }
-    for (changes, who) in &heard {
-        assert!(changes.is_empty(), "{who}: {changes:?}");
+    for (target, changes, who) in &heard {
+        let told = common::roles::role_changed(*target, Role::Member);
+        assert_eq!(*changes, [told], "{who}");
     }
-    let own = bob
-        .wait_for(|m| matches!(m, ServerMessage::RoleChanged { .. }))
-        .await;
-    let expected = ServerMessage::RoleChanged {
-        user_id: bob_id,
-        role: Role::Member,
-    };
+    let own = bob.wait_for(common::roles::changes_roles).await;
+    let expected = common::roles::role_changed(bob_id, Role::Member);
     assert_eq!(own, expected);
     server.shutdown().await;
 }

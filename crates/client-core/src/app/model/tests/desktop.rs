@@ -2,7 +2,8 @@
 //! only in the foreground, quitting, the settings of the "Appearance" tab
 //! that touch the system. The icon and the badge: `desktop_icon`.
 
-use disvoice_protocol::{Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason};
+use crate::state::Role;
+use disvoice_protocol::{SelfVoice, ServerMessage, ServerMute, VoiceJoinReason};
 
 use super::{ANNONCES, BOB, Harness, ME, SALON, channel, message, message_id, user};
 use crate::app::command::{Command, DesktopCommand};

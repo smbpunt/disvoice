@@ -3,7 +3,7 @@
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChannelPlayback, DirectPeers,
     FeatureState, FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation,
-    ProfileFeatures, Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo,
+    ProfileFeatures, Retention, RolesView, ServerFeatures, ServerName, ServerSnapshot, ShareInfo,
     StorageAlert, StorageLimits, ThemeId, UnreadCount, VideoLimits, VoiceState, WebcamInfo,
 };
 
@@ -118,6 +118,8 @@ pub(crate) struct ServerView {
     pub(crate) program: Presence,
     /// Complete layout.
     pub(crate) layout: Layout,
+    /// Roles as the reader sees them, and what they may do.
+    pub(crate) roles: RolesView,
     /// Picture of the server as stored, shown only while enabled (F363,
     /// F366).
     pub(crate) photo: Option<AvatarId>,
@@ -182,6 +184,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         default_bitrate: view.settings.default_bitrate,
         categories: layout.categories,
         channels: layout.channels,
+        roles: view.roles,
         users: view.users,
         voice_states,
         unread,
@@ -194,7 +197,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
             max_file_bytes: view.settings.limits.max_file_bytes,
         },
         gif_library: view.settings.gif_library,
-        storage_alert: rights::storage_alert_for(viewer.role, view.alert),
+        storage_alert: rights::storage_alert_for(viewer.powers, view.alert),
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
@@ -215,9 +218,11 @@ fn keep_closest(playbacks: &mut Vec<ChannelPlayback>, seat: Option<ChannelId>) {
 mod tests {
     use super::*;
     use crate::rights::HistoryFloor;
+    use crate::rights::Powers;
+    use crate::rights::fixtures::{Rank, roles_of};
     use disvoice_protocol::{
-        ChannelAudience, ChannelKind, ChannelName, HistoryMode, Position, Role, ServerMute,
-        ShareAudio, ShareSource, UserId, VideoBitrate,
+        ChannelAudience, ChannelKind, ChannelName, HistoryMode, Position, ServerMute, ShareAudio,
+        ShareSource, UserId, VideoBitrate,
     };
 
     fn view() -> ServerView {
@@ -263,6 +268,9 @@ mod tests {
                     channel(2, ChannelAudience::Admins),
                 ],
             },
+            roles: roles_of(&[(1, Rank::Member)])
+                .view_for(UserId::new(1).unwrap())
+                .unwrap(),
             photo: None,
             theme: None,
             users: Vec::new(),
@@ -306,14 +314,14 @@ mod tests {
         }
     }
 
-    fn viewer(role: Role) -> Viewer {
-        Viewer::new(role, HistoryFloor::default())
+    fn viewer(powers: Powers) -> Viewer {
+        Viewer::new(powers, HistoryFloor::default())
     }
 
     #[test]
     fn hidden_channels_vanish_with_their_presences_shares_and_unread() {
         let public = ChannelId::new(1).unwrap();
-        let member = snapshot(viewer(Role::Member), view());
+        let member = snapshot(viewer(Powers::member()), view());
         assert_eq!(member.channels.len(), 1);
         assert_eq!(member.voice_states.len(), 1);
         assert_eq!(member.shares.len(), 1);
@@ -329,7 +337,7 @@ mod tests {
                 replies: 0,
             }]
         );
-        let admin = snapshot(viewer(Role::Admin), view());
+        let admin = snapshot(viewer(Powers::admin()), view());
         assert_eq!(admin.channels.len(), 2);
         assert_eq!(admin.voice_states.len(), 2);
         assert_eq!(admin.shares.len(), 2);
@@ -350,7 +358,7 @@ mod tests {
     fn guest_sees_the_voice_of_its_channel_without_its_unread() {
         let guest = Viewer {
             guest: ChannelId::new(2).ok(),
-            ..viewer(Role::Member)
+            ..viewer(Powers::member())
         };
         let seen = snapshot(guest, view());
         assert_eq!(seen.channels.len(), 2);
@@ -374,7 +382,7 @@ mod tests {
             let mut view = view();
             view.settings.playback.state = state;
             view.program = program;
-            let seen = snapshot(viewer(Role::Member), view);
+            let seen = snapshot(viewer(Powers::member()), view);
             assert_eq!(seen.features.playback, state);
             assert_eq!(seen.features.music, music, "{state:?} {program:?}");
         }

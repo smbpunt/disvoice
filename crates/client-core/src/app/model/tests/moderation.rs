@@ -2,8 +2,9 @@
 //! only and on a member in voice (F108, F110, F111, F310), cut visible to all and suffered by the
 //! target (F109), right to share of a channel (F119).
 
+use crate::state::Role;
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, ChannelName, ClientMessage, Position, Role,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, ChannelName, ClientMessage, Position,
     ServerMessage, ServerMute, SharePolicy,
 };
 

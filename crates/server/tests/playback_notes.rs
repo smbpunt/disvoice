@@ -17,9 +17,10 @@ mod youtube_common;
 use std::time::Duration;
 
 use direct_common::mark_read;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, ErrorCode, MessageContent, PlaybackDuration, PlaybackOutcome,
-    PlaybackReport, QuotedContent, Reply, Role, ServerMessage,
+    ChatMessage, ErrorCode, MessageContent, PlaybackDuration, PlaybackOutcome, PlaybackReport,
+    QuotedContent, Reply, ServerMessage,
 };
 use note_common::Wrote::{Corrected, Left};
 use note_common::{
@@ -101,10 +102,7 @@ async fn a_note_is_never_unread_after_a_reconnection() {
     bench.alice.send(general, Some("trois"), &[]).await.unwrap();
     assert_eq!(bench.unread_of_bob().await, [unread(general, 1, 0)]);
 
-    let promotion = ClientMessage::SetRole {
-        user_id: bench.bob.user_id,
-        role: Role::Admin,
-    };
+    let promotion = common::roles::set_role(bench.bob.user_id, Role::Admin);
     bench.admin.ask(promotion).await.0.unwrap();
     let refreshed = bench
         .bob

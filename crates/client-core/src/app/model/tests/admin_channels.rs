@@ -2,8 +2,9 @@
 //! bar, the creations, and the settings of a channel. Helpers shared by the
 //! tests of these settings.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelName, Role, ServerMessage,
+    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelName, ServerMessage,
 };
 
 use super::admin_page_escape::{page, to_another_tab_and_back};

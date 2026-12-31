@@ -4,7 +4,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{Role, ServerTheme, ThemeId};
+use crate::state::Role;
+use disvoice_protocol::{ServerTheme, ThemeId};
 
 use super::Harness;
 use super::harness::Drawn;

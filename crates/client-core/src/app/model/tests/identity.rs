@@ -1,8 +1,9 @@
 //! Identity (F03) and first-start admin token (F42).
 
-use disvoice_protocol::{ClientMessage, ErrorCode, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode};
 
-use super::{Harness, ME, user};
+use super::Harness;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Field, Intent, SettingsTab};
 use crate::app::view::{IdentityView, ModalView, SettingsView, TokenView};
@@ -116,10 +117,7 @@ fn admin_token_makes_the_admin_menu_appear() {
 
     harness.message(
         ServerId(1),
-        ServerMessage::RoleChanged {
-            user_id: user(ME),
-            role: Role::Admin,
-        },
+        crate::state::role::fixtures::my_role(Role::Admin),
     );
     assert!(harness.view().modal.is_none());
     assert!(harness.server_view().admin);

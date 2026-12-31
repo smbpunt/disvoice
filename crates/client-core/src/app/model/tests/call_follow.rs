@@ -5,8 +5,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChannelAudience, ErrorCode, Role, ServerMessage, VoiceJoinReason, VoiceLeaveReason,
+    ChannelAudience, ErrorCode, ServerMessage, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::super::Pane;

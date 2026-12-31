@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{BanExpiry, ErrorCode, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{BanExpiry, ErrorCode, ServerMessage};
 
 use super::{BOB, DISCUSSION, Harness, message, saved, themes, welcome};
 use crate::app::command::{Command, Origin};

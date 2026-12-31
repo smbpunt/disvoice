@@ -2,9 +2,10 @@
 //! new request, session lost then resumed, stop by an admin,
 //! fullscreen, saved share volume.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareEnd, ShareStopReason,
-    VideoKind, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareEnd, ShareStopReason, VideoKind,
+    VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
 use super::call::call;

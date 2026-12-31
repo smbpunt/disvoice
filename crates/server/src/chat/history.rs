@@ -70,7 +70,7 @@ where
 {
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
-    authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
+    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
     let source = Source {
         channel,
         floor: rights::readable_floor(viewer, policy),

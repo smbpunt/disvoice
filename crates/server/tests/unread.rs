@@ -105,7 +105,7 @@ async fn personal_and_everyone_mentions_are_counted_apart() {
     assert_eq!(bob.welcome().server.unread, [expected]);
 
     chief
-        .set_role(bob_id, disvoice_protocol::Role::Admin)
+        .set_role(bob_id, disvoice_client_core::Role::Admin)
         .await
         .unwrap();
     let received = policy_common::collect_until(&mut bob, |message| {

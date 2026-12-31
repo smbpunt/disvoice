@@ -84,7 +84,7 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
     delete(&mut store, member(alice), gone).unwrap();
     let old = post(&mut store, member(alice), channel, "ancien").id;
     let carol = create_user(&mut store, 3, "carol");
-    let newcomer = viewer(Role::Member, carol.history_floor);
+    let newcomer = viewer(Powers::member(), carol.history_floor);
     let unknown = MessageId::new(999).unwrap();
     for (reader, target) in [
         (member(alice).viewer, unknown),
@@ -144,7 +144,7 @@ fn bounds_under_the_floor_reveal_nothing<S: Setup>(mut store: S) {
     let recent: Vec<MessageId> = (0..3)
         .map(|i| post(&mut store, member(alice), channel, &format!("après {i}")).id)
         .collect();
-    let reader = viewer(Role::Member, carol.history_floor);
+    let reader = viewer(Powers::member(), carol.history_floor);
     let at = |anchor| seen(&store, reader, channel, anchor);
     let (existing, gone) = (old[1], old[2]);
     let before = |message_id| HistoryAnchor::Before { message_id };

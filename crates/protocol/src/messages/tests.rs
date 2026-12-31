@@ -30,6 +30,7 @@ fn chat_message() -> ChatMessage {
         author_id: user(1),
         author_nickname: Nickname::new("alice").unwrap(),
         author_avatar: None,
+        author_role: RoleId::new(4).unwrap(),
         content: MessageContent::text(MessageBody::new("salut").unwrap()),
         created_at: Timestamp(1_764_250_000_000),
         edited_at: None,
@@ -202,10 +203,10 @@ fn all_client_messages() -> Vec<ClientMessage> {
         Unban {
             public_key: PublicKey::from_bytes([3; 32]),
         },
-        SetRole {
+        Roles(RoleRequest::GrantRole {
             user_id: user(4),
-            role: Role::Admin,
-        },
+            role_id: RoleId::new(1).unwrap(),
+        }),
         SetServerName {
             name: ServerName::new("Chez nous").unwrap(),
         },

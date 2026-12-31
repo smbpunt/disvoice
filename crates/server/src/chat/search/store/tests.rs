@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MentionSet, MessageBody, MessageId, Nickname, PinState,
-    SEARCH_PAGE_SIZE, Timestamp, UserId,
+    RoleId, SEARCH_PAGE_SIZE, Timestamp, UserId,
 };
 use disvoice_text::Query;
 
@@ -41,6 +41,7 @@ fn message(id: u64, body: &str) -> ChatMessage {
         id: MessageId::new(id).unwrap(),
         channel_id: ChannelId::new(1).unwrap(),
         author_id: UserId::new(1).unwrap(),
+        author_role: RoleId::new(4).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap()),

@@ -21,7 +21,7 @@ fn newcomer_after<S: Setup>(
 fn as_member(user: &UserRecord) -> Requester {
     Requester {
         user_id: user.id,
-        viewer: viewer(Role::Member, user.history_floor),
+        viewer: viewer(Powers::member(), user.history_floor),
         now: Timestamp(0),
     }
 }
@@ -77,9 +77,10 @@ fn old_messages_do_not_exist_for_the_newcomer<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let (old, carol) = newcomer_after(&mut store, channel, alice, 2);
     let body = MessageBody::new("non").unwrap();
+    promote(&mut store, 3);
     let carol_admin = Requester {
         user_id: carol.id,
-        viewer: viewer(Role::Admin, carol.history_floor),
+        viewer: viewer(Powers::admin(), carol.history_floor),
         now: Timestamp(0),
     };
     let edit_error = edit(

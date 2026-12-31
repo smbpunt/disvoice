@@ -1,18 +1,18 @@
-//! The rights of everyone at one instant: who has which role, and the
+//! The rights of everyone at one instant: the roles, who has which, and the
 //! channels as they are set. Built on the database thread after each
 //! committed change and handed whole to the registry, to the voice and to the
-//! playback (`storage::RightsFollower`): none of them ever holds the role of
+//! playback (`storage::RightsFollower`): none of them ever holds the roles of
 //! one instant with the channels of another.
 //!
 //! It never changes: a newer one replaces it. What a person may do in the
 //! voice and in the playback is asked to it, in `voice`, `video` and
 //! `playback`; an identity or a channel it does not know has no right.
 
-use std::collections::HashMap;
+use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ChannelInfo, FeatureState, Role, UserId};
+use disvoice_protocol::{ChannelId, ChannelInfo, FeatureState, UserId};
 
-use super::{Action, Denied, authorize};
+use super::{Action, Denied, Powers, Roles, WhyNot, authorize};
 use crate::server_info::Layout;
 
 /// Number of a table, increasing in the order of the writes in the database;
@@ -30,8 +30,8 @@ impl RightsRevision {
 /// What the database holds of the rights at one instant.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct StoredRights {
-    /// Role of every known identity, connected or not.
-    pub(crate) roles: HashMap<UserId, Role>,
+    /// Roles, and those of every known identity, connected or not.
+    pub(crate) roles: Arc<Roles>,
     /// Categories and channels, with their settings.
     pub(crate) layout: Layout,
     /// Music and videos, switched on or off for the server (F542).
@@ -61,16 +61,21 @@ impl RightsTable {
         &self.stored.layout
     }
 
-    /// Role of this identity; `None` if it is unknown.
-    pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
-        self.stored.roles.get(&user).copied()
+    /// The roles, and who has them.
+    pub(crate) fn roles(&self) -> &Roles {
+        &self.stored.roles
+    }
+
+    /// What this identity may do; `None` if it is unknown.
+    pub(crate) fn powers_of(&self, user: UserId) -> Option<Powers> {
+        self.roles().powers_of(user)
     }
 
     /// Authorizes `user` to do `action`; an unknown identity may do nothing.
     pub(crate) fn authorize(&self, user: UserId, action: Action) -> Result<(), Denied> {
-        match self.role_of(user) {
-            Some(role) => authorize(role, action),
-            None => Err(Denied { role: None, action }),
+        match self.powers_of(user) {
+            Some(powers) => authorize(powers, action),
+            None => Err(Denied::action(action, WhyNot::UnknownIdentity)),
         }
     }
 

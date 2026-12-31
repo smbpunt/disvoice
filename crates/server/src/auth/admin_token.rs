@@ -57,7 +57,7 @@ mod tests {
     use super::*;
     use crate::auth::login::{LoginRequest, login};
     use crate::storage::memory::MemoryStore;
-    use disvoice_protocol::{Nickname, PublicKey, Role};
+    use disvoice_protocol::{Nickname, PublicKey};
 
     fn member(store: &mut MemoryStore, key: u8, nickname: &str) -> UserId {
         let request = LoginRequest {
@@ -75,12 +75,12 @@ mod tests {
         let alice = member(&mut store, 1, "alice");
         let bob = member(&mut store, 2, "bob");
         redeem(&mut store, alice, &token, Timestamp(0)).unwrap();
-        assert_eq!(store.role_of(alice), Some(Role::Admin));
+        assert!(store.is_admin(alice));
         assert!(matches!(
             redeem(&mut store, bob, &token, Timestamp(0)),
             Err(RedeemError::Invalid)
         ));
-        assert_eq!(store.role_of(bob), Some(Role::Member));
+        assert!(!store.is_admin(bob));
     }
 
     #[test]
@@ -92,7 +92,7 @@ mod tests {
             redeem(&mut store, alice, &wrong, Timestamp(0)),
             Err(RedeemError::Invalid)
         ));
-        assert_eq!(store.role_of(alice), Some(Role::Member));
+        assert!(!store.is_admin(alice));
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! The thread follows the chat actually displayed (F214, F35): call view,
 //! stale interface reports, channel never opened, refreshed view.
 
-use disvoice_protocol::{HistoryAnchor, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{HistoryAnchor, ServerMessage};
 
 use super::super::call::in_call;
 use super::super::{ANNONCES, BOB, DISCUSSION, SALON, channel, history_anchor, message};

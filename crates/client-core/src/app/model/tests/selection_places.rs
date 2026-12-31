@@ -3,7 +3,8 @@
 //! not come back with it. Each place holds a message of the same number and
 //! the same text, so that only the place tells them apart.
 
-use disvoice_protocol::{ChatMessage, MessageBody, MessageContent, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ChatMessage, MessageBody, MessageContent, ServerMessage};
 
 use super::direct::{BOB_PLACE, listed_as, with_bob};
 use super::pins::SERVER;

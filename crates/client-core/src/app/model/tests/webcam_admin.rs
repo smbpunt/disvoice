@@ -1,8 +1,9 @@
 //! Webcam turned on in my channel (F483), and turned off by an admin (F477),
 //! without a network. What the target is told is in `webcam_ends`.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareStopReason, VideoEvent, VideoRequest,
+    ClientMessage, ErrorCode, ServerMessage, ShareStopReason, VideoEvent, VideoRequest,
 };
 
 use super::alerts::{A, JEUX, cues, in_salon, notice, with_voice_channel};

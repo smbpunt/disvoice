@@ -7,11 +7,12 @@
 mod access;
 
 use disvoice_protocol::{
-    ChannelAudience, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, Role,
-    UserId,
+    ChannelAudience, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, UserId,
 };
 
-use super::{Action, ChannelPolicy, HistoryFloor, Ownership, Place, Viewer};
+use super::{
+    Action, ChannelPolicy, Decision, HistoryFloor, Ownership, Place, Powers, Viewer, Why, WhyNot,
+};
 
 pub(crate) use access::{
     BlockRefusal, Blocks, Counterpart, DirectRefusal, Peer, Standing, Target, Use, admit,
@@ -91,47 +92,40 @@ pub(crate) fn seat_policy(seat: Seat) -> ChannelPolicy {
 
 /// `message` of the conversation as the participant of `seat` reads it: a
 /// quoted message under their floor is `unavailable` (F213, F320). Neither
-/// their role nor their floor on the server counts there.
+/// their roles nor their floor on the server counts there.
 pub(crate) fn message_for(seat: Seat, message: ChatMessage) -> ChatMessage {
-    let anyone = Viewer::new(Role::Member, HistoryFloor::default());
+    let anyone = Viewer::new(Powers::NONE, HistoryFloor::default());
     super::message_for(anyone, seat_policy(seat), message)
 }
 
-/// May a participant do this in a conversation? Their role never counts
-/// (F316, F326): each edits and deletes their own messages only, any
-/// participant pins and sends files, nobody clears a reaction for everyone
-/// nor mentions everyone. Nothing but the chat happens there (F315).
-pub(crate) fn is_allowed(action: Action) -> bool {
+/// May a participant do this in a conversation? Their roles never count
+/// (F316, F326): each edits their own messages only, any participant pins and
+/// sends files, nobody clears a reaction for everyone nor mentions everyone.
+/// Nothing but the chat happens there (F315).
+pub(crate) fn decide(action: Action) -> Decision {
     match action {
-        Action::Chat(_)
-        | Action::EditMessage(Ownership::Own)
-        | Action::DeleteMessage(Ownership::Own)
-        | Action::Pin
-        | Action::SendFiles(_) => true,
-        Action::EditMessage(Ownership::Others)
-        | Action::DeleteMessage(Ownership::Others)
-        | Action::ClearReaction
+        Action::Chat(_) | Action::Pin | Action::SendFiles(_) => Decision::Allowed(Why::Participant),
+        Action::EditMessage(Ownership::Own) => Decision::Allowed(Why::Own),
+        Action::EditMessage(Ownership::Others) => Decision::Denied(WhyNot::NotOwn),
+        Action::GuestChat => Decision::Denied(WhyNot::Guest),
+        Action::ClearReaction
         | Action::MentionEveryone
         | Action::UseVoice(_)
         | Action::ManageChannels
-        | Action::Moderate
+        | Action::SetChannels
+        | Action::ListMembers
+        | Action::ManageBans
         | Action::ManageRoles
         | Action::ManageServer
         | Action::ManageConfig
-        | Action::GuestChat
-        | Action::ModerateVoice(_)
+        | Action::ModerateVoice
         | Action::SendVideo(_)
+        | Action::Launch(_)
+        | Action::ControlPlayback
         | Action::SpeakWithPriority
-        | Action::StopVideo(_)
         | Action::ManageStorage
         | Action::ManageGifs
-        | Action::EditProfile(_)
-        | Action::ModerateProfile
-        | Action::ManagePreviews => false,
-        // Decided by `previews::authorize_preview_removal`, where the role
-        // counts in a conversation too (F395, the only exception to F316);
-        // never asked here.
-        Action::RemovePreview(_) => false,
+        | Action::ManagePreviews => Decision::Denied(WhyNot::Nobody),
     }
 }
 

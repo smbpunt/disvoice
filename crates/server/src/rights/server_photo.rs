@@ -3,9 +3,9 @@
 //! nobody changes it, nobody is shown it and it is not served. Its state
 //! is independent of that of the profile pictures, both ways.
 
-use disvoice_protocol::{AvatarId, ErrorCode, FeatureState, Role};
+use disvoice_protocol::{AvatarId, ErrorCode, FeatureState};
 
-use super::{Action, Denied, authorize};
+use super::{Action, Denied, Powers, authorize};
 
 /// The picture of the server is disabled by the server (F366).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -20,8 +20,8 @@ impl From<ServerPhotoDisabled> for ErrorCode {
 
 /// Authorizes a change of the picture of the server (F361, F362): admins
 /// only, like the name of the server.
-pub(crate) fn authorize_server_photo(role: Role) -> Result<(), Denied> {
-    authorize(role, Action::ManageServer)
+pub(crate) fn authorize_server_photo(powers: Powers) -> Result<(), Denied> {
+    authorize(powers, Action::ManageServer)
 }
 
 /// The picture of the server may change only while the server enables it
@@ -53,9 +53,9 @@ mod tests {
 
     #[test]
     fn only_an_admin_changes_the_picture_of_the_server() {
-        assert_eq!(authorize_server_photo(Role::Admin), Ok(()));
+        assert_eq!(authorize_server_photo(Powers::admin()), Ok(()));
         assert_eq!(
-            authorize_server_photo(Role::Member).map_err(ErrorCode::from),
+            authorize_server_photo(Powers::member()).map_err(ErrorCode::from),
             Err(ErrorCode::Forbidden)
         );
     }

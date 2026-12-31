@@ -1,28 +1,32 @@
 //! Session registry driven by its messages.
 
 use super::*;
-use crate::rights::{HistoryFloor, table_of};
+use crate::rights::fixtures::{Rank, roles_told, standing_of, standings_told};
+use crate::rights::{HistoryFloor, Powers, table_of};
 use crate::server_info::Layout;
-use disvoice_protocol::{Nickname, Role};
+use disvoice_protocol::Nickname;
 
 fn user(id: u64) -> OnlineUser {
     OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(format!("user{id}")).unwrap(),
-        role: Role::Member,
+        standing: standing_of(Rank::Member),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     }
 }
 
 fn session(id: u64) -> OnlineSession {
-    OnlineSession::new(user(id), HistoryFloor::default())
+    OnlineSession {
+        powers: Powers::member(),
+        ..OnlineSession::new(user(id), HistoryFloor::default())
+    }
 }
 
 /// Registry that knows users 1 to 4, all members.
 async fn hub() -> HubHandle {
     let hub = spawn(Arc::new(crate::SystemClock)).0;
-    let members = [1, 2, 3, 4].map(|id| (id, Role::Member));
+    let members = [1, 2, 3, 4].map(|id| (id, Rank::Member));
     hub.follow(table_of(1, &members, Layout::default())).await;
     hub
 }
@@ -96,13 +100,10 @@ async fn new_session_replaces_old_one() {
     );
     // The late departure of the old session does not remove the new one.
     hub.leave(user(1).user_id, old.serial).await.unwrap();
-    hub.follow(table_of(2, &[(1, Role::Admin)], Layout::default()))
-        .await;
-    let expected = ServerMessage::RoleChanged {
-        user_id: user(1).user_id,
-        role: Role::Admin,
-    };
-    assert_eq!(new_rx.recv().await, Some(expected));
+    let promoted = [(1, Rank::Admin)];
+    hub.follow(table_of(2, &promoted, Layout::default())).await;
+    assert_eq!(new_rx.recv().await, Some(roles_told(&promoted, 1)));
+    assert_eq!(new_rx.recv().await, Some(standings_told(&promoted)));
     assert_ne!(old.serial, new.serial);
 }
 
@@ -125,15 +126,15 @@ async fn shutdown_disconnects_everyone() {
     assert!(hub.sessions().await.unwrap().is_empty());
 }
 
-/// A session enters with the role of the last table, not with the one its
+/// A session enters with the roles of the last table, not with the one its
 /// login read before it; an identity that the table does not know has no
 /// right, and does not enter.
 #[tokio::test]
-async fn a_session_enters_with_the_role_of_the_last_table() {
+async fn a_session_enters_with_the_roles_of_the_last_table() {
     let hub = hub().await;
     let promoted = OnlineSession::new(
         OnlineUser {
-            role: Role::Admin,
+            standing: standing_of(Rank::Admin),
             ..user(1)
         },
         HistoryFloor::default(),
@@ -161,7 +162,7 @@ async fn a_state_older_than_the_rights_is_not_sent() {
         })
     };
     let begun = hub.rights_revision().await.unwrap();
-    let members = [1, 2].map(|id| (id, Role::Member));
+    let members = [1, 2].map(|id| (id, Rank::Member));
     hub.follow(table_of(2, &members, Layout::default())).await;
     let late = hub.send_state(user(1).user_id, begun, state()).await;
     assert_eq!(late.unwrap(), StateSent::Outdated);
@@ -182,12 +183,12 @@ async fn a_demoted_admin_kicks_nobody() {
     hub.join(session(1), tx, limit(5)).await.unwrap().unwrap();
     let (admin, target) = (user(2).user_id, user(1).user_id);
     let table =
-        |revision, role| table_of(revision, &[(1, Role::Member), (2, role)], Layout::default());
-    hub.follow(table(2, Role::Admin)).await;
-    hub.follow(table(3, Role::Member)).await;
+        |revision, rank| table_of(revision, &[(1, Rank::Member), (2, rank)], Layout::default());
+    hub.follow(table(2, Rank::Admin)).await;
+    hub.follow(table(3, Rank::Member)).await;
     assert!(hub.kick(admin, target).await.unwrap().is_err());
     assert_eq!(hub.sessions().await.unwrap().len(), 1);
-    hub.follow(table(4, Role::Admin)).await;
+    hub.follow(table(4, Rank::Admin)).await;
     assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(true));
     assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(false));
 }

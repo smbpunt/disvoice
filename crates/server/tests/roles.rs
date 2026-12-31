@@ -6,10 +6,11 @@ mod support;
 
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     BanDuration, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelName, ChannelType,
     ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, HistoryMode, MessageBody, Position,
-    PublicKey, Role, ServerMessage, ServerMute, ServerName, ServerPassword, SharePolicy,
+    PublicKey, ServerMessage, ServerMute, ServerName, ServerPassword, SharePolicy,
 };
 use support::{rejection, wait_for};
 
@@ -135,7 +136,7 @@ async fn member_is_forbidden_every_admin_action() {
         .connect(server.local_addr(), "membre", None)
         .await
         .unwrap();
-    assert_eq!(again.welcome().role, Role::Member);
+    assert_eq!(again.welcome().role(), Role::Member);
     assert_eq!(
         again.welcome().server.channels,
         chief.welcome().server.channels

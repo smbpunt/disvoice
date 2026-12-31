@@ -1,6 +1,7 @@
 //! The commands offered after `!` (F529), and the lists they cut (F514).
 
-use disvoice_protocol::{PlaybackMedia, PlaybackState, Role, VoiceLeaveReason};
+use crate::state::Role;
+use disvoice_protocol::{PlaybackMedia, PlaybackState, VoiceLeaveReason};
 
 use super::super::alerts::voice_left;
 use super::commands::{chatting, composer, draft, offered, refused, typed};

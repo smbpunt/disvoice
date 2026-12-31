@@ -46,7 +46,7 @@ fn user(value: u64, role: Role) -> OnlineUser {
     OnlineUser {
         user_id: id(value),
         nickname: Nickname::new(format!("u{value}")).unwrap(),
-        role,
+        standing: crate::state::role::fixtures::standing(role),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     }
@@ -56,8 +56,8 @@ fn welcome() -> Welcome {
     Welcome {
         user_id: id(1),
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
-        role: Role::Member,
         server: ServerSnapshot {
+            roles: crate::state::role::fixtures::roles(Role::Member),
             playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: disvoice_protocol::VideoLimits::default(),
@@ -99,6 +99,7 @@ fn message(value: u64, channel: u64, author: u64) -> ChatMessage {
         id: id(value),
         channel_id: id(channel),
         author_id: id(author),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new("auteur").unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),
@@ -144,11 +145,11 @@ fn users_roles_and_server_settings_follow_events() {
     state.apply(&ServerMessage::UserConnected {
         user: user(2, Role::Member),
     });
-    state.apply(&ServerMessage::RoleChanged {
-        user_id: id(1),
-        role: Role::Admin,
-    });
+    state.apply(&role::fixtures::my_role(Role::Admin));
     assert_eq!(state.role(), Role::Admin);
+    // What the others read of me comes with that of every member.
+    assert_eq!(state.users()[0], user(1, Role::Member));
+    state.apply(&role::fixtures::role_of(id(1), Role::Admin));
     assert_eq!(state.users(), [user(1, Role::Admin), user(2, Role::Member)]);
     state.apply(&ServerMessage::UserDisconnected { user_id: id(2) });
     assert_eq!(state.users().len(), 1);
@@ -261,7 +262,7 @@ fn active_bitrate_follows_channel_and_layout() {
 }
 
 /// `view_refreshed` replaces the whole state: channels, unread messages, presences and
-/// role (read from the user list).
+/// roles.
 #[test]
 fn view_refreshed_replaces_the_whole_state() {
     let mut state = ServerState::from_welcome(&welcome());
@@ -275,6 +276,7 @@ fn view_refreshed_replaces_the_whole_state() {
     };
     let mut server = welcome().server;
     server.channels = vec![channel(1), reserved];
+    server.roles = role::fixtures::roles(Role::Admin);
     server.users = vec![user(1, Role::Admin)];
     server.unread = vec![UnreadCount {
         mentions: 0,

@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::Harness;
 use crate::app::about::{AboutInfo, BuildInfo, SystemInfo};

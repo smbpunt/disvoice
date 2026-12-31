@@ -237,6 +237,7 @@ fn notes_are_deleted_by_their_author_or_an_admin<S: Noting>(mut store: S) {
     assert!(matches!(refused, Err(ChatError::Forbidden(_))));
     let gone = (channel, Holding::Nothing);
     assert_eq!(delete(&mut store, member(alice), own).unwrap(), gone);
+    promote(&mut store, 2);
     assert_eq!(delete(&mut store, admin(bob), moderated).unwrap(), gone);
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
     assert_eq!(page.len(), 1);

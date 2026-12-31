@@ -6,9 +6,9 @@
 mod levels;
 mod tab;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    History, MentionSet, MentionedUsers, MessageBody, MessageContent, PinnedMessages, Role,
-    ServerMessage,
+    History, MentionSet, MentionedUsers, MessageBody, MessageContent, PinnedMessages, ServerMessage,
 };
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, user};

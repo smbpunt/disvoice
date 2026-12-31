@@ -47,6 +47,8 @@ mod priority;
 mod profile;
 mod reactions;
 pub(crate) mod rights;
+pub(crate) mod role;
+pub use role::Role;
 #[cfg(feature = "share")]
 pub(crate) mod search;
 pub(crate) mod shown;
@@ -64,8 +66,8 @@ use std::time::Instant;
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation,
-    ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
-    ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
+    ProfileFeatures, RolesView, ServedViews, ServerAccess, ServerMessage, ServerName,
+    ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -96,7 +98,8 @@ pub struct ServerState {
     nickname: Nickname,
     /// Members renamed during the session (F280).
     renamed: Renamed,
-    role: Role,
+    /// The roles, and what they let me do.
+    roles: RolesView,
     name: ServerName,
     access: ServerAccess,
     default_bitrate: Bitrate,
@@ -150,7 +153,7 @@ impl ServerState {
     /// Same, for a welcome that arrived at `now`.
     pub(crate) fn from_welcome_at(welcome: &Welcome, now: Instant) -> Self {
         let me = (welcome.user_id, welcome.nickname.clone());
-        let mut state = Self::from_snapshot(me, welcome.role, &welcome.server, now);
+        let mut state = Self::from_snapshot(me, &welcome.server, now);
         state.controls = DirectControls::new(
             welcome.blocked.as_slice(),
             welcome.direct_policy,
@@ -161,7 +164,6 @@ impl ServerState {
 
     fn from_snapshot(
         (me, nickname): (UserId, Nickname),
-        role: Role,
         server: &ServerSnapshot,
         now: Instant,
     ) -> Self {
@@ -170,7 +172,7 @@ impl ServerState {
             me,
             nickname,
             renamed: Renamed::default(),
-            role,
+            roles: server.roles.clone(),
             name: server.name.clone(),
             access: server.access,
             default_bitrate: server.default_bitrate,
@@ -211,7 +213,7 @@ impl ServerState {
         match message {
             ServerMessage::UserConnected { user } => self.user_connected(user),
             ServerMessage::UserDisconnected { user_id } => self.user_left(*user_id),
-            ServerMessage::RoleChanged { user_id, role } => self.role_changed(*user_id, *role),
+            ServerMessage::Roles(event) => self.role_event(event),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
             ServerMessage::DefaultBitrateChanged { bitrate } => self.default_bitrate = *bitrate,
@@ -341,11 +343,6 @@ impl ServerState {
     /// Identifier of the connected user.
     pub fn user_id(&self) -> UserId {
         self.me
-    }
-
-    /// Role of the connected user.
-    pub fn role(&self) -> Role {
-        self.role
     }
 
     /// Server name.

@@ -2,8 +2,9 @@
 //! reason meanwhile; an upload left waiting on the server after a refused
 //! `set_avatar` is cancelled there.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    AvatarSize, ClientMessage, ErrorCode, FileRequest, MAX_AVATAR_BYTES, Role, UploadId,
+    AvatarSize, ClientMessage, ErrorCode, FileRequest, MAX_AVATAR_BYTES, UploadId,
 };
 
 use super::Harness;

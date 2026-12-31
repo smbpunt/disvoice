@@ -17,6 +17,7 @@ pub(crate) mod playback_requests;
 pub(crate) mod priority;
 pub(crate) mod profile_events;
 pub(crate) mod profile_requests;
+pub(crate) mod roles;
 pub(crate) mod server;
 pub(crate) mod storage;
 pub(crate) mod theme;
@@ -64,3 +65,6 @@ mod tests_v15;
 
 #[cfg(test)]
 mod tests_v16;
+
+#[cfg(test)]
+mod tests_v17;

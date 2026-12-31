@@ -6,9 +6,9 @@
 
 use std::time::{Duration, Instant};
 
+use crate::state::Role;
 use disvoice_protocol::{
-    AvatarId, ChannelId, FileId, MessageId, Nickname, OnlineUser, Role, ServerMessage, Status,
-    UserId,
+    AvatarId, ChannelId, FileId, MessageId, Nickname, OnlineUser, ServerMessage, Status, UserId,
 };
 
 use super::super::assets::THREAD_LEN;
@@ -121,7 +121,7 @@ fn long_thread() -> Bench {
         let user = OnlineUser {
             user_id,
             nickname,
-            role: Role::Member,
+            standing: crate::state::role::fixtures::standing(Role::Member),
             status: Status::Online,
             avatar: Some(avatar),
         };

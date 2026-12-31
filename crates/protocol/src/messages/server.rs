@@ -10,6 +10,7 @@ use crate::messages::link_preview::LinkPreviewEvent;
 use crate::messages::members::MemberEvent;
 use crate::messages::playback_events::PlaybackEvent;
 use crate::messages::priority::PriorityEvent;
+use crate::messages::roles::RoleEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
 use crate::messages::theme::ThemeEvent;
 use crate::messages::video::VideoEvent;
@@ -21,7 +22,7 @@ use crate::types::files::FileLimits;
 use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{ChannelId, MessageId, UploadId, UserId};
 use crate::types::model::{
-    CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
+    CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser,
     ServerAccess, ServerSnapshot, SpeakingState,
 };
 use crate::types::share::{ShareInfo, ShareStopReason};
@@ -78,13 +79,6 @@ pub enum ServerMessage {
     UserDisconnected {
         /// User who left.
         user_id: UserId,
-    },
-    /// A user's role changed (promotion, demotion, admin token).
-    RoleChanged {
-        /// User concerned.
-        user_id: UserId,
-        /// New role.
-        role: Role,
     },
     /// The server was renamed.
     ServerRenamed {
@@ -383,4 +377,7 @@ pub enum ServerMessage {
     /// Messages of protocol 16 (F584, F586); in JSON, tagged by `type`.
     #[serde(untagged)]
     Members(MemberEvent),
+    /// Messages of protocol 17 (F592 to F598); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Roles(RoleEvent),
 }

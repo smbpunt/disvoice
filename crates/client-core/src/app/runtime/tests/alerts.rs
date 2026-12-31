@@ -7,7 +7,8 @@
 use std::path::Path;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelAudience, ChannelId, Role, UserId};
+use crate::state::Role;
+use disvoice_protocol::{ChannelAudience, ChannelId, UserId};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};

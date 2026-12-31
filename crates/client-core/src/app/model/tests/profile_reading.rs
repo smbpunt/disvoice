@@ -3,8 +3,9 @@
 //! a reading never overwrites one refused or being typed; a refusal for a
 //! part no longer drawn goes to the banner.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ErrorCode, FeatureState, LinkSite, ProfileEvent, ProfileFeatures, Role, ServerMessage,
+    ErrorCode, FeatureState, LinkSite, ProfileEvent, ProfileFeatures, ServerMessage,
 };
 
 use super::profile_page::{

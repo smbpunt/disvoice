@@ -7,6 +7,8 @@ mod read_state;
 
 pub(in crate::storage) use mentions::insert_spans;
 
+use std::sync::Arc;
+
 use disvoice_protocol::{
     AvatarId, ChannelId, ChatMessage, FeatureState, MessageBody, MessageContent, MessageId,
     Nickname, PinState, QuotedContent, Reply, Timestamp,
@@ -18,7 +20,8 @@ use crate::chat::{
     MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, Resolution,
 };
 use crate::link_preview::frame;
-use crate::rights::{HistoryFloor, Viewer};
+use crate::rights::{HistoryFloor, Powers, Roles, Viewer};
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 /// Columns of a message with the current nickname of its author, its
@@ -170,27 +173,62 @@ fn reply_from_sql(
     }))
 }
 
-/// The message of `row`, with its preview while the previews are in
-/// `previews`, enabled, and the message still fits in a frame with it.
-pub(super) fn message_from_row(
-    row: MessageRow,
+/// What a message is completed with, beside its row.
+pub(super) struct Surroundings {
+    /// Are the link previews shown?
     previews: FeatureState,
+    /// Where the role of each author is.
+    roles: Arc<Roles>,
+}
+
+impl SqliteStore {
+    /// What the messages read now are completed with.
+    pub(super) fn surroundings(&self) -> Result<Surroundings, StoreError> {
+        Ok(Surroundings {
+            previews: self.preview_state()?,
+            roles: self.roles_now()?,
+        })
+    }
+}
+
+impl MessageRow {
+    /// Its text and its files, or its note, taken out of the row.
+    pub(super) fn take_content(&mut self) -> Result<MessageContent, StoreError> {
+        match self.note.take() {
+            Some(note) => Ok(MessageContent::Playback(content::note(&note)?)),
+            None => {
+                let body = std::mem::take(&mut self.body);
+                content::message(body, &self.attachments, &self.spans)
+            }
+        }
+    }
+}
+
+/// The message of `row`, with the highest role of its author, and its preview
+/// while the previews are enabled and the message still fits in a frame with
+/// it.
+pub(super) fn message_from_row(
+    mut row: MessageRow,
+    around: &Surroundings,
 ) -> Result<ChatMessage, StoreError> {
-    let preview = match previews {
+    let preview = match around.previews {
         FeatureState::Enabled => row.preview.as_deref(),
         FeatureState::Disabled => None,
     };
     let preview = preview.map(link_previews::preview_from_json).transpose()?;
+    let author_id = id_from_sql(row.author)?;
+    let author_role = around.roles.highest_of(author_id);
+    let author_role = author_role
+        .ok_or_else(|| StoreError::Corrupt(format!("author {author_id} without a role")))?;
+    let content = row.take_content()?;
     let mut message = ChatMessage {
         id: id_from_sql(row.id)?,
         channel_id: id_from_sql(row.channel)?,
-        author_id: id_from_sql(row.author)?,
+        author_id,
+        author_role,
         author_nickname: decode(Nickname::new(row.nickname))?,
         author_avatar: decode(row.avatar.map(AvatarId::new).transpose())?,
-        content: match row.note {
-            Some(note) => MessageContent::Playback(content::note(&note)?),
-            None => content::message(row.body, &row.attachments, &row.spans)?,
-        },
+        content,
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions::from_sql(row.everyone, row.mentioned)?,
@@ -218,8 +256,8 @@ impl MessageReader for SqliteStore {
             .connection
             .query_row(&sql, [id_to_sql(id)?], read_row)
             .optional()?;
-        let previews = self.preview_state()?;
-        row.map(|row| message_from_row(row, previews)).transpose()
+        let around = self.surroundings()?;
+        row.map(|row| message_from_row(row, &around)).transpose()
     }
 
     fn messages_before(
@@ -239,8 +277,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
-        let previews = self.preview_state()?;
-        rows.map(|row| message_from_row(row?, previews)).collect()
+        let around = self.surroundings()?;
+        rows.map(|row| message_from_row(row?, &around)).collect()
     }
 
     fn messages_after(
@@ -259,8 +297,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
         let rows = statement.query_map(params![channel, after, floor, limit], read_row)?;
-        let previews = self.preview_state()?;
-        rows.map(|row| message_from_row(row?, previews)).collect()
+        let around = self.surroundings()?;
+        rows.map(|row| message_from_row(row?, &around)).collect()
     }
 }
 
@@ -332,27 +370,26 @@ impl MessageWriter for SqliteStore {
 
 impl MentionDirectory for SqliteStore {
     fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError> {
-        let mut statement = self.connection.prepare_cached(
-            "SELECT u.id, u.nickname, u.history_floor, a.public_key IS NOT NULL
-             FROM users u LEFT JOIN admin_keys a ON a.public_key = u.public_key
-             ORDER BY u.id",
-        )?;
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT id, nickname, history_floor FROM users ORDER BY id")?;
+        let roles = self.roles_now()?;
         let rows = statement.query_map([], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, i64>(2)?,
-                row.get::<_, bool>(3)?,
             ))
         })?;
         rows.map(|row| {
-            let (id, nickname, floor, admin) = row?;
-            let role = super::role_from_sql(admin);
+            let (id, nickname, floor) = row?;
+            let user_id = id_from_sql(id)?;
+            let powers = roles.powers_of(user_id).unwrap_or(Powers::NONE);
             let floor = HistoryFloor::new(decode(u64::try_from(floor))?);
             Ok(MentionProfile {
-                user_id: id_from_sql(id)?,
+                user_id,
                 nickname: decode(Nickname::new(nickname))?,
-                viewer: Viewer::new(role, floor),
+                viewer: Viewer::new(powers, floor),
             })
         })
         .collect()

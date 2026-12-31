@@ -7,8 +7,9 @@ mod support;
 use std::sync::Arc;
 
 use common::{Client, config, start_protected_server, start_server};
+use disvoice_client_core::Role;
 use disvoice_client_core::{ConnectError, Identity, ImportMode, KnownServers};
-use disvoice_protocol::{DisconnectReason, ErrorCode, Role, ServerAccess, ServerMessage};
+use disvoice_protocol::{DisconnectReason, ErrorCode, ServerAccess, ServerMessage};
 use disvoice_server::SystemClock;
 
 #[tokio::test]
@@ -21,7 +22,7 @@ async fn client_connects_and_receives_welcome() {
         .await
         .unwrap();
     let welcome = connection.welcome();
-    assert_eq!(welcome.role, Role::Member);
+    assert_eq!(welcome.role(), Role::Member);
     assert_eq!(welcome.server.name.as_str(), "Serveur de test");
     assert_eq!(welcome.server.access, ServerAccess::Public);
     assert_eq!(welcome.server.users.len(), 1);
@@ -54,7 +55,7 @@ async fn arrivals_departures_and_shutdown_are_announced() {
         unreachable!()
     };
     assert_eq!((user.user_id, user.nickname.as_str()), (bob_id, "bob"));
-    assert_eq!(user.role, Role::Member);
+    assert_eq!(Role::of(&user.standing), Role::Member);
     bob.close().await.unwrap();
     let left = ServerMessage::UserDisconnected { user_id: bob_id };
     support::wait_for(&mut alice, |message| *message == left).await;

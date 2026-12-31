@@ -4,10 +4,11 @@
 
 use std::time::{Duration, Instant};
 
+use disvoice_client_core::Role;
 use disvoice_client_core::admin_tools::ToolCall;
 use disvoice_protocol::{
     Attachment, ChannelId, ChatMessage, FileKind, FileName, FileSize, Id, ImageFormat, MessageBody,
-    Nickname, PixelSize, Role, ServerMessage, TextContent, Timestamp, UserId,
+    Nickname, PixelSize, ServerMessage, TextContent, Timestamp, UserId,
 };
 
 use super::{Gate, Heard, Incoming, classify, heard, heard_event};
@@ -31,6 +32,7 @@ fn message(channel_id: u64, author: u64) -> ChatMessage {
         id: Id::new(10).unwrap(),
         channel_id: channel(channel_id),
         author_id: user(author),
+        author_role: Id::new(2).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(

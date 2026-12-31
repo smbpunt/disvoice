@@ -1,10 +1,11 @@
 //! Reactions state under events, in every order (F206,
 //! F207, F209, F210).
 
+use crate::state::Role;
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelName,
     ChatMessage, History, HistoryAnchor, HistoryMode, HistoryState, MentionSet, MessageBody,
-    Nickname, PinState, PinnedMessages, Position, Role, ServerAccess, ServerMessage, ServerName,
+    Nickname, PinState, PinnedMessages, Position, ServerAccess, ServerMessage, ServerName,
     ServerSnapshot, Timestamp, VideoLimits,
 };
 
@@ -37,8 +38,8 @@ fn state() -> ServerState {
     ServerState::from_welcome(&Welcome {
         user_id: id(1),
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
-        role: Role::Member,
         server: ServerSnapshot {
+            roles: crate::state::role::fixtures::roles(Role::Member),
             playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: VideoLimits::default(),
@@ -74,6 +75,7 @@ fn message(value: u64) -> ChatMessage {
         id: id(value),
         channel_id: id(1),
         author_id: id(2),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new("bob").unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),

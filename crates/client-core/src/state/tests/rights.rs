@@ -1,19 +1,23 @@
-//! The table of today's rights: two roles, the policies of a channel, and
-//! what a conversation takes.
+//! The table of today's rights: those of the server, what protects a member,
+//! the policies of a channel, and what a conversation takes.
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelId, ChannelKind, ConversationList, ConversationState,
-    DirectEvent, FilePolicy, HistoryState, PlaybackPolicy, RequestId, SharePolicy,
+    DirectEvent, FilePolicy, HistoryState, PlaybackPolicy, RequestId, ServerRight as GivenRight,
+    SharePolicy,
 };
 
 use super::*;
 use crate::state::controls::DirectChoice;
-use crate::state::conversations::fixtures::{direct, group, participant};
+use crate::state::conversations::fixtures::{direct, group, participant, said};
 use crate::state::rights::ChannelAction::{
     ClearReaction, ControlPlayback, LaunchPlayback, MentionEveryone, Pin, React, SendFiles,
     ShareScreen, TurnWebcamOn, Unpin, Write,
 };
 use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture, ServerRight};
+use crate::state::role::fixtures::{roles, roles_with};
+
+mod protections;
 
 const TEXT: u64 = 1;
 const VOICE: u64 = 3;
@@ -64,7 +68,7 @@ fn voice(policies: Policies) -> ChannelInfo {
 /// message in this state and a group.
 fn state(role: Role, policies: Policies, with_bob: ConversationState) -> ServerState {
     let mut welcome = welcome();
-    welcome.role = role;
+    welcome.server.roles = roles(role);
     welcome.server.channels = vec![channel(TEXT), voice(policies)];
     let mut state = ServerState::from_welcome(&welcome);
     let pair = (participant(1, "moi"), participant(2, "bob"));
@@ -91,14 +95,13 @@ fn granted(state: &ServerState, place: u64) -> Vec<ChannelAction> {
     actions
 }
 
-/// Every right of the server is the admins'.
+/// An admin has every right of the server, whoever has no role none.
 #[test]
 fn the_rights_of_the_server_are_those_of_an_admin() {
     for right in [
         ServerRight::ModerateMessages,
         ServerRight::ModerateVoice,
         ServerRight::ManageMembers,
-        ServerRight::GrantRoles,
         ServerRight::ManageGifs,
         ServerRight::Administer,
     ] {
@@ -298,7 +301,7 @@ fn an_admin_acts_on_the_others_only() {
 }
 
 /// F33, F34, F326, F394, F395: mine always; those of others, an admin's in a
-/// channel, and in a conversation the preview only.
+/// channel only: nobody moderates a conversation, its previews included.
 #[test]
 fn a_message_is_its_author_s_and_an_admin_s() {
     use MessageGesture::{Delete, RemovePreview};
@@ -310,14 +313,50 @@ fn a_message_is_its_author_s_and_an_admin_s() {
         (Role::Admin, TEXT, Delete, true),
         (Role::Admin, TEXT, RemovePreview, true),
         (Role::Admin, DIRECT, Delete, false),
-        (Role::Admin, DIRECT, RemovePreview, true),
+        (Role::Admin, DIRECT, RemovePreview, false),
         (Role::Admin, GROUP, Delete, false),
-        (Role::Admin, GROUP, RemovePreview, true),
+        (Role::Admin, GROUP, RemovePreview, false),
     ];
     for (role, place, gesture, of_others) in cases {
         let state = open(role);
-        let on = MemberGesture::Message(id(place), gesture);
-        assert!(state.may_on(id(1), on), "{role:?} {on:?}");
-        assert_eq!(state.may_on(id(2), on), of_others, "{role:?} {on:?}");
+        let may = |author| state.may_on_message(&said(77, place, author, 3_000), gesture);
+        assert!(may((1, "moi")), "{role:?} {place} {gesture:?}");
+        assert_eq!(may((2, "bob")), of_others, "{role:?} {place} {gesture:?}");
+    }
+}
+
+/// F598: each right given by a role opens what is its own, and nothing more;
+/// the administration stays with the admins.
+#[test]
+fn each_right_opens_its_own() {
+    let own = [
+        (
+            GivenRight::ModerateMessages,
+            Some(ServerRight::ModerateMessages),
+        ),
+        (GivenRight::ModerateVoice, Some(ServerRight::ModerateVoice)),
+        (GivenRight::ManageMembers, Some(ServerRight::ManageMembers)),
+        (GivenRight::ManageGifs, Some(ServerRight::ManageGifs)),
+        (GivenRight::ManageChannels, None),
+        (GivenRight::GiveRoles, None),
+        (GivenRight::SeeMembers, None),
+    ];
+    for (given, opened) in own {
+        let mut state = open(Role::Member);
+        state.roles = roles_with(&[given]);
+        for right in [
+            ServerRight::ModerateMessages,
+            ServerRight::ModerateVoice,
+            ServerRight::ManageMembers,
+            ServerRight::ManageGifs,
+            ServerRight::Administer,
+        ] {
+            assert_eq!(
+                state.may(right),
+                opened == Some(right),
+                "{given:?} {right:?}"
+            );
+        }
+        assert!(!state.may_on(id(2), MemberGesture::GiveRole), "{given:?}");
     }
 }

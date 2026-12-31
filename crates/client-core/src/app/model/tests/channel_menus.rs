@@ -2,9 +2,10 @@
 //! F26, F57, F73, F119, F199, F236). Each choice sends the request the
 //! button sent before; titles and values in both languages.
 
+use crate::state::Role;
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ClientMessage, FilePolicy,
-    FileRequest, HistoryMode, Role, ServerMessage, SharePolicy,
+    FileRequest, HistoryMode, ServerMessage, SharePolicy,
 };
 
 use super::admin_channels::open_settings;

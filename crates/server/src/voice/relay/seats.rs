@@ -1,5 +1,5 @@
 //! Seats in voice and voice moderation: join, leave, be
-//! moved or removed by an admin (F110, F111), mic muted (F108), chosen
+//! moved or removed by a moderator (F110, F111, F600), mic muted (F108), chosen
 //! mic/headset state (F140). Each arrival and each departure carries its
 //! reason (F136); each departure stops the videos of the leaver (F124,
 //! F476) and ends their priority (F441).
@@ -12,7 +12,7 @@ use disvoice_protocol::{
 };
 
 use super::{Notice, Relay, voice_key};
-use crate::rights::Action;
+use crate::rights::{Gesture, Seated};
 use crate::voice::MuteRevision;
 use crate::voice::demux::RouteChange;
 use crate::voice::presence::{Participant, Seat, mute_of};
@@ -82,7 +82,8 @@ impl Relay {
         channel: ChannelId,
         now: Instant,
     ) -> Result<(), ErrorCode> {
-        let guest = self.rights.may_move(by, user, channel)?;
+        let people = (self.seated(by), self.seated(user));
+        let guest = self.rights.may_move(people.0, people.1, channel)?;
         let seat = self.presence.seat_of(user).ok_or(ErrorCode::InvalidState)?;
         if seat.channel == channel {
             return Err(ErrorCode::InvalidState);
@@ -113,7 +114,7 @@ impl Relay {
         (by, user): (UserId, UserId),
         now: Instant,
     ) -> Result<(), ErrorCode> {
-        self.rights.authorize(by, Action::Moderate)?;
+        self.rights.roles().act_on(by, user, Gesture::Kick)?;
         self.leave(user, VoiceLeaveReason::Kicked, now);
         Ok(())
     }
@@ -125,13 +126,28 @@ impl Relay {
         (by, user): (UserId, UserId),
         now: Instant,
     ) -> Result<(), ErrorCode> {
-        self.rights.may_moderate_voice(by, user)?;
+        let (by, target) = (self.seated(by), self.seated(user));
+        self.rights
+            .act_in_voice(by, target, Gesture::RemoveFromVoice)?;
         let seat = self
             .presence
             .leave(user, None)
             .ok_or(ErrorCode::InvalidState)?;
         self.vacate(user, seat, VoiceLeaveReason::Removed, now);
         Ok(())
+    }
+
+    /// May `by` mute `user`, or give their microphone back (F108, F600)?
+    /// Judged again by the write, which knows nobody's seat.
+    pub(crate) fn can_mute(&self, (by, user): (UserId, UserId)) -> Result<(), ErrorCode> {
+        let (by, target) = (self.seated(by), self.seated(user));
+        self.rights.act_in_voice(by, target, Gesture::Mute)?;
+        Ok(())
+    }
+
+    /// This user, and where they are in voice.
+    pub(super) fn seated(&self, user: UserId) -> Seated {
+        (user, self.presence.seat_of(user).map(|seat| seat.channel))
     }
 
     /// `user` leaves voice for this reason (request, kick, channel lost…).

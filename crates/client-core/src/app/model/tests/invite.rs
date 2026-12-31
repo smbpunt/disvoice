@@ -2,7 +2,7 @@
 //! link clicked for a new server or a server of the list, invalid
 //! link. Nothing is added or contacted without validation.
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use super::Harness;
 use crate::address::ServerAddress;

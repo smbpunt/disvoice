@@ -174,6 +174,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::Forbidden
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached

@@ -6,9 +6,11 @@
 use std::fmt::Write as _;
 
 use disvoice_protocol::{
-    FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink, Role, Status,
-    Timestamp, UserId,
+    FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink, Status, Timestamp,
+    UserId,
 };
+
+use crate::state::Role;
 
 use super::describe::ToolReply;
 use super::explain;
@@ -115,7 +117,7 @@ fn label(name: &str, state: FeatureState) -> String {
 }
 
 fn push_user(text: &mut String, presence: &Presence, profile: &Profile) {
-    let role = match profile.role {
+    let role = match Role::of(&profile.standing) {
         Role::Admin => "admin",
         Role::Member => "membre",
     };

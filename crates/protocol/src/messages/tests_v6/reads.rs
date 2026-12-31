@@ -168,7 +168,7 @@ fn attachment_limits_hold_on_a_frame() {
     let created = |ids: &[u64]| {
         let value = json!({"type": "message_created", "message": {
             "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-            "author_avatar": null, "body": null, "attachments": file_entries(ids),
+            "author_avatar": null, "author_role": 4, "body": null, "attachments": file_entries(ids),
             "mention_spans": [], "kind": "text", "created_at": 0, "edited_at": null,
             "mentions": {"kind": "users", "users": []}, "reply": null,
             "pin": "unpinned", "link_preview": null}});
@@ -217,7 +217,7 @@ fn message_without_text_nor_file_is_refused() {
     assert!(send(json!({"body": "a", "attachments": [1, 1]})).is_err());
     let created = json!({"type": "message_created", "message": {
         "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-        "author_avatar": null, "body": null, "attachments": [], "mention_spans": [], "kind": "text",
+        "author_avatar": null, "author_role": 4, "body": null, "attachments": [], "mention_spans": [], "kind": "text",
         "created_at": 0, "edited_at": null,
         "mentions": {"kind": "users", "users": []}, "reply": null,
         "pin": "unpinned", "link_preview": null}});

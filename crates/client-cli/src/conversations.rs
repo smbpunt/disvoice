@@ -73,7 +73,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Disconnected { .. }
         | ServerMessage::UserConnected { .. }
         | ServerMessage::UserDisconnected { .. }
-        | ServerMessage::RoleChanged { .. }
+        | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }

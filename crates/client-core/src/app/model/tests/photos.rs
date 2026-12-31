@@ -5,8 +5,9 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    AvatarId, History, HistoryState, MentionSet, MentionedUsers, ProfileEvent, Role, ServerMessage,
+    AvatarId, History, HistoryState, MentionSet, MentionedUsers, ProfileEvent, ServerMessage,
 };
 use image::{DynamicImage, ImageFormat, RgbImage};
 

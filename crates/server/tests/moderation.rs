@@ -7,10 +7,11 @@ mod support;
 use std::sync::Arc;
 
 use common::{Client, config_with_admin, start_server, start_server_with_clock};
+use disvoice_client_core::Role;
 use disvoice_client_core::{ConnectError, Identity, ImportMode};
 use disvoice_protocol::{
-    BanDuration, BanExpiry, BanSeconds, CategoryName, DisconnectReason, ErrorCode, Role,
-    ServerAccess, ServerMessage, ServerName, ServerPassword, Timestamp, UserId,
+    BanDuration, BanExpiry, BanSeconds, CategoryName, DisconnectReason, ErrorCode, ServerAccess,
+    ServerMessage, ServerName, ServerPassword, Timestamp, UserId,
 };
 use disvoice_server::ManualClock;
 use support::{rejection, wait_for};
@@ -160,7 +161,7 @@ async fn unban_lets_the_identity_back_and_is_refused_to_members() {
         .connect(server.local_addr(), "cible", None)
         .await
         .unwrap();
-    assert_eq!(back.welcome().role, Role::Member);
+    assert_eq!(back.welcome().role(), Role::Member);
     assert_eq!(rejection(chief.unban(key).await), ErrorCode::NotFound);
     server.shutdown().await;
 }
@@ -229,10 +230,7 @@ async fn roles_are_promoted_demoted_and_persisted() {
     let category = || CategoryName::new("Nouvelle").unwrap();
 
     chief.set_role(alice_id, Role::Admin).await.unwrap();
-    let promoted = ServerMessage::RoleChanged {
-        user_id: alice_id,
-        role: Role::Admin,
-    };
+    let promoted = common::roles::role_changed(alice_id, Role::Admin);
     wait_for(&mut alice, |m| *m == promoted).await;
     alice.create_category(category()).await.unwrap();
     alice.close().await.unwrap();
@@ -240,14 +238,11 @@ async fn roles_are_promoted_demoted_and_persisted() {
         .connect(server.local_addr(), "alice", None)
         .await
         .unwrap();
-    assert_eq!(alice.welcome().role, Role::Admin);
+    assert_eq!(alice.welcome().role(), Role::Admin);
 
     // The file no longer imposes anything: the demoted chief becomes a member.
     alice.set_role(chief_id, Role::Member).await.unwrap();
-    let chief_demoted = ServerMessage::RoleChanged {
-        user_id: chief_id,
-        role: Role::Member,
-    };
+    let chief_demoted = common::roles::role_changed(chief_id, Role::Member);
     wait_for(&mut chief, |m| *m == chief_demoted).await;
     assert_eq!(
         rejection(chief.create_category(category()).await),
@@ -260,18 +255,12 @@ async fn roles_are_promoted_demoted_and_persisted() {
     );
     alice.create_category(category()).await.unwrap();
     alice.set_role(chief_id, Role::Admin).await.unwrap();
-    let chief_promoted = ServerMessage::RoleChanged {
-        user_id: chief_id,
-        role: Role::Admin,
-    };
+    let chief_promoted = common::roles::role_changed(chief_id, Role::Admin);
     wait_for(&mut chief, |m| *m == chief_promoted).await;
     chief.create_category(category()).await.unwrap();
 
     chief.set_role(alice_id, Role::Member).await.unwrap();
-    let demoted = ServerMessage::RoleChanged {
-        user_id: alice_id,
-        role: Role::Member,
-    };
+    let demoted = common::roles::role_changed(alice_id, Role::Member);
     wait_for(&mut alice, |m| *m == demoted).await;
     assert_eq!(
         rejection(alice.create_category(category()).await),

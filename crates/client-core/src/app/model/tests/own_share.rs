@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{Role, ServerMessage, ShareAudio, VideoEvent};
+use crate::state::Role;
+use disvoice_protocol::{ServerMessage, ShareAudio, VideoEvent};
 
 use super::call::salon_item;
 use super::share::{A, go_live, in_voice, launcher, started};
@@ -190,10 +191,7 @@ fn an_admin_sees_who_watches_until_demoted() {
     let nobody = Some("Aucun spectateur");
     assert_eq!(row(&harness, CAROLE).watchers.as_deref(), nobody);
 
-    let demoted = ServerMessage::RoleChanged {
-        user_id: user(ME),
-        role: Role::Member,
-    };
+    let demoted = crate::state::role::fixtures::my_role(Role::Member);
     harness.message(A, demoted);
     assert_eq!(row(&harness, BOB).watchers, None);
     assert_eq!(header(&harness), None);

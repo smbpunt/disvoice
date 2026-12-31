@@ -87,6 +87,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::Forbidden => "Admins only",
         ErrorCode::NotFound => "Not found (deleted in the meantime?)",
         ErrorCode::InvalidState => "Not possible right now",
+        ErrorCode::RoleCycle => "Not possible: that role already has the rights of this one",
         ErrorCode::HandshakeTimeout => "The server did not get an answer in time",
         ErrorCode::Internal => "Internal server error",
         ErrorCode::InvalidConfig { line, message } => {

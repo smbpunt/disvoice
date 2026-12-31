@@ -2,8 +2,9 @@
 //! (limit, right), closed source, share without sound, image too heavy,
 //! unavailability by system, stop by an admin, voice left.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareEnd, ShareInfo, ShareSource,
+    ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareEnd, ShareInfo, ShareSource,
     ShareStopReason,
 };
 

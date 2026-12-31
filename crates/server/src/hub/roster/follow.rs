@@ -3,17 +3,21 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{DisconnectReason, Role, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChangedMembers, DisconnectReason, MAX_CHANGED_MEMBERS, MemberStanding, RoleEvent,
+    ServerMessage, Standing, UserId,
+};
 
-use super::visibility::{Presence, Watcher};
 use super::{Roster, deliver};
 use crate::hub::Repeated;
-use crate::rights::{self, Action, Denied, RightsRevision, RightsTable};
+use crate::rights::{self, Denied, Gesture, Powers, RightsRevision, RightsTable};
 
 impl Roster {
-    /// Role of this identity, connected or not; `None` if it is unknown.
-    pub(crate) fn role_of(&self, user: UserId) -> Option<Role> {
-        self.rights.role_of(user)
+    /// What this identity may do, connected or not, and the roles that the
+    /// others read; `None` if it is unknown.
+    pub(crate) fn standing_of(&self, user: UserId) -> Option<(Powers, Standing)> {
+        let powers = self.rights.powers_of(user)?;
+        Some((powers, self.rights.roles().standing_of(user)?))
     }
 
     /// Number of the rights applied.
@@ -22,41 +26,38 @@ impl Roster {
     }
 
     /// Applies a table: roles and channels change together, then
-    /// `layout_changed` and `role_changed` say what did. An older table is
-    /// ignored. A session whose identity it does not know is closed: it has no
-    /// right left.
+    /// `layout_changed`, `roles_changed` and `member_roles_changed` say what
+    /// did. An older table is ignored. A session whose identity it does not
+    /// know is closed: it has no right left.
     pub(crate) fn follow(&mut self, table: Arc<RightsTable>) {
         if table.revision() <= self.rights.revision() {
             return;
         }
         let before = std::mem::replace(&mut self.rights, table);
         self.policies.update(self.rights.layout());
-        let (mut changed, mut unknown) = (Vec::new(), Vec::new());
         for user in self.online() {
-            let role = self.rights.role_of(user);
-            match (role, self.entries.get_mut(user)) {
-                (Some(role), Some(entry)) if entry.session.user.role != role => {
-                    entry.session.user.role = role;
-                    changed.push((user, role));
+            match (self.standing_of(user), self.entries.get_mut(user)) {
+                (Some((powers, standing)), Some(entry)) => {
+                    entry.session.powers = powers;
+                    entry.session.user.standing = standing;
                 }
-                (None, Some(_)) => unknown.push(user),
-                (Some(_), _) | (None, None) => {}
+                (None, Some(_)) => {
+                    self.close(user);
+                }
+                (_, None) => {}
             }
-        }
-        for user in unknown {
-            self.close(user);
         }
         if before.layout() != self.rights.layout() {
             self.announce_layout();
         }
-        for (user, role) in changed {
-            self.announce_role(user, role);
+        if before.roles() != self.rights.roles() {
+            self.announce_roles(&before);
         }
     }
 
     /// Disconnects `user` for `by`, if they may; `false` if `user` is offline.
     pub(crate) fn kick(&mut self, by: UserId, user: UserId) -> Result<bool, Denied> {
-        self.rights.authorize(by, Action::Moderate)?;
+        self.rights.roles().act_on(by, user, Gesture::Kick)?;
         Ok(self.disconnect(user, DisconnectReason::Kicked))
     }
 
@@ -65,9 +66,12 @@ impl Roster {
         match repeated {
             Repeated::Layout => self.announce_layout(),
             Repeated::Role(user) => {
-                if let Some(role) = self.role_of(user) {
-                    self.announce_role(user, role);
-                }
+                let standing = self.rights.roles().standing_of(user);
+                let member = standing.map(|standing| MemberStanding {
+                    user_id: user,
+                    standing,
+                });
+                self.announce_standings(member.as_slice());
             }
         }
     }
@@ -91,25 +95,38 @@ impl Roster {
         });
     }
 
-    /// `role_changed` (F75) to this online user and to the sessions that see
-    /// them, nobody else; an invisible user out of voice is told alone, as an
-    /// offline user is told nobody.
-    fn announce_role(&mut self, user_id: UserId, role: Role) {
-        let Some(entry) = self.entries.get(user_id) else {
-            return;
-        };
-        let (itself, other) = (
-            entry.seen_by(Watcher::Itself),
-            entry.seen_by(Watcher::Other),
-        );
-        let changed = ServerMessage::RoleChanged { user_id, role };
-        deliver(&mut self.entries, |id, _| {
-            let seen = match Watcher::of(id, user_id) {
-                Watcher::Itself => itself,
-                Watcher::Other => other,
-            };
-            (seen != Presence::Hidden).then(|| changed.clone())
+    /// `roles_changed` to each session that no longer reads the roles, or what
+    /// it may do, as in `before`; then `member_roles_changed` for the members
+    /// whose roles are not what they were.
+    fn announce_roles(&mut self, before: &RightsTable) {
+        let rights = Arc::clone(&self.rights);
+        let (old, now) = (before.roles(), rights.roles());
+        deliver(&mut self.entries, |user, _| {
+            if now.reads_like(old, user) {
+                return None;
+            }
+            // The database refuses what the protocol would.
+            let roles = now.view_for(user).inspect_err(|error| {
+                tracing::error!("roles not told to {user}: {error}");
+            });
+            let roles = roles.ok()?;
+            Some(ServerMessage::Roles(RoleEvent::RolesChanged { roles }))
         });
+        self.announce_standings(&now.changed_since(old));
+    }
+
+    /// `member_roles_changed` to everyone, whether these members are connected,
+    /// away or invisible: nothing in it tells which (F594).
+    fn announce_standings(&mut self, members: &[MemberStanding]) {
+        for some in members.chunks(MAX_CHANGED_MEMBERS) {
+            match ChangedMembers::new(some.to_vec()) {
+                Ok(members) => {
+                    let changed = RoleEvent::MemberRolesChanged { members };
+                    self.broadcast(None, &ServerMessage::Roles(changed));
+                }
+                Err(error) => tracing::error!("roles of members not told: {error}"),
+            }
+        }
     }
 }
 

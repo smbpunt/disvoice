@@ -3,7 +3,8 @@
 //! "Clear", refusal of an already taken shortcut, what the listening follows, and
 //! the press of a shortcut, which does what the button does.
 
-use disvoice_protocol::{Role, ServerMessage, ServerMute};
+use crate::state::Role;
+use disvoice_protocol::{ServerMessage, ServerMute};
 
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::Command;

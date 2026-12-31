@@ -1,7 +1,8 @@
 //! `screen` session lost, voice still there (F476): the outgoing share
 //! resumes, with the watched one if there is one, a few times in a row.
 
-use disvoice_protocol::{ClientMessage, Role, ShareAudio};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ShareAudio};
 
 use super::share::{A, go_live, in_voice, share_commands, share_request};
 use super::share_watch::{receive, two_shares, watch, watch_answer};

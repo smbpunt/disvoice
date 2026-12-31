@@ -19,9 +19,10 @@ use std::path::Path;
 use avatar_common::GENERAL;
 use common::{Client, config_with_admin};
 use direct_common::direct_with;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     CleanupAction, ClientMessage, ConfigEvent, ConfigRequest, ConfigRevision, Days, DeletionPolicy,
-    ErrorCode, QuotaScope, Retention, Role, ServerMessage, ThemeId,
+    ErrorCode, QuotaScope, Retention, ServerMessage, ThemeId,
 };
 use files_common::{Session, file, get, stored_files};
 use server_theme_common::{
@@ -97,7 +98,7 @@ async fn the_image_counts_in_no_member_quota() {
     let limits = quotas(None, Some(1_000));
     set_limits(&mut root, limits).await.unwrap();
     let user_id = alice.user_id;
-    let role = |role| ClientMessage::SetRole { user_id, role };
+    let role = |role| common::roles::set_role(user_id, role);
     assert_eq!(root.ask(role(Role::Admin)).await.0, Ok(()));
     give(&mut alice, address, "Braise", Some(&heavy_png(900, 1))).await;
     assert_eq!(root.ask(role(Role::Member)).await.0, Ok(()));

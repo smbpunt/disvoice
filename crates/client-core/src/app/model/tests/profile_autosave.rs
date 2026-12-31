@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{AvatarId, LinkSite, Nickname, ProfileRequest, Role, Tagline};
+use crate::state::Role;
+use disvoice_protocol::{AvatarId, LinkSite, Nickname, ProfileRequest, Tagline};
 
 use super::gesture_lines::press_twice;
 use super::profile_page::{ALPHA, answer, github, mine, open, profile, sent};

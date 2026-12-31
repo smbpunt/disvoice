@@ -172,10 +172,11 @@ mod windows;
 
 use std::sync::LazyLock;
 
+use crate::state::Role;
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
-    ChannelName, ChatMessage, MessageBody, MessageId, Nickname, OnlineUser, Position, Role,
-    ServerAccess, ServerName, ServerSnapshot, Timestamp, UnreadCount, UserId, VoiceState,
+    ChannelName, ChatMessage, MessageBody, MessageId, Nickname, OnlineUser, Position, ServerAccess,
+    ServerName, ServerSnapshot, Timestamp, UnreadCount, UserId, VoiceState,
 };
 
 use crate::app::command::Command;
@@ -230,6 +231,7 @@ pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
         id: message_id(id),
         channel_id: channel(channel_id),
         author_id: user(author),
+        author_role: disvoice_protocol::RoleId::new(2).unwrap(),
         author_nickname: Nickname::new(if author == ME { "alice" } else { "bob" }).unwrap(),
         author_avatar: None,
         content: disvoice_protocol::MessageContent::text(
@@ -273,7 +275,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
     let online = |id, nickname: &str| OnlineUser {
         user_id: user(id),
         nickname: Nickname::new(nickname).unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status: disvoice_protocol::Status::Online,
         avatar: None,
     };
@@ -286,8 +288,8 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
     Welcome {
         user_id: user(ME),
         nickname: Nickname::new("alice").unwrap(),
-        role,
         server: ServerSnapshot {
+            roles: crate::state::role::fixtures::roles(role),
             playbacks: Vec::new(),
             webcams: Vec::new(),
             video_limits: disvoice_protocol::VideoLimits::default(),

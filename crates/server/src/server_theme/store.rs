@@ -5,7 +5,7 @@
 //! with its last reference, never through a cleanup or the retention.
 
 use disvoice_protocol::{
-    BackgroundSize, ErrorCode, Role, ServerTheme, ThemeBackground, ThemeId, ThemeValues, Timestamp,
+    BackgroundSize, ErrorCode, ServerTheme, ThemeBackground, ThemeId, ThemeValues, Timestamp,
     UploadContent, UploadId,
 };
 
@@ -15,7 +15,7 @@ use crate::files::{
     UploadWriter, Usage, UsageReader, check_stored, ready_upload,
 };
 use crate::provisioning::Atomic;
-use crate::rights::{Denied, SessionKey, authorize_server_theme};
+use crate::rights::{Denied, Powers, SessionKey, authorize_server_theme};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
@@ -156,14 +156,14 @@ pub(crate) fn announced_image<S: UploadReader>(
     })
 }
 
-/// `set_server_theme` by session `caller` of role `role` at `now`, its values
+/// `set_server_theme` by session `caller` with these powers at `now`, its values
 /// and its image already checked, in one transaction: the role, the upload
 /// again (it may have ended meanwhile), then the total quota, which the image
 /// already counts in. Accepted, the upload becomes the image and leaves the
 /// pending ones; refused, nothing changes.
 pub(crate) fn put<S>(
     store: &mut S,
-    (caller, role, now): (SessionKey, Role, Timestamp),
+    (caller, powers, now): (SessionKey, Powers, Timestamp),
     values: &CheckedValues,
     image: Option<&CheckedImage>,
 ) -> Result<ThemeId, ServerThemeError>
@@ -171,7 +171,7 @@ where
     S: UploadReader + UploadWriter + UsageReader + SettingsStore + ServerThemeWriter + Atomic,
 {
     store.atomically(|store| {
-        authorize_server_theme(role)?;
+        authorize_server_theme(powers)?;
         let background = match image {
             Some(checked) => Some(take_background(store, (caller, now), checked)?),
             None => None,
@@ -205,14 +205,14 @@ where
     Ok(StoredBackground { content, image })
 }
 
-/// `remove_server_theme` by a caller of role `role`, in one transaction: the
+/// `remove_server_theme` by a caller with these powers, in one transaction: the
 /// role, then the theme (`not_found` without one).
-pub(crate) fn remove<S>(store: &mut S, role: Role) -> Result<(), ServerThemeError>
+pub(crate) fn remove<S>(store: &mut S, powers: Powers) -> Result<(), ServerThemeError>
 where
     S: ServerThemeWriter + Atomic,
 {
     store.atomically(|store| {
-        authorize_server_theme(role)?;
+        authorize_server_theme(powers)?;
         if !store.clear_server_theme()? {
             return Err(ServerThemeError::NotFound);
         }

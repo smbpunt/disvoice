@@ -5,7 +5,7 @@ use disvoice_protocol::{FeatureState, PublicKey};
 use rusqlite::{Connection, OptionalExtension};
 
 use super::profile_parts::{feature_from_sql, feature_to_sql};
-use super::{RightsTouch, SqliteStore, decode};
+use super::{SqliteStore, decode};
 use crate::playback::settings::{CompanionKey, PlaybackSettings, PlaybackSettingsWriter};
 use crate::storage::StoreError;
 
@@ -35,7 +35,7 @@ impl PlaybackSettingsWriter for SqliteStore {
             [feature_to_sql(state)],
         )?;
         // Who may launch depends on it (F542).
-        self.rights = RightsTouch::Touched;
+        self.touch_rights();
         Ok(())
     }
 

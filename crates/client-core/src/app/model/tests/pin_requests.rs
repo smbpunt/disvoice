@@ -3,7 +3,8 @@
 //! the next page, list emptied, jump refused, pin line and
 //! replaced window, list closed by the call view.
 
-use disvoice_protocol::{ErrorCode, History, HistoryState, PinnedMessages, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ErrorCode, History, HistoryState, PinnedMessages, ServerMessage};
 
 use super::pins::{
     DONE, MORE, SERVER, chat, list, listed, opened, pins, pins_request, refuse, shown, toggle,

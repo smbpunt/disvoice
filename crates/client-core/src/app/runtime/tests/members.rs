@@ -179,7 +179,7 @@ async fn an_offline_member_is_changed_banned_and_forgiven() {
     let row = members(&view).offline.rows[0].clone();
     world.act(AdminMemberIntent::SetRole(
         row.id,
-        disvoice_protocol::Role::Admin,
+        crate::state::Role::Admin,
     ));
     world
         .until("the new role", |members| {

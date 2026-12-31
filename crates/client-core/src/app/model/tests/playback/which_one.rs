@@ -1,7 +1,8 @@
 //! Which one a command acts on (F514, F521): the music, the video, or a
 //! question when both play and none is named.
 
-use disvoice_protocol::{PlaybackAction, PlaybackMedia, PlaybackRequest, PlaybackState, Role};
+use crate::state::Role;
+use disvoice_protocol::{PlaybackAction, PlaybackMedia, PlaybackRequest, PlaybackState};
 
 use super::commands::{chatting, composer, draft, enter, queued, refused};
 use super::*;

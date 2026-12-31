@@ -156,7 +156,7 @@ fn a_first_message_deleted_leaves_no_badge() {
 fn a_single_direct_message_sorts_its_server_first() {
     let mut harness = one_direct_unread();
     let other = crate::servers::ServerId(2);
-    harness.connect_in_background(2, "Ailleurs", disvoice_protocol::Role::Member);
+    harness.connect_in_background(2, "Ailleurs", crate::state::Role::Member);
     let cards = busy(&harness).cards;
     let order: Vec<_> = cards.iter().map(|card| card.server).collect();
     assert_eq!(order, [SERVER, other]);
@@ -169,7 +169,7 @@ fn a_single_direct_message_sorts_its_server_first() {
 #[test]
 fn your_servers_counts_it_and_sorts_its_server_first() {
     let mut harness = one_direct_unread();
-    harness.connect_in_background(2, "Ailleurs", disvoice_protocol::Role::Member);
+    harness.connect_in_background(2, "Ailleurs", crate::state::Role::Member);
     harness.intent(Intent::OpenServers);
     let view = library(&harness);
     let cards: Vec<(&str, &str)> = view

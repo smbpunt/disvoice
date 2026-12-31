@@ -113,7 +113,7 @@ fn the_marks_stay_without_attenuation() {
 #[test]
 fn from_outside_the_channel_nobody_speaks() {
     let mut harness = Harness::new();
-    harness.connect(1, "Les Veilleurs", disvoice_protocol::Role::Member);
+    harness.connect(1, "Les Veilleurs", crate::state::Role::Member);
     speaks(&mut harness, BOB, SpeakingState::Speaking);
     priority(&mut harness, BOB, PriorityState::Priority);
     let bob = found(salon_item(&harness).participants, BOB);

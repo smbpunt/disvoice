@@ -2,7 +2,8 @@
 //! server on screen, whatever is open over it, and never on "Home", on "Your
 //! servers" nor in the settings.
 
-use disvoice_protocol::{Role, ServerTheme};
+use crate::state::Role;
+use disvoice_protocol::ServerTheme;
 use disvoice_theme::{ColorKey, Rgb};
 
 use super::Harness;

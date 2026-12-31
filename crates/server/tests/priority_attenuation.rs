@@ -9,9 +9,10 @@ mod raw_common;
 mod support;
 
 use common::{Client, config_with_admin, start_server};
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
-    PriorityAttenuation, PriorityEvent, PriorityRequest, Role, ServerMessage,
+    PriorityAttenuation, PriorityEvent, PriorityRequest, ServerMessage,
 };
 use files_common::Session;
 use mirror_common::{Paths, SETTLE, log_until, mirror_file, start_mirrored};
@@ -110,10 +111,7 @@ async fn a_refreshed_view_carries_the_attenuation() {
     let mut root = Session::open(address, &admin, "root").await;
     let mut bob = Session::open(address, &Client::new(), "bob").await;
     set(&mut root, 40).await.0.unwrap();
-    let request = ClientMessage::SetRole {
-        user_id: bob.user_id,
-        role: Role::Admin,
-    };
+    let request = common::roles::set_role(bob.user_id, Role::Admin);
     root.ask(request).await.0.unwrap();
     let refreshed = bob
         .wait_for(|m| matches!(m, ServerMessage::ViewRefreshed { .. }))

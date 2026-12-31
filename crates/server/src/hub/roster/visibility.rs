@@ -95,7 +95,8 @@ pub(crate) fn announcement(
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Nickname, Role};
+    use crate::rights::fixtures::{Rank, standing_of};
+    use disvoice_protocol::Nickname;
 
     use super::*;
 
@@ -145,7 +146,7 @@ mod tests {
         OnlineUser {
             user_id: UserId::new(1).unwrap(),
             nickname: Nickname::new("alice").unwrap(),
-            role: Role::Member,
+            standing: standing_of(Rank::Member),
             status: Status::Invisible,
             avatar: None,
         }

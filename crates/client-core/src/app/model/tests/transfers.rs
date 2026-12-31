@@ -4,9 +4,10 @@
 
 use std::path::PathBuf;
 
+use crate::state::Role;
 use disvoice_protocol::{
     Attachment, ClientMessage, ErrorCode, FileId, FileKind, FileName, FilePolicy, FileRequest,
-    FileSize, MessageBody, Role, ServerMessage, TextContent, UploadId,
+    FileSize, MessageBody, ServerMessage, TextContent, UploadId,
 };
 
 use super::attach::{attach, files, notice, prepared, requests, set_files};

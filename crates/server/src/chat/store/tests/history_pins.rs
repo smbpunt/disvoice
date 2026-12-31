@@ -68,7 +68,7 @@ fn an_unreadable_pin_is_not_named<S: Setup>(mut store: S) {
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let shared = post(&mut store, member(alice), full, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = viewer(Role::Member, carol.history_floor);
+    let carol = viewer(Powers::member(), carol.history_floor);
     for id in [old, shared] {
         pin(&mut store, admin(bob), id).unwrap();
     }

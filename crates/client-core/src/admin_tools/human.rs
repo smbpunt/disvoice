@@ -54,6 +54,7 @@ fn rejected(code: &ErrorCode) -> String {
         ErrorCode::ConfigTooLarge => "la configuration est trop grande",
         ErrorCode::NotFound => "élément introuvable (déjà supprimé, ou utilisateur parti)",
         ErrorCode::InvalidState => "action impossible dans l'état actuel du serveur",
+        ErrorCode::RoleCycle => "ce rôle hérite déjà des droits de celui-ci",
         ErrorCode::Internal => "erreur interne du serveur",
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage

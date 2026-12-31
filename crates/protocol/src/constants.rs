@@ -6,7 +6,7 @@ pub use playback::*;
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 16;
+pub const PROTOCOL_VERSION: u32 = 17;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -359,3 +359,10 @@ pub const MAX_THEME_BACKGROUND_PIXELS: u64 = 2_560;
 /// Maximum surface of the background image of a theme, in pixels: that of a
 /// 2,560 x 1,440 image (V1.13, X8).
 pub const MAX_THEME_BACKGROUND_AREA: u64 = 3_686_400;
+
+/// Most roles of a server, built-in ones included (F592).
+pub const MAX_ROLES: usize = 50;
+/// Maximum length of the name of a role, in characters (F592).
+pub const MAX_ROLE_NAME_CHARS: usize = 32;
+/// Most members told by one `member_roles_changed`: more go in several.
+pub const MAX_CHANGED_MEMBERS: usize = 40;

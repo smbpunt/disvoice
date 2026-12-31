@@ -67,6 +67,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::WebcamLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
+        | ErrorCode::RoleCycle
         | ErrorCode::FilesNotAllowed
         | ErrorCode::FileTooLarge { .. }
         | ErrorCode::StorageQuotaReached { .. }

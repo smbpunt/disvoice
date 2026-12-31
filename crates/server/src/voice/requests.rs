@@ -33,8 +33,8 @@ pub(crate) async fn join(
     Ok(())
 }
 
-/// `move_voice` (F110): an admin moves a user in voice to another
-/// voice channel, reserved included. A member moved into a reserved
+/// `move_voice` (F110): a moderator moves a user in voice to another
+/// voice channel, both among those they see (F600). A member moved into a reserved
 /// channel is invited there: they receive `voice_moved`, the presences of the
 /// move, then `view_refreshed` with this channel.
 pub(crate) async fn move_user(
@@ -57,7 +57,7 @@ pub(crate) async fn move_user(
     Ok(())
 }
 
-/// `remove_from_voice` (F111): an admin removes a user from voice; they
+/// `remove_from_voice` (F111): a moderator removes a user from voice; they
 /// stay connected.
 pub(crate) async fn remove_user(
     context: &Context,

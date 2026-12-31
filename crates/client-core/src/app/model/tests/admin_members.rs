@@ -3,8 +3,9 @@
 
 use std::time::Duration;
 
+use crate::state::Role;
 use disvoice_protocol::{
-    BanDuration, BanExpiry, BanSeconds, ClientMessage, ErrorCode, ProfileRequest, PublicKey, Role,
+    BanDuration, BanExpiry, BanSeconds, ClientMessage, ErrorCode, ProfileRequest, PublicKey,
 };
 
 use super::admin::{admin, admin_harness, panel, request};
@@ -82,10 +83,7 @@ fn the_role_is_a_dropdown() {
         let labels: Vec<&str> = role.options.iter().map(|o| o.label.as_str()).collect();
         assert_eq!(labels, ["Membre", "Admin"]);
         let commands = harness.choose(&role, "Admin");
-        let expected = ClientMessage::SetRole {
-            user_id: user(id),
-            role: Role::Admin,
-        };
+        let expected = crate::state::role::fixtures::set_role(user(id), Role::Admin);
         assert_eq!(request(&commands), Some(expected));
         // Nothing changes before the server says so.
         assert_eq!(row(&harness, id).commands.unwrap().role.value, "Membre");

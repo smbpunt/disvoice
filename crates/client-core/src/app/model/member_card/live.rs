@@ -4,7 +4,9 @@
 //! nickname, the role and the picture follow their own events. A step
 //! whose action is no longer offered goes away.
 
-use disvoice_protocol::{ClientMessage, ProfileEvent, ProfileRequest, ServerMessage, UserId};
+use disvoice_protocol::{
+    ClientMessage, ProfileEvent, ProfileRequest, RoleEvent, ServerMessage, UserId,
+};
 
 use super::super::super::command::{Asked, Command};
 use super::super::super::intent::CardTarget;
@@ -163,9 +165,10 @@ fn follow(card: &mut MemberCard, user: UserId, message: &ServerMessage) -> Follo
         Fetched::Shown(profile) => Some(profile),
         Fetched::Waiting | Fetched::Failed(_) => None,
     };
-    if let ServerMessage::RoleChanged { user_id, role } = message {
-        if let Some(profile) = shown.filter(|_| *user_id == user) {
-            profile.role = *role;
+    if let ServerMessage::Roles(RoleEvent::MemberRolesChanged { members }) = message {
+        let member = members.as_slice().iter().find(|told| told.user_id == user);
+        if let Some((profile, member)) = shown.zip(member) {
+            profile.standing = member.standing.clone();
         }
         return Follow::Done;
     }

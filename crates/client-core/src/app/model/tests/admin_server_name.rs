@@ -1,7 +1,8 @@
 //! The name of the server, changed by its pencil in the "Server" tab (F568,
 //! F573).
 
-use disvoice_protocol::{BanExpiry, ClientMessage, ErrorCode, Role, ServerMessage, ServerName};
+use crate::state::Role;
+use disvoice_protocol::{BanExpiry, ClientMessage, ErrorCode, ServerMessage, ServerName};
 
 use super::admin_page_escape::page;
 use super::alerts::role;

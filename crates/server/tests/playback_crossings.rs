@@ -11,9 +11,10 @@ mod raw_common;
 mod youtube_common;
 
 use common::Client;
+use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ClientMessage, PlaybackFailure, PlaybackPolicy, PlaybackTarget,
-    Role, ServerMessage, UserId,
+    ServerMessage, UserId,
 };
 use files_common::Session;
 use play_common::{
@@ -37,7 +38,7 @@ async fn ask(bench: &Bench, session: &mut Session, text: ChannelId, title: &str)
 }
 
 fn set_role(user_id: UserId, role: Role) -> ClientMessage {
-    ClientMessage::SetRole { user_id, role }
+    common::roles::set_role(user_id, role)
 }
 
 /// Everything goes on while YouTube is slow: what plays, the requests of the

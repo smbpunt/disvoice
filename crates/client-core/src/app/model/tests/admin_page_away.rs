@@ -1,7 +1,8 @@
 //! The administration page when I may no longer be there, or when its server
 //! is away (F579).
 
-use disvoice_protocol::{BanExpiry, GifLibraryState, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{BanExpiry, GifLibraryState, ServerMessage};
 
 use super::admin_channels::rows;
 use super::alerts::role;

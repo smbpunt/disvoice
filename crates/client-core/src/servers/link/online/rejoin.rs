@@ -111,6 +111,7 @@ impl Online<'_> {
             // Channel deleted, became text, rights...: given up.
             ErrorCode::NotFound
             | ErrorCode::InvalidState
+            | ErrorCode::RoleCycle
             | ErrorCode::Forbidden
             | ErrorCode::UnsupportedVersion { .. }
             | ErrorCode::MalformedMessage

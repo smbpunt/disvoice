@@ -104,7 +104,7 @@ pub use disvoice_protocol::LinkSite;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId,
-    PublicKey, Role, Status, UserId,
+    PublicKey, Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).

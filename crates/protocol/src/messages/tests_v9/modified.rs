@@ -8,7 +8,7 @@ use super::{assert_server, read_client, user};
 use crate::*;
 
 fn welcome_json() -> Value {
-    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
+    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
         "categories": [], "channels": [], "users": [], "voice_states": [],
         "unread": [{"channel_id": 41, "count": 2, "mentions": 0, "everyone_mentions": 0,
                     "replies": 0}],
@@ -22,8 +22,7 @@ fn welcome_json() -> Value {
                      "server_photo": "enabled", "link_previews": "disabled",
                      "playback": "enabled", "music": "disabled"},
         "direct_peers": [{"user_id": 3, "messages": 12}, {"user_id": 2, "messages": 1}]});
-    json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
-        "server": snapshot, "file_token": "A".repeat(43), "direct_policy": "nobody",
+    json!({"type": "welcome", "user_id": 1, "nickname": "alice", "server": snapshot, "file_token": "A".repeat(43), "direct_policy": "nobody",
         "blocked": [2, 5]})
 }
 
@@ -82,7 +81,7 @@ fn welcome_lists_are_bounded() {
 
 #[test]
 fn profile_carries_direct() {
-    let full = json!({"user_id": 7, "nickname": "Alice", "role": "member", "status": null,
+    let full = json!({"user_id": 7, "nickname": "Alice", "roles": [4], "protections": [], "status": null,
         "tagline": null, "links": [], "avatar": null, "member_since": 0, "message_count": 0,
         "direct": "banned"});
     let profile: Profile = serde_json::from_value(full.clone()).unwrap();

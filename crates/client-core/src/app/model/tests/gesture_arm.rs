@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{LinkSite, ProfileRequest, Role};
+use crate::state::Role;
+use disvoice_protocol::{LinkSite, ProfileRequest};
 
 use super::Harness;
 use super::library::{act, library, saved_library, three_servers};

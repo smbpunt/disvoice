@@ -1,7 +1,8 @@
 //! A click on a GIF (F250): `send_gif` as a reply, the strip and the
 //! picker kept until the server accepts, one send at a time.
 
-use disvoice_protocol::{ClientMessage, ErrorCode, FileRequest, Role, SendGif};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode, FileRequest, SendGif};
 
 use super::super::pins::{SERVER, chat, opened};
 use super::super::{ANNONCES, Harness, channel, message_id};

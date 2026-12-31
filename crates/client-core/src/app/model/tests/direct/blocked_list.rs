@@ -2,9 +2,10 @@
 //! of my blocked members as the server gives it, « Débloquer », and «
 //! Refuser les messages privés » beside the sentence on encryption.
 
+use crate::state::Role;
 use disvoice_protocol::{
     BlockedIds, BlockedUser, BlockedUsers, ClientMessage, DirectEvent, DirectPolicy, DirectRequest,
-    Nickname, ProfileEvent, RequestId, Role, ServerMessage,
+    Nickname, ProfileEvent, RequestId, ServerMessage,
 };
 
 use super::super::profile_page::{open, page};

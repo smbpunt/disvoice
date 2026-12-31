@@ -6,7 +6,7 @@
 
 use disvoice_protocol::{
     ConversationKind, DirectEvent, ErrorCode, MEMBER_SEARCH_SIZE, MemberMatch, MemberMatches,
-    MemberQuery, RequestId, Role, UserId,
+    MemberQuery, RequestId, UserId,
 };
 use disvoice_text::matches_nickname;
 
@@ -14,6 +14,7 @@ use super::store::MemberRow;
 use super::{features, run, send_to};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
+use crate::rights::Powers;
 use crate::rights::direct::{self, Target};
 
 /// The 25 first members of `rows` (by nickname) that `requester`, of role
@@ -21,7 +22,7 @@ use crate::rights::direct::{self, Target};
 fn matches(
     rows: Vec<MemberRow>,
     query: &str,
-    (requester, role): (UserId, Role),
+    (requester, powers): (UserId, Powers),
 ) -> Vec<MemberMatch> {
     rows.into_iter()
         .filter(|row| direct::can_find(requester, row.user_id, row.banned))
@@ -34,7 +35,7 @@ fn matches(
                 refuses: row.refuses,
             };
             MemberMatch {
-                direct: direct::availability(target, role),
+                direct: direct::availability(target, powers),
                 user_id: row.user_id,
                 nickname: row.nickname,
                 avatar: row.avatar,
@@ -53,12 +54,12 @@ pub(super) async fn search(
 ) -> Result<(), ErrorCode> {
     let requester = caller.user_id;
     let now = context.clock.now();
-    let (role, rows) = run(context, move |db| {
+    let (powers, rows) = run(context, move |db| {
         direct::enabled(features(db)?, ConversationKind::Direct)?;
-        Ok((db.role_now(requester)?, db.members_at(now)?))
+        Ok((db.powers_now(requester)?, db.members_at(now)?))
     })
     .await?;
-    let found = matches(rows, query.as_str(), (requester, role));
+    let found = matches(rows, query.as_str(), (requester, powers));
     let members = MemberMatches::new(found).map_err(internal)?;
     let event = DirectEvent::Members {
         request_id,
@@ -89,7 +90,7 @@ mod tests {
         let me = UserId::new(1).unwrap();
         let mut rows = vec![row(1, "anna", false), row(2, "anne", true)];
         rows.extend((3..40).map(|id| row(id, &format!("an{id}"), false)));
-        let found = matches(rows, "an", (me, Role::Member));
+        let found = matches(rows, "an", (me, Powers::member()));
         assert_eq!(found.len(), MEMBER_SEARCH_SIZE);
         assert!(found.iter().all(|m| m.user_id.get() >= 3));
         assert!(

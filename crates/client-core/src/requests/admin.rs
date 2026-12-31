@@ -2,9 +2,11 @@
 //! moderation (F108, F110, F111), reserved for admins.
 
 use disvoice_protocol::{
-    BanDuration, ChannelId, ClientMessage, PublicKey, Role, ServerMute, ServerName, ServerPassword,
-    UserId,
+    BanDuration, ChannelId, ClientMessage, ErrorCode, PublicKey, ServerMute, ServerName,
+    ServerPassword, UserId,
 };
+
+use crate::state::Role;
 
 use crate::connection::{Connection, ConnectionError};
 
@@ -29,9 +31,12 @@ impl Connection {
         self.request(ClientMessage::Unban { public_key }).await
     }
 
-    /// Promotes or demotes a user.
+    /// Makes a user an admin, or no longer one: gives them the admin role, or
+    /// takes it back.
     pub async fn set_role(&mut self, user_id: UserId, role: Role) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::SetRole { user_id, role }).await
+        let request = role.request(user_id, &self.welcome().server.roles);
+        let request = request.ok_or(ConnectionError::Rejected(ErrorCode::NotFound))?;
+        self.request(ClientMessage::Roles(request)).await
     }
 
     /// Mutes or unmutes a user's microphone, connected or not (F108).

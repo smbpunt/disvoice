@@ -1,6 +1,6 @@
 //! Serveurs, en français.
 
-use disvoice_protocol::Role;
+use crate::state::Role;
 
 use crate::app::ServerMenuItem;
 use crate::i18n::servers::{DialogLabel, HomeLabel, ServersLabel, ServersText};

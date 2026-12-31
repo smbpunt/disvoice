@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, ErrorCode, Role, ServerMessage, SpeakingState};
+use crate::state::Role;
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, SpeakingState};
 
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::Command;

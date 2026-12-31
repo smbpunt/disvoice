@@ -193,6 +193,7 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::TooManyAttempts { .. }
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::NicknameTaken
         | ErrorCode::ShareLimitReached

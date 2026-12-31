@@ -2,9 +2,10 @@
 //! order, « en vocal dans {salon} », « Voir tout ({n}) » and the click on
 //! a member.
 
+use crate::state::Role;
 use disvoice_protocol::{
     ClientMessage, DirectEvent, DirectPeer, DirectPeers, DirectRequest, ErrorCode, FeatureState,
-    Nickname, OnlineUser, PeerMessages, ProfileRequest, RequestId, Role, ServerMessage, Status,
+    Nickname, OnlineUser, PeerMessages, ProfileRequest, RequestId, ServerMessage, Status,
     VoiceState,
 };
 
@@ -22,7 +23,7 @@ fn online(id: u64, nickname: &str, status: Status) -> OnlineUser {
     OnlineUser {
         user_id: user(id),
         nickname: Nickname::new(nickname).unwrap(),
-        role: Role::Member,
+        standing: crate::state::role::fixtures::standing(Role::Member),
         status,
         avatar: None,
     }

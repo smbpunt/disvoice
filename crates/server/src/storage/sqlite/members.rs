@@ -6,16 +6,16 @@ use disvoice_protocol::{
 };
 
 use super::users::{expiry_from_sql, key_from_sql};
-use super::{SqliteStore, decode, id_from_sql, role_from_sql};
+use super::{SqliteStore, decode, id_from_sql};
 use crate::members::KnownMember;
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 /// Identifier, nickname and picture of a member.
 type NameRow = (i64, String, Option<String>);
 
-/// Every member: name, key among the admins, last seen, banned, end of ban.
+/// Every member: name, last seen, banned, end of ban.
 const MEMBERS: &str = "SELECT u.id, u.nickname, u.avatar_id,
-        EXISTS (SELECT 1 FROM admin_keys a WHERE a.public_key = u.public_key),
         u.last_seen_at, b.public_key IS NOT NULL, b.expires_at
      FROM users u LEFT JOIN bans b ON b.public_key = u.public_key";
 
@@ -35,26 +35,30 @@ fn banned_member((id, nickname, avatar): NameRow) -> Result<BannedMember, StoreE
 impl SqliteStore {
     /// Every member, in no order, with their last ban, active or not.
     pub(crate) fn known_members(&self) -> Result<Vec<KnownMember>, StoreError> {
+        let roles = self.roles_now()?;
         let mut statement = self.connection.prepare_cached(MEMBERS)?;
         let rows = statement.query_map([], |row| {
             let name: NameRow = (row.get(0)?, row.get(1)?, row.get(2)?);
-            let (admin, last_seen): (bool, Option<i64>) = (row.get(3)?, row.get(4)?);
-            let (banned, expires_at): (bool, Option<i64>) = (row.get(5)?, row.get(6)?);
+            let last_seen: Option<i64> = row.get(3)?;
+            let (banned, expires_at): (bool, Option<i64>) = (row.get(4)?, row.get(5)?);
             let ban: Option<BanExpiry> = banned.then(|| expiry_from_sql(expires_at));
-            Ok((name, admin, last_seen, ban))
+            Ok((name, last_seen, ban))
         })?;
         rows.map(|row| {
-            let (name, admin, last_seen, ban) = row?;
+            let (name, last_seen, ban) = row?;
             let BannedMember {
                 user_id,
                 nickname,
                 avatar,
             } = banned_member(name)?;
+            let standing = roles.standing_of(user_id);
+            let standing = standing
+                .ok_or_else(|| StoreError::Corrupt(format!("user {user_id} without a role")))?;
             let member = OfflineMember {
                 user_id,
                 nickname,
                 avatar,
-                role: role_from_sql(admin),
+                standing,
                 last_seen: last_seen.map(Timestamp),
             };
             Ok(KnownMember { member, ban })
@@ -86,7 +90,7 @@ impl SqliteStore {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{PublicKey, Role, UserId};
+    use disvoice_protocol::{Protection, PublicKey, UserId};
 
     use super::*;
     use crate::auth::login::UserWriter;
@@ -124,11 +128,12 @@ mod tests {
         members.sort_by_key(|known| known.member.user_id);
         let read = members.iter().map(|known| {
             let member = &known.member;
-            (member.user_id, member.role, member.last_seen, known.ban)
+            let admin = member.standing.has(Protection::Admin);
+            (member.user_id, admin, member.last_seen, known.ban)
         });
         let expected = [
-            (alice, Role::Admin, None, None),
-            (bob, Role::Member, Some(Timestamp(1)), Some(until)),
+            (alice, true, None, None),
+            (bob, false, Some(Timestamp(1)), Some(until)),
         ];
         assert_eq!(read.collect::<Vec<_>>(), expected);
 

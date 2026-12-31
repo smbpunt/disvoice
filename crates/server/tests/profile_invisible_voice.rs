@@ -11,9 +11,8 @@ mod storage_common;
 mod support;
 
 use common::{Client, config_with_admin};
-use disvoice_protocol::{
-    ClientMessage, DisconnectReason, Role, ServerMessage, Status, VoiceLeaveReason,
-};
+use disvoice_client_core::Role;
+use disvoice_protocol::{ClientMessage, DisconnectReason, ServerMessage, Status, VoiceLeaveReason};
 use disvoice_server::RunningServer;
 use files_common::Session;
 use profile_common::{
@@ -208,28 +207,22 @@ async fn an_invisible_session_replaced_in_voice_leaves_then_disappears() {
     room.server.shutdown().await;
 }
 
-/// The role of an invisible member in voice changes for everyone who sees
-/// them; out of voice again, it is their own news alone; back in voice,
-/// they are announced with their new role.
+/// The role of an invisible member changes for everyone, in voice or out of
+/// it, where the message says nothing of them being there; back in voice, they
+/// are announced with their new role.
 #[tokio::test]
-async fn the_role_of_an_invisible_member_follows_what_is_seen() {
+async fn the_role_of_an_invisible_member_changes_for_everyone() {
     let mut room = Room::open().await;
     let mut bob = room.invisible(&Client::new()).await;
     let bob_id = bob.user_id;
     assert_eq!(bob.ask(join_voice(&bob, "salon")).await.0, Ok(()));
     until_each(&mut room.observers(), |m| is_voice_joined(m, bob_id)).await;
-    let promote = ClientMessage::SetRole {
-        user_id: bob_id,
-        role: Role::Admin,
-    };
+    let promote = common::roles::set_role(bob_id, Role::Admin);
     let (promoted, mut by_admin) = room.admin.ask(promote).await;
     assert_eq!(promoted, Ok(()));
     let all = fence(&mut bob, &mut room.observers()).await;
     by_admin.extend(all[1].iter().cloned());
-    let changed = ServerMessage::RoleChanged {
-        user_id: bob_id,
-        role: Role::Admin,
-    };
+    let changed = common::roles::role_changed(bob_id, Role::Admin);
     for seen in [&all[0], &by_admin] {
         assert_eq!(
             role_changes(seen),
@@ -240,31 +233,27 @@ async fn the_role_of_an_invisible_member_follows_what_is_seen() {
 
     assert_eq!(bob.ask(ClientMessage::LeaveVoice).await.0, Ok(()));
     until_each(&mut room.observers(), |m| *m == disconnected(bob_id)).await;
-    let demote = ClientMessage::SetRole {
-        user_id: bob_id,
-        role: Role::Member,
-    };
+    let demote = common::roles::set_role(bob_id, Role::Member);
     let (demoted, mut by_admin) = room.admin.ask(demote).await;
     assert_eq!(demoted, Ok(()));
-    let own = bob
-        .wait_for(|m| matches!(m, ServerMessage::RoleChanged { .. }))
-        .await;
-    let back = ServerMessage::RoleChanged {
-        user_id: bob_id,
-        role: Role::Member,
-    };
+    let own = bob.wait_for(common::roles::changes_roles).await;
+    let back = common::roles::role_changed(bob_id, Role::Member);
     assert_eq!(own, back);
     let all = fence(&mut bob, &mut room.observers()).await;
     by_admin.extend(all[1].iter().cloned());
     for seen in [&all[0], &by_admin] {
-        assert!(role_changes(seen).is_empty(), "{seen:?}");
+        assert_eq!(role_changes(seen), std::slice::from_ref(&back), "{seen:?}");
+        let present = |m: &ServerMessage| matches!(m, ServerMessage::UserConnected { .. });
+        assert!(!seen.iter().any(present), "{seen:?}");
     }
 
     assert_eq!(bob.ask(join_voice(&bob, "salon")).await.0, Ok(()));
     let all = until_each(&mut room.observers(), |m| is_voice_joined(m, bob_id)).await;
     for seen in &all {
         let announced = seen.iter().find_map(|m| match m {
-            ServerMessage::UserConnected { user } if user.user_id == bob_id => Some(user.role),
+            ServerMessage::UserConnected { user } if user.user_id == bob_id => {
+                Some(Role::of(&user.standing))
+            }
             _ => None,
         });
         assert_eq!(announced, Some(Role::Member), "{seen:?}");

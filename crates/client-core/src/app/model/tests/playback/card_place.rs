@@ -2,7 +2,8 @@
 //! click, or in the right column while a video is watched in the call, which
 //! goes on (F533).
 
-use disvoice_protocol::{PlaybackMedia, PlaybackState, Role};
+use crate::state::Role;
+use disvoice_protocol::{PlaybackMedia, PlaybackState};
 
 use super::super::DISCUSSION;
 use super::card::{card, click, floating, in_column, open};

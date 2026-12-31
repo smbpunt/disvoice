@@ -2,7 +2,8 @@
 //! voice room one is in carries the button, which brings back the call view
 //! without marking anything read during the call (F184).
 
-use disvoice_protocol::{ChannelAudience, ChannelId, Role, ServerMessage};
+use crate::state::Role;
+use disvoice_protocol::{ChannelAudience, ChannelId, ServerMessage};
 
 use super::alerts::{JEUX, with_voice_channel};
 use super::call::{SERVER, chat_channel, in_call, marks_read, salon_item};

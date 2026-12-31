@@ -269,7 +269,7 @@ fn a_search_starts_over() {
     assert_eq!(due, PAUSE_PER_PAGE, "fast typing waits a little");
     world.wait(due);
     let (_, request) = world.send().unwrap();
-    let MemberRequest::FetchOfflineMembers { query, after } = request else {
+    let MemberRequest::FetchOfflineMembers { query, after, .. } = request else {
         panic!("the offline members first: {request:?}");
     };
     assert_eq!((query.unwrap().as_str(), after), ("ab", None));

@@ -1,8 +1,9 @@
 //! Search (F220 to F222): header bar, scope, results column,
 //! pages requested one by one, refusal and closing.
 
+use crate::state::Role;
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, ErrorCode, MAX_SEARCH_CHARS, MessageBody, Role, SearchScope,
+    ChatMessage, ClientMessage, ErrorCode, MAX_SEARCH_CHARS, MessageBody, SearchScope,
     ServerMessage,
 };
 

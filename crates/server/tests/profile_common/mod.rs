@@ -358,6 +358,6 @@ pub fn voice_left_of(message: &ServerMessage, user: UserId) -> Option<VoiceLeave
 pub fn role_changes(messages: &[ServerMessage]) -> Vec<ServerMessage> {
     let changes = messages
         .iter()
-        .filter(|m| matches!(m, ServerMessage::RoleChanged { .. }));
+        .filter(|m| crate::common::roles::changes_roles(m));
     changes.cloned().collect()
 }

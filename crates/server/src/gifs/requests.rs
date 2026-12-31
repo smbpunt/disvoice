@@ -1,5 +1,5 @@
 //! Requests of the GIF library received on the WebSocket (F250 to F252).
-//! A disabled library refuses to list, send and import; its admins may
+//! A disabled library refuses to list, send and import; whoever manages it may
 //! still rename and remove. Nothing is broadcast when its content changes:
 //! the client asks for a page again when it opens the tab.
 
@@ -75,7 +75,7 @@ pub(crate) async fn send(
     crate::chat::send_gif(context, caller, channel, stored, reply_to).await
 }
 
-/// `import_gif` (F251): admins, library enabled (read in the transaction of
+/// `import_gif` (F251, F598): library enabled (read in the transaction of
 /// the import); the upload enters the library, then what it leaves
 /// unreferenced is erased.
 pub(crate) async fn import(
@@ -85,11 +85,9 @@ pub(crate) async fn import(
 ) -> Result<(), ErrorCode> {
     let (session, now) = (caller.session(), context.clock.now());
     context
-        .run_if(
-            caller.user_id,
-            rights::authorize_gif_library,
-            move |store| admin::import(store, (session, now), &request),
-        )
+        .run_if(caller.user_id, rights::authorize_gifs, move |store| {
+            admin::import(store, (session, now), &request)
+        })
         .await?;
     crate::files::collect(context).await;
     Ok(())
@@ -103,23 +101,21 @@ fn found(presence: Presence) -> Result<(), ErrorCode> {
     }
 }
 
-/// `rename_gif` (F251): admins, library enabled or not.
+/// `rename_gif` (F251, F598): library enabled or not.
 pub(crate) async fn rename(
     context: &Context,
     caller: Caller,
     request: RenameGif,
 ) -> Result<(), ErrorCode> {
     let renamed = context
-        .run_if(
-            caller.user_id,
-            rights::authorize_gif_library,
-            move |store| store.rename_gif(&request.gif_id, &request.name),
-        )
+        .run_if(caller.user_id, rights::authorize_gifs, move |store| {
+            store.rename_gif(&request.gif_id, &request.name)
+        })
         .await?;
     found(renamed)
 }
 
-/// `remove_gif` (F251, F252): admins, library enabled or not. The messages
+/// `remove_gif` (F251, F252): library enabled or not. The messages
 /// that carry it keep their file; its contents are erased if nothing else
 /// references them.
 pub(crate) async fn remove(
@@ -128,11 +124,9 @@ pub(crate) async fn remove(
     gif_id: GifId,
 ) -> Result<(), ErrorCode> {
     let removed = context
-        .run_if(
-            caller.user_id,
-            rights::authorize_gif_library,
-            move |store| store.remove_gif(&gif_id),
-        )
+        .run_if(caller.user_id, rights::authorize_gifs, move |store| {
+            store.remove_gif(&gif_id)
+        })
         .await?;
     found(removed)?;
     crate::files::collect(context).await;

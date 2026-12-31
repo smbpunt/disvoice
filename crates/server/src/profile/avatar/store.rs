@@ -5,7 +5,7 @@
 //! the disk with its last reference, never through a cleanup or the
 //! retention.
 
-use disvoice_protocol::{AvatarId, AvatarSize, ErrorCode, Role, Timestamp, UploadId, UserId};
+use disvoice_protocol::{AvatarId, AvatarSize, ErrorCode, Timestamp, UploadId, UserId};
 
 use crate::files::{
     BlobHash, Destination, UploadFilter, UploadReader, UploadUse, UploadWriter, ready_upload,
@@ -16,6 +16,7 @@ use crate::rights::{
     PartDisabled, ProfileRefusal, SessionKey, authorize_avatar_removal, can_read_avatars,
     require_part,
 };
+use crate::roles::RolesReader;
 use crate::server_info::SettingsStore;
 use crate::server_photo::{ServerPhotoReader, readable_server_photo};
 use crate::storage::StoreError;
@@ -128,20 +129,16 @@ where
     })
 }
 
-/// `remove_avatar` of `target` by `caller`, of role `role` (F302), in one
-/// transaction: the right first (own picture while pictures are enabled,
-/// another's for an admin), then the target, then its picture.
-pub(crate) fn remove<S>(
-    store: &mut S,
-    (caller, role): (UserId, Role),
-    target: UserId,
-) -> Result<(), AvatarError>
+/// `remove_avatar` of `target` by `caller` (F302), in one transaction: the
+/// right first (own picture while pictures are enabled, another's by managing
+/// the members), then the target, then its picture.
+pub(crate) fn remove<S>(store: &mut S, caller: UserId, target: UserId) -> Result<(), AvatarError>
 where
-    S: SettingsStore + UserDirectory + AvatarWriter + Atomic,
+    S: SettingsStore + RolesReader + UserDirectory + AvatarWriter + Atomic,
 {
     store.atomically(|store| {
         let photos = store.server_settings()?.profile_features.photos;
-        authorize_avatar_removal(role, caller, target, photos)?;
+        authorize_avatar_removal(&*store.roles_now()?, caller, target, photos)?;
         store.user_by_id(target)?.ok_or(AvatarError::NotFound)?;
         if !store.clear_avatar(target)? {
             return Err(AvatarError::NotFound);

@@ -7,7 +7,8 @@ mod common;
 
 use common::{Client, config, start_server};
 use disvoice_client_core::ConnectError;
-use disvoice_protocol::{Bitrate, ChannelAudience, ChannelKind, ErrorCode, HistoryMode, Role};
+use disvoice_client_core::Role;
+use disvoice_protocol::{Bitrate, ChannelAudience, ChannelKind, ErrorCode, HistoryMode};
 use disvoice_server::{Config, DEFAULT_CONFIG};
 
 /// The default file, on loopback and free ports.
@@ -101,7 +102,7 @@ async fn admins_bans_and_channel_settings_are_seeded() {
         .connect(server.local_addr(), "chef", None)
         .await
         .unwrap();
-    assert_eq!(chief.welcome().role, Role::Admin);
+    assert_eq!(chief.welcome().role(), Role::Admin);
     let seen = &chief.welcome().server.channels;
     assert_eq!(seen[0].audience, ChannelAudience::Admins);
     assert_eq!(seen[1].history, HistoryMode::Full);
@@ -118,7 +119,7 @@ async fn admins_bans_and_channel_settings_are_seeded() {
         .connect(server.local_addr(), "membre", None)
         .await
         .unwrap();
-    assert_eq!(plain.welcome().role, Role::Member);
+    assert_eq!(plain.welcome().role(), Role::Member);
     let visible: Vec<&str> = plain
         .welcome()
         .server

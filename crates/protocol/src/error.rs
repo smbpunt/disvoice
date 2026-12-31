@@ -159,10 +159,12 @@ pub enum ErrorCode {
     /// Authentication did not complete within the allotted time.
     HandshakeTimeout,
     /// Action refused by permissions, on a target the caller can see:
-    /// admin-only action attempted by a member (channels, categories,
+    /// action that no role of the caller allows (channels, categories,
     /// server name and password, configuration, roles, kick and ban,
     /// deleting another user's message, another user's voice or share,
-    /// emoji removed for everyone, pin);
+    /// emoji removed for everyone, pin); action against an admin, or against
+    /// someone who has the same right (F594, F598); role that gives more than
+    /// the caller has;
     /// editing another user's message, admin included; muting, moving or
     /// removing oneself from voice; screen share refused by the channel
     /// setting; chat of a restricted channel where one is only a voice
@@ -177,7 +179,9 @@ pub enum ErrorCode {
     NotFound,
     /// Action impossible in the current state (e.g. SDP offer outside a voice
     /// channel, text sent to a channel that does not accept chat, direct
-    /// message or block of oneself, `typing` in a channel).
+    /// message or block of oneself, `typing` in a channel; role deleted, moved
+    /// or given while it is a built-in one, name of a role already taken, 51st
+    /// role, last admin demoted).
     InvalidState,
     /// Wrong or already used admin token (F42).
     InvalidAdminToken,
@@ -266,6 +270,9 @@ pub enum ErrorCode {
     InvalidTheme,
     /// Background image of a theme above 1 MiB (F507).
     BackgroundTooLarge,
+    /// The parent asked for a role is that role itself, or one that already
+    /// has its rights (F592).
+    RoleCycle,
     /// Internal server error.
     Internal,
 }

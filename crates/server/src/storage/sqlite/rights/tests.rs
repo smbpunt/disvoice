@@ -6,6 +6,8 @@ use super::*;
 use crate::auth::login::UserWriter;
 use crate::direct::Pair;
 use crate::moderation::AdminKeys;
+use crate::rights::Powers;
+use crate::rights::fixtures::{Rank, powers};
 use crate::storage::publication::tests::initialize;
 
 fn key(n: u8) -> PublicKey {
@@ -18,21 +20,21 @@ fn create(store: &mut SqliteStore, n: u8) -> UserId {
     created.unwrap().id
 }
 
-/// The role of now, read again after each change; an identity that the
-/// database does not know has none, rather than that of a member.
+/// The rights of now, read again after each change; an identity that the
+/// database does not know has none, rather than those of everybody.
 #[test]
-fn the_role_is_that_of_now_and_an_unknown_identity_has_none() {
+fn the_rights_are_those_of_now_and_an_unknown_identity_has_none() {
     let mut store = SqliteStore::open_in_memory().unwrap();
     let alice = create(&mut store, 1);
-    assert_eq!(store.role_now(alice).unwrap(), Role::Member);
+    assert_eq!(store.powers_now(alice).unwrap(), powers(Rank::Visitor));
     store.add_admin_key(&key(1), Timestamp(1)).unwrap();
-    assert_eq!(store.role_now(alice).unwrap(), Role::Admin);
+    assert_eq!(store.powers_now(alice).unwrap(), Powers::admin());
     store.remove_admin_key(&key(1)).unwrap();
-    assert_eq!(store.role_now(alice).unwrap(), Role::Member);
+    assert_eq!(store.powers_now(alice).unwrap(), powers(Rank::Visitor));
 
     let unknown = UserId::new(99).unwrap();
     assert!(matches!(
-        store.role_now(unknown),
+        store.powers_now(unknown),
         Err(StoreError::Corrupt(_))
     ));
     let viewer = store.viewer_now(unknown, None);
@@ -51,7 +53,7 @@ fn the_viewer_carries_its_floor_and_its_invitation() {
     let viewer = store.viewer_now(alice, invited).unwrap();
     let expected = Viewer {
         guest: invited,
-        ..Viewer::new(Role::Member, HistoryFloor::new(7))
+        ..Viewer::new(powers(Rank::Visitor), HistoryFloor::new(7))
     };
     assert_eq!(viewer, expected);
 }
@@ -70,7 +72,7 @@ fn the_stored_rights_hold_everyone_and_no_conversation() {
     assert_eq!(store.take_rights_touch(), RightsTouch::Untouched);
 
     let stored = store.stored_rights().unwrap();
-    let roles = HashMap::from([(alice, Role::Member), (bob, Role::Admin)]);
-    assert_eq!(stored.roles, roles);
+    let now = [alice, bob].map(|user| stored.roles.powers_of(user));
+    assert_eq!(now, [Some(powers(Rank::Visitor)), Some(Powers::admin())]);
     assert_eq!(stored.layout.channels, []);
 }

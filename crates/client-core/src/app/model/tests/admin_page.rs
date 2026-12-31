@@ -1,7 +1,8 @@
 //! The administration as a page (F575, F577, F587): what is behind it, what it
 //! says of my voice, a member's card over it, and Tab which stays on it.
 
-use disvoice_protocol::{Role, VoiceJoinReason};
+use crate::state::Role;
+use disvoice_protocol::VoiceJoinReason;
 
 use super::admin_channels::open_settings;
 use super::alerts::voice_joined;

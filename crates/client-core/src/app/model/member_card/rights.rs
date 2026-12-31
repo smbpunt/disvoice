@@ -2,13 +2,15 @@
 //! client sees, with the server's rules: my own card offers "Edit my
 //! profile" only; another's offers "Send a direct message" (unless the
 //! server disables direct messages, F340), « Bloquer » or « Débloquer »
-//! and the local volume, and the admin actions to an admin. Moving and removing from
+//! and the local volume, and what my rights let me do to them. Moving and removing from
 //! voice need the member in voice; the microphone cut and the kick need
 //! them seen connected: an Invisible
 //! out of voice is not, and nothing tells them apart from an offline
 //! member (F286, F309). The server stays the judge.
 
-use disvoice_protocol::{DirectAvailability, FeatureState, Profile, Role, UserId};
+use disvoice_protocol::{DirectAvailability, FeatureState, Profile, UserId};
+
+use crate::state::Role;
 
 use super::MemberCard;
 use crate::state::ServerState;
@@ -97,7 +99,8 @@ pub(crate) fn card_actions(card: &MemberCard, state: &ServerState) -> Vec<CardAc
     let profile = card.profile.profile();
     let their_role = role_of(card.user, profile, state);
     let direct = state.features().direct_messages;
-    let may = |gesture| state.may_on(card.user, gesture);
+    let told = profile.map(|profile| &profile.standing);
+    let may = |gesture| state.may_on_known(card.user, told, gesture);
     offered(may, (whose, seen, their_role), profile, direct)
 }
 
@@ -112,10 +115,12 @@ pub(crate) fn direct_availability(card: &MemberCard) -> DirectAvailability {
 
 /// Role of `user`: the profile's, otherwise the online list's.
 fn role_of(user: UserId, profile: Option<&Profile>, state: &ServerState) -> Option<Role> {
-    profile.map(|profile| profile.role).or_else(|| {
-        let online = state.users().iter().find(|online| online.user_id == user);
-        online.map(|online| online.role)
-    })
+    profile
+        .map(|profile| Role::of(&profile.standing))
+        .or_else(|| {
+            let online = state.users().iter().find(|online| online.user_id == user);
+            online.map(|online| Role::of(&online.standing))
+        })
 }
 
 /// Actions offered, in the order of the card, from what I may do to the

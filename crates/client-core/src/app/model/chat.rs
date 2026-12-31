@@ -14,7 +14,7 @@ use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
-use crate::state::rights::{MemberGesture, MessageGesture};
+use crate::state::rights::MessageGesture;
 
 impl AppModel {
     /// Displays the chat of a channel of the displayed server, voice room included:
@@ -338,11 +338,7 @@ pub(super) fn deletable(
 ) -> bool {
     states.state(server).is_some_and(|state| {
         state.messages(channel).into_iter().any(|message| {
-            message.id == id
-                && state.may_on(
-                    message.author_id,
-                    MemberGesture::Message(channel, MessageGesture::Delete),
-                )
+            message.id == id && state.may_on_message(message, MessageGesture::Delete)
         })
     })
 }

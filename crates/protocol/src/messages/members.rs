@@ -1,16 +1,16 @@
 //! Messages added by protocol 16: the members of the server that are not
-//! connected and the bans, for the admins (F584, F586).
+//! connected and the bans, for those who act on them (F584, F586).
 
 use serde::{Deserialize, Serialize};
 
 use crate::types::direct_members::MemberQuery;
-use crate::types::members::{BanCursor, BanPage, OfflineCursor, OfflineMembers};
+use crate::types::members::{BanCursor, BanPage, MemberFilter, OfflineCursor, OfflineMembers};
 use crate::types::model::HistoryState;
 use crate::types::profile::MemberCount;
 use crate::types::values::RequestId;
 
-/// Request of protocol 16, reserved to the admins, tagged by the `type`
-/// field; carried by `ClientMessage::Members`.
+/// Request of protocol 16, for whoever manages the members or gives roles,
+/// tagged by the `type` field; carried by `ClientMessage::Members`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum MemberRequest {
@@ -21,12 +21,15 @@ pub enum MemberRequest {
         /// everyone. The field is required.
         #[serde(deserialize_with = "Option::deserialize")]
         query: Option<MemberQuery>,
+        /// All of them, or the visitors only; it combines with `query`.
+        filter: MemberFilter,
         /// Members after this place; `null`: the first ones. The field is
         /// required.
         #[serde(deserialize_with = "Option::deserialize")]
         after: Option<OfflineCursor>,
     },
-    /// Requests a page of the active bans; answer `bans`.
+    /// Requests a page of the active bans, for whoever manages the members;
+    /// answer `bans`.
     FetchBans {
         /// Nickname searched, or start of the key of an identity that never
         /// came; `null`: every ban. The field is required.
@@ -68,8 +71,8 @@ pub enum MemberEvent {
         /// Are there bans left after this page?
         state: HistoryState,
     },
-    /// The offline members or the bans may have changed, sent to the admins:
-    /// someone left, a ban, its lifting or a role changed. It says nothing
+    /// The offline members or the bans may have changed, sent to those
+    /// who can list them: someone left, a ban, its lifting or a role changed. It says nothing
     /// more: an invisible member would be told apart (F586).
     MembersChanged,
 }

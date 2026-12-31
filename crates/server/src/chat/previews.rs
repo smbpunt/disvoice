@@ -1,5 +1,5 @@
 //! The link preview of a message as the chat changes it: removed by its
-//! author, or by an admin who reads the message (F394, F395, F428), and
+//! author, or by whoever moderates the messages and reads it (F394, F395, F428), and
 //! replaced or gone after an edit that changes the first link (F397).
 //! The message itself does not change and is not marked edited.
 
@@ -16,7 +16,8 @@ use crate::link_preview::stored::PreviewState;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::direct::Use;
-use crate::rights::{self, Ownership};
+use crate::rights::{self, Gesture, Ownership};
+use crate::roles::RolesReader;
 
 /// A preview removed, and who must hear it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +34,8 @@ struct Removed {
 
 /// Removes the shown preview of message `id` for `requester` (F394, F395):
 /// an unreadable message answers as an unknown one (`not_found`, F330),
-/// the preview of another is for an admin only (`forbidden`). No preview
+/// the preview of another is for whoever moderates the messages, never in a
+/// conversation (`forbidden`, F600). No preview
 /// to remove (none, already removed, or the previews disabled): accepted
 /// without effect, whatever the state of a load (F424).
 fn remove<S>(
@@ -43,15 +45,18 @@ fn remove<S>(
 ) -> Result<Option<Removed>, ChatError>
 where
     S: ChannelLookup
+        + RolesReader
         + MessageReader
         + PreviewSettingsReader
         + PreviewSubjects
         + PreviewLookup
         + PreviewRemover,
 {
-    let (message, _) = require_readable(store, requester, id, Use::Withdraw)?;
+    let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
     let ownership = Ownership::of(requester.user_id, message.author_id);
-    rights::authorize_preview_removal(requester.viewer.role, ownership)?;
+    let (by, author) = (requester.user_id, message.author_id);
+    let roles = store.roles_now()?;
+    rights::authorize_on_message(&roles, (by, author), policy, Gesture::RemovePreview)?;
     if store.preview_settings()?.state() == FeatureState::Disabled {
         return Ok(None);
     }

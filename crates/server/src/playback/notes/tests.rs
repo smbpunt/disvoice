@@ -17,7 +17,7 @@ use crate::storage::memory::MemoryStore;
 
 trait Store:
     UserDirectory
-    + RoleLookup
+    + RolesReader
     + BanLookup
     + ChannelLookup
     + MessageReader
@@ -32,7 +32,7 @@ trait Store:
 }
 impl<S> Store for S where
     S: UserDirectory
-        + RoleLookup
+        + RolesReader
         + BanLookup
         + ChannelLookup
         + MessageReader

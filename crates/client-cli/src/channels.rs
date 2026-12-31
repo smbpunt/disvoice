@@ -6,7 +6,7 @@ use std::path::Path;
 use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::admin_tools::status_text;
-use disvoice_client_core::{Connection, ServerState};
+use disvoice_client_core::{Connection, Role, ServerState};
 use disvoice_protocol::{
     Bitrate, CategoryName, ChannelAudience, ChannelKind, ChannelName, ChannelType, HistoryMode,
     Position, SharePolicy,
@@ -314,7 +314,7 @@ fn print_server(state: &ServerState) {
             "  #{} {} ({:?}, {})",
             user.user_id,
             user.nickname,
-            user.role,
+            Role::of(&user.standing),
             status_text(user.status)
         );
     }

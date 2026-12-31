@@ -8,7 +8,8 @@ mod support;
 
 use common::Client;
 use disvoice_client_core::ConnectError;
-use disvoice_protocol::{ErrorCode, Role};
+use disvoice_client_core::Role;
+use disvoice_protocol::ErrorCode;
 use disvoice_server::{DEFAULT_CONFIG, StartError};
 use mirror_common::{Paths, channel_block, mirror_file, start_mirrored, try_start};
 
@@ -56,7 +57,7 @@ async fn empty_base_is_created_from_the_file_with_the_initial_password() {
         .connect(server.local_addr(), "chef", Some("premier"))
         .await
         .unwrap();
-    assert_eq!(chief.welcome().role, Role::Admin);
+    assert_eq!(chief.welcome().role(), Role::Admin);
     let names: Vec<&str> = chief
         .welcome()
         .server
@@ -151,7 +152,7 @@ async fn legacy_file_on_an_existing_base_is_replaced() {
         .connect(server.local_addr(), "nouveau", None)
         .await
         .unwrap();
-    assert_eq!(connection.welcome().role, Role::Admin, "V1 admins kept");
+    assert_eq!(connection.welcome().role(), Role::Admin, "V1 admins kept");
     drop(connection);
     server.shutdown().await;
 }

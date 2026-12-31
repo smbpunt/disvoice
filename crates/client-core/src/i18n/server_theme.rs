@@ -286,6 +286,7 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         | ErrorCode::TooManyAttempts { .. }
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidState
+        | ErrorCode::RoleCycle
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached

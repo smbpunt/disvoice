@@ -3,9 +3,8 @@
 //! deletion of the targeted message; send refused; line of the quoted message,
 //! its excerpt, its click, "Message deleted"; reply highlighted and sound.
 
-use disvoice_protocol::{
-    ChatMessage, ClientMessage, ErrorCode, MessageBody, Reply, Role, ServerMessage,
-};
+use crate::state::Role;
+use disvoice_protocol::{ChatMessage, ClientMessage, ErrorCode, MessageBody, Reply, ServerMessage};
 
 use super::message_menu::offered;
 use super::pins::{SERVER, chat, opened, shown};

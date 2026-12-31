@@ -1,7 +1,8 @@
 //! "Change the source or the quality" (F458): the launcher opens on the list,
 //! at the tab of what is shared, already chosen there. Its settings come next.
 
-use disvoice_protocol::{Role, ShareAudio};
+use crate::state::Role;
+use disvoice_protocol::ShareAudio;
 
 use super::launcher::{settings, shown, tiles, window};
 use super::share::{answered, go_live, in_voice, launcher, share_commands};
