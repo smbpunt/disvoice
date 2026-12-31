@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 31/12/2026
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 et 152 faites. Prochaine étape : 153. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 et 152 faites, publiées sur `main`. **T269 arrêtée le 31/12/2026 par l'arrêt prévu** : l'état de connexion dépasse 64 Kio ([mesures et choix à faire](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Bastien doit choisir ; le protocole des réglages est écrit sur la branche `v1.16/t269` (ne compile pas encore), le reste de T269 est à faire. T270 continue. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente

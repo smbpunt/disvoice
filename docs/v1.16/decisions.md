@@ -224,3 +224,15 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X223** (T267) — Cible inconnue : `not_found`, sauf déplacer ou sortir du vocal, qui répondent « pas en vocal ». Couper le micro d'un inconnu : `not_found` pour un admin, « pas en vocal » pour un modérateur.
 - **X224** (T267) — Un admin change ses propres rôles, sauf le dernier admin. Retirer sa propre accroche ou un lien par le geste de modération reste aux admins : chacun passe par son profil.
 - **X225** (T268) — « Oui » ferme la fenêtre de confirmation tout de suite ; un refus se lit sur la page, et la fenêtre se rouvre si le serveur redemande. L'ouvrir ferme la fiche et enregistre le nom en cours.
+
+## Arrêt prévu de T269 : taille de l'état de connexion
+
+Mesuré le 31/12/2026, en octets, pour une limite de 65 536 (`MAX_FRAME_BYTES`) : 100 vocaux, 10 catégories, 50 connectés tous en vocal, des non-lus partout, vu par un admin, noms de la longueur maximale. Partages, webcams et lectures vides : le vrai pire cas est plus haut.
+
+| Écriture | Noms en « m » | en « é » | en emoji |
+| --- | --- | --- | --- |
+| Avant T269 (calculé) | 58 600 | 67 464 | 85 192 |
+| `can` en liste de noms | 61 059 | 69 923 | 87 651 |
+| `can` en nombre | 51 459 | 60 323 | 78 051 |
+
+Le dépassement existait donc déjà avec des noms accentués ou en emoji de longueur maximale. Choix possibles : relever la limite pour les seules trames du serveur vers le client (128 Kio), avec `can` en nombre (recommandé) ; garder 64 Kio avec `can` en nombre, sans couvrir les noms tout en emoji ; envoyer l'état en plusieurs messages, une tâche à part.
