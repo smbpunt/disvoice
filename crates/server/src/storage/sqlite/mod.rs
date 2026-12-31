@@ -18,6 +18,7 @@ pub(super) mod profile;
 mod profile_parts;
 mod provisioning;
 mod reactions;
+mod rights;
 mod search;
 mod server_photo;
 mod server_theme;
@@ -34,11 +35,15 @@ use rusqlite::Connection;
 use super::StoreError;
 use super::migrations::migrate;
 pub(super) use chat::insert_spans;
+pub(super) use rights::RightsTouch;
 
 /// SQLite database opened and migrated. To be used only from the
 /// database thread (see `Database`).
 pub(crate) struct SqliteStore {
     connection: Connection,
+    /// Did a write touch the rights since they were last published? Every
+    /// writer of a role, of a member or of a channel says so.
+    rights: RightsTouch,
 }
 
 impl SqliteStore {
@@ -64,7 +69,10 @@ impl SqliteStore {
         // outgrows its in-memory buffer (B1 of 18/12/2026).
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         migrate(&mut connection)?;
-        Ok(Self { connection })
+        Ok(Self {
+            connection,
+            rights: RightsTouch::default(),
+        })
     }
 }
 

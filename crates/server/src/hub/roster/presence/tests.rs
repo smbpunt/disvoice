@@ -10,7 +10,6 @@ use super::super::visibility::Presence;
 use super::super::{OnlineSession, Roster, ServerFull};
 use crate::config::MaxUsers;
 use crate::rights::{HistoryFloor, SessionKey};
-use crate::server_info::Layout;
 
 type Inbox = mpsc::Receiver<ServerMessage>;
 
@@ -67,7 +66,7 @@ fn changed(value: u64, status: Status) -> ServerMessage {
 /// itself; another status is announced with it.
 #[test]
 fn an_invisible_session_is_listed_only_to_itself() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     let (_, _invisible) = join(&mut roster, 2, Status::Invisible);
     assert!(drain(&mut watcher).is_empty());
@@ -86,7 +85,7 @@ fn an_invisible_session_is_listed_only_to_itself() {
 /// same status again, or one sent by a replaced session, says nothing.
 #[test]
 fn status_changes_outside_voice() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     let (serial, _) = join(&mut roster, 2, Status::Online);
     drain(&mut watcher);
@@ -143,7 +142,7 @@ fn what_is_told_in_a_channel_reaches_the_sessions_seated_there() {
 /// those of the status shown.
 #[test]
 fn an_invisible_user_is_seen_online_in_voice() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     let (serial, mut own) = join(&mut roster, 2, Status::Invisible);
     roster.set_in_voice(id(2), true);
@@ -173,7 +172,7 @@ fn an_invisible_user_is_seen_online_in_voice() {
 /// shown one is announced gone.
 #[test]
 fn a_hidden_departure_is_silent() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     let (serial, _) = join(&mut roster, 2, Status::Invisible);
     join(&mut roster, 3, Status::Invisible);
@@ -196,7 +195,7 @@ fn a_hidden_departure_is_silent() {
 /// replaced session leaves it.
 #[test]
 fn a_replacing_session_is_announced_from_what_was_seen() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     join(&mut roster, 2, Status::Invisible);
     join(&mut roster, 2, Status::Invisible);
@@ -235,7 +234,7 @@ fn a_replacing_session_is_announced_from_what_was_seen() {
 /// The maximum number of users counts the invisible sessions (S12).
 #[test]
 fn invisible_sessions_count_in_the_maximum() {
-    let mut roster = Roster::new(&Layout::default());
+    let mut roster = Roster::default();
     let limit = MaxUsers::new(1).unwrap();
     let (outbox, _inbox) = mpsc::channel(16);
     roster

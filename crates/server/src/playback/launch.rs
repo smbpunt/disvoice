@@ -16,10 +16,10 @@ use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
 use crate::chat::ChannelLookup;
 use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
-use crate::rights::playback::{LaunchRefusal, may_launch};
+use crate::rights::playback::{LaunchLost, LaunchRefusal, may_launch};
+use crate::rights::voice_channel;
 use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
-use crate::voice::requests::voice_channel;
 
 /// Where someone asked for a launch.
 #[derive(Debug, Clone, Copy)]
@@ -67,7 +67,10 @@ pub(super) enum LaunchError {
 impl From<AddRefusal> for LaunchError {
     fn from(refusal: AddRefusal) -> Self {
         match refusal {
-            AddRefusal::NotInChannel => LaunchError::NotInChannel,
+            AddRefusal::NotInChannel | AddRefusal::NotAllowed(LaunchLost::NoChannel) => {
+                LaunchError::NotInChannel
+            }
+            AddRefusal::NotAllowed(LaunchLost::Refused(refusal)) => refusal.into(),
             AddRefusal::Full(_) => LaunchError::QueueFull,
         }
     }
@@ -115,9 +118,10 @@ pub(super) async fn check(
 /// Launches entries: those that the queue still takes, at least one. The place
 /// of the first is 0 if nothing of its kind was playing.
 ///
-/// What it depends on is read in the turn of the announcements, held until the
-/// entries are in the queue: a change of right or of nickname finds them there,
-/// or is already read.
+/// The right to write and the nickname are read in the turn of the
+/// announcements, held until the entries are in the queue: a change of nickname
+/// finds them there, or is already read. The right to launch is judged again by
+/// the queue as they enter.
 pub(super) async fn launch(context: &Context, launch: Launch) -> Result<Added, LaunchError> {
     let read = read(context, launch.requester, launch.place.text_channel);
     let add = async |known| Ok(add(context, launch, known).await);

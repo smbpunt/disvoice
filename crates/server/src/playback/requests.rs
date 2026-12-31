@@ -2,14 +2,13 @@
 //! F536, F562): read here, checked and run by the task.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackReport, Role,
+    ChannelId, ErrorCode, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackReport,
 };
 
-use super::handle::{Asker, Deck, Order, Played};
+use super::handle::{Deck, Order, Played};
 use super::reports::Finding;
 use crate::net::Context;
 use crate::net::dispatch::Caller;
-use crate::voice::requests::{current_role, read_layout, voice_channel};
 
 /// `control_playback` (F523).
 pub(super) async fn control(
@@ -37,13 +36,7 @@ pub(super) async fn clear(
     caller: Caller,
     (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(
-        context,
-        caller,
-        channel,
-        Order::Clear(Deck { channel, media }),
-    )
-    .await
+    run(context, caller, Order::Clear(Deck { channel, media })).await
 }
 
 /// `stop_playback` (F524).
@@ -52,13 +45,7 @@ pub(super) async fn stop(
     caller: Caller,
     (channel, media): (ChannelId, PlaybackMedia),
 ) -> Result<(), ErrorCode> {
-    in_channel(
-        context,
-        caller,
-        channel,
-        Order::Stop(Deck { channel, media }),
-    )
-    .await
+    run(context, caller, Order::Stop(Deck { channel, media })).await
 }
 
 /// `fetch_playback`.
@@ -67,7 +54,7 @@ pub(super) async fn fetch(
     caller: Caller,
     channel: ChannelId,
 ) -> Result<(), ErrorCode> {
-    in_channel(context, caller, channel, Order::Fetch { channel }).await
+    run(context, caller, Order::Fetch { channel }).await
 }
 
 /// `watch_playback` (F534).
@@ -115,27 +102,6 @@ pub(super) async fn report(
     run(context, caller, order).await
 }
 
-/// Runs a request about a channel. An admin, who reaches those where they are
-/// not, learns whether it exists; a member is only told whether they are in
-/// it.
-async fn in_channel(
-    context: &Context,
-    caller: Caller,
-    channel: ChannelId,
-    order: Order,
-) -> Result<(), ErrorCode> {
-    match current_role(context, caller).await? {
-        Role::Admin => {
-            voice_channel(&read_layout(context).await?, channel)?;
-        }
-        Role::Member => {}
-    }
-    run(context, caller, order).await
-}
-
 async fn run(context: &Context, caller: Caller, order: Order) -> Result<(), ErrorCode> {
-    // Role from the registry: a very recent demotion already counts.
-    let role = current_role(context, caller).await?;
-    let who = caller.participant();
-    context.playback.run(Asker { who, role }, order).await
+    context.playback.run(caller.participant(), order).await
 }

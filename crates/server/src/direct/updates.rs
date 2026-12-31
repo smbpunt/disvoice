@@ -46,8 +46,11 @@ pub(super) struct Member {
 }
 
 impl Changed {
-    /// State of the conversation for `reader` (F332, F339).
-    fn state_for(&self, reader: UserId) -> ConversationState {
+    /// State of the conversation for `reader` (F332, F339); `None` for
+    /// someone who takes no part in it.
+    fn state_for(&self, reader: UserId) -> Option<ConversationState> {
+        let mut members = self.members.iter();
+        let role = members.find(|member| member.user == reader)?.role;
         let counterpart = match self.head.kind {
             ConversationKind::Direct => self
                 .members
@@ -56,12 +59,7 @@ impl Changed {
                 .map(|member| member.counterpart),
             ConversationKind::Group => None,
         };
-        let role = self
-            .members
-            .iter()
-            .find(|member| member.user == reader)
-            .map_or(Role::Member, |member| member.role);
-        direct::state(counterpart, role)
+        Some(direct::state(counterpart, role))
     }
 }
 
@@ -78,7 +76,7 @@ pub(super) fn changed(
         members.push(Member {
             user,
             counterpart: db.counterpart(user, now)?,
-            role: db.role_of_member(user)?,
+            role: db.role_now(user)?,
         });
     }
     Ok(Changed {
@@ -128,7 +126,9 @@ pub(super) async fn announce(
         None => readers(&changed.seats, None),
     };
     for reader in receivers {
-        let Some(seat) = changed.seats.iter().find(|seat| seat.user == reader.user) else {
+        let mut seats = changed.seats.iter();
+        let seat = seats.find(|seat| seat.user == reader.user);
+        let (Some(seat), Some(state)) = (seat, changed.state_for(reader.user)) else {
             continue;
         };
         let participants = direct::seen_from(seat.floor, changed.participants.clone());
@@ -138,7 +138,7 @@ pub(super) async fn announce(
             name: changed.head.name.clone(),
             manager: changed.head.manager,
             participants: Participants::new(participants).map_err(internal)?,
-            state: changed.state_for(reader.user),
+            state,
             change,
         })
         .map_err(internal)?;

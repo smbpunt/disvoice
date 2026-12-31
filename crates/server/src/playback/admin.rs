@@ -14,7 +14,6 @@ use crate::net::{Context, internal};
 use crate::rights::playback::authorize_playback_settings;
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
-use crate::voice::requests::current_role;
 
 /// `set_playback_enabled`: stores, then tells everyone. The state already
 /// set changes nothing and tells nobody.
@@ -23,21 +22,15 @@ pub(super) async fn set_enabled(
     caller: Caller,
     state: FeatureState,
 ) -> Result<(), ErrorCode> {
-    // Role from the registry: a very recent demotion already counts.
-    let role = current_role(context, caller).await?;
-    authorize_playback_settings(role)?;
     let changed = context
-        .database
-        .call(move |store| {
+        .run_if(caller.user_id, authorize_playback_settings, move |store| {
             if store.server_settings()?.playback.state == state {
                 return Ok::<_, StoreError>(false);
             }
             store.set_playback_state(state)?;
             Ok(true)
         })
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .await?;
     if changed {
         publish(context, Switch::Moved).await?;
     }
@@ -47,8 +40,9 @@ pub(super) async fn set_enabled(
 /// `get_playback_status`: `playback_status` to the requester alone, right
 /// after their `ack`.
 pub(super) async fn get_status(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    let role = current_role(context, caller).await?;
-    authorize_playback_settings(role)?;
+    context
+        .judge(caller.user_id, authorize_playback_settings)
+        .await?;
     let send = async |settings| {
         let sent = context
             .hub
@@ -69,18 +63,17 @@ pub(crate) enum Switch {
 
 /// Tells a change of the settings, read again in the turn of the
 /// announcements: the switch to everyone if it moved, the status to the
-/// admins. Switched off, everything that plays stops. First of all, a music
+/// admins. Switched off, everything that plays has stopped already, with the
+/// rights published by the write (F542). First of all, a music
 /// program whose key is no longer declared is disconnected (F545).
 pub(crate) async fn publish(context: &Context, switch: Switch) -> Result<(), ErrorCode> {
     let turn = &context.announcements;
     let sort = async |declared| Ok(context.music.keep_only(declared));
     let kept = turn.in_turn(declared_key(context), sort).await?;
     match (switch, kept) {
-        (Switch::Moved, _) => {
+        (Switch::Moved, _) | (Switch::Unmoved, Kept::SentAway) => {
             crate::direct::publish_features(context).await?;
-            super::stop_unallowed(context).await?;
         }
-        (Switch::Unmoved, Kept::SentAway) => crate::direct::publish_features(context).await?,
         (Switch::Unmoved, Kept::Unchanged) => {}
     }
     publish_status(context).await

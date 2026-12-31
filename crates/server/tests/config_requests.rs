@@ -110,18 +110,7 @@ async fn application_is_seen_by_another_client() {
         .unwrap();
     assert_ne!(applied.revision, base);
     assert_eq!(revision(&mut setup.chief).await, applied.revision);
-    let renamed = ServerName::new("Nouveau nom").unwrap();
-    wait_for(&mut member, |m| {
-        *m == ServerMessage::ServerRenamed {
-            name: renamed.clone(),
-        }
-    })
-    .await;
     let bitrate = Bitrate::from_kbps(96).unwrap();
-    wait_for(&mut member, |m| {
-        *m == ServerMessage::DefaultBitrateChanged { bitrate }
-    })
-    .await;
     let layout = wait_for(&mut member, |m| {
         matches!(m, ServerMessage::LayoutChanged { .. })
     })
@@ -140,6 +129,18 @@ async fn application_is_seen_by_another_client() {
             webcam: disvoice_protocol::SharePolicy::Everyone,
         }
     );
+    // The channels and the roles come first, published by the write itself.
+    let renamed = ServerName::new("Nouveau nom").unwrap();
+    wait_for(&mut member, |m| {
+        *m == ServerMessage::ServerRenamed {
+            name: renamed.clone(),
+        }
+    })
+    .await;
+    wait_for(&mut member, |m| {
+        *m == ServerMessage::DefaultBitrateChanged { bitrate }
+    })
+    .await;
     let me = member.welcome().user_id;
     let left = ServerMessage::VoiceLeft {
         user_id: me,

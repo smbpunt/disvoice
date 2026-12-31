@@ -96,7 +96,6 @@ mod tests {
     use super::*;
     use crate::config::MaxUsers;
     use crate::rights::HistoryFloor;
-    use crate::server_info::Layout;
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
@@ -127,7 +126,7 @@ mod tests {
 
     /// A roster with sessions 1 (invisible) and 2, and their queues.
     fn roster() -> (Roster, [mpsc::Receiver<ServerMessage>; 2]) {
-        let mut roster = Roster::new(&Layout::default());
+        let mut roster = Roster::default();
         let limit = MaxUsers::new(10).unwrap();
         let mut join = |id, status| {
             let (outbox, inbox) = mpsc::channel(8);

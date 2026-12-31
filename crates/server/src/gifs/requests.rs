@@ -83,14 +83,14 @@ pub(crate) async fn import(
     caller: Caller,
     request: ImportGif,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_gif_library(caller.role)?;
     let (session, now) = (caller.session(), context.clock.now());
     context
-        .database
-        .call(move |store| admin::import(store, (session, now), &request))
-        .await
-        .map_err(internal)?
-        .map_err(ErrorCode::from)?;
+        .run_if(
+            caller.user_id,
+            rights::authorize_gif_library,
+            move |store| admin::import(store, (session, now), &request),
+        )
+        .await?;
     crate::files::collect(context).await;
     Ok(())
 }
@@ -109,13 +109,13 @@ pub(crate) async fn rename(
     caller: Caller,
     request: RenameGif,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_gif_library(caller.role)?;
     let renamed = context
-        .database
-        .call(move |store| store.rename_gif(&request.gif_id, &request.name))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(
+            caller.user_id,
+            rights::authorize_gif_library,
+            move |store| store.rename_gif(&request.gif_id, &request.name),
+        )
+        .await?;
     found(renamed)
 }
 
@@ -127,13 +127,13 @@ pub(crate) async fn remove(
     caller: Caller,
     gif_id: GifId,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_gif_library(caller.role)?;
     let removed = context
-        .database
-        .call(move |store| store.remove_gif(&gif_id))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(
+            caller.user_id,
+            rights::authorize_gif_library,
+            move |store| store.remove_gif(&gif_id),
+        )
+        .await?;
     found(removed)?;
     crate::files::collect(context).await;
     Ok(())
@@ -145,13 +145,13 @@ pub(crate) async fn set_state(
     caller: Caller,
     state: GifLibraryState,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_gif_library(caller.role)?;
     context
-        .database
-        .call(move |store| store.set_gif_library(state))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(
+            caller.user_id,
+            rights::authorize_gif_library,
+            move |store| store.set_gif_library(state),
+        )
+        .await?;
     let message = ServerMessage::GifLibraryChanged { state };
     context
         .hub

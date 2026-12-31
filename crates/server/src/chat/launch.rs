@@ -5,8 +5,8 @@
 use disvoice_protocol::{ChannelId, ErrorCode, MessageId, VideoId, YoutubeLink};
 
 use super::place::{ChannelLookup, policy_for, require_readable};
+use super::run_as;
 use super::store::{ChatError, MessageReader, Requester};
-use super::{current_requester, run};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::rights::direct::Use;
@@ -19,8 +19,10 @@ pub(crate) async fn require_writable(
     caller: Caller,
     channel: ChannelId,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    run(context, move |db| writable(db, requester, channel)).await
+    run_as(context, caller, move |db, requester| {
+        writable(db, requester, channel)
+    })
+    .await
 }
 
 fn writable<S: ChannelLookup>(
@@ -48,8 +50,7 @@ pub(crate) async fn shown_video(
     channel: ChannelId,
     message: MessageId,
 ) -> Result<VideoId, ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    run(context, move |db| {
+    run_as(context, caller, move |db, requester| {
         video_of(db, requester, (channel, message))
     })
     .await

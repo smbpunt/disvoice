@@ -9,7 +9,7 @@ use disvoice_protocol::{
 
 use super::place::{ChannelLookup, policy_for, require_readable};
 use super::store::{ChatError, MessageReader, PreviewChange, Requester};
-use super::{About, broadcast, current_requester, run};
+use super::{About, broadcast, run_as};
 use crate::link_preview::settings::PreviewSettingsReader;
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects};
 use crate::link_preview::stored::PreviewState;
@@ -82,8 +82,10 @@ pub(crate) async fn remove_preview(
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let removed = run(context, move |db| remove(db, requester, message_id)).await?;
+    let removed = run_as(context, caller, move |db, requester| {
+        remove(db, requester, message_id)
+    })
+    .await?;
     let Some(removed) = removed else {
         return Ok(());
     };

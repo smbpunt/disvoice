@@ -1,8 +1,9 @@
 //! Session registry driven by its messages.
 
 use super::*;
-use crate::rights::HistoryFloor;
-use disvoice_protocol::Nickname;
+use crate::rights::{HistoryFloor, table_of};
+use crate::server_info::Layout;
+use disvoice_protocol::{Nickname, Role};
 
 fn user(id: u64) -> OnlineUser {
     OnlineUser {
@@ -18,8 +19,12 @@ fn session(id: u64) -> OnlineSession {
     OnlineSession::new(user(id), HistoryFloor::default())
 }
 
-fn hub() -> HubHandle {
-    spawn(&Layout::default(), Arc::new(crate::SystemClock)).0
+/// Registry that knows users 1 to 4, all members.
+async fn hub() -> HubHandle {
+    let hub = spawn(Arc::new(crate::SystemClock)).0;
+    let members = [1, 2, 3, 4].map(|id| (id, Role::Member));
+    hub.follow(table_of(1, &members, Layout::default())).await;
+    hub
 }
 
 fn limit(value: u32) -> MaxUsers {
@@ -28,7 +33,7 @@ fn limit(value: u32) -> MaxUsers {
 
 #[tokio::test]
 async fn join_broadcasts_and_respects_max_users() {
-    let hub = hub();
+    let hub = hub().await;
     let (first_tx, mut first_rx) = mpsc::channel(8);
     let ticket = hub
         .join(session(1), first_tx, limit(2))
@@ -50,7 +55,7 @@ async fn join_broadcasts_and_respects_max_users() {
     let (third_tx, _third_rx) = mpsc::channel(8);
     assert!(matches!(
         hub.join(session(3), third_tx, limit(2)).await,
-        Ok(Err(ServerFull))
+        Ok(Err(JoinRefused::Full(ServerFull)))
     ));
     assert_eq!(hub.sessions().await.unwrap(), [session(1), session(2)]);
     // Limit raised live: the next connection passes; lowered,
@@ -64,13 +69,14 @@ async fn join_broadcasts_and_respects_max_users() {
     );
     let (fourth_tx, _fourth_rx) = mpsc::channel(8);
     let refused = hub.join(session(4), fourth_tx, limit(1)).await;
-    assert!(matches!(refused, Ok(Err(ServerFull))));
+    let full = JoinRefused::Full(ServerFull);
+    assert!(matches!(refused, Ok(Err(why)) if why == full));
     assert_eq!(hub.sessions().await.unwrap().len(), 3);
 }
 
 #[tokio::test]
 async fn new_session_replaces_old_one() {
-    let hub = hub();
+    let hub = hub().await;
     let (old_tx, mut old_rx) = mpsc::channel(8);
     let old = hub
         .join(session(1), old_tx, limit(1))
@@ -90,7 +96,8 @@ async fn new_session_replaces_old_one() {
     );
     // The late departure of the old session does not remove the new one.
     hub.leave(user(1).user_id, old.serial).await.unwrap();
-    hub.set_role(user(1).user_id, Role::Admin).await.unwrap();
+    hub.follow(table_of(2, &[(1, Role::Admin)], Layout::default()))
+        .await;
     let expected = ServerMessage::RoleChanged {
         user_id: user(1).user_id,
         role: Role::Admin,
@@ -101,7 +108,7 @@ async fn new_session_replaces_old_one() {
 
 #[tokio::test]
 async fn shutdown_disconnects_everyone() {
-    let hub = hub();
+    let hub = hub().await;
     let (tx, mut rx) = mpsc::channel(8);
     hub.join(session(1), tx, limit(2)).await.unwrap().unwrap();
     hub.shutdown().await.unwrap();
@@ -116,4 +123,71 @@ async fn shutdown_disconnects_everyone() {
     let late = hub.join(session(2), tx, limit(2)).await;
     assert!(matches!(late, Err(HubClosed)));
     assert!(hub.sessions().await.unwrap().is_empty());
+}
+
+/// A session enters with the role of the last table, not with the one its
+/// login read before it; an identity that the table does not know has no
+/// right, and does not enter.
+#[tokio::test]
+async fn a_session_enters_with_the_role_of_the_last_table() {
+    let hub = hub().await;
+    let promoted = OnlineSession::new(
+        OnlineUser {
+            role: Role::Admin,
+            ..user(1)
+        },
+        HistoryFloor::default(),
+    );
+    let (tx, _rx) = mpsc::channel(8);
+    let ticket = hub.join(promoted, tx, limit(5)).await.unwrap().unwrap();
+    assert_eq!(ticket.users, [user(1)]);
+    let (tx, _rx) = mpsc::channel(8);
+    let unknown = hub.join(session(9), tx, limit(5)).await.unwrap();
+    assert_eq!(unknown.unwrap_err(), JoinRefused::Unknown);
+    assert_eq!(hub.sessions().await.unwrap(), [session(1)]);
+}
+
+/// A full state begun before a change of the rights is not sent after it: it
+/// would show again what the change took away.
+#[tokio::test]
+async fn a_state_older_than_the_rights_is_not_sent() {
+    let hub = hub().await;
+    let (tx, mut rx) = mpsc::channel(8);
+    hub.join(session(1), tx, limit(5)).await.unwrap().unwrap();
+    // Anything recognizable stands for the state.
+    let state = || {
+        Some(ServerMessage::UserDisconnected {
+            user_id: user(7).user_id,
+        })
+    };
+    let begun = hub.rights_revision().await.unwrap();
+    let members = [1, 2].map(|id| (id, Role::Member));
+    hub.follow(table_of(2, &members, Layout::default())).await;
+    let late = hub.send_state(user(1).user_id, begun, state()).await;
+    assert_eq!(late.unwrap(), StateSent::Outdated);
+    assert!(rx.try_recv().is_err());
+
+    let begun = hub.rights_revision().await.unwrap();
+    let sent = hub.send_state(user(1).user_id, begun, state()).await;
+    assert_eq!(sent.unwrap(), StateSent::Current);
+    assert_eq!(rx.try_recv().ok(), state());
+}
+
+/// F40: a kick is judged when it takes place: an admin demoted just before
+/// disconnects nobody.
+#[tokio::test]
+async fn a_demoted_admin_kicks_nobody() {
+    let hub = hub().await;
+    let (tx, _rx) = mpsc::channel(8);
+    hub.join(session(1), tx, limit(5)).await.unwrap().unwrap();
+    let (admin, target) = (user(2).user_id, user(1).user_id);
+    let table =
+        |revision, role| table_of(revision, &[(1, Role::Member), (2, role)], Layout::default());
+    hub.follow(table(2, Role::Admin)).await;
+    hub.follow(table(3, Role::Member)).await;
+    assert!(hub.kick(admin, target).await.unwrap().is_err());
+    assert_eq!(hub.sessions().await.unwrap().len(), 1);
+    hub.follow(table(4, Role::Admin)).await;
+    assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(true));
+    assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(false));
 }

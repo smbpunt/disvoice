@@ -17,10 +17,9 @@ use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
 use crate::auth::signature::verify_challenge;
 use crate::config::MaxUsers;
-use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, ProfileRevision, Ticket};
+use crate::hub::{JoinRefused, OUTBOX_CAPACITY, OnlineSession, Outbox, ProfileRevision, Ticket};
 use crate::profile::AvatarReader;
 use crate::random;
-use crate::rights::Viewer;
 use crate::server_info::{MAX_SNAPSHOT_PLAYBACKS, ServerSettings, SettingsStore};
 use attempts::{begin_attempt, settle_attempt};
 
@@ -224,11 +223,10 @@ async fn welcome(
     ticket: Ticket,
     file_token: FileToken,
 ) -> Result<ServerMessage, ErrorCode> {
-    let viewer = Viewer::new(user.role, user.history_floor);
     let direct = crate::direct::welcome_parts(context, user.user_id).await;
     // Last: the clocks of what plays run from the moment it is read.
-    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
-    let (server, (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
+    let server = crate::view::snapshot_for(context, (user.user_id, None), ticket.users).await;
+    let ((server, role), (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
         Ok(read) => read,
         Err(error) => {
             // Registry stopped: the session is no longer there anyway.
@@ -239,12 +237,21 @@ async fn welcome(
     Ok(ServerMessage::Welcome(Welcome {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
-        role: user.role,
+        role,
         server,
         file_token,
         direct_policy,
         blocked,
     }))
+}
+
+impl From<JoinRefused> for ErrorCode {
+    fn from(refused: JoinRefused) -> Self {
+        match refused {
+            JoinRefused::Full(_) => ErrorCode::ServerFull,
+            JoinRefused::Unknown => internal(refused),
+        }
+    }
 }
 
 /// Registers the session in the registry with its file token; refuses if the
@@ -283,8 +290,7 @@ async fn register(
         .hub
         .join(session, outbox, max_users)
         .await
-        .map_err(internal)?
-        .map_err(|_| ErrorCode::ServerFull)?;
+        .map_err(internal)??;
     user.nickname = ticket.nickname.clone();
     // Only once admitted: a refused connection announces nothing (F314).
     let announced = context.hub.announce_members(user.members, user.user_id);

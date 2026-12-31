@@ -15,7 +15,6 @@ use super::{
 use crate::bootstrap::{BootstrapStore, initial_settings};
 use crate::clock::Clock;
 use crate::config::{Change, LegacyFile, NetworkConfig};
-use crate::hub::LayoutRevisions;
 use crate::provisioning::{InvalidConfig, ProvisioningError};
 use crate::server::StartError;
 use crate::storage::Database;
@@ -39,8 +38,6 @@ pub(crate) struct BootContext<'a> {
     pub(crate) password: Option<ServerPassword>,
     /// Clock.
     pub(crate) clock: &'a Arc<dyn Clock>,
-    /// Layout numbers.
-    pub(crate) revisions: &'a LayoutRevisions,
 }
 
 /// Prepares database and file before listening: the four startup cases
@@ -165,16 +162,9 @@ async fn applied(
     work: Work,
 ) -> Result<Synced, StartError> {
     let now = context.clock.now();
-    let applied = apply_file(
-        context.database,
-        context.paths,
-        file,
-        work,
-        now,
-        context.revisions,
-    )
-    .await
-    .map_err(refused)?;
+    let applied = apply_file(context.database, context.paths, file, work, now)
+        .await
+        .map_err(refused)?;
     tracing::info!(
         "configuration applied from {}:\n{}",
         context.paths.file.display(),

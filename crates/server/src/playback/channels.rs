@@ -11,11 +11,13 @@
 
 mod additions;
 mod orders;
+mod rights;
 mod sound;
 mod supply;
 mod told;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{ChannelId, ErrorCode, MessageId, Nickname, PlaybackEntryId, UserId};
@@ -25,7 +27,8 @@ pub(super) use told::{Untold, change_messages, stopped_message};
 use super::handle::{Asker, Deck, Launched};
 use super::model::{Outcome, Queue, QueueFull};
 use crate::music::sound::Supply;
-use crate::rights::playback::may_control;
+use crate::rights::RightsTable;
+use crate::rights::playback::{LaunchLost, may_control};
 use crate::voice::{Cue, Participant};
 
 /// Why an entry was not added.
@@ -34,6 +37,9 @@ pub(super) enum AddRefusal {
     /// The person is no longer in this voice channel.
     #[error("not in this voice channel")]
     NotInChannel,
+    /// They may not launch there (F541, F542), or it is gone.
+    #[error(transparent)]
+    NotAllowed(#[from] LaunchLost),
     /// F519.
     #[error(transparent)]
     Full(#[from] QueueFull),
@@ -49,6 +55,8 @@ struct Seat {
 /// Seats and queues of the voice channels, owned by the task.
 #[derive(Debug, Default)]
 pub(super) struct Playbacks {
+    /// The last rights received; nobody has any before the first.
+    rights: Arc<RightsTable>,
     seats: HashMap<UserId, Seat>,
     queues: BTreeMap<Deck, Queue>,
     /// Entries launched since the start of the server.
@@ -116,7 +124,7 @@ impl Playbacks {
     }
 
     /// Every entry that plays or waits, in every channel.
-    pub(super) fn launched(&self) -> impl Iterator<Item = Launched> {
+    fn launched(&self) -> impl Iterator<Item = Launched> {
         self.queues.iter().flat_map(|(deck, queue)| {
             queue.entries().map(|entry| Launched {
                 entry_id: entry.shown.entry_id,
@@ -162,7 +170,7 @@ impl Playbacks {
 
     /// Removes these entries, the current ones included: they are no longer
     /// allowed (F541), or their channel is gone (F525).
-    pub(super) fn remove(&mut self, gone: &HashSet<PlaybackEntryId>, now: Duration) {
+    fn remove(&mut self, gone: &HashSet<PlaybackEntryId>, now: Duration) {
         for deck in self.decks() {
             self.change(deck, |queue| {
                 queue.remove(|entry| gone.contains(&entry.shown.entry_id), now)

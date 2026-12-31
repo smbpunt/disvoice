@@ -11,7 +11,9 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{ChannelId, CleanupCount, CleanupTarget, ErrorCode, ServerMessage};
+use disvoice_protocol::{
+    ChannelId, CleanupCount, CleanupTarget, ErrorCode, Role, ServerMessage, UserId,
+};
 
 use super::plan::{BATCH_PAUSE, batch_size};
 use super::store::{self, CleanError, Job, Notice, Progress, Removed};
@@ -19,17 +21,42 @@ use crate::chat::{self, About};
 use crate::hub::ChatEvent;
 use crate::net::{Context, internal};
 use crate::provisioning::BACKUP_DIR;
-use crate::rights::{self, ChannelPolicy};
+use crate::rights::{self, Action, ChannelPolicy, Denied, authorize};
 use crate::server_info::LayoutStore;
+use crate::storage::SqliteStore;
 
 impl From<CleanError> for ErrorCode {
     fn from(error: CleanError) -> Self {
         match error {
             CleanError::NotFound => ErrorCode::NotFound,
+            CleanError::Forbidden(denied) => denied.into(),
             CleanError::Backup(error) => internal(error),
             CleanError::Store(error) => internal(error),
         }
     }
+}
+
+/// Who removes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cleaner {
+    /// The server itself, by the retentions it was given.
+    Server,
+    /// This admin, as long as they are one: judged in each job that removes.
+    Admin(UserId),
+}
+
+impl Cleaner {
+    fn require(self, db: &SqliteStore) -> Result<(), CleanError> {
+        match self {
+            Cleaner::Server => Ok(()),
+            Cleaner::Admin(user) => Ok(manages_storage(db.role_now(user)?)?),
+        }
+    }
+}
+
+/// Right over the storage: to see it, to clean it, to set its limits.
+pub(super) fn manages_storage(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::ManageStorage)
 }
 
 /// What `target` would remove now, without touching anything.
@@ -49,10 +76,12 @@ pub(crate) async fn preview(
     Ok(selection.count)
 }
 
-/// Removes what `target` selects now and spreads it; returns what left.
+/// Removes what `target` selects now for `cleaner` and spreads it; returns
+/// what left.
 pub(crate) async fn run(
     context: &Context,
     target: CleanupTarget,
+    cleaner: Cleaner,
 ) -> Result<CleanupCount, ErrorCode> {
     let job = Job {
         target,
@@ -61,12 +90,14 @@ pub(crate) async fn run(
     };
     let backup_dir = context.data_dir.join(BACKUP_DIR);
     let removed = match job.batch {
-        None => context
-            .database
-            .call(move |db| store::clean(db, &job, &backup_dir))
-            .await
-            .map_err(internal)??,
-        Some(_) => by_pages(context, job, backup_dir).await?,
+        None => {
+            let clean = move |db: &mut SqliteStore| {
+                cleaner.require(db)?;
+                store::clean(db, &job, &backup_dir)
+            };
+            context.run(clean).await?
+        }
+        Some(_) => by_pages(context, job, backup_dir, cleaner).await?,
     };
     spread(context, &removed).await;
     Ok(removed.count)
@@ -74,28 +105,34 @@ pub(crate) async fn run(
 
 /// Runs `job` one page per call to the database, with a pause between two,
 /// so that the sessions are served during a long pass (T117). A failure
-/// after a committed page stops there: what left is still spread.
-async fn by_pages(context: &Context, job: Job, backup_dir: PathBuf) -> Result<Removed, ErrorCode> {
+/// after a committed page, or the right lost since, stops there: what left is
+/// still spread.
+async fn by_pages(
+    context: &Context,
+    job: Job,
+    backup_dir: PathBuf,
+    cleaner: Cleaner,
+) -> Result<Removed, ErrorCode> {
     let first = job.clone();
-    context
-        .database
-        .call(move |db| store::begin(db, &first, &backup_dir))
-        .await
-        .map_err(internal)??;
+    let begin = move |db: &mut SqliteStore| {
+        cleaner.require(db)?;
+        store::begin(db, &first, &backup_dir)
+    };
+    context.run(begin).await?;
     let mut progress = Progress::new(&job);
     loop {
         let (page, job) = (progress.page(), job.clone());
-        let done = match context
-            .database
-            .call(move |db| store::step(db, &job, page))
-            .await
-        {
+        let step = move |db: &mut SqliteStore| {
+            cleaner.require(db)?;
+            Ok::<_, CleanError>(store::step(db, &job, page))
+        };
+        let done = match context.run(step).await {
             Ok(done) => done,
             Err(error) if progress.started() => {
-                tracing::warn!("cleanup stopped midway: {error}");
+                tracing::warn!("cleanup stopped midway: {error:?}");
                 break;
             }
-            Err(error) => return Err(internal(error)),
+            Err(error) => return Err(error),
         };
         if !progress.absorb(done).map_err(internal)? {
             break;

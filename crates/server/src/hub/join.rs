@@ -3,8 +3,8 @@
 use disvoice_protocol::{DisconnectReason, ServerMessage};
 use tokio::sync::oneshot;
 
-use super::Ticket;
-use super::roster::{OnlineSession, Outbox, Roster, ServerFull};
+use super::roster::{OnlineSession, Outbox, Roster};
+use super::{JoinRefused, Ticket};
 use crate::config::MaxUsers;
 
 pub(super) fn handle(
@@ -12,17 +12,24 @@ pub(super) fn handle(
     mut session: OnlineSession,
     outbox: Outbox,
     max_users: MaxUsers,
-    reply: oneshot::Sender<Result<Ticket, ServerFull>>,
+    reply: oneshot::Sender<Result<Ticket, JoinRefused>>,
 ) {
     roster.catch_up_nickname(&mut session);
     roster.catch_up_avatar(&mut session);
     let user_id = session.user.user_id;
+    // The role its login read may have changed since.
+    let Some(role) = roster.role_of(user_id) else {
+        // The requester may have given up: nothing to cancel.
+        let _ = reply.send(Err(JoinRefused::Unknown));
+        return;
+    };
+    session.user.role = role;
     let nickname = session.user.nickname.clone();
     let joined = match roster.join(session, outbox, max_users) {
         Ok(joined) => joined,
         Err(full) => {
             // The requester may have given up: nothing to cancel.
-            let _ = reply.send(Err(full));
+            let _ = reply.send(Err(full.into()));
             return;
         }
     };

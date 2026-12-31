@@ -10,11 +10,10 @@
 //!   differences by which it is told.
 //! - `channels`: the queues of all of them and the seats, pure.
 //! - `task`: owns them, tells what changes; `handle`: the way to it.
-//! - `requests`, `launch`, `allowed`: what reaches it.
+//! - `requests`, `launch`: what reaches it.
 //! - `start`, `launches`, `find`, `youtube`: from the request to the titles.
 
 mod admin;
-mod allowed;
 mod changes;
 mod channels;
 mod clock;
@@ -36,7 +35,6 @@ mod youtube;
 use disvoice_protocol::{ErrorCode, PlaybackRequest, RequestId};
 
 pub(crate) use admin::{ProgramChange, Switch, declared_key, publish, publish_program};
-pub(crate) use allowed::stop_unallowed;
 pub(crate) use handle::{Deck, PlaybackHandle};
 pub(crate) use launch::renamed;
 pub(crate) use launches::{Launches, spawn as spawn_launches};

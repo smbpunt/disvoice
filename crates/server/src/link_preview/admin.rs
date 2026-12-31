@@ -16,12 +16,13 @@ use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
 use crate::rights;
-use crate::storage::{SqliteStore, StoreError};
 
 /// `get_link_preview_settings`: the settings, to the requester alone, right
 /// after their `ack`.
 pub(crate) async fn get(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    rights::authorize_preview_settings(caller.role)?;
+    context
+        .judge(caller.user_id, rights::authorize_preview_settings)
+        .await?;
     let settings = read(context).await?;
     let message = settings_message(&settings);
     let sent = context.hub.send_to(caller.user_id, message);
@@ -36,21 +37,22 @@ pub(crate) async fn set(
     caller: Caller,
     wanted: LinkPreviewSettings,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_preview_settings(caller.role)?;
-    let domains = DomainLists {
-        allowed: canonical(wanted.allowed_domains)?,
-        blocked: canonical(wanted.blocked_domains)?,
-    };
-    let state = wanted.state;
-    let changed = run(context, move |store| {
-        store.atomically(|store| {
-            let before = store.preview_settings()?;
-            store.set_preview_state(state)?;
-            store.set_preview_domains(&domains)?;
-            Ok(before.state() != state)
+    let judge = rights::authorize_preview_settings;
+    let changed = context
+        .run_if(caller.user_id, judge, move |store| {
+            let domains = DomainLists {
+                allowed: canonical(wanted.allowed_domains)?,
+                blocked: canonical(wanted.blocked_domains)?,
+            };
+            let state = wanted.state;
+            store.atomically(|store| {
+                let before = store.preview_settings()?;
+                store.set_preview_state(state)?;
+                store.set_preview_domains(&domains)?;
+                Ok::<_, ErrorCode>(before.state() != state)
+            })
         })
-    })
-    .await?;
+        .await?;
     publish(context, changed).await
 }
 
@@ -77,16 +79,7 @@ pub(crate) async fn publish(context: &Context, state_changed: bool) -> Result<()
 }
 
 async fn read(context: &Context) -> Result<PreviewSettings, ErrorCode> {
-    run(context, |store| store.preview_settings()).await
-}
-
-/// Runs `job` on the database thread; any failure is internal.
-async fn run<R: Send + 'static>(
-    context: &Context,
-    job: impl FnOnce(&mut SqliteStore) -> Result<R, StoreError> + Send + 'static,
-) -> Result<R, ErrorCode> {
-    let result = context.database.call(job).await.map_err(internal)?;
-    result.map_err(internal)
+    context.run(|store| store.preview_settings()).await
 }
 
 fn settings_message(settings: &PreviewSettings) -> ServerMessage {

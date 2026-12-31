@@ -1,18 +1,19 @@
 //! Storage requests of the admins (F255 to F259): view of the storage,
-//! plan and application of a cleanup, limits. The right is checked first,
-//! for each of them, by `rights` (`Action::ManageStorage`).
+//! plan and application of a cleanup, limits. The right is judged first,
+//! for each of them, by `rights` (`Action::ManageStorage`), and again with
+//! each write.
 
 use disvoice_protocol::{
     ApplyCleanup, CleanupReport, CleanupTarget, DeletionPolicy, ErrorCode, FileLimits, RequestId,
     ServerMessage, StorageLimits,
 };
 
-use super::{apply, report};
+use super::apply::{self, Cleaner, manages_storage};
+use super::report;
 use crate::administration::LimitsWriter;
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
 
 /// `fetch_storage`: answers `storage` to the caller.
 pub(crate) async fn fetch_storage(
@@ -20,7 +21,7 @@ pub(crate) async fn fetch_storage(
     caller: Caller,
     request_id: RequestId,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageStorage)?;
+    context.judge(caller.user_id, manages_storage).await?;
     report::send(context, caller.user_id, request_id).await
 }
 
@@ -31,7 +32,7 @@ pub(crate) async fn plan_cleanup(
     request_id: RequestId,
     target: CleanupTarget,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageStorage)?;
+    context.judge(caller.user_id, manages_storage).await?;
     let count = apply::preview(context, target).await?;
     let report = CleanupReport {
         request_id,
@@ -54,13 +55,13 @@ pub(crate) async fn apply_cleanup(
     request_id: RequestId,
     request: ApplyCleanup,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageStorage)?;
+    context.judge(caller.user_id, manages_storage).await?;
     match request.deletions {
         DeletionPolicy::Refuse => return Err(ErrorCode::DeletionsNotAllowed),
         DeletionPolicy::Allow => {}
     }
     let target = CleanupTarget::from(request.target);
-    let count = apply::run(context, target).await?;
+    let count = apply::run(context, target, Cleaner::Admin(caller.user_id)).await?;
     let report = CleanupReport {
         request_id,
         target,
@@ -83,18 +84,17 @@ pub(crate) async fn set_storage_limits(
     caller: Caller,
     limits: StorageLimits,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageStorage)?;
-    context.total_quota.allows(limits.total_quota_bytes)?;
-    // Beyond what the database holds: refused like an invalid value.
-    if !crate::files::storable_limits(&limits) {
-        return Err(ErrorCode::MalformedMessage);
-    }
+    let total_quota = context.total_quota;
     context
-        .database
-        .call(move |db| db.set_storage_limits(limits))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(caller.user_id, manages_storage, move |db| {
+            total_quota.allows(limits.total_quota_bytes)?;
+            // Beyond what the database holds: refused like an invalid value.
+            if !crate::files::storable_limits(&limits) {
+                return Err(ErrorCode::MalformedMessage);
+            }
+            Ok(db.set_storage_limits(limits)?)
+        })
+        .await?;
     let limits = FileLimits {
         max_file_bytes: limits.max_file_bytes,
     };

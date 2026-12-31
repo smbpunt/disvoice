@@ -59,6 +59,14 @@ impl Presence {
         Some(seat)
     }
 
+    /// Every seat, by ascending user.
+    pub(crate) fn seats(&self) -> Vec<(UserId, Seat)> {
+        let seats = self.seats.iter().map(|(user, seat)| (*user, *seat));
+        let mut seats: Vec<(UserId, Seat)> = seats.collect();
+        seats.sort_by_key(|(user, _)| *user);
+        seats
+    }
+
     /// Seat of `user`, whatever their session.
     pub(crate) fn seat_of(&self, user: UserId) -> Option<Seat> {
         self.seats.get(&user).copied()

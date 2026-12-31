@@ -184,7 +184,7 @@ impl Rig {
 #[test]
 fn everyone_has_the_same_queues_after_any_changes() {
     let mut rig = Rig {
-        playbacks: Playbacks::default(),
+        playbacks: open_playbacks(),
         dice: Dice(0x2545_F491_4F6C_DD1D),
         now: 0,
         readers: BTreeMap::new(),
@@ -255,7 +255,7 @@ fn an_arrival_in_the_middle_of_an_addition_misses_nothing() {
 /// fits in a frame, whether they are added, told whole or removed.
 #[test]
 fn the_longest_queue_fits_in_the_frames() {
-    let mut playbacks = Playbacks::default();
+    let mut playbacks = open_playbacks();
     for id in [ALICE, BOB] {
         playbacks.seated(who(id), channel(1), s(0));
     }

@@ -3,7 +3,7 @@
 use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
-use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use super::{RightsTouch, SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::auth::login::{BanLookup, RoleLookup, UserLookup, UserRecord, UserWriter};
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
@@ -91,6 +91,8 @@ impl UserWriter for SqliteStore {
             ],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
+        // A newcomer has the rights of everyone from now on, not before.
+        self.rights = RightsTouch::Touched;
         Ok(UserRecord {
             id: id_from_sql(id)?,
             public_key: *key,

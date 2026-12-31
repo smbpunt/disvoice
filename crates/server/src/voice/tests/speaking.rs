@@ -2,6 +2,7 @@
 //! (F25, F171): told to those present only, the arrivals included, in the
 //! middle of a sentence too.
 
+use super::moderation::moved;
 use super::*;
 use crate::voice::MuteRevisions;
 
@@ -78,12 +79,7 @@ async fn speech_never_follows_its_speaker() {
     let (voice, _task, mut inboxes, hub) = setup_with_hub(&[1, 2, 3]).await;
     join(&voice, 1, 5).await;
     speak(&voice, 1, START).await;
-    let order = Moderation::Move {
-        user: user(1),
-        channel: channel(6),
-        guest: false,
-    };
-    voice.moderate(order).await.unwrap();
+    voice.moderate(moved(1, 6)).await.unwrap();
     for (arrived, channel_id) in [(2, 5), (3, 6)] {
         join(&voice, arrived, channel_id).await;
         let inbox = &mut inboxes[arrived as usize - 1];
@@ -161,12 +157,8 @@ async fn a_hidden_channel_tells_nothing_unless_invited() {
     speak(&voice, 1, START).await;
     assert!(spoken(received(&hub, &mut inboxes[0]).await).is_empty());
     join(&voice, 2, 5).await;
-    let order = Moderation::Move {
-        user: user(2),
-        channel: channel(7),
-        guest: true,
-    };
-    voice.moderate(order).await.unwrap();
+    voice.follow(table_of(2, &roles(&[2]), layout())).await;
+    voice.moderate(moved(2, 7)).await.unwrap();
     let heard = spoken(received(&hub, &mut inboxes[1]).await);
     assert_eq!(heard, [changed(1, 7, START)]);
 }

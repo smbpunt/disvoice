@@ -1,8 +1,9 @@
 use disvoice_protocol::{
-    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelKind, ChannelName, Position,
-    SharePolicy,
+    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelKind, ChannelName, ErrorCode,
+    Position, SharePolicy,
 };
 
+use super::voice::guest_seat;
 use super::*;
 use crate::server_info::Layout;
 

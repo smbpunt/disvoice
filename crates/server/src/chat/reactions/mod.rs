@@ -13,7 +13,7 @@ pub(crate) use store::{ReactionReader, ReactionWriter};
 pub(crate) use summary::{Reaction, summary};
 
 use super::store::{ChatError, Requester};
-use super::{About, broadcast, broadcast_if_changed, current_requester, run, send_to_caller};
+use super::{About, broadcast, broadcast_if_changed, run_as, send_to_caller};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::storage::SqliteStore;
@@ -32,8 +32,7 @@ async fn change(
     emoji: Emoji,
     operation: OwnReactionChange,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let changed = run(context, move |db| {
+    let changed = run_as(context, caller, move |db, requester| {
         operation(db, requester, message_id, emoji)
     })
     .await?;
@@ -85,8 +84,7 @@ pub(crate) async fn clear(
     message_id: MessageId,
     emoji: Emoji,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let cleared = run(context, move |db| {
+    let cleared = run_as(context, caller, move |db, requester| {
         store::clear(db, requester, message_id, emoji)
     })
     .await?;
@@ -107,8 +105,7 @@ pub(crate) async fn reactors(
     message_id: MessageId,
     emoji: Emoji,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let (users, total) = run(context, move |db| {
+    let (users, total) = run_as(context, caller, move |db, requester| {
         store::reactors(db, requester, message_id, emoji)
     })
     .await?;

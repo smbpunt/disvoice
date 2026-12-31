@@ -2,17 +2,19 @@
 //! the screen) from the WebSocket sessions: one command per request.
 
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, SelfVoice, SessionDescription,
-    SpeakingState, UserId, VideoLimits, VoiceLeaveReason, VoiceState,
+    ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, PriorityState, SelfVoice,
+    SessionDescription, SpeakingState, UserId, VideoLimits, VoiceLeaveReason,
 };
 use tokio::sync::{mpsc, oneshot};
 
 use super::music::Cue;
-use super::orders::{Eviction, Moderation, PriorityOrder, SeatChange, VideoOrder, VoiceSnapshot};
+use super::orders::{Moderation, SeatChange, VideoOrder, VoiceSnapshot};
 use super::presence::Participant;
 use super::screen::ScreenHandle;
+use crate::rights::RightsTable;
 
 /// Response to a voice request.
 pub(super) type Reply = oneshot::Sender<Result<(), ErrorCode>>;
@@ -63,9 +65,11 @@ pub(super) enum Command {
         reader: UserId,
     },
     Priority {
-        order: PriorityOrder,
+        who: Participant,
+        state: PriorityState,
         reply: Reply,
     },
+    Rights(Arc<RightsTable>),
     SeatOf {
         who: Participant,
         reply: oneshot::Sender<Option<ChannelId>>,
@@ -89,9 +93,9 @@ pub(crate) struct VoiceHandle {
 }
 
 impl VoiceHandle {
-    /// `who` joins the voice channel `channel` (already verified) with their
-    /// mic/headset state; they leave the previous one. `voice_joined` (and
-    /// `voice_left`) broadcast.
+    /// `who` joins the voice channel `channel`, if they may (`not_found`,
+    /// `invalid_state`), with their mic/headset state; they leave the previous
+    /// one. `voice_joined` (and `voice_left`) broadcast.
     pub(crate) async fn join(
         &self,
         who: Participant,
@@ -102,8 +106,7 @@ impl VoiceHandle {
     }
 
     /// `user` leaves voice for this reason, whatever their
-    /// session: `leave_voice` request, `join_voice` to a channel deleted
-    /// or reserved in the meantime, kick or ban. The response arrives
+    /// session: `leave_voice` request, kick or ban. The response arrives
     /// once `voice_left` is handed to the registry: the caller can then
     /// announce the disconnection (`user_disconnected`).
     pub(crate) async fn leave(
@@ -140,14 +143,6 @@ impl VoiceHandle {
         state: SelfVoice,
     ) -> Result<(), ErrorCode> {
         self.seat(SeatChange::SetSelfVoice(who, state)).await
-    }
-
-    /// Frees these seats (channel deleted, became reserved, role lost):
-    /// their occupants leave the channel (`voice_left`, with the reason of
-    /// each). The response arrives once the departures are handed to the registry,
-    /// before any later broadcast of the caller.
-    pub(crate) async fn evict(&self, evictions: Vec<Eviction>) -> Result<(), ErrorCode> {
-        self.seat(SeatChange::Evict(evictions)).await
     }
 
     /// SDP offer of the client for their `screen` session (F117, F120), with
@@ -245,11 +240,6 @@ impl VoiceHandle {
         response.await.map_err(|_| VoiceClosed)
     }
 
-    /// Current presences.
-    pub(crate) async fn states(&self) -> Result<Vec<VoiceState>, VoiceClosed> {
-        Ok(self.snapshot().await?.states)
-    }
-
     /// Voice channel of the session of `who`, if they are in one.
     pub(crate) async fn seat_of(&self, who: Participant) -> Result<Option<ChannelId>, ErrorCode> {
         let (reply, response) = oneshot::channel();
@@ -263,21 +253,24 @@ impl VoiceHandle {
             .map_err(|_| crate::net::internal(VoiceClosed))
     }
 
-    /// Gesture of an admin, already authorized (F108, F110, F111).
+    /// Gesture of an admin (F108, F110, F111).
     pub(crate) async fn moderate(&self, order: Moderation) -> Result<(), ErrorCode> {
         self.request(|reply| Command::Moderate { order, reply })
             .await
     }
 
-    /// Request on the videos, rights already verified (F118, F120, F124, F470,
-    /// F477).
+    /// Request on the videos (F118, F120, F124, F470, F477).
     pub(crate) async fn video(&self, order: VideoOrder) -> Result<(), ErrorCode> {
         self.request(|reply| Command::Video { order, reply }).await
     }
 
-    /// Start or end of a priority, right already verified (F429, F441).
-    pub(crate) async fn priority(&self, order: PriorityOrder) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Priority { order, reply })
+    /// `who` starts or stops speaking with priority (F429, F441).
+    pub(crate) async fn priority(
+        &self,
+        who: Participant,
+        state: PriorityState,
+    ) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Priority { who, state, reply })
             .await
     }
 

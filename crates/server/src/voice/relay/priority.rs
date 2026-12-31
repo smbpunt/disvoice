@@ -9,14 +9,15 @@ use super::Relay;
 use crate::voice::presence::Participant;
 
 impl Relay {
-    /// `set_priority_speaker`, right already verified: `invalid_state`
-    /// outside voice or from another session. A request that changes nothing
-    /// announces nothing.
+    /// `set_priority_speaker`: without the right, `forbidden`; outside voice
+    /// or from another session, `invalid_state`. A request that changes
+    /// nothing announces nothing.
     pub(crate) fn set_priority(
         &mut self,
         Participant { user, serial }: Participant,
         state: PriorityState,
     ) -> Result<(), ErrorCode> {
+        self.rights.may_speak_with_priority(user)?;
         let channel = self.seat(user, serial)?;
         match state {
             PriorityState::Priority => self.start_priority(user, channel),

@@ -14,6 +14,7 @@
 //! `server_theme`), the link previews (F395, F398, F428, `previews`), the music
 //! and videos (F522, F541, F542, `playback`), the lists of members (`members`).
 
+mod denied;
 pub(crate) mod direct;
 mod files;
 mod floor;
@@ -27,14 +28,16 @@ mod search;
 mod server_photo;
 mod server_theme;
 mod storage;
+mod table;
 mod video;
 mod voice;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, FilePolicy, HistoryMode,
-    MessageId, Reply, Role, SharePolicy, UserId,
+    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, FilePolicy, HistoryMode, MessageId,
+    Reply, Role, SharePolicy, UserId,
 };
 
+pub(crate) use denied::Denied;
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
@@ -52,8 +55,11 @@ pub(crate) use server_photo::{
 };
 pub(crate) use server_theme::authorize_server_theme;
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
-pub(crate) use video::{authorize_video, can_see_watchers, video_policy};
-pub(crate) use voice::{authorize_priority, authorize_voice_moderation, can_see_voice, guest_seat};
+#[cfg(test)]
+pub(crate) use table::tests::{channel_of, table_of, voice_of};
+pub(crate) use table::{RightsRevision, RightsTable, StoredRights};
+pub(crate) use video::can_see_watchers;
+pub(crate) use voice::{authorize_voice_moderation, can_see_voice, voice_channel};
 
 /// Who owns the targeted message, from the caller's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,48 +200,6 @@ pub(crate) enum Action {
     ManagePreviews,
 }
 
-/// Action refused for this role.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("action {action:?} forbidden for role {role:?}")]
-pub(crate) struct Denied {
-    /// Role of the user.
-    pub(crate) role: Role,
-    /// Action refused.
-    pub(crate) action: Action,
-}
-
-impl From<Denied> for ErrorCode {
-    /// An invisible channel does not exist for the caller: `not_found`, not
-    /// `forbidden` (F74).
-    fn from(denied: Denied) -> Self {
-        match denied.action {
-            Action::UseVoice(_) | Action::Chat(_) => ErrorCode::NotFound,
-            Action::ManageChannels
-            | Action::Moderate
-            | Action::ManageRoles
-            | Action::ManageServer
-            | Action::ManageConfig
-            | Action::EditMessage(_)
-            | Action::DeleteMessage(_)
-            | Action::GuestChat
-            | Action::ModerateVoice(_)
-            | Action::SendVideo(_)
-            | Action::SpeakWithPriority
-            | Action::StopVideo(_)
-            | Action::MentionEveryone
-            | Action::ClearReaction
-            | Action::Pin
-            | Action::ManageStorage
-            | Action::ManageGifs
-            | Action::EditProfile(_)
-            | Action::ModerateProfile
-            | Action::RemovePreview(_)
-            | Action::ManagePreviews => ErrorCode::Forbidden,
-            Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
-        }
-    }
-}
-
 /// Does a user of this role see a channel of this audience (F74)?
 pub(crate) fn can_see_channel(role: Role, audience: ChannelAudience) -> bool {
     match audience {
@@ -362,7 +326,10 @@ pub(crate) fn authorize(role: Role, action: Action) -> Result<(), Denied> {
     if is_allowed(role, action) {
         Ok(())
     } else {
-        Err(Denied { role, action })
+        Err(Denied {
+            role: Some(role),
+            action,
+        })
     }
 }
 
@@ -381,7 +348,10 @@ pub(crate) fn authorize_in(
     if allowed {
         Ok(())
     } else {
-        Err(Denied { role, action })
+        Err(Denied {
+            role: Some(role),
+            action,
+        })
     }
 }
 

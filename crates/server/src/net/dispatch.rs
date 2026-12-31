@@ -13,22 +13,20 @@ use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
 use crate::chat::{pins, reactions, search};
 use crate::layout;
-use crate::rights::{HistoryFloor, SessionKey, Viewer};
+use crate::rights::SessionKey;
+use crate::view::Effect;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::video_requests as video;
 use crate::voice::{Participant, VideoId};
 use crate::{administration, attenuation, chat, files, moderation, provisioning, server_theme};
 
-/// What the session knows about its user.
+/// Whose session it is. Never what they may do: their role is read where it
+/// is judged, in the database or in the table of the rights.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caller {
     /// User of the session.
     pub(crate) user_id: UserId,
-    /// Current role.
-    pub(crate) role: Role,
-    /// History floor (F54).
-    pub(crate) history_floor: HistoryFloor,
     /// Number of the session in the registry.
     pub(crate) serial: u64,
     /// Server address as seen by the client (announced ICE candidate).
@@ -36,13 +34,6 @@ pub(crate) struct Caller {
 }
 
 impl Caller {
-    /// What the caller is allowed to see.
-    /// Without an invitation in a reserved channel (F110): the latter is held
-    /// by the registry (`HubHandle::session_of`).
-    pub(crate) fn viewer(self) -> Viewer {
-        Viewer::new(self.role, self.history_floor)
-    }
-
     /// Session of the caller, owner of its uploads (F233).
     pub(crate) fn session(self) -> SessionKey {
         SessionKey {
@@ -231,13 +222,17 @@ async fn redeem_admin_token(
     let now = context.clock.now();
     let result = context
         .database
-        .call(move |store| redeem(store, user_id, &token, now))
+        .call(move |store| {
+            let before = store.role_now(user_id)?;
+            redeem(store, user_id, &token, now)?;
+            Ok(Effect::of(&before, &Role::Admin))
+        })
         .await
         .map_err(internal)?;
     match result {
-        Ok(()) => {
+        Ok(effect) => {
             tracing::info!("user {user_id} became admin through the first-start token");
-            crate::view::change_role(context, user_id, Role::Admin).await
+            crate::view::follow_role(context, user_id, effect).await
         }
         Err(RedeemError::Invalid) => Err(ErrorCode::InvalidAdminToken),
         Err(RedeemError::Store(error)) => Err(internal(error)),

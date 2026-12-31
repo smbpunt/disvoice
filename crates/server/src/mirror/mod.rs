@@ -24,7 +24,6 @@ pub(crate) use run::{MirrorTask, spawn};
 
 use crate::bootstrap::InitialSettings;
 use crate::config::{Change, NetworkConfig, render};
-use crate::hub::{LayoutRevision, LayoutRevisions};
 use crate::provisioning::{
     BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state, seed_and_apply,
 };
@@ -116,8 +115,6 @@ struct Applied {
     written: Option<String>,
     /// Plan text and effects to announce.
     outcome: FileApplied,
-    /// Number of the layout written.
-    revision: LayoutRevision,
 }
 
 /// What a file does to the database.
@@ -139,11 +136,10 @@ async fn apply_file(
     file: Synced,
     work: Work,
     now: Timestamp,
-    revisions: &LayoutRevisions,
 ) -> Result<Applied, MirrorError> {
-    let (target, backups, revisions) = (file.clone(), paths.backups.clone(), revisions.clone());
+    let (target, backups) = (file.clone(), paths.backups.clone());
     let stamp = Stamp { now, author: None };
-    let (outcome, revision, state) = database
+    let (outcome, state) = database
         .call(move |store| {
             let network = target.network();
             let outcome = match &work {
@@ -152,8 +148,7 @@ async fn apply_file(
                 }
                 Work::Change(changes) => apply_changes(store, network, changes, stamp, &backups)?,
             };
-            let revision = revisions.next();
-            Ok::<_, ProvisioningError>((outcome, revision, read_state(store, network)?))
+            Ok::<_, ProvisioningError>((outcome, read_state(store, network)?))
         })
         .await??;
     // An edit that arrived in the meantime is not overwritten: the synchronized
@@ -171,7 +166,6 @@ async fn apply_file(
         synced,
         written,
         outcome,
-        revision,
     })
 }
 

@@ -2,16 +2,26 @@
 //! run and wait for the response without ever blocking.
 
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::mpsc::{self, RecvTimeoutError};
 
 use tokio::sync::oneshot;
 
+use super::publication::{Publisher, RightsFollower};
 use super::{SqliteStore, StoreError};
+
+/// What remains to do once the rights changed by a job are published, or could
+/// not be: to answer whoever asked for it.
+type Answer = Box<dyn FnOnce(Result<(), StoreError>)>;
 
 /// What the thread is asked.
 enum Job {
     /// To run a function on the database.
-    Run(Box<dyn FnOnce(&mut SqliteStore) + Send>),
+    Run(Box<dyn FnOnce(&mut SqliteStore) -> Answer + Send>),
+    /// To hand the rights to these followers, now and after each change.
+    Follow(
+        Vec<Box<dyn RightsFollower>>,
+        oneshot::Sender<Result<(), StoreError>>,
+    ),
     /// To close the database, then to say so.
     Close(oneshot::Sender<()>),
 }
@@ -20,6 +30,10 @@ enum Job {
 #[derive(Clone)]
 pub(crate) struct Database {
     jobs: mpsc::Sender<Job>,
+    /// Number of functions asked so far: a test that holds the thread learns
+    /// that a request reached it.
+    #[cfg(test)]
+    asked: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Database {
@@ -36,25 +50,17 @@ impl Database {
         Self::spawn(SqliteStore::open_in_memory()?)
     }
 
-    fn spawn(mut store: SqliteStore) -> Result<Self, StoreError> {
+    fn spawn(store: SqliteStore) -> Result<Self, StoreError> {
         let (jobs, receiver) = mpsc::channel::<Job>();
         std::thread::Builder::new()
             .name("disvoice-db".into())
-            .spawn(move || {
-                for job in receiver {
-                    match job {
-                        Job::Run(job) => job(&mut store),
-                        Job::Close(closed) => {
-                            drop(store);
-                            // The requester may have given up.
-                            let _ = closed.send(());
-                            return;
-                        }
-                    }
-                }
-            })
+            .spawn(move || serve(store, &receiver))
             .map_err(|_| StoreError::Unavailable)?;
-        Ok(Self { jobs })
+        Ok(Self {
+            jobs,
+            #[cfg(test)]
+            asked: std::sync::Arc::default(),
+        })
     }
 
     /// Closes the database once the jobs already asked are done: on return,
@@ -69,7 +75,29 @@ impl Database {
         }
     }
 
-    /// Runs `job` in the database thread and returns its result.
+    /// Hands the rights to these followers, in this order: those of now, then
+    /// those after each change (`publication`). To be called once, before
+    /// anyone may connect.
+    pub(crate) async fn publish_rights_to(
+        &self,
+        followers: Vec<Box<dyn RightsFollower>>,
+    ) -> Result<(), StoreError> {
+        let (started, response) = oneshot::channel();
+        let job = Job::Follow(followers, started);
+        self.jobs.send(job).map_err(|_| StoreError::Unavailable)?;
+        response.await.map_err(|_| StoreError::Unavailable)?
+    }
+
+    /// Number of functions asked so far, run or not.
+    #[cfg(test)]
+    pub(crate) fn asked(&self) -> u64 {
+        self.asked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Runs `job` in the database thread and returns its result, once the
+    /// rights it changed, if any, are in the queue of everyone who applies
+    /// them. An error may come after the write: its rights could not be read,
+    /// and are published later.
     pub(crate) async fn call<R, F>(&self, job: F) -> Result<R, StoreError>
     where
         R: Send + 'static,
@@ -77,11 +105,44 @@ impl Database {
     {
         let (reply, response) = oneshot::channel();
         let job = Job::Run(Box::new(move |store| {
+            let result = job(store);
             // The requester may have given up: the response is then lost.
-            let _ = reply.send(job(store));
+            Box::new(move |published| drop(reply.send(published.map(|()| result))))
         }));
         self.jobs.send(job).map_err(|_| StoreError::Unavailable)?;
-        response.await.map_err(|_| StoreError::Unavailable)
+        #[cfg(test)]
+        self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        response.await.map_err(|_| StoreError::Unavailable)?
+    }
+}
+
+/// What the thread does: the jobs in the order they were asked, and the
+/// rights published after each one, until it is closed or nobody can ask.
+fn serve(mut store: SqliteStore, jobs: &mpsc::Receiver<Job>) {
+    let mut publisher = Publisher::default();
+    loop {
+        let job = match publisher.retry_in() {
+            None => jobs.recv().map_err(RecvTimeoutError::from),
+            Some(delay) => jobs.recv_timeout(delay),
+        };
+        match job {
+            Ok(Job::Run(job)) => {
+                let answer = job(&mut store);
+                answer(publisher.after_job(&mut store));
+            }
+            Ok(Job::Follow(followers, started)) => {
+                // The requester may have given up.
+                let _ = started.send(publisher.start(&mut store, followers));
+            }
+            Ok(Job::Close(closed)) => {
+                drop(store);
+                // The requester may have given up.
+                let _ = closed.send(());
+                return;
+            }
+            Err(RecvTimeoutError::Timeout) => publisher.retry(&mut store),
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
     }
 }
 

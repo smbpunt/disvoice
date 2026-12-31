@@ -7,11 +7,12 @@
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, ServedViews, ServerMessage, ShareAudio, ShareSource, ShareStopReason,
-    UserId, VideoEvent, VideoKind, VideoLimits, VideoView, VideoViews,
+    ChannelId, ErrorCode, ServedViews, ServerMessage, ShareAudio, ShareEnd, ShareSource,
+    ShareStopReason, UserId, VideoEvent, VideoKind, VideoLimits, VideoView, VideoViews,
 };
 
 use super::{Notice, Relay};
+use crate::rights::Ownership;
 use crate::voice::VoiceSnapshot;
 use crate::voice::presence::Participant;
 use crate::voice::screen::VoiceEvent;
@@ -26,6 +27,19 @@ fn plausible_reason(source: ShareSource, reason: ShareStopReason) -> ShareStopRe
     }
 }
 
+/// Reason for the stop of a video requested by its sender or by an admin
+/// (F124, F477). The client of the sharer alone knows that its window closed
+/// (F555): nobody else is believed, and the stop itself is never refused for it.
+fn stop_reason(ownership: Ownership, claimed: ShareEnd) -> ShareStopReason {
+    match (ownership, claimed) {
+        (Ownership::Own, ShareEnd::Requested) => ShareStopReason::Stopped,
+        (Ownership::Own, ShareEnd::SourceClosed) => ShareStopReason::SourceClosed,
+        (Ownership::Others, ShareEnd::Requested | ShareEnd::SourceClosed) => {
+            ShareStopReason::StoppedByAdmin
+        }
+    }
+}
+
 impl Relay {
     /// Voice channel of the session of `who`, if they are in one.
     pub(crate) fn seat_channel(
@@ -35,16 +49,15 @@ impl Relay {
         self.presence.channel_of_session(user, serial)
     }
 
-    /// Announces the share of `who` in `channel`, where their sharing right
-    /// was verified; `invalid_state` if they are no longer there.
+    /// Announces the share of `who` in the channel where they are:
+    /// `invalid_state` outside voice, `forbidden` without the right (F119).
     pub(crate) fn start_share(
         &mut self,
         who: Participant,
-        channel: ChannelId,
         source: ShareSource,
         audio: ShareAudio,
     ) -> Result<(), ErrorCode> {
-        self.still_in(who, channel)?;
+        let channel = self.may_start(who, VideoKind::Share)?;
         let share = self.shares.start(who.user, channel, source, audio)?;
         self.tell_screen(VoiceEvent::ShareStarted(who.user, audio));
         let started = ServerMessage::ShareStarted { share };
@@ -52,13 +65,9 @@ impl Relay {
         Ok(())
     }
 
-    /// Announces the webcam of `who` in `channel` (F470), like a share.
-    pub(crate) fn start_webcam(
-        &mut self,
-        who: Participant,
-        channel: ChannelId,
-    ) -> Result<(), ErrorCode> {
-        self.still_in(who, channel)?;
+    /// Announces the webcam of `who` (F470), like a share.
+    pub(crate) fn start_webcam(&mut self, who: Participant) -> Result<(), ErrorCode> {
+        let channel = self.may_start(who, VideoKind::Webcam)?;
         self.webcams.start(who.user, channel)?;
         self.tell_screen(VoiceEvent::WebcamStarted(who.user));
         let started = ServerMessage::Video(VideoEvent::WebcamStarted {
@@ -69,12 +78,12 @@ impl Relay {
         Ok(())
     }
 
-    fn still_in(&self, who: Participant, channel: ChannelId) -> Result<(), ErrorCode> {
-        if self.seat_channel(who) == Some(channel) {
-            Ok(())
-        } else {
-            Err(ErrorCode::InvalidState)
-        }
+    /// The channel where `who` is, if they may send a video of this kind
+    /// there.
+    fn may_start(&self, who: Participant, kind: VideoKind) -> Result<ChannelId, ErrorCode> {
+        let channel = self.seat_channel(who).ok_or(ErrorCode::InvalidState)?;
+        self.rights.may_send_video(who.user, channel, kind)?;
+        Ok(channel)
     }
 
     /// The share of `who` changes source or sound (F456): neither its viewers
@@ -100,6 +109,19 @@ impl Relay {
         self.notices
             .push(Notice::Channel(share.channel_id, updated));
         Ok(())
+    }
+
+    /// `by` stops this video, theirs or, for an admin, that of another (F124,
+    /// F477); `claimed`: why, according to them. `not_found` if it is not on.
+    pub(crate) fn stop_video_by(
+        &mut self,
+        by: UserId,
+        video: VideoId,
+        claimed: ShareEnd,
+    ) -> Result<(), ErrorCode> {
+        self.rights.may_stop_video(by, video.user)?;
+        let reason = stop_reason(Ownership::of(by, video.user), claimed);
+        self.stop_video(video, reason)
     }
 
     /// Stops this video and tells those who see its channel; `not_found` if
@@ -141,18 +163,13 @@ impl Relay {
         Ok(())
     }
 
-    /// Stops those of these videos that are still on.
-    pub(crate) fn stop_videos(&mut self, videos: &[VideoId], reason: ShareStopReason) {
-        for video in videos {
-            // A video already stopped in the meantime has nothing to announce.
-            let _ = self.stop_video(*video, reason);
-        }
-    }
-
     /// Stops all that `user` sends, share and webcam (F124, F476): every
     /// departure from a voice channel goes through here.
     pub(super) fn stop_videos_of(&mut self, user: UserId, reason: ShareStopReason) {
-        self.stop_videos(&VideoId::all_of(user), reason);
+        for video in VideoId::all_of(user) {
+            // One that is not on has nothing to announce.
+            let _ = self.stop_video(video, reason);
+        }
     }
 
     /// New limits of the videos: the number of webcams counts from the next

@@ -1,0 +1,76 @@
+//! The rights read from the database, and the writes that touch them.
+
+use disvoice_protocol::{Nickname, PublicKey, Timestamp};
+
+use super::*;
+use crate::auth::login::UserWriter;
+use crate::direct::Pair;
+use crate::moderation::AdminKeys;
+use crate::storage::publication::tests::initialize;
+
+fn key(n: u8) -> PublicKey {
+    PublicKey::from_bytes([n; 32])
+}
+
+fn create(store: &mut SqliteStore, n: u8) -> UserId {
+    let nickname = Nickname::new(format!("user{n}")).unwrap();
+    let created = store.create_user(&key(n), &nickname, Timestamp(0));
+    created.unwrap().id
+}
+
+/// The role of now, read again after each change; an identity that the
+/// database does not know has none, rather than that of a member.
+#[test]
+fn the_role_is_that_of_now_and_an_unknown_identity_has_none() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let alice = create(&mut store, 1);
+    assert_eq!(store.role_now(alice).unwrap(), Role::Member);
+    store.add_admin_key(&key(1), Timestamp(1)).unwrap();
+    assert_eq!(store.role_now(alice).unwrap(), Role::Admin);
+    store.remove_admin_key(&key(1)).unwrap();
+    assert_eq!(store.role_now(alice).unwrap(), Role::Member);
+
+    let unknown = UserId::new(99).unwrap();
+    assert!(matches!(
+        store.role_now(unknown),
+        Err(StoreError::Corrupt(_))
+    ));
+    let viewer = store.viewer_now(unknown, None);
+    assert!(matches!(viewer, Err(StoreError::Corrupt(_))));
+}
+
+/// The viewer carries the floor of the member and their invitation (F54,
+/// F110).
+#[test]
+fn the_viewer_carries_its_floor_and_its_invitation() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let alice = create(&mut store, 1);
+    let sql = "UPDATE users SET history_floor = 7";
+    store.connection.execute(sql, []).unwrap();
+    let invited = ChannelId::new(4).ok();
+    let viewer = store.viewer_now(alice, invited).unwrap();
+    let expected = Viewer {
+        guest: invited,
+        ..Viewer::new(Role::Member, HistoryFloor::new(7))
+    };
+    assert_eq!(viewer, expected);
+}
+
+/// The roles of everyone, connected or not. A conversation, kept with the
+/// channels, is none of them, and touches no right.
+#[test]
+fn the_stored_rights_hold_everyone_and_no_conversation() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    initialize(&mut store);
+    let (alice, bob) = (create(&mut store, 1), create(&mut store, 2));
+    store.add_admin_key(&key(2), Timestamp(1)).unwrap();
+    assert_eq!(store.take_rights_touch(), RightsTouch::Touched);
+    let pair = Pair::of(alice, bob).unwrap();
+    store.open_direct(pair, alice, Timestamp(2)).unwrap();
+    assert_eq!(store.take_rights_touch(), RightsTouch::Untouched);
+
+    let stored = store.stored_rights().unwrap();
+    let roles = HashMap::from([(alice, Role::Member), (bob, Role::Admin)]);
+    assert_eq!(stored.roles, roles);
+    assert_eq!(stored.layout.channels, []);
+}

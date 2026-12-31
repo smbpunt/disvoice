@@ -3,6 +3,8 @@
 mod environment;
 mod error;
 mod options;
+#[cfg(test)]
+mod races;
 mod tasks;
 
 use std::net::SocketAddr;
@@ -22,7 +24,7 @@ use crate::clock::Clock;
 use crate::config::{Config, NetworkConfig, diff};
 use crate::files::{DiskBlobs, Files};
 use crate::gifs::{DROP_FOLDER, RunningDeposit};
-use crate::hub::{HubHandle, LayoutRevisions};
+use crate::hub::HubHandle;
 use crate::link_preview::{Loader, Previews};
 use crate::members::last_seen::LastSeenTask;
 use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
@@ -33,7 +35,7 @@ use crate::net::listener::{self, Limiters};
 use crate::net::tls::TlsIdentity;
 use crate::playback::{self, Launches, PlaybackHandle, Youtube};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
-use crate::server_info::{LayoutStore, SettingsStore};
+use crate::server_info::SettingsStore;
 use crate::storage::Database;
 use crate::voice::{MusicSetup, VoiceHandle, VoiceTask};
 pub use error::StartError;
@@ -198,7 +200,6 @@ async fn bind_audio(network: &NetworkConfig) -> Result<(UdpSocket, Announced), S
 async fn configure(
     database: &Database,
     options: &ServerOptions,
-    revisions: &LayoutRevisions,
 ) -> Result<(NetworkConfig, Option<(MirrorPaths, Booted)>), StartError> {
     let (mut network, mirror) = match &options.config {
         ConfigSource::Fixed(config) => {
@@ -212,7 +213,6 @@ async fn configure(
                 paths: &paths,
                 password: options.initial_password.clone(),
                 clock: &options.clock,
-                revisions,
             })
             .await?;
             (booted.network.clone(), Some((paths, booted)))
@@ -238,17 +238,25 @@ async fn bind_websocket(
     Ok((tcp, local_addr))
 }
 
-/// Starts the registry of the sessions, from the layout read from the
-/// database, and what notes when each member was last seen and tells the
-/// admins.
-async fn spawn_hub(
-    database: &Database,
-    clock: &Arc<dyn Clock>,
-) -> Result<(HubHandle, LastSeenTask), StartError> {
-    let layout = database.call(|store| store.layout()).await??;
-    let (hub, sightings) = crate::hub::spawn(&layout, Arc::clone(clock));
+/// Starts the registry of the sessions, and what notes when each member was
+/// last seen and tells the admins.
+fn spawn_hub(database: &Database, clock: &Arc<dyn Clock>) -> (HubHandle, LastSeenTask) {
+    let (hub, sightings) = crate::hub::spawn(Arc::clone(clock));
     let last_seen = LastSeenTask::spawn(database.clone(), hub.clone(), sightings);
-    Ok((hub, last_seen))
+    (hub, last_seen)
+}
+
+/// Hands the rights stored now, then after each change, to those who apply
+/// them, in this order: the registry filters first, so that whoever leaves the
+/// voice after it is told only to those who still see the channel. Before
+/// anyone connects: nobody has a right until then.
+async fn publish_rights(context: &Context) -> Result<(), StartError> {
+    let followers = vec![
+        context.hub.rights_follower(),
+        context.voice.rights_follower(),
+        context.playback.rights_follower(),
+    ];
+    Ok(context.database.publish_rights_to(followers).await?)
 }
 
 /// Starts the voice relay, from the muted users and the limits of the videos
@@ -300,8 +308,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         let data_dir = options.data_dir.clone();
         tokio::task::spawn_blocking(move || prepare(&data_dir)).await??
     };
-    let revisions = LayoutRevisions::default();
-    let (network, mirror) = configure(&prepared.database, &options, &revisions).await?;
+    let (network, mirror) = configure(&prepared.database, &options).await?;
     let quota = environment::impose_total_quota(&prepared.database, options.total_quota).await?;
     let admin_token = pending_admin_token(&prepared.database).await?;
     crate::files::start(&prepared.database, &prepared.blobs).await?;
@@ -319,7 +326,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         timer: Arc::clone(&timer),
     };
     let played = (playback.clone(), sound);
-    let (hub, last_seen) = spawn_hub(&prepared.database, &options.clock).await?;
+    let (hub, last_seen) = spawn_hub(&prepared.database, &options.clock);
     let (voice, voice_task) = spawn_voice(&prepared.database, &hub, udp, announced, played).await?;
     let (previews, demands) = Previews::channel();
     let (launches, videos) = Launches::channel();
@@ -333,7 +340,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         playback,
         launches,
         music,
-        layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         announcements: crate::announcements::Announcements::default(),
         tls: prepared.tls.acceptor()?,
@@ -350,6 +356,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         previews,
     });
     playback::spawn(&context, playback_inbox, Arc::clone(&timer));
+    publish_rights(&context).await?;
     playback::spawn_launches(&context, videos, (youtube, timer));
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);

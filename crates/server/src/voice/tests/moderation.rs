@@ -1,15 +1,39 @@
 //! Voice moderation and announced shares, through the messages of the
 //! voice task, without WebRTC client (F108, F110, F111, F118, F120, F124).
 
-use disvoice_protocol::{ShareAudio, ShareInfo, ShareSource, ShareStopReason, VideoViews};
+use disvoice_protocol::{
+    ShareAudio, ShareEnd, ShareInfo, ShareSource, ShareStopReason, VideoViews,
+};
 
 use super::*;
 use crate::voice::MuteRevisions;
 
-pub(super) fn start(who: Participant, channel_id: u64) -> VideoOrder {
+/// `id` stops their own share.
+pub(super) fn stop(id: u64) -> VideoOrder {
+    VideoOrder::Stop {
+        by: user(id),
+        video: VideoId::share(user(id)),
+        claimed: ShareEnd::Requested,
+    }
+}
+
+/// The admin moves `id` to this channel.
+pub(super) fn moved(id: u64, channel_id: u64) -> Moderation {
+    Moderation::Move {
+        by: user(ADMIN),
+        user: user(id),
+        channel: channel(channel_id),
+    }
+}
+
+fn removed(id: u64) -> Moderation {
+    let (by, user) = (user(ADMIN), user(id));
+    Moderation::Remove { by, user }
+}
+
+pub(super) fn start(who: Participant) -> VideoOrder {
     VideoOrder::StartShare {
         who,
-        channel: channel(channel_id),
         source: ShareSource::Window,
         audio: ShareAudio::WithAudio,
     }
@@ -124,12 +148,8 @@ async fn moved_and_removed_users_leave_with_their_share() {
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
-    voice.video(start(who(1), 5)).await.unwrap();
-    let order = |channel_id| Moderation::Move {
-        user: user(1),
-        channel: channel(channel_id),
-        guest: false,
-    };
+    voice.video(start(who(1))).await.unwrap();
+    let order = |channel_id| moved(1, channel_id);
     assert_eq!(voice.moderate(order(5)).await, Err(ErrorCode::InvalidState));
     voice.moderate(order(6)).await.unwrap();
     let mut seen = Vec::new();
@@ -161,9 +181,9 @@ async fn moved_and_removed_users_leave_with_their_share() {
             },
         ]
     );
-    voice.moderate(Moderation::Remove(user(1))).await.unwrap();
+    voice.moderate(removed(1)).await.unwrap();
     assert!(voice.states().await.unwrap().is_empty());
-    let again = voice.moderate(Moderation::Remove(user(1))).await;
+    let again = voice.moderate(removed(1)).await;
     assert_eq!(again, Err(ErrorCode::InvalidState));
     assert_eq!(voice.moderate(order(6)).await, Err(ErrorCode::InvalidState));
 }
@@ -184,21 +204,21 @@ async fn shares_follow_their_limits() {
         .await
         .unwrap();
     for id in 1..=3 {
-        voice.video(start(who(id), 5)).await.unwrap();
+        voice.video(start(who(id))).await.unwrap();
     }
     assert_eq!(
-        voice.video(start(who(4), 5)).await,
+        voice.video(start(who(4))).await,
         Err(ErrorCode::ShareLimitReached)
     );
     assert_eq!(
-        voice.video(start(who(1), 5)).await,
+        voice.video(start(who(1))).await,
         Err(ErrorCode::InvalidState)
     );
-    assert_eq!(
-        voice.video(start(who(5), 5)).await,
-        Err(ErrorCode::InvalidState),
-        "not in this channel"
-    );
+    // Another channel has its own limit; outside voice, nobody shares.
+    assert_eq!(voice.video(start(who(5))).await, Ok(()));
+    voice.video(stop(5)).await.unwrap();
+    let outside = voice.video(start(who(6))).await;
+    assert_eq!(outside, Err(ErrorCode::InvalidState), "outside voice");
     let watch = |spectator, sharer| {
         let views = VideoViews::new(vec![super::versions::full_view(sharer)]).unwrap();
         VideoOrder::SetViews(who(spectator), views)
@@ -208,14 +228,9 @@ async fn shares_follow_their_limits() {
     assert_eq!(voice.video(watch(9, 1)).await, Err(ErrorCode::InvalidState));
     let snapshot = voice.snapshot().await.unwrap();
     assert_eq!(snapshot.shares, [share(1, 5), share(2, 5), share(3, 5)]);
-    let stop = VideoOrder::StopOne(VideoId::share(user(4)), ShareStopReason::Stopped);
-    assert_eq!(voice.video(stop).await, Err(ErrorCode::NotFound));
-    let stop = VideoOrder::Stop(
-        [1, 9].map(|id| VideoId::share(user(id))).to_vec(),
-        ShareStopReason::NotAllowed,
-    );
-    voice.video(stop).await.unwrap();
-    voice.video(start(who(4), 5)).await.unwrap();
+    assert_eq!(voice.video(stop(4)).await, Err(ErrorCode::NotFound));
+    voice.video(stop(1)).await.unwrap();
+    voice.video(start(who(4))).await.unwrap();
 }
 
 /// F110: the invitation is set by the successful move, before the
@@ -224,12 +239,13 @@ async fn shares_follow_their_limits() {
 #[tokio::test]
 async fn guest_receives_its_reserved_channel_until_it_leaves() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
+    voice.follow(table_of(2, &roles(&[1]), layout())).await;
     voice
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
     next_voice(&mut inboxes[0]).await;
-    voice.moderate(move_to(7, true)).await.unwrap();
+    voice.moderate(moved(1, 7)).await.unwrap();
     let mut seen = Vec::new();
     while seen.len() < 3 {
         seen.push(next_voice(&mut inboxes[0]).await);
@@ -238,7 +254,7 @@ async fn guest_receives_its_reserved_channel_until_it_leaves() {
     assert!(
         matches!(seen[2], ServerMessage::VoiceJoined { channel_id, .. } if channel_id == channel(7))
     );
-    voice.moderate(Moderation::Remove(user(1))).await.unwrap();
+    voice.moderate(removed(1)).await.unwrap();
     let left = ServerMessage::VoiceLeft {
         user_id: user(1),
         channel_id: channel(7),
@@ -253,14 +269,15 @@ async fn guest_receives_its_reserved_channel_until_it_leaves() {
 #[tokio::test]
 async fn a_refused_move_changes_no_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1, 2]).await;
-    let refused = voice.moderate(move_to(7, true)).await;
+    voice.follow(table_of(2, &roles(&[1]), layout())).await;
+    let refused = voice.moderate(moved(1, 7)).await;
     assert_eq!(refused, Err(ErrorCode::InvalidState), "outside voice");
     voice
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
-    voice.moderate(move_to(7, true)).await.unwrap();
-    let again = voice.moderate(move_to(7, true)).await;
+    voice.moderate(moved(1, 7)).await.unwrap();
+    let again = voice.moderate(moved(1, 7)).await;
     assert_eq!(
         again,
         Err(ErrorCode::InvalidState),
@@ -288,12 +305,13 @@ async fn a_refused_move_changes_no_invitation() {
 #[tokio::test]
 async fn successive_moves_leave_no_seated_guest_without_invitation() {
     let (voice, _task, mut inboxes) = setup(&[1]).await;
+    voice.follow(table_of(2, &roles(&[1]), layout())).await;
     voice
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
-    voice.moderate(move_to(7, true)).await.unwrap();
-    voice.moderate(move_to(6, false)).await.unwrap();
+    voice.moderate(moved(1, 7)).await.unwrap();
+    voice.moderate(moved(1, 6)).await.unwrap();
     let mut layout = None;
     while layout.is_none() {
         let message = next_voice(&mut inboxes[0]).await;
@@ -303,14 +321,6 @@ async fn successive_moves_leave_no_seated_guest_without_invitation() {
     }
     assert_eq!(layout.unwrap(), [5, 6]);
     assert_eq!(voice.states().await.unwrap(), [seat(1, 6)]);
-}
-
-fn move_to(channel_id: u64, guest: bool) -> Moderation {
-    Moderation::Move {
-        user: user(1),
-        channel: channel(channel_id),
-        guest,
-    }
 }
 
 fn layout_ids(message: ServerMessage) -> Vec<u64> {

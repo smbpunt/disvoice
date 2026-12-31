@@ -7,7 +7,7 @@ use disvoice_protocol::{
 use rusqlite::{OptionalExtension, params};
 
 use super::layout::insert_layout;
-use super::{SqliteStore, decode, id_to_sql};
+use super::{RightsTouch, SqliteStore, decode, id_to_sql};
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::password::PasswordDigest;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
@@ -43,6 +43,7 @@ impl BootstrapStore for SqliteStore {
         )?;
         insert_layout(&transaction, layout)?;
         transaction.commit()?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 }
@@ -177,6 +178,7 @@ impl AdminTokenStore for SqliteStore {
             params![id_to_sql(user)?, now.0],
         )?;
         transaction.commit()?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 }

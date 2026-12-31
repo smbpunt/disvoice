@@ -64,14 +64,12 @@ async fn begin_upload(
     request: BeginUpload,
 ) -> Result<(), ErrorCode> {
     lifecycle::expire(context).await?;
-    let viewer = crate::chat::viewer_of(context, caller).await?;
     let (session, now) = (caller.session(), context.clock.now());
     let upload_id = context
-        .database
-        .call(move |db| store::begin(db, (session, viewer), request, now))
-        .await
-        .map_err(internal)?
-        .map_err(ErrorCode::from)?;
+        .run_as(caller, move |db, viewer| {
+            store::begin(db, (session, viewer), request, now)
+        })
+        .await?;
     let ready = ServerMessage::UploadReady {
         request_id,
         upload_id,

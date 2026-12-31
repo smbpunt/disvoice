@@ -6,9 +6,11 @@ mod database;
 #[cfg(test)]
 pub(crate) mod memory;
 mod migrations;
+mod publication;
 mod sqlite;
 
 pub(crate) use database::Database;
+pub(crate) use publication::RightsFollower;
 pub(crate) use sqlite::SqliteStore;
 
 /// Storage error.

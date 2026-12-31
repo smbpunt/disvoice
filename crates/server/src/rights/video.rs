@@ -2,9 +2,11 @@
 //! (F119, F469, F474), who stops one (F124, F477), who learns who watches a
 //! share (F460).
 
-use disvoice_protocol::{ChannelAudience, ChannelId, ChannelKind, Role, SharePolicy, VideoKind};
+use disvoice_protocol::{
+    ChannelAudience, ChannelId, ChannelKind, ErrorCode, Role, SharePolicy, UserId, VideoKind,
+};
 
-use super::{Action, Denied, Ownership, Viewer, authorize, can_see_voice};
+use super::{Action, Denied, Ownership, RightsTable, Viewer, can_see_voice, voice_channel};
 
 /// Right to send a video of this kind in a channel of this kind; a text
 /// channel carries none.
@@ -14,11 +16,6 @@ pub(crate) fn video_policy(channel: ChannelKind, video: VideoKind) -> SharePolic
         (ChannelKind::Voice { webcam, .. }, VideoKind::Webcam) => webcam,
         (ChannelKind::Text, VideoKind::Share | VideoKind::Webcam) => SharePolicy::Nobody,
     }
-}
-
-/// Authorizes a user of this role to send a video where this is the right.
-pub(crate) fn authorize_video(role: Role, policy: SharePolicy) -> Result<(), Denied> {
-    authorize(role, Action::SendVideo(policy))
 }
 
 /// Does `viewer` learn who watches a share of this channel, theirs or not?
@@ -36,12 +33,35 @@ pub(crate) fn can_see_watchers(
     concerned && can_see_voice(viewer, channel, audience)
 }
 
+impl RightsTable {
+    /// May `user` send a video of this kind in this channel (F119, F469)? The
+    /// channel first, as [`voice_channel`] says.
+    pub(crate) fn may_send_video(
+        &self,
+        user: UserId,
+        id: ChannelId,
+        video: VideoKind,
+    ) -> Result<(), ErrorCode> {
+        let kind = voice_channel(self.layout(), id)?.kind;
+        Ok(self.authorize(user, Action::SendVideo(video_policy(kind, video)))?)
+    }
+
+    /// May `caller` stop a video of `sender` (F124, F477)?
+    pub(crate) fn may_stop_video(&self, caller: UserId, sender: UserId) -> Result<(), Denied> {
+        self.authorize(caller, Action::StopVideo(Ownership::of(caller, sender)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use disvoice_protocol::{Bitrate, ErrorCode};
 
     use super::*;
-    use crate::rights::HistoryFloor;
+    use crate::rights::{HistoryFloor, authorize};
+
+    fn authorize_video(role: Role, policy: SharePolicy) -> Result<(), Denied> {
+        authorize(role, Action::SendVideo(policy))
+    }
 
     const POLICIES: [SharePolicy; 3] = [
         SharePolicy::Everyone,

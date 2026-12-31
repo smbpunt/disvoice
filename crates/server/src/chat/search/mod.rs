@@ -8,7 +8,7 @@ use disvoice_protocol::{ErrorCode, MessageId, SearchQuery, SearchScope, ServerMe
 
 pub(crate) use store::SearchReader;
 
-use super::{current_requester, run, send_to_caller};
+use super::{run_as, send_to_caller};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 
@@ -21,8 +21,7 @@ pub(crate) async fn search_messages(
     query: SearchQuery,
     before: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let found = run(context, move |db| {
+    let found = run_as(context, caller, move |db, requester| {
         store::search(db, requester, scope, &query, before)
     })
     .await?;

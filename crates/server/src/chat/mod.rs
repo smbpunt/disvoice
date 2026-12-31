@@ -44,10 +44,10 @@ pub(crate) use store::{
     MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
 };
 
-use crate::hub::{ChatEvent, OnlineSession};
+use crate::hub::ChatEvent;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{HistoryFloor, Place, Viewer};
+use crate::rights::{HistoryFloor, Place};
 use crate::storage::SqliteStore;
 pub(crate) use audience::{About, broadcast, broadcast_chat};
 use store::{ChatError, Requester};
@@ -76,12 +76,7 @@ where
     R: Send + 'static,
     F: FnOnce(&mut SqliteStore) -> Result<R, ChatError> + Send + 'static,
 {
-    context
-        .database
-        .call(job)
-        .await
-        .map_err(internal)?
-        .map_err(ErrorCode::from)
+    context.run(job).await
 }
 
 /// Broadcasts the event `event` of message `id` to those who can
@@ -112,40 +107,24 @@ async fn send_to_caller(
         .map_err(internal)
 }
 
-fn requester(context: &Context, caller: Caller) -> Requester {
-    Requester {
-        user_id: caller.user_id,
-        viewer: caller.viewer(),
-        now: context.clock.now(),
-    }
-}
-
-/// What the caller sees according to the registry: current role (a demoted
-/// admin no longer writes `@tous`) and invitation in a reserved channel
-/// (F110), whose chat is refused to them (`forbidden`) rather than nonexistent.
-pub(crate) async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCode> {
-    let session = context
-        .hub
-        .session_of(caller.user_id)
+/// Runs a chat operation as `caller`, with what they may see at that very
+/// moment: a demoted admin no longer writes `@tous` (F114).
+async fn run_as<R, F>(context: &Context, caller: Caller, job: F) -> Result<R, ErrorCode>
+where
+    R: Send + 'static,
+    F: FnOnce(&mut SqliteStore, Requester) -> Result<R, ChatError> + Send + 'static,
+{
+    let (user_id, now) = (caller.user_id, context.clock.now());
+    context
+        .run_as(caller, move |db, viewer| {
+            let requester = Requester {
+                user_id,
+                viewer,
+                now,
+            };
+            job(db, requester)
+        })
         .await
-        .map_err(internal)?;
-    Ok(current_viewer(caller.viewer(), session.as_ref()))
-}
-
-/// The caller, with what the registry knows about them (`viewer_of`): current
-/// role and invitation in a reserved channel.
-async fn current_requester(context: &Context, caller: Caller) -> Result<Requester, ErrorCode> {
-    Ok(Requester {
-        viewer: viewer_of(context, caller).await?,
-        ..requester(context, caller)
-    })
-}
-
-/// What the session sees according to the registry, more recent than what the
-/// session knows about itself; outside the registry (session closing), what
-/// it knows.
-fn current_viewer(known: Viewer, session: Option<&OnlineSession>) -> Viewer {
-    session.map_or(known, OnlineSession::viewer)
 }
 
 /// `send_message`: stores with its target, its files and its mentions then
@@ -199,8 +178,10 @@ async fn post(
         created_at: context.clock.now(),
         reply_to,
     };
-    let viewer = viewer_of(context, caller).await?;
-    let posted = run(context, move |db| store::send(db, viewer, &draft, &files)).await?;
+    let posted = run_as(context, caller, move |db, requester| {
+        store::send(db, requester.viewer, &draft, &files)
+    })
+    .await?;
     // The conversation appears before the message that makes it appear
     // (F322, F325).
     // The message is stored: a failed announce costs the message neither to
@@ -240,15 +221,13 @@ pub(crate) async fn edit(
     body: Option<MessageBody>,
     remove: FileIds,
 ) -> Result<(), ErrorCode> {
-    let requester = requester(context, caller);
-    let now = requester.now;
     let change = MessageChange {
         body,
         remove: remove.as_slice().to_vec(),
     };
     let removes_files = !change.remove.is_empty();
-    let edited = run(context, move |db| {
-        store::edit(db, requester, message_id, &change, now)
+    let edited = run_as(context, caller, move |db, requester| {
+        store::edit(db, requester, message_id, &change, requester.now)
     })
     .await?;
     if removes_files || edited.preview.pictures {
@@ -266,8 +245,10 @@ pub(crate) async fn delete(
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = requester(context, caller);
-    let deleted = run(context, move |db| store::delete(db, requester, message_id)).await?;
+    let deleted = run_as(context, caller, move |db, requester| {
+        store::delete(db, requester, message_id)
+    })
+    .await?;
     let (channel_id, holding) = deleted;
     match holding {
         store::Holding::Files => crate::files::collect(context).await,
@@ -289,8 +270,7 @@ pub(crate) async fn history(
     channel_id: ChannelId,
     anchor: HistoryAnchor,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let found = run(context, move |db| {
+    let found = run_as(context, caller, move |db, requester| {
         history::history(db, requester, channel_id, anchor)
     })
     .await?;
@@ -313,8 +293,7 @@ pub(crate) async fn mark_read(
     channel_id: ChannelId,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let place = run(context, move |db| {
+    let place = run_as(context, caller, move |db, requester| {
         store::mark_read(db, requester, channel_id, message_id)
     })
     .await?;
@@ -334,33 +313,4 @@ pub(crate) async fn unread_for(
     floor: HistoryFloor,
 ) -> Result<Vec<UnreadCount>, ErrorCode> {
     run(context, move |db| Ok(db.unread_counts(user, floor)?)).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use disvoice_protocol::{Nickname, OnlineUser, Role};
-
-    /// F114: the role comes from the registry; a demoted admin whose
-    /// session does not know it yet no longer has the right to `@tous`.
-    #[test]
-    fn the_registry_role_wins_over_the_session_one() {
-        let floor = HistoryFloor::new(3);
-        let known = Viewer::new(Role::Admin, floor);
-        let user = OnlineUser {
-            user_id: UserId::new(1).unwrap(),
-            nickname: Nickname::new("alice").unwrap(),
-            role: Role::Member,
-            status: disvoice_protocol::Status::Online,
-            avatar: None,
-        };
-        let session = OnlineSession {
-            guest: disvoice_protocol::ChannelId::new(7).ok(),
-            ..OnlineSession::new(user, floor)
-        };
-        let current = current_viewer(known, Some(&session));
-        assert_eq!(current.role, Role::Member);
-        assert_eq!(current.guest, disvoice_protocol::ChannelId::new(7).ok());
-        assert_eq!(current_viewer(known, None), known);
-    }
 }

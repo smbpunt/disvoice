@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::rules::others;
 use super::store::DirectError;
-use super::{current_role, features, participant, run};
+use super::{features, participant, run};
 use crate::chat::ChannelLookup;
 use crate::hub::Delivery;
 use crate::net::dispatch::Caller;
@@ -41,7 +41,6 @@ pub(super) async fn typing(
     {
         return Ok(());
     }
-    let role = current_role(context, caller).await?;
     let readers = run(context, move |db| {
         participant(db, channel, user)?;
         let standing = db.conversation_standing(channel, user, at)?;
@@ -49,6 +48,7 @@ pub(super) async fn typing(
             return Err(DirectError::NotFound);
         };
         direct::enabled(standing.features, standing.kind)?;
+        let role = db.role_now(user)?;
         // Blocked, refused or read only: nothing relayed, nor said.
         if direct::admit(standing, Use::Write(role)).is_err() {
             return Ok(Vec::new());

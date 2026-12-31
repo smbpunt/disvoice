@@ -27,13 +27,13 @@ use crate::profile::Attached;
 /// refused (`not_an_image`) and erased. The previous picture is erased from
 /// the disk unless something else still holds its content.
 pub(crate) async fn set(context: &Context, caller: Caller, id: UploadId) -> Result<(), ErrorCode> {
-    let (session, role, now) = (caller.session(), caller.role, context.clock.now());
-    let attached = context
-        .database
-        .call(move |db| store::attach(db, (session, role, now), id))
-        .await
-        .map_err(internal)?;
-    let outcome = attached?;
+    let (session, now) = (caller.session(), context.clock.now());
+    let outcome = context
+        .run(move |db| {
+            let role = db.role_now(session.user)?;
+            store::attach(db, (session, role, now), id)
+        })
+        .await?;
     files::collect(context).await;
     match outcome {
         Attached::NotAnImage => Err(ErrorCode::NotAnImage),
@@ -46,12 +46,13 @@ pub(crate) async fn set(context: &Context, caller: Caller, id: UploadId) -> Resu
 
 /// `remove_server_photo`: the server goes back to its initials (F362).
 pub(crate) async fn remove(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    let role = caller.role;
+    let user = caller.user_id;
     context
-        .database
-        .call(move |db| store::remove(db, role))
-        .await
-        .map_err(internal)??;
+        .run(move |db| {
+            let role = db.role_now(user)?;
+            store::remove(db, role)
+        })
+        .await?;
     tracing::info!("user {} removed the picture of the server", caller.user_id);
     files::collect(context).await;
     announce(context, None).await

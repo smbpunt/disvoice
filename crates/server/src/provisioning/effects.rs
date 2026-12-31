@@ -1,8 +1,8 @@
 //! Announcement of an applied configuration: each session learns what
 //! changed through the usual events, filtered by the registry according to
-//! `rights` (layout, name, default bitrates, roles), the videos that
-//! are no longer allowed stop and the connected banned identities are
-//! disconnected.
+//! `rights` (name, default bitrates…), and the connected banned identities
+//! are disconnected. The new rights, layout and roles, were already published
+//! by the write (`storage::publication`): only what follows them is done here.
 
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
@@ -13,10 +13,11 @@ use disvoice_protocol::{
 
 use crate::auth::login::UserLookup;
 use crate::config::BanEntry;
-use crate::hub::{LayoutRevision, Scope};
+use crate::hub::Scope;
 use crate::layout::Applied;
 use crate::net::{Context, internal};
 use crate::playback::Switch;
+use crate::view::Effect;
 
 /// What an application changed and that the sessions must learn.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -60,30 +61,21 @@ pub(crate) struct Effects {
     pub(crate) unbans: Vec<PublicKey>,
 }
 
-/// Broadcasts the effects of an application. `revision` numbers the new
-/// layout, taken in the database thread right after the write. A ban set or
+/// Broadcasts the effects of an application. A ban set or
 /// lifted ends with `members_changed` to the admins, even if the rest
 /// failed: it is written (F584). So is a role, announced by its own change
 /// unless a failure came before it.
-pub(crate) async fn publish(
-    context: &Context,
-    effects: Effects,
-    revision: LayoutRevision,
-) -> Result<(), ErrorCode> {
+pub(crate) async fn publish(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     let bans_moved = !(effects.bans.is_empty() && effects.unbans.is_empty());
     let roles_moved = !effects.roles.is_empty();
-    let told = tell(context, effects, revision).await;
+    let told = tell(context, effects).await;
     if bans_moved || (roles_moved && told.is_err()) {
         crate::members::changed(context).await?;
     }
     told
 }
 
-async fn tell(
-    context: &Context,
-    effects: Effects,
-    revision: LayoutRevision,
-) -> Result<(), ErrorCode> {
+async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     let Effects {
         layout,
         server_name,
@@ -120,10 +112,13 @@ async fn tell(
     }
     publish_features(context, (gif_library, profile_features)).await?;
     apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
+    let moved = users_of(context, roles).await?;
     if let Some(applied) = layout {
-        publish_layout(context, applied, revision).await?;
+        follow_layout(context, applied, &moved).await?;
     }
-    change_roles(context, roles).await?;
+    for user in moved {
+        crate::view::follow_role(context, user, Effect::Changed).await?;
+    }
     let previews = (link_previews.is_some(), preview_domains);
     publish_admin_settings(context, previews, playback).await?;
     disconnect_banned(context, bans).await?;
@@ -164,14 +159,17 @@ async fn publish_admin_settings(
     Ok(())
 }
 
-/// Keys entered into or left from the admins get their new role.
-async fn change_roles(context: &Context, roles: Vec<(PublicKey, Role)>) -> Result<(), ErrorCode> {
-    for (key, role) in roles {
-        if let Some(user) = user_of(context, key).await? {
-            crate::view::change_role(context, user, role).await?;
-        }
+/// Those of the keys entered into or left from the admins who have already
+/// connected.
+async fn users_of(
+    context: &Context,
+    roles: Vec<(PublicKey, Role)>,
+) -> Result<Vec<UserId>, ErrorCode> {
+    let mut users = Vec::new();
+    for (key, _) in roles {
+        users.extend(user_of(context, key).await?);
     }
-    Ok(())
+    Ok(users)
 }
 
 /// The conversations of the identities whose ban was lifted open again
@@ -233,13 +231,12 @@ async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), 
     Ok(())
 }
 
-/// Also empties the voice of channels deleted or that became invisible, and
-/// stops the videos that the right of their channel no longer allows. A
-/// changed retention applies right away (F258).
-async fn publish_layout(
+/// What remains to do once the new layout is published; `moved`: those whose
+/// role changed with it. A changed retention applies right away (F258).
+async fn follow_layout(
     context: &Context,
     applied: Applied,
-    revision: LayoutRevision,
+    moved: &[UserId],
 ) -> Result<(), ErrorCode> {
     let retention_changed = applied.before.channels.iter().any(|before| {
         let after = applied.after.channels.iter().find(|c| c.id == before.id);
@@ -247,7 +244,7 @@ async fn publish_layout(
             (after.keep_files, after.keep_messages) != (before.keep_files, before.keep_messages)
         })
     });
-    crate::view::publish_layout(context, applied, revision).await?;
+    crate::view::follow_layout(context, applied, moved).await?;
     if retention_changed {
         context.retention.request();
     }

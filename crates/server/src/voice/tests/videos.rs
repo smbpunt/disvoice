@@ -28,10 +28,7 @@ async fn received(inbox: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessag
 }
 
 fn start_webcam(id: u64) -> VideoOrder {
-    VideoOrder::StartWebcam {
-        who: who(id),
-        channel: channel(5),
-    }
+    VideoOrder::StartWebcam(who(id))
 }
 
 fn watchers(ids: &[u64]) -> ServerMessage {
@@ -81,7 +78,7 @@ async fn a_departure_stops_every_video_first() {
 }
 
 /// F470: a lowered number turns off nothing and refuses the next ones; a
-/// webcam is announced only from the channel where its right was checked.
+/// webcam is announced from a voice channel only.
 #[tokio::test]
 async fn a_lowered_number_of_webcams_refuses_the_next_ones() {
     let (voice, _task, _inboxes) = sharing().await;
@@ -96,12 +93,8 @@ async fn a_lowered_number_of_webcams_refuses_the_next_ones() {
     assert_eq!(voice.snapshot().await.unwrap().webcams.len(), 2);
     let refused = voice.video(start_webcam(3)).await;
     assert_eq!(refused, Err(ErrorCode::WebcamLimitReached));
-    let elsewhere = VideoOrder::StartWebcam {
-        who: who(3),
-        channel: channel(6),
-    };
-    let refused = voice.video(elsewhere).await;
-    assert_eq!(refused, Err(ErrorCode::InvalidState), "not seated there");
+    let refused = voice.video(start_webcam(4)).await;
+    assert_eq!(refused, Err(ErrorCode::InvalidState), "outside voice");
 }
 
 /// F460: the sharer learns each change of who watches, not of how; nobody at
@@ -135,15 +128,12 @@ async fn the_sharer_learns_who_watches() {
 
     // Another share starts from nobody.
     watch(&voice, 3, vec![full_view(1)]).await;
-    let stop = VideoOrder::StopOne(VideoId::share(user(1)), ShareStopReason::Stopped);
+    let stop = super::moderation::stop(1);
     voice.video(stop).await.unwrap();
     let seen = received(&mut inboxes[0]).await;
     assert_eq!(seen[0], watchers(&[3]));
     assert!(matches!(seen[1..], [ServerMessage::ShareStopped { .. }]));
-    voice
-        .video(super::moderation::start(who(1), 5))
-        .await
-        .unwrap();
+    voice.video(super::moderation::start(who(1))).await.unwrap();
     watch(&voice, 3, vec![full_view(1)]).await;
     let seen = received(&mut inboxes[0]).await;
     assert_eq!(seen.last(), Some(&watchers(&[3])));

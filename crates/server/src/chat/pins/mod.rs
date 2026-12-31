@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, ErrorCode, MessageId, ServerMessage};
 
 pub(crate) use store::{PinReader, PinWriter};
 
-use super::{broadcast_if_changed, current_requester, run, send_to_caller};
+use super::{broadcast_if_changed, run_as, send_to_caller};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 
@@ -18,8 +18,10 @@ pub(crate) async fn pin_message(
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let pinned = run(context, move |db| store::pin(db, requester, message_id)).await?;
+    let pinned = run_as(context, caller, move |db, requester| {
+        store::pin(db, requester, message_id)
+    })
+    .await?;
     broadcast_if_changed(context, pinned, message_id, |channel_id| {
         ServerMessage::MessagePinned {
             channel_id,
@@ -35,8 +37,10 @@ pub(crate) async fn unpin_message(
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let unpinned = run(context, move |db| store::unpin(db, requester, message_id)).await?;
+    let unpinned = run_as(context, caller, move |db, requester| {
+        store::unpin(db, requester, message_id)
+    })
+    .await?;
     broadcast_if_changed(context, unpinned, message_id, |channel_id| {
         ServerMessage::MessageUnpinned {
             channel_id,
@@ -53,8 +57,7 @@ pub(crate) async fn fetch_pins(
     channel_id: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
-    let requester = current_requester(context, caller).await?;
-    let found = run(context, move |db| {
+    let found = run_as(context, caller, move |db, requester| {
         store::pins(db, requester, channel_id, before)
     })
     .await?;

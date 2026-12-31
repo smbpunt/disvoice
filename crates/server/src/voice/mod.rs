@@ -8,7 +8,8 @@
 //!   datagram by (user, session) (`demux`) to the task that
 //!   owns the session;
 //! - the voice task owns the state (presence, announced videos,
-//!   `voice` sessions). The WebSocket sessions talk to it by messages;
+//!   `voice` sessions) and judges the rights when it acts, by the last table
+//!   received from the database thread. The WebSocket sessions talk to it by messages;
 //!   it answers through the session registry (`hub`), keeps the
 //!   screen tasks informed of the seats, videos and views, and the playback
 //!   task (`playback`) of the seats. It sends the frames of music at their
@@ -33,6 +34,7 @@ pub(crate) mod priority_requests;
 mod receive;
 mod relay;
 pub(crate) mod requests;
+mod rights;
 mod screen;
 mod sdp;
 mod shares;
@@ -68,8 +70,8 @@ use outbox::Outbox;
 use crate::announce::Announced;
 pub(crate) use music::{Cue, CueId, Motion, Music, PATIENCE, Piece, SoundReport, Sounded};
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
-pub(crate) use orders::{Eviction, Moderation, PriorityOrder, VideoOrder, VoiceSnapshot};
-use orders::{moderate, priority, seat, video};
+pub(crate) use orders::{Moderation, VideoOrder, VoiceSnapshot};
+use orders::{moderate, seat, video};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 pub(crate) use screen::VoiceEvent;
@@ -275,7 +277,11 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             relay.catch_up(reader);
             None
         }
-        Command::Priority { order, reply } => Some((reply, priority(relay, order))),
+        Command::Priority { who, state, reply } => Some((reply, relay.set_priority(who, state))),
+        Command::Rights(table) => {
+            relay.follow(table, now);
+            None
+        }
         Command::SeatOf { who, reply } => {
             let _ = reply.send(relay.seat_channel(who));
             None

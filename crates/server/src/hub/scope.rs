@@ -2,8 +2,6 @@
 //! pure logic. Who receives what is decided by the functions of `rights`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
@@ -69,23 +67,6 @@ pub(crate) enum Scope {
     Members,
 }
 
-/// Number of a layout, increasing in the order of the writes in the database.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct LayoutRevision(u64);
-
-/// Dispenser of layout numbers, to be called in the database thread
-/// right after the write: two concurrent modifications cannot
-/// leave the registry with a stale policy.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct LayoutRevisions(Arc<AtomicU64>);
-
-impl LayoutRevisions {
-    /// Next number (the first is 1; 0 is the starting layout).
-    pub(crate) fn next(&self) -> LayoutRevision {
-        LayoutRevision(self.0.fetch_add(1, Ordering::SeqCst) + 1)
-    }
-}
-
 /// Policy of each channel, kept up to date at each new layout.
 ///
 /// A deleted channel keeps its last policy: its last events
@@ -94,29 +75,11 @@ impl LayoutRevisions {
 #[derive(Debug, Default)]
 pub(crate) struct Policies {
     channels: HashMap<ChannelId, ChannelPolicy>,
-    revision: LayoutRevision,
 }
 
 impl Policies {
-    /// Policies of the starting layout.
-    pub(crate) fn from_layout(layout: &Layout) -> Self {
-        let mut policies = Self::default();
-        policies.insert(layout);
-        policies
-    }
-
-    /// Takes over the policy of each channel of `layout`, unless a
-    /// more recent layout is already known; returns `false` then.
-    pub(crate) fn update(&mut self, layout: &Layout, revision: LayoutRevision) -> bool {
-        if revision <= self.revision {
-            return false;
-        }
-        self.revision = revision;
-        self.insert(layout);
-        true
-    }
-
-    fn insert(&mut self, layout: &Layout) {
+    /// Takes over the policy of each channel of `layout`.
+    pub(crate) fn update(&mut self, layout: &Layout) {
         for channel in &layout.channels {
             self.channels.insert(channel.id, ChannelPolicy::of(channel));
         }
@@ -202,6 +165,12 @@ mod tests {
         Viewer::new(role, HistoryFloor::new(floor))
     }
 
+    fn policies(layout: &Layout) -> Policies {
+        let mut policies = Policies::default();
+        policies.update(layout);
+        policies
+    }
+
     fn other() -> UserId {
         UserId::new(99).unwrap()
     }
@@ -218,7 +187,7 @@ mod tests {
 
     #[test]
     fn scopes_follow_the_rights_of_each_viewer() {
-        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let policies = policies(&layout(ChannelAudience::Admins));
         let (member, admin) = (viewer(Role::Member, 5), viewer(Role::Admin, 5));
         let public = ChannelId::new(1).unwrap();
         let reserved = ChannelId::new(2).unwrap();
@@ -259,29 +228,24 @@ mod tests {
 
     #[test]
     fn unknown_channels_reach_nobody_and_deleted_ones_keep_their_policy() {
-        let mut policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let mut policies = policies(&layout(ChannelAudience::Admins));
         let member = viewer(Role::Member, 0);
         let unknown = ChannelId::new(9).unwrap();
         assert!(!policies.admits(other(), member, Scope::Channel(unknown)));
-        let revisions = LayoutRevisions::default();
-        assert!(policies.update(&Layout::default(), revisions.next()));
+        policies.update(&Layout::default());
         let reserved = ChannelId::new(2).unwrap();
         assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
-        let public = revisions.next();
-        let stale = revisions.next();
-        assert!(policies.update(&layout(ChannelAudience::Everyone), public));
+        policies.update(&layout(ChannelAudience::Everyone));
         assert!(policies.admits(other(), member, Scope::Channel(reserved)));
-        // An older layout arrived late is ignored.
-        assert!(!policies.update(&layout(ChannelAudience::Admins), public));
-        assert!(policies.update(&layout(ChannelAudience::Admins), stale));
-        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
+        policies.update(&Layout::default());
+        assert!(policies.admits(other(), member, Scope::Channel(reserved)));
     }
 
     /// Whoever loses access to the channel learns their own departure, and only
     /// once if they still see it (layout not yet received, race).
     #[test]
     fn departures_reach_the_leaving_user_exactly_once() {
-        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let policies = policies(&layout(ChannelAudience::Admins));
         let reserved = ChannelId::new(2).unwrap();
         let (leaving, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
         let departure = Scope::Departure {
@@ -298,7 +262,7 @@ mod tests {
     /// channel is hidden from them.
     #[test]
     fn present_scope_reaches_that_user_only_while_they_see_the_channel() {
-        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let policies = policies(&layout(ChannelAudience::Admins));
         let (present, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
         let scope = |channel| Scope::Present {
             channel: ChannelId::new(channel).unwrap(),
@@ -318,7 +282,7 @@ mod tests {
     /// F460: the sharer and the admins, or the only one of them it is for.
     #[test]
     fn watchers_reach_the_sharer_and_the_admins_only() {
-        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let policies = policies(&layout(ChannelAudience::Admins));
         let [sharer, admin] = [7, 8].map(|id| UserId::new(id).unwrap());
         let scope = |channel, reader| Scope::Watchers {
             channel: ChannelId::new(channel).unwrap(),

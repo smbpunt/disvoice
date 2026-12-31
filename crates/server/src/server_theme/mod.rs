@@ -16,8 +16,7 @@ mod store;
 mod tell;
 
 use disvoice_protocol::{
-    ErrorCode, MAX_THEME_BACKGROUND_BYTES, RequestId, Role, ThemeId, ThemeRequest, ThemeValues,
-    UploadId,
+    ErrorCode, MAX_THEME_BACKGROUND_BYTES, RequestId, ThemeId, ThemeRequest, ThemeValues, UploadId,
 };
 use tokio::io::AsyncReadExt;
 
@@ -53,13 +52,12 @@ pub(crate) async fn handle(
     }
 }
 
-/// Role of the caller in the registry, where a demotion counts at once; the
-/// session learns it only when reading its queue. Someone who is no longer
-/// there (banned, kicked, gone) may not change anything any more.
-async fn registered_role(context: &Context, caller: Caller) -> Result<Role, ErrorCode> {
+/// Someone who is no longer there (banned, kicked, gone) may not change
+/// anything any more.
+async fn require_present(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
     let session = context.hub.session_of(caller.user_id).await;
-    let session = session.map_err(internal)?.ok_or(ErrorCode::Forbidden)?;
-    Ok(session.user.role)
+    session.map_err(internal)?.ok_or(ErrorCode::Forbidden)?;
+    Ok(())
 }
 
 /// `set_server_theme`: the theme of the server becomes this one. Refusals in
@@ -71,33 +69,39 @@ async fn set(
     values: ThemeValues,
     background: Option<UploadId>,
 ) -> Result<(), ErrorCode> {
-    authorize_server_theme(registered_role(context, caller).await?)?;
+    require_present(context, caller).await?;
+    context
+        .judge(caller.user_id, authorize_server_theme)
+        .await?;
     let image = background.map_or(Image::Absent, |_| Image::Given);
     let values = read_values(values, image).await?;
     let image = match background {
         Some(upload) => Some(read_image(context, caller, upload).await?),
         None => None,
     };
-    // Again: the admin may have been demoted while the image was read.
-    let role = registered_role(context, caller).await?;
-    let requester = (caller.session(), role, context.clock.now());
+    // Again: the admin may have left or been demoted while the image was read.
+    require_present(context, caller).await?;
+    let (session, now) = (caller.session(), context.clock.now());
     let given = context
-        .database
-        .call(move |db| store::put(db, requester, &values, image.as_ref()))
-        .await
-        .map_err(internal)??;
+        .run(move |db| {
+            let requester = (session, db.role_now(session.user)?, now);
+            store::put(db, requester, &values, image.as_ref())
+        })
+        .await?;
     tracing::info!("user {} changed the theme of the server", caller.user_id);
     changed(context, Some(given)).await
 }
 
 /// `remove_server_theme`: the server has no theme any more.
 async fn remove(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    let role = registered_role(context, caller).await?;
+    require_present(context, caller).await?;
+    let user = caller.user_id;
     context
-        .database
-        .call(move |db| store::remove(db, role))
-        .await
-        .map_err(internal)??;
+        .run(move |db| {
+            let role = db.role_now(user)?;
+            store::remove(db, role)
+        })
+        .await?;
     tracing::info!("user {} removed the theme of the server", caller.user_id);
     changed(context, None).await
 }

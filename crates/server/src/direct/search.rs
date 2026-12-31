@@ -11,7 +11,7 @@ use disvoice_protocol::{
 use disvoice_text::matches_nickname;
 
 use super::store::MemberRow;
-use super::{current_role, features, run, send_to};
+use super::{features, run, send_to};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::direct::{self, Target};
@@ -52,11 +52,10 @@ pub(super) async fn search(
     query: MemberQuery,
 ) -> Result<(), ErrorCode> {
     let requester = caller.user_id;
-    let role = current_role(context, caller).await?;
     let now = context.clock.now();
-    let rows = run(context, move |db| {
+    let (role, rows) = run(context, move |db| {
         direct::enabled(features(db)?, ConversationKind::Direct)?;
-        Ok(db.members_at(now)?)
+        Ok((db.role_now(requester)?, db.members_at(now)?))
     })
     .await?;
     let found = matches(rows, query.as_str(), (requester, role));

@@ -2,6 +2,7 @@
 //! broadcast is filtered per recipient according to its scope.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use disvoice_protocol::{
     AvatarId, ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser,
@@ -12,6 +13,7 @@ use tokio::sync::mpsc;
 mod avatar;
 mod entries;
 mod files;
+mod follow;
 mod playback;
 mod presence;
 mod profile;
@@ -28,11 +30,10 @@ use visibility::{Presence, Watcher};
 
 use super::chat::ChatEvent;
 use super::conversation::{Delivery, Reader};
-use super::scope::{LayoutRevision, Policies, Scope};
+use super::scope::{Policies, Scope};
 use super::sightings::{OfflineMembers, Sighting};
 use crate::config::MaxUsers;
-use crate::rights::{self, HistoryFloor, Viewer};
-use crate::server_info::Layout;
+use crate::rights::{self, HistoryFloor, RightsTable, Viewer};
 
 /// Send queue of a session.
 pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
@@ -122,14 +123,14 @@ impl Entry {
 }
 
 /// Online sessions, one per identity.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Roster {
-    next_serial: u64,
+    /// Number of the last session registered.
+    last_serial: u64,
     entries: Entries,
     policies: Policies,
-    /// Last layout received, to send a guest who leaves the
-    /// layout without their channel.
-    layout: Layout,
+    /// The last rights received: who has which role, and the channels.
+    rights: Arc<RightsTable>,
     /// Last number of members broadcast (F314).
     members: Option<MemberCount>,
     /// Last rename applied to each user, connected or not (F278).
@@ -139,19 +140,6 @@ pub(crate) struct Roster {
 }
 
 impl Roster {
-    /// Empty list, with the current channel layout.
-    pub(crate) fn new(layout: &Layout) -> Self {
-        Self {
-            next_serial: 1,
-            entries: Entries::default(),
-            policies: Policies::from_layout(layout),
-            layout: layout.clone(),
-            members: None,
-            renames: HashMap::new(),
-            avatars: HashMap::new(),
-        }
-    }
-
     /// Registers a session if there are fewer than `max_users` sessions; replaces
     /// that of the same identity, without counting in the limit.
     pub(crate) fn join(
@@ -165,8 +153,8 @@ impl Roster {
         if old.is_none() && self.entries.len() >= max_users.get() {
             return Err(ServerFull);
         }
-        let serial = self.next_serial;
-        self.next_serial += 1;
+        self.last_serial += 1;
+        let serial = self.last_serial;
         let was = old.map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
         // The seat of the replaced session is left later, by its own end.
         let in_voice = old.is_some_and(|old| old.in_voice);
@@ -215,7 +203,7 @@ impl Roster {
         let lost = entry.session.guest.is_some_and(|old| Some(old) != guest);
         entry.session.guest = guest;
         if lost {
-            let visible = rights::visible_layout(entry.session.viewer(), &self.layout);
+            let visible = rights::visible_layout(entry.session.viewer(), self.rights.layout());
             let message = ServerMessage::LayoutChanged {
                 categories: visible.categories,
                 channels: visible.channels,
@@ -260,6 +248,13 @@ impl Roster {
         deliver(&mut self.entries, |id, _| {
             (id == user_id).then(|| message.clone())
         });
+    }
+
+    /// Closes the session of `user_id` without a reason to give.
+    fn close(&mut self, user_id: UserId) {
+        if let Some(entry) = self.entries.remove(user_id) {
+            self.announce_departure(&entry);
+        }
     }
 
     /// Warns the session of `user_id` of its disconnection, removes it and
@@ -335,22 +330,6 @@ impl Roster {
         deliver(&mut self.entries, |user_id, session| {
             let reader = readers.iter().find(|reader| reader.user == user_id)?;
             Some(delivery.message_for(*reader, session.viewer()))
-        });
-    }
-
-    /// New layout: each session receives `layout_changed` with
-    /// only the channels it sees. A stale layout is ignored.
-    pub(crate) fn publish_layout(&mut self, layout: &Layout, revision: LayoutRevision) {
-        if !self.policies.update(layout, revision) {
-            return;
-        }
-        self.layout = layout.clone();
-        deliver(&mut self.entries, |_, session| {
-            let visible = rights::visible_layout(session.viewer(), layout);
-            Some(ServerMessage::LayoutChanged {
-                categories: visible.categories,
-                channels: visible.channels,
-            })
         });
     }
 }

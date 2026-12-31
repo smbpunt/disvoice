@@ -1,41 +1,36 @@
 //! What each session sees of the server, and its live tracking (F74, F75):
-//! full state for `welcome` and `view_refreshed`, leaving voice in a
-//! channel that became invisible, stopping the videos (`videos`) and the
-//! playbacks that are no longer allowed, role change. The decisions come from
-//! `rights`; this module assembles and notifies.
-
-mod videos;
+//! full state for `welcome` and `view_refreshed`, and who receives it after a
+//! change of role or of channels. The decisions come from `rights`; this
+//! module assembles and notifies. What a change takes away was already applied
+//! when its write published the new rights (`storage::publication`).
 
 use disvoice_protocol::{
     ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, UserId,
-    VoiceLeaveReason, VoiceState,
 };
 
-use crate::hub::{LayoutRevision, OnlineSession};
+use crate::hub::{Repeated, StateSent};
 use crate::layout::Applied;
-use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
-use crate::playback::{self, Deck};
+use crate::playback::Deck;
 use crate::profile::MemberCounter;
-use crate::rights::{self, Viewer};
+use crate::rights::{self, RightsRevision, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
 use crate::server_theme::ServerThemeReader;
 use crate::storage::StoreError;
-use crate::voice::{Eviction, priority_requests};
-pub(crate) use videos::stop_unallowed_videos;
 
-/// Server state as seen by `user`, for `welcome` and `view_refreshed`.
+/// Server state as seen by `user`, `guest` of a reserved voice channel or not,
+/// for `welcome` and `view_refreshed`; and their role, read with it: a state
+/// is never filtered by the role of before.
 pub(crate) async fn snapshot_for(
     context: &Context,
-    user: UserId,
-    viewer: Viewer,
+    (user, guest): (UserId, Option<ChannelId>),
     users: Vec<OnlineUser>,
-) -> Result<ServerSnapshot, ErrorCode> {
-    let (settings, layout, member_count, photo, theme) = context
-        .database
-        .call(|store| {
+) -> Result<(ServerSnapshot, Role), ErrorCode> {
+    let (viewer, settings, layout, member_count, photo, theme) = context
+        .run(move |store| {
             let read = (
+                store.viewer_now(user, guest)?,
                 store.server_settings()?,
                 store.layout()?,
                 store.member_count()?,
@@ -44,9 +39,7 @@ pub(crate) async fn snapshot_for(
             );
             Ok::<_, StoreError>(read)
         })
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .await?;
     let voice = context.voice.snapshot().await.map_err(internal)?;
     let unread = crate::chat::unread_for(context, user, viewer.history_floor).await?;
     let conversation_unread = crate::direct::unread_for(context, user).await?;
@@ -73,45 +66,27 @@ pub(crate) async fn snapshot_for(
         alert: crate::files::current_alert(context),
         member_count,
     };
-    Ok(server_info::snapshot(viewer, view))
+    Ok((server_info::snapshot(viewer, view), viewer.role))
 }
 
 /// Sends `view_refreshed` to `user` if online: what they are allowed
 /// to see has changed. The users are those they see (F286). Gathered and
 /// sent in the turn of the announcements, for an older setting not to follow
 /// the announcement of a newer one (F438, F474, F506). Who watches the shares
-/// (F460) and who speaks in their channel (F171) follow.
+/// (F460) and who speaks in their channel (F171) follow. Rights changed
+/// meanwhile were told first: the state is then gathered again, not to undo
+/// them.
 ///
 /// Offline, nothing is sent but all is gathered the same, from the same
 /// history floor: the admin who changes the role of an invisible member
 /// would otherwise wait longer, or less, for their answer than for an
 /// offline one (F586).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
-    let gather = async {
-        let session = context.hub.session_of(user).await.map_err(internal)?;
-        let known = context.database.call(move |store| store.user_by_id(user));
-        let known = known.await.map_err(internal)?.map_err(internal)?;
-        let floor = known.map(|known| known.history_floor).unwrap_or_default();
-        let absent = Viewer::new(Role::Member, floor);
-        let viewer = session.as_ref().map_or(absent, OnlineSession::viewer);
-        let users = context.hub.users_for(user).await.map_err(internal)?;
-        let server = snapshot_for(context, user, viewer, users).await?;
-        Ok(session.map(|_| server))
+    let playing = loop {
+        if let Some(playing) = refresh_once(context, user).await? {
+            break playing;
+        }
     };
-    let send = async |server: Option<ServerSnapshot>| {
-        let Some(server) = server else {
-            return Ok(Vec::new());
-        };
-        let playing = server.playbacks.iter().map(|one| Deck {
-            channel: one.channel_id,
-            media: one.media,
-        });
-        let playing = playing.collect();
-        let message = ServerMessage::ViewRefreshed { server };
-        let sent = context.hub.send_to(user, message).await;
-        sent.map_err(internal).map(|()| playing)
-    };
-    let playing = context.announcements.in_turn(gather, send).await?;
     // This state replaces what the client knew, and what plays may have
     // changed, or stopped, since it was gathered.
     let told = context.playback.tell_all(user, playing);
@@ -119,135 +94,102 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
     context.voice.catch_up(user).await.map_err(internal)
 }
 
-/// Removes from voice those whose channel disappeared or became
-/// invisible to them. Called once the registry is up to date (new layout or
-/// new role): `voice_left` goes only to those who still see the
-/// channel; the others already lost it with its presences.
-async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCode> {
-    let sessions = context.hub.sessions().await.map_err(internal)?;
-    let states = context.voice.states().await.map_err(internal)?;
-    let seats = unseen_seats(states, layout, &sessions);
-    if seats.is_empty() {
-        return Ok(());
-    }
-    context.voice.evict(seats).await
+/// Gathers the state and sends it: what plays in it, or `None` if the rights
+/// changed meanwhile, and nothing was sent.
+async fn refresh_once(context: &Context, user: UserId) -> Result<Option<Vec<Deck>>, ErrorCode> {
+    let gather = async {
+        let since = context.hub.rights_revision().await.map_err(internal)?;
+        let session = context.hub.session_of(user).await.map_err(internal)?;
+        let guest = session.as_ref().and_then(|session| session.guest);
+        let users = context.hub.users_for(user).await.map_err(internal)?;
+        let (server, _) = snapshot_for(context, (user, guest), users).await?;
+        Ok((since, session.map(|_| server)))
+    };
+    let send = async |(since, server): (RightsRevision, Option<ServerSnapshot>)| {
+        let playing = server.iter().flat_map(|server| &server.playbacks);
+        let playing = playing.map(|one| Deck {
+            channel: one.channel_id,
+            media: one.media,
+        });
+        let playing = playing.collect();
+        let message = server.map(|server| ServerMessage::ViewRefreshed { server });
+        let sent = context.hub.send_state(user, since, message).await;
+        Ok(match sent.map_err(internal)? {
+            StateSent::Current => Some(playing),
+            StateSent::Outdated => None,
+        })
+    };
+    context.announcements.in_turn(gather, send).await
 }
 
-/// New role of `user` (promotion, demotion, admin token): the
-/// registry immediately filters with the new role (`role_changed` broadcast),
-/// a demoted admin loses their priority (F429),
-/// a demoted admin leaves a reserved voice channel and loses what they may no
-/// longer share or launch (F119, F541), then the target receives
-/// `view_refreshed` (F75), and the admins `members_changed`, even if the
-/// rest failed: the role is written (F584).
-pub(crate) async fn change_role(
+/// Did a written change move anything? The table tells only what differs
+/// (`hub::Roster::follow`): the rest is told again by whoever asked for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Effect {
+    /// The new rights were published, and told.
+    Changed,
+    /// Nothing differs.
+    Unchanged,
+}
+
+impl Effect {
+    /// Effect of replacing `before` by `after`.
+    pub(crate) fn of<T: PartialEq>(before: &T, after: &T) -> Self {
+        if before == after {
+            Self::Unchanged
+        } else {
+            Self::Changed
+        }
+    }
+}
+
+/// What follows a change of the role of `user` (promotion, demotion, admin
+/// token), whose write already published the new rights: `role_changed`, then
+/// a demoted admin lost their priority (F429), left a reserved voice channel
+/// and lost what they may no longer share or launch (F119, F541). The target
+/// receives `view_refreshed` (F75), and the admins `members_changed`, even if
+/// the rest failed: the role is written (F584).
+pub(crate) async fn follow_role(
     context: &Context,
     user: UserId,
-    role: Role,
+    effect: Effect,
 ) -> Result<(), ErrorCode> {
-    let followed = follow_role(context, user, role).await;
+    if effect == Effect::Unchanged {
+        let told = context.hub.repeat(Repeated::Role(user)).await;
+        told.map_err(internal)?;
+    }
+    let refreshed = refresh(context, user).await;
     crate::members::changed(context).await?;
-    followed
+    refreshed
 }
 
-async fn follow_role(context: &Context, user: UserId, role: Role) -> Result<(), ErrorCode> {
-    context.hub.set_role(user, role).await.map_err(internal)?;
-    priority_requests::role_changed(context, user, role).await?;
-    let layout = context
-        .database
-        .call(|store| store.layout())
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
-    evict_unseen(context, &layout).await?;
-    stop_unallowed_videos(context).await?;
-    playback::stop_unallowed(context).await?;
-    refresh(context, user).await
-}
-
-/// New layout, numbered in write order: the registry
-/// takes it immediately (`layout_changed` filtered for each, following
-/// broadcasts filtered by the new policy), then the seats of
-/// channels that became invisible are freed and the sessions that gain
-/// access to an existing channel receive `view_refreshed` (channel opened
-/// to everyone).
-pub(crate) async fn publish_layout(
+/// What follows a change of the channels, whose write already published the
+/// new rights: `layout_changed` filtered for each, seats and videos freed. The
+/// contents of the deleted channels are erased, then the sessions that gain
+/// access to an existing channel (opened to everyone) receive
+/// `view_refreshed`, but `moved`, whose role changed too: they receive it with
+/// their role.
+pub(crate) async fn follow_layout(
     context: &Context,
     applied: Applied,
-    revision: LayoutRevision,
+    moved: &[UserId],
 ) -> Result<(), ErrorCode> {
     let Applied { before, after } = applied;
-    let sessions = context.hub.sessions().await.map_err(internal)?;
-    let gaining: Vec<UserId> = sessions
-        .iter()
-        .filter(|session| gains_access(session.user.role, &before, &after))
-        .map(|session| session.user.user_id)
-        .collect();
-    context
-        .hub
-        .publish_layout(after.clone(), revision)
-        .await
-        .map_err(internal)?;
-    let cleared = clear_unseen(context, &after).await;
-    // A deleted channel took its messages, and their files, with it: they
-    // are erased even if freeing the seats failed.
+    if Effect::of(&before, &after) == Effect::Unchanged {
+        let told = context.hub.repeat(Repeated::Layout).await;
+        return told.map_err(internal);
+    }
     let gone = |channel: &ChannelInfo| !after.channels.iter().any(|kept| kept.id == channel.id);
     if before.channels.iter().any(gone) {
         crate::files::collect(context).await;
     }
-    cleared?;
-    for user in gaining {
-        refresh(context, user).await?;
+    for session in context.hub.sessions().await.map_err(internal)? {
+        let user = session.user;
+        if !moved.contains(&user.user_id) && gains_access(user.role, &before, &after) {
+            refresh(context, user.user_id).await?;
+        }
     }
     Ok(())
-}
-
-/// Frees the seats, stops the videos and removes the entries of the playbacks
-/// that the new layout forbids.
-async fn clear_unseen(context: &Context, after: &Layout) -> Result<(), ErrorCode> {
-    evict_unseen(context, after).await?;
-    stop_unallowed_videos(context).await?;
-    playback::stop_unallowed(context).await
-}
-
-/// Voice seats to free: their channel no longer exists (`deleted`) or
-/// is no longer visible to their occupant, invitation included (F110,
-/// `restricted`). An occupant unknown to the registry (session being
-/// closed) is treated as a member without an invitation.
-fn unseen_seats(
-    states: Vec<VoiceState>,
-    layout: &Layout,
-    sessions: &[OnlineSession],
-) -> Vec<Eviction> {
-    states
-        .into_iter()
-        .filter_map(|state| {
-            let viewer = sessions
-                .iter()
-                .find(|session| session.user.user_id == state.user_id)
-                .map_or(Viewer::new(Role::Member, Default::default()), |session| {
-                    session.viewer()
-                });
-            if rights::visible_channels(viewer, layout).contains(&state.channel_id) {
-                return None;
-            }
-            Some(Eviction {
-                user: state.user_id,
-                channel: state.channel_id,
-                reason: lost_seat_reason(layout, state.channel_id),
-            })
-        })
-        .collect()
-}
-
-/// Reason for leaving a seat that became inaccessible (F136): vanished
-/// channel (`deleted`) or hidden from its occupant (`restricted`).
-pub(crate) fn lost_seat_reason(layout: &Layout, channel: ChannelId) -> VoiceLeaveReason {
-    if layout.channels.iter().any(|known| known.id == channel) {
-        VoiceLeaveReason::Restricted
-    } else {
-        VoiceLeaveReason::Deleted
-    }
 }
 
 /// Does `role` now see a channel that already existed but was hidden from them?
@@ -264,13 +206,11 @@ fn gains_access(role: Role, before: &Layout, after: &Layout) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rights::HistoryFloor;
     use disvoice_protocol::{
-        ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname,
-        Position,
+        ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position,
     };
 
-    pub(super) fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
+    fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
         ChannelInfo {
             id: ChannelId::new(id).unwrap(),
             category_id: None,
@@ -286,70 +226,11 @@ mod tests {
         }
     }
 
-    pub(super) fn layout(channels: Vec<ChannelInfo>) -> Layout {
+    fn layout(channels: Vec<ChannelInfo>) -> Layout {
         Layout {
             categories: Vec::new(),
             channels,
         }
-    }
-
-    pub(super) fn session(id: u64, role: Role) -> OnlineSession {
-        let user = OnlineUser {
-            user_id: UserId::new(id).unwrap(),
-            nickname: Nickname::new(format!("u{id}")).unwrap(),
-            role,
-            status: disvoice_protocol::Status::Online,
-            avatar: None,
-        };
-        OnlineSession::new(user, HistoryFloor::default())
-    }
-
-    fn seat(user: u64, channel: u64) -> VoiceState {
-        VoiceState {
-            user_id: UserId::new(user).unwrap(),
-            channel_id: ChannelId::new(channel).unwrap(),
-            server_mute: disvoice_protocol::ServerMute::Unmuted,
-            self_voice: disvoice_protocol::SelfVoice::Open,
-        }
-    }
-
-    fn eviction(user: u64, channel: u64, reason: VoiceLeaveReason) -> Eviction {
-        Eviction {
-            user: UserId::new(user).unwrap(),
-            channel: ChannelId::new(channel).unwrap(),
-            reason,
-        }
-    }
-
-    #[test]
-    fn hidden_or_deleted_channels_free_their_seats() {
-        let after = layout(vec![
-            channel(1, ChannelAudience::Everyone),
-            channel(2, ChannelAudience::Admins),
-        ]);
-        let guest = OnlineSession {
-            guest: ChannelId::new(2).ok(),
-            ..session(3, Role::Member)
-        };
-        let sessions = [session(1, Role::Member), session(2, Role::Admin), guest];
-        let states = vec![
-            seat(1, 1),
-            seat(1, 2),
-            seat(2, 2),
-            seat(2, 3),
-            seat(9, 2),
-            seat(3, 2),
-        ];
-        let freed = unseen_seats(states, &after, &sessions);
-        // F136: reserved channel → `restricted`, vanished channel → `deleted`.
-        assert_eq!(
-            freed,
-            [
-                eviction(1, 2, VoiceLeaveReason::Restricted),
-                eviction(2, 3, VoiceLeaveReason::Deleted),
-                eviction(9, 2, VoiceLeaveReason::Restricted),
-            ]
-        );
     }
 
     #[test]

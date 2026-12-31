@@ -95,7 +95,6 @@ mod tests {
     use crate::config::MaxUsers;
     use crate::hub::OnlineSession;
     use crate::rights::HistoryFloor;
-    use crate::server_info::Layout;
 
     fn token(byte: u8) -> FileToken {
         FileToken::from_bytes([byte; 32])
@@ -125,7 +124,7 @@ mod tests {
 
     #[test]
     fn a_token_finds_its_session_until_it_leaves() {
-        let mut roster = Roster::new(&Layout::default());
+        let mut roster = Roster::default();
         let (alice, serial, _queue) = join(&mut roster, 1);
         assert!(roster.file_session(&token(7)).is_none());
         assert!(roster.open_files(alice, serial, token(7)));
@@ -148,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_replaced_session_loses_its_token() {
-        let mut roster = Roster::new(&Layout::default());
+        let mut roster = Roster::default();
         let (alice, first, _queue) = join(&mut roster, 1);
         assert!(roster.open_files(alice, first, token(1)));
         let (_, second, _queue) = join(&mut roster, 1);

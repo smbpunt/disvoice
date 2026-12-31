@@ -279,7 +279,7 @@ fn an_end_or_a_failure_of_one_leaves_the_other_unchanged() {
 /// F521: nothing waiting of one kind starts when the other is over.
 #[test]
 fn the_last_of_one_kind_starts_nothing_of_the_other() {
-    let mut playbacks = Playbacks::default();
+    let mut playbacks = open_playbacks();
     playbacks.seated(who(ALICE), channel(1), s(0));
     for media in [Music, Video, Video] {
         playbacks.add(entry(media, ALICE), s(0)).unwrap();
@@ -295,7 +295,7 @@ fn the_last_of_one_kind_starts_nothing_of_the_other() {
 /// that is full takes nothing from the other.
 #[test]
 fn a_launch_joins_its_own_queue() {
-    let mut playbacks = Playbacks::default();
+    let mut playbacks = open_playbacks();
     playbacks.seated(who(ALICE), channel(1), s(0));
     let _ = playbacks.take_untold();
     for media in [Music, Video] {

@@ -6,6 +6,7 @@ use disvoice_protocol::{
 };
 
 use super::plan::{LayoutEdit, LayoutError, Step, plan};
+use crate::provisioning::Atomic;
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
 
@@ -79,23 +80,25 @@ pub(crate) struct Applied {
     pub(crate) after: Layout,
 }
 
-/// Applies `edit` and returns the layout before and after. To be run in one
-/// go on the database thread.
+/// Applies `edit` in one transaction, entirely or not at all, and returns the
+/// layout before and after. To be run on the database thread.
 pub(crate) fn apply<S>(
     store: &mut S,
     edit: LayoutEdit,
     default_bitrate: Bitrate,
 ) -> Result<Applied, EditError>
 where
-    S: LayoutStore + CategoryWriter + ChannelWriter,
+    S: LayoutStore + CategoryWriter + ChannelWriter + Atomic,
 {
-    let before = store.layout()?;
-    let steps = plan(&before, edit, default_bitrate)?;
-    for step in steps {
-        execute(store, step)?;
-    }
-    let after = store.layout()?;
-    Ok(Applied { before, after })
+    store.atomically(|store| {
+        let before = store.layout()?;
+        let steps = plan(&before, edit, default_bitrate)?;
+        for step in steps {
+            execute(store, step)?;
+        }
+        let after = store.layout()?;
+        Ok(Applied { before, after })
+    })
 }
 
 fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Result<(), StoreError> {

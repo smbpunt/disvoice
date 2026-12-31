@@ -9,6 +9,7 @@
 mod music;
 mod notice;
 mod priority;
+mod rights;
 mod seats;
 mod sessions;
 mod speaking;
@@ -37,6 +38,7 @@ use super::versions::ToldVersions;
 use super::views::Views;
 use super::watchers::ToldWatchers;
 use super::webcams::Webcams;
+use crate::rights::RightsTable;
 pub(crate) use notice::Notice;
 
 /// Voice relay: a single owner, the voice task.
@@ -44,6 +46,8 @@ pub(crate) struct Relay {
     crypto: Arc<CryptoProvider>,
     /// Address of the UDP port announced to clients.
     endpoint: Endpoint,
+    /// The last rights received; nobody has any before the first.
+    rights: Arc<RightsTable>,
     presence: Presence,
     /// Users whose mic is muted by an admin (F108).
     mutes: Mutes,
@@ -92,6 +96,7 @@ impl Relay {
         Self {
             crypto,
             endpoint,
+            rights: Arc::default(),
             presence: Presence::default(),
             mutes: Mutes::new(muted),
             shares: Shares::default(),

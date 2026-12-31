@@ -3,6 +3,7 @@
 pub(crate) mod dispatch;
 pub(crate) mod handshake;
 mod http;
+mod judged;
 pub(crate) mod listener;
 pub(crate) mod session;
 pub(crate) mod tls;
@@ -20,7 +21,7 @@ use crate::announcements::Announcements;
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
 use crate::files::Files;
-use crate::hub::{HubHandle, LayoutRevisions};
+use crate::hub::HubHandle;
 use crate::mirror::MirrorLink;
 use crate::music::Music;
 use crate::playback::{Launches, PlaybackHandle};
@@ -46,8 +47,6 @@ pub(crate) struct Context {
     pub(crate) launches: Launches,
     /// The music program, connected or not.
     pub(crate) music: Music,
-    /// Layout numbers, in write order.
-    pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
     /// Turn of the announcements of the settings that several changes may

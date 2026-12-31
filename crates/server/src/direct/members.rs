@@ -11,7 +11,7 @@ use super::reach::check_reach;
 use super::rules::{has_room, successor, within_group_limit};
 use super::store::DirectError;
 use super::updates::{Changed, allowed, announce, changed};
-use super::{current_role, run, send_to};
+use super::{run, send_to};
 use crate::chat::ChannelLookup;
 use crate::files::{self, UploadFilter, UploadWriter};
 use crate::net::dispatch::Caller;
@@ -37,7 +37,6 @@ pub(super) async fn add(
     member: UserId,
 ) -> Result<(), ErrorCode> {
     let manager = caller.user_id;
-    let role = current_role(context, caller).await?;
     let now = context.clock.now();
     let added = run(context, move |db| {
         db.atomically(|db| {
@@ -48,6 +47,7 @@ pub(super) async fn add(
             if db.seat(channel, member)?.is_some() {
                 return Ok(None);
             }
+            let role = db.role_now(manager)?;
             check_reach(db, (manager, role), (member, false), now)?;
             if !has_room(db.participant_count(channel)?) {
                 return Err(DirectError::Full);

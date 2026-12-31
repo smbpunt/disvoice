@@ -11,6 +11,7 @@ mod join;
 mod playback;
 mod presence;
 mod profile;
+mod rights;
 mod roster;
 mod scope;
 mod sightings;
@@ -18,22 +19,23 @@ mod sightings;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, DisconnectReason, Nickname, OnlineUser, Role, ServerMessage, UserId,
+    ChannelId, ChatMessage, DisconnectReason, Nickname, OnlineUser, ServerMessage, UserId,
 };
 use tokio::sync::{mpsc, oneshot};
 
 use crate::clock::Clock;
 use crate::config::MaxUsers;
-use crate::server_info::Layout;
+use crate::storage::RightsFollower;
 pub(crate) use chat::ChatEvent;
 pub(crate) use conversation::{Delivery, Reader};
+pub(crate) use rights::{Repeated, StateSent};
 use roster::GuestChange;
 use roster::Roster;
 pub(crate) use roster::{
     AvatarChange, AvatarUpdate, FileSession, OnlineSession, Outbox, ProfileRevision,
     ProfileRevisions, Rename, ServerFull,
 };
-pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
+pub(crate) use scope::Scope;
 use sightings::SightingOutlet;
 pub(crate) use sightings::{OfflineMembers, Passage, Sighting, Sightings};
 
@@ -56,12 +58,23 @@ pub(crate) struct Ticket {
     pub(crate) nickname: Nickname,
 }
 
+/// Why a session does not enter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum JoinRefused {
+    /// Maximum number of connected users reached.
+    #[error(transparent)]
+    Full(#[from] ServerFull),
+    /// The last table does not know this identity: it would have no right.
+    #[error("identity without rights")]
+    Unknown,
+}
+
 enum Command {
     Join {
         session: OnlineSession,
         outbox: Outbox,
         max_users: MaxUsers,
-        reply: oneshot::Sender<Result<Ticket, ServerFull>>,
+        reply: oneshot::Sender<Result<Ticket, JoinRefused>>,
     },
     Leave {
         user_id: UserId,
@@ -71,10 +84,6 @@ enum Command {
     Files(files::FileCommand),
     Presence(presence::PresenceCommand),
     Profile(profile::ProfileCommand),
-    SetRole {
-        user_id: UserId,
-        role: Role,
-    },
     SetGuest {
         user_id: UserId,
         change: GuestChange,
@@ -96,7 +105,7 @@ enum Command {
         delivery: Delivery,
     },
     Playback(playback::PlaybackCommand),
-    Layout(Layout, LayoutRevision),
+    Rights(rights::RightsCommand),
     SendTo {
         user_id: UserId,
         message: ServerMessage,
@@ -134,7 +143,7 @@ impl HubHandle {
         session: OnlineSession,
         outbox: Outbox,
         max_users: MaxUsers,
-    ) -> Result<Result<Ticket, ServerFull>, HubClosed> {
+    ) -> Result<Result<Ticket, JoinRefused>, HubClosed> {
         let (reply, response) = oneshot::channel();
         self.send(Command::Join {
             session,
@@ -149,11 +158,6 @@ impl HubHandle {
     /// Unregisters a session.
     pub(crate) async fn leave(&self, user_id: UserId, serial: u64) -> Result<(), HubClosed> {
         self.send(Command::Leave { user_id, serial }).await
-    }
-
-    /// Changes the role of an online user and broadcasts it to everyone.
-    pub(crate) async fn set_role(&self, user_id: UserId, role: Role) -> Result<(), HubClosed> {
-        self.send(Command::SetRole { user_id, role }).await
     }
 
     /// Invites `user_id` into this reserved channel (F110): they see its voice
@@ -225,16 +229,10 @@ impl HubHandle {
         self.send(Command::Deliver { readers, delivery }).await
     }
 
-    /// New layout: each session receives `layout_changed` with
-    /// the channels it sees, and the following broadcasts follow the
-    /// new channel policy. Ignored if a more
-    /// recent layout has already arrived.
-    pub(crate) async fn publish_layout(
-        &self,
-        layout: Layout,
-        revision: LayoutRevision,
-    ) -> Result<(), HubClosed> {
-        self.send(Command::Layout(layout, revision)).await
+    /// What hands the registry the new rights, for the database thread. It
+    /// does not keep the registry alive.
+    pub(crate) fn rights_follower(&self) -> Box<dyn RightsFollower> {
+        Box::new(rights::Follower::new(&self.commands))
     }
 
     /// Sends a message to the session of this user alone.
@@ -281,15 +279,12 @@ impl HubHandle {
     }
 }
 
-/// Starts the registry task with the current channel layout; also returns
-/// who it sees come and leave, dated by `clock` (F586).
-pub(crate) fn spawn(
-    layout: &Layout,
-    clock: Arc<dyn Clock>,
-) -> (HubHandle, mpsc::UnboundedReceiver<Sightings>) {
+/// Starts the registry task, where nobody has a right before the first table;
+/// also returns who it sees come and leave, dated by `clock` (F586).
+pub(crate) fn spawn(clock: Arc<dyn Clock>) -> (HubHandle, mpsc::UnboundedReceiver<Sightings>) {
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     let (outlet, sightings) = SightingOutlet::new(clock);
-    tokio::spawn(run(receiver, Roster::new(layout), outlet));
+    tokio::spawn(run(receiver, Roster::default(), outlet));
     let revisions = ProfileRevisions::default();
     let hub = HubHandle {
         commands,
@@ -334,7 +329,6 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::Files(command) => files::handle(roster, command),
         Command::Presence(command) => presence::handle(roster, command),
         Command::Profile(command) => profile::handle(roster, command),
-        Command::SetRole { user_id, role } => roster.set_role(user_id, role),
         Command::SetGuest { user_id, change } => roster.set_guest(user_id, change),
         Command::SessionOf { user_id, reply } => {
             // The requester may have given up.
@@ -344,7 +338,7 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::BroadcastChat { event, message } => roster.broadcast_chat(event, &message),
         Command::Deliver { readers, delivery } => roster.deliver_to(&readers, &delivery),
         Command::Playback(command) => playback::handle(roster, command),
-        Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
+        Command::Rights(command) => rights::handle(roster, command),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
         Command::Sessions { reply } => {
             // The requester may have given up.

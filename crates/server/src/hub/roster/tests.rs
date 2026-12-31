@@ -4,6 +4,8 @@ use disvoice_protocol::{
 };
 
 use super::*;
+use crate::rights::table_of as table;
+use crate::server_info::Layout;
 
 pub(super) fn user(id: u64) -> OnlineUser {
     OnlineUser {
@@ -51,7 +53,15 @@ fn layout() -> Layout {
 }
 
 pub(super) fn roster() -> Roster {
-    Roster::new(&layout())
+    let mut roster = Roster::default();
+    let everyone = [
+        (1, Role::Member),
+        (2, Role::Admin),
+        (3, Role::Member),
+        (4, Role::Member),
+    ];
+    roster.follow(table(1, &everyone, layout()));
+    roster
 }
 
 pub(super) fn limit(value: u32) -> MaxUsers {
@@ -185,20 +195,27 @@ fn layout_is_published_per_session_and_roles_follow() {
     roster
         .join(session(2, Role::Admin, 0), admin_tx, limit(5))
         .unwrap();
-    roster.publish_layout(&layout(), super::super::LayoutRevisions::default().next());
+    let roles = [(1, Role::Member), (2, Role::Admin)];
+    let renamed = || {
+        let mut layout = layout();
+        layout.channels[0].name = ChannelName::new("renamed").unwrap();
+        layout
+    };
+    roster.follow(table(2, &roles, renamed()));
     let shown = |channels: Vec<ChannelInfo>| ServerMessage::LayoutChanged {
         categories: Vec::new(),
         channels,
     };
-    let public = channel(1, ChannelAudience::Everyone);
-    assert_eq!(drain(&mut member_rx), [shown(vec![public.clone()])]);
-    assert_eq!(drain(&mut admin_rx), [shown(layout().channels)]);
+    let public = renamed().channels[0].clone();
+    assert_eq!(drain(&mut member_rx), [shown(vec![public])]);
+    assert_eq!(drain(&mut admin_rx), [shown(renamed().channels)]);
     let reserved = ChannelId::new(2).unwrap();
     let event = ServerMessage::MessageDeleted {
         channel_id: reserved,
         message_id: MessageId::new(1).unwrap(),
     };
-    roster.set_role(user(1).user_id, Role::Admin);
+    let promoted = [(1, Role::Admin), (2, Role::Admin)];
+    roster.follow(table(3, &promoted, renamed()));
     roster.broadcast_to(Scope::Channel(reserved), &event);
     let changed = ServerMessage::RoleChanged {
         user_id: user(1).user_id,

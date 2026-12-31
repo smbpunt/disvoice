@@ -1,7 +1,7 @@
 //! Access to the playback task: from the voice task, which signals the seats
 //! and what is heard of the music without waiting, and from the WebSocket sessions, one command per request.
 
-use std::collections::HashSet;
+use std::sync::Arc;
 
 use disvoice_protocol::{
     ChannelId, ChannelPlayback, ErrorCode, MessageId, Nickname, PlaybackAction, PlaybackCount,
@@ -13,6 +13,8 @@ use tokio::sync::{mpsc, oneshot};
 use super::channels::AddRefusal;
 use super::reports::Finding;
 use crate::music::sound::Supply;
+use crate::rights::RightsTable;
+use crate::storage::RightsFollower;
 use crate::voice::{Participant, SoundReport, VoiceEvent};
 
 /// The music, or the videos, of a voice channel: each has its queue and its
@@ -88,7 +90,7 @@ pub(super) struct Played {
     pub(super) position: PlaybackPosition,
 }
 
-/// Entry to add, right already checked.
+/// Entry to add.
 #[derive(Debug, Clone)]
 pub(super) struct NewEntry {
     pub(super) requester: PlaybackRequester,
@@ -161,7 +163,7 @@ pub(super) enum Command {
     Sounded(SoundReport),
     Supplied(Supply),
     Run {
-        asker: Asker,
+        who: Participant,
         order: Order,
         reply: Reply,
     },
@@ -174,13 +176,7 @@ pub(super) enum Command {
         launch: PlaybackEntryId,
         message: MessageId,
     },
-    Launched {
-        reply: oneshot::Sender<Vec<Launched>>,
-    },
-    Remove {
-        entries: HashSet<PlaybackEntryId>,
-        reply: Reply,
-    },
+    Rights(Arc<RightsTable>),
     Playing {
         reply: oneshot::Sender<Vec<ChannelPlayback>>,
     },
@@ -210,6 +206,18 @@ pub(crate) struct Inbox(pub(super) mpsc::UnboundedReceiver<Command>);
 #[derive(Clone)]
 pub(crate) struct PlaybackHandle {
     commands: mpsc::UnboundedSender<Command>,
+}
+
+/// Weak access to the task: the database thread must not keep it alive.
+struct Follower(mpsc::WeakUnboundedSender<Command>);
+
+impl RightsFollower for Follower {
+    fn follow(&self, table: Arc<RightsTable>) {
+        // Stopped: so is the server.
+        if let Some(commands) = self.0.upgrade() {
+            let _ = commands.send(Command::Rights(table));
+        }
+    }
 }
 
 impl PlaybackHandle {
@@ -260,14 +268,10 @@ impl PlaybackHandle {
 
     /// Runs a request; the answer arrives once what it changed is handed to
     /// the registry.
-    pub(super) async fn run(&self, asker: Asker, order: Order) -> Result<(), ErrorCode> {
-        self.ask(|reply| Command::Run {
-            asker,
-            order,
-            reply,
-        })
-        .await
-        .map_err(crate::net::internal)?
+    pub(super) async fn run(&self, who: Participant, order: Order) -> Result<(), ErrorCode> {
+        self.ask(|reply| Command::Run { who, order, reply })
+            .await
+            .map_err(crate::net::internal)?
     }
 
     /// Adds the first of these entries, as many as the queue takes.
@@ -288,16 +292,9 @@ impl PlaybackHandle {
         self.send(Command::Noted { launch, message })
     }
 
-    /// Every entry that plays or waits.
-    pub(super) async fn launched(&self) -> Result<Vec<Launched>, PlaybackClosed> {
-        self.ask(|reply| Command::Launched { reply }).await
-    }
-
-    /// Removes these entries, wherever they are; one already over is ignored.
-    pub(super) async fn remove(&self, entries: HashSet<PlaybackEntryId>) -> Result<(), ErrorCode> {
-        self.ask(|reply| Command::Remove { entries, reply })
-            .await
-            .map_err(crate::net::internal)?
+    /// What hands the task the new rights, for the database thread.
+    pub(crate) fn rights_follower(&self) -> Box<dyn RightsFollower> {
+        Box::new(Follower(self.commands.downgrade()))
     }
 
     fn send(&self, command: Command) -> Result<(), PlaybackClosed> {

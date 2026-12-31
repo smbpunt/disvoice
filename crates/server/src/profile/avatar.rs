@@ -53,14 +53,14 @@ pub(super) async fn remove(
     caller: Caller,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    let by = (caller.user_id, caller.role);
+    let user = caller.user_id;
     let revisions = context.hub.profile_revisions();
-    let (removed, revision) = context
-        .database
-        .call(move |db| (store::remove(db, by, target), revisions.next()))
-        .await
-        .map_err(internal)?;
-    removed?;
+    let revision = context
+        .run(move |db| {
+            let role = db.role_now(user)?;
+            store::remove(db, (user, role), target).map(|()| revisions.next())
+        })
+        .await?;
     tracing::info!(
         "picture of user {target} removed by user {}",
         caller.user_id

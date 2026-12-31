@@ -21,29 +21,20 @@ pub(super) async fn fetch(
     request_id: RequestId,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    let reader = (
-        caller.user_id,
-        crate::chat::viewer_of(context, caller).await?.role,
-    );
+    let reader = caller.user_id;
     let now = context.clock.now();
-    let (stored, details, avatar, direct) = context
-        .database
-        .call(move |db| {
+    let (role, stored, details, avatar, direct) = context
+        .run(move |db| {
+            let role = db.role_now(reader)?;
             let stored = store::read_profile(db, target)?;
             let details = parts::read_parts(db, target)?;
             let avatar = db.avatar_of(target)?;
-            let direct = crate::direct::availability(db, reader, target, now)?;
-            Ok::<_, store::ProfileError>((stored, details, avatar, direct))
+            let direct = crate::direct::availability(db, (reader, role), target, now)?;
+            Ok::<_, store::ProfileError>((role, stored, details, avatar, direct))
         })
-        .await
-        .map_err(internal)??;
+        .await?;
     let status = context.hub.status_seen(target, caller.user_id).await;
-    let (tagline, links) = parts_for(
-        caller.role,
-        details.features,
-        details.tagline,
-        details.links,
-    );
+    let (tagline, links) = parts_for(role, details.features, details.tagline, details.links);
     let profile = Profile {
         user_id: target,
         nickname: stored.nickname,

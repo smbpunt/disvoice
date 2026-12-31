@@ -12,21 +12,24 @@ use disvoice_protocol::{
 };
 
 use super::{Notice, Relay, voice_key};
+use crate::rights::Action;
+use crate::voice::MuteRevision;
 use crate::voice::demux::RouteChange;
 use crate::voice::presence::{Participant, Seat, mute_of};
 use crate::voice::screen::VoiceEvent;
-use crate::voice::{Eviction, MuteRevision};
 
 impl Relay {
     /// `user` joins `channel` with their mic/headset state; they first leave
-    /// their previous channel (`left`).
+    /// their previous channel (`left`). A channel that does not exist or that
+    /// they do not see: `not_found`; a text one: `invalid_state`.
     pub(crate) fn join(
         &mut self,
         Participant { user, serial }: Participant,
         channel: ChannelId,
         self_voice: SelfVoice,
         now: Instant,
-    ) {
+    ) -> Result<(), ErrorCode> {
+        self.rights.may_join(user, channel)?;
         let seat = Seat {
             channel,
             serial,
@@ -34,6 +37,7 @@ impl Relay {
             self_voice,
         };
         self.seat_in(user, seat, VoiceJoinReason::Joined, now);
+        Ok(())
     }
 
     /// `set_self_voice` (F140): only the session that joined the channel
@@ -67,18 +71,18 @@ impl Relay {
         Ok(())
     }
 
-    /// An admin moves `user` to `channel` (F110); `guest`: they are
-    /// invited there, without seeing its chat, and the registry learns it before any
-    /// message of this channel. They are notified (`voice_moved`), then their
-    /// WebRTC session is closed. Outside voice, or already in this channel:
+    /// `by`, if they may, moves `user` to `channel` (F110). Where they would
+    /// not see the channel, they are invited: without seeing its chat, and the
+    /// registry learns it before any message of this channel. They are
+    /// notified (`voice_moved`), then their WebRTC session is closed. Outside voice, or already in this channel:
     /// `invalid_state`, without invitation.
     pub(crate) fn move_voice(
         &mut self,
-        user: UserId,
+        (by, user): (UserId, UserId),
         channel: ChannelId,
-        guest: bool,
         now: Instant,
     ) -> Result<(), ErrorCode> {
+        let guest = self.rights.may_move(by, user, channel)?;
         let seat = self.presence.seat_of(user).ok_or(ErrorCode::InvalidState)?;
         if seat.channel == channel {
             return Err(ErrorCode::InvalidState);
@@ -103,8 +107,25 @@ impl Relay {
         Ok(())
     }
 
-    /// An admin removes `user` from voice (F111); outside voice: `invalid_state`.
-    pub(crate) fn remove(&mut self, user: UserId, now: Instant) -> Result<(), ErrorCode> {
+    /// `by`, if they may, kicks `user`: they leave voice, if they are there.
+    pub(crate) fn kick(
+        &mut self,
+        (by, user): (UserId, UserId),
+        now: Instant,
+    ) -> Result<(), ErrorCode> {
+        self.rights.authorize(by, Action::Moderate)?;
+        self.leave(user, VoiceLeaveReason::Kicked, now);
+        Ok(())
+    }
+
+    /// `by`, if they may, removes `user` from voice (F111); outside voice:
+    /// `invalid_state`.
+    pub(crate) fn remove(
+        &mut self,
+        (by, user): (UserId, UserId),
+        now: Instant,
+    ) -> Result<(), ErrorCode> {
+        self.rights.may_moderate_voice(by, user)?;
         let seat = self
             .presence
             .leave(user, None)
@@ -113,7 +134,7 @@ impl Relay {
         Ok(())
     }
 
-    /// `user` leaves voice for this reason (request, kick…).
+    /// `user` leaves voice for this reason (request, kick, channel lost…).
     pub(crate) fn leave(&mut self, user: UserId, reason: VoiceLeaveReason, now: Instant) {
         if let Some(seat) = self.presence.leave(user, None) {
             self.vacate(user, seat, reason, now);
@@ -131,16 +152,6 @@ impl Relay {
     ) {
         if let Some(seat) = self.presence.leave(user, Some(serial)) {
             self.vacate(user, seat, reason, now);
-        }
-    }
-
-    /// Frees these seats (channel deleted or became invisible to its
-    /// occupant); a seat already left or changed is ignored.
-    pub(crate) fn evict(&mut self, evictions: &[Eviction], now: Instant) {
-        for eviction in evictions {
-            if self.presence.channel_of(eviction.user) == Some(eviction.channel) {
-                self.leave(eviction.user, eviction.reason, now);
-            }
         }
     }
 

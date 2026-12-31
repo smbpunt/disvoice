@@ -10,7 +10,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::config::MaxUsers;
 use crate::hub::{self, HubHandle, OnlineSession};
-use crate::rights::HistoryFloor;
+use crate::rights::{HistoryFloor, table_of};
 use crate::server_info::Layout;
 use crate::storage::memory::MemoryStore;
 use crate::{Clock, ManualClock};
@@ -45,7 +45,9 @@ impl World {
         let users = database.call(create).await.unwrap();
         let clock = Arc::new(ManualClock::new(Timestamp(START)));
         let shared: Arc<dyn Clock> = clock.clone();
-        let (hub, sightings) = hub::spawn(&Layout::default(), shared);
+        let (hub, sightings) = hub::spawn(shared);
+        let members: Vec<_> = users.iter().map(|id| (id.get(), Role::Member)).collect();
+        hub.follow(table_of(1, &members, Layout::default())).await;
         let task = LastSeenTask::spawn(database.clone(), hub.clone(), sightings);
         Self {
             folder,
@@ -181,7 +183,15 @@ async fn the_admins_are_told_once_the_date_is_written() {
         unreachable!()
     };
     let (_, mut inbox) = world.join(admin, Status::Online).await;
-    world.hub.set_role(admin, Role::Admin).await.unwrap();
+    let roles = [
+        (admin.get(), Role::Admin),
+        (first.get(), Role::Member),
+        (second.get(), Role::Member),
+    ];
+    world
+        .hub
+        .follow(table_of(2, &roles, Layout::default()))
+        .await;
     let file = rusqlite::Connection::open(world.folder.path().join(FILE)).unwrap();
     let broken = "CREATE TRIGGER broken BEFORE UPDATE OF last_seen_at ON users
                   BEGIN SELECT RAISE(ABORT, 'broken'); END";

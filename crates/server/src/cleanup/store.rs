@@ -21,6 +21,7 @@ use super::plan::{self, Candidate, Page, Reach, Selection, backs_up, reach};
 use crate::chat::{AttachmentWriter, ChannelLookup, ChatPlace, MessageReader, MessageWriter};
 use crate::files::FileReader;
 use crate::provisioning::{Atomic, BackupError, Snapshot, back_up};
+use crate::rights::Denied;
 use crate::storage::StoreError;
 
 /// Reading of the messages a cleanup may remove.
@@ -61,6 +62,9 @@ pub(crate) enum CleanError {
     /// The target names a channel or a file that does not exist.
     #[error("cleanup target not found")]
     NotFound,
+    /// The admin who asked for it no longer is one.
+    #[error(transparent)]
+    Forbidden(#[from] Denied),
     /// The backup before emptying a channel failed: nothing is removed.
     #[error(transparent)]
     Backup(#[from] BackupError),

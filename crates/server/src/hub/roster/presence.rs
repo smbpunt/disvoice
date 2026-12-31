@@ -2,7 +2,7 @@
 //! What each session sees is decided by `visibility`; this module keeps the
 //! state and announces the changes to the other sessions.
 
-use disvoice_protocol::{ChannelId, Role, ServerMessage, Status, UserId};
+use disvoice_protocol::{ChannelId, ServerMessage, Status, UserId};
 
 use super::super::scope::Scope;
 use super::visibility::{self, Presence, Watcher};
@@ -77,28 +77,6 @@ impl Roster {
             Presence::Hidden => None,
             Presence::Shown(status) => Some(status),
         }
-    }
-
-    /// Changes the role of an online user (F75): `role_changed` goes to
-    /// them and to the sessions that see them, nobody else; an invisible
-    /// user out of voice is told alone, as an offline user is told nobody.
-    pub(crate) fn set_role(&mut self, user_id: UserId, role: Role) {
-        let Some(entry) = self.entries.get_mut(user_id) else {
-            return;
-        };
-        entry.session.user.role = role;
-        let (itself, other) = (
-            entry.seen_by(Watcher::Itself),
-            entry.seen_by(Watcher::Other),
-        );
-        let changed = ServerMessage::RoleChanged { user_id, role };
-        deliver(&mut self.entries, |id, _| {
-            let seen = match Watcher::of(id, user_id) {
-                Watcher::Itself => itself,
-                Watcher::Other => other,
-            };
-            (seen != Presence::Hidden).then(|| changed.clone())
-        });
     }
 
     /// Applies `update` to the entry of `user_id`, if online, then tells

@@ -1,0 +1,84 @@
+//! What a session asks of the database, its right judged in the very job that
+//! does it: nothing is read from what the session knew before, and nothing can
+//! change between the judgement and the write. The rules stay in `rights`.
+
+use disvoice_protocol::{ErrorCode, Role, UserId};
+
+use super::dispatch::Caller;
+use super::{Context, internal};
+use crate::rights::{Denied, Viewer};
+use crate::storage::{SqliteStore, StoreError};
+
+/// A failure of the storage is logged, and hidden from the client.
+impl From<StoreError> for ErrorCode {
+    fn from(error: StoreError) -> Self {
+        internal(error)
+    }
+}
+
+impl Context {
+    /// Runs `job` on the database thread.
+    pub(crate) async fn run<R, E>(
+        &self,
+        job: impl FnOnce(&mut SqliteStore) -> Result<R, E> + Send + 'static,
+    ) -> Result<R, ErrorCode>
+    where
+        R: Send + 'static,
+        E: Into<ErrorCode> + Send + 'static,
+    {
+        let done = self.database.call(job).await.map_err(internal)?;
+        done.map_err(E::into)
+    }
+
+    /// Runs `job` if `judge` accepts the role that `user` has at that very
+    /// moment.
+    pub(crate) async fn run_if<R, E>(
+        &self,
+        user: UserId,
+        judge: impl FnOnce(Role) -> Result<(), Denied> + Send + 'static,
+        job: impl FnOnce(&mut SqliteStore) -> Result<R, E> + Send + 'static,
+    ) -> Result<R, ErrorCode>
+    where
+        R: Send + 'static,
+        E: Into<ErrorCode>,
+    {
+        self.run(move |db| {
+            judge(db.role_now(user)?)?;
+            job(db).map_err(E::into)
+        })
+        .await
+    }
+
+    /// Refuses what `judge` does not accept of the role that `user` has now.
+    /// For what is not written in the database, or to refuse before a long
+    /// preparation whose write judges again.
+    pub(crate) async fn judge(
+        &self,
+        user: UserId,
+        judge: impl FnOnce(Role) -> Result<(), Denied> + Send + 'static,
+    ) -> Result<(), ErrorCode> {
+        self.run_if(user, judge, |_| Ok::<_, StoreError>(())).await
+    }
+
+    /// Runs `job` with what `caller` may see at that very moment. Their
+    /// invitation in a reserved channel (F110) is held by the registry: its
+    /// chat is refused to them (`forbidden`) rather than nonexistent.
+    pub(crate) async fn run_as<R, E>(
+        &self,
+        caller: Caller,
+        job: impl FnOnce(&mut SqliteStore, Viewer) -> Result<R, E> + Send + 'static,
+    ) -> Result<R, ErrorCode>
+    where
+        R: Send + 'static,
+        E: Into<ErrorCode>,
+    {
+        let user = caller.user_id;
+        let session = self.hub.session_of(user).await.map_err(internal)?;
+        let guest = session.and_then(|session| session.guest);
+        self.run(move |db| {
+            let viewer = db.viewer_now(user, guest)?;
+            job(db, viewer).map_err(E::into)
+        })
+        .await
+    }
+}

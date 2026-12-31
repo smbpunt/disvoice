@@ -148,7 +148,7 @@ impl SqliteStore {
         Ok(ConversationRow {
             channel,
             kind,
-            state: direct::state(counterpart, self.role_of_member(user)?),
+            state: direct::state(counterpart, self.role_now(user)?),
             name: decode(name.map(ConversationName::new).transpose())?,
             manager,
             created_at: Timestamp(created_at),

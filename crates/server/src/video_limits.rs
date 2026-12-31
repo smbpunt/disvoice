@@ -10,7 +10,6 @@ use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
-use crate::voice::requests::current_role;
 
 /// `set_video_limits`: stores, then applies and tells everyone. The limits
 /// already set change nothing and tell nobody.
@@ -19,21 +18,16 @@ pub(crate) async fn set(
     caller: Caller,
     limits: VideoLimits,
 ) -> Result<(), ErrorCode> {
-    // Role from the registry: a very recent demotion already counts.
-    let role = current_role(context, caller).await?;
-    authorize(role, Action::ManageServer)?;
+    let manages = |role| authorize(role, Action::ManageServer);
     let changed = context
-        .database
-        .call(move |store| {
+        .run_if(caller.user_id, manages, move |store| {
             if store.server_settings()?.video == limits {
                 return Ok::<_, StoreError>(false);
             }
             store.set_video_limits(limits)?;
             Ok(true)
         })
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .await?;
     if changed {
         publish(context, limits).await?;
     }

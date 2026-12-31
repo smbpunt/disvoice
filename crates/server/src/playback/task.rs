@@ -1,6 +1,6 @@
 //! The playback task: a single owner of what every voice channel plays. It
-//! learns the seats from the voice task, orders it the music to play and hears
-//! back from it, runs the requests of the sessions in their order, and wakes up
+//! learns the rights from the database thread and the seats from the voice task,
+//! orders the latter the music to play and hears back from it, runs the requests of the sessions in their order, and wakes up
 //! when an entry ends. It waits for the registry and the voice task only, which
 //! wait neither for it nor for a client; the notes are written apart.
 
@@ -95,23 +95,17 @@ impl Task {
             Command::Voice(event) => self.on_voice(event, now),
             Command::Sounded(report) => playbacks.sounded(report),
             Command::Supplied(supply) => playbacks.supplied(supply, now),
-            Command::Run {
-                asker,
-                order,
-                reply,
-            } => return Some(Answer::Done(reply, playbacks.run(asker, order, now))),
-            Command::Remove { entries, reply } => {
-                playbacks.remove(&entries, now);
-                return Some(Answer::Done(reply, Ok(())));
+            Command::Run { who, order, reply } => {
+                let asker = playbacks.asker(who, &order);
+                let done = asker.and_then(|asker| playbacks.run(asker, order, now));
+                return Some(Answer::Done(reply, done));
             }
+            Command::Rights(table) => playbacks.follow(table, now),
             Command::Add { addition, reply } => {
                 return Some(Answer::Added(reply, playbacks.add_all(addition, now)));
             }
             Command::Noted { launch, message } => playbacks.noted(launch, message),
             // Whoever asked may have given up.
-            Command::Launched { reply } => {
-                let _ = reply.send(playbacks.launched().collect());
-            }
             Command::Playing { reply } => {
                 let _ = reply.send(playbacks.playing(now));
             }

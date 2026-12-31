@@ -25,8 +25,7 @@ pub(crate) async fn handle(
     request_id: RequestId,
     request: MemberRequest,
 ) -> Result<(), ErrorCode> {
-    let role = crate::chat::viewer_of(context, caller).await?.role;
-    authorize_members(role)?;
+    context.judge(caller.user_id, authorize_members).await?;
     let event = match request {
         MemberRequest::FetchOfflineMembers { query, after } => {
             offline::fetch(context, caller.user_id, request_id, (query, after)).await?

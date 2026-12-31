@@ -7,7 +7,7 @@ use disvoice_protocol::{
 use rusqlite::params;
 
 use super::users::{expiry_from_sql, key_from_sql};
-use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use super::{RightsTouch, SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::login::UserRecord;
 use crate::auth::password::PasswordDigest;
@@ -38,6 +38,7 @@ impl AdminKeys for SqliteStore {
              ON CONFLICT (public_key) DO NOTHING",
             params![key.as_bytes().as_slice(), now.0],
         )?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 
@@ -46,6 +47,7 @@ impl AdminKeys for SqliteStore {
             "DELETE FROM admin_keys WHERE public_key = ?1",
             [key.as_bytes().as_slice()],
         )?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 }

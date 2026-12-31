@@ -3,14 +3,16 @@
 
 use disvoice_protocol::{
     PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
-    PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle, QueuePlace, Role,
-    ServerMessage, VideoId,
+    PlaybackPolicy, PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle,
+    QueuePlace, Role, ServerMessage, SharePolicy, VideoId,
 };
 
 use super::*;
 use crate::playback::handle::{Added, Addition, NewEntry, Order, Played, Playlist};
 use crate::playback::notes::NoteOrder;
 use crate::playback::reports::Finding;
+use crate::rights::{table_of, voice_of};
+use crate::server_info::Layout;
 
 const ALICE: u64 = 1;
 const BOB: u64 = 2;
@@ -80,9 +82,23 @@ impl Playbacks {
     }
 }
 
+/// Nothing plays; everyone may launch in these channels, as the last table
+/// says.
+fn open_playbacks() -> Playbacks {
+    let mut playbacks = Playbacks::default();
+    let voice = |id| voice_of(id, SharePolicy::Everyone, PlaybackPolicy::Everyone);
+    let layout = Layout {
+        categories: Vec::new(),
+        channels: [1, 2, 3].map(voice).to_vec(),
+    };
+    let members = [ALICE, BOB, CAROL].map(|id| (id, Role::Member));
+    playbacks.follow(table_of(1, &members, layout), s(0));
+    playbacks
+}
+
 /// Alice and Bob in channel 1, Carol in channel 2; Alice launched entry 1.
 fn alice_launched() -> Playbacks {
-    let mut playbacks = Playbacks::default();
+    let mut playbacks = open_playbacks();
     for (id, place) in [(ALICE, 1), (BOB, 1), (CAROL, 2)] {
         playbacks.seated(who(id), channel(place), s(0));
     }
@@ -377,5 +393,6 @@ mod chain;
 mod follow;
 mod notes;
 mod order;
+mod rights;
 mod sound;
 mod supply;

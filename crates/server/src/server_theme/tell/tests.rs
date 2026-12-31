@@ -7,7 +7,7 @@ use tokio::sync::{Notify, mpsc};
 use super::*;
 use crate::MaxUsers;
 use crate::hub::{self, OnlineSession};
-use crate::rights::HistoryFloor;
+use crate::rights::{HistoryFloor, table_of};
 use crate::server_info::Layout;
 use crate::server_theme::ServerThemeWriter;
 
@@ -21,7 +21,9 @@ struct World {
 
 impl World {
     async fn new() -> Self {
-        let hub = hub::spawn(&Layout::default(), std::sync::Arc::new(crate::SystemClock)).0;
+        let hub = hub::spawn(std::sync::Arc::new(crate::SystemClock)).0;
+        let member = [(listener_id().get(), Role::Member)];
+        hub.follow(table_of(1, &member, Layout::default())).await;
         let (outbox, listener) = mpsc::channel(8);
         let user = OnlineUser {
             user_id: listener_id(),

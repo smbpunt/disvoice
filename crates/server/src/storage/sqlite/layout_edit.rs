@@ -7,7 +7,7 @@ use super::files::files_to_sql;
 use super::layout::{
     audience_to_sql, formatting_to_sql, history_to_sql, kind_to_sql, retention_to_sql,
 };
-use super::{SqliteStore, id_from_sql, id_to_sql};
+use super::{RightsTouch, SqliteStore, id_from_sql, id_to_sql};
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::storage::StoreError;
 
@@ -25,6 +25,7 @@ impl CategoryWriter for SqliteStore {
             "INSERT INTO categories (name, position) VALUES (?1, ?2)",
             params![name.as_str(), position_to_sql(position)],
         )?;
+        self.rights = RightsTouch::Touched;
         id_from_sql(self.connection.last_insert_rowid())
     }
 
@@ -43,12 +44,14 @@ impl CategoryWriter for SqliteStore {
             )?;
         }
         transaction.commit()?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 
     fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError> {
         self.connection
             .execute("DELETE FROM categories WHERE id = ?1", [id_to_sql(id)?])?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 }
@@ -79,6 +82,7 @@ impl ChannelWriter for SqliteStore {
                 columns.playback
             ],
         )?;
+        self.rights = RightsTouch::Touched;
         id_from_sql(self.connection.last_insert_rowid())
     }
 
@@ -113,6 +117,7 @@ impl ChannelWriter for SqliteStore {
             )?;
         }
         transaction.commit()?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 
@@ -121,6 +126,7 @@ impl ChannelWriter for SqliteStore {
         // with their messages (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM channels WHERE id = ?1", [id_to_sql(id)?])?;
+        self.rights = RightsTouch::Touched;
         Ok(())
     }
 }

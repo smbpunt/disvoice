@@ -1,5 +1,5 @@
-//! What is launched enters the queues: entries already found, whose rights were
-//! checked, one alone or those of a playlist (F519, F563).
+//! What is launched enters the queues: entries already found, judged once more
+//! as they enter, one alone or those of a playlist (F519, F563).
 
 use std::time::Duration;
 
@@ -23,6 +23,8 @@ impl Playbacks {
         let Addition { entries, playlist } = addition;
         let first = entries.first().ok_or(QueueFull)?;
         let (deck, origin) = (first.deck, origin(first));
+        let requester = first.requester.user_id;
+        self.rights.may_launch(requester, deck.channel)?;
         let launch = self.next_id()?;
         let together = playlist.is_some().then_some(launch);
         let mut places = Vec::with_capacity(entries.len());

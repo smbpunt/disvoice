@@ -3,7 +3,7 @@
 //! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
-    Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, ServerMessage, ServerName,
+    Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, Role, ServerMessage, ServerName,
     ServerPassword, StorageLimits, VideoLimits,
 };
 
@@ -12,7 +12,7 @@ use crate::config::MaxUsers;
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{Action, authorize};
+use crate::rights::{Action, Denied, authorize};
 use crate::storage::StoreError;
 
 /// Writing of the server settings.
@@ -44,20 +44,23 @@ pub(crate) trait LimitsWriter {
     fn set_gif_library(&mut self, state: GifLibraryState) -> Result<(), StoreError>;
 }
 
+/// Right to change the settings of the server.
+fn manages(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::ManageServer)
+}
+
 /// `set_server_name`: stores then broadcasts `server_renamed`.
 pub(crate) async fn set_server_name(
     context: &Context,
     caller: Caller,
     name: ServerName,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageServer)?;
     let stored = name.clone();
     context
-        .database
-        .call(move |db| db.set_server_name(&stored))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(caller.user_id, manages, move |db| {
+            db.set_server_name(&stored)
+        })
+        .await?;
     let message = ServerMessage::ServerRenamed { name };
     context
         .hub
@@ -73,7 +76,8 @@ pub(crate) async fn set_server_password(
     caller: Caller,
     password: Option<ServerPassword>,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageServer)?;
+    // Before the hash, which is slow; the write judges again.
+    context.judge(caller.user_id, manages).await?;
     let digest = match password {
         Some(password) => Some(
             tokio::task::spawn_blocking(move || password::hash(&password))
@@ -85,11 +89,10 @@ pub(crate) async fn set_server_password(
     };
     let access = password::access(digest.as_ref());
     context
-        .database
-        .call(move |db| db.set_server_password(digest.as_ref()))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .run_if(caller.user_id, manages, move |db| {
+            db.set_server_password(digest.as_ref())
+        })
+        .await?;
     let message = ServerMessage::ServerAccessChanged { access };
     context
         .hub

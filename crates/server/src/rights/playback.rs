@@ -5,9 +5,11 @@
 //! each launch and after each change of role, right or switch, the others at
 //! each request.
 
-use disvoice_protocol::{ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, Role, UserId};
+use disvoice_protocol::{
+    ChannelId, ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, Role, UserId,
+};
 
-use super::{Action, Denied, authorize};
+use super::{Action, Denied, RightsTable, authorize, voice_channel};
 
 /// Why a user cannot launch music or a video.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -75,6 +77,16 @@ pub(crate) fn may_control(
     }
 }
 
+/// Does someone of this role learn whether a voice channel exists, by asking
+/// something about it from outside? A member is only told whether they are in
+/// it.
+pub(crate) fn learns_channels(role: Role) -> bool {
+    match role {
+        Role::Admin => true,
+        Role::Member => false,
+    }
+}
+
 /// Does the player of `caller`, of this role, decide alone that a video
 /// asked for by `requester` does not play (F536)? The others need everyone who
 /// watches it.
@@ -136,6 +148,28 @@ pub(crate) fn authorize_playback_settings(role: Role) -> Result<(), Denied> {
 /// (F546)? The admins only.
 pub(crate) fn sees_playback_status(role: Role) -> bool {
     authorize_playback_settings(role).is_ok()
+}
+
+/// Why a launch asked for by someone no longer stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum LaunchLost {
+    /// The voice channel is gone, or is a text one.
+    #[error("no such voice channel")]
+    NoChannel,
+    /// No right to launch there, or function switched off (F541, F542).
+    #[error(transparent)]
+    Refused(#[from] LaunchRefusal),
+}
+
+impl RightsTable {
+    /// May `user`, connected or not, launch in this voice channel (F541,
+    /// F542)? Someone who left keeps their role, and an admin demoted while
+    /// away has lost it.
+    pub(crate) fn may_launch(&self, user: UserId, id: ChannelId) -> Result<(), LaunchLost> {
+        let kind = voice_channel(self.layout(), id).map_err(|_| LaunchLost::NoChannel)?;
+        let role = self.role_of(user).ok_or(LaunchRefusal::Forbidden)?;
+        Ok(may_launch(role, self.playback(), kind.kind)?)
+    }
 }
 
 #[cfg(test)]

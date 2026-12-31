@@ -1,6 +1,6 @@
 //! Management of the library by the admins (F251), to be run in one go on
 //! the database thread: import a GIF received for it, rename one, remove
-//! one. The right is checked by the caller (`rights`); a removed GIF stays in
+//! one. The right is judged by the caller in the same job (`rights`); a removed GIF stays in
 //! the messages already sent, which reference its content themselves.
 
 use disvoice_protocol::{ErrorCode, GifId, GifName, ImportGif, Timestamp};

@@ -229,8 +229,6 @@ fn playback_request_touches_config(request: &PlaybackRequest) -> bool {
 fn caller_of(session: &Authenticated, local_ip: IpAddr) -> Caller {
     Caller {
         user_id: session.user.user_id,
-        role: session.user.role,
-        history_floor: session.user.history_floor,
         serial: session.serial,
         local_ip,
     }
@@ -249,8 +247,7 @@ async fn slow_down(throttle: &mut Throttle) {
 /// Loop of an authenticated session. Its arrival and its departure are logged
 /// by `members::last_seen`, unless it is invisible (F586).
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local_ip: IpAddr) {
-    let user_id = session.user.user_id;
-    let mut caller = caller_of(&session, local_ip);
+    let caller = caller_of(&session, local_ip);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
     loop {
         tokio::select! {
@@ -275,11 +272,6 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local
             }
             outgoing = session.outbox.recv() => {
                 let Some(message) = outgoing else { break };
-                if let ServerMessage::RoleChanged { user_id: changed, role } = &message
-                    && *changed == user_id
-                {
-                    caller.role = *role;
-                }
                 let last = matches!(message, ServerMessage::Disconnected { .. });
                 if send(ws, &message).await.is_err() || last {
                     break;

@@ -4,7 +4,7 @@
 //! whether a direct message was ever written to (F322). The decisions are in
 //! `rights::direct`; this module only reads.
 
-use disvoice_protocol::{ChannelId, ConversationKind, Role, Timestamp, UserId};
+use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
 use super::super::{SqliteStore, id_to_sql};
@@ -71,18 +71,6 @@ impl SqliteStore {
             .optional()?;
         let (banned, refuses) = found.unwrap_or((false, false));
         Ok(Counterpart { banned, refuses })
-    }
-
-    /// Role of member `user` now, as their admin key says.
-    pub(crate) fn role_of_member(&self, user: UserId) -> Result<Role, StoreError> {
-        let admin: bool = self
-            .connection
-            .prepare_cached(
-                "SELECT EXISTS (SELECT 1 FROM admin_keys a JOIN users u
-                     ON u.public_key = a.public_key WHERE u.id = ?1)",
-            )?
-            .query_row([id_to_sql(user)?], |row| row.get(0))?;
-        Ok(super::super::role_from_sql(admin))
     }
 
     /// The other member of a direct message of `user`, at `now`.

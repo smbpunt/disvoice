@@ -25,7 +25,7 @@ mod updates;
 mod view;
 
 use disvoice_protocol::{
-    ChannelId, DirectEvent, DirectRequest, ErrorCode, RequestId, Role, ServerMessage, UserId,
+    ChannelId, DirectEvent, DirectRequest, ErrorCode, RequestId, ServerMessage, UserId,
 };
 
 pub(crate) use activity::{publish_kept_reads, publish_reads};
@@ -105,12 +105,7 @@ where
     R: Send + 'static,
     F: FnOnce(&mut SqliteStore) -> Result<R, DirectError> + Send + 'static,
 {
-    context
-        .database
-        .call(job)
-        .await
-        .map_err(internal)?
-        .map_err(ErrorCode::from)
+    context.run(job).await
 }
 
 /// Sends an event of protocol 9 to the session of `user` alone.
@@ -140,10 +135,4 @@ fn usable(db: &SqliteStore, channel: ChannelId, user: UserId) -> Result<Head, Di
 /// live.
 fn features(db: &SqliteStore) -> Result<DirectFeatures, DirectError> {
     Ok(db.server_settings()?.direct)
-}
-
-/// Role of the caller at the moment of the request, as the registry knows
-/// it: an admin passes the refusal of the direct messages (F339).
-async fn current_role(context: &Context, caller: Caller) -> Result<Role, ErrorCode> {
-    Ok(crate::chat::viewer_of(context, caller).await?.role)
 }

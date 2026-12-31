@@ -38,6 +38,7 @@ impl Atomic for SqliteStore {
         self.connection
             .execute_batch("BEGIN IMMEDIATE")
             .map_err(StoreError::from)?;
+        let touched = self.rights;
         let result = job(self);
         let ending = if result.is_ok() {
             self.connection.execute_batch("COMMIT")
@@ -45,10 +46,15 @@ impl Atomic for SqliteStore {
             Ok(())
         };
         self.roll_back_if_open();
-        match ending {
+        let result = match ending {
             Ok(()) => result,
             Err(error) => Err(StoreError::from(error).into()),
+        };
+        if result.is_err() {
+            // What was written is cancelled: it touched nothing.
+            self.rights = touched;
         }
+        result
     }
 }
 

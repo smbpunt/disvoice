@@ -2,8 +2,8 @@
 //! voice task announces them.
 
 use disvoice_protocol::{
-    ShareAudio, ShareInfo, ShareSource, ShareStopReason, VideoEvent, VideoKind, VideoSlot,
-    VideoVersion, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    ShareAudio, ShareInfo, ShareSource, VideoEvent, VideoKind, VideoSlot, VideoVersion, VideoView,
+    VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
 use super::*;
@@ -60,7 +60,6 @@ pub(super) async fn sharing() -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<Ser
     }
     let start = VideoOrder::StartShare {
         who: who(1),
-        channel: channel(5),
         source: ShareSource::Screen,
         audio: ShareAudio::Silent,
     };
@@ -130,7 +129,7 @@ async fn a_share_is_updated_without_touching_its_viewers() {
     assert_eq!(voice.snapshot().await.unwrap().shares, [share]);
     // The same again announces nothing.
     voice.video(update(1)).await.unwrap();
-    let stop = VideoOrder::StopOne(VideoId::share(user(1)), ShareStopReason::Stopped);
+    let stop = super::moderation::stop(1);
     voice.video(stop).await.unwrap();
     let after = next_voice(&mut inboxes[0]).await;
     assert!(matches!(after, ServerMessage::ShareStopped { .. }));

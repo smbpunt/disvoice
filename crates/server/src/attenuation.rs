@@ -11,7 +11,6 @@ use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
-use crate::voice::requests::current_role;
 
 /// `set_priority_attenuation`: stores, then tells everyone. The value
 /// already set changes nothing and tells nobody.
@@ -20,21 +19,16 @@ pub(crate) async fn set(
     caller: Caller,
     percent: PriorityAttenuation,
 ) -> Result<(), ErrorCode> {
-    // Role from the registry: a very recent demotion already counts.
-    let role = current_role(context, caller).await?;
-    authorize(role, Action::ManageServer)?;
+    let manages = |role| authorize(role, Action::ManageServer);
     let changed = context
-        .database
-        .call(move |store| {
+        .run_if(caller.user_id, manages, move |store| {
             if store.server_settings()?.priority_attenuation == percent {
                 return Ok::<_, StoreError>(false);
             }
             store.set_priority_attenuation(percent)?;
             Ok(true)
         })
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .await?;
     if changed {
         publish(context, percent).await?;
     }

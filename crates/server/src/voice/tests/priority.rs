@@ -4,8 +4,9 @@
 
 use disvoice_protocol::{PriorityEvent, PriorityState};
 
+use super::moderation::moved;
 use super::*;
-use crate::voice::{MuteRevisions, PriorityOrder};
+use crate::voice::MuteRevisions;
 
 const START: PriorityState = PriorityState::Priority;
 const STOP: PriorityState = PriorityState::Normal;
@@ -19,7 +20,7 @@ fn changed(id: u64, channel_id: u64, state: PriorityState) -> ServerMessage {
 }
 
 async fn set(voice: &VoiceHandle, id: u64, state: PriorityState) -> Result<(), ErrorCode> {
-    voice.priority(PriorityOrder::Set(who(id), state)).await
+    voice.priority(who(id), state).await
 }
 
 /// Only the priorities among these messages.
@@ -44,8 +45,8 @@ async fn a_start_is_refused_outside_voice_and_when_muted() {
         user: user(1),
         serial: 9,
     };
-    let order = PriorityOrder::Set(stale, START);
-    assert_eq!(voice.priority(order).await, refused, "other session");
+    let started = voice.priority(stale, START).await;
+    assert_eq!(started, refused, "other session");
     for state in [SelfVoice::Muted, SelfVoice::Deafened] {
         voice.set_self_voice(who(1), state).await.unwrap();
         assert_eq!(set(&voice, 1, START).await, refused, "{state:?}");
@@ -118,12 +119,7 @@ async fn a_priority_never_follows_its_speaker() {
     join(&voice, 3, 6).await;
     set(&voice, 1, START).await.unwrap();
     received(&hub, &mut inboxes[1]).await;
-    let order = Moderation::Move {
-        user: user(1),
-        channel: channel(6),
-        guest: false,
-    };
-    voice.moderate(order).await.unwrap();
+    voice.moderate(moved(1, 6)).await.unwrap();
     let heard = received(&hub, &mut inboxes[1]).await;
     assert_eq!(heard[0], changed(1, 5, STOP));
     assert!(matches!(heard[1], ServerMessage::VoiceLeft { .. }));
@@ -147,12 +143,21 @@ async fn a_hidden_channel_tells_nothing_unless_invited() {
     set(&voice, 1, START).await.unwrap();
     assert!(priorities(received(&hub, &mut inboxes[0]).await).is_empty());
     join(&voice, 2, 5).await;
-    let order = Moderation::Move {
-        user: user(2),
-        channel: channel(7),
-        guest: true,
-    };
-    voice.moderate(order).await.unwrap();
+    voice.follow(table_of(2, &roles(&[2]), layout())).await;
+    voice.moderate(moved(2, 7)).await.unwrap();
     let heard = priorities(received(&hub, &mut inboxes[1]).await);
     assert_eq!(heard, [changed(1, 7, START)]);
+}
+
+/// F429: a demoted admin loses the priority they were speaking with, and may
+/// not take it again.
+#[tokio::test]
+async fn a_demoted_admin_loses_their_priority() {
+    let (voice, _task, mut inboxes, hub) = setup_with_hub(&[1]).await;
+    join(&voice, 1, 5).await;
+    set(&voice, 1, START).await.unwrap();
+    voice.follow(table_of(2, &roles(&[1]), layout())).await;
+    assert_eq!(set(&voice, 1, START).await, Err(ErrorCode::Forbidden));
+    let told = priorities(received(&hub, &mut inboxes[0]).await);
+    assert_eq!(told, [changed(1, 5, START), changed(1, 5, STOP)]);
 }

@@ -18,7 +18,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, MissedTickBehavior};
 
-use super::apply;
+use super::apply::{self, Cleaner};
 use super::plan::{self, Reach};
 use crate::net::Context;
 use crate::server_info::{LayoutStore, SettingsStore};
@@ -122,7 +122,7 @@ async fn retain(context: &Context, targets: Vec<CleanupTarget>) -> CleanupCount 
         .into_iter()
         .filter(|t| plan::reach(*t, now) != Reach::Nothing)
     {
-        match apply::run(context, target).await {
+        match apply::run(context, target, Cleaner::Server).await {
             Ok(count) => plan::add(&mut total, count),
             // Channel deleted meanwhile.
             Err(ErrorCode::NotFound) => {}

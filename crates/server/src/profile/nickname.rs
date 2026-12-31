@@ -9,8 +9,8 @@ use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Ownership, authorize_profile_change};
 
-/// Checks the right first, then the target and the uniqueness in the
-/// transaction that writes; a changed nickname goes to every session
+/// Judges the right first, then the target and the uniqueness, in the job
+/// that writes; a changed nickname goes to every session
 /// (`nickname_changed`), and to the target renamed by an admin
 /// (`profile_moderated`). The very same nickname changes nothing.
 pub(super) async fn set(
@@ -19,15 +19,16 @@ pub(super) async fn set(
     target: UserId,
     nickname: Nickname,
 ) -> Result<(), ErrorCode> {
-    authorize_profile_change(caller.role, caller.user_id, target)?;
     let wanted = nickname.clone();
     let revisions = context.hub.profile_revisions();
+    let by = caller.user_id;
+    let judge = move |role| authorize_profile_change(role, by, target);
     let (renamed, revision) = context
-        .database
-        .call(move |db| (store::rename(db, target, &wanted), revisions.next()))
-        .await
-        .map_err(internal)?;
-    match renamed? {
+        .run_if(by, judge, move |db| {
+            store::rename(db, target, &wanted).map(|renamed| (renamed, revisions.next()))
+        })
+        .await?;
+    match renamed {
         Renamed::Same => Ok(()),
         Renamed::Changed => {
             tracing::info!(

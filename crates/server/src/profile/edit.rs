@@ -53,12 +53,11 @@ pub(super) async fn clear_tagline(
     caller: Caller,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    authorize_profile_moderation(caller.role)?;
     let outcome = context
-        .database
-        .call(move |db| parts::clear_tagline(db, target))
-        .await
-        .map_err(internal)??;
+        .run_if(caller.user_id, authorize_profile_moderation, move |db| {
+            parts::clear_tagline(db, target)
+        })
+        .await?;
     if outcome == Outcome::Changed {
         tracing::info!(
             "tagline of user {target} removed by user {}",
@@ -84,12 +83,11 @@ pub(super) async fn remove_link(
     target: UserId,
     link: ProfileLink,
 ) -> Result<(), ErrorCode> {
-    authorize_profile_moderation(caller.role)?;
     context
-        .database
-        .call(move |db| parts::remove_link(db, target, &link))
-        .await
-        .map_err(internal)??;
+        .run_if(caller.user_id, authorize_profile_moderation, move |db| {
+            parts::remove_link(db, target, &link)
+        })
+        .await?;
     tracing::info!("link of user {target} removed by user {}", caller.user_id);
     announce(context, target, Outcome::Changed).await?;
     let action = ProfileModeration::LinkRemoved;

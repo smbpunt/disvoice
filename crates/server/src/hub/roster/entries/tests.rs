@@ -1,5 +1,7 @@
 //! F586: what makes a member seen, on the pure roster.
 
+use crate::rights::table_of;
+use crate::server_info::Layout;
 use disvoice_protocol::{DisconnectReason, OnlineUser, Role, ServerMessage, Status, UserId};
 use tokio::sync::mpsc;
 
@@ -64,7 +66,8 @@ fn an_invisible_session_is_never_seen() {
     roster.set_in_voice(id(1), true);
     roster.set_status(id(1), serial, Status::Invisible);
     roster.set_in_voice(id(1), false);
-    roster.set_role(id(1), Role::Admin);
+    roster.follow(table_of(2, &[(1, Role::Admin)], Layout::default()));
+    assert_eq!(roster.role_of(id(1)), Some(Role::Admin));
     assert!(roster.leave(id(1), serial));
     join(&mut roster, 1, Status::Invisible);
     roster.set_in_voice(id(1), true);

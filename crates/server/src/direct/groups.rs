@@ -11,7 +11,7 @@ use super::reach::check_reach;
 use super::rules::within_group_limit;
 use super::store::DirectError;
 use super::updates::{allowed, announce, changed};
-use super::{current_role, features, run};
+use super::{features, run};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::provisioning::Atomic;
@@ -38,11 +38,11 @@ pub(super) async fn create(
     if !direct::can_create_group(creator, &invitees) {
         return Err(DirectError::Malformed.into());
     }
-    let role = current_role(context, caller).await?;
     let now = context.clock.now();
     let row = run(context, move |db| {
         db.atomically(|db| {
             direct::enabled(features(db)?, ConversationKind::Group)?;
+            let role = db.role_now(creator)?;
             check_members(db, (creator, role), &invitees, now)?;
             let channel = db.insert_group(creator, &invitees, name.as_ref(), now)?;
             db.conversation(channel, creator, now)?

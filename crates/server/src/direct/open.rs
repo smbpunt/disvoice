@@ -5,7 +5,7 @@ use disvoice_protocol::{ChannelId, ConversationKind, DirectEvent, ErrorCode, Req
 use super::reach::check_reach;
 use super::rules::Pair;
 use super::store::{ConversationRow, DirectError};
-use super::{current_role, features, run, send_to, usable, view};
+use super::{features, run, send_to, usable, view};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
@@ -29,7 +29,6 @@ pub(super) async fn open_direct(
     target: UserId,
 ) -> Result<(), ErrorCode> {
     let requester = caller.user_id;
-    let role = current_role(context, caller).await?;
     let now = context.clock.now();
     let row = run(context, move |db| {
         db.atomically(|db| {
@@ -42,6 +41,7 @@ pub(super) async fn open_direct(
                 return Err(DirectError::NotFound);
             }
             let written = db.direct_of(pair)?.is_some_and(|(_, written)| written);
+            let role = db.role_now(requester)?;
             check_reach(db, (requester, role), (target, written), now)?;
             let id = db.open_direct(pair, requester, now)?;
             db.conversation(id, requester, now)?

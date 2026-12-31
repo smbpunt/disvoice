@@ -4,6 +4,7 @@
 
 mod moderation;
 mod priority;
+mod rights;
 mod speaking;
 mod versions;
 mod videos;
@@ -19,7 +20,7 @@ use disvoice_protocol::{
 
 use super::*;
 use crate::hub::OnlineSession;
-use crate::rights::HistoryFloor;
+use crate::rights::{HistoryFloor, table_of};
 use crate::server_info::Layout;
 
 fn who(id: u64) -> Participant {
@@ -77,8 +78,29 @@ fn layout() -> Layout {
     }
 }
 
-/// Registry, voice task and one registered member session per
-/// user. The voice task lives as long as its `VoiceTask` is kept.
+impl VoiceHandle {
+    /// Current presences.
+    async fn states(&self) -> Result<Vec<VoiceState>, handle::VoiceClosed> {
+        Ok(self.snapshot().await?.states)
+    }
+}
+
+/// Users 1 to 9: these are members, the others admins.
+fn roles(members: &[u64]) -> Vec<(u64, Role)> {
+    let role = |id| match members.contains(&id) {
+        true => Role::Member,
+        false => Role::Admin,
+    };
+    (1..=9).map(|id| (id, role(id))).collect()
+}
+
+/// An admin seated nowhere, who moves and removes the others.
+const ADMIN: u64 = 9;
+
+/// Registry, voice task and one registered session per user. For the
+/// registry they are all members; for the voice task all admins, who may do
+/// anything there, until a test hands it another table. The voice task lives
+/// as long as its `VoiceTask` is kept.
 async fn setup(users: &[u64]) -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
     let (voice, task, inboxes, _hub) = setup_with_hub(users).await;
     (voice, task, inboxes)
@@ -93,7 +115,9 @@ async fn setup_with_hub(
     Vec<mpsc::Receiver<ServerMessage>>,
     hub::HubHandle,
 ) {
-    let hub = hub::spawn(&layout(), std::sync::Arc::new(crate::SystemClock)).0;
+    let hub = hub::spawn(std::sync::Arc::new(crate::SystemClock)).0;
+    let members = roles(&[1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    hub.follow(table_of(1, &members, layout())).await;
     let mut inboxes = Vec::new();
     for id in users {
         let (outbox, inbox): (Outbox, _) = mpsc::channel(64);
@@ -125,6 +149,7 @@ async fn setup_with_hub(
         VideoLimits::default(),
     )
     .unwrap();
+    voice.follow(table_of(1, &roles(&[]), layout())).await;
     (voice, task, inboxes, hub)
 }
 
@@ -198,32 +223,17 @@ async fn presence_is_broadcast_and_listed() {
 }
 
 #[tokio::test]
-async fn evicted_seats_leave_and_others_stay() {
-    let (voice, _task, mut inboxes) = setup(&[1, 2, 3]).await;
-    voice
-        .join(who(1), channel(5), SelfVoice::Open)
-        .await
-        .unwrap();
-    voice
-        .join(who(2), channel(5), SelfVoice::Open)
-        .await
-        .unwrap();
-    voice
-        .join(who(3), channel(6), SelfVoice::Open)
-        .await
-        .unwrap();
-    // The seat of 3 changed in the meantime: ignored.
-    let eviction = |id, channel_id, reason| Eviction {
-        user: user(id),
-        channel: channel(channel_id),
-        reason,
-    };
-    let evictions = vec![
-        eviction(1, 5, VoiceLeaveReason::Deleted),
-        eviction(2, 5, VoiceLeaveReason::Restricted),
-        eviction(3, 5, VoiceLeaveReason::Deleted),
-    ];
-    voice.evict(evictions).await.unwrap();
+async fn lost_seats_are_left_and_others_stay() {
+    let (voice, _task, mut inboxes) = setup(&[1, 2, 3, 4]).await;
+    for (id, channel_id) in [(1, 5), (2, 5), (3, 6), (4, 7)] {
+        join(&voice, id, channel_id).await;
+    }
+    // Channel 5 is gone, and 4 no longer sees channel 7.
+    let mut after = layout();
+    after.channels.remove(0);
+    let stale = table_of(1, &roles(&[1, 2, 3, 4]), Layout::default());
+    voice.follow(table_of(2, &roles(&[4]), after)).await;
+    voice.follow(stale).await;
     let states = voice.states().await.unwrap();
     assert_eq!(states, vec![seat(3, 6)]);
     // Each departure carries the reason of its seat (F136).
@@ -236,12 +246,26 @@ async fn evicted_seats_leave_and_others_stay() {
             left.push((user_id, reason));
         }
     }
+    // For the registry, 3 does not see channel 7: only 4 hears of theirs.
+    loop {
+        if let ServerMessage::VoiceLeft {
+            user_id,
+            channel_id,
+            reason,
+        } = next_voice(&mut inboxes[3]).await
+            && channel_id == channel(7)
+        {
+            left.push((user_id, reason));
+            break;
+        }
+    }
     left.sort_by_key(|(user_id, _)| *user_id);
     assert_eq!(
         left,
         vec![
             (user(1), VoiceLeaveReason::Deleted),
-            (user(2), VoiceLeaveReason::Restricted)
+            (user(2), VoiceLeaveReason::Deleted),
+            (user(4), VoiceLeaveReason::Restricted)
         ]
     );
 }

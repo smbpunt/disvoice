@@ -10,15 +10,15 @@ use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, FilePolicy, PlaybackPolicy, Retention, SharePolicy,
 };
 
-use plan::{LayoutEdit, LayoutError};
-pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
+pub(crate) use plan::LayoutEdit;
+use plan::LayoutError;
+pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter, apply};
 
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
-use crate::voice::requests::current_role;
-use store::{EditError, apply};
+use store::EditError;
 
 /// Handles a layout message received by `dispatch`.
 pub(crate) async fn handle(
@@ -102,32 +102,28 @@ impl From<LayoutError> for ErrorCode {
     }
 }
 
-/// Applies a change requested by `caller` then broadcasts the
-/// new layout (`layout_changed`, filtered by session).
-///
-/// The participants of a deleted voice channel, or one that became reserved for
-/// members, leave it first (`voice_left`); the members who gain a
-/// channel opened to everyone receive `view_refreshed` (F75).
+impl From<EditError> for ErrorCode {
+    fn from(error: EditError) -> Self {
+        match error {
+            EditError::Refused(refused) => refused.into(),
+            EditError::Store(error) => error.into(),
+        }
+    }
+}
+
+/// Applies a change requested by `caller`. The write publishes the new rights
+/// (`storage::publication`): `layout_changed` filtered by session, then the
+/// participants of a deleted voice channel, or one that became reserved for
+/// members, leave it (`voice_left`). The members who gain a channel opened to
+/// everyone receive `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
-    // Role from the registry: a very recent demotion already counts.
-    let role = current_role(context, caller).await?;
-    authorize(role, Action::ManageChannels)?;
-    let revisions = context.layout_revisions.clone();
-    // Numbered on the database thread: the order of the numbers is that
-    // of the writes, and the registry ignores a stale layout.
-    let (applied, revision) = context
-        .database
-        .call(move |store| {
+    let manages = |role| authorize(role, Action::ManageChannels);
+    let applied = context
+        .run_if(caller.user_id, manages, move |store| {
             // Default bitrate read from the database: it changes live.
             let default_bitrate = store.server_settings()?.default_bitrate;
-            let applied = apply(store, edit, default_bitrate)?;
-            Ok::<_, EditError>((applied, revisions.next()))
+            apply(store, edit, default_bitrate)
         })
-        .await
-        .map_err(internal)?
-        .map_err(|error| match error {
-            EditError::Refused(refused) => ErrorCode::from(refused),
-            EditError::Store(error) => internal(error),
-        })?;
-    crate::view::publish_layout(context, applied, revision).await
+        .await?;
+    crate::view::follow_layout(context, applied, &[]).await
 }

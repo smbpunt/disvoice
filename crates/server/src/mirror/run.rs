@@ -163,10 +163,9 @@ impl Runner {
             return;
         }
         let now = self.context.clock.now();
-        let revisions = self.context.layout_revisions.clone();
         let database = self.context.database.clone();
         let work = Work::Change(change.changes);
-        match apply_file(&database, &self.paths, change.file, work, now, &revisions).await {
+        match apply_file(&database, &self.paths, change.file, work, now).await {
             Ok(applied) => {
                 if has_changes {
                     tracing::info!(
@@ -177,9 +176,7 @@ impl Runner {
                 self.written(applied.written.as_deref());
                 self.mirror.settle(applied.synced);
                 let effects = applied.outcome.effects;
-                if let Err(error) =
-                    crate::provisioning::publish(&self.context, effects, applied.revision).await
-                {
+                if let Err(error) = crate::provisioning::publish(&self.context, effects).await {
                     tracing::warn!("announcing the configuration of the file: {error:?}");
                 }
             }

@@ -15,7 +15,8 @@ pub(crate) use store::{
 use crate::auth::login::UserLookup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{self, Action, authorize};
+use crate::rights::{self, Action, Denied, authorize};
+use crate::view::Effect;
 use crate::voice::Moderation;
 use store::{BanTerms, ModerationError};
 
@@ -27,6 +28,11 @@ impl From<ModerationError> for ErrorCode {
             ModerationError::Store(error) => internal(error),
         }
     }
+}
+
+/// Right to kick, to ban and to lift a ban.
+fn moderates(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::Moderate)
 }
 
 /// An admin neither kicks nor bans themselves: they would lose control
@@ -47,13 +53,20 @@ pub(crate) async fn kick(
     caller: Caller,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Moderate)?;
+    context.judge(caller.user_id, moderates).await?;
     ensure_other(caller.user_id, target)?;
     let seen = context.hub.status_seen(target, caller.user_id).await;
     if seen.map_err(internal)?.is_none() {
         return Err(ErrorCode::NotFound);
     }
-    if expel(context, target, DisconnectReason::Kicked).await? {
+    // Judged again by those who act: nothing is written that would hold the
+    // right and the act together. The voice first (F136).
+    let by = caller.user_id;
+    let order = Moderation::Kick { by, user: target };
+    if let Err(code) = context.voice.moderate(order).await {
+        tracing::warn!(?target, ?code, "kick without leaving the voice");
+    }
+    if context.hub.kick(by, target).await.map_err(internal)?? {
         Ok(())
     } else {
         Err(ErrorCode::NotFound)
@@ -104,8 +117,6 @@ pub(crate) async fn ban(
     target: UserId,
     duration: BanDuration,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Moderate)?;
-    ensure_other(caller.user_id, target)?;
     let now = context.clock.now();
     let terms = BanTerms {
         banned_by: caller.user_id,
@@ -113,10 +124,11 @@ pub(crate) async fn ban(
         expiry: duration.expiry_from(now),
     };
     context
-        .database
-        .call(move |db| store::ban(db, target, terms))
-        .await
-        .map_err(internal)??;
+        .run_if(caller.user_id, moderates, move |db| {
+            ensure_other(terms.banned_by, target)?;
+            store::ban(db, target, terms).map_err(ErrorCode::from)
+        })
+        .await?;
     tracing::info!("user {target} banned by {}", caller.user_id);
     let reason = DisconnectReason::Banned {
         expiry: terms.expiry,
@@ -135,15 +147,12 @@ pub(crate) async fn unban(
     caller: Caller,
     key: PublicKey,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::Moderate)?;
     let user = context
-        .database
-        .call(move |db| {
+        .run_if(caller.user_id, moderates, move |db| {
             store::unban(db, &key)?;
             Ok::<_, ModerationError>(db.user_by_key(&key)?.map(|record| record.id))
         })
-        .await
-        .map_err(internal)??;
+        .await?;
     tracing::info!("ban of {} lifted by {}", key.to_hex(), caller.user_id);
     if let Some(user) = user {
         crate::direct::unbanned(context, user).await;
@@ -161,17 +170,18 @@ pub(crate) async fn server_mute(
     target: UserId,
     state: ServerMute,
 ) -> Result<(), ErrorCode> {
-    rights::authorize_voice_moderation(caller.role, caller.user_id, target)?;
+    let by = caller.user_id;
+    let judge = move |role| rights::authorize_voice_moderation(role, by, target);
     let now = context.clock.now();
     let revisions = context.mute_revisions.clone();
     // Numbered in the database thread, right after the write: the
     // relay applies the orders in the order of the writes, and announces
     // `server_mute_changed` itself.
     let revision = context
-        .database
-        .call(move |db| store::server_mute(db, target, state, now).map(|()| revisions.next()))
-        .await
-        .map_err(internal)??;
+        .run_if(by, judge, move |db| {
+            store::server_mute(db, target, state, now).map(|()| revisions.next())
+        })
+        .await?;
     tracing::info!("mic of {target}: {state:?} by {}", caller.user_id);
     context
         .voice
@@ -179,8 +189,8 @@ pub(crate) async fn server_mute(
         .await
 }
 
-/// `set_role`: the key of the target enters or leaves the admins, then
-/// `role_changed` is broadcast. Demoting the last admin: `invalid_state`.
+/// `set_role`: the key of the target enters or leaves the admins, and the
+/// write publishes the new rights (`role_changed`). Demoting the last admin: `invalid_state`.
 /// The target receives `view_refreshed`; demoted, they first leave a
 /// reserved voice channel (F75).
 pub(crate) async fn set_role(
@@ -189,14 +199,17 @@ pub(crate) async fn set_role(
     target: UserId,
     role: Role,
 ) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageRoles)?;
     let now = context.clock.now();
-    context
-        .database
-        .call(move |db| store::set_role(db, target, role, now))
-        .await
-        .map_err(internal)??;
-    crate::view::change_role(context, target, role).await
+    let manages = |role| authorize(role, Action::ManageRoles);
+    let effect = context
+        .run_if(caller.user_id, manages, move |db| {
+            // Unknown: refused by the change itself.
+            let before = db.role_now(target);
+            store::set_role(db, target, role, now)?;
+            Ok::<_, ModerationError>(Effect::of(&before?, &role))
+        })
+        .await?;
+    crate::view::follow_role(context, target, effect).await
 }
 
 #[cfg(test)]
