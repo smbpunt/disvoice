@@ -1,7 +1,7 @@
 //! The question asked over the administration page (F596, F609, F614), and
 //! the list of boxes unfolded in its settings (F604).
 
-use disvoice_protocol::{ErrorCode, Role};
+use disvoice_protocol::ErrorCode;
 
 use super::admin_channels::{act, open_settings, rows};
 use super::admin_page_escape::{page, to_another_tab_and_back};
@@ -20,6 +20,7 @@ use crate::app::view::admin::parts::check_list;
 use crate::app::view::{CheckListView, CheckRowView, CheckState};
 use crate::i18n::AdminAction;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, ServerEventKind};
+use crate::state::Role;
 
 fn place() -> AdminTarget {
     AdminTarget::Channel(channel(DISCUSSION))
