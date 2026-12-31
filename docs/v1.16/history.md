@@ -15,3 +15,19 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **Tests** : table des droits (`state/tests/rights.rs`), garde `tests/rights_in_one_place.rs` (15 fichiers d'affichage permis, ligne par ligne), `reacting_and_writing_do_not_depend_on_each_other`, `reacting_and_replying_need_two_rights`.
   - **Limite** : la garde ne voit pas une politique passée d'une fonction à l'autre sans citer de variante.
   - **Revue** : `code-review medium`, une remarque, corrigée.
+
+## Étape 152
+
+- [x] **T267** — Protocole 17, rôles et droits du serveur (dev senior, sensible).
+  - **Fait le 31/12/2026** : migration `0029` (`roles`, `role_rights`, `role_holders` par clé publique) ; masques `u64` étendus aux descendants (`rights/roles.rs`), décision et raison (`rights/powers.rs`), `act_on` (`rights/gestures.rs`) ; module `roles/` (règles pures, écriture en une transaction) ; `roles_changed`, rôles et protections dans les membres et les fiches, rôle affiché dans les messages, filtre « visiteurs ». `set_role` et `admin_keys` n'existent plus. `PROTOCOL.md` à jour.
+  - **F592, F593, F595, F596** : `roles/plan/tests.rs` (`no_role_descends_from_itself`, `the_fifty_first_role_is_refused`, `the_children_of_a_deleted_role_go_to_its_parent`…), `tests/role_edits.rs`, `two_crossed_parents_make_no_loop`, `the_admins_stay_and_the_others_become_visitors`.
+  - **F594** : `no_sequence_of_gifts_adds_a_right`, `every_role_given_and_taken_against_every_rank`, `inherited_rights_count_when_a_role_is_given`, `the_last_admin_keeps_their_role`, `tests/role_gifts.rs`, `a_role_grown_meanwhile_is_not_given`.
+  - **F598, F600** : `every_gesture_against_every_rank`, `each_right_opens_its_own_gestures`, `nobody_acts_on_an_admin_nor_learns_where_they_are`, `an_invisible_member_answers_like_one_who_is_gone`, `whoever_manages_the_members_is_protected_from_their_peers`, `the_voice_is_moderated_where_it_is_seen`, `a_target_promoted_meanwhile_is_left_alone`, `a_right_taken_from_the_role_meanwhile_is_gone`.
+  - **Mesure** : table reconstruite (50 rôles, 200 canaux, 1 000 identités) en 0,78 ms, 0,91 au pire (release) ; `the_rights_are_rebuilt_in_time`, à lancer avec `--ignored`.
+  - **D'ici T269** : « Tout le monde » vaut pour toute identité connue, visiteurs compris ; « Admins » pour le rôle Admin.
+  - **Revue** : `code-review medium`, huit remarques, sept corrigées, une écartée (couper le micro de qui quitte le vocal au même instant : même résultat qu'une coupure juste avant) ; rôles, gestes, écriture, migration et tests lus par l'orchestrateur.
+- [x] **T268** — Client : composants de la page (dev senior, normale).
+  - **Fait le 31/12/2026** : cadre de droite (`views/admin_panel.rs`), glisser commun (`views/moves.rs`), liste à cocher (`check_list.rs`), pastille (`role_pill.rs`), neuf couleurs (`color_choice.rs`, `app/palette.rs`), fenêtre de confirmation (`admin_question.rs`, `AdminPanel::ask`).
+  - **Tests**, clavier, Échap et 860 pixels : `views/tests/admin_parts.rs`, `model/tests/admin_question.rs`, `views/moves/tests.rs`, `the_question_is_over_the_page`, `tab_stays_in_the_question`. Gestes de T260 inchangés.
+  - **Limites** : couleurs provisoires jusqu'à T278 ; `Question::confirm` est un `AdminIntent`.
+  - **Revue** : `code-review medium`, quatre remarques, corrigées.

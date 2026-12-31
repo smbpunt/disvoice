@@ -220,3 +220,7 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 
 - **X220** (T265) — `layout_changed` et `role_changed` partent dès l'écriture : pour une configuration, avant `config_applied` et `server_renamed`. Musique coupée : les lectures s'arrêtent avant `server_features_changed`. Canal vocal supprimé : la fin de sa file peut être annoncée avant `voice_left`.
 - **X221** (T265) — Un nettoyage par pages s'arrête si l'admin qui l'a demandé est rétrogradé en route ; ce qui est déjà parti reste effacé.
+- **X222** (T267) — Un modérateur invité dans un vocal réservé (F110) ne « voit » pas ce canal : il n'y modère pas et n'y fait venir personne.
+- **X223** (T267) — Cible inconnue : `not_found`, sauf déplacer ou sortir du vocal, qui répondent « pas en vocal ». Couper le micro d'un inconnu : `not_found` pour un admin, « pas en vocal » pour un modérateur.
+- **X224** (T267) — Un admin change ses propres rôles, sauf le dernier admin. Retirer sa propre accroche ou un lien par le geste de modération reste aux admins : chacun passe par son profil.
+- **X225** (T268) — « Oui » ferme la fenêtre de confirmation tout de suite ; un refus se lit sur la page, et la fenêtre se rouvre si le serveur redemande. L'ouvrir ferme la fiche et enregistre le nom en cours.

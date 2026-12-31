@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 31/12/2026
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étape 151 faite. Prochaine étape : 152. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 et 152 faites. Prochaine étape : 153. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,14 +83,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T265, T266 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265 à T268 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T267** — **Protocole 17, rôles et droits du serveur** (F592 à F598, F600).
-  - Migration `0029` pour les rôles ; droits du serveur, masques, décision et raison ; `act_on` ; demandes sur les rôles ; rôles et protections dans les membres et les fiches, rôle affiché dans les messages ; « Donner des rôles » et ses limites ; filtre « visiteurs » ; changement du rôle affiché, annoncé de même pour un absent ; suppression d'un rôle, son accord venant avec T271 ; `PROTOCOL.md`.
-  - Les actions du § 3 de la spec changent de main ; les canaux gardent leurs anciens réglages. « Voir les membres » n'a pas encore d'effet (T277).
-  - Tests : ceux de F592 à F594 et F598, dont **aucun moyen de donner plus de droits qu'on n'en a** ; droits venus d'un parent, de deux rôles, de « Tout le monde » ; dernier admin ; nouveau venu ; membre absent et Invisible, mêmes messages.
-  - Tests existants : le serveur de test ouvre à « Tout le monde » ce que faisait un membre ; une aide donne un rôle.
-- [ ] **T268** — **Client : composants de la page.** Cadre du panneau de droite sorti des canaux ; glisser commun à la file, aux canaux et aux rôles ; liste à cocher avec lignes grisées et raison ; pastille avec croix ; fenêtre de confirmation dans la page ; choix parmi neuf couleurs. Sans nouvel écran. Tests : clavier, Échap et 860 pixels pour chacun ; les gestes de T260 inchangés.
 - [ ] **T269** — **Serveur : « Qui peut ? » et réglages hérités** (F597, F599, F604, F606, F611, F613).
   - Migration `0030`, **sans reconstruire `channels`** ; dix listes, autres réglages, valeur et origine ; `fetch_settings`, `set_setting`, `reset_*` ; `can` par canal ; banque de GIF (F249, F250).
   - Voir, fichiers, `@tous`, partage, webcam, lancer et contrôler suivent leur liste. Écrire, réagir et parler sont gardés et affichés, mais appliqués par T275.
