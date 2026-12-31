@@ -70,4 +70,5 @@ Des petites améliorations de l'usage de tous les jours. La liste reste ouverte 
 | Sauvegarde et restauration | Archive complète du serveur, et sa remise en place                            | Plus tard |
 | Voix enregistrées          | Remplacer les sons d'interface par des voix                                   | Plus tard |
 | Statut « en jeu »          | Détecter qu'on joue (application plein écran ou jeu connu) et l'afficher comme statut automatique | Plus tard |
+| Plugins                    | En réflexion : chacun ajoute à son serveur un script, un bot, un lien avec un jeu… La musique, la vidéo YouTube et le bot LLM deviendraient les premiers ([conception](PLUGINS.md)) | Plus tard |
 | Chuchotement               | Parler à quelqu'un sans rejoindre son canal                                   | Plus tard |
