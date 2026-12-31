@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 31/12/2026
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 préparée**, rien n'est codé. Prochaine étape : 151. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étape 151 faite. Prochaine étape : 152. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,13 +83,8 @@ Croisements :
 
 ### Tâches
 
-Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265, T266 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T265** — **Serveur : un seul chemin pour les droits** ([choix](v1.16/decisions.md#un-seul-chemin-quand-les-droits-changent)), à droits égaux.
-  - `Caller.role` disparaît ; tout droit se lit dans une table numérotée, envoyée du fil de la base au registre, au vocal et à la lecture. Rôle, canaux et fichier passent par elle. Les étapes d'un changement de canaux tiennent dans une transaction.
-  - Écrire se juge avec l'écriture ; entrer et partager, dans la tâche vocale. Identité inconnue : aucun droit.
-  - Tests : admin rétrogradé pendant qu'il supprime, bannit, applique une configuration ; droit perdu pendant un envoi, une entrée, un partage ; canal supprimé en même temps ; rôle et canal changés ensemble ; première connexion.
-- [ ] **T266** — **Client : les droits lus à un seul endroit**, à comportement égal. `state/rights.rs` (`may`, `may_in`, `may_on`) remplace les lectures de `Role` et des politiques dans `state`, `playback`, `model` et `view`. « Réagir » et « Répondre » ne dépendent plus du même état de la saisie. Tests : table des droits d'aujourd'hui ; un test qui refuse une lecture de rôle ailleurs.
 - [ ] **T267** — **Protocole 17, rôles et droits du serveur** (F592 à F598, F600).
   - Migration `0029` pour les rôles ; droits du serveur, masques, décision et raison ; `act_on` ; demandes sur les rôles ; rôles et protections dans les membres et les fiches, rôle affiché dans les messages ; « Donner des rôles » et ses limites ; filtre « visiteurs » ; changement du rôle affiché, annoncé de même pour un absent ; suppression d'un rôle, son accord venant avec T271 ; `PROTOCOL.md`.
   - Les actions du § 3 de la spec changent de main ; les canaux gardent leurs anciens réglages. « Voir les membres » n'a pas encore d'effet (T277).

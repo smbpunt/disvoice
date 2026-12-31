@@ -213,3 +213,10 @@ SQLite 3.54 sur ce Mac, base sur disque, hors du dépôt, en Python. Ordre de gr
 | 200 000 (1 000 identités, 200 canaux) | 117 ms | 201 ms |
 
 Non mesuré : la reconstruction de la table des droits, le calcul avant et après, la taille de l'état de connexion.
+
+## Choix pris pendant le développement
+
+À valider par Bastien à la fin. Numéros à la suite de X219.
+
+- **X220** (T265) — `layout_changed` et `role_changed` partent dès l'écriture : pour une configuration, avant `config_applied` et `server_renamed`. Musique coupée : les lectures s'arrêtent avant `server_features_changed`. Canal vocal supprimé : la fin de sa file peut être annoncée avant `voice_left`.
+- **X221** (T265) — Un nettoyage par pages s'arrête si l'admin qui l'a demandé est rétrogradé en route ; ce qui est déjà parti reste effacé.

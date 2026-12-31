@@ -17,6 +17,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 - [V1.13](v1.13/history.md)
 - [V1.14](v1.14/history.md)
 - [V1.15](v1.15/history.md)
+- [V1.16](v1.16/history.md) (en cours)
 
 ## Fonctionnalités livrées
 
