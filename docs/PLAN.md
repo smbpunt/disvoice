@@ -13,24 +13,22 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 ## Reprise — état au 31/12/2026
 
-- **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)).
-- **V1.15 codée et recettée**, version `0.15.0-beta.1`, pas publiée ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)). Dernier passage complet : 6 935 tests réussis, 0 échec. Ce qu'elle attend est [plus bas](#en-attente).
-- **V1.16 préparée**, rien n'est codé. Prochaine étape : 151. Avant de commencer : la V1.15 taguée, car la V1.16 change le protocole et la base sur `main`, et les cas X193 à X218 relus par Bastien ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-à-valider-par-bastien)).
+- **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
+- **V1.16 préparée**, rien n'est codé. Prochaine étape : 151. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
 
-**V1.15, attend Bastien**
+**V1.15, attend Bastien** ; rien ne bloque la V1.16
 
-- son accord pour le tag `v0.15.0-beta.1` (sur le commit de T264, CI verte) ;
 - les choix X173 à X192 à valider ([decisions.md](v1.15/decisions.md#choix-pris-pendant-le-développement)) ;
-- les 55 essais à la main ([liste](v1.15/manual-tests.md)). Rien de la version n'a encore été vu à l'écran ; un retour d'essai passe avant la V1.16.
+- le reste des 55 essais à la main ([liste](v1.15/manual-tests.md)) : cinq faits et un en partie le 31/12/2026, sans défaut. Un retour d'essai passe avant la V1.16.
 
 **V1.14** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent rien.
 
 **Défauts connus**
 
-- Dans la `0.14.0-beta.3`, voix perdue après environ 60 arrivées ([analyse](v1.15/decisions.md#voix-perdue--cause-prouvée)) ; corrigé par T252, à publier avec la `0.15.0-beta.1`.
+- Dans la `0.14.0-beta.3`, voix perdue après environ 60 arrivées ([analyse](v1.15/decisions.md#voix-perdue--cause-prouvée)) ; corrigé par T252 dans la `0.15.0-beta.1`, à confirmer par T252.1.
 - Test Windows instable : `the_system_says_by_itself_that_a_window_closed` (CI du 30/12/2026, « Could not capture the given window »), vert relancé.
 - La liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
@@ -38,7 +36,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 ## V1.16 — rôles, droits et réglages par catégorie
 
-Livraison `0.16.0-beta.1`. Exigences F592 à F618 et celles qu'elles modifient ; choix techniques et cas tranchés : [decisions.md](v1.16/decisions.md). F598, F602, F605, F607 et F608 sont exigées avec leurs tests.
+Livraison `0.16.0-beta.1`. Exigences F592 à F618 et celles qu'elles modifient ; choix techniques et cas tranchés : [decisions.md](v1.16/decisions.md). F594, F598, F602, F605, F607 et F608 sont exigées avec leurs tests.
 
 **Règles** : la spec l'emporte sur les maquettes, où « Places », « Invitations » et « Journal » sont pour la 1.17. Aucune règle à part : les rôles et les droits décident. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
 
@@ -93,9 +91,9 @@ Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne blo
   - Tests : admin rétrogradé pendant qu'il supprime, bannit, applique une configuration ; droit perdu pendant un envoi, une entrée, un partage ; canal supprimé en même temps ; rôle et canal changés ensemble ; première connexion.
 - [ ] **T266** — **Client : les droits lus à un seul endroit**, à comportement égal. `state/rights.rs` (`may`, `may_in`, `may_on`) remplace les lectures de `Role` et des politiques dans `state`, `playback`, `model` et `view`. « Réagir » et « Répondre » ne dépendent plus du même état de la saisie. Tests : table des droits d'aujourd'hui ; un test qui refuse une lecture de rôle ailleurs.
 - [ ] **T267** — **Protocole 17, rôles et droits du serveur** (F592 à F598, F600).
-  - Migration `0029` pour les rôles ; droits du serveur, masques, décision et raison ; `act_on` ; demandes sur les rôles ; rôles et rang dans les membres, les fiches et les messages ; filtre « visiteurs » ; changement du rôle affiché, annoncé de même pour un absent ; suppression d'un rôle, son accord venant avec T271 ; `PROTOCOL.md`.
+  - Migration `0029` pour les rôles ; droits du serveur, masques, décision et raison ; `act_on` ; demandes sur les rôles ; rôles et protections dans les membres et les fiches, rôle affiché dans les messages ; « Donner des rôles » et ses limites ; filtre « visiteurs » ; changement du rôle affiché, annoncé de même pour un absent ; suppression d'un rôle, son accord venant avec T271 ; `PROTOCOL.md`.
   - Les actions du § 3 de la spec changent de main ; les canaux gardent leurs anciens réglages. « Voir les membres » n'a pas encore d'effet (T277).
-  - Tests : ceux de F592 à F594 et F598 ; droits venus d'un parent, de deux rôles, de « Tout le monde » ; dernier admin ; nouveau venu ; membre absent et Invisible, mêmes messages.
+  - Tests : ceux de F592 à F594 et F598, dont **aucun moyen de donner plus de droits qu'on n'en a** ; droits venus d'un parent, de deux rôles, de « Tout le monde » ; dernier admin ; nouveau venu ; membre absent et Invisible, mêmes messages.
   - Tests existants : le serveur de test ouvre à « Tout le monde » ce que faisait un membre ; une aide donne un rôle.
 - [ ] **T268** — **Client : composants de la page.** Cadre du panneau de droite sorti des canaux ; glisser commun à la file, aux canaux et aux rôles ; liste à cocher avec lignes grisées et raison ; pastille avec croix ; fenêtre de confirmation dans la page ; choix parmi neuf couleurs. Sans nouvel écran. Tests : clavier, Échap et 860 pixels pour chacun ; les gestes de T260 inchangés.
 - [ ] **T269** — **Serveur : « Qui peut ? » et réglages hérités** (F597, F599, F604, F606, F611, F613).
@@ -107,7 +105,7 @@ Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne blo
 - [ ] **T271** — **Serveur : accord, durées de garde, « Voir comme »** (F596, F609, F610, F614).
   - `confirmation_required` pour chaque cas, calculé dans la transaction ; garde additionnée canal par canal ; nettoyage lancé après tout changement qui raccourcit, déplacement compris ; `explain_access`.
   - Tests : chaque cas de F609 et F614 ; accord périmé, deux admins en même temps ; accord d'un non-admin, sans aucun rôle dans la réponse ; canal à durée propre exclu ; raisons de « Voir comme », comparées à de vraies demandes pour les actions déjà appliquées.
-- [ ] **T272** — **Client : onglet « Membres » et page d'un non-admin** (F594, F601, F616). Pastilles, croix, « + », filtre et nombre, fiche en lecture (F310) ; onglets selon les droits, repli quand un droit se perd. Tests : chaque droit seul ; filtre avec recherche et « Voir plus » ; ligne sur laquelle je ne peux rien ; droit perdu pendant une saisie.
+- [ ] **T272** — **Client : onglet « Membres » et page d'un non-admin** (F594, F601, F616). Pastilles, croix et « + » selon les rôles que je peux donner, filtre et nombre, fiche en lecture (F310) ; onglets selon les droits, repli quand un droit se perd. Tests : chaque droit seul ; filtre avec recherche et « Voir plus » ; ligne sur laquelle je ne peux rien ; droit perdu pendant une saisie.
 - [ ] **T273** — **Serveur : lire depuis l'accès** (F54 à F56, F608). Migration `0031`, `channel_access`, `reconcile_access` à chaque changement et à la première connexion ; un plancher par canal dans les pages, la recherche, les épinglés, les citations, les fichiers, les aperçus, les mentions et les non-lus ; `history_floor` disparaît. Tests : ceux de F608 pour chaque cause ; invité du vocal ; membre absent, banni, jamais venu ; mesure à 1 000 identités et 100 canaux.
 - [ ] **T274** — **Client : demander d'abord et « Voir comme »** (F596, F609, F610, F614). La fenêtre pour chaque cas, mise à jour si l'état a changé ; l'œil sur les rôles, les membres et les canaux, la page et ses raisons. Tests : chaque cas de F609 ; annuler remet la ligne à sa place ; Échap ; chaque raison en français et en anglais.
 - [ ] **T275** — **Serveur : écrire, réagir, parler et effet immédiat** (F110, F429, F543, F600, F605, F607).
@@ -165,4 +163,4 @@ Architecture de la musique et des vidéos : [v1.14/plan.md](v1.14/plan.md#archit
 
 ## Versions
 
-Choix fonctionnels arrêtés avec Bastien, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; faite, T202 à T251), [V1.15](v1.15/spec.md) (écran d'administration ; codée, T252 à T264), [V1.16](v1.16/spec.md) (rôles et droits ; T265 à T281), [V1.17](v1.17/spec.md) (invitations et suivi). La V1.11 n'existe pas.
+Choix fonctionnels arrêtés avec Bastien, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; faite, T202 à T251), [V1.15](v1.15/spec.md) (écran d'administration ; faite, T252 à T264), [V1.16](v1.16/spec.md) (rôles et droits ; T265 à T281), [V1.17](v1.17/spec.md) (invitations et suivi). La V1.11 n'existe pas.

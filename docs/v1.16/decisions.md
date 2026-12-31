@@ -24,6 +24,8 @@ Les choix fonctionnels de Bastien sont au § 8 de [spec.md](spec.md). Repris ici
 - **D78** — L'écran dit « A aussi les droits de », jamais « hérite de ».
 - **D79** — « Places », « Invitations » et « Journal » des maquettes sont pour la 1.17.
 - **D80** — Une personne déplacée dans un vocal qu'elle ne voit pas y parle le temps du passage, comme avant (F110), même si ses rôles ne le permettent pas (ancien X198, décidé le 31/12/2026).
+- **D81** — « Donner des rôles » est un droit qui se coche sur un rôle. Seul un admin donne ou retire Admin (décidé le 31/12/2026).
+- **D82** — Expulser et bannir restent ensemble dans « Gérer les membres », sans droit à part (décidé le 31/12/2026).
 
 ## Ce que l'analyse a trouvé (31/12/2026)
 
@@ -95,12 +97,12 @@ Pour un rôle, un parent, une liste, un déplacement, une suppression, le fichie
 
 ### Protocole 17
 
-- **Demandes sur les rôles** (admins) : `create_role`, `rename_role`, `set_role_color`, `move_role`, `set_role_parent`, `set_role_right`, `delete_role`, `grant_role`, `revoke_role`. `set_role` disparaît. Un seul code d'erreur nouveau : `role_cycle`.
+- **Demandes sur les rôles** (admins) : `create_role`, `rename_role`, `set_role_color`, `move_role`, `set_role_parent`, `set_role_right`, `delete_role`. Avec « Donner des rôles » aussi : `grant_role`, `revoke_role`, jugés dans la transaction, sur les droits du rôle à cet instant. `set_role` disparaît. Un seul code d'erreur nouveau : `role_cycle`.
 - **Demandes sur les réglages** (admins) : `fetch_settings { scope }`, `set_setting { scope, value }`, `reset_setting`, `reset_settings`. `scope` : serveur, catégorie ou canal. Les neuf `set_channel_*` de réglage et le débit par défaut disparaissent.
 - **Accord** : une demande qui ouvre un canal, raccourcit une garde ou ferme un canal en supprimant un rôle est refusée par `confirmation_required { impact }`, sauf si elle porte `confirmed` avec l'identifiant de cet impact : une empreinte des canaux touchés, de leurs rôles et des durées, avant et après, recalculée dans la transaction. Le nombre de messages n'y entre pas : il vieillit à chaque seconde. 50 canaux listés au plus, avec le total. Un non-admin ne reçoit que les durées et les nombres, jamais les rôles : ce qui ouvre un canal lui est refusé, accord ou non. Une seule mécanique pour tous les cas de F596, F609 et F614.
 - **Voir comme** : `explain_access { channel_id, subject }`, `subject` étant un rôle ou un membre.
 - **Ce que chacun reçoit** : ses droits du serveur, et par canal `can`, les actions qui lui sont permises, avec les réglages effectifs utiles (historique, mise en forme, gardes, débit). Le client ne recalcule aucun héritage. À tous, `roles_changed` : identifiant, nom, couleur, place ; et le changement du rôle affiché de quelqu'un, le même pour un présent, un absent et un Invisible, envoyé à un visiteur seulement s'il lit un de ses messages ou le voit. Aux admins seuls : parents, droits, listes et nombre de valeurs propres.
-- **`role` devient la liste des rôles** dans les membres et les fiches, plus un rang (`member`, `manager`, `admin`), pour griser ce que F598 refuse. Un message porte l'identifiant du rôle le plus haut de son auteur ; la couleur vient de `roles_changed`.
+- **`role` devient la liste des rôles** dans les membres et les fiches, plus ce qui les protège (admin, « Gérer les membres », « Donner des rôles »), pour griser ce que F594 et F598 refusent. `roles_changed` dit à chacun quels rôles il peut donner. Un message porte l'identifiant du rôle le plus haut de son auteur ; la couleur vient de `roles_changed`.
 - **Présents d'un vocal** : leur nom et leur photo sont envoyés à qui voit le vocal sans voir les membres.
 - `voice_joined` et l'état vocal disent si la personne écoute seulement. C'est distinct de la coupure par un modérateur.
 - **Annonces aux admins**, sans contenu : `settings_changed` et `members_changed` ; le client relit ce qui est ouvert.
@@ -125,7 +127,7 @@ id = 4
 name = "Membre"
 color = "blue"
 parent = "Tout le monde"
-rights = ["see_members"]     # manage_channels, moderate_messages, moderate_voice, manage_members, manage_gifs
+rights = ["see_members"]     # manage_channels, moderate_messages, moderate_voice, manage_members, give_roles, manage_gifs
 
 [defaults]                   # « Tous les canaux », tout est écrit
 view = ["Membre"]            # write, react, send_files, speak, share, webcam, launch
@@ -159,7 +161,7 @@ view = ["Raid"]              # clé absente : suit au-dessus
 - Convertir les anciens réglages d'accès : la spec l'exclut (§ 7).
 - Une demande d'aperçu à part : le refus avec l'impact suffit, et il ne peut pas être oublié.
 
-## Cas non prévus, tranchés en préparant (à valider par Bastien)
+## Cas non prévus, tranchés en préparant (acquis le 31/12/2026)
 
 Dans l'ordre de ce qui mérite le plus d'être relu :
 
@@ -169,7 +171,8 @@ Dans l'ordre de ce qui mérite le plus d'être relu :
 - **X208** — **Un admin ne retire plus l'aperçu d'un autre dans une conversation privée** (F395) : la spec dit que modérer n'y vaut jamais.
 - **X205** — **Banque de GIF** : un GIF y entre si « Voir et rejoindre » du canal contient tous les rôles de « Tous les canaux », ou « Tout le monde ». Si « Tous les canaux » est « Admin seulement », seul un canal ouvert à « Tout le monde » l'alimente. Un visiteur qui peut envoyer un fichier verra donc des GIF venus de canaux de Membre.
 - **X213** — **Le fichier, le MCP et le bot règlent les rôles, pas qui les a**, sauf les admins. Donner un rôle se fait dans le client.
-- **X204** — **« Gérer les membres » sans « Voir les membres »** ne donne pas le second : l'onglet ne montre que les personnes visibles et les bannis, et on n'agit que sur eux. Les deux droits se cochent ensemble.
+- **X219** — **Limites de « Donner des rôles »** : un modérateur ne donne pas un rôle qui a un droit sur le serveur que lui n'a pas, sinon il nommerait quelqu'un de plus fort que lui. Il peut donner un rôle égal au sien, mais ne le retire pas à un autre qui donne aussi des rôles. Il peut donner un rôle qui ouvre des canaux qu'il ne voit pas, comme Raid : c'est l'usage attendu.
+- **X204** — **« Gérer les membres » ou « Donner des rôles » sans « Voir les membres »** ne donne pas ce dernier : l'onglet ne montre que les personnes visibles et les bannis, et on n'agit que sur eux. Les bannis demandent « Gérer les membres ». Ces droits se cochent donc avec « Voir les membres ».
 - **X218** — **Dans un canal qu'il lit, un visiteur voit aussi le nom des personnes citées** : mentionnées, celles qui ont réagi, et qui a demandé la musique ou la vidéo en cours. Sans cela, le canal serait illisible. Le nom seul : ni fiche, ni statut.
 - **X194** — Visiteur n'est proposé ni dans une liste, ni comme parent, et ses réglages n'ont pas de droits à cocher : on ouvre à « Tout le monde ».
 - **X195** — La couleur de « Tout le monde » ne se voit sur aucun pseudo : chacun a au moins Visiteur, placé au-dessus.

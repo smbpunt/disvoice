@@ -440,18 +440,18 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 
 ## 11 decies. Administration et gestes communs V1.15
 
-Rien de la `0.15.0-beta.1` n'a été vu à l'écran. Préparation et texte entier : [V1.15](v1.15/manual-tests.md). S'il faut choisir : les essais en gras.
+Premiers essais de la `0.15.0-beta.1` par Bastien le 31/12/2026, sous Windows, sans défaut. Préparation et texte entier : [V1.15](v1.15/manual-tests.md). S'il faut choisir : les essais en gras.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | **T252.1** à T252.3 | Voix : qui sort et revient s'entend toujours, sous son nom ; une soirée sur le NAS. | |
-| **T253.1**, **T253.2**, T253.3 à T253.7 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes, ordre de Tab. | |
-| **T254.1** à T254.5 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne, clavier, menus. | |
-| **T256.1** à T256.6 | Page d'administration : largeurs, vocal, Échap, coupure du serveur, fiche, vidéo. | |
+| **T253.1**, **T253.2**, T253.3 à T253.7 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes, ordre de Tab. | T253.1 et T253.2 faits le 31/12 (Windows), bons |
+| **T254.1** à T254.5 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne, clavier, menus. | T254.1 fait le 31/12 (Windows), bon |
+| **T256.1** à T256.6 | Page d'administration : largeurs, vocal, Échap, coupure du serveur, fiche, vidéo. | T256.1 fait le 31/12 (Windows), bon |
 | T258.1 à T258.8 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, files, fiche ; croix en un clic. | |
-| T259.1 à T259.5, **T260.1** à T260.6 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | |
+| T259.1 à T259.5, **T260.1** à T260.6 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | T260.1 fait le 31/12 (Windows), bon |
 | T261.1 à T261.4 | GIF : recherche, place gardée, grille fluide. | |
-| **T262.1**, T262.2, **T262.3** à T262.7 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | |
+| **T262.1**, T262.2, **T262.3** à T262.7 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | T262.1 fait en partie le 31/12 (Windows), bon ; reste « Voir plus » |
 | T263.1, T263.2 | Autres onglets : nom du serveur, domaines, thème, « Rendre public ? », largeurs. | |
 | T264.1, T264.2 | Serveur tué net : dernière connexion ; ancienne version refusée des deux côtés. | |
 

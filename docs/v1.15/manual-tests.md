@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, triée le 31/12/2026 par la recette T264 ([acceptance.md](acceptance.md)) : 55 essais, aucun fait. Elle remplace 15 essais plus anciens, [listés ici](../MANUAL-TESTS.md#annexe--essais-retirés).
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, triée le 31/12/2026 par la recette T264 ([acceptance.md](acceptance.md)) : 55 essais. Bastien en a fait cinq le 31/12/2026, et un en partie, sans défaut, sous Windows seulement. Elle remplace 15 essais plus anciens, [listés ici](../MANUAL-TESTS.md#annexe--essais-retirés).
 
 ## Préparation
 
@@ -10,7 +10,7 @@ Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, tr
 
 ## À faire en premier
 
-S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260.1, T262.1, T262.3.
+S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260.1, T262.1, T262.3. Il reste T252.1, T262.3 et la fin de T262.1.
 
 ## Voix
 
@@ -20,8 +20,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## Crayon et corbeille
 
-- **T253.1** — Renommer un groupe et un dossier : texte sélectionné, Entrée, clic dans le vide, clic sur une autre commande, Échap. La ligne ne bouge pas.
-- **T253.2** — Corbeille d'un lien de mon profil : double-clic rapide, rien n'est supprimé ; attendre 4 secondes ; Échap ; clic ailleurs ; puis deux clics posés.
+- **T253.1** — Renommer un groupe et un dossier : texte sélectionné, Entrée, clic dans le vide, clic sur une autre commande, Échap. La ligne ne bouge pas. **Fait le 31/12/2026 sous Windows : bon.**
+- **T253.2** — Corbeille d'un lien de mon profil : double-clic rapide, rien n'est supprimé ; attendre 4 secondes ; Échap ; clic ailleurs ; puis deux clics posés. **Fait le 31/12/2026 sous Windows : bon.**
 - **T253.3** — Menu d'un dossier : « Supprimer ? », menu toujours ouvert, second clic.
 - **T253.4** — Au clavier : Tab, cadre visible, Entrée. Entrée tenue ne supprime rien.
 - **T253.5** — Les cinq thèmes : coche rouge lisible, cadre visible.
@@ -30,7 +30,7 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## En-tête
 
-- **T254.1** — Windows et macOS : la maison est à gauche de la loupe, la recherche reste centrée, la photo respire, les deux lignes s'alignent.
+- **T254.1** — Windows et macOS : la maison est à gauche de la loupe, la recherche reste centrée, la photo respire, les deux lignes s'alignent. **Fait le 31/12/2026 sous Windows : bon.**
 - **T254.2** — Fenêtre à 860 pixels, puis serveur hors ligne : maison à la même place. La cliquer ne déplace pas la fenêtre.
 - **T254.3** — Vue d'appel, message privé, vidéo regardée : bandeau à la bonne hauteur, rien de coupé.
 - **T254.4** — Au clavier : dans un canal texte simple, Tab reste dans la saisie. Serveur hors ligne, Tab atteint la maison, avec un cadre visible, et Entrée ramène à l'accueil.
@@ -38,7 +38,7 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## Page d'administration
 
-- **T256.1** — L'ouvrir en grand, puis réduire sous 1 140 et jusqu'à 860 pixels : rien de coupé, les réglages passent sur la liste et se ferment.
+- **T256.1** — L'ouvrir en grand, puis réduire sous 1 140 et jusqu'à 860 pixels : rien de coupé, les réglages passent sur la liste et se ferment. **Fait le 31/12/2026 sous Windows : bon.**
 - **T256.2** — En vocal : nom du canal, micro et casque sous les onglets ; la voix, le partage et les raccourcis continuent.
 - **T256.3** — Échap, plusieurs fois, avec un champ, une suppression en attente et les réglages ouverts.
 - **T256.4** — Arrêter le serveur, puis le relancer, page ouverte. Retirer le rôle d'admin à quelqu'un qui a la page ouverte.
@@ -63,7 +63,7 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T259.3** — Fenêtre à 1 140 pixels, noms longs, en anglais : la ligne de création tient.
 - **T259.4** — Fenêtre à 860 pixels, réglages ouverts : ouvrir chaque liste déroulante, elle est entière et au-dessus du panneau. Tab passe par le crayon, l'engrenage et la corbeille de chaque ligne.
 - **T259.5** — Signe et trait des catégories, dans un thème clair et un thème sombre.
-- **T260.1** — Glisser un canal vers le haut, vers le bas, dans une autre catégorie, dans une vide, hors catégorie ; glisser une catégorie. Il tombe où la ligne le montre.
+- **T260.1** — Glisser un canal vers le haut, vers le bas, dans une autre catégorie, dans une vide, hors catégorie ; glisser une catégorie. Il tombe où la ligne le montre. **Fait le 31/12/2026 sous Windows : bon.**
 - **T260.2** — Longue liste : elle défile quand on glisse au bord.
 - **T260.3** — Au clavier, flèches sur la poignée, d'une catégorie à l'autre.
 - **T260.4** — Deux admins rangent en même temps : personne ne voit un ordre différent à la fin.
@@ -79,7 +79,7 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## Membres
 
-- **T262.1** — Vraie base : « Hors ligne » dans l'ordre, aucune date pour qui n'est pas revenu depuis la mise à jour, « Voir plus », recherche par pseudo.
+- **T262.1** — Vraie base : « Hors ligne » dans l'ordre, aucune date pour qui n'est pas revenu depuis la mise à jour, « Voir plus », recherche par pseudo. **En partie le 31/12/2026 sous Windows : liste, dates et recherche bonnes ; reste « Voir plus », pas assez de membres pour l'essayer.**
 - **T262.2** — Bannir un membre hors ligne pour `2h`, le retrouver dans « Bannis », lever le bannissement : il peut revenir.
 - **T262.3** — Un membre passe en Invisible, entre en vocal, en sort, se déconnecte, revient en Invisible : chez l'admin, rien d'autre que ce que dit la spec.
 - **T262.4** — Deux admins, liste ouverte chez les deux : rôle, pseudo, bannissement et expulsion de l'un se voient chez l'autre en deux secondes au plus.

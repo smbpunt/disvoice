@@ -23,7 +23,7 @@ Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](htt
 
 - Un rôle a un **nom**, une **couleur** et un **parent**. Il a tous les droits de son parent, en plus des siens. Un rôle ne peut pas hériter de lui-même, même par un détour, ni d'Admin.
 - **À l'écran, on n'écrit pas « hérite de » mais « A aussi les droits de : Membre »** : le mot « hériter » ne sert que dans cette spec. Les maquettes disent encore « Hérite de ».
-- Un membre peut avoir plusieurs rôles. Seul un admin en donne ou en retire.
+- Un membre peut avoir plusieurs rôles. Un admin en donne et en retire, ainsi que ceux qui ont le droit « Donner des rôles » (§ 3). Seul un admin donne ou retire Admin.
 - La couleur et le nom d'Admin, Tout le monde et Visiteur se changent aussi.
 - **L'admin range les rôles** en les faisant glisser, ou avec les flèches du clavier, comme les canaux. Admin reste en haut, Visiteur et Tout le monde en bas. Un nouveau rôle se place juste au-dessus de son parent (au-dessus de Visiteur si c'est Tout le monde) ; changer de parent ne le déplace pas. L'ordre ne change que la couleur des pseudos, jamais les droits.
 - **Le pseudo prend la couleur du rôle le plus haut**, dans le chat et la liste des membres.
@@ -56,21 +56,23 @@ Ils se cochent dans les réglages du rôle. Un droit qui vient du parent est gri
 | Modérer les messages | supprimer le message d'un autre, épingler, retirer une réaction ou un aperçu de lien |
 | Modérer le vocal | couper un micro, déplacer ou sortir quelqu'un, arrêter un partage ou une webcam, parole prioritaire, vider une file, tout arrêter (musique ou vidéo, avec sa file) |
 | Gérer les membres | changer un pseudo, retirer une photo, une accroche ou un lien de profil, expulser, bannir, lever un bannissement |
+| Donner des rôles | donner un rôle à un membre ou le retirer, sauf Admin |
 | Gérer les GIF | importer, renommer, supprimer |
 | Voir les membres et leur écrire | voir tous les membres, les chercher, écrire en privé et en groupe à n'importe qui, visiteur compris ; donné à Membre au départ |
 
-**Pour les admins seulement** : les rôles, « Qui peut ? » et les autres réglages d'un canal, le stockage, le thème, les aperçus de liens, activer ou couper la banque de GIF, le nom et le mot de passe du serveur, la configuration (fichier, MCP, bot).
+**Pour les admins seulement** : créer, régler, ranger et supprimer les rôles, « Qui peut ? » et les autres réglages d'un canal, le stockage, le thème, les aperçus de liens, activer ou couper la banque de GIF, le nom et le mot de passe du serveur, la configuration (fichier, MCP, bot).
 
 Les limites :
 
 - **On n'agit pas sur plus haut que soi** : sans être admin, on ne peut rien contre un admin. Et « Gérer les membres » ne permet rien contre quelqu'un qui a ce même droit.
+- **Donner des rôles ne donne pas plus que ce qu'on a** : sans être admin, on ne donne ni ne retire un rôle qui a un droit sur le serveur qu'on n'a pas soi-même. On ne retire rien à quelqu'un qui a aussi « Donner des rôles », et on ne change pas ses propres rôles.
 - **Gérer les canaux n'ouvre rien** : on ne voit et ne range que les canaux qu'on voit déjà, et un déplacement qui rendrait un canal visible par plus de monde est refusé, avec la raison.
 - **Modérer** ne vaut que dans les canaux qu'on voit. Les messages privés n'en font jamais partie.
 - **Déplacer quelqu'un dans un vocal qu'il ne voit pas** reste possible : il y a accès le temps du passage, comme aujourd'hui.
 
 ### La page d'administration pour un non-admin
 
-Il l'ouvre s'il a un droit qui y sert, et ne voit que ses onglets : « Canaux », « Membres » ou « GIF ». Dans « Membres », les rôles se lisent mais ne se changent pas, et les lignes sur lesquelles il ne peut rien n'ont pas d'icône.
+Il l'ouvre s'il a un droit qui y sert, et ne voit que ses onglets : « Canaux », « Membres » ou « GIF ». « Membres » s'ouvre avec « Gérer les membres » ou « Donner des rôles ». Sans ce dernier, les rôles s'y lisent mais ne se changent pas. Les lignes sur lesquelles il ne peut rien n'ont pas d'icône.
 
 ## 4. Droits dans un canal : « Qui peut ? »
 
@@ -171,10 +173,8 @@ Décidé par Bastien le 29/12/2026 :
 - un non-admin ouvre la page d'administration et n'y voit que ses onglets ;
 - « Gérer les canaux » ne touche pas à « Qui peut ? » ; on n'agit pas sur plus haut que soi ;
 - un visiteur ne voit que les admins et les modérateurs, tant qu'on ne lui donne pas plus ;
-- « Voir comme » n'est pas un onglet : un œil sur les rôles, les membres et les canaux ;
-- pas de mot de passe par canal : « Voir et rejoindre » suffit ;
-- un visiteur va en vocal seulement là où un admin l'a ouvert à « Tout le monde » (§ 2) ;
-- un serveur neuf a un canal « accueil » ouvert à tous (§ 2) ;
+- « Voir comme » n'est pas un onglet : un œil sur les rôles, les membres et les canaux ; pas de mot de passe par canal : « Voir et rejoindre » suffit ;
+- un visiteur va en vocal seulement là où un admin l'a ouvert à « Tout le monde » ; un serveur neuf a un canal « accueil » ouvert à tous (§ 2) ;
 - un canal sorti de sa catégorie suit le serveur et garde ses valeurs propres ; s'il devient visible par plus de monde, l'application demande confirmation (§ 5).
 
 Décidé par Bastien le 30/12/2026 :
@@ -186,14 +186,14 @@ Décidé par Bastien le 30/12/2026 :
 
 Décidé par Bastien le 31/12/2026 :
 
-- au départ, Membre est le seul rôle en plus de ceux d'office ; Modérateur n'existe plus d'avance, les admins créent leurs rôles (§ 2) ;
-- un nouveau venu arrive visiteur, sans droit (§ 2) ;
+- au départ, Membre est le seul rôle en plus de ceux d'office ; Modérateur n'existe plus d'avance, les admins créent leurs rôles ; un nouveau venu arrive visiteur, sans droit (§ 2) ;
 - les valeurs de départ ne sont que des valeurs de départ : les admins changent tous ces droits dans l'administration ;
 - un admin peut écrire en privé à tout le monde, visiteurs compris (§ 2 et § 3) ;
 - l'admin range les rôles à la main, et le pseudo a la couleur du plus haut (§ 2 et § 6) ;
-- l'application dit « A aussi les droits de » à la place de « hérite de » (§ 2).
+- l'application dit « A aussi les droits de » à la place de « hérite de » (§ 2) ;
+- donner des rôles est un droit qui se coche sur un rôle, sauf pour donner Admin (§ 2 et § 3).
 
-Décidé en écrivant, à corriger si besoin : le droit « Voir les membres et leur écrire » (§ 3), la place d'un nouveau rôle dans la liste (§ 2), un visiteur qui reçoit un message privé sans pouvoir répondre (§ 2), l'accès perdu puis retrouvé (§ 4), ce qu'est un « modérateur » pour un visiteur (§ 2), le déplacement refusé (§ 3), la fin de « personne, admins compris » (§ 4).
+Décidé en écrivant, à corriger si besoin : les limites de « Donner des rôles » (§ 3), le droit « Voir les membres et leur écrire » (§ 3), la place d'un nouveau rôle dans la liste (§ 2), un visiteur qui reçoit un message privé sans pouvoir répondre (§ 2), l'accès perdu puis retrouvé (§ 4), ce qu'est un « modérateur » pour un visiteur (§ 2), le déplacement refusé (§ 3), la fin de « personne, admins compris » (§ 4).
 
 ## 9. Hors de cette livraison
 

@@ -8,10 +8,7 @@ Trois versions à la suite, chacune avec ses bêtas pour corriger les retours d'
 
 ## 1.15 — Écran d'administration
 
-Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
-
-- la publication, qui attend l'accord de Bastien ;
-- les [essais à la main](v1.15/manual-tests.md).
+Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Publiée le 31/12/2026. Il reste les [essais à la main](v1.15/manual-tests.md), commencés le même jour sans défaut.
 
 ## 1.16 — Rôles et droits
 
@@ -45,6 +42,10 @@ Des petites améliorations de l'usage de tous les jours. La liste reste ouverte 
 | Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | 1.18 |
 | Raccourci vers la vidéo ou la musique | Dans le menu de gauche, quand une vidéo ou une musique est lancée, un bouton pour y aller directement | 1.18 |
 | Icônes à la place des textes | Les boutons dont l'action se comprend sans texte deviennent des icônes, avec leur nom au survol, comme en 1.15 dans l'administration | 1.18 |
+| Loupe dans le champ de recherche | Mettre la loupe à l'intérieur du champ, dans la barre du haut, pour alléger l'interface (retour de Bastien du 31/12/2026, en essayant la 1.15) | 1.18 |
+| Enregistrer partout pareil | Aujourd'hui, certains champs s'enregistrent quand on les quitte et d'autres attendent un bouton (les limites de l'onglet « Stockage », par exemple) : une seule règle dans toute l'application, pour ne pas perdre une saisie ; relevé des endroits et choix de la règle à faire (retour de Bastien du 31/12/2026) | 1.18 |
+| GIF récents et favoris | Retrouver les GIF qu'on a utilisés, et en mettre en favori (retour de Bastien du 31/12/2026) | 1.18 |
+| Appuyer pour couper le micro | Un raccourci qui coupe le micro tant que la touche est enfoncée, l'inverse d'« appuyer pour parler » (retour de Bastien du 31/12/2026) | 1.18 |
 
 ## 1.19 — Diffusion
 
