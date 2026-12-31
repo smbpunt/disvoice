@@ -5,18 +5,20 @@
 mod channels;
 mod gifs;
 mod members;
+mod question;
 mod server;
 
 pub(crate) use channels::ChannelsPanel;
 pub(crate) use gifs::GifsPanel;
 pub(crate) use members::{BanDraft, MembersPanel, ROLE_SELECT, ban_duration, role_select};
+pub(crate) use question::Question;
 pub(crate) use server::ServerPanel;
 
 use disvoice_protocol::{ChannelId, UserId};
 
 use super::super::field_text::{FieldText, Revisions};
 use super::super::focus::Form;
-use super::super::intent::{AdminTab, Field};
+use super::super::intent::{AdminTab, Field, SelectId};
 use super::super::model::member_card::{CardStep, MemberCard};
 use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
@@ -38,6 +40,10 @@ pub(crate) struct AdminPanel {
     pub(crate) gifs: GifsPanel,
     /// Card of a member over the page (F587).
     pub(crate) card: Option<Box<MemberCard>>,
+    /// Question over the page.
+    pub(crate) question: Option<Box<Question>>,
+    /// List of boxes unfolded in the settings shown.
+    pub(crate) unfolded: Option<SelectId>,
     /// Last server refusal or input error, rendered in the displayed
     /// language.
     pub(crate) error: Option<Translated>,
@@ -93,6 +99,8 @@ impl AdminPanel {
             server_tab: ServerPanel::new(revisions),
             gifs: GifsPanel::new(revisions),
             card: None,
+            question: None,
+            unfolded: None,
             error: None,
             storage: StoragePanel::new(revisions),
             previews: PreviewsPanel::new(revisions),
@@ -133,17 +141,19 @@ impl AdminPanel {
         }
     }
 
-    /// Escape closes one thing at a time (F578): a field, what asks for a
-    /// confirmation, the choice of a ban, the card, the deletion shown, the
-    /// settings of a channel; `false` if there was nothing (the page then
-    /// closes).
+    /// Escape closes one thing at a time (F578): the question over the page,
+    /// a field, what asks for a confirmation, the choice of a ban, the card,
+    /// the deletion shown, the list unfolded, the settings of a channel;
+    /// `false` if there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
-        self.cancel_field()
+        self.question.take().is_some()
+            || self.cancel_field()
             || self.cancel_pending()
             || self.cancel_ban()
             || self.card.take().is_some()
             || self.storage.drop_preview()
+            || self.unfolded.take().is_some()
             || self.channels.settings.take().is_some()
     }
 
@@ -176,10 +186,10 @@ impl AdminPanel {
         self.channels.new_category = typed.filter(|name| !name.text().trim().is_empty());
     }
 
-    /// Form in front, for the keyboard (F71): that of the tab, none under the
-    /// card over the page.
+    /// Form in front, for the keyboard (F71): that of the tab, none under what
+    /// is over the page.
     pub(crate) fn form(&self) -> Option<Form> {
-        if self.card.is_some() {
+        if self.covered() {
             return None;
         }
         Some(match self.tab {
@@ -194,12 +204,19 @@ impl AdminPanel {
     }
 
     /// Opens the settings of a channel, or closes them: what a shorter
-    /// duration of another one would remove is no longer shown.
+    /// duration of another one would remove is no longer shown, nor is its
+    /// unfolded list.
     pub(crate) fn show_settings(&mut self, channel: Option<ChannelId>) {
         if self.channels.settings != channel {
             self.storage.drop_retention_preview();
+            self.unfolded = None;
         }
         self.channels.settings = channel;
+    }
+
+    /// Unfolds this list in place of the one that was, or folds it.
+    pub(crate) fn fold(&mut self, list: SelectId) {
+        self.unfolded = (self.unfolded.as_ref() != Some(&list)).then_some(list);
     }
 
     /// Prepares the ban of a user.

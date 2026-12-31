@@ -4,6 +4,8 @@
 
 use disvoice_protocol::{ChannelId, ServerMute, UserId};
 
+use super::SelectId;
+
 mod channels;
 mod members;
 mod server;
@@ -41,6 +43,8 @@ pub enum AdminIntent {
     Close,
     /// Changes tab.
     ShowTab(AdminTab),
+    /// Unfolds this list of boxes, or folds it.
+    Fold(SelectId),
     /// "Channels" tab.
     Channels(AdminChannelIntent),
     /// "Members" tab.

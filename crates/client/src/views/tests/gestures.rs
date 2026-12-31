@@ -455,12 +455,14 @@ fn a_named_button_and_an_icon_ask_in_place(cx: &mut TestAppContext) {
 }
 
 /// F568 to F570: pencil, trash and red check are drawn by the two components
-/// only, except the actions of a message.
+/// only, except the actions of a message; the tick of a box (F604) is not that
+/// check.
 #[test]
 fn no_view_draws_its_own_pencil_or_trash() {
     for (name, code) in super::outbound::sources() {
         let drawn = ["icons::PENCIL", "icons::TRASH", "icons::CHECK"];
-        let drawn = drawn.iter().any(|icon| code.contains(icon));
+        let tick = |icon| icon == "icons::CHECK" && name.ends_with("views/check_list.rs");
+        let drawn = drawn.iter().any(|icon| code.contains(icon) && !tick(*icon));
         let allowed = ["widgets/inline_name.rs", "widgets/confirm.rs", "tests/"];
         assert!(
             !drawn || allowed.iter().any(|at| name.contains(at)),

@@ -4,7 +4,8 @@
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::app::{
-    AdminCategoryView, AdminGroupView, AdminTarget, CategoryId, ChannelId, ChannelKindView, Intent,
+    AdminCategoryView, AdminGroupView, AdminTarget, Arrow, CategoryId, ChannelId, ChannelKindView,
+    Intent,
 };
 use gpui::{
     Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollWheelEvent, TestAppContext,

@@ -3,7 +3,7 @@
 
 mod about;
 mod actions;
-mod admin;
+pub(crate) mod admin;
 mod admin_theme;
 mod admin_types;
 mod appearance;
@@ -96,8 +96,9 @@ pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use admin::{
     AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
-    AdminMembersView, AdminServerView, BanOption, BanView, BannedView, ChannelSettingsView,
-    MemberCommandsView, MemberGroupView, MemberSearchView, VoiceSettingsView,
+    AdminMembersView, AdminQuestionView, AdminServerView, BanOption, BanView, BannedView,
+    ChannelSettingsView, CheckListView, CheckRowView, CheckState, MemberCommandsView,
+    MemberGroupView, MemberSearchView, PillView, VoiceSettingsView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};

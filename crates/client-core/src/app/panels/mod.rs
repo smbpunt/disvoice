@@ -119,9 +119,10 @@ impl Panel {
                     | Intent::Submit(Field::AdminToken)
                     | Intent::RedeemToken
             ),
-            Self::Admin(admin) => match (&admin.card, intent) {
-                (Some(card), intent) => card.accepts(intent),
-                (None, intent) => on_the_admin_page(intent),
+            Self::Admin(admin) => match (&admin.question, &admin.card) {
+                (Some(question), _) => question.accepts(intent),
+                (None, Some(card)) => card.accepts(intent),
+                (None, None) => on_the_admin_page(intent),
             },
         }
     }

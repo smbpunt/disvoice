@@ -65,6 +65,9 @@ pub(crate) const ADMIN_PAGE: &str = "AdminPage";
 /// in it (F587).
 pub(crate) const MEMBER_CARD: &str = "MemberCard";
 
+/// Context of a question over the administration page: Tab stays in it.
+pub(crate) const ADMIN_QUESTION: &str = "AdminQuestion";
+
 /// Context of the dialog of the picture of the server, where Tab goes round
 /// (F572).
 pub(crate) const SERVER_PHOTO: &str = "ServerPhoto";

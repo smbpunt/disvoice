@@ -35,7 +35,7 @@ impl AppModel {
     pub(in super::super) fn admin_tab_in_front(&self, server: ServerId, tab: AdminTab) -> bool {
         let shown = match &self.panel {
             Some(Panel::Admin(panel)) => {
-                panel.server == server && panel.tab == tab && panel.card.is_none()
+                panel.server == server && panel.tab == tab && !panel.covered()
             }
             Some(_) | None => false,
         };

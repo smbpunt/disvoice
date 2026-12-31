@@ -14,6 +14,7 @@ mod channels;
 mod interface_tests;
 mod member_types;
 mod members;
+pub(crate) mod parts;
 mod server;
 
 pub(super) use channel_settings::POLICIES;
@@ -23,6 +24,7 @@ pub use member_types::{
     AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberCommandsView,
     MemberGroupView, MemberSearchView,
 };
+pub use parts::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
 pub use server::AdminServerView;
 
 pub(super) fn view(
@@ -43,6 +45,7 @@ pub(super) fn view(
             .as_ref()
             .and_then(|card| member_card::view(model, card, states))
             .map(Box::new),
+        question: parts::question(panel, model.admin_page_waits(), lang),
         tab: panel.tab,
         error: panel
             .error

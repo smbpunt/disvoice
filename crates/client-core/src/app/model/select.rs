@@ -33,6 +33,8 @@ struct Surroundings {
     modal: bool,
     form: bool,
     panel: Option<Discriminant<Panel>>,
+    /// A question over the administration page.
+    question: bool,
     launcher: Option<(LauncherTab, Step)>,
 }
 
@@ -181,6 +183,7 @@ impl AppModel {
             modal: self.modals.front().is_some(),
             form: self.form.is_some(),
             panel: self.panel.as_ref().map(discriminant),
+            question: matches!(&self.panel, Some(Panel::Admin(admin)) if admin.question.is_some()),
             launcher: self.launcher.as_ref().map(|open| (open.tab, open.step)),
         }
     }

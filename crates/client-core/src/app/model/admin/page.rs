@@ -119,11 +119,12 @@ impl AppModel {
     pub(in super::super) fn admin_page_refuses(&self, intent: &Intent) -> bool {
         let command = match intent {
             Intent::Admin(action) => {
-                // The last two ask nothing of the server.
+                // The last three ask nothing of the server.
                 !matches!(
                     action,
                     AdminIntent::ShowTab(_)
                         | AdminIntent::Close
+                        | AdminIntent::Fold(_)
                         | AdminIntent::Members(
                             AdminMemberIntent::CancelBan | AdminMemberIntent::ClearSearch
                         )

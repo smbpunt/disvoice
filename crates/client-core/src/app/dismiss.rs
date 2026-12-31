@@ -59,11 +59,9 @@ pub(crate) fn shown(
     }
     Some(match panel? {
         Panel::Settings(_) => Popup::Page,
-        // No click closes the page (F68), only the card over it (F587).
-        Panel::Admin(admin) => match &admin.card {
-            Some(_) => Popup::Window(Changes::Untouched),
-            None => Popup::Page,
-        },
+        // No click closes the page (F68), only what is over it (F587).
+        Panel::Admin(admin) if admin.covered() => Popup::Window(Changes::Untouched),
+        Panel::Admin(_) => Popup::Page,
         Panel::Token(token) => Popup::Window(token_changes(token)),
         // A nickname being changed there is saved on the way out (F587).
         Panel::MemberCard(_) | Panel::Music(_) => Popup::Window(Changes::Untouched),

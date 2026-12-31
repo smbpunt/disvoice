@@ -1,7 +1,7 @@
 //! Administration page (F40, F575), as the interface draws it; what a tab shows is
 //! described by its module.
 
-use super::admin::{AdminChannelsView, AdminMembersView, AdminServerView};
+use super::admin::{AdminChannelsView, AdminMembersView, AdminQuestionView, AdminServerView};
 use super::member_card::MemberCardView;
 use crate::app::intent::AdminTab;
 
@@ -17,6 +17,8 @@ pub struct AdminView {
     pub voice: Option<String>,
     /// Card of a member over the page (F587).
     pub card: Option<Box<MemberCardView>>,
+    /// Question asked over the page before a change; never with the card.
+    pub question: Option<AdminQuestionView>,
     /// Displayed tab.
     pub tab: AdminTab,
     /// Server refusal or input error.

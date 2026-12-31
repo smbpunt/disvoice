@@ -165,6 +165,8 @@ mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};
 #[cfg(feature = "share")]
+mod palette;
+#[cfg(feature = "share")]
 mod presence;
 #[cfg(feature = "share")]
 pub use presence::PresenceLabel;

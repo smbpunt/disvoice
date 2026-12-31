@@ -39,6 +39,7 @@ mod monogram;
 mod notice;
 mod outside;
 mod overlay;
+mod palette;
 mod panels;
 mod playback;
 mod reactions;
@@ -199,6 +200,8 @@ pub use monogram::{Monogram, Tint};
 pub use notice::NoticeId;
 /// Pages of the help and of the agreement of the videos (F531, F538).
 pub use outside::OutsidePage;
+/// Colours of the roles (F592).
+pub use palette::NamedColor;
 /// Place of the player of the videos (F532).
 pub use playback::{
     BarShown, DropSide, Neighbours, PlaybackRefusal, PlayerFill, StageLayout, StageRoom, StageRow,
@@ -278,6 +281,8 @@ pub use view::{
 };
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
+/// Parts of the administration page.
+pub use view::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
 /// The theme of a server, for its admins (F506).
 pub use view::{AdminThemeView, ThemePreviewView};
 /// Pictures of the thread and the image viewer (F240 to F242).

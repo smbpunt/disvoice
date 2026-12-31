@@ -25,6 +25,8 @@ pub enum TabGround {
     Admin,
     /// The card of a member, alone or over the administration page.
     Card,
+    /// A question over the administration page.
+    Question,
     /// The dialog of the picture of the server.
     ServerPhoto,
 }
@@ -147,14 +149,15 @@ impl AppView {
 
     /// What Tab walks in the order of the screen without ever leaving it: the
     /// tabs of the settings with trashes or crosses (F572), the administration
-    /// page (F575), the card of a member (F587), or the dialog of the picture
-    /// of the server.
+    /// page (F575), the card of a member (F587), a question over this page, or
+    /// the dialog of the picture of the server.
     pub fn tab_stays_in(&self) -> Option<TabGround> {
         let ground = match &self.modal {
             Some(ModalView::Settings(settings)) if self.tab_walks(settings.tab()) => {
                 TabGround::Settings
             }
             Some(ModalView::MemberCard(_)) => TabGround::Card,
+            Some(ModalView::Admin(admin)) if admin.question.is_some() => TabGround::Question,
             Some(ModalView::Admin(admin)) if admin.card.is_some() => TabGround::Card,
             Some(ModalView::ServerPhoto(_)) => TabGround::ServerPhoto,
             Some(ModalView::Admin(_)) => TabGround::Admin,

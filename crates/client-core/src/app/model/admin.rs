@@ -52,6 +52,7 @@ impl AppModel {
             return Vec::new();
         };
         panel.error = None;
+        panel.agreed(&action);
         let server = panel.server;
         if let AdminIntent::Server(AdminServerIntent::SetVideoLimit(limit)) = action {
             return self.change_limit(server, state, limit);
@@ -150,6 +151,10 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Com
     let request = match action {
         // Handled above, without a request.
         AdminIntent::Open | AdminIntent::Close | AdminIntent::ShowTab(_) => None,
+        AdminIntent::Fold(list) => {
+            form.panel.fold(list);
+            None
+        }
         AdminIntent::Channels(action) => return channels::act(form, action, state),
         AdminIntent::Members(action) => members::act(form, action, state),
         AdminIntent::Server(action) => server::act(form, action),

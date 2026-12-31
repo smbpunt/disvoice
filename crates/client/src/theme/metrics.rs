@@ -201,13 +201,14 @@ pub(crate) struct Sizes {
     pub(crate) library_page: Pixels,
     /// Width of a card of "Vos serveurs" (F174).
     pub(crate) library_card: Pixels,
-    /// Least and largest width of the settings of a channel (F576).
-    pub(crate) channel_settings: (Pixels, Pixels),
-    /// Part of the window they take between the two.
-    pub(crate) channel_settings_share: f32,
-    /// Least width of a window that has them beside the list.
-    pub(crate) channel_settings_beside: Pixels,
-    /// Width of the dropdown of one of them.
+    /// Least and largest width of the panel on the right of the administration
+    /// page (F576).
+    pub(crate) admin_panel: (Pixels, Pixels),
+    /// Part of the window it takes between the two.
+    pub(crate) admin_panel_share: f32,
+    /// Least width of a window that has it beside the list.
+    pub(crate) admin_panel_beside: Pixels,
+    /// Width of the dropdown of a setting in it.
     pub(crate) channel_setting: Pixels,
     /// Width of the category of a channel to create (F582).
     pub(crate) admin_new_parent: Pixels,
@@ -366,9 +367,9 @@ impl Sizes {
             mention_lines: 2,
             library_page: px(1080.),
             library_card: px(320.),
-            channel_settings: (px(400.), px(560.)),
-            channel_settings_share: 0.32,
-            channel_settings_beside: px(1140.),
+            admin_panel: (px(400.), px(560.)),
+            admin_panel_share: 0.32,
+            admin_panel_beside: px(1140.),
             channel_setting: px(176.),
             admin_new_parent: px(134.),
             admin_member_role: px(116.),

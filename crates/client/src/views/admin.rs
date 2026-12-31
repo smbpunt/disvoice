@@ -12,14 +12,15 @@ use gpui::{
 
 use super::widgets::{caption, error_text, panel};
 use super::{
-    Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_server,
-    admin_settings, admin_storage, admin_theme, member_card, notice, top_bar, window_controls,
+    Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_question,
+    admin_server, admin_settings, admin_storage, admin_theme, member_card, notice, top_bar,
+    window_controls,
 };
 use crate::keys::ADMIN_PAGE;
 use crate::theme::Theme;
 use crate::tooltip::TipSide;
 
-/// The page, and the card of a member over it (F587).
+/// The page, and the card of a member (F587) or a question over it.
 pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> AnyElement {
     let t = ctx.theme;
     let said = view.notice.as_ref();
@@ -29,7 +30,7 @@ pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> An
         .gap(t.space.md)
         .children(said.map(|said| notice::bar(said, TipSide::Below, ctx)))
         .child(tab(admin, ctx, cx).flex_1().min_h_0());
-    let card = admin.card.as_ref();
+    let (card, question) = (admin.card.as_ref(), admin.question.as_ref());
     let waiting = admin.waiting.is_some();
     let settings = (admin.tab == AdminTab::Channels)
         .then(|| {
@@ -45,6 +46,7 @@ pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> An
     let nav = admin_nav::column(admin, &view.controls, ctx);
     columns(nav, centre, settings, t)
         .children(card.map(|card| member_card::render(card, ctx, cx)))
+        .children(question.map(|question| admin_question::window(question, ctx)))
         .into_any_element()
 }
 

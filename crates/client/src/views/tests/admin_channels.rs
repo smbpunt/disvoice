@@ -8,15 +8,16 @@ use std::sync::Arc;
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
-    AdminIntent, AdminTab, AppView, ArmTarget, CategoryId, ChannelId, ChannelKindView,
-    ChannelSettingsView, ConfirmView, EditTarget, Field, Intent, LinkHandle, LinkSite, NameView,
-    PencilView, ProfileLink, SelectId, SelectView, VoiceSettingsView,
+    AdminIntent, AdminQuestionView, AdminTab, AppView, ArmTarget, CategoryId, ChannelId,
+    ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field, Intent, LinkHandle,
+    LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView, VoiceSettingsView,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
 use gpui::{
-    AppContext as _, Bounds, Context, Entity, IntoElement, Modifiers, ParentElement as _, Pixels,
-    Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px, size,
+    AppContext as _, Bounds, Context, Div, Entity, InteractiveElement as _, IntoElement, Modifiers,
+    ParentElement as _, Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window,
+    div, px, size,
 };
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
@@ -24,21 +25,28 @@ use tokio::sync::watch;
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
+use crate::keys::{Cancel, ROOT};
 use crate::text_input::TextInput;
 use crate::theme::{self, Theme};
 use crate::views::admin_moves::ListMoves;
-use crate::views::admin_settings::{Place, place};
+use crate::views::admin_panel::{Place, place};
 use crate::views::attachments::PictureCache;
 use crate::views::select::OpenList;
-use crate::views::{Ctx, admin, admin_lists, admin_settings};
+use crate::views::{Ctx, admin, admin_lists, admin_panel, admin_question, admin_settings};
 
-const LONG: &str = "un nom de canal vraiment interminable, bien plus large que la place qui reste";
+pub(crate) const LONG: &str =
+    "un nom de canal vraiment interminable, bien plus large que la place qui reste";
 /// F576: under the threshold, at it, and over it.
 const WIDTHS: [f32; 5] = [860., 1_139., 1_140., 1_440., 1_750.];
 
+/// What a test shows in the panel, in place of the settings of a channel.
+pub(crate) type Part = Rc<dyn Fn(&Ctx) -> Div>;
+
 /// The columns of the page, that of its tabs left empty.
-pub(in super::super) struct Page {
+pub(crate) struct Page {
     pub(in super::super) view: AdminChannelsView,
+    pub(crate) part: Option<Part>,
+    pub(crate) question: Option<AdminQuestionView>,
     refused: Option<String>,
     intents: Intents,
     inputs: Vec<Entity<TextInput>>,
@@ -75,17 +83,26 @@ impl Render for Page {
         let tab = admin_lists::channels_tab(&self.view, &ctx, cx);
         let list = admin::scrolled(AdminTab::Channels, tab, &t);
         let centre = admin::framed(&t).child(self.list_moves.scrolls(list).size_full());
-        let settings = admin_settings::column(
-            &self.view,
-            self.refused.as_ref(),
-            t.space.md,
-            |all| all,
-            &ctx,
-        );
+        let refused = self.refused.as_ref();
+        let settings = match &self.part {
+            Some(part) => {
+                let close = Intent::Admin(AdminIntent::Close);
+                let shown =
+                    admin_panel::settings("part".into(), (LONG, LONG), close, part(&ctx), &ctx);
+                admin_panel::column(Some(shown), "", refused, t.space.md, |all| all, &ctx)
+            }
+            None => admin_settings::column(&self.view, refused, t.space.md, |all| all, &ctx),
+        };
+        let question = self.question.as_ref();
+        let intents = self.intents.clone();
         div()
+            .key_context(ROOT)
+            // As the root does.
+            .on_action(move |_: &Cancel, _, _| intents.send(Intent::Cancel))
             .size_full()
             .text_size(t.text.md)
             .child(admin::columns(nav, centre, settings, &t))
+            .children(question.map(|question| admin_question::window(question, &ctx)))
     }
 }
 
@@ -154,7 +171,7 @@ fn settings() -> ChannelSettingsView {
 }
 
 /// A category of two channels, the settings of the second one.
-pub(in super::super) fn view(shown: bool) -> AdminChannelsView {
+pub(crate) fn view(shown: bool) -> AdminChannelsView {
     AdminChannelsView {
         new_channel: Default::default(),
         new_kind: ChannelKindView::Text,
@@ -175,14 +192,10 @@ pub(in super::super) fn view(shown: bool) -> AdminChannelsView {
     }
 }
 
-pub(in super::super) type Rig<'a> = (UnboundedReceiver<Intent>, &'a mut VisualTestContext);
+pub(crate) type Rig<'a> = (UnboundedReceiver<Intent>, &'a mut VisualTestContext);
 
 /// The page in a window `width` wide, as low as the smallest one.
-pub(in super::super) fn page(
-    cx: &mut TestAppContext,
-    width: f32,
-    view: AdminChannelsView,
-) -> Rig<'_> {
+pub(crate) fn page(cx: &mut TestAppContext, width: f32, view: AdminChannelsView) -> Rig<'_> {
     cx.update(|cx| {
         theme::install(BuiltIn::Dark.theme().unwrap().into(), cx);
         crate::keys::bind(unbounded_channel().0, cx);
@@ -194,6 +207,8 @@ pub(in super::super) fn page(
         let fields = [Field::NewChannel, Field::NewCategory, Field::Rename];
         Page {
             view,
+            part: None,
+            question: None,
             refused: None,
             inputs: fields
                 .map(|field| cx.new(|cx| TextInput::new(field, cx)))
@@ -212,7 +227,7 @@ pub(in super::super) fn page(
 }
 
 /// Where an element was last drawn; the last of its name.
-fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
+pub(super) fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
     cx.debug_bounds(name).expect(name)
 }
 
@@ -221,7 +236,7 @@ fn applied(cx: &mut VisualTestContext) -> Rc<Theme> {
 }
 
 #[track_caller]
-fn within(inner: Bounds<Pixels>, outer: Bounds<Pixels>, what: &str) {
+pub(super) fn within(inner: Bounds<Pixels>, outer: Bounds<Pixels>, what: &str) {
     assert!(
         inner.left() >= outer.left() && inner.right() <= outer.right(),
         "{what}: {inner:?} out of {outer:?}"
@@ -350,16 +365,22 @@ fn the_rows_and_their_commands() {
     let row = super::section(lists, "fn place_row", "\n}");
     assert!(row.contains("inline_name(") && row.contains("Look::Trash"));
     assert!(super::section(lists, "fn gear", "\n}").contains("by_tab("));
-    let settings = include_str!("../admin_settings.rs");
-    assert!(super::section(settings, "fn cross", "\n}").contains("by_tab("));
+    let panel = include_str!("../admin_panel.rs");
+    assert!(super::section(panel, "fn cross", "\n}").contains("controls::cross("));
+    let controls = include_str!("../controls.rs");
+    assert!(super::section(controls, "fn cross", "\n}").contains("by_tab("));
 }
 
 /// F583: its dropdowns are painted after the rest, and GPUI refuses one such
 /// layer inside another.
 #[test]
 fn the_settings_are_in_no_deferred_layer() {
-    let settings = include_str!("../admin_settings.rs");
-    for layer in ["deferred", "floating"] {
-        assert!(!settings.contains(layer), "{layer}");
+    for drawn in [
+        include_str!("../admin_settings.rs"),
+        include_str!("../admin_panel.rs"),
+    ] {
+        for layer in ["deferred", "floating"] {
+            assert!(!drawn.contains(layer), "{layer}");
+        }
     }
 }

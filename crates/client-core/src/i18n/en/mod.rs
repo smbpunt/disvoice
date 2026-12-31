@@ -45,6 +45,8 @@ pub(super) mod member_card;
 #[cfg(feature = "share")]
 pub(super) mod notifications;
 #[cfg(feature = "share")]
+pub(super) mod palette;
+#[cfg(feature = "share")]
 pub(super) mod pins;
 #[cfg(feature = "share")]
 pub(super) mod playback;

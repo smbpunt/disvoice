@@ -237,7 +237,7 @@ impl Tab<'_> {
     }
 
     /// The nickname and its pencil. Under a card, which has the same field,
-    /// the row only shows the name.
+    /// or a question, the row only shows the name.
     fn name(&self, known: &Known<'_>, me: bool) -> NameView {
         let nickname = known.nickname.to_owned();
         if me {
@@ -246,7 +246,7 @@ impl Tab<'_> {
         let hint = MemberCardLabel::Rename.text(self.lang).to_owned();
         let target = EditTarget::Nickname(self.panel.server, known.user);
         let mut name = self.model.name_view(nickname, target, Some(hint));
-        if self.panel.card.is_some() {
+        if self.panel.covered() {
             name.editing = None;
         }
         name

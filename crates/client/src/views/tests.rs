@@ -1,9 +1,10 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
-pub(super) mod admin_channels;
+pub(crate) mod admin_channels;
 mod admin_gifs;
 mod admin_members;
+mod admin_parts;
 mod admin_theme;
 mod banners;
 mod bubbles;
@@ -213,5 +214,6 @@ fn admin_texts_wrap_instead_of_overflowing() {
     let closed = section(include_str!("select.rs"), "fn closed", "\n}");
     assert!(closed.contains("one_line(view.value.clone())"));
     assert!(section(lists, "fn place_row", "\n}").contains(".truncate()"));
-    assert!(section(settings, "fn header", "\n}").contains(".truncate()"));
+    let panel = include_str!("admin_panel.rs");
+    assert!(section(panel, "fn header", "\n}").contains(".truncate()"));
 }

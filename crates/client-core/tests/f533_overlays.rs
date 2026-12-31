@@ -51,15 +51,11 @@ const KNOWN: &[(&str, usize, &str)] = &[
         "Overlay::Window: a page of its own, nothing of the call is drawn under it",
     ),
     (
-        "views/admin_moves.rs",
-        4,
-        "in the administration page, which hides the call: the name of a dragged row, its zones",
-    ),
-    (
-        "views/admin_settings.rs",
+        "views/admin_panel.rs",
         2,
         "within that same page, over its list",
     ),
+    ("views/admin_question.rs", 2, "over that same page"),
     ("views/attachments.rs", 1, CHAT),
     ("views/bubble.rs", 6, VIDEO),
     ("views/call.rs", 1, INSIDE),
@@ -89,13 +85,13 @@ const KNOWN: &[(&str, usize, &str)] = &[
     ("views/members.rs", 1, "Overlay::ParticipantMenu"),
     ("views/message_actions.rs", 2, "Overlay::MessageMenu"),
     ("views/modals.rs", 2, "Overlay::Window"),
+    (
+        "views/moves.rs",
+        4,
+        "the name of a dragged row, which goes under the player; the zones of the administration page",
+    ),
     ("views/notifications.rs", 1, "Overlay::LevelMenu"),
     ("views/player_layer.rs", 1, "nothing is drawn: a marker"),
-    (
-        "views/queue/drag.rs",
-        1,
-        "the title of a dragged row: over the player it goes under it",
-    ),
     ("views/reactions.rs", 3, "Overlay::ReactionTip"),
     ("views/select.rs", 4, "Overlay::Dropdown"),
     (

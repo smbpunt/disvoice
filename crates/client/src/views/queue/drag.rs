@@ -12,37 +12,17 @@ use disvoice_client_core::app::{
     DropSide, PlaybackEntryId, QueueId, QueueItemView, QueueView, queue_drop_side,
 };
 use gpui::{
-    App, AppContext as _, Context, Div, DragMoveEvent, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, Stateful, StatefulInteractiveElement as _, Styled,
-    UniformListScrollHandle, Window, point,
+    App, Div, DragMoveEvent, Pixels, Stateful, Styled, UniformListScrollHandle, Window, point,
 };
 
 use crate::intents::Intents;
-use crate::theme::{self, Theme};
-use crate::views::widgets::{EdgeScroll, Pointer, card_surface, one_line};
+use crate::theme::Theme;
+use crate::views::moves::{Dragged, dragged_by, receives};
+use crate::views::widgets::{EdgeScroll, Pointer};
 
-/// Row being dragged, and what is drawn under the pointer: its title. Over the
-/// player it goes under it, like all that this window draws (F533).
-#[derive(Clone)]
-pub(super) struct DraggedRow {
-    entry: PlaybackEntryId,
-    title: String,
-}
-
-impl Render for DraggedRow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::current(cx);
-        card_surface(&t)
-            .max_w(t.size.members_column)
-            .px(t.space.md)
-            .py(t.space.sm)
-            .rounded(t.radius.md)
-            .font_family(t.font.ui)
-            .text_size(t.text.sm)
-            .text_color(t.color.text)
-            .child(one_line(self.title.clone()))
-    }
-}
+/// Row being dragged, its title under the pointer. Over the player it goes
+/// under it, like all that this window draws (F533).
+pub(super) type DraggedRow = Dragged<PlaybackEntryId>;
 
 /// `row`, that of `item` among `items`, can be dragged, and receives the others.
 /// `lit`: a row held beyond the end of the list would go on this side.
@@ -55,18 +35,18 @@ pub(super) fn movable(
     let onto = item.entry;
     let dragged = DraggedRow {
         entry: onto,
-        title: item.playing.title.clone(),
+        name: item.playing.title.clone().into(),
     };
-    let (items, intents, theme) = (Arc::clone(items), intents.clone(), theme.clone());
-    line(row, lit, &theme)
-        .cursor_grab()
-        .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
-        .drag_over::<DraggedRow>(move |style, dragged, _, _| {
+    let row = dragged_by(line(row, lit, theme), dragged, |_| {});
+    let (items, theme) = (Arc::clone(items), theme.clone());
+    receives(
+        row,
+        move |style, dragged: &DraggedRow| {
             line(style, queue_drop_side(&items, dragged.entry, onto), &theme)
-        })
-        .on_drop(move |dragged: &DraggedRow, _, _| {
-            intents.send(id.dropped(dragged.entry, onto));
-        })
+        },
+        move |dragged| id.dropped(dragged.entry, onto),
+        intents,
+    )
 }
 
 /// Lights the side of a row where the dragged one would go. The other side

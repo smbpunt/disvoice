@@ -2,7 +2,7 @@
 //! none is written here, except the two no theme sets (`video`,
 //! `transparent`).
 
-use disvoice_client_core::app::Tint;
+use disvoice_client_core::app::{NamedColor, Tint};
 use disvoice_theme::{Color, ColorKey};
 use gpui::{Hsla, Rgba};
 
@@ -244,4 +244,49 @@ pub(super) fn hsla(color: Color) -> Hsla {
         .map(|component| f32::from(component) / 255.0);
     let a = color.opacity.fraction();
     Rgba { r, g, b, a }.into()
+}
+
+impl Colors {
+    /// Color of a role (F592), among those a theme already has.
+    // Only the tests draw it until T270.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn named(&self, color: NamedColor) -> Hsla {
+        match color {
+            NamedColor::White => self.text,
+            NamedColor::Blue => self.folder(Tint::Periwinkle),
+            NamedColor::Green => self.folder(Tint::Green),
+            NamedColor::Violet => self.folder(Tint::Violet),
+            NamedColor::Pink => self.folder(Tint::Coral),
+            NamedColor::Orange => self.pending,
+            NamedColor::Turquoise => self.online,
+            NamedColor::Yellow => self.folder(Tint::Sand),
+            NamedColor::Gray => self.muted,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_theme::BuiltIn;
+
+    use super::*;
+
+    /// F592: the nine colours are told apart in each theme of the application.
+    #[test]
+    fn the_nine_colours_are_different() {
+        for built_in in BuiltIn::ALL {
+            let colors = Colors::new(&built_in.theme().unwrap());
+            let mut close = Vec::new();
+            for (rank, one) in NamedColor::ALL.into_iter().enumerate() {
+                for other in &NamedColor::ALL[rank + 1..] {
+                    let [a, b] = [one, *other].map(|name| Rgba::from(colors.named(name)));
+                    let apart = (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+                    if apart < 0.1 {
+                        close.push((one, *other, apart));
+                    }
+                }
+            }
+            assert!(close.is_empty(), "{built_in:?}: {close:?}");
+        }
+    }
 }

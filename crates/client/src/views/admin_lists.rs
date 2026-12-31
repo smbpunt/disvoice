@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::admin_moves::{Drops, Rank, handle, in_sight};
+use super::admin_moves::{Drops, Rank, handle};
 use super::controls::{by_tab, chip, tool_button};
 use super::select::select_in_row;
 use super::widgets::{Ground, Look, channel_sign, clickable, confirm, inline_name};
@@ -293,7 +293,7 @@ fn place_row(
         ))
         .child(div().flex_1())
         .child(commands);
-    in_sight(row, view.target, view.rank, ctx)
+    ctx.list_moves.in_sight(row, view.target, view.rank)
 }
 
 /// Opens the settings of the channel, or closes them when they are (F583).
