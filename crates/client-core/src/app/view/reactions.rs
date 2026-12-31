@@ -18,6 +18,7 @@ use super::super::reactions::{Answer, Picker, PickerTarget, Tip, TipKey};
 use super::{FieldView, SuggestionView, field_view};
 use crate::i18n::{ConnectionText, ReactionText};
 use crate::servers::ServerId;
+use crate::state::rights::ChannelAction;
 use crate::state::{Chip, ServerState};
 
 /// Action with its text.
@@ -145,11 +146,11 @@ pub(super) fn message(
     (server, channel): (ServerId, ChannelId),
     id: MessageId,
 ) -> ReactionsView {
-    let admin = state.authority(channel).moderates();
+    let clears = state.may_in(channel, ChannelAction::ClearReaction);
     let chips = state
         .reactions(channel, id)
         .iter()
-        .map(|chip| chip_view(model, (server, id), *chip, admin))
+        .map(|chip| chip_view(model, (server, id), *chip, clears))
         .collect();
     ReactionsView { chips }
 }
@@ -158,7 +159,7 @@ fn chip_view(
     model: &AppModel,
     (server, id): (ServerId, MessageId),
     chip: Chip,
-    admin: bool,
+    clears: bool,
 ) -> ChipView {
     let key = TipKey::new(server, id, chip.emoji);
     ChipView {
@@ -171,11 +172,11 @@ fn chip_view(
         tip: model
             .reacting
             .open_tip(key)
-            .map(|tip| tip_view(model, tip, admin)),
+            .map(|tip| tip_view(model, tip, clears)),
     }
 }
 
-fn tip_view(model: &AppModel, tip: &Tip, admin: bool) -> TipView {
+fn tip_view(model: &AppModel, tip: &Tip, clears: bool) -> TipView {
     let lang = model.lang();
     let (text, people) = match &tip.answer {
         Answer::Asked { .. } => (ReactionText::Loading.text(lang), Vec::new()),
@@ -199,7 +200,7 @@ fn tip_view(model: &AppModel, tip: &Tip, admin: bool) -> TipView {
     TipView {
         text,
         people,
-        remove: admin.then(|| ActionView {
+        remove: clears.then(|| ActionView {
             label: ReactionText::Remove.text(lang),
             intent: Intent::React(ReactIntent::Clear(tip.key.message, tip.key.emoji)),
         }),

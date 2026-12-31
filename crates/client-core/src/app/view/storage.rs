@@ -3,7 +3,7 @@
 //! channel, alert banner shown to admins only.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, CleanupAction, Retention, Role, StorageReport, Timestamp,
+    ChannelId, ChannelInfo, CleanupAction, Retention, StorageReport, Timestamp,
 };
 
 use super::super::focus::TotalQuotaEntry;
@@ -20,6 +20,7 @@ use super::storage_types::{
 use super::{SelectView, field_view};
 use crate::i18n::{Lang, Removed, StorageLabel, StorageText, file_size};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 fn storage(action: StorageIntent) -> Intent {
     Intent::Storage(action)
@@ -359,7 +360,7 @@ pub(super) fn alert(
     lang: Lang,
 ) -> Option<StorageAlertView> {
     let shown = banner_shown(state.storage_alert(), closed, now);
-    (shown && state.role() == Role::Admin).then(|| StorageAlertView {
+    (shown && state.may(ServerRight::Administer)).then(|| StorageAlertView {
         text: StorageLabel::Alert.text(lang).to_owned(),
         link: StorageLabel::ViewStorage.text(lang).to_owned(),
         action: storage(StorageIntent::OpenFromAlert),

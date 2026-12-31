@@ -2,7 +2,7 @@
 //! (F31), text or note of a playback (F539), marks, actions, files, preview
 //! and reactions.
 
-use disvoice_protocol::{ChatMessage, MessageId};
+use disvoice_protocol::{ChatMessage, MessageId, PinState};
 
 use super::super::intent::CardTarget;
 use super::super::model::playback::{Place as Voice, Together};
@@ -16,6 +16,7 @@ use super::{marks, reactions, replies};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::state::ServerState;
+use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture};
 use crate::state::shown::{Shown, written};
 
 /// Message (F31, F33).
@@ -141,12 +142,19 @@ fn offered(
     (place, online): (Place, bool),
     body: &str,
 ) -> (Vec<MessageActionView>, Option<Vec<MessageActionView>>) {
+    let pin_action = match message.pin {
+        PinState::Pinned => ChannelAction::Unpin,
+        PinState::Unpinned => ChannelAction::Pin,
+    };
+    let deletes = MemberGesture::Message(place.1, MessageGesture::Delete);
     let standing = Standing {
         online,
         own: message.author_id == state.user_id(),
-        authority: state.authority(place.1),
-        entry: state.entry(place.1),
+        writes: state.may_in(place.1, ChannelAction::Write),
+        reacts: state.may_in(place.1, ChannelAction::React),
         pin: message.pin,
+        pins: state.may_in(place.1, pin_action),
+        deletes: state.may_on(message.author_id, deletes),
         preview: AppModel::may_remove_preview(state, message)
             && model.shown_preview(state, message, place).is_some(),
     };

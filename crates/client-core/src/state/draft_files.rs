@@ -7,7 +7,7 @@
 //! (F233) and remains the only judge.
 
 use disvoice_protocol::{
-    FileLimits, FileName, FilePolicy, FileSize, MAX_ATTACHMENTS, MaxFileSize, Role, UploadContent,
+    FileLimits, FileName, FileSize, MAX_ATTACHMENTS, MaxFileSize, UploadContent,
 };
 
 use crate::files::attach::{Body, Loaded, SourceKey};
@@ -134,29 +134,17 @@ pub(crate) struct DraftFiles {
     files: Vec<DraftFile>,
 }
 
-/// May someone of this role send files where this policy applies (F236)?
-/// The server answers the same question on every upload and stays the
-/// judge; the client only uses it to show or hide "Attach".
-pub(crate) fn may_attach(policy: FilePolicy, role: Role) -> bool {
-    match policy {
-        FilePolicy::Everyone => true,
-        FilePolicy::Admins => role == Role::Admin,
-        FilePolicy::Nobody => false,
-    }
-}
-
 impl DraftFiles {
-    /// Adds a file being prepared, if it may be attached: `policy` is the
-    /// channel's (`None`: unknown channel), `role` mine, `key` its path, if
-    /// any.
+    /// Adds a file being prepared, if it may be attached: `key` is its path,
+    /// if any; `allowed`, whether I may send files in this place (F236).
     pub(crate) fn begin(
         &mut self,
         id: DraftFileId,
         name: FileName,
         key: Option<SourceKey>,
-        (policy, role): (Option<FilePolicy>, Role),
+        allowed: bool,
     ) -> Result<(), AttachRefusal> {
-        if !policy.is_some_and(|policy| may_attach(policy, role)) {
+        if !allowed {
             return Err(AttachRefusal::NotAllowed);
         }
         if self.files.len() >= MAX_ATTACHMENTS {

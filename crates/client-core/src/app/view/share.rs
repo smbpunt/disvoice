@@ -1,7 +1,7 @@
 //! Screen share on screen: projection of the share state (model)
 //! and of the shares announced by the server (server state).
 
-use disvoice_protocol::{ChannelId, Role, ShareAudio, ShareSource, VideoKind, ViewAudio};
+use disvoice_protocol::{ChannelId, ShareAudio, ShareSource, VideoKind, ViewAudio};
 
 use super::super::intent::{
     Intent, LauncherIntent, LauncherTab, ShareIntent, Slider, VideoIntent, WebcamIntent,
@@ -22,6 +22,7 @@ use crate::i18n::{LauncherLabel, ShareLabel, ShareText, ViewerLabel, WebcamText}
 use crate::media::{ShareSupport, VideoId};
 use crate::servers::ServerId;
 use crate::state::ServerState;
+use crate::state::rights::MemberGesture;
 
 /// Screen share, outside the channel list.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
@@ -298,7 +299,7 @@ pub(super) fn items(
                 silent: share.audio == ShareAudio::Silent,
                 watching: here && model.share.watched.get(video).is_some(),
                 can_watch: linked && !mine && model.share.can_watch,
-                can_stop: state.role() == Role::Admin && !mine,
+                can_stop: state.may_on(share.user_id, MemberGesture::StopShare),
                 own: sent.filter(|_| mine),
                 watchers: own_share::watchers(model, state, share.user_id),
             }

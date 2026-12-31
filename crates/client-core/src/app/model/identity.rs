@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role};
+use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode};
 
 use super::super::audio_prefs::{AudioPrefs, AudioPrefsError};
 use super::super::command::{Command, Purpose};
@@ -18,6 +18,7 @@ use crate::i18n::{
     ConnectionText, ErrorText, Lang, Notice, SettingsLabel, SettingsText, Translated,
 };
 use crate::servers::{RequestError, ServerId};
+use crate::state::rights::ServerRight;
 
 impl AppModel {
     /// Files read at launch: audio settings (or the error that had them
@@ -168,9 +169,11 @@ impl AppModel {
     /// entry. A demoted admin loses the administration page by
     /// [`AppModel::settle_admin_page`] (the banner comes from `alerts`,
     /// F134).
-    pub(super) fn own_role_changed(&mut self, server: ServerId, role: Role) {
-        if let (Some(Panel::Token(panel)), Role::Admin) = (&self.panel, role)
+    pub(super) fn own_role_changed(&mut self, server: ServerId, states: &dyn ServerStates) {
+        let state = states.state(server);
+        if let Some(Panel::Token(panel)) = &self.panel
             && panel.server == server
+            && state.is_some_and(|state| state.may(ServerRight::Administer))
         {
             self.close_panel();
         }

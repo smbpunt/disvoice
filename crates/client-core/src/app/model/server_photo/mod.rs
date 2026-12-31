@@ -11,7 +11,7 @@ mod upload;
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{AvatarId, ClientMessage, DirectRequest, FeatureState, Role};
+use disvoice_protocol::{AvatarId, ClientMessage, DirectRequest, FeatureState};
 
 use super::super::command::{Command, Purpose};
 use super::super::field_text::Changes;
@@ -22,6 +22,7 @@ use super::super::states::ServerStates;
 use super::AppModel;
 use crate::profile::{PhotoRefusal, PreparedPhoto};
 use crate::servers::ServerId;
+use crate::state::rights::ServerRight;
 pub(crate) use upload::ServerPhotoWork;
 
 /// The dialog « Photo du serveur » (F361).
@@ -64,7 +65,7 @@ pub(crate) fn allowed(model: &AppModel, server: ServerId, states: &dyn ServerSta
     let online = model.slot(server).is_some_and(super::Slot::is_online);
     states.state(server).is_some_and(|state| {
         online
-            && state.role() == Role::Admin
+            && state.may(ServerRight::Administer)
             && state.features().server_photo == FeatureState::Enabled
     })
 }

@@ -3,7 +3,7 @@
 //! of each tab in its own module.
 //! The server remains the only judge: its refusals are displayed in the menu.
 
-use disvoice_protocol::{ClientMessage, ErrorCode, Role};
+use disvoice_protocol::{ClientMessage, ErrorCode};
 
 use super::super::command::{Command, Purpose};
 use super::super::field_text::Revisions;
@@ -17,6 +17,7 @@ use crate::i18n::{
 };
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 mod channels;
 mod member_lists;
@@ -70,7 +71,7 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return;
         };
-        if state.role() == Role::Admin {
+        if state.may(ServerRight::Administer) {
             let panel = AdminPanel::new(server, &mut self.revisions);
             self.panel = Some(Panel::Admin(Box::new(panel)));
         }

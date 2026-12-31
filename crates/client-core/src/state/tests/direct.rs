@@ -8,6 +8,7 @@ use disvoice_protocol::{
 use super::*;
 use crate::state::conversations::fixtures::{direct, group, participant, said};
 use crate::state::places::PlaceInfo;
+use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture};
 
 /// Conversation with "bob" (2), not in the layout.
 const BOB_PLACE: u64 = 40;
@@ -136,11 +137,8 @@ fn a_layout_change_keeps_my_conversations() {
         channels: vec![closed],
     });
     assert_eq!(state.unread(place(BOB_PLACE)), 1);
-    assert_eq!(state.channel_files(place(1)), Some(FilePolicy::Nobody));
-    assert_eq!(
-        state.channel_files(place(BOB_PLACE)),
-        Some(FilePolicy::Everyone)
-    );
+    assert!(!state.may_in(place(1), ChannelAction::SendFiles));
+    assert!(state.may_in(place(BOB_PLACE), ChannelAction::SendFiles));
 }
 
 /// F322: bob's first message, deleted, takes its unread along; the
@@ -213,21 +211,26 @@ fn the_total_counts_the_groups() {
 /// a member does neither; in a conversation every participant pins and
 /// nobody moderates, an admin included.
 #[test]
-fn the_authority_follows_the_place() {
-    use crate::state::places::Authority;
-    let mut state = ServerState::from_welcome(&welcome());
-    state.apply(&page(vec![direct(BOB_PLACE, with_bob(), 2_000, (None, 0))]));
-    let channel = state.place(place(1));
-    let conversation = state.place(place(BOB_PLACE));
-    assert_eq!(Authority::of(Role::Admin, channel), Authority::Admin);
-    assert_eq!(Authority::of(Role::Member, channel), Authority::Member);
+fn pinning_and_moderating_follow_the_place() {
+    let (channel, conversation) = (place(1), place(BOB_PLACE));
     for role in [Role::Admin, Role::Member] {
-        let authority = Authority::of(role, conversation);
-        assert_eq!(authority, Authority::Participant);
-        assert!(authority.pins() && !authority.moderates());
+        let mut state = ServerState::from_welcome(&welcome());
+        state.apply(&page(vec![direct(BOB_PLACE, with_bob(), 2_000, (None, 0))]));
+        state.apply(&ServerMessage::RoleChanged {
+            user_id: id(1),
+            role,
+        });
+        let pins = |place| state.may_in(place, ChannelAction::Pin);
+        let moderates = |place| {
+            let delete = MemberGesture::Message(place, MessageGesture::Delete);
+            let deletes = state.may_on(id(2), delete);
+            assert_eq!(state.may_in(place, ChannelAction::ClearReaction), deletes);
+            deletes
+        };
+        let admin = role == Role::Admin;
+        assert_eq!((pins(channel), moderates(channel)), (admin, admin));
+        assert_eq!((pins(conversation), moderates(conversation)), (true, false));
     }
-    assert!(Authority::Admin.pins() && Authority::Admin.moderates());
-    assert!(!Authority::Member.pins() && !Authority::Member.moderates());
 }
 
 /// F316: `@all` exists only in channels; received in a conversation it is

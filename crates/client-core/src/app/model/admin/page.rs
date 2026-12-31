@@ -2,8 +2,6 @@
 //! server for, its closing when I may no longer be there, and its wait while
 //! the server is away.
 
-use disvoice_protocol::Role;
-
 use super::super::super::command::Command;
 use super::super::super::intent::{AdminIntent, AdminMemberIntent, AdminTab, GifIntent, Intent};
 use super::super::super::panels::Panel;
@@ -12,6 +10,7 @@ use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot, storage};
 use super::moves::ChannelOrder;
 use crate::servers::{ConnectionStatus, ServerId};
+use crate::state::rights::ServerRight;
 
 impl AppModel {
     /// Shows a tab: what was in progress in the one left closes, what is
@@ -69,7 +68,7 @@ impl AppModel {
         let shown = self
             .admin_page_mut()
             .is_some_and(|panel| panel.server == server);
-        if shown && admin_of(server, states) {
+        if shown && administers(server, states) {
             self.gifs_after_cut(server);
             self.read_admin_tab(states)
         } else {
@@ -88,7 +87,7 @@ impl AppModel {
         let stopped = self
             .slot(server)
             .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
-        if stopped || !admin_of(server, states) {
+        if stopped || !administers(server, states) {
             self.gestures.edit = None;
             self.close_panel();
             return;
@@ -153,8 +152,8 @@ impl AppModel {
     }
 }
 
-/// Am I an admin of `server`, as it last said?
-fn admin_of(server: ServerId, states: &dyn ServerStates) -> bool {
+/// May I administer `server`, as it last said?
+fn administers(server: ServerId, states: &dyn ServerStates) -> bool {
     let state = states.state(server);
-    state.is_some_and(|state| state.role() == Role::Admin)
+    state.is_some_and(|state| state.may(ServerRight::Administer))
 }

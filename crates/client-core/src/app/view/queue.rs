@@ -6,7 +6,7 @@ use std::time::Duration;
 
 #[cfg(feature = "test-support")]
 use disvoice_protocol::ChannelId;
-use disvoice_protocol::{PlaybackEntry, PlaybackEntryId, PlaybackMedia, Role};
+use disvoice_protocol::{PlaybackEntry, PlaybackEntryId, PlaybackMedia};
 
 use super::super::arming::ArmTarget;
 use super::super::intent::{Intent, PlaybackOrder, QueueOrder};
@@ -191,8 +191,8 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
     let topped = banner.is_some() || music.is_some();
     Some(QueueView {
         id,
-        buttons: buttons(model, id, state.role(), (&facts, topped)),
-        movable: facts.admin().is_ok(),
+        buttons: buttons(model, id, (&facts, topped)),
+        movable: facts.orders(),
         title: PlaybackLabel::Queue(media).text(lang).to_owned(),
         channel: info.name.to_string(),
         close: Intent::PlaybackOrder(server, channel, PlaybackOrder::CloseQueue),
@@ -212,7 +212,6 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates, of: QueueOf) -> 
 fn buttons(
     model: &AppModel,
     id: QueueId,
-    role: Role,
     (facts, topped): (&ChannelFacts<'_>, bool),
 ) -> QueueButtonsView {
     let lang = model.lang();
@@ -220,6 +219,7 @@ fn buttons(
     let button = |label: PlaybackLabel, intent| (label.text(lang).to_owned(), intent);
     let playing = facts.controlled(media).ok().filter(|_| !topped);
     let clears = facts.may_clear(media).is_ok();
+    let all = facts.moderates().is_ok();
     let twice = |target, (label, question, hint): (PlaybackLabel, GestureLabel, PlaybackLabel)| {
         model.confirm_view(
             target,
@@ -232,7 +232,7 @@ fn buttons(
             let skip = Intent::PlaybackOrder(server, channel, skip);
             button(PlaybackLabel::Next, skip)
         }),
-        clear: (clears && role == Role::Admin).then(|| {
+        clear: (clears && all).then(|| {
             let texts = (
                 PlaybackLabel::ClearQueue,
                 GestureLabel::ClearQuestion,
@@ -240,7 +240,7 @@ fn buttons(
             );
             twice(ArmTarget::Queue(server, channel, media), texts)
         }),
-        clear_mine: (clears && role == Role::Member)
+        clear_mine: (clears && !all)
             .then(|| button(PlaybackLabel::ClearMine, id.order(QueueOrder::ClearMine))),
         stop: facts.may_stop(media).is_ok().then(|| {
             let texts = (

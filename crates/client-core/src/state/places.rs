@@ -4,8 +4,8 @@
 //! F325, F328).
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ChannelInfo, ChatMessage, Conversation, DirectEvent, FilePolicy,
-    MentionSet, MessageId, Role,
+    ChannelFormatting, ChannelId, ChannelInfo, ChatMessage, Conversation, DirectEvent, MentionSet,
+    MessageId,
 };
 
 use super::ServerState;
@@ -29,63 +29,9 @@ impl PlaceInfo<'_> {
             PlaceInfo::Conversation(_) => ChannelFormatting::Enabled,
         }
     }
-
-    /// Who may send files there: every participant of a conversation,
-    /// whatever the channels say (F317).
-    pub(crate) fn files(self) -> FilePolicy {
-        match self {
-            PlaceInfo::Channel(info) => info.files,
-            PlaceInfo::Conversation(_) => FilePolicy::Everyone,
-        }
-    }
-}
-
-/// What I may do to the messages of others in a place (F33, F34, F210,
-/// F217; F316, F326 in a conversation).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Authority {
-    /// A member in a channel: nothing.
-    Member,
-    /// An admin in a channel: pins, deletes their messages, removes their
-    /// reactions.
-    Admin,
-    /// A participant of a conversation, admin or not: pins only.
-    Participant,
-}
-
-impl Authority {
-    /// The authority of `role` in `place`.
-    pub(crate) fn of(role: Role, place: Option<PlaceInfo<'_>>) -> Self {
-        match (place, role) {
-            (Some(PlaceInfo::Conversation(_)), Role::Admin | Role::Member) => Self::Participant,
-            (Some(PlaceInfo::Channel(_)) | None, Role::Admin) => Self::Admin,
-            (Some(PlaceInfo::Channel(_)) | None, Role::Member) => Self::Member,
-        }
-    }
-
-    /// Pins and unpins any message.
-    pub(crate) fn pins(self) -> bool {
-        match self {
-            Self::Admin | Self::Participant => true,
-            Self::Member => false,
-        }
-    }
-
-    /// Deletes the messages of others and removes their reactions.
-    pub(crate) fn moderates(self) -> bool {
-        match self {
-            Self::Admin => true,
-            Self::Member | Self::Participant => false,
-        }
-    }
 }
 
 impl ServerState {
-    /// What I may do to the messages of others in `place`.
-    pub(crate) fn authority(&self, place: ChannelId) -> Authority {
-        Authority::of(self.role(), self.place(place))
-    }
-
     /// The place of chat `id`, if I see it: a channel of my layout, or a
     /// listed conversation.
     pub(crate) fn place(&self, id: ChannelId) -> Option<PlaceInfo<'_>> {

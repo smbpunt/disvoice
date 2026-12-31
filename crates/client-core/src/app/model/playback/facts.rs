@@ -1,9 +1,7 @@
 //! What the player depends on, read from the model and the server states: is
 //! it seen (F533), who controls (F522).
 
-use disvoice_protocol::Role;
-
-use super::super::super::playback::{self, Control};
+use super::super::super::playback::{self, Control, Controller};
 use super::super::super::states::ServerStates;
 use super::super::super::video_plan::{PlayerHidden, PlayerScene, player_hidden};
 use super::super::AppModel;
@@ -33,16 +31,11 @@ impl AppModel {
     pub(super) fn control(&self, playing: &PlayingNow, states: &dyn ServerStates) -> Control {
         let place = states.active_voice();
         let state = place.and_then(|(server, channel)| Some((states.state(server)?, channel)));
-        let (me, present) = state.map_or(((None, Role::Member), Vec::new()), |(state, channel)| {
-            let me = (Some(state.user_id()), state.role());
-            (me, state.voice_participants(channel))
-        });
-        match me {
-            (Some(user), role) => {
-                playback::control((user, role), playing.entry.requester.user_id, &present)
-            }
-            (None, _) => Control::Others,
-        }
+        state.map_or(Control::Others, |(state, channel)| {
+            let present = state.voice_participants(channel);
+            let requester = playing.entry.requester.user_id;
+            playback::control(Controller::of(state, channel), requester, &present)
+        })
     }
 
     /// Does the channel I watch play a video now?

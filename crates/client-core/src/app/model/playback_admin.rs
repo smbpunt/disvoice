@@ -4,9 +4,7 @@
 //! State of the music program too (F546): asked for when the "Server" tab
 //! opens, then told at each change.
 
-use disvoice_protocol::{
-    ChannelId, ClientMessage, FeatureState, PlaybackPolicy, PlaybackRequest, Role,
-};
+use disvoice_protocol::{ChannelId, ClientMessage, FeatureState, PlaybackPolicy, PlaybackRequest};
 
 use super::AppModel;
 use super::admin::Request;
@@ -15,6 +13,7 @@ use crate::app::intent::AdminTab;
 use crate::app::panels::Panel;
 use crate::app::states::ServerStates;
 use crate::i18n::AdminAction;
+use crate::state::rights::ServerRight;
 
 /// Request that sets who may launch in `channel_id` (F541).
 pub(super) fn channel_right(channel_id: ChannelId, policy: PlaybackPolicy) -> Request {
@@ -41,7 +40,7 @@ impl AppModel {
             Some(Panel::Admin(panel)) if panel.tab == AdminTab::Server => panel.server,
             Some(_) | None => return None,
         };
-        let admin = states.state(server)?.role() == Role::Admin;
+        let admin = states.state(server)?.may(ServerRight::Administer);
         admin.then_some(Command::Request {
             server,
             message: ClientMessage::Playback(PlaybackRequest::GetPlaybackStatus),

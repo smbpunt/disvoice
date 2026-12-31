@@ -72,7 +72,7 @@ pub(super) fn view(
         // A row waiting for a key stays: the input would go on unseen.
         .filter(|line| match line {
             ShortcutLine::PrioritySpeaker => {
-                capturing == Some(*line) || model.admin_somewhere(states)
+                capturing == Some(*line) || model.priority_somewhere(states)
             }
             ShortcutLine::PushToTalk | ShortcutLine::Toggle(_) => true,
         })

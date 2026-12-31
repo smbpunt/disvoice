@@ -2,12 +2,13 @@
 //! by server address in `interface.json`, and the banner stays hidden
 //! 7 days unless the threshold changes (rule in `storage_alert`).
 
-use disvoice_protocol::{Role, StorageAlert};
+use disvoice_protocol::StorageAlert;
 
 use super::super::super::command::Command;
 use super::super::super::states::ServerStates;
 use super::super::super::storage_alert::close;
 use super::super::AppModel;
+use crate::state::rights::ServerRight;
 
 impl AppModel {
     /// "Close" of the banner of the displayed server: only for one of its
@@ -22,7 +23,7 @@ impl AppModel {
         let StorageAlert::NearLimit(near) = state.storage_alert() else {
             return Vec::new();
         };
-        if state.role() != Role::Admin {
+        if !state.may(ServerRight::Administer) {
             return Vec::new();
         }
         let Some(slot) = self.slot(server) else {

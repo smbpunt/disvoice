@@ -22,7 +22,8 @@ use super::profile::profile_page;
 use super::{AppModel, Slot};
 use crate::i18n::{ChatText, ConnectionText, ProfileText, Translated};
 use crate::servers::{RequestError, ServerId};
-use crate::state::{DirectChoice, Entry, ServerState};
+use crate::state::rights::ChannelAction;
+use crate::state::{DirectChoice, ServerState};
 
 impl AppModel {
     /// « Bloquer » or « Débloquer » a member of `server`, while
@@ -47,13 +48,14 @@ impl AppModel {
         vec![choice_request(server, choice)]
     }
 
-    /// Is the composer of the displayed place replaced (F332, F336)?
-    /// Nothing leaves it then.
-    pub(super) fn entry_closed(&self, states: &dyn ServerStates) -> bool {
-        self.current().is_some_and(|(server, channel)| {
-            let state = states.state(server);
-            state.is_some_and(|state| state.entry(channel) != Entry::Open)
-        })
+    /// Would `intent` add to the displayed place what I may not add there?
+    /// Nothing leaves then: not where its composer is replaced (F332, F336).
+    pub(super) fn adds_nothing(&self, intent: &Intent, states: &dyn ServerStates) -> bool {
+        let Some(((server, channel), needed)) = self.current().zip(needed(intent)) else {
+            return false;
+        };
+        let state = states.state(server);
+        state.is_some_and(|state| !state.may_in(channel, needed))
     }
 
     /// A message not sent: its text back in the draft of its place, kept
@@ -248,21 +250,21 @@ impl AppModel {
     }
 }
 
-/// Does `intent` add to the displayed place: a message, a file, a GIF, an
-/// edit, a reply, a reaction from the menu, a pin? Not where its composer
-/// is replaced (F332, F336); removing mine stays (my message, my
-/// reaction, an unpin).
-pub(super) fn adds_content(intent: &Intent) -> bool {
-    matches!(
-        intent,
+/// What `intent` needs in the displayed place, if it adds to it: a message,
+/// a file, a GIF, an edit, a reply, a reaction from the menu, a pin. Removing
+/// mine needs nothing (my message, my reaction), nor does an unpin.
+fn needed(intent: &Intent) -> Option<ChannelAction> {
+    match intent {
         Intent::SendDraft
-            | Intent::StartEdit(_)
-            | Intent::Files(FilesIntent::Attach(_))
-            | Intent::Gifs(GifIntent::Send(_))
-            | Intent::Reply(ReplyIntent::Start(_))
-            | Intent::React(ReactIntent::OpenForMessage(_) | ReactIntent::OpenForDraft)
-            | Intent::Pins(PinIntent::Pin(_))
-    )
+        | Intent::StartEdit(_)
+        | Intent::Files(FilesIntent::Attach(_))
+        | Intent::Gifs(GifIntent::Send(_))
+        | Intent::Reply(ReplyIntent::Start(_))
+        | Intent::React(ReactIntent::OpenForDraft) => Some(ChannelAction::Write),
+        Intent::React(ReactIntent::OpenForMessage(_)) => Some(ChannelAction::React),
+        Intent::Pins(PinIntent::Pin(_)) => Some(ChannelAction::Pin),
+        _ => None,
+    }
 }
 
 /// The request of a choice, whose `ack` comes back to the model.
@@ -279,4 +281,35 @@ fn choice_request(server: ServerId, choice: DirectChoice) -> Command {
 fn refusal(error: &RequestError, zone: crate::app::time::TimeZoneChoice) -> Translated {
     let error = error.clone();
     Translated::new(move |lang| ConnectionText::Request(error.clone(), zone).text(lang))
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_protocol::MessageId;
+
+    use super::*;
+
+    /// Reacting asks the right to react, never the one to write, which
+    /// replying and editing ask.
+    #[test]
+    fn reacting_and_replying_need_two_rights() {
+        let id = MessageId::new(7).unwrap();
+        for (intent, right) in [
+            (
+                Intent::React(ReactIntent::OpenForMessage(id)),
+                Some(ChannelAction::React),
+            ),
+            (
+                Intent::Reply(ReplyIntent::Start(id)),
+                Some(ChannelAction::Write),
+            ),
+            (Intent::StartEdit(id), Some(ChannelAction::Write)),
+            (Intent::SendDraft, Some(ChannelAction::Write)),
+            (Intent::Pins(PinIntent::Pin(id)), Some(ChannelAction::Pin)),
+            (Intent::Pins(PinIntent::Unpin(id)), None),
+            (Intent::DeleteMessage(id), None),
+        ] {
+            assert_eq!(needed(&intent), right, "{intent:?}");
+        }
+    }
 }

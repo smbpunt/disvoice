@@ -12,7 +12,7 @@ use std::time::Duration;
 use disvoice_protocol::{
     ApplyCleanup, BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupReport,
     CleanupTarget, ClientMessage, ConfigEvent, ConfigRequest, ConfigRevision, ConfigText,
-    DeletionPolicy, ErrorCode, FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role,
+    DeletionPolicy, ErrorCode, FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey,
     ServerMessage, StorageReport, UserId,
 };
 use tokio::time::Instant;
@@ -26,6 +26,7 @@ use crate::servers::{
     ConnectionStatus, PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerId,
     ServerManager, StopReason,
 };
+use crate::state::rights::ServerRight;
 
 /// Maximum wait for the connection before a request.
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
@@ -279,9 +280,8 @@ impl PresenceLink for ManagerLink<'_> {
         // up to date by the events. The role, for its part, comes from the server (welcome,
         // `role_changed`): a non-admin is refused as for the other
         // tools (F85).
-        match state.role() {
-            Role::Admin => {}
-            Role::Member => return Err(LinkError::Rejected(ErrorCode::Forbidden)),
+        if !state.may(ServerRight::Administer) {
+            return Err(LinkError::Rejected(ErrorCode::Forbidden));
         }
         Ok(Presence {
             me: state.user_id(),

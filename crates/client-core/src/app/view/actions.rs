@@ -14,7 +14,6 @@ use crate::i18n::{
     ReplyLabel,
 };
 use crate::servers::ServerId;
-use crate::state::{Authority, Entry};
 
 /// Action offered on a message, in the order of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -95,13 +94,16 @@ pub(super) struct Standing {
     pub(super) online: bool,
     /// The reader wrote the message.
     pub(super) own: bool,
-    /// What the reader may do to others' messages in this place.
-    pub(super) authority: Authority,
-    /// Can the place take more: not where its composer is replaced
-    /// (F332, F336).
-    pub(super) entry: Entry,
+    /// The reader may write in this place: reply, edit.
+    pub(super) writes: bool,
+    /// The reader may react in this place.
+    pub(super) reacts: bool,
     /// Pin of the message.
     pub(super) pin: PinState,
+    /// The reader may change this pin.
+    pub(super) pins: bool,
+    /// The reader may delete this message.
+    pub(super) deletes: bool,
     /// It shows a preview that the reader may remove (F394, F395).
     pub(super) preview: bool,
 }
@@ -115,27 +117,25 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
     let Standing {
         online,
         own,
-        authority,
-        entry,
+        writes,
+        reacts,
         pin,
+        pins,
+        deletes,
         preview,
     } = standing;
-    let open = entry == Entry::Open;
     let pin = match pin {
         PinState::Pinned => MessageAction::Unpin,
         PinState::Unpinned => MessageAction::Pin,
     };
     [
-        (MessageAction::React, online && open),
-        (MessageAction::Reply, online && open),
-        (MessageAction::Edit, own && open),
-        (
-            pin,
-            authority.pins() && (open || pin == MessageAction::Unpin),
-        ),
+        (MessageAction::React, online && reacts),
+        (MessageAction::Reply, online && writes),
+        (MessageAction::Edit, own && writes),
+        (pin, pins),
         (MessageAction::CopyText, true),
         (MessageAction::RemovePreview, preview),
-        (MessageAction::Delete, own || authority.moderates()),
+        (MessageAction::Delete, deletes),
     ]
     .into_iter()
     .filter_map(|(action, allowed)| allowed.then_some(action))

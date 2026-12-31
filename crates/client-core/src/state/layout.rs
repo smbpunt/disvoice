@@ -4,8 +4,7 @@
 use std::time::Instant;
 
 use disvoice_protocol::{
-    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, GifLibraryState, ServerSnapshot,
-    StorageAlert,
+    CategoryInfo, ChannelInfo, FileLimits, GifLibraryState, ServerSnapshot, StorageAlert,
 };
 
 use super::ServerState;
@@ -88,11 +87,5 @@ impl ServerState {
     /// Storage alert of the server (F260); always `none` for a member.
     pub fn storage_alert(&self) -> StorageAlert {
         self.storage_alert
-    }
-
-    /// Who may send files in a place of chat (F236): every participant
-    /// of a conversation (F317); `None` for an unknown place.
-    pub fn channel_files(&self, channel_id: ChannelId) -> Option<FilePolicy> {
-        self.place(channel_id).map(super::places::PlaceInfo::files)
     }
 }

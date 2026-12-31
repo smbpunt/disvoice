@@ -12,6 +12,7 @@ use disvoice_protocol::{DirectAvailability, FeatureState, Profile, Role, UserId}
 
 use super::MemberCard;
 use crate::state::ServerState;
+use crate::state::rights::MemberGesture;
 
 /// Action a card can offer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +97,8 @@ pub(crate) fn card_actions(card: &MemberCard, state: &ServerState) -> Vec<CardAc
     let profile = card.profile.profile();
     let their_role = role_of(card.user, profile, state);
     let direct = state.features().direct_messages;
-    offered(state.role(), (whose, seen, their_role), profile, direct)
+    let may = |gesture| state.may_on(card.user, gesture);
+    offered(may, (whose, seen, their_role), profile, direct)
 }
 
 /// What "Send a direct message" can do (F339, F378): what the server
@@ -116,12 +118,12 @@ fn role_of(user: UserId, profile: Option<&Profile>, state: &ServerState) -> Opti
     })
 }
 
-/// Actions offered, in the order of the card, from whose card it is, what
-/// is seen of the member and their role if known; `profile` is the one
-/// read by `fetch_profile`, if it has come; `direct`, whether the server
-/// enables direct messages.
+/// Actions offered, in the order of the card, from what I may do to the
+/// member, whose card it is, what is seen of the member and their role if
+/// known; `profile` is the one read by `fetch_profile`, if it has come;
+/// `direct`, whether the server enables direct messages.
 fn offered(
-    my_role: Role,
+    may: impl Fn(MemberGesture) -> bool,
     (whose, seen, their_role): (Whose, Seen, Option<Role>),
     profile: Option<&Profile>,
     direct: FeatureState,
@@ -134,38 +136,40 @@ fn offered(
         FeatureState::Disabled => Vec::new(),
     };
     actions.extend([CardAction::Block, CardAction::Volume]);
-    if my_role != Role::Admin {
-        return actions;
-    }
-    if seen != Seen::Offline {
-        actions.push(CardAction::Mute);
-    }
-    if seen == Seen::InVoice {
-        actions.push(CardAction::Voice);
-    }
-    if seen != Seen::Offline {
-        actions.push(CardAction::Kick);
-    }
-    actions.push(CardAction::Ban);
-    if let Some(role) = their_role {
-        actions.push(CardAction::Role(match role {
-            Role::Admin => Role::Member,
-            Role::Member => Role::Admin,
-        }));
-    }
-    actions.push(CardAction::Rename);
-    let Some(profile) = profile else {
-        return actions;
-    };
-    if profile.tagline.is_some() {
-        actions.push(CardAction::ClearTagline);
-    }
-    if !profile.links.as_slice().is_empty() {
-        actions.push(CardAction::RemoveLink);
-    }
-    if profile.avatar.is_some() {
-        actions.push(CardAction::RemoveAvatar);
-    }
+    let connected = seen != Seen::Offline;
+    // The other of the two roles.
+    let role = their_role.map(|role| match role {
+        Role::Admin => Role::Member,
+        Role::Member => Role::Admin,
+    });
+    let tagline = profile.is_some_and(|profile| profile.tagline.is_some());
+    let links = profile.is_some_and(|profile| !profile.links.as_slice().is_empty());
+    let picture = profile.is_some_and(|profile| profile.avatar.is_some());
+    let gestures = [
+        (connected.then_some(CardAction::Mute), MemberGesture::Mute),
+        (
+            (seen == Seen::InVoice).then_some(CardAction::Voice),
+            MemberGesture::MoveVoice,
+        ),
+        (connected.then_some(CardAction::Kick), MemberGesture::Kick),
+        (Some(CardAction::Ban), MemberGesture::Ban),
+        (role.map(CardAction::Role), MemberGesture::GiveRole),
+        (Some(CardAction::Rename), MemberGesture::Rename),
+        (
+            tagline.then_some(CardAction::ClearTagline),
+            MemberGesture::CleanProfile,
+        ),
+        (
+            links.then_some(CardAction::RemoveLink),
+            MemberGesture::CleanProfile,
+        ),
+        (
+            picture.then_some(CardAction::RemoveAvatar),
+            MemberGesture::CleanProfile,
+        ),
+    ];
+    let allowed = gestures.into_iter().filter(|(_, gesture)| may(*gesture));
+    actions.extend(allowed.filter_map(|(action, _)| action));
     actions
 }
 
@@ -173,24 +177,32 @@ fn offered(
 mod tests {
     use super::*;
 
-    /// F310, F286, F309: the actions follow the role, whose card it is
+    fn yes(_: MemberGesture) -> bool {
+        true
+    }
+
+    fn no(_: MemberGesture) -> bool {
+        false
+    }
+
+    /// F310, F286, F309: the actions follow my rights, whose card it is
     /// and what is seen of the member, never more.
     #[test]
     fn actions_follow_role_owner_and_presence() {
         use CardAction::{Ban, Block, EditMine, Kick, Mute, Rename, SendDirect, Voice, Volume};
         use FeatureState::Enabled;
-        for role in [Role::Member, Role::Admin] {
+        for right in [no as fn(MemberGesture) -> bool, yes] {
             for seen in [Seen::Offline, Seen::Online, Seen::InVoice] {
-                let mine = offered(role, (Whose::Mine, seen, None), None, Enabled);
+                let mine = offered(right, (Whose::Mine, seen, None), None, Enabled);
                 assert_eq!(mine, [EditMine]);
             }
         }
         let other = (Whose::Other, Seen::InVoice, Some(Role::Member));
         assert_eq!(
-            offered(Role::Member, other, None, Enabled),
+            offered(no, other, None, Enabled),
             [SendDirect, Block, Volume]
         );
-        let admin = |seen| offered(Role::Admin, (Whose::Other, seen, None), None, Enabled);
+        let admin = |seen| offered(yes, (Whose::Other, seen, None), None, Enabled);
         assert_eq!(
             admin(Seen::InVoice),
             [SendDirect, Block, Volume, Mute, Voice, Kick, Ban, Rename]
@@ -205,7 +217,7 @@ mod tests {
         );
         // The role known, even without the profile, gives its opposite.
         let known = offered(
-            Role::Admin,
+            yes,
             (Whose::Other, Seen::Online, Some(Role::Admin)),
             None,
             Enabled,
@@ -218,7 +230,7 @@ mod tests {
     #[test]
     fn disabled_direct_messages_take_the_button_away() {
         let other = (Whose::Other, Seen::Online, Some(Role::Member));
-        let offered = offered(Role::Member, other, None, FeatureState::Disabled);
+        let offered = offered(no, other, None, FeatureState::Disabled);
         assert_eq!(offered, [CardAction::Block, CardAction::Volume]);
     }
 }

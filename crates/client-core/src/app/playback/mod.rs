@@ -20,7 +20,7 @@ mod volume;
 pub(crate) use address::{note_address, note_title};
 pub use bar::BarShown;
 pub(crate) use bar::{BarNeeded, FullscreenBar};
-pub(crate) use control::{Control, control};
+pub(crate) use control::{Control, Controller, control};
 pub use layout::Neighbours;
 pub(crate) use position::{changes_in, drawn, position, sent, wait_left};
 pub use reorder::DropSide;

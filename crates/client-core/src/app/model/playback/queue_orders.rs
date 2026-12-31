@@ -2,7 +2,7 @@
 //! alone. The server checks the rights and remains the judge; nothing changes
 //! here before it says so.
 
-use disvoice_protocol::{PlaybackMedia, PlaybackRequest, Role};
+use disvoice_protocol::{PlaybackMedia, PlaybackRequest};
 
 use super::super::super::command::Command;
 use super::super::super::intent::QueueOrder;
@@ -31,9 +31,9 @@ impl AppModel {
                 let clears = takes_away(&facts, (media, asked));
                 (clears && self.first_press(Pressed::Whole(of))).then_some(clear)
             }
-            // Made an admin meanwhile, it would empty the queue of all.
+            // Given the right to moderate meanwhile, it would empty the queue of all.
             QueueOrder::ClearMine => {
-                let mine = state.role() == Role::Member && facts.may_clear(media).is_ok();
+                let mine = facts.moderates().is_err() && facts.may_clear(media).is_ok();
                 (mine && self.first_press(Pressed::Whole(of))).then_some(clear)
             }
             QueueOrder::Stop => {
@@ -42,9 +42,9 @@ impl AppModel {
                 stops.then_some(PlaybackRequest::StopPlayback { channel_id, media })
             }
             QueueOrder::Move { entry, onto } => facts
-                .admin()
-                .ok()
-                .and_then(|()| moved(facts.queue(media), entry, onto)),
+                .orders()
+                .then(|| moved(facts.queue(media), entry, onto))
+                .flatten(),
         };
         let request = request.map(|request| order(server, request, None));
         request.into_iter().collect()
@@ -68,10 +68,10 @@ impl AppModel {
     }
 }
 
-/// Would this order of an admin take something away, and may I?
+/// Would this order on the queue of all take something away, and may I?
 fn takes_away(facts: &ChannelFacts<'_>, (media, order): (PlaybackMedia, QueueOrder)) -> bool {
     match order {
-        QueueOrder::Clear => facts.admin().is_ok() && facts.may_clear(media).is_ok(),
+        QueueOrder::Clear => facts.moderates().is_ok() && facts.may_clear(media).is_ok(),
         QueueOrder::Stop => facts.may_stop(media).is_ok(),
         QueueOrder::ClearMine | QueueOrder::Move { .. } => false,
     }

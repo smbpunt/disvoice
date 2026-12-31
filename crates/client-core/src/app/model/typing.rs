@@ -14,7 +14,8 @@ use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::servers::ServerId;
-use crate::state::{Entry, PlaceInfo};
+use crate::state::PlaceInfo;
+use crate::state::rights::ChannelAction;
 
 /// How long a signal received stays shown.
 const SHOWN_FOR: Duration = Duration::from_secs(TYPING_TTL_SECS);
@@ -123,7 +124,7 @@ impl AppModel {
         // F336).
         let conversation = states.state(server).is_some_and(|state| {
             matches!(state.place(channel), Some(PlaceInfo::Conversation(_)))
-                && state.entry(channel) == Entry::Open
+                && state.may_in(channel, ChannelAction::Write)
         });
         let in_voice_here = states
             .active_voice()

@@ -3,17 +3,19 @@
 //! (F115). Who is mentioned is said by the server (`mentions` of the
 //! message); the client only proposes text and signals it.
 
-use disvoice_protocol::{ChannelId, ChatMessage, EVERYONE_MENTION, Role};
+use disvoice_protocol::{ChannelId, ChatMessage, EVERYONE_MENTION};
 
 use super::super::command::Command;
 use super::super::composer::Arrow;
 use super::super::intent::{Field, Intent};
 use super::super::states::ServerStates;
 use super::AppModel;
+use crate::state::rights::ChannelAction;
 use crate::state::{PlaceInfo, ServerState};
 
 /// Nicknames proposed in a channel: online users and authors of the
-/// loaded messages, except oneself; `all` for an admin (F114). In a
+/// loaded messages, except oneself; `all` for
+/// whoever may mention everyone (F114). In a
 /// conversation, its other participants only, never `all` (F316).
 pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String> {
     let me = state.user_id();
@@ -35,7 +37,9 @@ pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String>
         .iter()
         .filter(|message| message.author_id != me)
         .map(|message| message.author_nickname.to_string());
-    let everyone = (state.role() == Role::Admin).then(|| EVERYONE_MENTION.to_owned());
+    let everyone = state
+        .may_in(channel, ChannelAction::MentionEveryone)
+        .then(|| EVERYONE_MENTION.to_owned());
     online.chain(authors).chain(everyone).collect()
 }
 

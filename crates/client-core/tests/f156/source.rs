@@ -93,7 +93,13 @@ fn string(chars: &[char], mut at: usize, hashes: usize, out: &mut String) -> usi
     out.push('"');
     while at < chars.len() {
         match chars[at] {
-            '\\' if hashes == 0 => at += 2,
+            '\\' if hashes == 0 => {
+                // A string cut at the end of a line keeps its line.
+                if chars.get(at + 1) == Some(&'\n') {
+                    out.push('\n');
+                }
+                at += 2;
+            }
             '"' if (0..hashes).all(|k| chars.get(at + 1 + k) == Some(&'#')) => {
                 out.push('"');
                 return at + 1 + hashes;

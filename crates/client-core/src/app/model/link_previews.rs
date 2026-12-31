@@ -11,13 +11,11 @@
 //!
 //! The entry of the menu of a message that removes a preview is offered to its author and to an
 //! admin of the server, for any message he reads, in a channel as in a
-//! conversation he is in: the right is read in his role on the server, not
-//! in `Authority::Participant`, which an admin has too and which moderates
-//! nothing there (F394, F395). The server checks it again.
+//! conversation he is in, where he moderates nothing else (F394, F395). The server checks it again.
 
 use disvoice_protocol::{
     ChatMessage, ClientMessage, FeatureState, LinkPreview, LinkPreviewRequest, MessageContent,
-    MessageId, PreviewAddress, Role,
+    MessageId, PreviewAddress,
 };
 use disvoice_text::first_link;
 
@@ -30,6 +28,7 @@ use super::super::states::ServerStates;
 use super::AppModel;
 use super::bodies::{Kept, Place, spoilers};
 use crate::servers::ServerId;
+use crate::state::rights::{MemberGesture, MessageGesture};
 use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
@@ -59,11 +58,9 @@ impl AppModel {
     /// May I remove the preview of this message (F394, F395)? Its author
     /// may, and an admin of the server.
     pub(crate) fn may_remove_preview(state: &ServerState, message: &ChatMessage) -> bool {
-        message.author_id == state.user_id()
-            || match state.role() {
-                Role::Admin => true,
-                Role::Member => false,
-            }
+        let removes = MessageGesture::RemovePreview;
+        let gesture = MemberGesture::Message(message.channel_id, removes);
+        state.may_on(message.author_id, gesture)
     }
 
     /// Actions on the link previews.

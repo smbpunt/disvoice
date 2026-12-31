@@ -4,14 +4,14 @@
 //! checks each request and remains the judge.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelKind, FeatureState, PlaybackEntry, PlaybackMedia,
-    PlaybackPolicy, PlaybackState, Role, UserId,
+    ChannelId, FeatureState, PlaybackEntry, PlaybackMedia, PlaybackState, UserId,
 };
 
-use super::{Control, control};
+use super::{Control, Controller, control};
 use crate::app::composer::command::CommandWord;
 use crate::state::ServerState;
 use crate::state::playback::PlayingNow;
+use crate::state::rights::{ChannelAction, ServerRight};
 
 /// Why nothing is sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -49,26 +49,14 @@ pub(crate) struct ChannelFacts<'a> {
     state: &'a ServerState,
     channel: ChannelId,
     present: Vec<UserId>,
-    policy: PlaybackPolicy,
 }
 
 impl<'a> ChannelFacts<'a> {
     pub(crate) fn of(state: &'a ServerState, channel: ChannelId) -> Self {
-        let info = state.channel(channel);
         Self {
             state,
             channel,
             present: state.voice_participants(channel),
-            policy: info.map_or(PlaybackPolicy::Nobody, |info| match info.kind {
-                // A guest of a reserved channel launches nothing there.
-                ChannelKind::Voice { .. }
-                    if info.audience == ChannelAudience::Admins && state.role() != Role::Admin =>
-                {
-                    PlaybackPolicy::Nobody
-                }
-                ChannelKind::Voice { playback, .. } => playback,
-                ChannelKind::Text => PlaybackPolicy::Nobody,
-            }),
         }
     }
 
@@ -87,7 +75,7 @@ impl<'a> ChannelFacts<'a> {
 
     /// Do I control this item (F522)?
     pub(crate) fn controls(&self, entry: &PlaybackEntry) -> bool {
-        let me = (self.state.user_id(), self.state.role());
+        let me = Controller::of(self.state, self.channel);
         control(me, entry.requester.user_id, &self.present) == Control::Mine
     }
 
@@ -123,11 +111,9 @@ impl<'a> ChannelFacts<'a> {
     /// May I launch music, or a video, here now (F541, F546)?
     pub(crate) fn may_launch(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
         self.enabled()?;
-        match (self.policy, self.state.role()) {
-            (PlaybackPolicy::Everyone, _) | (PlaybackPolicy::Admins, Role::Admin) => {}
-            (PlaybackPolicy::Admins, Role::Member) | (PlaybackPolicy::Nobody, _) => {
-                return Err(PlaybackRefusal::NotAllowed);
-            }
+        let launches = ChannelAction::LaunchPlayback;
+        if !self.state.may_in(self.channel, launches) {
+            return Err(PlaybackRefusal::NotAllowed);
         }
         match media {
             PlaybackMedia::Music => self.music_program(),
@@ -144,7 +130,7 @@ impl<'a> ChannelFacts<'a> {
     ) -> Result<PlaybackMedia, PlaybackRefusal> {
         self.enabled()?;
         if word == CommandWord::Stop {
-            self.admin()?;
+            self.moderates()?;
         }
         let media = match named {
             Some(media) => media,
@@ -224,15 +210,20 @@ impl<'a> ChannelFacts<'a> {
 
     /// All of it, what plays and its queue (F524)?
     pub(crate) fn may_stop(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
-        self.admin().and_then(|()| self.playing(media).map(|_| ()))
+        self.moderates()
+            .and_then(|()| self.playing(media).map(|_| ()))
     }
 
-    /// Admins alone stop it, empty it or change its order (F524, F562).
-    pub(crate) fn admin(&self) -> Result<(), PlaybackRefusal> {
-        match self.state.role() {
-            Role::Admin => Ok(()),
-            Role::Member => Err(PlaybackRefusal::AdminOnly),
-        }
+    /// May I stop everything and empty the queue of all (F524)?
+    pub(crate) fn moderates(&self) -> Result<(), PlaybackRefusal> {
+        let moderates = self.state.may(ServerRight::ModerateVoice);
+        moderates.then_some(()).ok_or(PlaybackRefusal::AdminOnly)
+    }
+
+    /// May I change the order of the queue (F562)?
+    pub(crate) fn orders(&self) -> bool {
+        let orders = ChannelAction::ControlPlayback;
+        self.state.may_in(self.channel, orders)
     }
 
     fn may_remove(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
@@ -247,14 +238,13 @@ impl<'a> ChannelFacts<'a> {
         }
     }
 
-    /// Would "clear" remove something, of all for an admin, of mine otherwise?
+    /// Would "clear" remove something, of all for whoever moderates, of
+    /// mine otherwise?
     pub(crate) fn may_clear(&self, media: PlaybackMedia) -> Result<(), PlaybackRefusal> {
         self.playing(media)?;
         let me = self.state.user_id();
-        let goes = |entry: &PlaybackEntry| match self.state.role() {
-            Role::Admin => true,
-            Role::Member => entry.requester.user_id == me,
-        };
+        let all = self.moderates().is_ok();
+        let goes = |entry: &PlaybackEntry| all || entry.requester.user_id == me;
         let clears = self.queue(media).iter().any(goes);
         clears.then_some(()).ok_or(PlaybackRefusal::NothingToClear)
     }

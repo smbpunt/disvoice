@@ -1,8 +1,8 @@
 //! Videos as the server tells them (protocol 12).
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, Role, ShareInfo, SharePolicy, UserId, VideoEvent, VideoKind,
-    VideoLimits, VideoSlot, ViewMark, ViewVersion, WantedVersions, WebcamInfo,
+    ChannelId, ShareInfo, UserId, VideoEvent, VideoKind, VideoLimits, VideoSlot, ViewMark,
+    ViewVersion, WantedVersions, WebcamInfo,
 };
 
 use super::ServerState;
@@ -66,30 +66,6 @@ impl ServerState {
     /// known to the sharer and the admins only, empty for anyone else.
     pub fn share_watchers(&self, sharer: UserId) -> &[UserId] {
         self.share_watchers.get(&sharer).map_or(&[], Vec::as_slice)
-    }
-
-    /// Does the right of this voice channel let me turn on my webcam (F469)?
-    /// The server remains the judge.
-    pub fn may_film(&self, channel_id: ChannelId) -> bool {
-        match self.channel(channel_id).map(|channel| channel.kind) {
-            Some(ChannelKind::Voice { webcam, .. }) => self.allows(webcam),
-            Some(ChannelKind::Text) | None => false,
-        }
-    }
-
-    /// Does the right of this voice channel let me share a screen or a window
-    /// (F119)? The server remains the judge.
-    pub fn may_share(&self, channel_id: ChannelId) -> bool {
-        self.channel_share(channel_id)
-            .is_some_and(|policy| self.allows(policy))
-    }
-
-    fn allows(&self, policy: SharePolicy) -> bool {
-        match policy {
-            SharePolicy::Everyone => true,
-            SharePolicy::Admins => self.role == Role::Admin,
-            SharePolicy::Nobody => false,
-        }
     }
 
     pub(super) fn share_started(&mut self, share: ShareInfo) {

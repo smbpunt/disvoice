@@ -7,17 +7,15 @@ fn standing(online: bool, own: bool, admin: bool, pinned: bool) -> Standing {
     Standing {
         online,
         own,
-        authority: if admin {
-            Authority::Admin
-        } else {
-            Authority::Member
-        },
-        entry: Entry::Open,
+        writes: true,
+        reacts: true,
         pin: if pinned {
             PinState::Pinned
         } else {
             PinState::Unpinned
         },
+        pins: admin,
+        deletes: own || admin,
         preview: false,
     }
 }
@@ -63,26 +61,23 @@ fn an_admin_pins_and_deletes_any_message() {
 /// pins any message and deletes only their own.
 #[test]
 fn a_participant_pins_and_deletes_only_their_own() {
-    use disvoice_protocol::Role;
-    for role in [Role::Member, Role::Admin] {
-        let direct = |own, pinned| Standing {
-            authority: Authority::Participant,
-            ..standing(true, own, role == Role::Admin, pinned)
-        };
-        assert_eq!(
-            permitted(direct(false, false)),
-            [React, Reply, Pin, CopyText],
-            "{role:?}"
-        );
-        assert_eq!(
-            permitted(direct(false, true)),
-            [React, Reply, Unpin, CopyText]
-        );
-        assert_eq!(
-            permitted(direct(true, false)),
-            [React, Reply, Edit, Pin, CopyText, Delete]
-        );
-    }
+    // The rights of a participant: `state/tests/rights.rs`.
+    let direct = |own, pinned| Standing {
+        pins: true,
+        ..standing(true, own, false, pinned)
+    };
+    assert_eq!(
+        permitted(direct(false, false)),
+        [React, Reply, Pin, CopyText]
+    );
+    assert_eq!(
+        permitted(direct(false, true)),
+        [React, Reply, Unpin, CopyText]
+    );
+    assert_eq!(
+        permitted(direct(true, false)),
+        [React, Reply, Edit, Pin, CopyText, Delete]
+    );
 }
 
 /// F332, F336, F339: where the composer is replaced, nothing adds to the
@@ -90,21 +85,31 @@ fn a_participant_pins_and_deletes_only_their_own() {
 /// deleting my message stay.
 #[test]
 fn a_replaced_composer_leaves_only_what_removes() {
-    let user = disvoice_protocol::UserId::new(2).unwrap();
-    for entry in [
-        Entry::Blocked(user),
-        Entry::ReadOnly(user),
-        Entry::Refused(user),
-    ] {
-        let closed = |own, pinned| Standing {
-            authority: Authority::Participant,
-            entry,
-            ..standing(true, own, false, pinned)
-        };
-        assert_eq!(permitted(closed(false, false)), [CopyText]);
-        assert_eq!(permitted(closed(false, true)), [Unpin, CopyText]);
-        assert_eq!(permitted(closed(true, false)), [CopyText, Delete]);
-    }
+    let closed = |own, pinned| Standing {
+        writes: false,
+        reacts: false,
+        pins: pinned,
+        ..standing(true, own, false, pinned)
+    };
+    assert_eq!(permitted(closed(false, false)), [CopyText]);
+    assert_eq!(permitted(closed(false, true)), [Unpin, CopyText]);
+    assert_eq!(permitted(closed(true, false)), [CopyText, Delete]);
+}
+
+/// Two rights: reacting without writing, and the reverse.
+#[test]
+fn reacting_and_writing_do_not_depend_on_each_other() {
+    let mine = standing(true, true, false, false);
+    let reacts_only = Standing {
+        writes: false,
+        ..mine
+    };
+    assert_eq!(permitted(reacts_only), [React, CopyText, Delete]);
+    let writes_only = Standing {
+        reacts: false,
+        ..mine
+    };
+    assert_eq!(permitted(writes_only), [Reply, Edit, CopyText, Delete]);
 }
 
 /// F206, F211: offline, reacting and replying are gone; the rest stays

@@ -22,6 +22,7 @@ use crate::state::ServerState;
 use crate::state::draft_files::{
     AttachRefusal, DraftFile, DraftFileId, DraftFileStatus, DraftFiles, Unprepared,
 };
+use crate::state::rights::ChannelAction;
 
 /// Draft of a channel of a server.
 pub(crate) type Place = (ServerId, ChannelId);
@@ -203,7 +204,7 @@ impl AppModel {
         let Some(state) = states.state(place.0) else {
             return Vec::new();
         };
-        let right = (state.channel_files(place.1), state.role());
+        let allowed = state.may_in(place.1, ChannelAction::SendFiles);
         let max = state.file_limits().max_file_bytes;
         let editing = self.composer.editing().is_some();
         let mut commands = Vec::new();
@@ -215,7 +216,7 @@ impl AppModel {
                 // Editing a message removes files, never adds one (F238).
                 (true, _) => Err(AttachRefusal::WhileEditing),
                 (false, None) => Err(AttachRefusal::Unreadable(source_text(&source))),
-                (false, Some(name)) => list.begin(id, name, source.key(), right),
+                (false, Some(name)) => list.begin(id, name, source.key(), allowed),
             };
             match begun {
                 Ok(()) => commands.push(Command::PrepareFile(Box::new(PrepareRequest {

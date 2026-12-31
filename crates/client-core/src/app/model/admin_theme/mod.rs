@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_protocol::{Role, ThemeId};
+use disvoice_protocol::ThemeId;
 
 use super::super::command::Command;
 use super::super::intent::{AdminTab, SendId, ServerThemeIntent};
@@ -21,6 +21,7 @@ use super::super::states::ServerStates;
 use super::super::themes::import::{ImportRefusal, PreparedTheme};
 use super::AppModel;
 use crate::servers::ServerId;
+use crate::state::rights::ServerRight;
 pub(crate) use step::{Failure, Offer, Since, Step, Upload};
 
 /// The theme this client gave: shown until the server gives it back, and if
@@ -130,7 +131,10 @@ impl AppModel {
         if let ServerThemeIntent::Choose(server, path) = action {
             return self.choose_server_theme(server, path, states);
         }
-        let Some(server) = self.theme_tab().filter(|server| admin_of(states, *server)) else {
+        let Some(server) = self
+            .theme_tab()
+            .filter(|server| administers(states, *server))
+        else {
             return Vec::new();
         };
         match action {
@@ -154,7 +158,7 @@ impl AppModel {
             .admin_themes
             .get(server)
             .is_some_and(|work| work.step.busy() && !matches!(work.step, Step::Preparing(_)));
-        if waits || !admin_of(states, server) || self.slot(server).is_none() {
+        if waits || !administers(states, server) || self.slot(server).is_none() {
             return Vec::new();
         }
         if let Some(offer) = self.admin_themes.take(server).into_offer() {
@@ -221,7 +225,7 @@ impl AppModel {
         let servers: Vec<ServerId> = self.admin_themes.works.keys().copied().collect();
         for server in servers {
             let online = self.slot(server).is_some_and(super::Slot::is_online);
-            if online && !admin_of(states, server) {
+            if online && !administers(states, server) {
                 self.admin_themes.stop(server);
                 continue;
             }
@@ -259,10 +263,10 @@ impl Work {
     }
 }
 
-/// Am I an admin of `server`, as it last said?
-fn admin_of(states: &dyn ServerStates, server: ServerId) -> bool {
+/// May I administer `server`, as it last said?
+fn administers(states: &dyn ServerStates, server: ServerId) -> bool {
     let state = states.state(server);
-    state.is_some_and(|state| state.role() == Role::Admin)
+    state.is_some_and(|state| state.may(ServerRight::Administer))
 }
 
 fn announced(states: &dyn ServerStates, server: ServerId) -> Option<ThemeId> {

@@ -28,6 +28,7 @@ use crate::media::{
     SendState, ShareQuality, ShareSupport, SourceEnd, SourceKey, SourceTitle, VideoId,
 };
 use crate::servers::{ServerId, VoiceStatus};
+use crate::state::rights::MemberGesture;
 
 /// Where the `screen` session lives: server and active voice channel.
 pub(crate) type Place = (ServerId, ChannelId);
@@ -306,7 +307,7 @@ impl AppModel {
             return self.stop_own_share(ShareEnd::Requested, states);
         }
         let known = state.shares().iter().any(|share| share.user_id == user);
-        if state.role() != disvoice_protocol::Role::Admin || !known {
+        if !state.may_on(user, MemberGesture::StopShare) || !known {
             return Vec::new();
         }
         let message = ClientMessage::StopShare {

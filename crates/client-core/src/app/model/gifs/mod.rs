@@ -26,7 +26,7 @@ use crate::app::reactions::PickerTarget;
 use crate::app::states::ServerStates;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
-use crate::state::draft_files::may_attach;
+use crate::state::rights::ChannelAction;
 pub(super) use changes::gif_name;
 pub(crate) use fetch::Fetcher;
 pub(crate) use imports::{ImportStage, Imports};
@@ -138,9 +138,7 @@ impl GifsState {
 /// judges again on every send.
 pub(crate) fn tab_allowed(state: &ServerState, channel: disvoice_protocol::ChannelId) -> bool {
     state.gif_library() == GifLibraryState::Enabled
-        && state
-            .channel_files(channel)
-            .is_some_and(|policy| may_attach(policy, state.role()))
+        && state.may_in(channel, ChannelAction::SendFiles)
 }
 
 impl AppModel {

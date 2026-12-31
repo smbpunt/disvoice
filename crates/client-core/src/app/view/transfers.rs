@@ -13,7 +13,7 @@ use super::super::model::transfers::outbox::{FileStage, Send, SendId, SendStage}
 use super::DraftFileView;
 use crate::i18n::{FilesLabel, Lang, TransferLabel, downloaded, file_progress, file_size};
 use crate::state::ServerState;
-use crate::state::draft_files::may_attach;
+use crate::state::rights::ChannelAction;
 
 /// Files around the composer.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -113,9 +113,7 @@ pub(super) fn composer_files(
 ) -> ComposerFilesView {
     let lang = model.lang();
     let editing = model.composer.editing();
-    let allowed = state
-        .channel_files(place.1)
-        .is_some_and(|policy| may_attach(policy, state.role()));
+    let allowed = state.may_in(place.1, ChannelAction::SendFiles);
     let attach = (online && allowed && editing.is_none())
         .then(|| TransferLabel::Attach.text(lang).to_owned());
     ComposerFilesView {

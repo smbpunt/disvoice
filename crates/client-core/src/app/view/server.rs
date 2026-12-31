@@ -2,7 +2,7 @@
 //! chat or call view (F181, F184), online members (F183), and my
 //! nickname at the bottom of the rooms.
 
-use disvoice_protocol::{ChannelId, Role};
+use disvoice_protocol::ChannelId;
 
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
@@ -14,6 +14,7 @@ use super::{
 };
 use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
+use crate::state::rights::ServerRight;
 use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
@@ -54,12 +55,12 @@ impl AppModel {
             // Microphone and headset are here when there is no voice: otherwise
             // the call bar carries them, whichever server is displayed.
             mute_in_panel: voice::bar(self, states).is_none(),
-            admin: state.role() == Role::Admin,
+            admin: state.may(ServerRight::Administer),
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
             status_menu: presence::menu(self, lang),
             menu: (self.server_menu == Some(slot.id)).then(|| {
                 server_menu(
-                    state.role(),
+                    state.may(ServerRight::Administer),
                     invite.is_some(),
                     state.features().server_photo,
                 )

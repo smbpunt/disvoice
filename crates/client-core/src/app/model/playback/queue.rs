@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, PlaybackEvent, PlaybackMedia, PlaybackRequest, PlaybackStopReason, Role,
+    ChannelId, PlaybackEvent, PlaybackMedia, PlaybackRequest, PlaybackStopReason,
 };
 
 use super::super::super::command::Command;
@@ -18,11 +18,12 @@ use super::{Place, QueueOf, playing, request};
 use crate::desktop::WindowSeen;
 use crate::servers::ServerId;
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
-/// Do I see the queues of this voice channel (F543)? From inside, or as an
-/// admin.
+/// Do I see the queues of this voice channel (F543)? From inside, or with
+/// the right to moderate the voice.
 pub(crate) fn sees_queue(state: &ServerState, channel: ChannelId) -> bool {
-    state.role() == Role::Admin || state.active_voice_channel() == Some(channel)
+    state.may(ServerRight::ModerateVoice) || state.active_voice_channel() == Some(channel)
 }
 
 impl AppModel {

@@ -23,6 +23,7 @@ use crate::cut::CutTicket;
 use crate::servers::events::{ServerFrame, VoiceStatus};
 use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
+use crate::state::rights::ServerRight;
 use pending::Pending;
 use watched::Watched;
 
@@ -205,8 +206,8 @@ impl Online<'_> {
     }
 
     /// Announces to the microphone gate what this message closes: the
-    /// microphone, or the priority speaker key when I lose the admin role
-    /// (F431).
+    /// microphone, or the priority speaker key when I lose its
+    /// right (F431).
     fn announced_cut(&self, message: &ServerMessage) -> Option<CutTicket> {
         if self.cuts_my_microphone(message) {
             return Some(self.link.shared.cuts.announce());
@@ -222,13 +223,8 @@ impl Online<'_> {
     /// Announces the loss of the right to speak with priority, for a member
     /// of the active voice's server.
     fn announced_role(&self, role: Role) -> Option<CutTicket> {
-        match role {
-            Role::Admin => None,
-            Role::Member => self
-                .link
-                .is_active()
-                .then(|| self.link.shared.cuts.announce_priority_loss()),
-        }
+        let lost = !ServerRight::ModerateVoice.given_by(role);
+        (lost && self.link.is_active()).then(|| self.link.shared.cuts.announce_priority_loss())
     }
 
     /// Does this message close my microphone on the active voice's server

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::*;
 
 const MAX: u64 = 10 * 1024 * 1024;
-const EVERYONE: (Option<FilePolicy>, Role) = (Some(FilePolicy::Everyone), Role::Member);
+const ALLOWED: bool = true;
 
 fn name(text: &str) -> FileName {
     FileName::new(text).unwrap_or_else(|error| panic!("{error}"))
@@ -49,14 +49,14 @@ fn a_sixth_file_is_refused() {
     let mut draft = DraftFiles::default();
     for (index, id) in ids().take(5).enumerate() {
         let file = format!("{index}.pdf");
-        assert_eq!(draft.begin(id, name(&file), path(&file), EVERYONE), Ok(()));
+        assert_eq!(draft.begin(id, name(&file), path(&file), ALLOWED), Ok(()));
     }
-    let sixth = draft.begin(DraftFileId(99), name("6.pdf"), path("6.pdf"), EVERYONE);
+    let sixth = draft.begin(DraftFileId(99), name("6.pdf"), path("6.pdf"), ALLOWED);
     assert_eq!(sixth, Err(AttachRefusal::TooMany));
     assert_eq!(draft.files().len(), 5);
     // Room again once one is removed.
     assert!(draft.remove(DraftFileId(1)));
-    let again = draft.begin(DraftFileId(99), name("6.pdf"), path("6.pdf"), EVERYONE);
+    let again = draft.begin(DraftFileId(99), name("6.pdf"), path("6.pdf"), ALLOWED);
     assert_eq!(again, Ok(()));
 }
 
@@ -67,7 +67,7 @@ fn a_file_just_above_the_maximum_is_refused() {
     let mut draft = DraftFiles::default();
     let [at_max, above, huge] = [DraftFileId(1), DraftFileId(2), DraftFileId(3)];
     for (id, file) in [(at_max, "a"), (above, "b"), (huge, "c")] {
-        assert_eq!(draft.begin(id, name(file), path(file), EVERYONE), Ok(()));
+        assert_eq!(draft.begin(id, name(file), path(file), ALLOWED), Ok(()));
     }
     assert_eq!(draft.finish(at_max, on_disk("a", MAX), limits), Ok(()));
     let refused = draft.finish(above, on_disk("b", MAX + 1), limits);
@@ -90,7 +90,7 @@ fn a_file_just_above_the_maximum_is_refused() {
 fn an_empty_file_is_refused() {
     let mut draft = DraftFiles::default();
     assert_eq!(
-        draft.begin(DraftFileId(1), name("e"), path("e"), EVERYONE),
+        draft.begin(DraftFileId(1), name("e"), path("e"), ALLOWED),
         Ok(())
     );
     let empty = draft.finish(
@@ -105,14 +105,14 @@ fn an_empty_file_is_refused() {
 #[test]
 fn the_same_file_is_not_attached_twice() {
     let mut draft = DraftFiles::default();
-    let first = draft.begin(DraftFileId(1), name("a"), path("/x/a"), EVERYONE);
+    let first = draft.begin(DraftFileId(1), name("a"), path("/x/a"), ALLOWED);
     assert_eq!(first, Ok(()));
-    let again = draft.begin(DraftFileId(2), name("a"), path("/x/a"), EVERYONE);
+    let again = draft.begin(DraftFileId(2), name("a"), path("/x/a"), ALLOWED);
     assert_eq!(again, Err(AttachRefusal::Duplicate));
     // The same pasted image twice: known once read.
     let limits = FileLimits::default();
     for id in [DraftFileId(3), DraftFileId(4)] {
-        assert_eq!(draft.begin(id, name("image.png"), None, EVERYONE), Ok(()));
+        assert_eq!(draft.begin(id, name("image.png"), None, ALLOWED), Ok(()));
     }
     assert_eq!(draft.finish(DraftFileId(3), pasted(7), limits), Ok(()));
     let second = draft.finish(DraftFileId(4), pasted(7), limits);
@@ -122,22 +122,16 @@ fn the_same_file_is_not_attached_twice() {
 
 #[test]
 fn files_are_refused_where_i_may_not_send_them() {
-    let cases = [
-        (Some(FilePolicy::Everyone), Role::Member, true),
-        (Some(FilePolicy::Admins), Role::Member, false),
-        (Some(FilePolicy::Admins), Role::Admin, true),
-        (Some(FilePolicy::Nobody), Role::Admin, false),
-        (None, Role::Admin, false),
-    ];
-    for (policy, role, allowed) in cases {
+    // Who may, by role and by policy: `tests/rights.rs`.
+    for allowed in [true, false] {
         let mut draft = DraftFiles::default();
-        let begun = draft.begin(DraftFileId(1), name("a"), path("a"), (policy, role));
+        let begun = draft.begin(DraftFileId(1), name("a"), path("a"), allowed);
         let expected = if allowed {
             Ok(())
         } else {
             Err(AttachRefusal::NotAllowed)
         };
-        assert_eq!(begun, expected, "{policy:?} {role:?}");
+        assert_eq!(begun, expected, "{allowed}");
     }
 }
 
@@ -146,13 +140,13 @@ fn an_unreadable_or_refused_file_leaves_the_draft_with_its_name() {
     let mut draft = DraftFiles::default();
     let limits = FileLimits::default();
     assert_eq!(
-        draft.begin(DraftFileId(1), name("a.pdf"), path("a"), EVERYONE),
+        draft.begin(DraftFileId(1), name("a.pdf"), path("a"), ALLOWED),
         Ok(())
     );
     let outcome = draft.finish(DraftFileId(1), Err(Unprepared::Unreadable), limits);
     assert_eq!(outcome, Err(AttachRefusal::Unreadable("a.pdf".into())));
     assert_eq!(
-        draft.begin(DraftFileId(2), name("b.png"), path("b"), EVERYONE),
+        draft.begin(DraftFileId(2), name("b.png"), path("b"), ALLOWED),
         Ok(())
     );
     let image = Unprepared::Image(ImageRefusal::TooManyPixels);
@@ -162,7 +156,7 @@ fn an_unreadable_or_refused_file_leaves_the_draft_with_its_name() {
     assert!(draft.files().is_empty());
     // Removed while being prepared: its outcome is forgotten, even a refusal.
     assert_eq!(
-        draft.begin(DraftFileId(3), name("c"), path("c"), EVERYONE),
+        draft.begin(DraftFileId(3), name("c"), path("c"), ALLOWED),
         Ok(())
     );
     assert!(draft.remove(DraftFileId(3)));
@@ -174,7 +168,7 @@ fn an_unreadable_or_refused_file_leaves_the_draft_with_its_name() {
 #[test]
 fn an_image_rewritten_in_jpeg_takes_the_jpeg_extension() {
     let mut draft = DraftFiles::default();
-    let begun = draft.begin(DraftFileId(1), name("photo.webp"), path("p"), EVERYONE);
+    let begun = draft.begin(DraftFileId(1), name("photo.webp"), path("p"), ALLOWED);
     assert_eq!(begun, Ok(()));
     let converted = on_disk("p", 10).map(|loaded| Loaded {
         conversion: Conversion::ToJpeg,

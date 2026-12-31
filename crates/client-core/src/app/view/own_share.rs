@@ -1,7 +1,7 @@
 //! My own share as I see it in the call (F459), and who watches a share, told
 //! to the one who shares and to the admins (F460).
 
-use disvoice_protocol::{Role, UserId};
+use disvoice_protocol::UserId;
 
 use super::super::model::{AppModel, OwnShare};
 use super::super::states::ServerStates;
@@ -12,12 +12,13 @@ use crate::i18n::{Lang, ShareLabel, ShareText};
 use crate::media::VideoId;
 use crate::servers::ServerId;
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// How many watch the share of `sharer`, and who. The server tells it to the
 /// sharer and the admins only; `None` for the others, a demoted admin
 /// included.
 pub(super) fn watchers(model: &AppModel, state: &ServerState, sharer: UserId) -> Option<String> {
-    if sharer != state.user_id() && state.role() != Role::Admin {
+    if sharer != state.user_id() && !state.may(ServerRight::ModerateVoice) {
         return None;
     }
     let watchers = state.share_watchers(sharer).iter();

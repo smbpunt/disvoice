@@ -3,7 +3,7 @@
 //! the right (admins only) and the state of the library; its refusals are said
 //! in the tab. What changes in the list is in [`super::changes`].
 
-use disvoice_protocol::{ClientMessage, FileRequest, GifId, GifLibraryState, Role};
+use disvoice_protocol::{ClientMessage, FileRequest, GifId, GifLibraryState};
 
 use super::changes::no_longer_there;
 use super::{Lookup, Owner, lookup};
@@ -17,6 +17,7 @@ use crate::app::panels::admin::AdminPanel;
 use crate::app::states::ServerStates;
 use crate::i18n::{GifText, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
+use crate::state::rights::ServerRight;
 
 impl AppModel {
     /// Server of the open admin menu, on its "GIF" tab.
@@ -37,7 +38,7 @@ impl AppModel {
     ) -> Option<String> {
         let state = states.state(panel.server)?;
         let shown = panel.tab == AdminTab::Gifs
-            && state.role() == Role::Admin
+            && state.may(ServerRight::ManageGifs)
             && state.gif_library() == GifLibraryState::Enabled;
         if !shown {
             return None;

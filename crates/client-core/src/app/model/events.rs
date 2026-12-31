@@ -1,7 +1,7 @@
 //! Server events: connection state, synchronization and
 //! real-time messages (F35).
 
-use disvoice_protocol::{History, MessageId, Role, ServerMessage, UserId};
+use disvoice_protocol::{History, MessageId, ServerMessage, UserId};
 
 use super::super::command::Command;
 use super::super::states::ServerStates;
@@ -142,8 +142,8 @@ impl AppModel {
                 commands.extend(self.drop_gone_channel_levels(server, states));
                 commands
             }
-            ServerMessage::RoleChanged { user_id, role } => {
-                self.role_changed(server, *user_id, *role, states);
+            ServerMessage::RoleChanged { user_id, .. } => {
+                self.role_changed(server, *user_id, states);
                 Vec::new()
             }
             ServerMessage::ShareStarted { share } => {
@@ -257,16 +257,10 @@ impl AppModel {
 
     /// A role changes: ours makes the administration menu appear or
     /// disappear.
-    fn role_changed(
-        &mut self,
-        server: ServerId,
-        user: UserId,
-        role: Role,
-        states: &dyn ServerStates,
-    ) {
+    fn role_changed(&mut self, server: ServerId, user: UserId, states: &dyn ServerStates) {
         let me = states.state(server).map(ServerState::user_id);
         if me == Some(user) {
-            self.own_role_changed(server, role);
+            self.own_role_changed(server, states);
         }
     }
 

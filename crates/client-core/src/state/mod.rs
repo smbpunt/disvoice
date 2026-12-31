@@ -46,6 +46,7 @@ pub(crate) mod playback;
 mod priority;
 mod profile;
 mod reactions;
+pub(crate) mod rights;
 #[cfg(feature = "share")]
 pub(crate) mod search;
 pub(crate) mod shown;
@@ -85,11 +86,7 @@ pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pi
 use playback::Playbacks;
 use voice::VoicePresence;
 #[cfg(feature = "share")]
-pub(crate) use {
-    places::{Authority, PlaceInfo},
-    reactions::Chip,
-    window::WindowPlace,
-};
+pub(crate) use {places::PlaceInfo, reactions::Chip, window::WindowPlace};
 
 /// What the client knows about a server it is connected to.
 #[derive(Debug, Clone, PartialEq, Eq)]

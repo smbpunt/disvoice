@@ -149,6 +149,12 @@ fn the_videos_of_a_gone_channel_are_forgotten() {
 /// F469: the right of the channel, for a member and for an admin.
 #[test]
 fn the_right_of_the_channel_says_who_may_film() {
+    let films = |state: &ServerState, channel| {
+        state.may_in(
+            id(channel),
+            crate::state::rights::ChannelAction::TurnWebcamOn,
+        )
+    };
     for (policy, member, admin) in [
         (SharePolicy::Everyone, true, true),
         (SharePolicy::Admins, false, true),
@@ -157,12 +163,12 @@ fn the_right_of_the_channel_says_who_may_film() {
         let mut welcome = welcome();
         welcome.server.channels = vec![voice_channel(10, policy), channel(12)];
         let mut state = ServerState::from_welcome(&welcome);
-        assert_eq!(state.may_film(id(10)), member, "{policy:?}");
-        assert!(!state.may_film(id(12)) && !state.may_film(id(99)));
+        assert_eq!(films(&state, 10), member, "{policy:?}");
+        assert!(!films(&state, 12) && !films(&state, 99));
         state.apply(&ServerMessage::RoleChanged {
             user_id: id(1),
             role: Role::Admin,
         });
-        assert_eq!(state.may_film(id(10)), admin, "{policy:?}");
+        assert_eq!(films(&state, 10), admin, "{policy:?}");
     }
 }

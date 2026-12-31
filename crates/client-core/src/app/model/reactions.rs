@@ -19,6 +19,7 @@ use super::super::states::ServerStates;
 use super::{AppModel, Slot};
 use crate::i18n::{ConnectionText, ReactionText};
 use crate::servers::{RequestError, ServerId};
+use crate::state::rights::ChannelAction;
 use crate::state::{Chip, ServerState};
 
 impl AppModel {
@@ -139,8 +140,8 @@ impl AppModel {
         let Some(chip) = chip(state, channel, message, emoji) else {
             return Vec::new();
         };
-        // Only mine goes where the composer is replaced (F332, F336).
-        if !chip.mine && state.entry(channel) != crate::state::Entry::Open {
+        // Mine always goes, even where nothing is added (F332, F336).
+        if !chip.mine && !state.may_in(channel, ChannelAction::React) {
             return Vec::new();
         }
         let request = if chip.mine {
@@ -167,7 +168,9 @@ impl AppModel {
         let Some((server, channel, state)) = self.shown_chat(states) else {
             return Vec::new();
         };
-        if !state.authority(channel).moderates() || chip(state, channel, message, emoji).is_none() {
+        if !state.may_in(channel, ChannelAction::ClearReaction)
+            || chip(state, channel, message, emoji).is_none()
+        {
             return Vec::new();
         }
         vec![react_request(

@@ -21,6 +21,7 @@ use crate::media::{
     CameraAccess, CameraOption, Definition, PickError, ShareSupport, Smoothness, SourceKey,
     SourceOption, SourcePicture, UnavailableReason,
 };
+use crate::state::rights::ChannelAction;
 
 /// Answer of the engine to the launcher.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +97,9 @@ impl AppModel {
                 if let ShareSupport::Unavailable(reason) = self.share.support {
                     return Some(TabBlock::NoShare(reason));
                 }
-                if !state.is_some_and(|(state, channel)| state.may_share(channel)) {
+                if !state.is_some_and(|(state, channel)| {
+                    state.may_in(channel, ChannelAction::ShareScreen)
+                }) {
                     return Some(TabBlock::ShareNotAllowed);
                 }
                 matches!(self.share.outgoing, Outgoing::Announcing(_)).then_some(TabBlock::Starting)
@@ -105,7 +108,9 @@ impl AppModel {
                 if !self.webcam.here {
                     return Some(TabBlock::NoCameras);
                 }
-                let allowed = state.is_some_and(|(state, channel)| state.may_film(channel));
+                let allowed = state.is_some_and(|(state, channel)| {
+                    state.may_in(channel, ChannelAction::TurnWebcamOn)
+                });
                 (!allowed).then_some(TabBlock::WebcamNotAllowed)
             }
         }

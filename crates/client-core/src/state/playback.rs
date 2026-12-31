@@ -9,11 +9,12 @@ use std::time::Instant;
 use disvoice_protocol::{
     ChannelId, ChannelPlayback, CompanionState, CurrentPlayback, MessageId, PlaybackClock,
     PlaybackEntry, PlaybackEvent, PlaybackHold, PlaybackMedia, PlaybackQueue, PlaybackQueueChange,
-    Role, UserId,
+    UserId,
 };
 
 use super::ServerState;
 use super::nicknames::Renamed;
+use crate::state::rights::ServerRight;
 
 /// Shared clock of an item, and when it arrived: the position it carries is
 /// the one of its sending (F534). No time of the wall is compared.
@@ -216,8 +217,13 @@ impl ServerState {
     /// `user` changed channel or role: if it is me, the queues and the music
     /// program no longer told to me would grow old (F543, F546).
     pub(super) fn follow_queues_told(&mut self, user: UserId) {
-        if user == self.me && self.role != Role::Admin {
+        if user != self.me {
+            return;
+        }
+        if !self.may(ServerRight::Administer) {
             self.playbacks.companion = None;
+        }
+        if !self.may(ServerRight::ModerateVoice) {
             let mine = self.active_voice_channel();
             let queues = &mut self.playbacks.queues;
             queues.retain(|(channel, _), _| Some(*channel) == mine);

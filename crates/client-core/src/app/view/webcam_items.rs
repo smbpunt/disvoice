@@ -2,13 +2,14 @@
 //! them off there, where they stop a share (F477). The others see them in the
 //! call only.
 
-use disvoice_protocol::{ChannelId, Role, UserId};
+use disvoice_protocol::{ChannelId, UserId};
 
 use super::super::intent::{Intent, WebcamIntent};
 use super::super::model::AppModel;
 use super::voice::nickname;
 use crate::i18n::WebcamText;
 use crate::state::ServerState;
+use crate::state::rights::MemberGesture;
 
 /// Webcam of someone else, as an admin sees it in the channel list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,18 +22,16 @@ pub struct WebcamItemView {
     pub turn_off: Intent,
 }
 
-/// Those of the others in this channel; none if I am not an admin.
+/// Those of the others in this channel that I may turn off.
 pub(super) fn items(
     model: &AppModel,
     state: &ServerState,
     channel: ChannelId,
 ) -> Vec<WebcamItemView> {
-    if state.role() != Role::Admin {
-        return Vec::new();
-    }
     let on = state.webcams().iter();
-    let others =
-        on.filter(|webcam| webcam.channel_id == channel && webcam.user_id != state.user_id());
+    let others = on.filter(|webcam| {
+        webcam.channel_id == channel && state.may_on(webcam.user_id, MemberGesture::StopWebcam)
+    });
     let items = others.map(|webcam| WebcamItemView {
         user: webcam.user_id,
         label: WebcamText::On(nickname(state, webcam.user_id)).text(model.lang()),

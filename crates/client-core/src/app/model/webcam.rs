@@ -5,7 +5,7 @@
 //! ([`WebcamCommand`]); its answers and those of the server are in
 //! `webcam_events`.
 
-use disvoice_protocol::{ClientMessage, Role, UserId, VideoRequest};
+use disvoice_protocol::{ClientMessage, UserId, VideoRequest};
 
 use super::super::command::{Command, ShareCommand, ShareRequest, WebcamChoice, WebcamCommand};
 use super::super::intent::{LauncherTab, WebcamIntent};
@@ -14,6 +14,7 @@ use super::AppModel;
 use super::share::request;
 use crate::i18n::Notice;
 use crate::media::CameraKey;
+use crate::state::rights::MemberGesture;
 
 /// Camera seen in the launcher.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -241,7 +242,7 @@ impl AppModel {
             .webcams()
             .iter()
             .any(|webcam| webcam.user_id == user_id);
-        if state.role() != Role::Admin || !on {
+        if !state.may_on(user_id, MemberGesture::StopWebcam) || !on {
             return Vec::new();
         }
         let stop = ClientMessage::Video(VideoRequest::StopWebcam { user_id });

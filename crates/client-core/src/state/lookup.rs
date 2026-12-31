@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, HistoryMode, SelfVoice,
-    ServerAccess, ShareInfo, SharePolicy, UserId, VideoBitrate,
+    ServerAccess, ShareInfo, UserId, VideoBitrate,
 };
 
 use super::ServerState;
@@ -16,15 +16,6 @@ impl ServerState {
     /// Bitrate of new voice channels.
     pub fn default_bitrate(&self) -> Bitrate {
         self.default_bitrate
-    }
-
-    /// Screen-share right of a voice channel (F119); `None` for a text
-    /// or unknown channel.
-    pub fn channel_share(&self, channel_id: ChannelId) -> Option<SharePolicy> {
-        match self.channel(channel_id)?.kind {
-            ChannelKind::Voice { share, .. } => Some(share),
-            ChannelKind::Text => None,
-        }
     }
 
     /// Is this user's microphone muted by an admin (F109)?
