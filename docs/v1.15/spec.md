@@ -1,6 +1,6 @@
 # V1.15 — Écran d'administration et gestes communs
 
-Choix fonctionnels vus avec Bastien le 29/12/2026, à partir de ses captures et de [maquettes cliquables](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé). Prévu pour la `0.15` (décidé par Bastien le 29/12/2026), avec l'[en-tête du serveur](server-header.md), qui a sa propre spec. Les maquettes montrent aussi la suite : [rôles et réglages par catégorie](../v1.16/spec.md) en 1.16, [invitations, places et journal](../v1.17/spec.md) en 1.17. Décisions au § 9. Rien n'est codé.
+Choix fonctionnels vus avec Bastien le 29/12/2026, à partir de ses captures et de [maquettes cliquables](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé). Prévu pour la `0.15` (décidé par Bastien le 29/12/2026), avec l'[en-tête du serveur](server-header.md), qui a sa propre spec. Les maquettes montrent aussi la suite : [rôles et réglages par catégorie](../v1.16/spec.md) en 1.16, [invitations, places et journal](../v1.17/spec.md) en 1.17. Décisions au § 9. Codé dans la `0.15.0-beta.1` : voir la [recette](acceptance.md).
 
 ## 1. Principe
 

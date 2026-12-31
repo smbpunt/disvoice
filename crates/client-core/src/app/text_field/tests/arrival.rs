@@ -1,5 +1,5 @@
-//! F276: Tab and Shift+Tab select the value of the field they reach; a
-//! click places the caret; an empty field is left as it is.
+//! F276, F568: Tab, Shift+Tab and a pencil select the value of the field they
+//! reach; a click places the caret; an empty field is left as it is.
 
 use super::super::*;
 use super::field;
@@ -23,6 +23,22 @@ fn tab_selects_a_filled_field_and_typing_replaces_it() {
     password.set_text("secret");
     password.arrive(FocusArrival::Tab);
     assert_eq!(password.selection(), 0..6);
+}
+
+/// F568: a pencil opens the field on a name: all of it is selected and typing
+/// replaces it; a group without a name opens an empty field.
+#[test]
+fn a_pencil_selects_the_name_it_opens() {
+    let mut name = field("Général");
+    name.move_to(0);
+    name.arrive(FocusArrival::Opened);
+    assert_eq!(name.selected_text(), "Général");
+    name.replace(None, "Raid");
+    assert_eq!(name.text(), "Raid");
+    let mut unnamed = TextField::new(None);
+    let before = unnamed.clone();
+    unnamed.arrive(FocusArrival::Opened);
+    assert_eq!(unnamed, before);
 }
 
 /// An empty field (just below one character) stays as it is.

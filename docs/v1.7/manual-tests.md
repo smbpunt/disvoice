@@ -61,7 +61,7 @@ Fenêtre visible, sans toucher à rien pendant chaque mesure.
 ### Fiche d'un membre
 
 - [x] **T111.1** — La fiche s'ouvre contre le clic depuis la liste des membres, les participants d'un canal, la vue d'appel et le partage ; près de chaque bord et coin ; petite fenêtre (défilement). *(fait le 19/12, Windows)*
-- [x] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche. *(fait le 19/12, Windows)*
+- [x] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche. *(fait le 19/12, Windows ; depuis la `0.15.0-beta.1`, un clic dehors enregistre le pseudo et ferme : T258.5)*
 - [x] **T112.2** — Clic gauche sur l'avatar ou le pseudo d'un auteur (fil, épinglés, résultats), sur une mention, sur un pseudo de « qui a réagi » (l'infobulle disparaît), sur un avatar de l'accueil : la fiche s'ouvre près du clic. Clic droit aux mêmes endroits : menu du message, pas de fiche. Clic sur l'auteur d'un épinglé ou d'un résultat : pas de saut au message. Alignement de l'avatar, avec et sans citation. *(fait le 19/12, Windows)*
 - [ ] **T112.3** — Fiche ouverte, clic droit sur une mention puis clic gauche sur la même : la fiche se ferme, rien d'autre ; un second clic ouvre l'autre fiche.
 - [x] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement. *(fait le 19/12, Windows)*
@@ -76,7 +76,7 @@ Un client admin, l'autre membre.
 
 - [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
 - [ ] **T105.1** — Renommé par un admin pendant que je suis hors ligne : à la reconnexion, une ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » au-dessus du contenu, avec « Fermer » ; une ligne par serveur concerné.
-- [ ] **T111.6** — Admin, depuis la fiche : expulser et bannir (confirmation), promouvoir, rétrograder, changer le pseudo, retirer l'accroche, un lien, la photo ; la cible lit chaque bandeau et entend le son.
+- [ ] **T111.6** — Admin, depuis la fiche : chaque action (expulser, bannir, rôle, pseudo, accroche, lien, photo) ; **la cible** lit chaque bandeau et entend le son. Les gestes de l'admin : T258.5 et T258.6 de la V1.15.
 - [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
 - [ ] **T108.2** — Un admin retire la photo d'un membre connecté : bandeau chez le membre, photo par défaut chez tous.
 - [ ] **T108.3** — Photos désactivées dans la configuration : elles disparaissent chez tous, puis reviennent à la réactivation.

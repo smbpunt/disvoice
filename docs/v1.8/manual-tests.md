@@ -45,6 +45,8 @@ Client `0.8.0-beta.2`, Windows d'abord (là où les retours ont été faits), de
 - [x] **T136.3** — Clic droit sur un participant : « Retirer du groupe », menu bien placé, fermé par un clic dehors ; absent sur moi-même et chez un autre que le gestionnaire. *(fait le 21/12 sous Windows)*
 - [x] **T136.4** — « Retirer {pseudo} du groupe ? » : Échap, « Annuler », « Retirer » ; à trois clients, la boîte se ferme quand le participant part pendant qu'elle est ouverte. *(fait le 21/12 sous Windows)*
 
+Depuis la `0.15.0-beta.1`, plus de fenêtre pour renommer un groupe, retirer un participant ou retirer une photo : T133.6 est remplacé par T258.2 de la [V1.15](../v1.15/manual-tests.md), et ce que T136.2 et T136.4 ont vu se refait avec T253.1 et T258.1.
+
 T127.3 ne vaut plus pour l'emplacement des boutons (voir T136.1 à T136.3). Les essais qui suivent sont ceux de la recette T134. Aucun n'est fait côté macOS. Rangés par T134 dans l'ordre d'une seule séance : macOS d'abord (un client, deux clients, l'admin, puis client fermé et prototypes), Windows ensuite. Les numéros `TNNN.n` sont ceux des tâches. T116.6, T116.7, T118.5 à T118.9 se font avec les exemples du prototype (branche `proto/v1.8`) ; les autres avec le client `0.8.0-beta.1`.
 
 ### 1. macOS, client en paquet, un seul client
@@ -71,7 +73,6 @@ Client construit en paquet (`.app`), premier lancement sur ce Mac, un serveur lo
 - [ ] **T133.1** — Profil : taper un pseudo puis cliquer ailleurs ou Tab : enregistré, « Enregistré ✓ » 2 s à côté du champ ; passer à une autre application avec un pseudo à moitié tapé : rien n'est envoyé.
 - [ ] **T133.2** — Accroche puis Entrée ; fermer les réglages avec un champ modifié : la valeur est enregistrée.
 - [ ] **T133.3** — Pseudo déjà pris : le texte du refus à côté du champ, l'ancien pseudo revenu.
-- [ ] **T133.6** — Boîte « Retirer la photo ? » dans le profil et dans la fiche d'un membre (admin), Échap compris.
 - [ ] **T129.3** — Onglet Profil : case « Refuser les messages privés », phrase sur le chiffrement, liste « Membres bloqués » avec avatars et « Débloquer », « Aucun membre bloqué. ».
 - [ ] **T132.4** — « Masquer les photos » coché : initiales partout ; décoché : les tuiles reviennent sans relancer.
 
@@ -87,11 +88,11 @@ Deux identités (deux machines, ou un second client avec un autre dossier de don
 - [ ] **T125.6** — Chiffre « messages privés » en corail sur l'accueil, et entrée « {serveur} · {pseudo} » dans « On parle de vous ».
 - [ ] **T127.1** — « + » montre la phrase sur le chiffrement et les membres en ligne ; un coché puis « Écrire » ouvre le message privé ; deux cochés puis « Créer le groupe » affichent le groupe « A, B » avec deux avatars.
 - [ ] **T127.2** — Neuf membres cochés puis un dixième : la phrase de refus apparaît ; une recherche par pseudo liste les membres, la vider ramène ceux en ligne ; un coché hors ligne reste en tête.
-- [ ] **T127.3** — Le gestionnaire voit « Ajouter », « Renommer » et « Retirer », un autre participant seulement « Quitter le groupe » ; renommer en « Raid » change le titre et ajoute la ligne discrète.
+- [ ] **T127.3** — Le gestionnaire voit « Ajouter », le crayon et « Retirer du groupe », un autre participant seulement « Quitter le groupe » ; renommer en « Raid » change le titre et ajoute la ligne discrète.
 - [ ] **T127.4** — « Quitter le groupe » pose « Quitter ce groupe ? » ; « Annuler » ne fait rien ; « Quitter » retire le groupe chez moi et ajoute « X a quitté le groupe. » chez les autres.
 - [ ] **T127.5** — Taper dans un groupe affiche « X écrit… » chez l'autre, qui disparaît environ 6 s après l'arrêt ou à l'envoi ; en Invisible hors vocal, rien n'apparaît.
 - [ ] **T127.6** — « Vu » sous mon dernier message lu en message privé ; « Vu par a, b, c et 2 autres » en groupe ; un renommage met à jour « Vu par ».
-- [ ] **T127.7** — Être retiré d'un groupe affiché ferme le fil, et la fenêtre de renommage ou d'ajout si elle était ouverte.
+- [ ] **T127.7** — Être retiré d'un groupe affiché ferme le fil, et le champ du nom ou la fenêtre d'ajout s'ils étaient ouverts.
 - [ ] **T127.8** — Les lignes discrètes disparaissent après une reconnexion ou un changement de lieu ; l'extrait d'un groupe commence par « pseudo : ».
 - [ ] **T129.1** — Fiche d'un membre qui refuse les messages privés, puis d'un membre banni : bouton grisé, texte dessous lisible.
 - [ ] **T129.2** — Message privé avec un membre bloqué : le bandeau remplace la saisie, « Débloquer » est bien aligné, glisser un fichier ne fait rien, le menu d'un message n'offre ni « Répondre » ni « Modifier ».
@@ -107,7 +108,7 @@ Deux identités (deux machines, ou un second client avec un autre dossier de don
 Le client admin, le fichier de configuration du serveur ouvert à côté.
 
 - [ ] **T132.1** — Tuile d'un serveur avec photo (coins arrondis, recadrage) : cartes de l'accueil, accueil calme, « Vos serveurs » (carte glissée comprise), en-tête du panneau des salons ; serveur hors ligne : sa dernière photo.
-- [ ] **T132.2** — Fenêtre « Photo du serveur » (aperçu, boutons, « Retirer la photo ? ») en clair et en sombre, avec le sélecteur de fichiers du système ; absente pour un membre.
+- [ ] **T132.2** — Fenêtre « Photo du serveur » (aperçu, boutons) en clair et en sombre, avec le sélecteur de fichiers du système ; absente pour un membre.
 - [ ] **T132.3** — Onglet « Stockage » : lignes « Messages privés » et « Photo du serveur », les deux nettoyages côte à côte, aperçu puis confirmation de la purge.
 - [ ] **T129.5** — Désactivation à chaud par la configuration, messages privés puis groupes seuls : section, « + » et conversation affichée partent ; réactivation : la liste revient.
 

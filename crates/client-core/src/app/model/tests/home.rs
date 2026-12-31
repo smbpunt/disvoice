@@ -111,7 +111,7 @@ fn the_client_opens_on_home() {
     assert_eq!(figures(&busy(&harness)), [12, 0, 0, 0, 1, 1]);
 }
 
-/// F150, F165: "← Home" leaves the displayed server for the home.
+/// F150, F165: the house leaves the displayed server for the home.
 #[test]
 fn back_to_home_opens_home() {
     let mut harness = Harness::new();

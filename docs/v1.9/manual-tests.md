@@ -32,18 +32,15 @@ Essais (rien n'a été vu à l'écran) :
 - **T147.7** — « Masquer les aperçus de liens » coché pendant que la visionneuse montre une image directe : elle se ferme ; décoché, l'image revient.
 - **T147.8** — Un même lien posté deux fois : les deux images s'affichent et s'ouvrent chacune.
 - **T147.9** — En thème clair et sombre, la miniature de la carte reste sobre.
-- **T149.1** — Sur mon message, survoler la carte montre la croix en haut à droite, avec l'infobulle « Retirer l'aperçu » ; elle disparaît quand la souris sort.
-- **T149.2** — Un clic sur la croix retire l'aperçu chez tous, sans confirmation, et n'ouvre pas « Ouvrir ce lien ».
-- **T149.3** — Sur l'image d'un lien direct, la croix se pose au coin de l'image ; un clic hors croix ouvre toujours la visionneuse.
-- **T149.4** — Membre : aucune croix sur le message d'un autre ; admin : croix dans un canal et dans une conversation dont il est participant.
+
+T149.1 à T149.3, T149.7, T150.1 et T150.5 sont retirés par T264 : la croix de la carte est devenue une entrée du menu du message, et l'administration une page. Voir T258.1, T263.1 et T263.2 de la [V1.15](../v1.15/manual-tests.md).
+
+- **T149.4** — « Retirer l'aperçu » dans le menu du message. Membre : absent sur le message d'un autre ; admin : présent dans un canal et dans une conversation dont il est participant.
 - **T149.5** — Un admin retire l'aperçu d'un message de bob : bob voit le bandeau et entend le son ; bob retire le sien : ni bandeau ni son.
 - **T149.6** — Un refus du serveur affiche « Retrait de l'aperçu impossible : … » et l'aperçu reste.
-- **T149.7** — La croix au survol ne fait bouger ni la lecture ni le défilement du fil.
-- **T150.1** — En admin, l'onglet « Aperçus de liens » s'affiche à côté des autres et la mise en page tient.
 - **T150.2** — L'interrupteur bascule et son libellé suit.
 - **T150.3** — Ajouter « Café.FR » donne `xn--caf-dma.fr`, puis le champ se vide.
 - **T150.4** — Saisir « https://x.fr/ » affiche « Domaine invalide. ».
-- **T150.5** — « Retirer » enlève le bon domaine.
 - **T150.6** — Avec beaucoup de domaines, la liste défile et les noms longs sont tronqués.
 - **T150.7** — La ligne « Aperçus de liens » apparaît dans l'onglet Stockage.
 - **T150.8** — Deux fenêtres admin : un changement fait dans l'une apparaît dans l'autre.

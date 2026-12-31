@@ -11,10 +11,12 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 | Ce qui reste à essayer à la main | [MANUAL-TESTS.md](MANUAL-TESTS.md) |
 | Ce qui est fini | [HISTORY.md](HISTORY.md), et `plan.md` du dossier de chaque version |
 
-## Reprise — état au 30/12/2026
+## Reprise — état au 31/12/2026
 
 - **Publiée** : `0.14.0-beta.3`, le 29/12/2026 ([plan](v1.14/plan.md#0140-beta3--refus-de-youtube-et-retours-dessais), [recette](v1.14/acceptance.md#recette-des-retours-dessais-0140-beta3)). Dernier passage complet : 6 627 tests réussis, 0 échec, 5 ignorés, CI verte.
-- **En cours** : V1.15, préparée le 30/12/2026, étapes 144 à 149 faites. Prochaine étape : 150.
+- **V1.15 codée et recettée**, version `0.15.0-beta.1`, étapes 144 à 150 faites ([recette](v1.15/acceptance.md)). Dernier passage complet : 6 935 tests réussis, 0 échec.
+- **Attend Bastien** : son accord pour le tag `v0.15.0-beta.1` (sur le commit de T264, CI verte), les choix X173 à X192 à valider ([decisions.md](v1.15/decisions.md)), et les 55 essais à la main ([liste](v1.15/manual-tests.md)). Rien de la version n'a encore été vu à l'écran.
+- **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 - **À côté** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent pas la V1.15.
 
 ## En attente
@@ -72,9 +74,7 @@ Croisements :
 
 ### Tâches
 
-Faites : T252 à T263 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
-
-- [ ] **T264** — **Recette et version `0.15.0-beta.1`**. Recette de F568 à F591 dans `v1.15/acceptance.md`, index, essais triés, tests complets, mesures de [requirements.md](v1.15/requirements.md#exigences-non-fonctionnelles). Le tag attend l'accord de Bastien.
+Toutes faites : T252 à T264 ([history.md](v1.15/history.md)). Les essais Tnnn.k sont [à la main](v1.15/manual-tests.md) et ne bloquent rien.
 
 ### Refus à la relecture
 

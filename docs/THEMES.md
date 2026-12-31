@@ -15,7 +15,7 @@ Le thème s'ajoute au menu « Thème » et s'applique ; l'aperçu, à côté, mo
 
 Après une modification, importez le fichier à nouveau : un thème de même nom est remplacé quand vous cliquez sur « Remplacer ». S'il n'a pas changé, Disvoice ne demande rien.
 
-Pour retirer un thème, cliquez sur « Retirer » à côté de son nom, sous « Thèmes importés ». S'il était choisi, « Système » le remplace.
+Pour retirer un thème, cliquez deux fois, sans vous presser, sur la corbeille à côté de son nom, sous « Thèmes importés ». S'il était choisi, « Système » le remplace.
 
 Quelques conseils pour l'éditeur :
 

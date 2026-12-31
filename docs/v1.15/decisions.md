@@ -178,6 +178,9 @@ La première dépend du rythme : il faut autant de lignes que d'arrivées en une
 - **X187** — Expulsé, banni ou rétrogradé pendant la saisie d'un nom sur la page : la saisie est abandonnée, sans envoi, et le bandeau garde la vraie raison (T263).
 - **X188** — Onglet « Membres » (T262) : pendant une recherche, les lignes déjà là restent, filtrées et sans nombre, jusqu'à la réponse ; une recherche n'attend que 200 ms par page lue ; un bannissement fini pour nous mais encore donné par le serveur est redemandé toutes les 30 secondes ; une lecture refusée le dit, avec « Réessayer ».
 - **X189** — Sous 12 heures, la dernière connexion se dit en heures, même si c'était la veille (T262).
+- **X190** — La durée d'un bannissement dit « Définitif », et non « définitivement » comme dans la spec (T262).
+- **X191** — Dans l'onglet « Membres », la photo n'ouvre la fiche qu'à la souris, pas avec Tab (T262).
+- **X192** — Après Entrée dans un champ de nom, le focus ne revient pas sur le crayon ; la spec n'en dit rien (T253).
 
 ## Se servir du crayon et de la corbeille
 
@@ -204,11 +207,11 @@ Découpés par T256, sous `crates/client-core/src/app/` et `crates/client/src/vi
 
 | Onglet | client-core | client |
 | --- | --- | --- |
-| Canaux (T259, T260) | `intent/admin/channels.rs`, `panels/admin/channels.rs`, `model/admin/{channels,moves}.rs`, `view/admin/{channels,channel}.rs` | `admin_lists.rs` |
+| Canaux (T259, T260) | `intent/admin/channels.rs`, `panels/admin/channels.rs`, `model/admin/{channels,moves}.rs`, `view/admin/{channels,channel}.rs` | `admin_lists.rs`, `admin_moves.rs`, `admin_settings.rs` |
 | Membres (T262) | `{intent,panels,model,view}/admin/members.rs` | `admin_members.rs` |
 | Serveur (T263) | `{intent,panels,model,view}/admin/server.rs`, `{model,view}/{playback_admin,video_admin,priority_settings}.rs` | `admin_server.rs`, `admin_video.rs` |
 | GIF (T261) | `panels/admin/gifs.rs`, `model/gifs/admin.rs`, `view/gifs.rs` | `admin_gifs.rs` |
-| Stockage (T263 ; rétention : T259) | `model/storage/`, `{panels,view}/storage.rs`, `intent/storage.rs` | `admin_storage.rs`, `admin_retention.rs` |
+| Stockage (T263 ; rétention : T259) | `model/storage/`, `{panels,view}/storage.rs`, `intent/storage.rs` | `admin_storage.rs` |
 | Aperçus de liens (T263) | `{model,view}/preview_settings.rs`, `panels/previews.rs` | `admin_previews.rs` |
 | Thème (T263) | `model/admin_theme/`, `view/admin_theme.rs` | `admin_theme.rs` |
 

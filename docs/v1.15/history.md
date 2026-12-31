@@ -106,3 +106,11 @@ Partie V1.15 de [HISTORY.md](../HISTORY.md).
   - **Mise en page**, de 860 à 1 750 pixels : `a_row_holds_its_commands`, `the_ban_opens_under_the_row`.
   - **Limites** : onglet jamais vu à l'écran ; qui part peut n'être dans aucun groupe pendant une seconde environ ; toutes les lignes chargées sont dessinées, non mesuré avec plusieurs centaines ; la photo ne s'ouvre qu'à la souris.
   - **Revue** : `code-review medium`, six remarques, toutes corrigées.
+
+## Étape 150
+
+- [x] **T264** — Recette et version `0.15.0-beta.1` (dev senior, normale).
+  - **Fait le 31/12/2026** : F568 à F591 et les exigences qu'elles modifient sont reliées à leurs tests dans [acceptance.md](acceptance.md). F569, F586 et F591 ont tous les tests demandés. Mesures refaites, spec comparée au code, version, index et README à jour. Aucun défaut du produit trouvé.
+  - **Tests** : `a_pencil_selects_the_name_it_opens` ajouté (F568, texte sélectionné) ; `tab_stays_on_the_administration_page` vérifie maintenant l'ordre des sept onglets (F575).
+  - **Essais** : 55, dont T264.1 et T264.2 nouveaux ; 15 essais plus anciens retirés, [liste](../MANUAL-TESTS.md#annexe--essais-retirés).
+  - **Plus faible que le texte** : cadre visible au clavier (F572), ligne qui montre la place (F581), hauteur des bandeaux (F590), partage et raccourcis sur la page (F577).

@@ -1600,7 +1600,8 @@ Historique des versions :
 - **V1.14, T235** : le serveur retient la musique : `hold` dit `refused`, `lost` ou `ready`, et `playback_stopped` part après 10 minutes sans programme. Pendant l'attente de YouTube, lancer une musique ou une playlist et chercher répondent `youtube_refuses` sans demander au programme. Le chargement d'une musique dure 5 minutes 30 au plus. Le programme dit `unsupported_audio`, et non plus `not_playable`, d'une vidéo où il ne trouve aucun son. Aucun message ne change de forme, pas de migration.
 - **V1.14, T224** : les clients jouent la musique de leur canal, avec 100 à 200 ms d'avance et à leur propre volume ; la ligne de commande la reçoit sans la compter parmi les locuteurs. Après un changement de canal, un client ignore la signalisation de la session `voice` quittée. Aucun message ne change.
 - **V1.15, T255** : aucun message ne change. Le serveur écrit la date du dernier passage de chaque membre.
-- **V1.15, T257** : version 16 ; `fetch_offline_members`, `fetch_bans`, `offline_members`, `bans` et `members_changed` sont servis. Les clients ne les demandent pas encore. Pas de migration.
+- **V1.15, T257** : version 16 ; `fetch_offline_members`, `fetch_bans`, `offline_members`, `bans` et `members_changed` sont servis. Pas de migration.
+- **V1.15, T262** : l'onglet « Membres » du client demande ces listes, et les relit à chaque `members_changed`. Aucun message ne change.
 
 Limites connues de la V1 :
 

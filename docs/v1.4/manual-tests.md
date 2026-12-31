@@ -121,8 +121,8 @@ Rien n'est fait.
 | N° | Essai | Résultat |
 | --- | --- | --- |
 | T48.1 | Lancement : accueil avec la barre du haut (logo, point corail, onglets, engrenage), en clair et en sombre. | |
-| T48.2 | « Vos serveurs » : la liste s'affiche ; un clic ouvre le serveur, sans barre du haut ; « ← Accueil » ramène à l'accueil. | |
-| T48.3 | Serveur hors ligne : il s'ouvre sur son état, avec « ← Accueil ». | |
+| T48.2 | « Vos serveurs » : la liste s'affiche ; un clic ouvre le serveur, sans les onglets du haut ; la maison, à gauche de la loupe, ramène à l'accueil. | |
+| T48.3 | Serveur hors ligne : il s'ouvre sur son état, avec la maison dans la barre du haut. | |
 | T48.4 | Rejoindre un vocal : la barre d'appel apparaît ; elle reste sur l'accueil, « Vos serveurs », un autre serveur et un salon textuel, avec « salon / serveur » ; elle disparaît dans les réglages. | |
 | T48.5 | Clic sur « salon / serveur » : retour au salon vocal. | |
 | T48.6 | Volume des voix à 50 % puis 0 % : les voix baissent puis se taisent ; valeur gardée après relance. | |
@@ -158,7 +158,7 @@ Rien n'est fait.
 | T50.1 | Onglet comparé à `Serveurs` et `ServeursSombre` : sections, cartes, phrase de résumé, fenêtre étroite. | |
 | T50.2 | Étoile : le serveur apparaît dans « Favoris » et reste dans son dossier ; gardé après relance. | |
 | T50.3 | « Nouveau dossier » : champ en saisie avec le focus ; Entrée valide, Échap abandonne, nom vide ou trop long refusé avec son message. | |
-| T50.4 | Menu « … » d'un dossier vide puis plein : il passe au-dessus des cartes et des dossiers suivants ; un clic dans le menu n'ouvre pas la carte dessous ; couleur, renommer, supprimer. | |
+| T50.4 | Menu « … » d'un dossier vide puis plein : il passe au-dessus des cartes et des dossiers suivants ; un clic dans le menu n'ouvre pas la carte dessous ; couleur. Renommer et supprimer : T253.1 et T253.3 de la V1.15. | |
 | T50.5 | Glisser une carte vers un dossier, vers « Sans dossier », vers la zone qui crée un dossier ; la carte glissée ne s'éclaire pas sur elle-même. | |
 | T50.6 | Ordre manuel : déposer une carte sur une autre la place avant ; l'ordre est gardé après relance. | |
 | T50.7 | Tris « Activité », « Nom », « Ordre manuel » ; serveur hors ligne en dernier. | |

@@ -119,11 +119,10 @@ Depuis le `.app`. Un second client sur le même Mac (`--data-dir`) sert à regar
 - **T167.3** — Cliquer dans un champ, ouvrir un menu, Échap, puis taper : le texte va dans ce champ, le panneau reste ouvert.
 - **T167.4** — Menu ouvert, cliquer sur son bouton, puis sur un autre bouton : le premier clic ferme seulement.
 - **T180.1** (macOS et Windows) — Administration, « Serveur », fenêtre petite puis grande, en français et en anglais : les six menus passent à la ligne sans déborder, une liste ouverte en bas reste entière.
-- **T180.2** — « Canaux » : le menu « Webcams » s'aligne avec les autres réglages ; rien sur un canal texte.
 - **T180.3** — Menu ouvert, écrire `share_max_bitrate_kbps = 7300` dans le fichier : « 7300 kbit/s » s'affiche seul ; changer le nombre de webcams : le fichier garde 7300.
-- **T181.1** (macOS et Windows) — Admin, « Canaux », fenêtre à la taille minimale, catégorie au nom très long : les menus passent à la ligne, le nom est coupé par « … », rien ne sort de la carte.
-- **T181.2** — Ouvrir un menu sur le dernier canal d'une longue liste, faire défiler : la liste reste dans la fenêtre, se ferme au clic dehors ou avec Échap.
-- **T181.3** — Changer la catégorie d'un canal : il passe en dernier dans la catégorie choisie.
+
+T180.2 et T181.1 à T181.3 sont retirés par T264 : les réglages d'un canal ont leur panneau, et le menu « Catégorie » a disparu. Voir T259.1, T259.4 et T260.1 de la [V1.15](../v1.15/manual-tests.md).
+
 - **T172.2** — `webcams_per_channel = 17` : le journal donne la ligne et « de 1 à 16 », rien ne change.
 - **T172.3** — Premier démarrage sur un dossier vide avec un fichier déjà rempli : tous les réglages sont ceux du fichier, y compris après un redémarrage.
 

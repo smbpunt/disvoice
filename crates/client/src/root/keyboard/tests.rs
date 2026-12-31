@@ -119,8 +119,8 @@ impl Render for Administration {
     }
 }
 
-/// F575: Tab goes from « Retour au serveur » to each tab and back to it, never
-/// to what is outside the page.
+/// F575: Tab goes from « Retour au serveur » to each tab, in the order of the
+/// column, and back to it, never to what is outside the page.
 #[gpui::test]
 fn tab_stays_on_the_administration_page(cx: &mut TestAppContext) {
     cx.update(|cx| theme::install(BuiltIn::Dark.theme().unwrap().into(), cx));
@@ -146,6 +146,14 @@ fn tab_stays_on_the_administration_page(cx: &mut TestAppContext) {
         other => panic!("a tab expected, got {other:?}"),
     });
     let tabs: Vec<AdminTab> = tabs.collect();
-    assert_eq!(tabs.first(), Some(&AdminTab::Channels));
-    assert_eq!(tabs.last(), Some(&AdminTab::Theme));
+    let in_order = [
+        AdminTab::Channels,
+        AdminTab::Members,
+        AdminTab::Server,
+        AdminTab::Gifs,
+        AdminTab::Storage,
+        AdminTab::LinkPreviews,
+        AdminTab::Theme,
+    ];
+    assert_eq!(tabs, in_order);
 }

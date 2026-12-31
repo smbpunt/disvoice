@@ -1,6 +1,6 @@
 # Disvoice V1.14 — Essais à la main
 
-Partie V1.14 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord ; complétée le même jour par T251 pour la `0.14.0-beta.3`. 184 lignes d'essais : 10 faites et 30 en partie le 29/12/2026, 174 encore ouvertes. Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
+Partie V1.14 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 29/12/2026 par T227 : vidéos, musique, corrections et interface ensemble, les plus importants d'abord ; complétée le même jour par T251 pour la `0.14.0-beta.3`. 183 lignes d'essais : 10 faites et 29 en partie le 29/12/2026, 173 encore ouvertes. T243.4 (question de « Vider la file ») est remplacé par T258.4 de la [V1.15](../v1.15/manual-tests.md). Quand deux tâches demandaient la même chose, une seule ligne porte les numéros.
 
 **Première séance dans le vrai client** le 29/12/2026, par Bastien, avec la `0.14.0-beta.2`, sous Windows 11 surtout. Rien de la `0.14.0-beta.3` n'a encore été essayé. Ses remarques sont dans [Retours à corriger dans la `0.14.0-beta.3`](#retours-à-corriger-dans-la-0140-beta3).
 
@@ -8,7 +8,7 @@ Déjà fait : **T202.1** (Windows), le 26/12/2026, bon ; [mesures](decisions.md)
 
 ## Préparation
 
-- Client, serveur et programme de musique en `0.14.0-beta.3`. Protocole 15, comme la `0.14.0-beta.2` : une version plus ancienne est refusée.
+- Client, serveur et programme de musique dans la même version, `0.14.0-beta.3` ou plus récente : la `0.15.0-beta.1` change le protocole (16) et refuse les autres.
 - Le programme de musique s'installe avec [MUSIC.md](../MUSIC.md). T217.1 se fait avant. Tant que l'image n'est pas publiée, le dépôt la construit : `docker compose --profile music up -d --build`.
 - Une vidéo publique de plusieurs minutes, une privée, une interdite hors de YouTube, et si possible une bloquée dans un seul pays. Une playlist de plus de 200 titres, et une qui contient des vidéos privées.
 - Un casque, puis des haut-parleurs. Sans casque, le micro peut renvoyer le son de la vidéo.
@@ -128,7 +128,6 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 - **T243.1** — Admin, file de 5 éléments : glisser une ligne vers le haut, vers le bas, puis sous la dernière. Un trait montre la place, et l'ordre change pour tous. *(en partie le 29/12, Windows : ordre et trait bons ; reste sous la dernière ligne et chez les autres)*
 - **T243.2** — Admin, longue file : tenir la dernière ligne près du haut. La liste défile seule, le dépôt met la ligne en premier, sans saccade.
 - **T243.3** — Lâcher une ligne au-dessus du lecteur YouTube : la vidéo continue, rien ne bouge dans la file.
-- **T243.4** — « Vider la file » pendant qu'on regarde une vidéo : la question est dans la colonne, la vidéo continue ; « Annuler », Échap et « Vider » font ce qu'ils disent. *(en partie le 29/12, Windows : question posée, file vidée : bon ; reste pendant une vidéo, « Annuler » et Échap)*
 - **T243.5** — Fenêtre à sa taille minimale, file de la musique ouverte avec sa carte : boutons lisibles, quelques lignes visibles, la colonne défile.
 - **T243.6** — Vidéo ouverte à part, cachée puis réduite, cliquer « Aller voir la vidéo » : sa fenêtre revient devant et la lecture continue.
 - **T243.7** — Hors du vocal, « Rejoindre et voir la vidéo » depuis le fil, la recherche et les épinglés : on entre dans le vocal, l'appel montre « Regarder », rien ne se lance.
@@ -236,7 +235,7 @@ D'abord les lignes de « macOS, seul » qui ne sont pas marquées macOS, puis :
 - **T228.4** — Passer un jeu partagé en plein écran. Le partage continue si le jeu garde sa fenêtre, sinon il s'arrête avec le message.
 - **T228.5** — Fermer une application du Store (Calculatrice), comme T228.1.
 - **T233.8** — T233.1 à T233.6 sous Windows, où rien n'a été essayé.
-- **T243.9** — T243.1 à T243.6 sous Windows.
+- **T243.9** — T243.1 à T243.6, sauf T243.4, sous Windows.
 - **T239.1** — Sous Windows, en vocal avec « Avancée », lancer un jeu ou une grosse compilation : la voix n'a pas de trou, et on entend toujours les autres.
 - **T239.2** — Saturer le processeur jusqu'à l'arrêt : « Standard » active et message « n'arrivait plus à suivre ». Fermer les applications, cliquer « Avancée » : elle revient et le message part.
 - **T239.3** — Après un arrêt, quitter et relancer : « Avancée » est encore choisie et réessayée.

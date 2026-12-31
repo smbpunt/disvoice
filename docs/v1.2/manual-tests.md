@@ -182,7 +182,8 @@ macOS et Windows, deux clients sur le même serveur, dont un admin.
 - **T28.5** — Coupé par un admin, en vocal : bouton micro rouge et inactif, avis affiché, plus aucune voix ne part, y compris en push-to-talk touche enfoncée. Après rétablissement, la voix repart. Résultat :
 - **T28.6** — Être déplacé vers un canal réservé aux admins : la barre vocale et l'audio suivent. Être sorti du vocal : on reste connecté. Résultat :
 - **T28.7** — Membre simple : aucune action de modération dans la fiche d'un participant. Résultat :
-- **T28.8** — Menu d'administration d'un canal vocal : « Partage d'écran » fait le tour des trois réglages. Résultat :
+
+T28.8 est remplacé par T259.1 de la [V1.15](../v1.15/manual-tests.md) (T264).
 
 ### T29 — partage d'écran macOS
 

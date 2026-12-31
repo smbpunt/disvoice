@@ -87,7 +87,7 @@ Rien de T84 n'a été vu à l'écran ; mémoire non mesurée (aucune fenêtre ou
 - [ ] **T84.1** — Onglet « GIF » du sélecteur : grille de miniatures figées à leur place, plus envoyés d'abord, « Voir plus » au-delà de 24, recherche par nom ; un clic envoie le GIF (aussi en réponse) et ferme le sélecteur une fois accepté ; refusé, le bandeau le dit et le sélecteur reste.
 - [ ] **T84.2** — Survol : un seul GIF animé à la fois après un court arrêt du pointeur, arrêté à la sortie, quand il sort de la liste en défilant et à la fermeture de l'onglet ; ouvrir l'onglet arrête le GIF animé du fil.
 - [ ] **T84.3** — Onglet absent quand la banque est désactivée et dans un canal où je ne peux pas envoyer de fichiers ; il disparaît s'il est ouvert au moment où un admin désactive la banque.
-- [ ] **T84.4** — Menu d'administration, onglet « GIF » : import de plusieurs fichiers dont un faux GIF (refusé « ce n'est pas un GIF », les autres entrent) et un GIF trop grand (« image trop grande pour être préparée », rien d'envoyé), liste longue qui défile sans à-coup, renommage (Entrée, Échap), retrait, désactivation puis réactivation.
+- [ ] **T84.4** — Menu d'administration, onglet « GIF » : import d'un GIF trop grand (« image trop grande pour être préparée », rien d'envoyé), désactivation puis réactivation. Le reste : T261.1 à T261.4 de la V1.15, qui remplace la liste par une grille.
 - [ ] **T84.5** — Mémoire dans le Moniteur d'activité : onglet GIF (sélecteur et administration) ouvert sur une centaine de GIF, défilés et survolés un à un : la mémoire reste bornée, puis redescend à la fermeture.
 - [ ] **T84.6** — Windows : tout ce qui précède.
 
@@ -98,7 +98,9 @@ Rien de T85 n'a été vu à l'écran.
 - [ ] **T85.1** — Onglet « Stockage », thèmes clair et sombre : chiffres lisibles, défilement avec beaucoup de canaux, plus gros fichiers.
 - [ ] **T85.2** — Chacun des quatre nettoyages : l'aperçu dit ce qui part, « Annuler » ne supprime rien, « Confirmer » affiche ce qui est parti et relit les chiffres ; pas de bouton « Annuler » pendant la suppression.
 - [ ] **T85.3** — Aperçu laissé plus de 30 s, ou un fichier posté entre-temps : « Confirmer » recalcule ; un double clic ne confirme pas un compte changé.
-- [ ] **T85.4** — Rétention d'un canal : raccourcir montre ce qui part tout de suite, allonger s'applique directement ; un message épinglé est épargné.
+
+T85.4 (rétention d'un canal) est remplacé par T259.2 de la [V1.15](../v1.15/manual-tests.md).
+
 - [ ] **T85.5** — Quotas : saisie « 20 Mo », « 1,5 Go », vide ; un envoi refusé au-delà, avec son texte.
 - [ ] **T85.6** — Bandeau d'alerte à 80 % : visible chez un admin, absent chez un membre ; son lien ouvre l'onglet.
 - [ ] **T85.7** — Le tout en anglais, puis sous Windows.
@@ -201,8 +203,8 @@ Rien n'est vérifié à l'écran. À faire sous macOS et sous Windows.
 Ajoutés par la recette T94 pour que chaque retour R1 à R11 ait au moins un essai qui le rejoue. Rien n'est vérifié.
 
 - [ ] **T94.1** — R2 : bandeau d'alerte fermé, avancer l'horloge du système de 8 jours (ou attendre) et relancer le client : le bandeau revient. Avant 7 jours, il reste masqué.
-- [ ] **T94.2** — R5 : sur un canal qui avait une rétention de 30 jours, remettre « toujours » pour les fichiers et pour les messages, une fois par le fichier de configuration (`keep_files = "forever"`, `keep_messages = "forever"`), une fois par le MCP (`plan_config`, `apply_config`) : dans l'onglet « Canaux », la ligne du canal dit « Rétention : aucun nettoyage automatique », et rien ne part à la passe suivante.
-- [ ] **T94.3** — R7 : fenêtre réduite à sa largeur minimale, onglet « Stockage », confirmation d'un nettoyage d'un canal au nom très long, puis onglet « Canaux », ligne de ce canal : rien ne dépasse de son cadre, les boutons restent cliquables.
+- [ ] **T94.2** — R5 : sur un canal qui avait une rétention de 30 jours, remettre « toujours » pour les fichiers et pour les messages, une fois par le fichier de configuration (`keep_files = "forever"`, `keep_messages = "forever"`), une fois par le MCP (`plan_config`, `apply_config`) : dans les réglages du canal, « Fichiers gardés » et « Messages gardés » disent « toujours », et rien ne part à la passe suivante.
+- [ ] **T94.3** — R7 : fenêtre réduite à sa largeur minimale, onglet « Stockage », confirmation d'un nettoyage d'un canal au nom très long, puis onglet « Canaux », ligne et réglages de ce canal : rien ne dépasse de son cadre, les boutons restent cliquables.
 
 ### Retours du 18/12/2026 (séance macOS, `0.6.0-beta.3`)
 

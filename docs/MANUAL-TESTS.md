@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.14.0-beta.3` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026 et rangée le 29/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.15.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026 et rangée le 29/12/2026 ; section V1.15 ajoutée le 30/12/2026 et triée le 31/12/2026, avec le [retrait de 15 essais plus anciens](#annexe--essais-retirés)) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/manual-tests.md) (avec la V1 et la V1.1), [V1.3](v1.3/manual-tests.md), [V1.4](v1.4/manual-tests.md), [V1.5](v1.5/manual-tests.md), [V1.6](v1.6/manual-tests.md), [V1.7](v1.7/manual-tests.md) (en cours), [V1.8](v1.8/manual-tests.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/manual-tests.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/manual-tests.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/manual-tests.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait), [V1.13](v1.13/manual-tests.md) (rangée le 25/12/2026 par T201 : cinquante-deux essais, aucun fait), [V1.14](v1.14/manual-tests.md) (rangée le 29/12/2026 par T227, complétée par T251 ; 184 lignes d'essais, dont 10 faites et 30 en partie le 29/12/2026, plus T202.1, fait).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/manual-tests.md) (avec la V1 et la V1.1), [V1.3](v1.3/manual-tests.md), [V1.4](v1.4/manual-tests.md), [V1.5](v1.5/manual-tests.md), [V1.6](v1.6/manual-tests.md), [V1.7](v1.7/manual-tests.md) (en cours), [V1.8](v1.8/manual-tests.md) (rangée le 20/12/2026 par T134 : soixante-six essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/manual-tests.md) (rangée le 22/12/2026 par T152 : trente et un essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/manual-tests.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/manual-tests.md) (rangée le 25/12/2026 par T183 : cent quarante essais, aucun fait), [V1.13](v1.13/manual-tests.md) (rangée le 25/12/2026 par T201 : cinquante et un essais, aucun fait), [V1.14](v1.14/manual-tests.md) (rangée le 29/12/2026 par T227, complétée par T251 ; 183 lignes d'essais, dont 10 faites et 29 en partie le 29/12/2026, plus T202.1, fait), [V1.15](v1.15/manual-tests.md) (triée le 31/12/2026 par T264 : cinquante-cinq essais, aucun fait).
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Une webcam USB en plus de celle du Mac. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.14.0-beta.3` ; protocole 15 : un client ou un serveur `0.14.0-beta.1` ou plus ancien ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.15.0-beta.1` ; protocole 16 : un client ou un serveur `0.14.0-beta.3` ou plus ancien ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -43,11 +43,11 @@ Client jamais lancé (ou dossier vidé), depuis le `.app` ou le `.dmg`, système
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | T35 point 1, T35 point 2 | Serveur protégé ajouté, relance sans demande de mot de passe ; `passwords.json` en `-rw-------`, rien dans `servers.json`. | |
-| T48.2, T50.11 | « Vos serveurs » ouvre un serveur sans barre du haut, « ← Accueil » ramène ; « Voir tous vos serveurs » ouvre l'onglet ; menu du serveur au-dessus des salons. | |
+| T48.2, T50.11 | « Vos serveurs » ouvre un serveur sans les onglets du haut, la maison ramène ; « Voir tous vos serveurs » ouvre l'onglet ; menu du serveur au-dessus des salons. | |
 | T50.1 | Onglet comparé à `Serveurs` et `ServeursSombre` : sections, cartes, résumé, fenêtre étroite. | |
 | T50.2, T50.8 | Favori : dans « Favoris » et dans son dossier ; dossier replié ; les deux gardés après relance. | |
 | T50.3, T50.9 | « Nouveau dossier » : Entrée, Échap, nom vide ou trop long refusé ; renommage fermé si on change d'onglet. | |
-| T50.4 | Menu « … » d'un dossier au-dessus des cartes, sans ouvrir la carte dessous ; couleur, renommer, supprimer. | |
+| T50.4 | Menu « … » d'un dossier au-dessus des cartes, sans ouvrir la carte dessous ; couleur (renommer et supprimer : T253.1, T253.3). | |
 | T50.5, T50.6 | Glisser une carte vers un dossier, « Sans dossier », la zone de création ; ordre manuel gardé après relance. | |
 | T26.4, T26.5, T26.6 | Lien `disvoice://` cliqué dans Safari, app fermée puis ouverte (confirmation < 2 s), puis pendant la saisie d'un pseudo ; lien à mauvaise empreinte refusé. | |
 | R3 (V1.2) | Lien cliqué depuis une messagerie (Signal, Discord, courriel), sur les deux systèmes. | |
@@ -88,7 +88,7 @@ Client jamais lancé (ou dossier vidé), depuis le `.app` ou le `.dmg`, système
 | T38.5 | Bob coupé avant d'arriver : alice le voit coupé dès l'arrivée ; bascule au raccourci = au clic. | |
 | T36.6, T38.3, T48.7, T28.5 | Bob, nommé admin, coupe le micro d'alice : bouton inactif (« Micro coupé par un admin »), avis, plus de voix même en push-to-talk, « ⌘⇧M » sans effet, « ⌘⇧D » marche ; rétabli, la voix repart. | |
 | T51.6, T28.6 | Déplacé par un admin (dont vers un canal réservé) : vue d'appel et audio suivent ; sorti du vocal : on reste connecté. | |
-| T28.7, T28.8, T51.8 | Membre : aucune modération dans une fiche ; admin : menu « Partage d'écran » à trois valeurs dans l'administration ; menu et fiche depuis la vue d'appel. | |
+| T28.7, T51.8 | Membre : aucune modération dans une fiche ; menu et fiche depuis la vue d'appel. | |
 | T51.9, T51.7 | Catégories, hors catégorie, catégorie vide : rien ne manque ; colonne des membres (« En ligne », « En vocal », clic pour la fiche). | |
 | T51.10, T48.8 | Fenêtre étroite : centre utilisable ; avec un partage en erreur, « Quitter » visible. | |
 | T37 point 1 | Trois clients : chaque son se distingue (arrivée, départ, déplacé, coupé ou rétabli par un admin, expulsé, banni, partage, rôle, mes bascules) ; noter les paires qui se confondent. | |
@@ -107,7 +107,7 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T49.2, T50.7 | Accueil comparé à `Main` et `MainSombre`, noms longs ; tris « Activité », « Nom », « Ordre manuel ». | |
 | T49.4 | « Rejoindre » sur une carte et « Rejoindre l'appel » sur l'accueil calme : on entre, sans perte de non-lus. | |
 | T49.3, T49.7 | Accueil calme comparé à `Calme` et `CalmeSombre` ; retour à l'ordinaire au 11ᵉ non-lu ou à la première mention. | |
-| T48.3, T49.8 | Second et troisième serveurs arrêtés : ouverts sur leur état avec « ← Accueil », absents des chiffres, en dernier dans les tris. | |
+| T48.3, T49.8 | Second et troisième serveurs arrêtés : ouverts sur leur état avec la maison en haut, absents des chiffres, en dernier dans les tris. | |
 
 ## 7. Partage d'écran (Mac qui partage, PC qui regarde, puis l'inverse)
 
@@ -250,8 +250,8 @@ Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0
 | T82.1, T82.2 | GIF d'un canal ouvert qui entre dans la banque une seule fois, rien depuis un canal réservé ; import d'un gros GIF réel, renommage, retrait. À faire après T84. | |
 | T81.1 à T81.8 | Joindre, glisser-déposer, coller une capture (Windows : Impr. écran seule à essayer), progression et annulation d'un envoi, serveur coupé, dossier de téléchargement, canal sans fichiers, retrait d'un fichier en modifiant. | 18/12 macOS : T81.1 à T81.3, T81.6 à T81.8 faits ; T81.4 en écart (B1) ; T81.5 pas essayé |
 | T83.1 à T83.12 | Miniatures et cartes, GIF au survol, visionneuse (flèches, Échap, clic à côté, modale par-dessus), « Enregistrer sous » (remplacement, changement de canal ou de serveur), mémoire fenêtre recouverte, reconnexion, extraits sans texte, miniatures absentes après un défilement rapide (non mesuré), image trop grande, Windows. | 18/12 macOS : T83.1 fait ; T83.3 en écart (B3, B1) ; onglet GIF : carrés gris, envoi par clic OK (B2, X7) |
-| T84.1 à T84.6 | Onglet GIF (pages, recherche, envoi en réponse, survol), onglet absent (banque désactivée, canal sans droit), import de plusieurs GIF dont un faux, renommage, retrait, mémoire (non mesurée), Windows. | |
-| T85.1 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, rétention d'un canal, quotas, bandeau d'alerte, anglais, Windows. | |
+| T84.1 à T84.6 | Onglet GIF (pages, recherche, envoi en réponse, survol), onglet absent (banque désactivée, canal sans droit), import d'un GIF trop grand, banque désactivée puis réactivée, mémoire (non mesurée), Windows. Le reste de l'onglet des admins : T261.1 à T261.4. | |
+| T85.1 à T85.3, T85.5 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, quotas, bandeau d'alerte, anglais, Windows. | |
 | T86.1 à T86.4 | Bot avec un vrai LLM : noms des fichiers joints, canal du bot vidé en une confirmation, code expiré après 2 minutes, fichier nommé à la confirmation ; MCP : nettoyage refusé sans `allow_deletions`, nom de fichier qui contient une consigne. | |
 | T88.1 à T88.3 | Écarts de la recette, corrigés : miniature d'une image jointe au-dessus de la saisie (F235), nom du fichier trouvé dans un résultat de recherche (F245), texte des refus de quota (F259) ; regarder le rendu. | |
 | T88.4 | Mémoire du serveur pendant 5 envois de 100 Mo à la fois : moins de 32 Mo ajoutés, moins de 256 Mo au total (seul le prototype T76 l'a mesurée). | |
@@ -260,7 +260,7 @@ Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0
 | T91.1 à T91.10 | Bandeau d'alerte fermé (redémarrage, seuil changé, deux serveurs), champ du seuil, quota total « défini par l'environnement du serveur », confirmations et ligne d'un canal sans débordement (noms très longs), « aucun nettoyage automatique », anglais, Windows. | |
 | T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | 18/12 macOS : T92.3 en écart (B3), reste à faire |
 | T95.1 à T95.10 | macOS et Windows : curseur qui clignote dans tous les champs, plein pendant la frappe, absent sans focus ou fenêtre en arrière-plan ; Tab et Maj+Tab qui sélectionnent la valeur du champ d'arrivée, clic qui ne sélectionne rien ; consommation au repos (non mesurée). | |
-| T94.1 à T94.3 | Retours du 15/12 rejoués tels que décrits : bandeau qui revient après 7 jours (R2), « aucun nettoyage automatique » réglé par le fichier et le MCP (R5), fenêtre étroite sans débordement (R7). | |
+| T94.1 à T94.3 | Retours du 15/12 rejoués tels que décrits : bandeau qui revient après 7 jours (R2), « toujours » réglé par le fichier et le MCP (R5), fenêtre étroite sans débordement (R7). | |
 | T96.1 à T96.3 | Retour B1 : dire si le serveur du 18/12 tournait sous Docker ; image, autre image, gros fichier sur le même montage ; 50 images d'affilée sous Docker ; puis T81.4, T81.5 et T83.3 (flèches). | |
 | T97.1 à T97.6 | Retour B3, macOS et Windows : `IMG_8529.jpeg` entière et centrée, boutons visibles ; paysage, petite image ; fenêtre redimensionnée ; clic sur l'image et à côté, Échap, flèches ; GIF animé. | |
 | T98.1 à T98.5 | Retour B2, banque vide : GIF déposés qui montrent leur première image (petit, large, transparent, grand) ; grand GIF envoyé ; faux GIF et GIF trop grand en carré gris avec une ligne de journal ; place de la banque. | |
@@ -294,7 +294,7 @@ Rien de la V1.8 n'a été vu à l'écran, entendu, ni lancé sous Windows, et au
 | T123.1, T116.1, T123.2, T116.2, T123.11 | macOS : icône de la barre des menus (clic, menu ; son image et l'absence de point se voient avec T249.2 et T249.5) ; croix pendant un appel, fenêtre ramenée par le Dock, l'icône, un second `open`, un lien ; Dock et partage regardé (limite connue). | |
 | T123.4, T116.4, T125.7, T123.5, T116.5, T123.12, T123.10 | macOS : pastille du Dock (nombre, « 99+ », point, rien ; message privé non lu) ; lancement au démarrage et « Démarrer réduit » ; refus du système ; sans icône. | |
 | T121.1, T121.2, T130.4 | Sons « Message privé » et « Message » à l'oreille ; cinq catégories et 21 sons ; cloche barrée, menus des niveaux, onglet « Notifications ». | |
-| T133.1 à T133.3, T133.6, T129.3, T132.4 | Profil enregistré à la sortie du champ, refus, « Retirer la photo ? » ; « Refuser les messages privés » et « Membres bloqués » ; « Masquer les photos ». | |
+| T133.1 à T133.3, T129.3, T132.4 | Profil enregistré à la sortie du champ, refus ; « Refuser les messages privés » et « Membres bloqués » ; « Masquer les photos ». | |
 | T125.1 à T125.6 | Deux clients : section « Messages privés », « Masquer », en-tête, participants, bouton de la fiche, accueil. | |
 | T127.1 à T127.8 | Trois clients : choix des membres, groupe, gestionnaire, quitter, « écrit… », « Vu », retrait, lignes discrètes. | |
 | T129.1, T129.2, T129.4, T133.4, T133.5, T133.7, T118.2, T118.3 | Refus et bannissement sur la fiche, bloqué, lignes grisées ; « Amis en ligne » ; notification d'un message privé et « Concentration ». | |
@@ -314,8 +314,8 @@ Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre d
 | T145.1 à T145.3, T147.1 à T147.3, T147.9 | La carte : arrivée sans saut de lecture, nom du site, titre, 3 lignes, hôte, miniature à droite ; YouTube ; image directe sous le message ; miniature en échec sans message ; thèmes clair et sombre. | |
 | T145.4, T145.5, T147.4, T147.5, T147.8 | « Ouvrir ce lien dans votre navigateur ? » (Annuler, Échap, clic dehors, Ouvrir) ; lien de profil inchangé ; visionneuse de l'image directe (domaine en titre, ni flèches ni « Enregistrer sous… ») ; même lien posté deux fois. | |
 | T145.6, T145.10, T147.6, T145.7, T147.7, T145.9 | Spoiler qui cache l'aperçu jusqu'au clic, rien téléchargé avant ; canal sans mise en forme ; « Masquer les aperçus de liens » gardé au redémarrage, visionneuse fermée ; titre piégé affiché tel quel. | |
-| T149.1 à T149.7 | Croix au survol (auteur ; admin dans un canal et dans une conversation dont il est participant) ; retrait sans confirmation ; bandeau et son chez bob ; refus ; lecture qui ne bouge pas. | |
-| T145.8, T150.1 à T150.8 | Admin : onglet « Aperçus de liens » (interrupteur, « Café.FR » → `xn--caf-dma.fr`, « Domaine invalide. », retrait, liste longue, deux fenêtres admin) ; désactivation et retour chez tous ; ligne du stockage. | |
+| T149.4 à T149.6 | « Retirer l'aperçu » dans le menu (auteur ; admin dans un canal et dans une conversation dont il est participant) ; bandeau et son chez bob ; refus. | |
+| T145.8, T150.2 à T150.4, T150.6 à T150.8 | Admin : onglet « Aperçus de liens » (interrupteur, « Café.FR » → `xn--caf-dma.fr`, « Domaine invalide. », liste longue, deux fenêtres admin) ; désactivation et retour chez tous ; ligne du stockage. | |
 | T151.1 | MCP branché sur un vrai serveur et un vrai LLM : lire, désactiver, réactiver `[link_previews]`, lire le stockage. | |
 
 ## 11 sexies. Vocal V1.10 (alice et bob, un troisième poste pour la parole prioritaire)
@@ -343,7 +343,7 @@ Gestes de base essayés sous Windows, à deux, le 26/12/2026 : bons, avec trois 
 | T169.2, T29.6, T169.3, T176.7, T178.4, T171.1, T171.5, T173.1, T173.2 | Partage : fenêtre redimensionnée, réduite, fermée ; écran et webcam ensemble ; rien d'envoyé sans spectateur ; image fluide. | T176.7 fait le 26/12 sous Windows |
 | T175.1, T87.8, T175.5 à T175.7, T175.9, T177.1, T177.3, T183.3, T177.4 à T177.7, T177.9 à T177.11 | Appel, fenêtres à part et plein écran : ce qui est caché se coupe et revient, le reste continue. | |
 | T187.1 à T187.5 | L'écran reste allumé pendant un partage regardé, et se met en veille sinon. | |
-| T167.1 à T167.4, T180.1 à T180.3, T181.1 à T181.3, T172.2, T172.3 | Menus déroulants et réglages d'admin, fichier de configuration compris. | |
+| T167.1 à T167.4, T180.1, T180.3, T172.2, T172.3 | Menus déroulants et réglages d'admin, fichier de configuration compris. | |
 | **Windows, seul** | Refaire aussi les essais du Mac marqués « macOS et Windows ». | |
 | T30.1, T176.5, T169.4 à T169.7 | Lanceur : liste des fenêtres et vignettes justes, rafraîchies, sans bordure jaune. | en partie le 26/12 : liste, vignettes et aperçu bons |
 | T30.2 à T30.6 | Partage d'un écran puis d'une fenêtre : image, son, encodeur, charge du processeur. | en partie le 26/12 : image et son bons ; **T30.3 : fermer la fenêtre n'arrête pas le partage** |
@@ -374,12 +374,12 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | T190.1 à T190.4 | « Clair » et « Sombre » comme en `0.12.0-beta.1` ; « Système » suit le système sans éclair (avec T47.3) ; second écran ; choix inconnu dans `interface.json`. | |
 | T191.1 à T191.6, T195.7, T201.3 | Les trois thèmes sur tous les écrans : lisibles, titres entiers, halo de parole, alertes orange en « Noir et rouge », barre des fenêtres à part ; changement immédiat, mémoire stable. | |
 | T192.1, T188.3, T192.2, T192.3, T195.6, T193.1, T193.3, T192.6 | Fond : dérive douce, arrêt et reprise sans saut, « Fond fixe », « Réduire les animations », processeur avec plusieurs webcams. | |
-| T196.1, T196.2, T195.4, T194.1, T192.5, T194.4, T195.1 à T195.3, T195.5, T194.2 | Importer un thème : l'exemple de la documentation, une image, un fichier plein de fautes, remplacer, retirer, fichier abîmé. | |
+| T196.1, T196.2, T195.4, T194.1, T192.5, T194.4, T195.1 à T195.3, T195.5, T194.2 | Importer un thème : l'exemple de la documentation, une image, un fichier plein de fautes, remplacer, fichier abîmé. | |
 | T200.1, T200.2, T199.1, T199.2, T201.4, T199.4 à T199.6, T200.4 | Thème d'un serveur : le donner, chacun ses couleurs, réglages et accueil au membre, sortir d'un thème illisible, « Ignorer », hors ligne, quota atteint. | |
 | **Windows, seul** | Refaire aussi les essais du Mac marqués « macOS et Windows ». | |
 | T193.2, T192.4, T194.3 | « Effets d'animation » coupé ; traits et dérive à 125 % et 175 % ; remplacer puis retirer le thème appliqué. | |
 | **À deux** | | |
-| T200.3, T199.3, T200.5, T200.6 | Donner, remplacer, retirer un thème pendant que l'autre regarde ; connexion coupée ; rôle retiré. | |
+| T200.3, T199.3, T200.5 | Donner, remplacer, retirer un thème pendant que l'autre regarde ; connexion coupée. | |
 | T201.1 | Mauvaise passe du réseau pendant un partage regardé : l'image revient en une quinzaine de secondes. | |
 | T201.2 | Client `0.12.0-beta.1` et serveur `0.13.0-beta.2`, puis l'inverse : refus clair. | |
 
@@ -410,7 +410,7 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | T202.6, T208.7, T210.10, T241.6 | Première publicité : elle s'affiche, aucun onglet ne s'ouvre seul ; garder le journal. Casque coupé pendant une publicité. | |
 | T213.8, T236.6 | « On ne vous entend pas » pendant une vidéo ; textes au survol de l'en-tête. | |
 | T241.1, T241.2, T215.1 à T215.4, T215.6 à T215.11, T236.4, T236.5 | Fenêtre à part et plein écran : barre qui part et revient sans image noire (D18), ouvrir, ramener, Échap, deux écrans, réduire, fermer, taille minimale, place gardée. | 29/12, Windows, en partie : T241.1, T215.2, T215.3, T215.6 |
-| T212.3, T212.5, T243.1 à T243.8, T212.6, T212.7, T214.6, T205.1 | Barre et files : glisser une ligne, longue file, « Vider la file », retour à la vidéo depuis le chat, clavier seul ; droit d'un canal, interrupteur du serveur, fichier de configuration. | 29/12, Windows, en partie : T243.1, T243.4 |
+| T212.3, T212.5, T243.1 à T243.3, T243.5 à T243.8, T212.6, T212.7, T214.6, T205.1 | Barre et files : glisser une ligne, longue file, retour à la vidéo depuis le chat, clavier seul ; droit d'un canal, interrupteur du serveur, fichier de configuration. | 29/12, Windows, en partie : T243.1 |
 | T229.2 à T229.5, T231.1 à T231.7, T230.5 | Curseurs, avatars centrés, rangée des webcams ; durée et couleur de chaque bandeau, retour du message important ; webcam allumée pendant un redémarrage. | 29/12, Windows, faits : T231.1 ; en partie : T229.3, T229.4, T229.5, T231.3 |
 | T228.6, T228.7 | macOS 15.2 ou plus : fenêtre partagée fermée, réduite, « Arrêter le partage » du système. | |
 | T233.1 à T233.7, T233.9 | Sélection du texte : geste, défilement, liens, mots, copie, changement de canal. | 29/12, Windows, faits : T233.1, T233.2, T233.9 ; en partie : T233.4 |
@@ -440,19 +440,20 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 
 ## 11 decies. Administration et gestes communs V1.15
 
-Écrits avant le code, à faire quand la `0.15.0-beta.1` est prête. Texte entier : [V1.15](v1.15/manual-tests.md).
+Rien de la `0.15.0-beta.1` n'a été vu à l'écran. Préparation et texte entier : [V1.15](v1.15/manual-tests.md). S'il faut choisir : les essais en gras.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | **T252.1** à T252.3 | Voix : qui sort et revient s'entend toujours, sous son nom ; une soirée sur le NAS. | |
-| **T253.1**, **T253.2**, T253.3 à T253.7 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes. | |
+| **T253.1**, **T253.2**, T253.3 à T253.7 | Crayon et corbeille : clic ailleurs, double-clic, 4 secondes, Échap, clavier, cinq thèmes, ordre de Tab. | |
 | **T254.1** à T254.5 | Maison à gauche de la loupe, en-têtes alignés, Windows et macOS, 860 pixels, hors ligne, clavier, menus. | |
 | **T256.1** à T256.6 | Page d'administration : largeurs, vocal, Échap, coupure du serveur, fiche, vidéo. | |
-| T258.1 à T258.8 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, file. | |
+| T258.1 à T258.8 | Seconds clics hors administration : message, aperçu, groupe, photos, thème, files, fiche ; croix en un clic. | |
 | T259.1 à T259.5, **T260.1** à T260.6 | Canaux : créer, régler, glisser, clavier, deux admins à la fois. | |
 | T261.1 à T261.4 | GIF : recherche, place gardée, grille fluide. | |
 | **T262.1**, T262.2, **T262.3** à T262.7 | Membres : hors ligne, bannis, Invisible, deux admins, ma ligne. | |
-| T263.1, T263.2 | Autres onglets. | |
+| T263.1, T263.2 | Autres onglets : nom du serveur, domaines, thème, « Rendre public ? », largeurs. | |
+| T264.1, T264.2 | Serveur tué net : dernière connexion ; ancienne version refusée des deux côtés. | |
 
 ## 12. Mesures chiffrées
 
@@ -466,7 +467,7 @@ Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond anim
 | T137.1 à T137.4 | Passe de fixes, Windows et macOS : icône « je parle » en vocal, appuyer-pour-parler, micro et casque coupés qui l'emportent. | Windows fait le 21/12 : T137.1, T137.2, T137.4 ; T137.3 (point de non-lus) n'a plus d'objet depuis la `0.14.0-beta.3` ; reste macOS, avec T249.2 |
 | T138.1 à T138.4 | Passe de fixes, Windows : « Ne pas déranger » actif, aucun son de message (Windows 11 d'abord), case décochée, sons du vocal gardés ; macOS : case grisée. | Windows fait le 21/12 (Windows 11) : T138.1 à T138.3 ; reste T138.4 (macOS) |
 | T135.1 à T135.5 | Passe de fixes : groupe invisible des invités jusqu'au premier message, groupe vide quitté ; « Refuser les messages privés » ferme la saisie de l'autre à chaud, admin épargné, groupes gardés. | faits le 21/12 (Windows) |
-| T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | faits le 21/12 (Windows) |
+| T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | faits le 21/12 (Windows) ; le renommage et la confirmation ont changé depuis : T253.1 et T258.1 |
 | M1, M2 | Partage 1080p à 30 images/s, 10 min : mémoire < 300 Mo ; sur le Mac, Disvoice, `VTEncoderXPCService` et `replayd` < 15 % d'un cœur. | |
 | M3 | Partage « Fluide » regardé en fenêtre puis en plein écran : 60 images/s à l'œil, < 15 % d'un cœur. | |
 | M4, M5 | Chronomètre partagé, photo des deux écrans, trois fois : < 150 ms ; clic sur « Regarder » → image, cinq fois : < 1 s. | |
@@ -494,6 +495,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.12 : 30 choix de cadrage (C1 à C33 sans C3, C19 ni C30 ; C5 et C17 validés le 24/12/2026) et X1 à X54 (pris en route, X53 et X54 étant des mesures), résumés des plus visibles aux plus techniques dans la [recette](v1.12/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.12/decisions.md](v1.12/decisions.md). À regarder en premier : X13 et le retard de 200 ms après un à-coup, qui attendent une réponse.
 - V1.13 : 18 choix de cadrage (C1 à C18, présentés à Bastien le 24/12/2026 ; C9 et C12 changés par ses réponses) et X1 à X36 (pris en route), résumés des plus lourds aux plus techniques dans la [recette](v1.13/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.13/decisions.md](v1.13/decisions.md). À regarder en premier : X6, X8, X10, X18, X29, X30 et X31 ; le fond animé sous Windows attend T188.1.
 - V1.14 : 21 choix de cadrage (C1 à C21), X1 à X76 (pris en route pour les vidéos), X77 à X91 (acceptés le 28/12/2026, sauf X80 et X87, annulés) et X92 à X145 (pris en codant la `0.14.0-beta.2`), plus X146 à X163 (pris en préparant puis en codant la `0.14.0-beta.3` ; X154 est déjà tranché), résumés des plus visibles aux plus techniques dans la recette : [vidéos](v1.14/acceptance.md#choix-pris-en-route-à-valider), [musique, corrections et interface](v1.14/acceptance.md#choix-de-la-0140-beta2-à-valider), puis [retours d'essais](v1.14/acceptance.md#choix-de-la-0140-beta3-à-valider) ; détail dans [v1.14/decisions.md](v1.14/decisions.md). À regarder en premier : X146, X147, X162 et X150, puis X66, X73, X75, X70, X71 et X18, puis X135, X142, X99, X139, X134, X97 et X103.
+- V1.15 : 15 choix de cadrage (D46 à D60) et X167 à X172 sont déjà acceptés. Restent X173 à X192 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.15/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.15/decisions.md](v1.15/decisions.md#choix-pris-pendant-le-développement). À regarder en premier : X184, X181, X185, X178 et X189.
 
 ## Annexe — essais retirés
 
@@ -508,3 +510,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 | Rappel « ouvert dans une fenêtre » au-dessus du chat, remplacé par la vue d'appel (T52.6, T52.7) | T41.3, T41.6b |
 | Remplacés par la V1.12 : on regarde maintenant plusieurs partages à la fois (T175.4), et la source se choisit dans le lanceur | T41.6, T31.4, T31.1, T31.7 |
 | Prototype de la V1.12 (`proto/v1.12-t165`), repris dans le client : voir [V1.12](v1.12/manual-tests.md#essais-du-prototype-remplacés) | T165.1 à T165.3, T165.6 à T165.12 |
+| Remplacés par la V1.15, réglages d'un canal dans leur panneau (T259.1, T259.2, T259.4) ; le menu « Catégorie » a disparu (T260.1) | T28.8, T85.4, T180.2, T181.1, T181.2, T181.3 |
+| Impossibles depuis la V1.15 : la croix d'un aperçu est devenue une entrée du menu du message (T258.1) | T149.1, T149.2, T149.3, T149.7 |
+| Impossibles depuis la V1.15 : plus de question avant de retirer une photo (T258.2) ni de vider une file (T258.4) | T133.6, T243.4 |
+| Remplacés par la V1.15 : l'administration est une page (T263.2), un domaine se retire à la corbeille (T263.1), la page se ferme avec le rôle (T256.4) | T150.1, T150.5, T200.6 |

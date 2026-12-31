@@ -1,6 +1,6 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, avant le code : 53 essais, aucun fait. Chaque tâche complète les siens ; T264 les trie. Aucun ne bloque une tâche.
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, triée le 31/12/2026 par la recette T264 ([acceptance.md](acceptance.md)) : 55 essais, aucun fait. Elle remplace 15 essais plus anciens, [listés ici](../MANUAL-TESTS.md#annexe--essais-retirés).
 
 ## Préparation
 
@@ -47,10 +47,10 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## Gestes hors de l'administration
 
-- **T258.1** — Supprimer un message, retirer un aperçu, retirer quelqu'un d'un groupe : second clic dans le menu, qui reste ouvert.
+- **T258.1** — Supprimer un message, retirer un aperçu (carte, puis image d'un lien direct), retirer quelqu'un d'un groupe : second clic dans le menu, qui reste ouvert.
 - **T258.2** — Ma photo, puis celle du serveur : corbeille, sans fenêtre de confirmation.
-- **T258.3** — Supprimer un thème importé.
-- **T258.4** — File de musique : « Vider ? », « Tout arrêter ? » ; « Retirer mes demandes », toujours en texte et en un clic.
+- **T258.3** — Supprimer un thème importé, puis celui en cours : « Système » prend sa place.
+- **T258.4** — File de musique, puis file des vidéos pendant qu'on en regarde une : « Vider ? », « Tout arrêter ? », sans fenêtre, la vidéo continue tant qu'on n'arrête pas ; « Retirer mes demandes », toujours en texte et en un clic.
 - **T258.5** — Fiche d'un membre, en admin : crayon, taper, cliquer dehors ; la fiche se ferme et le pseudo change. Avec un pseudo pris, le bandeau le dit.
 - **T258.6** — Fiche : deux clics sans bouger la souris sur les corbeilles de la photo, de l'accroche et d'un lien, puis sur « Expulser » : le second agit.
 - **T258.7** — Modifier un message avec un fichier, aller à la croix avec Maj+Tab, Entrée, puis taper : le texte va dans la saisie.
@@ -58,8 +58,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 ## Canaux
 
-- **T259.1** — Créer un canal et une catégorie, régler un canal vocal : tout est à sa place, comme sur la [maquette](spec.md#4-onglet--canaux-).
-- **T259.2** — Allonger puis raccourcir une durée de garde : la première s'applique tout de suite, la seconde montre ce qui partirait.
+- **T259.1** — Créer un canal et une catégorie, régler un canal vocal, puis un canal texte (ni débit, ni partage, ni webcams) ; sans canal choisi, une phrase dit où cliquer : tout est à sa place, comme sur la [maquette](spec.md#4-onglet--canaux-).
+- **T259.2** — Allonger puis raccourcir une durée de garde : la première s'applique tout de suite, la seconde montre ce qui partirait ; un message épinglé reste.
 - **T259.3** — Fenêtre à 1 140 pixels, noms longs, en anglais : la ligne de création tient.
 - **T259.4** — Fenêtre à 860 pixels, réglages ouverts : ouvrir chaque liste déroulante, elle est entière et au-dessus du panneau. Tab passe par le crayon, l'engrenage et la corbeille de chaque ligne.
 - **T259.5** — Signe et trait des catégories, dans un thème clair et un thème sombre.
@@ -91,3 +91,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 
 - **T263.1** — Renommer le serveur, retirer un domaine et le thème du serveur, « Rendre public ? ».
 - **T263.2** — Les onglets « Stockage » et « Aperçus de liens » en plein écran : rien d'étiré ni de coupé.
+
+## Mise à jour et arrêt net
+
+- **T264.1** — Un membre connecté depuis un moment, tuer le serveur net (`docker kill`), le relancer sans que ce membre revienne : sa dernière connexion est celle de son arrivée, pas de l'arrêt.
+- **T264.2** — Un client `0.14.0-beta.3` devant un serveur `0.15.0-beta.1`, puis l'inverse : le refus dit de mettre à jour.

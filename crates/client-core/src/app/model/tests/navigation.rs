@@ -85,7 +85,7 @@ fn each_tab_shows_its_screen() {
 }
 
 /// F165: an opened server is alone on screen, without the top bar;
-/// "← Home" goes back to the home. Offline, it opens on its connection
+/// the house goes back to the home. Offline, it opens on its connection
 /// state, without the top bar either.
 #[test]
 fn a_server_is_opened_then_left() {

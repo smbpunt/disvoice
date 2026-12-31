@@ -8,11 +8,10 @@ Trois versions à la suite, chacune avec ses bêtas pour corriger les retours d'
 
 ## 1.15 — Écran d'administration
 
-| Fonctionnalité | En bref | Version |
-| --- | --- | --- |
-| Écran d'administration     | Page plein écran, membres hors ligne et bannis, mêmes gestes dans toute l'application ([spec](v1.15/spec.md)) | 1.15 |
-| En-tête du serveur         | Retour à l'accueil par une maison à gauche de la loupe, espacement revu ([spec](v1.15/server-header.md)) | 1.15 |
-| Voix perdue après 60 arrivées | Ceux qui restent dans un canal n'entendent plus les nouveaux venus ([cause](v1.15/decisions.md#voix-perdue--cause-prouvée)) | 1.15 |
+Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste :
+
+- la publication, qui attend l'accord de Bastien ;
+- les [essais à la main](v1.15/manual-tests.md).
 
 ## 1.16 — Rôles et droits
 

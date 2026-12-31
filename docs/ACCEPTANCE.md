@@ -16,6 +16,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.12](v1.12/acceptance.md)
 - [V1.13](v1.13/acceptance.md)
 - [V1.14](v1.14/acceptance.md)
+- [V1.15](v1.15/acceptance.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -90,7 +91,7 @@ V1.9, à tester à la main (essais de [v1.9/manual-tests.md](v1.9/manual-tests.m
 
 - La carte d'aperçu à l'écran : arrivée sans saut de lecture, nom du site, titre, description, hôte, miniature, YouTube, image directe et visionneuse, thèmes clair et sombre (T145.1 à T145.3, T147.1 à T147.5, T147.8, T147.9).
 - La boîte « Ouvrir ce lien dans votre navigateur ? », le spoiler, « Masquer les aperçus de liens », un titre piégé affiché tel quel (T145.4 à T145.10, T147.6, T147.7).
-- La croix de retrait, le bandeau et son son, l'onglet « Aperçus de liens » des admins, la ligne du stockage (T149.1 à T149.7, T150.1 à T150.8).
+- « Retirer l'aperçu », le bandeau et son son, l'onglet « Aperçus de liens » des admins, la ligne du stockage (T149.4 à T149.6, T150.2 à T150.4, T150.6 à T150.8).
 - Un aperçu d'un vrai site par le serveur livré, depuis l'image Docker, et le MCP avec un vrai LLM (T146.1, T151.1, T152.1).
 - La mémoire résidente du serveur pendant un décodage au plafond, au-dessus de la cible pour un JPEG progressif CMYK (à trancher, [v1.9/acceptance.md](v1.9/acceptance.md#mesures)).
 
@@ -120,7 +121,7 @@ V1.13, à tester à la main (essais de [v1.13/manual-tests.md](v1.13/manual-test
 - L'aspect des cinq thèmes, sur tous les écrans : jamais regardé par personne (T190.1 à T190.4, T191.1 à T191.6, T195.7).
 - Le mouvement du fond, son arrêt et sa reprise, sous les deux systèmes (T192.1 à T192.6, T193.1 à T193.3).
 - L'import avec le vrai sélecteur de fichier, une grande photo, un fichier plein de fautes, et la documentation suivie par quelqu'un qui ne développe pas (T194.1 à T194.4, T195.1 à T195.6, T196.1, T196.2).
-- Le thème d'un serveur entre deux vrais clients, et la sortie d'un thème illisible (T199.1 à T199.6, T200.1 à T200.6, T201.4).
+- Le thème d'un serveur entre deux vrais clients, et la sortie d'un thème illisible (T199.1 à T199.6, T200.1 à T200.5, T201.4).
 - Le temps d'un changement de thème et la mémoire après cinquante changements, non mesurés sur le client (T201.3).
 - Le retour de l'image après une mauvaise passe d'un vrai réseau (T201.1).
 - Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.
@@ -156,3 +157,15 @@ V1.14, troisième livraison (refus de YouTube et retours d'essais), à tester à
 - Les lignes des files : croix, titre qui défile, glisser, moins d'animations (T248.1 à T248.4).
 - Le guide suivi sur un NAS, avec Compose puis Portainer (T250.1 à T250.4).
 - Le journal devant un vrai refus de YouTube (T246.1, T246.2).
+
+V1.15, à tester à la main (essais de [v1.15/manual-tests.md](v1.15/manual-tests.md) entre parenthèses ; recette T264 dans [v1.15/acceptance.md](v1.15/acceptance.md)) :
+
+- La voix de qui sort et revient, à l'oreille, puis une soirée sur le NAS (T252.1 à T252.3).
+- Le crayon et la corbeille dans la vraie fenêtre : clic ailleurs, clavier, cadre visible, cinq thèmes (T253.1 à T253.7, T258.1 à T258.8).
+- La maison et les bandeaux alignés, sous macOS et sous Windows (T254.1 à T254.5).
+- La page d'administration, de 860 pixels au plein écran : jamais regardée par personne (T256.1 à T256.6, T263.1, T263.2).
+- Ranger les canaux à la souris et au clavier, régler un canal (T259.1 à T259.5, T260.1 à T260.6).
+- La grille de GIF animés, fluide ou non sous Windows (T261.1 à T261.4).
+- Les membres d'une vraie base, et ce qu'un admin voit d'un Invisible (T262.1 à T262.7, T264.1).
+- L'ancienne version refusée des deux côtés (T264.2).
+- Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.

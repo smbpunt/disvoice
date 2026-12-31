@@ -75,13 +75,13 @@ Lisibilité des textes sur tous les écrans, « Clair » et « Sombre » inchang
 - **T195.1** (macOS et Windows) — Aperçu de chaque thème, et d'un thème avec une image de fond.
 - **T195.2** — Menu avec un nom très long et un thème grisé, à la souris et au clavier.
 - **T195.3** — Importer un fichier avec beaucoup de problèmes : la liste défile à la molette, le reste de la page reste accessible.
-- **T195.5** — Remplacer puis retirer un thème, celui en cours compris.
+- **T195.5** — Remplacer un thème par un autre du même nom, celui en cours compris. Le supprimer : T258.3 de la V1.15.
 - **T194.2** — Abîmer le fichier `themes/*.theme` du thème choisi, relancer : « Système » s'applique, le thème est grisé avec sa raison ; le réimporter le répare.
 
 ### Le thème d'un serveur
 
 - **T200.1** — Administration, « Thème » : choisir un fichier avec le sélecteur du système, regarder l'aperçu, le donner au serveur.
-- **T200.2** — Les sept onglets du menu et les longs messages, en français et en anglais.
+- **T200.2** — Les longs messages de l'onglet « Thème », en français et en anglais.
 - **T199.1** — Passer d'un serveur à thème à un autre, puis à l'accueil : chacun a ses couleurs, l'accueil celles du membre, sans éclair.
 - **T199.2** — Ouvrir les réglages sur un serveur à thème : ils prennent le thème du membre, celui du serveur revient à la fermeture.
 - **T201.4** — Donner au serveur un thème où tous les textes ont la couleur du fond. Relancer le client : l'accueil est lisible. Ouvrir ce serveur, puis les réglages par l'engrenage : ils sont lisibles, et « Ignorer les thèmes des serveurs » rend le thème du membre.
@@ -102,7 +102,8 @@ Puis refaire, de la partie 2, les essais marqués « macOS et Windows ».
 
 - **T200.3, T199.3** — Avec deux vrais clients : donner, remplacer, retirer un thème pendant que l'autre regarde le serveur : couleurs tout de suite, image en 10 secondes au plus.
 - **T200.5** — Couper la connexion de l'admin pendant l'envoi : un message le dit, « Réessayer » marche.
-- **T200.6** — Retirer le rôle admin pendant que l'onglet est ouvert : l'onglet se ferme.
+
+T200.6 (rôle retiré, onglet ouvert) est remplacé par T256.4 de la [V1.15](../v1.15/manual-tests.md).
 - **T201.1** — Regarder un partage, dégrader fortement le réseau une dizaine de secondes, puis le rétablir : l'image revient en une quinzaine de secondes (correctif `d2ab4938`, défaut de la `0.12.0-beta.1`).
 - **T201.2** — Client `0.12.0-beta.1` et serveur `0.13.0-beta.2`, puis l'inverse : refus clair, qui dit de mettre à jour.
 

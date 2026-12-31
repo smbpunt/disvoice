@@ -61,7 +61,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.14.0-beta.3
+    image: smbpunt/disvoice-server:0.15.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -82,7 +82,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.14.0-beta.3. Le protocole est le même que dans la 0.14.0-beta.2 (version 15). Un client 0.14.0-beta.1 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.15.0-beta.1. Cette version change le protocole (version 16) : un client 0.14.0-beta.3 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -201,7 +201,7 @@ cargo run --release -p disvoice-client
 - **Épinglés** : bouton de l'en-tête du chat ; la liste remplace les membres, un clic saute au message.
 - **Recherche** : barre de l'en-tête du chat, « Ce canal » ou « Tout le serveur », Entrée lance ; un clic sur un résultat saute au message, « Revenir aux derniers messages » ramène en bas.
 - **Fichiers** : bouton « + » à côté des emojis, glisser-déposer sur le chat, ou coller une capture d'écran ; 5 fichiers au plus par message. Un clic sur une miniature ouvre la visionneuse (flèches, « Enregistrer sous », Échap). « Télécharger » écrit dans le dossier Téléchargements, ou celui choisi dans Réglages › Apparence ; une fois téléchargé, la flèche de la carte montre le fichier dans le Finder ou l'Explorateur. Le client n'ouvre jamais un fichier lui-même. Les GIF s'animent dans le fil ; décocher « Animer les GIF automatiquement » (Réglages › Apparence) pour ne les animer qu'au survol.
-- **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Un admin importe, renomme ou retire des GIF dans Administration › GIF.
+- **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Un admin importe, cherche, renomme ou supprime des GIF dans Administration › GIF.
 - **Stockage** (admins) : Administration › Stockage pour les chiffres, les nettoyages (chaque suppression est montrée puis confirmée), les quotas et le seuil de l'alerte ; rétention d'un canal dans Administration › Canaux. Le bandeau d'alerte se ferme pour 7 jours, ou jusqu'à un changement de seuil.
 - **Profil** : Réglages › Profil, pour le serveur choisi : photo (PNG, JPEG ou WebP, recadrée et réduite par le client, sans ses métadonnées), pseudo, accroche, liens ; puis, pour tous les serveurs, le statut et l'absence automatique (15 minutes par défaut). Le statut se change aussi d'un clic sur son avatar, en bas à gauche. « Masquer les photos de profil » (Réglages › Apparence) affiche les initiales partout.
 - **Fiche d'un membre** : clic sur son nom ou son avatar (liste des membres, fil, mention, vocal, accueil) : profil, volume local, et pour un admin les actions (couper, déplacer, expulser, bannir, rôle, pseudo, retirer l'accroche, un lien ou la photo). Un lien demande confirmation avant d'ouvrir le navigateur.
@@ -339,7 +339,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- **Après environ 90 arrivées dans un même canal vocal, ceux qui y sont restés n'entendent plus les nouveaux venus.** Défaut ancien, pas encore corrigé.
+- Version 0.15.0-beta.1 : rien de ce qu'elle ajoute (page d'administration, crayon et corbeille, en-tête du serveur) n'a encore été vu à l'écran ni essayé sous Windows. La correction des voix perdues après de nombreuses arrivées est prouvée sur un serveur local, pas sur un NAS ni à l'oreille.
 - Version 0.14.0-beta.3 : rien de ce qu'elle change (niveau de la musique, lignes des files, icône près de l'horloge, guide quand YouTube refuse) n'a encore été écouté, vu à l'écran ni essayé sur un NAS. La 0.14.0-beta.2 n'a eu qu'une première séance d'essais, surtout sous Windows 11. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
 - Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30. Si presque tout est refusé, le guide dit [quoi changer](docs/MUSIC.md#quand-youtube-refuse), sans garantie.
 - Avec l'annulation d'écho et de la musique sur haut-parleurs, votre voix peut partir un peu plus tard au début d'une phrase.

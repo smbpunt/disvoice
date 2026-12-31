@@ -20,7 +20,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026).
+Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026). La 1.15 est codée le 31/12/2026 (`0.15.0-beta.1`, à publier).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
@@ -59,3 +59,10 @@ Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `sp
 | 1.14 | Musique en fond | Le 5 % d'avant devient le 100 % ; départ à 50 % |
 | 1.14 | Lignes des files | Croix toujours visible pour retirer, plus de pictogramme, titre long qui défile sous la souris |
 | 1.14 | Icône près de l'horloge | Celle de Disvoice hors vocal, un cercle à quatre états en vocal, sans notification |
+| 1.15 | Écran d'administration | Page plein écran à trois colonnes, à la place de la fenêtre |
+| 1.15 | Mêmes gestes partout | Crayon pour renommer sur place, corbeille en deux clics, croix en un clic |
+| 1.15 | Canaux à ranger | En les faisant glisser, ou aux flèches ; réglages rangés par groupe à droite |
+| 1.15 | Membres hors ligne et bannis | Dernière connexion, recherche, rôle et bannissement sans attendre le retour du membre |
+| 1.15 | Banque de GIF | Grille avec recherche, crayon et corbeille |
+| 1.15 | En-tête du serveur | Une maison à gauche de la loupe, à la place de « ← Accueil » ; bandeaux alignés |
+| 1.15 | Voix perdue | Après environ 60 arrivées, ceux qui restent dans un canal entendent encore les nouveaux venus |
