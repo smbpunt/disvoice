@@ -1,6 +1,6 @@
 # V1.16 — Rôles, droits et réglages par catégorie
 
-Choix fonctionnels vus avec Bastien les 29 et 30/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.17](../v1.17/spec.md) : invitations, places et journal. Décisions au § 8. Rien n'est codé.
+Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.17](../v1.17/spec.md) : invitations, places et journal. Décisions au § 8. Les rôles Modérateur et Raid des maquettes, avec leurs droits, sont des exemples : la spec l'emporte. Rien n'est codé.
 
 ## 1. Principe
 
@@ -18,23 +18,28 @@ Choix fonctionnels vus avec Bastien les 29 et 30/12/2026, sur les [maquettes](ht
 | Admin | donné à la main | peut tout ; ne se supprime pas |
 | Tout le monde | tous, d'office | la base commune ; ne se supprime pas |
 | Visiteur | qui n'a aucun autre rôle, d'office | retiré au premier rôle reçu ; ni donné ni retiré à la main |
-| Membre, Modérateur, Raid… | donnés à la main, ou par un lien à partir de la [1.17](../v1.17/spec.md) | créés, renommés et supprimés librement |
+| Membre | donné à la main, ou par un lien à partir de la [1.17](../v1.17/spec.md) | existe au départ ; se renomme, se règle et se supprime comme un rôle créé |
+| Modérateur, Raid… (exemples) | comme Membre | créés, renommés et supprimés librement par les admins |
 
-- Un rôle a un **nom**, une **couleur** et un **parent**. Il a tous les droits de son parent, en plus des siens. Un rôle ne peut pas hériter de lui-même, même par un détour.
+- Un rôle a un **nom**, une **couleur** et un **parent**. Il a tous les droits de son parent, en plus des siens. Un rôle ne peut pas hériter de lui-même, même par un détour, ni d'Admin.
+- **À l'écran, on n'écrit pas « hérite de » mais « A aussi les droits de : Membre »** : le mot « hériter » ne sert que dans cette spec. Les maquettes disent encore « Hérite de ».
 - Un membre peut avoir plusieurs rôles. Seul un admin en donne ou en retire.
 - La couleur et le nom d'Admin, Tout le monde et Visiteur se changent aussi.
-- **Le pseudo prend la couleur du rôle le plus fort**, dans le chat et la liste des membres : Admin d'abord, puis le rôle le plus bas dans l'arbre. Modérateur, qui hérite de Membre, passe donc avant lui. Entre deux rôles au même niveau, c'est le premier dans la liste.
+- **L'admin range les rôles** en les faisant glisser, ou avec les flèches du clavier, comme les canaux. Admin reste en haut, Visiteur et Tout le monde en bas. Un nouveau rôle se place juste au-dessus de son parent (au-dessus de Visiteur si c'est Tout le monde) ; changer de parent ne le déplace pas. L'ordre ne change que la couleur des pseudos, jamais les droits.
+- **Le pseudo prend la couleur du rôle le plus haut**, dans le chat et la liste des membres.
 
 ### Le visiteur
 
 - Il n'a que les droits de « Tout le monde ». Dans un canal, il peut faire tout ce qu'on y a ouvert à « Tout le monde » : écrire, réagir, envoyer des fichiers, parler…
-- Sans le droit « Voir les membres et leur écrire » (§ 3), il ne voit dans la liste des membres que **les admins et les modérateurs**, c'est-à-dire ceux qui peuvent modérer les messages, modérer le vocal ou gérer les membres. Il n'a ni messages privés, ni recherche de membres.
+- Sans le droit « Voir les membres et leur écrire » (§ 3), il ne voit dans la liste des membres que **les admins et les modérateurs**, c'est-à-dire ceux qui peuvent modérer les messages, modérer le vocal ou gérer les membres. Il ne cherche pas de membres et n'écrit pas en privé, mais il reçoit et lit les messages qu'on lui envoie.
 - Dans un canal, il lit normalement le nom et la photo des auteurs, sinon la discussion serait illisible.
-- **Un membre qui redevient visiteur** lit encore ses messages privés et ses groupes, mais n'y écrit plus.
+- **Un membre qui redevient visiteur** suit la même règle : il lit encore ses messages privés et ses groupes, mais n'y écrit plus.
 
 ### Un serveur tout neuf
 
-Les rôles Membre et Modérateur existent déjà, et un canal « accueil » est ouvert à « Tout le monde », en lecture et en écriture. Le reste est réservé à Membre.
+En plus des trois rôles d'office, seul Membre existe déjà : les admins créent les autres comme ils veulent. Un nouveau venu arrive visiteur, sans droit à lui. Un canal « accueil » est ouvert à « Tout le monde », en lecture et en écriture ; le reste est réservé à Membre.
+
+Au départ, Membre n'a qu'un droit sur le serveur, « Voir les membres et leur écrire ». Les autres (§ 3) ne sont donnés à aucun rôle : seuls les admins les ont.
 
 ### Supprimer un rôle
 
@@ -52,7 +57,7 @@ Ils se cochent dans les réglages du rôle. Un droit qui vient du parent est gri
 | Modérer le vocal | couper un micro, déplacer ou sortir quelqu'un, arrêter un partage ou une webcam, parole prioritaire, vider une file, tout arrêter (musique ou vidéo, avec sa file) |
 | Gérer les membres | changer un pseudo, retirer une photo, une accroche ou un lien de profil, expulser, bannir, lever un bannissement |
 | Gérer les GIF | importer, renommer, supprimer |
-| Voir les membres et leur écrire | voir tous les membres, les chercher, messages privés et groupes ; donné à Membre au départ |
+| Voir les membres et leur écrire | voir tous les membres, les chercher, écrire en privé et en groupe à n'importe qui, visiteur compris ; donné à Membre au départ |
 
 **Pour les admins seulement** : les rôles, « Qui peut ? » et les autres réglages d'un canal, le stockage, le thème, les aperçus de liens, activer ou couper la banque de GIF, le nom et le mot de passe du serveur, la configuration (fichier, MCP, bot).
 
@@ -77,14 +82,14 @@ Pour chaque action, une **liste de rôles** remplace les anciens choix « tout l
 | Écrire | tous | Membre |
 | Réagir | tous | Membre |
 | Envoyer des fichiers | tous | Membre |
-| Mentionner tout le monde | tous | Modérateur |
+| Mentionner tout le monde | tous | Admin seulement |
 | Parler | vocaux | Membre |
 | Partager son écran | vocaux | Membre |
 | Allumer sa webcam | vocaux | Membre |
 | Lancer une musique ou une vidéo | vocaux | Membre |
-| Contrôler celle des autres | vocaux | Modérateur |
+| Contrôler celle des autres | vocaux | Admin seulement |
 
-- Cocher un rôle coche ceux qui en héritent : ils s'affichent cochés et grisés, « hérite de Membre ». La ligne dit « Membre +2 ».
+- Cocher un rôle coche ceux qui en héritent : ils s'affichent cochés et grisés, « a aussi les droits de Membre ». La ligne dit « Membre +2 ».
 - **Une liste vide veut dire « Admin seulement ».** Le choix « personne, admins compris » disparaît. Pour couper la musique et les vidéos à tous, il reste l'interrupteur du serveur (F542).
 - **Il faut voir un canal pour y faire quoi que ce soit** : sans « Voir et rejoindre », les autres droits ne comptent pas.
 - « Contrôler celle des autres » s'ajoute à F522 : le demandeur contrôle toujours la sienne, et tous ceux du canal quand il n'y est plus. La cocher pour « Membre » ouvre le contrôle à tous ([#22](https://github.com/smbpunt/disvoice/issues/22)). Elle permet aussi de changer l'ordre de la file, réservé aux admins aujourd'hui (F562).
@@ -144,7 +149,7 @@ Les cas particuliers :
 
 ## 6. Ce qui s'ajoute à la page d'administration
 
-- **Un onglet « Rôles »**, entre « Canaux » et « Membres » : la liste montre l'héritage par un décalage. Un rôle se renomme avec le crayon, se supprime avec la corbeille, et ses réglages s'ouvrent à droite.
+- **Un onglet « Rôles »**, entre « Canaux » et « Membres » : la liste suit l'ordre choisi par l'admin (§ 2), avec une poignée par rôle qui se range, et chaque ligne dit « A aussi les droits de : Membre ». Les maquettes montrent l'ordre inverse, avec un décalage : ne pas les suivre ici. Un rôle se renomme avec le crayon, se supprime avec la corbeille, et ses réglages s'ouvrent à droite.
 - **Dans « Membres »**, les rôles deviennent des pastilles, à la place du menu Membre ou Admin : la croix d'une pastille retire le rôle, un « + » en ajoute un. Rien à changer sur ma propre ligne.
 - Un filtre « Tous » ou « Visiteurs » montre d'un clic ceux qui attendent un rôle, avec leur nombre.
 - L'œil « Voir comme » est sur les rôles, les membres et les canaux (§ 4).
@@ -169,18 +174,26 @@ Décidé par Bastien le 29/12/2026 :
 - « Voir comme » n'est pas un onglet : un œil sur les rôles, les membres et les canaux ;
 - pas de mot de passe par canal : « Voir et rejoindre » suffit ;
 - un visiteur va en vocal seulement là où un admin l'a ouvert à « Tout le monde » (§ 2) ;
-- un serveur neuf a les rôles Membre et Modérateur et un canal « accueil » ouvert à tous (§ 2) ;
+- un serveur neuf a un canal « accueil » ouvert à tous (§ 2) ;
 - un canal sorti de sa catégorie suit le serveur et garde ses valeurs propres ; s'il devient visible par plus de monde, l'application demande confirmation (§ 5).
 
 Décidé par Bastien le 30/12/2026 :
 
 - les rôles et les droits des canaux font foi, sans exception pour le visiteur ; « Réagir » devient un droit de canal (§ 1, § 2 et § 4) ;
-- le pseudo a la couleur du rôle le plus fort dans l'arbre (§ 2) ;
 - un membre redevenu visiteur garde ses messages privés en lecture seule (§ 2) ;
 - « Depuis l'arrivée » compte à partir de l'accès au canal en lecture (§ 4) ;
 - changer l'ordre d'une file va avec « Contrôler celle des autres », tout arrêter avec « Modérer le vocal » (§ 3 et § 4).
 
-Décidé en écrivant, à corriger si besoin : le droit « Voir les membres et leur écrire » (§ 3), la couleur entre deux rôles au même niveau (§ 2), l'accès perdu puis retrouvé (§ 4), ce qu'est un « modérateur » pour un visiteur (§ 2), le déplacement refusé (§ 3), la fin de « personne, admins compris » (§ 4).
+Décidé par Bastien le 31/12/2026 :
+
+- au départ, Membre est le seul rôle en plus de ceux d'office ; Modérateur n'existe plus d'avance, les admins créent leurs rôles (§ 2) ;
+- un nouveau venu arrive visiteur, sans droit (§ 2) ;
+- les valeurs de départ ne sont que des valeurs de départ : les admins changent tous ces droits dans l'administration ;
+- un admin peut écrire en privé à tout le monde, visiteurs compris (§ 2 et § 3) ;
+- l'admin range les rôles à la main, et le pseudo a la couleur du plus haut (§ 2 et § 6) ;
+- l'application dit « A aussi les droits de » à la place de « hérite de » (§ 2).
+
+Décidé en écrivant, à corriger si besoin : le droit « Voir les membres et leur écrire » (§ 3), la place d'un nouveau rôle dans la liste (§ 2), un visiteur qui reçoit un message privé sans pouvoir répondre (§ 2), l'accès perdu puis retrouvé (§ 4), ce qu'est un « modérateur » pour un visiteur (§ 2), le déplacement refusé (§ 3), la fin de « personne, admins compris » (§ 4).
 
 ## 9. Hors de cette livraison
 
