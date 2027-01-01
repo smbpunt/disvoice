@@ -188,14 +188,14 @@ fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
     assert!(!can_read_message(guest, hidden(), id(5)));
     assert!(!can_read_chat(guest, hidden()));
     assert!(can_read_chat(guest, public()));
-    assert_eq!(chat_action(guest, reserved, hidden()), Action::GuestChat);
+    assert_eq!(hidden_action(guest, reserved, hidden()), Action::GuestChat);
     assert_eq!(
-        chat_action(guest, other, hidden()),
+        hidden_action(guest, other, hidden()),
         hidden().action(ChannelAction::View)
     );
     let member = viewer(Powers::member());
     assert_eq!(
-        chat_action(member, reserved, hidden()),
+        hidden_action(member, reserved, hidden()),
         hidden().action(ChannelAction::View)
     );
 }

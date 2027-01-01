@@ -62,6 +62,7 @@ pub(super) fn join_voice(harness: &mut Harness, server_mute: ServerMute) {
             channel_id: channel(SALON),
             server_mute,
             self_voice: SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: VoiceJoinReason::Joined,
         },
     );

@@ -12,6 +12,7 @@ pub(crate) use begin::begin;
 
 use super::blob::BlobHash;
 use super::signature::Signature;
+use super::transfers::{Transfer, Transfers};
 use crate::chat::{ChannelLookup, admit_use, policy_for};
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
@@ -132,6 +133,8 @@ pub(crate) enum UploadFilter {
 pub(crate) trait UploadReader {
     /// Upload by identifier.
     fn upload(&self, id: UploadId) -> Result<Option<PendingUpload>, StoreError>;
+    /// Every pending upload.
+    fn uploads(&self) -> Result<Vec<PendingUpload>, StoreError>;
     /// Number of uploads pending for this session.
     fn pending_count(&self, owner: SessionKey) -> Result<usize, StoreError>;
 }
@@ -142,14 +145,14 @@ pub(crate) trait UploadWriter {
     fn insert_upload(&mut self, draft: &UploadDraft) -> Result<UploadId, StoreError>;
     /// Notes a received part: the content `hash` of `size` bytes is
     /// recorded if new, then referenced by the upload if it still exists,
-    /// with the signature of the file.
+    /// with the signature of the file. `false` if it is gone: nothing was kept.
     fn record_part(
         &mut self,
         id: UploadId,
         part: Part,
         content: (&BlobHash, u64),
         signature: Signature,
-    ) -> Result<(), StoreError>;
+    ) -> Result<bool, StoreError>;
     /// Removes uploads; returns those removed.
     fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError>;
 }
@@ -228,7 +231,7 @@ pub(crate) fn cancel<S: UploadReader + UploadWriter + Atomic>(
 }
 
 /// Announced size of a part that `caller` may send at `now`.
-pub(crate) fn writable_part<S: UploadReader>(
+fn writable_part<S: UploadReader>(
     store: &S,
     (caller, now): (SessionKey, Timestamp),
     id: UploadId,
@@ -243,6 +246,20 @@ pub(crate) fn writable_part<S: UploadReader>(
         return Err(PartRefusal::Conflict);
     }
     Ok(size)
+}
+
+/// Starts the reception of a part that `caller` may send at `now`; also returns
+/// its announced size. On the database thread, where the uploads are cut: the
+/// one that is checked here is known to the next cut (F607).
+pub(crate) fn start_part<S: UploadReader>(
+    (store, transfers): (&S, &Transfers),
+    caller: (SessionKey, Timestamp),
+    (id, part): (UploadId, Part),
+) -> Result<(u64, Transfer), PartRefusal> {
+    let size = writable_part(store, caller, id, part)?;
+    // In progress on another connection.
+    let transfer = transfers.start(id, part).ok_or(PartRefusal::Conflict)?;
+    Ok((size, transfer))
 }
 
 /// Why an upload cannot be attached to a message.

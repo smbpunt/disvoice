@@ -146,6 +146,7 @@ fn welcome(character: &str) -> ServerMessage {
         channel_id: id(rank),
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Deafened,
+        speech: crate::SpeechRight::ListenOnly,
     });
     let server = ServerSnapshot {
         name: name(character, MAX_NAME_CHARS),

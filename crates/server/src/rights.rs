@@ -15,7 +15,8 @@
 //! (F395, F398, F428, `previews`), the music and videos (F522, F541, F542,
 //! `playback`), the lists of members (`members`), who sees a channel before and
 //! after a change (F596, F609, `sight`), since when they read it (F608,
-//! `access`), and what « See as » says (F610, `explain`).
+//! `access`), what they do in a channel (F605, `there`), and what « See as »
+//! says (F610, `explain`).
 
 mod access;
 mod channels;
@@ -39,6 +40,7 @@ mod server_theme;
 mod sight;
 mod storage;
 mod table;
+mod there;
 mod video;
 mod voice;
 
@@ -78,6 +80,9 @@ pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for}
 #[cfg(test)]
 pub(crate) use table::tests::{table_of, table_since};
 pub(crate) use table::{RightsRevision, RightsTable, StoredRights};
+#[cfg(test)]
+use there::hidden_action;
+pub(crate) use there::{Occupant, authorize_chat, authorize_there};
 pub(crate) use video::can_see_watchers;
 pub(crate) use voice::can_see_voice;
 
@@ -126,8 +131,9 @@ impl Viewer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
     /// Do this in a channel, for the roles of its list (F604); built by
-    /// [`ChannelPolicy::action`]. Seeing it is reading it, joining its voice
-    /// and, until the lists of the chat are applied, writing and reacting.
+    /// [`ChannelPolicy::action`]. Seeing it is reading it and joining its
+    /// voice; what else is done there needs to see it too, which
+    /// [`authorize_there`] judges.
     In(ChannelAction, Listed),
     /// Create, rename, move, delete channels and categories.
     ManageChannels,
@@ -237,29 +243,6 @@ pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
         // Whoever has a policy of it takes part in it: no role counts.
         Place::Conversation(_) => true,
     }
-}
-
-/// Chat action of `viewer` in this channel: that of a voice guest
-/// (refused with `forbidden`) or that of everyone. Only used for
-/// requests that name the channel, which the guest already knows; those that
-/// target a message go through `can_read_message`.
-fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPolicy) -> Action {
-    if viewer.guest == Some(channel) && !can_read_chat(viewer, policy) {
-        Action::GuestChat
-    } else {
-        policy.action(ChannelAction::View)
-    }
-}
-
-/// Authorizes `viewer` to use the chat of this channel, or of a conversation
-/// that they take part in.
-pub(crate) fn authorize_chat(
-    viewer: Viewer,
-    channel: ChannelId,
-    policy: ChannelPolicy,
-) -> Result<(), Denied> {
-    let action = chat_action(viewer, channel, policy);
-    authorize_in(viewer.powers, policy, action)
 }
 
 /// May someone with these powers perform `action`, and why?

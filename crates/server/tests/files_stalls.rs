@@ -10,8 +10,11 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::Duration;
 
+use common::settings::{Whom, allow, set_in};
 use common::{Client, config, config_with_admin, start_server};
-use disvoice_protocol::{BanDuration, ClientMessage, DEFAULT_MAX_FILE_BYTES, FileId, FileToken};
+use disvoice_protocol::{
+    BanDuration, ChannelAction, ClientMessage, DEFAULT_MAX_FILE_BYTES, FileId, FileToken,
+};
 use disvoice_server::{RunningServer, ServerOptions, start};
 use files_common::{Session, bearer, get};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -78,6 +81,32 @@ async fn a_closed_session_cuts_its_stuck_download() {
     drop(alice);
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(left_until_closed(stream).await < SIZE, "download cut");
+    server.shutdown().await;
+}
+
+/// F607: a download begun before the channel is lost goes to its end; another
+/// is refused.
+#[tokio::test]
+async fn a_download_begun_outlives_the_channel() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
+    let address = server.local_addr();
+    let mut chief = Session::open(address, &admin, "chef").await;
+    let alice = Session::open(address, &Client::new(), "alice").await;
+    let id = big_file(&mut chief, address).await;
+    let mut stream = unread_get(address, &alice.token, id).await;
+    // The answer has begun: her right was read.
+    let first = stream.read_u8().await.unwrap();
+    let general = chief.channel("général");
+    let reserve = set_in(general, allow(ChannelAction::View, Whom::Admins));
+    assert_eq!(chief.ask(reserve).await.0, Ok(()));
+    let path = format!("/files/{id}");
+    let again = get(address, Some(&alice.token), &path).await;
+    assert_eq!((first, again.status), (b'H', 404));
+    let mut rest = vec![0; SIZE];
+    let whole = tokio::time::timeout(Duration::from_secs(5), stream.read_exact(&mut rest));
+    assert!(whole.await.unwrap().is_ok(), "the whole file");
     server.shutdown().await;
 }
 

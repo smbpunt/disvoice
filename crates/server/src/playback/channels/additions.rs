@@ -24,7 +24,7 @@ impl Playbacks {
         let first = entries.first().ok_or(QueueFull)?;
         let (deck, origin) = (first.deck, origin(first));
         let requester = first.requester.user_id;
-        self.rights.may_launch(requester, deck.channel)?;
+        self.may_launch(requester, deck.channel)?;
         let launch = self.next_id()?;
         let together = playlist.is_some().then_some(launch);
         let mut places = Vec::with_capacity(entries.len());

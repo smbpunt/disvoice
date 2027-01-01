@@ -81,6 +81,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SpeechRightChanged { .. }
         | ServerMessage::SpeakingChanged { .. }
         | ServerMessage::MessageCreated { .. }
         | ServerMessage::MessageEdited { .. }

@@ -115,6 +115,7 @@ fn refreshed(channel: u64, others: &[(u64, ServerMute)]) -> ServerMessage {
             channel_id: id(channel),
             server_mute: *server_mute,
             self_voice: SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
         })
         .collect();
     ServerMessage::ViewRefreshed { server }

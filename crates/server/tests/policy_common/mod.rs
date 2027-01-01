@@ -133,6 +133,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::VoiceJoined { channel_id, .. }
         | ServerMessage::VoiceLeft { channel_id, .. }
         | ServerMessage::SelfVoiceChanged { channel_id, .. }
+        | ServerMessage::SpeechRightChanged { channel_id, .. }
         | ServerMessage::SpeakingChanged { channel_id, .. }
         | ServerMessage::VoiceMoved { channel_id }
         | ServerMessage::ShareStopped { channel_id, .. } => *channel_id == channel,

@@ -27,7 +27,7 @@ fn an_empty_channel_holds_both_for_a_return() {
     assert_eq!(held, [(Music, Waiting, 0), (Video, Waiting, 10)]);
     assert_eq!(playbacks.deadline(), Some(s(40)));
     playbacks.expire(s(39));
-    playbacks.seated(who(ALICE), channel(1), s(39));
+    playbacks.seated(who(ALICE), (channel(1), false), s(39));
     playbacks.run(member(ALICE), watch(1), s(39)).unwrap();
     let played = Played {
         length: PlaybackDuration::new(1_000_000).unwrap(),
@@ -55,7 +55,7 @@ fn an_empty_channel_ends_both() {
     playbacks.run(asker, pause, s(20)).unwrap();
     playbacks.left(user(BOB), s(20));
     playbacks.left(user(ALICE), s(20));
-    playbacks.seated(who(ALICE), channel(1), s(45));
+    playbacks.seated(who(ALICE), (channel(1), false), s(45));
     let found = states(&playbacks, 45);
     assert_eq!(found, [(Music, Paused, 5), (Video, Waiting, 20)]);
 
@@ -113,7 +113,7 @@ fn one_that_stops_during_a_refreshed_view_is_denied_alone() {
 fn an_arrival_learns_both() {
     let mut playbacks = both();
     for requester in (3..10).flat_map(|user| [user; 20]) {
-        playbacks.seated(who(requester), channel(1), s(0));
+        playbacks.seated(who(requester), (channel(1), false), s(0));
         playbacks.add(entry(Music, requester), s(0)).unwrap();
     }
     let told = playbacks.whole(channel(1), s(1));

@@ -72,7 +72,7 @@ pub(crate) use music::{Cue, CueId, Motion, Music, PATIENCE, Piece, SoundReport, 
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
 pub(crate) use orders::{Moderation, VideoOrder, VoiceSnapshot};
 use orders::{moderate, seat, video};
-pub(crate) use presence::Participant;
+pub(crate) use presence::{Participant, Seat};
 use relay::{Notice, Relay};
 pub(crate) use screen::VoiceEvent;
 pub(crate) use views::VideoId;
@@ -283,7 +283,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             None
         }
         Command::SeatOf { who, reply } => {
-            let _ = reply.send(relay.seat_channel(who));
+            let _ = reply.send(relay.seat_of(who));
             None
         }
         Command::Music { channel, cue } => {

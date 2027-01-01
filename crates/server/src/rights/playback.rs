@@ -7,8 +7,10 @@
 
 use disvoice_protocol::{ChannelAction, ChannelId, ChannelType, ErrorCode, FeatureState, UserId};
 
+use super::there::{decide_there, is_hidden};
 use super::{
-    Action, ChannelRules, Decision, Denied, Powers, RightsTable, WhyNot, authorize, decide,
+    Action, ChannelRules, Decision, Denied, Occupant, Powers, RightsTable, Viewer, WhyNot,
+    authorize, can_see_channel, decide,
 };
 
 /// Why a user cannot launch music or a video.
@@ -17,7 +19,8 @@ pub(crate) enum LaunchRefusal {
     /// Music and videos are switched off for the whole server (F542).
     #[error("music and videos are switched off")]
     Disabled,
-    /// The list of the channel does not name this user (F541, F604).
+    /// The list of the channel does not name this user (F541, F604), or they do
+    /// not see it (F605).
     #[error("the channel does not let this user launch")]
     Forbidden,
 }
@@ -31,35 +34,44 @@ impl From<LaunchRefusal> for ErrorCode {
     }
 }
 
-/// May someone with these powers launch in this channel, while music and videos
-/// are in `state` on the server? Switched off, nobody does, admins included
-/// (F542); a text channel plays nothing.
+/// May `viewer` launch in this channel, while music and videos are in `state`
+/// on the server? Switched off, nobody does, admins included (F542); a text
+/// channel plays nothing.
 pub(crate) fn may_launch(
-    powers: Powers,
+    viewer: Viewer,
     state: FeatureState,
-    channel: &ChannelRules,
+    (id, channel): (ChannelId, &ChannelRules),
 ) -> Result<(), LaunchRefusal> {
+    let action = ChannelAction::Launch;
     let launching = match channel.channel_type {
-        ChannelType::Voice => decide(powers, channel.policy.action(ChannelAction::Launch)),
+        ChannelType::Voice => decide_there(viewer, id, &channel.policy, action),
         ChannelType::Text => Decision::Denied(WhyNot::Nobody),
     };
-    match while_switched(state, launching) {
+    match while_switched(state, action, launching) {
         Decision::Allowed(_) => Ok(()),
         Decision::Denied(WhyNot::SwitchedOff) => Err(LaunchRefusal::Disabled),
         Decision::Denied(_) => Err(LaunchRefusal::Forbidden),
     }
 }
 
-/// What becomes of `decision`, on what plays, while music and videos are in
-/// `state`: nobody does it once they are switched off, admins included (F542).
-pub(super) fn while_switched(state: FeatureState, decision: Decision) -> Decision {
-    match state {
-        FeatureState::Enabled => decision,
-        FeatureState::Disabled => Decision::Denied(WhyNot::SwitchedOff),
+/// What becomes of `decision` about `action`, on what plays, while music and
+/// videos are in `state`: nobody does it once they are switched off, admins
+/// included (F542). Hidden first: what plays in a channel that one does not see
+/// is not what is missing.
+pub(super) fn while_switched(
+    state: FeatureState,
+    action: ChannelAction,
+    decision: Decision,
+) -> Decision {
+    match (state, decision) {
+        (FeatureState::Disabled, Decision::Denied(why)) if is_hidden(action, why) => decision,
+        (FeatureState::Disabled, _) => Decision::Denied(WhyNot::SwitchedOff),
+        (FeatureState::Enabled, _) => decision,
     }
 }
 
-/// Do they moderate what the voice channels play, those they see (F600)?
+/// Do they moderate what the voice channels play, those they see (F600,
+/// [`RightsTable::moderates_in`])?
 fn moderates(powers: Powers) -> bool {
     decide(powers, Action::ModerateVoice).is_allowed()
 }
@@ -71,11 +83,6 @@ pub(crate) fn learns_channels(powers: Powers) -> bool {
     moderates(powers)
 }
 
-/// Stops the music or the videos of a channel, from outside it too (F524).
-pub(crate) fn may_stop(powers: Powers) -> bool {
-    moderates(powers)
-}
-
 /// Entries that wait and that someone may remove at once (F524).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Clearing {
@@ -83,16 +90,6 @@ pub(crate) enum Clearing {
     All,
     /// Those they asked for.
     Own,
-}
-
-/// What may someone with these powers, `seated` or not in the voice channel,
-/// clear of its queue (F524)? `None`: nothing.
-pub(crate) fn may_clear(powers: Powers, seated: bool) -> Option<Clearing> {
-    if moderates(powers) {
-        Some(Clearing::All)
-    } else {
-        seated.then_some(Clearing::Own)
-    }
 }
 
 /// Does someone with these powers, `seated` or not in a voice channel that they
@@ -126,14 +123,49 @@ pub(crate) enum LaunchLost {
 }
 
 impl RightsTable {
-    /// May `user`, connected or not, launch in this voice channel (F541,
-    /// F542)? Someone who left keeps their roles, and an admin demoted while
-    /// away has lost theirs.
-    pub(crate) fn may_launch(&self, user: UserId, id: ChannelId) -> Result<(), LaunchLost> {
+    /// May `user`, connected or not, a guest of this voice channel or not,
+    /// launch there (F541, F542, F605)? Someone who left is judged on their roles
+    /// (X200): an admin demoted while away has lost theirs.
+    pub(crate) fn may_launch(
+        &self,
+        (user, guest): Occupant,
+        id: ChannelId,
+    ) -> Result<(), LaunchLost> {
         let channel = self.voice_channel(id);
         let channel = channel.map_err(|_| LaunchLost::NoChannel)?;
-        let powers = self.powers_of(user).ok_or(LaunchRefusal::Forbidden)?;
-        Ok(may_launch(powers, self.playback(), channel)?)
+        let viewer = Viewer {
+            powers: self.powers_of(user).ok_or(LaunchRefusal::Forbidden)?,
+            guest: guest.then_some(id),
+        };
+        Ok(may_launch(viewer, self.playback(), (id, channel))?)
+    }
+
+    /// Does someone with these powers moderate what this channel plays? With the
+    /// right, where they see it: being its guest is not seeing it (F600, X222).
+    fn moderates_in(&self, powers: Powers, id: ChannelId) -> bool {
+        let sees = |channel: &ChannelRules| can_see_channel(powers, &channel.policy);
+        moderates(powers) && self.channel(id).is_some_and(sees)
+    }
+
+    /// May someone with these powers stop the music or the videos of this
+    /// channel, from outside it too (F524)?
+    pub(crate) fn may_stop(&self, powers: Powers, id: ChannelId) -> bool {
+        self.moderates_in(powers, id)
+    }
+
+    /// What may someone with these powers, `seated` or not in this voice channel,
+    /// clear of its queue (F524)? `None`: nothing.
+    pub(crate) fn may_clear(
+        &self,
+        powers: Powers,
+        seated: bool,
+        id: ChannelId,
+    ) -> Option<Clearing> {
+        if self.moderates_in(powers, id) {
+            Some(Clearing::All)
+        } else {
+            seated.then_some(Clearing::Own)
+        }
     }
 
     /// Does someone with these powers, `seated` or not in this voice channel, control what the
@@ -184,7 +216,7 @@ mod tests {
 
     use super::*;
     use crate::channel_settings::OwnSettings;
-    use crate::channel_settings::fixtures::{channel, lists, open_layout};
+    use crate::channel_settings::fixtures::{channel, lists, open_layout, reserved};
     use crate::rights::channel_fixtures::rules_with;
     use crate::rights::fixtures::{EVERYONE, MEMBER, Rank, powers};
     use crate::rights::table_of;
@@ -198,11 +230,22 @@ mod tests {
         rules_with(ChannelType::Voice, own)
     }
 
+    /// Someone with these powers, who is no guest, launches there.
+    fn asks_to_launch(
+        powers: Powers,
+        state: FeatureState,
+        channel: &ChannelRules,
+    ) -> Result<(), LaunchRefusal> {
+        let id = ChannelId::new(1).unwrap();
+        may_launch(Viewer::new(powers), state, (id, channel))
+    }
+
     /// Who launches where everyone may, where the members may and where only the
     /// admins may.
     fn launches(powers: Powers, state: FeatureState) -> [bool; 3] {
         let choices: [&[u64]; 3] = [&[EVERYONE], &[MEMBER], &[]];
-        choices.map(|roles| may_launch(powers, state, &voice(lists(&[(LAUNCH, roles)]))).is_ok())
+        choices
+            .map(|roles| asks_to_launch(powers, state, &voice(lists(&[(LAUNCH, roles)]))).is_ok())
     }
 
     /// F541, F604: each list, for each role.
@@ -213,7 +256,7 @@ mod tests {
         assert_eq!(launches(Powers::admin(), ON), [true, true, true]);
         let text = rules_with(ChannelType::Text, OwnSettings::default());
         for role in [Powers::member(), Powers::admin()] {
-            let refused = may_launch(role, ON, &text);
+            let refused = asks_to_launch(role, ON, &text);
             assert_eq!(refused, Err(LaunchRefusal::Forbidden));
         }
     }
@@ -225,7 +268,7 @@ mod tests {
         for others in [&[EVERYONE][..], &[]] {
             for (launch, allowed) in [(&[MEMBER][..], true), (&[], false)] {
                 let own = lists(&[(LAUNCH, launch), (share, others), (webcam, others)]);
-                let launched = may_launch(Powers::member(), ON, &voice(own));
+                let launched = asks_to_launch(Powers::member(), ON, &voice(own));
                 assert_eq!(launched.is_ok(), allowed, "{others:?}");
             }
         }
@@ -237,7 +280,7 @@ mod tests {
     fn nobody_launches_while_switched_off() {
         for role in [Powers::member(), Powers::admin()] {
             assert_eq!(launches(role, OFF), [false; 3]);
-            let refused = may_launch(role, OFF, &voice(lists(&[(LAUNCH, &[])])));
+            let refused = asks_to_launch(role, OFF, &voice(lists(&[(LAUNCH, &[])])));
             assert_eq!(refused, Err(LaunchRefusal::Disabled));
         }
         let code = ErrorCode::from;
@@ -300,19 +343,36 @@ mod tests {
     /// stops it all, from outside too.
     #[test]
     fn the_queue_is_for_those_inside_and_the_moderators() {
-        let moderator = Powers::with(ServerRight::ModerateVoice);
-        for (role, seated, sees, clears, stops) in [
-            (Powers::member(), false, false, None, false),
-            (Powers::member(), true, true, Some(Clearing::Own), false),
-            (moderator, false, true, Some(Clearing::All), true),
-            (moderator, true, true, Some(Clearing::All), true),
-            (Powers::admin(), false, true, Some(Clearing::All), true),
-            (Powers::admin(), true, true, Some(Clearing::All), true),
+        let moderator = Rank::With(ServerRight::ModerateVoice);
+        let ranks = [(1, Rank::Member), (2, moderator), (3, Rank::Admin)];
+        let channels = vec![
+            channel(1, ChannelType::Voice, OwnSettings::default()),
+            channel(2, ChannelType::Voice, reserved()),
+        ];
+        let table = table_of(1, &ranks, open_layout(channels));
+        let (open, hidden) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
+        let of = |who| table.powers_of(user(who)).unwrap();
+        for (who, seated, sees, clears, stops) in [
+            (1, false, false, None, false),
+            (1, true, true, Some(Clearing::Own), false),
+            (2, false, true, Some(Clearing::All), true),
+            (2, true, true, Some(Clearing::All), true),
+            (3, false, true, Some(Clearing::All), true),
+            (3, true, true, Some(Clearing::All), true),
         ] {
-            assert_eq!(sees_queue(role, seated), sees, "{role:?} {seated}");
-            assert_eq!(may_clear(role, seated), clears, "{role:?} {seated}");
-            assert_eq!(may_stop(role), stops, "{role:?}");
+            let role = of(who);
+            assert_eq!(sees_queue(role, seated), sees, "{who} {seated}");
+            let may_clear = table.may_clear(of(who), seated, open);
+            assert_eq!(may_clear, clears, "{who} {seated}");
+            assert_eq!(table.may_stop(of(who), open), stops, "{who}");
         }
+        // X222: guest of a voice that they do not see, a moderator is there like
+        // anyone.
+        let own = Some(Clearing::Own);
+        assert_eq!(table.may_clear(of(2), true, hidden), own);
+        assert!(!table.may_stop(of(2), hidden));
+        assert_eq!(table.may_clear(of(3), false, hidden), Some(Clearing::All));
+        assert!(table.may_stop(of(3), hidden));
     }
 
     /// F542, F546: the switch and the status are for the admins.

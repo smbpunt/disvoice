@@ -1,22 +1,51 @@
-//! Who speaks (F25, F171): only those seated in the voice channel are told,
+//! Who may speak (F605), which all those who see the channel are told, and who
+//! speaks (F25, F171): only those seated in the voice channel are told,
 //! the speaker included. The relay remembers it, for whoever arrives in the
 //! middle of a sentence, or is handed their whole view again.
 
-use disvoice_protocol::{ChannelId, ErrorCode, ServerMessage, SpeakingState, UserId};
+use disvoice_protocol::{ChannelId, ErrorCode, ServerMessage, SpeakingState, SpeechRight, UserId};
 
-use super::Relay;
-use crate::voice::presence::Participant;
+use super::{Notice, Relay};
+use crate::voice::presence::{Participant, Seat};
 
 impl Relay {
-    /// `set_speaking`: start or end of speech (F25). A user muted by an admin
-    /// does not speak (F108). A request that changes nothing announces
-    /// nothing.
+    /// `user`, at this seat, may speak there or only listens, as the rights say
+    /// now (F605). Losing it ends what they were saying, and their priority;
+    /// what a moderator muted stays so, whichever way it goes (F108).
+    pub(super) fn follow_speech(&mut self, user: UserId, seat: Seat) {
+        let state = self.rights.speech_right((user, seat.guest), seat.channel);
+        if !self.presence.set_speech(user, state) {
+            return;
+        }
+        if let Some(peer) = self.peers.get_mut(&user) {
+            peer.set_speech(state);
+        }
+        match state {
+            SpeechRight::Allowed => {}
+            SpeechRight::ListenOnly => {
+                self.end_priority(user);
+                self.end_speaking(user);
+            }
+        }
+        let changed = ServerMessage::SpeechRightChanged {
+            user_id: user,
+            channel_id: seat.channel,
+            state,
+        };
+        self.notices.push(Notice::Channel(seat.channel, changed));
+    }
+
+    /// `set_speaking`: start or end of speech (F25). Without the right to speak
+    /// there, `forbidden` (F605); a user muted by a moderator does not speak
+    /// either (F108). A request that changes nothing announces nothing.
     pub(crate) fn set_speaking(
         &mut self,
         Participant { user, serial }: Participant,
         state: SpeakingState,
     ) -> Result<(), ErrorCode> {
         let channel = self.seat(user, serial)?;
+        let guest = self.is_guest(user);
+        self.rights.may_speak((user, guest), channel)?;
         if self.mutes.contains(user) {
             return Err(ErrorCode::InvalidState);
         }

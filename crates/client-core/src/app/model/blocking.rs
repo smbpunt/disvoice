@@ -58,6 +58,31 @@ impl AppModel {
         state.is_some_and(|state| !state.may_in(channel, needed))
     }
 
+    /// `intent` leaves nothing: a channel where I may not do it says so, like
+    /// the refusal of the server (F605), my draft kept. A conversation says it
+    /// in place of its composer.
+    pub(super) fn refused_there(
+        &mut self,
+        intent: &Intent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let in_channel = self.current().is_some_and(|(server, place)| {
+            let state = states.state(server);
+            state.is_some_and(|state| state.channel(place).is_some())
+        });
+        if in_channel {
+            let refused = RequestError::Rejected(ErrorCode::Forbidden);
+            match intent {
+                Intent::SendDraft => self.chat_failed(ChatText::SendFailed, &refused),
+                _ => {
+                    let zone = self.zone;
+                    self.say(|_| ConnectionText::Request(refused.clone(), zone));
+                }
+            }
+        }
+        Vec::new()
+    }
+
     /// A message not sent: its text back in the draft of its place, kept
     /// apart if another place is shown now (never in a public channel; a
     /// place gone keeps it until it returns); « MP impossible. » alone,

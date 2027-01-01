@@ -2,7 +2,7 @@
 //! to write where it is asked for, the refusals being those of
 //! `send_message`, and the video of a message.
 
-use disvoice_protocol::{ChannelId, ErrorCode, MessageId, VideoId, YoutubeLink};
+use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, MessageId, VideoId, YoutubeLink};
 
 use super::place::{ChannelLookup, policy_for, require_readable};
 use super::run_as;
@@ -36,7 +36,7 @@ fn writable<S: ChannelLookup>(
         Place::Conversation(_) => return Err(ChatError::InvalidState),
     }
     let viewer = requester.viewer;
-    rights::authorize_chat(viewer, channel, policy)?;
+    rights::authorize_there(viewer, channel, policy, ChannelAction::Write)?;
     Ok(())
 }
 

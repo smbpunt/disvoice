@@ -70,8 +70,16 @@ const ROUTER_FRAMES: usize = 512;
 /// Change signaled by the voice task, which decides it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VoiceEvent {
-    /// This WebSocket session occupies a seat in this voice channel.
-    Seated(Participant, ChannelId),
+    /// This WebSocket session occupies a seat in this voice channel, as its
+    /// guest or not (F110).
+    Seated {
+        /// The session.
+        who: Participant,
+        /// The channel.
+        channel: ChannelId,
+        /// Moved there without seeing it.
+        guest: bool,
+    },
     /// This user left voice (departure, move, removal,
     /// disconnection): their `screen` session closes.
     Left(UserId),

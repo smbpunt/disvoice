@@ -48,6 +48,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
             channel_id: channel(2),
             server_mute: crate::ServerMute::Muted,
             self_voice: crate::SelfVoice::Deafened,
+            speech: crate::SpeechRight::Allowed,
         }],
         unread: vec![UnreadCount {
             channel_id: channel(2),
@@ -137,6 +138,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
             channel_id: channel(2),
             server_mute: crate::ServerMute::Unmuted,
             self_voice: crate::SelfVoice::Open,
+            speech: crate::SpeechRight::Allowed,
             reason: crate::VoiceJoinReason::Moved,
         },
         VoiceLeft {

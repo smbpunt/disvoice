@@ -8,7 +8,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{ErrorCode, IceCandidateLine, MediaId, SessionDescription, TrackSource};
+use disvoice_protocol::{
+    ErrorCode, IceCandidateLine, MediaId, SessionDescription, SpeechRight, TrackSource,
+};
 use str0m::change::SdpPendingOffer;
 use str0m::config::CryptoProvider;
 use str0m::format::{Codec, PayloadParams};
@@ -26,11 +28,30 @@ use crate::throttle::{Throttle, ThrottlePolicy};
 /// 1275 bytes (RFC 6716); beyond that, the packet is ignored.
 pub(crate) const MAX_FRAME_BYTES: usize = 1275;
 
+/// What lets the voice of a participant through, or not: two states that never
+/// touch each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Gate {
+    /// Muted by a moderator (F108).
+    muted: bool,
+    /// May they speak in their channel (F605)?
+    speech: SpeechRight,
+}
+
+impl Gate {
+    fn is_open(self) -> bool {
+        match self.speech {
+            SpeechRight::Allowed => !self.muted,
+            SpeechRight::ListenOnly => false,
+        }
+    }
+}
+
 /// Is a frame received from the client to be relayed? Only on their send
-/// track, of a valid Opus size, and if they are not muted by an
-/// admin (F108).
-fn admits_frame(muted: bool, on_incoming_track: bool, length: usize) -> bool {
-    !muted && on_incoming_track && length <= MAX_FRAME_BYTES
+/// track, of a valid Opus size, if they may speak (F605) and are not muted by a
+/// moderator (F108).
+fn admits_frame(gate: Gate, on_incoming_track: bool, length: usize) -> bool {
+    gate.is_open() && on_incoming_track && length <= MAX_FRAME_BYTES
 }
 
 /// Server offer ready to go, and the tracks it opens.
@@ -48,9 +69,9 @@ pub(crate) struct Peer {
     tracks: OutgoingTracks,
     pending: Option<SdpPendingOffer>,
     media: Throttle,
-    /// Mic muted by an admin (F108): its frames are dropped here, before
-    /// any relay, whatever the client does.
-    muted: bool,
+    /// Closed, the frames are dropped here, before any relay, whatever the
+    /// client does.
+    gate: Gate,
 }
 
 impl Peer {
@@ -69,7 +90,11 @@ impl Peer {
             tracks: OutgoingTracks::default(),
             pending: None,
             media: Throttle::new(ThrottlePolicy::MEDIA, now),
-            muted: false,
+            // Until the relay says what they may do.
+            gate: Gate {
+                muted: false,
+                speech: SpeechRight::ListenOnly,
+            },
         };
         let answer = peer.accept_offer(offer)?;
         Ok((peer, answer))
@@ -124,7 +149,12 @@ impl Peer {
 
     /// Mutes or unmutes the voice of the participant (F108).
     pub(crate) fn set_muted(&mut self, muted: bool) {
-        self.muted = muted;
+        self.gate.muted = muted;
+    }
+
+    /// Lets the participant speak, or only listen (F605).
+    pub(crate) fn set_speech(&mut self, speech: SpeechRight) {
+        self.gate.speech = speech;
     }
 
     /// Outgoing tracks, to open or close when the channel changes.
@@ -191,7 +221,7 @@ impl Peer {
             link,
             incoming,
             media,
-            muted,
+            gate,
             ..
         } = self;
         link.poll(outbox, |event| match event {
@@ -203,7 +233,7 @@ impl Peer {
                 }
             }
             Event::MediaData(data)
-                if admits_frame(*muted, Some(data.mid) == *incoming, data.data.len())
+                if admits_frame(*gate, Some(data.mid) == *incoming, data.data.len())
                     && media.try_admit(data.network_time) =>
             {
                 frames.push(data);

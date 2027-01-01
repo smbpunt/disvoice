@@ -119,7 +119,11 @@ impl Task {
     /// business of the playback.
     fn on_voice(&mut self, event: VoiceEvent, now: Duration) {
         match event {
-            VoiceEvent::Seated(who, channel) => self.playbacks.seated(who, channel, now),
+            VoiceEvent::Seated {
+                who,
+                channel,
+                guest,
+            } => self.playbacks.seated(who, (channel, guest), now),
             VoiceEvent::Left(user) => self.playbacks.left(user, now),
             VoiceEvent::ShareStarted(..)
             | VoiceEvent::ShareUpdated(..)

@@ -102,6 +102,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SpeechRightChanged { .. }
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }

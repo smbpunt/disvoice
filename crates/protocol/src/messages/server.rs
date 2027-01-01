@@ -31,7 +31,9 @@ use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
 use crate::types::tracks::TrackSource;
 use crate::types::values::RequestId;
-use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
+use crate::types::voice::{
+    MediaSession, SelfVoice, ServerMute, SpeechRight, VoiceJoinReason, VoiceLeaveReason,
+};
 
 /// Message from the server to the client, tagged by the `type` field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +124,8 @@ pub enum ServerMessage {
         server_mute: ServerMute,
         /// Microphone and headset chosen by the user (F140).
         self_voice: SelfVoice,
+        /// May they speak there, or do they only listen (F605)?
+        speech: SpeechRight,
         /// Voluntary arrival or move by an admin (F136).
         reason: VoiceJoinReason,
     },
@@ -144,6 +148,16 @@ pub enum ServerMessage {
         channel_id: ChannelId,
         /// New state.
         state: SelfVoice,
+    },
+    /// Someone in voice may speak again in their channel, or only listens from
+    /// now on (F605), sent to those who see the channel.
+    SpeechRightChanged {
+        /// User.
+        user_id: UserId,
+        /// Voice channel they are in.
+        channel_id: ChannelId,
+        /// What they may do now.
+        state: SpeechRight,
     },
     /// SDP offer from the server (renegotiation after tracks are added or removed).
     SdpOffer {

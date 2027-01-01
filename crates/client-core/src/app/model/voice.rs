@@ -4,7 +4,9 @@
 //! sounds of my gestures (F58, F137) and what the audio chain must do
 //! (driven by the engine).
 
-use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
+use disvoice_protocol::{
+    Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, SpeechRight, UserId,
+};
 
 use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
@@ -199,6 +201,24 @@ impl AppModel {
         }
         self.speaking = speaking;
         self.announce_speaking(states)
+    }
+
+    /// Someone may speak again, or no longer does, where they are (F605). Mine,
+    /// back while I speak: my speech, refused until then, is announced.
+    pub(super) fn speech_right_changed(
+        &self,
+        (server, user): (ServerId, UserId),
+        state: SpeechRight,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let mine = states.state(server).is_some_and(|my| my.user_id() == user);
+        let here = states.active_voice().is_some_and(|(at, _)| at == server);
+        match state {
+            SpeechRight::Allowed if mine && here && self.speaking == SpeakingState::Speaking => {
+                self.announce_speaking(states)
+            }
+            SpeechRight::Allowed | SpeechRight::ListenOnly => Vec::new(),
+        }
     }
 
     /// Announces the speech state to the active voice's server.

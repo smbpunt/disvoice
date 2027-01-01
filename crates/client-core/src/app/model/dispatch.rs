@@ -39,7 +39,7 @@ impl AppModel {
             Intent::Reconnect(id) => self.reconnect(id),
             Intent::RemoveServer(id) => self.ask_removal(id),
             Intent::ConfirmRemoveServer => self.confirm_removal(),
-            refused if self.adds_nothing(&refused, states) => Vec::new(),
+            refused if self.adds_nothing(&refused, states) => self.refused_there(&refused, states),
             Intent::SelectChannel(channel) => self.select_channel(channel, states),
             Intent::LoadOlder => self.load_older(states),
             Intent::LoadNewer => self.load_newer(states),

@@ -187,6 +187,12 @@ impl UploadReader for SqliteStore {
         row.map(upload_from_row).transpose()
     }
 
+    fn uploads(&self) -> Result<Vec<PendingUpload>, StoreError> {
+        let mut statement = self.connection.prepare_cached(UPLOAD_COLUMNS)?;
+        let rows = statement.query_map([], read_upload)?;
+        rows.map(|row| upload_from_row(row?)).collect()
+    }
+
     fn pending_count(&self, owner: SessionKey) -> Result<usize, StoreError> {
         let count: i64 = self.connection.query_row(
             "SELECT COUNT(*) FROM uploads WHERE user_id = ?1 AND session = ?2",
@@ -253,14 +259,14 @@ impl UploadWriter for SqliteStore {
         part: Part,
         (hash, size): (&BlobHash, u64),
         signature: Signature,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         let transaction = self.connection.savepoint()?;
         transaction.execute(
             "INSERT INTO blobs (hash, size) VALUES (?1, ?2) ON CONFLICT (hash) DO NOTHING",
             params![hash.as_str(), count_to_sql(size)?],
         )?;
         let id = id_to_sql(id)?;
-        match part {
+        let recorded = match part {
             Part::File => transaction.execute(
                 "UPDATE uploads SET file_hash = ?2, file_signature = ?3
                  WHERE id = ?1 AND file_hash IS NULL",
@@ -272,7 +278,7 @@ impl UploadWriter for SqliteStore {
             )?,
         };
         transaction.commit()?;
-        Ok(())
+        Ok(recorded > 0)
     }
 
     fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError> {

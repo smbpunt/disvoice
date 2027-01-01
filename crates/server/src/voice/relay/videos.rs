@@ -14,7 +14,7 @@ use disvoice_protocol::{
 use super::{Notice, Relay};
 use crate::rights::Ownership;
 use crate::voice::VoiceSnapshot;
-use crate::voice::presence::Participant;
+use crate::voice::presence::{Participant, Seat};
 use crate::voice::screen::VoiceEvent;
 use crate::voice::views::{LoweredView, VideoId, ViewsLowered};
 
@@ -41,12 +41,32 @@ fn stop_reason(ownership: Ownership, claimed: ShareEnd) -> ShareStopReason {
 }
 
 impl Relay {
+    /// Seat of the session of `who`, if they are in voice.
+    pub(crate) fn seat_of(&self, Participant { user, serial }: Participant) -> Option<Seat> {
+        let seat = self.presence.seat_of(user);
+        seat.filter(|seat| seat.serial == serial)
+    }
+
     /// Voice channel of the session of `who`, if they are in one.
-    pub(crate) fn seat_channel(
+    fn seat_channel(&self, who: Participant) -> Option<ChannelId> {
+        self.seat_of(who).map(|seat| seat.channel)
+    }
+
+    /// Was `user` moved where they are without seeing it (F110)?
+    pub(super) fn is_guest(&self, user: UserId) -> bool {
+        let seat = self.presence.seat_of(user);
+        seat.is_some_and(|seat| seat.guest)
+    }
+
+    /// May the sender of this video send it in this channel, where they are
+    /// (F119, F469)?
+    pub(super) fn may_send_video(
         &self,
-        Participant { user, serial }: Participant,
-    ) -> Option<ChannelId> {
-        self.presence.channel_of_session(user, serial)
+        video: VideoId,
+        channel: ChannelId,
+    ) -> Result<(), ErrorCode> {
+        let occupant = (video.user, self.is_guest(video.user));
+        self.rights.may_send_video(occupant, channel, video.kind)
     }
 
     /// Announces the share of `who` in the channel where they are:
@@ -82,7 +102,8 @@ impl Relay {
     /// there.
     fn may_start(&self, who: Participant, kind: VideoKind) -> Result<ChannelId, ErrorCode> {
         let channel = self.seat_channel(who).ok_or(ErrorCode::InvalidState)?;
-        self.rights.may_send_video(who.user, channel, kind)?;
+        let user = who.user;
+        self.may_send_video(VideoId { user, kind }, channel)?;
         Ok(channel)
     }
 

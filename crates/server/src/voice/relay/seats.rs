@@ -35,6 +35,7 @@ impl Relay {
             serial,
             guest: false,
             self_voice,
+            speech: self.rights.speech_right((user, false), channel),
         };
         self.seat_in(user, seat, VoiceJoinReason::Joined, now);
         Ok(())
@@ -102,6 +103,7 @@ impl Relay {
         let moved = Seat {
             channel,
             guest,
+            speech: self.rights.speech_right((user, guest), channel),
             ..seat
         };
         self.seat_in(user, moved, VoiceJoinReason::Moved, now);
@@ -211,7 +213,11 @@ impl Relay {
             user,
             serial: seat.serial,
         };
-        let seated = VoiceEvent::Seated(who, seat.channel);
+        let seated = VoiceEvent::Seated {
+            who,
+            channel: seat.channel,
+            guest: seat.guest,
+        };
         self.tell_screen(seated.clone());
         let listeners: Vec<UserId> = self.presence.listeners_of(user).collect();
         for listener in listeners {
@@ -229,6 +235,7 @@ impl Relay {
             channel_id: seat.channel,
             server_mute: mute_of(self.mutes.set(), user),
             self_voice: seat.self_voice,
+            speech: seat.speech,
             reason,
         };
         self.notices.push(Notice::Channel(seat.channel, joined));

@@ -2,11 +2,11 @@
 //! (F119, F469, F474), who stops one (F124, F477), who learns who watches a
 //! share (F460).
 
-use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, UserId, VideoKind};
+use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, VideoKind};
 
 use super::{
-    Action, ChannelPolicy, Denied, Gesture, Ownership, RightsTable, Seated, Viewer, can_see_voice,
-    decide,
+    Action, ChannelPolicy, Denied, Gesture, Occupant, Ownership, RightsTable, Seated, Viewer,
+    can_see_channel, can_see_voice, decide,
 };
 
 /// Sending a video of this kind, each with its own list.
@@ -18,32 +18,33 @@ fn sending(video: VideoKind) -> ChannelAction {
 }
 
 /// Does `viewer` learn who watches a share of this channel, theirs or not?
-/// The sharer and those who moderate the voice, as long as they see the
-/// channel.
+/// The sharer, and those who moderate the voice of this channel: they see it, and
+/// being its guest is not seeing it (F600, X222).
 pub(crate) fn can_see_watchers(
     viewer: Viewer,
     share: Ownership,
     channel: ChannelId,
     policy: &ChannelPolicy,
 ) -> bool {
-    let concerned = match share {
-        Ownership::Own => true,
-        Ownership::Others => decide(viewer.powers, Action::ModerateVoice).is_allowed(),
-    };
-    concerned && can_see_voice(viewer, channel, policy)
+    match share {
+        Ownership::Own => can_see_voice(viewer, channel, policy),
+        Ownership::Others => {
+            decide(viewer.powers, Action::ModerateVoice).is_allowed()
+                && can_see_channel(viewer.powers, policy)
+        }
+    }
 }
 
 impl RightsTable {
-    /// May `user` send a video of this kind in this channel (F119, F469)? The
-    /// channel first, as [`RightsTable::voice_channel`] says.
+    /// May this occupant send a video of this kind in this channel (F119, F469,
+    /// F605)? The channel first, as [`RightsTable::voice_channel`] says.
     pub(crate) fn may_send_video(
         &self,
-        user: UserId,
+        occupant: Occupant,
         id: ChannelId,
         video: VideoKind,
     ) -> Result<(), ErrorCode> {
-        let policy = &self.voice_channel(id)?.policy;
-        Ok(self.authorize(user, policy.action(sending(video)))?)
+        self.authorize_inside(occupant, id, sending(video))
     }
 
     /// May `by` stop a video of `sender`, theirs or in a channel they see (F124,
@@ -104,11 +105,17 @@ mod tests {
             guest: Some(channel),
             ..member
         };
+        let invited_moderator = Viewer {
+            guest: Some(channel),
+            ..moderator
+        };
         for (viewer, share, expected) in [
             (member, own, [true, false]),
             (member, others, [false, false]),
             (guest, own, [true, true]),
             (guest, others, [false, false]),
+            (invited_moderator, own, [true, true]),
+            (invited_moderator, others, [true, false]),
             (moderator, others, [true, false]),
             (admin, own, [true, true]),
             (admin, others, [true, true]),

@@ -18,6 +18,7 @@ fn joined(user_id: UserId, channel_id: ChannelId) -> ServerMessage {
         user_id,
         channel_id,
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     }
 }
@@ -55,6 +56,7 @@ async fn presence_is_visible_without_joining_and_departures_are_broadcast() {
             user_id: alice_id,
             channel_id: lobby,
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
         }]
     );
 

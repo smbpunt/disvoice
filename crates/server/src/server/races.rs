@@ -6,6 +6,7 @@
 mod agreed;
 mod closed;
 mod demoted;
+mod lists;
 mod ranks;
 mod reading;
 mod together;

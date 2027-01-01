@@ -4,10 +4,11 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, History, HistoryState, MAX_MESSAGE_CHARS, MessageBody,
-    PinnedMessages, ServerMessage, Timestamp,
+    ChannelAction, ChatMessage, ClientMessage, History, HistoryState, MAX_MESSAGE_CHARS,
+    MessageBody, PinnedMessages, ServerMessage, Timestamp,
 };
 
+use super::attach::{notice, set_list};
 use super::message_menu::offered;
 use super::{
     ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, history_request, message, message_id,
@@ -96,6 +97,7 @@ fn channels_are_grouped_by_category_with_voice_participants() {
             user_id: super::user(ME),
             channel_id: channel(SALON),
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
@@ -220,6 +222,22 @@ fn authors_edit_their_messages_which_then_show_edited() {
     harness.intent(Intent::StartEdit(message_id(5)));
     harness.intent(Intent::Cancel);
     assert!(!chat(&harness).composer.editing);
+}
+
+/// F605: where the server says that I may not write, nothing leaves, the banner
+/// says it and my text stays; with the right back, it is sent.
+#[test]
+fn a_draft_stays_where_i_may_not_write() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::Edit(Field::Composer, "bonjour".into()));
+    set_list(&mut harness, ChannelAction::Write, false);
+    assert!(harness.intent(Intent::SendDraft).is_empty());
+    let said = notice(&harness).unwrap();
+    assert!(said.starts_with("Message non envoyé"), "{said}");
+    assert_eq!(chat(&harness).composer.draft.text, "bonjour");
+    set_list(&mut harness, ChannelAction::Write, true);
+    assert_eq!(requests(&harness.intent(Intent::SendDraft)).len(), 1);
 }
 
 #[test]

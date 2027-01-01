@@ -46,6 +46,7 @@ fn view() -> ServerView {
                 channel_id,
                 server_mute: ServerMute::Unmuted,
                 self_voice: disvoice_protocol::SelfVoice::Open,
+                speech: disvoice_protocol::SpeechRight::Allowed,
             })
             .to_vec(),
         shares: channels

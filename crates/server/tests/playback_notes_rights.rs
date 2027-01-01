@@ -99,6 +99,30 @@ async fn no_note_where_the_requester_no_longer_writes() {
     bench.previews.server.shutdown().await;
 }
 
+/// F605, X200: « Écrire » lost since the launch: what plays goes on, without a
+/// note; found again, with one.
+#[tokio::test]
+async fn no_note_without_the_right_to_write() {
+    let mut bench = Bench::start().await;
+    let (general, other) = (bench.general, bench.admin.channel("autre"));
+    let write = |whom| set_in(general, allow(ChannelAction::Write, whom));
+    let first = bench.launch(general, "permis").await;
+    let entry = bench.launch(general, "muet").await;
+    let mark = bench.launch(other, "repère").await;
+    bench.admin.ask(write(Whom::Admins)).await.0.unwrap();
+    // Each one still plays in turn: a skip acts on the current one only.
+    for entry in [first, entry] {
+        skip(&mut bench.alice, entry).await;
+    }
+    read_until(&mut bench.admin, "repère").await;
+    skip(&mut bench.alice, mark).await;
+    bench.admin.ask(write(Whom::Everyone)).await.0.unwrap();
+    bench.leave(general, "rouvert").await;
+    let left = titles(&mut bench.admin, general).await;
+    assert_eq!(left, ["permis", "rouvert"]);
+    bench.previews.server.shutdown().await;
+}
+
 /// F539: gone from the server, the requester still leaves the note of what
 /// plays; banned, no longer.
 #[tokio::test]

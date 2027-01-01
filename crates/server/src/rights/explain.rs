@@ -6,8 +6,9 @@ use disvoice_protocol::{
     ExplainedActions, RoleKind, SettingsScope, ValidationError,
 };
 
-use super::layout::{decide_there, existing_in};
+use super::layout::existing_in;
 use super::playback::while_switched;
+use super::there::{decide_there, is_hidden};
 use super::{ChannelRules, Decision, Roles, StoredRights, Viewer, Why, WhyNot};
 use crate::channel_settings::Level;
 use crate::server_info::StoredChannel;
@@ -37,12 +38,10 @@ pub(crate) fn explain(
     let found = channels.find(|(channel, _)| channel.id == id);
     let (channel, rules) = found.ok_or(NotExplained::NotFound)?;
     let explained = existing_in(rules).map(|action| {
-        let decision = decide_there(viewer, id, rules, action);
-        // Hidden first: what plays in a channel that one does not see is not
-        // what is missing.
+        let decision = decide_there(viewer, id, &rules.policy, action);
         let played = matches!(action, ChannelAction::Launch | ChannelAction::Control);
-        let decision = if played && !is_hidden(action, decision) {
-            while_switched(stored.playback, decision)
+        let decision = if played {
+            while_switched(stored.playback, action, decision)
         } else {
             decision
         };
@@ -51,11 +50,6 @@ pub(crate) fn explain(
     });
     let explained: Result<Vec<_>, NotExplained> = explained.collect();
     Ok(ExplainedActions::new(explained?)?)
-}
-
-/// Is it seeing the channel that is missing, for another action?
-fn is_hidden(asked: ChannelAction, decision: Decision) -> bool {
-    matches!(decision, Decision::Denied(WhyNot::NotListed { action, .. }) if action != asked)
 }
 
 /// A decision about `asked`, in the words of the protocol.
@@ -78,10 +72,10 @@ fn told(
             })
         }
         Decision::Allowed(Why::Moved) => AccessAnswer::Yes(AccessGrant::Moved),
-        Decision::Denied(WhyNot::NotListed { action, level }) => {
+        Decision::Denied(why @ WhyNot::NotListed { action, level }) => {
             let roles = roles.ids_in(*rules.named.get(action))?;
             let from = scope(level, channel);
-            AccessAnswer::No(if is_hidden(asked, decision) {
+            AccessAnswer::No(if is_hidden(asked, why) {
                 AccessLack::Hidden { roles, from }
             } else {
                 AccessLack::Roles { roles, from }

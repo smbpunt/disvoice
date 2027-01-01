@@ -53,6 +53,11 @@ impl Transfers {
         // Dropping a sender wakes its transfer.
         self.lock().parts.retain(|(id, _), _| !ids.contains(id));
     }
+
+    /// Cuts the receptions of every upload but these, the ones still pending.
+    pub(super) fn keep(&self, pending: &[UploadId]) {
+        self.lock().parts.retain(|(id, _), _| pending.contains(id));
+    }
 }
 
 /// Reception of a part, registered until dropped.
@@ -113,6 +118,13 @@ mod tests {
             .expect("cancelled");
         let still = tokio::time::timeout(Duration::from_millis(20), other.cancelled()).await;
         assert!(still.is_err(), "another upload goes on");
+        transfers.keep(&[upload(2)]);
+        let still = tokio::time::timeout(Duration::from_millis(20), other.cancelled()).await;
+        assert!(still.is_err(), "still pending");
+        transfers.keep(&[upload(1)]);
+        tokio::time::timeout(Duration::from_secs(1), other.cancelled())
+            .await
+            .expect("no longer pending");
         // A cancelled part can be sent again.
         drop(file);
         assert!(transfers.start(upload(1), Part::File).is_some());

@@ -1,5 +1,5 @@
 //! « See as » (F610) against a real server: what is explained of someone is
-//! what their requests get, for the actions that the lists already decide.
+//! what their requests get, for the ten actions of the lists.
 
 mod common;
 mod files_common;
@@ -12,15 +12,18 @@ use common::roles::{ADMIN, EVERYONE, MEMBER, VISITOR, grant, role_id};
 use common::settings::{Whom, allow, set_in};
 use disvoice_protocol::{
     AccessAnswer, AccessGrant, AccessLack, AccessSubject, ChannelAction, ChannelId, ClientMessage,
-    ErrorCode, ExplainedActions, FileName, FileSize, HistoryAnchor, MentionSet, PlaybackAction,
-    PlaybackEntryId, RoleIds, ServerMessage, SettingsEvent, SettingsRequest, SettingsScope,
-    ShareAudio, ShareEnd, ShareSource, UploadContent, UploadSpec, UserId, VideoRequest,
+    Emoji, ErrorCode, ExplainedActions, FileName, FileRequest, FileSize, HistoryAnchor, MentionSet,
+    MessageId, PlaybackAction, PlaybackEntryId, RoleIds, ServerMessage, SettingsEvent,
+    SettingsRequest, SettingsScope, ShareAudio, ShareEnd, ShareSource, SpeakingState,
+    UploadContent, UploadSpec, UserId, VideoRequest,
 };
 use files_common::Session;
 use play_common::{Bench, Refused, at, control, join};
 use playback_common::{OFF, switch};
 
-use ChannelAction::{Control, Launch, MentionEveryone, SendFiles, Share, View, Webcam};
+use ChannelAction::{
+    Control, Launch, MentionEveryone, React, SendFiles, Share, Speak, View, Webcam, Write,
+};
 
 fn explain(channel_id: ChannelId, subject: AccessSubject) -> ClientMessage {
     ClientMessage::Settings(SettingsRequest::ExplainAccess {
@@ -79,70 +82,108 @@ fn role(role: u64) -> AccessSubject {
     }
 }
 
-/// Accepted, or refused for want of this right?
+/// Accepted, or refused for want of a right: this refusal, or that of a channel
+/// that one does not see?
 fn allowed(answer: Result<(), ErrorCode>, refusal: &ErrorCode) -> bool {
-    assert!(
-        answer.is_ok() || answer.as_ref() == Err(refusal),
-        "{answer:?}"
-    );
+    let refused = [Err(refusal), Err(&ErrorCode::NotFound)];
+    let known = answer.is_ok() || refused.contains(&answer.as_ref());
+    assert!(known, "{answer:?}");
     answer.is_ok()
 }
 
-/// Does `session` do this, asked for real in `text` or in the voice channel
-/// where they are, with what someone else plays there?
-async fn does(
-    bench: &Bench,
-    session: &mut Session,
-    (text, playing): (ChannelId, PlaybackEntryId),
-    action: ChannelAction,
-) -> bool {
+/// Where everything is asked for.
+#[derive(Clone, Copy)]
+struct Place {
+    text: ChannelId,
+    /// Of someone else, in `text`.
+    message: MessageId,
+    /// Launched by someone else, in the voice channel where everyone is.
+    playing: PlaybackEntryId,
+}
+
+/// Does `session` send a file there? Without writing, that is what is refused.
+async fn sends_a_file(session: &mut Session, text: ChannelId) -> bool {
+    let file = UploadSpec {
+        name: FileName::new("a.txt").unwrap(),
+        size: FileSize::new(4).unwrap(),
+        content: UploadContent::File,
+    };
+    match session.begin(text, file).await {
+        Ok(upload_id) => {
+            let cancel = FileRequest::CancelUpload { upload_id };
+            session.ask(ClientMessage::Files(cancel)).await.0.unwrap();
+            true
+        }
+        Err(ErrorCode::Forbidden) => false,
+        Err(refused) => allowed(Err(refused), &ErrorCode::FilesNotAllowed),
+    }
+}
+
+/// Does `session` do this in voice? Once done, `undo` takes it back.
+async fn in_voice(session: &mut Session, request: ClientMessage, undo: ClientMessage) -> bool {
+    let done = allowed(session.ask(request).await.0, &ErrorCode::Forbidden);
+    if done {
+        session.ask(undo).await.0.unwrap();
+    }
+    done
+}
+
+async fn speaks(session: &mut Session) -> bool {
+    let speak = |state| ClientMessage::SetSpeaking { state };
+    let silent = speak(SpeakingState::Silent);
+    in_voice(session, speak(SpeakingState::Speaking), silent).await
+}
+
+async fn shares(session: &mut Session) -> bool {
+    let start = ClientMessage::StartShare {
+        source: ShareSource::Screen,
+        audio: ShareAudio::Silent,
+    };
+    let stop = ClientMessage::StopShare {
+        user_id: session.user_id,
+        reason: ShareEnd::Requested,
+    };
+    in_voice(session, start, stop).await
+}
+
+async fn shows_a_webcam(session: &mut Session) -> bool {
+    let user_id = session.user_id;
+    let stop = ClientMessage::Video(VideoRequest::StopWebcam { user_id });
+    in_voice(
+        session,
+        ClientMessage::Video(VideoRequest::StartWebcam),
+        stop,
+    )
+    .await
+}
+
+/// Does `session` do this, asked for real?
+async fn does(bench: &Bench, session: &mut Session, place: Place, action: ChannelAction) -> bool {
     let forbidden = ErrorCode::Forbidden;
+    let channel_id = place.text;
     match action {
         View => {
             let anchor = HistoryAnchor::Latest;
-            let channel_id = text;
             let read = ClientMessage::FetchHistory { channel_id, anchor };
             allowed(session.ask(read).await.0, &ErrorCode::NotFound)
         }
-        SendFiles => {
-            let file = UploadSpec {
-                name: FileName::new("a.txt").unwrap(),
-                size: FileSize::new(4).unwrap(),
-                content: UploadContent::File,
-            };
-            let begun = session.begin(text, file).await.map(|_| ());
-            allowed(begun, &ErrorCode::FilesNotAllowed)
+        Write => {
+            let sent = session.send(channel_id, Some("bonjour"), &[]).await;
+            allowed(sent.map(|_| ()), &forbidden)
         }
-        MentionEveryone => {
-            let sent = session.send(text, Some("@tous ici"), &[]).await;
-            sent.unwrap().mentions == MentionSet::Everyone
+        React => {
+            let (message_id, emoji) = (place.message, Emoji::new("👍").unwrap());
+            let add = ClientMessage::AddReaction { message_id, emoji };
+            allowed(session.ask(add).await.0, &forbidden)
         }
-        Share => {
-            let start = ClientMessage::StartShare {
-                source: ShareSource::Screen,
-                audio: ShareAudio::Silent,
-            };
-            let started = allowed(session.ask(start).await.0, &forbidden);
-            if started {
-                let user_id = session.user_id;
-                let stop = ClientMessage::StopShare {
-                    user_id,
-                    reason: ShareEnd::Requested,
-                };
-                session.ask(stop).await.0.unwrap();
-            }
-            started
-        }
-        Webcam => {
-            let start = ClientMessage::Video(VideoRequest::StartWebcam);
-            let started = allowed(session.ask(start).await.0, &forbidden);
-            if started {
-                let user_id = session.user_id;
-                let stop = VideoRequest::StopWebcam { user_id };
-                session.ask(ClientMessage::Video(stop)).await.0.unwrap();
-            }
-            started
-        }
+        SendFiles => sends_a_file(session, channel_id).await,
+        MentionEveryone => match session.send(channel_id, Some("@tous ici"), &[]).await {
+            Ok(sent) => sent.mentions == MentionSet::Everyone,
+            Err(refused) => allowed(Err(refused), &forbidden),
+        },
+        Speak => speaks(session).await,
+        Share => shares(session).await,
+        Webcam => shows_a_webcam(session).await,
         Launch => match bench.launch(session, "la leur").await {
             Ok(_) => true,
             Err(refused) => {
@@ -153,21 +194,18 @@ async fn does(
         Control => {
             let position_ms = at(5);
             let seek = PlaybackAction::Seek { position_ms };
-            allowed(control(session, playing, seek).await, &forbidden)
-        }
-        ChannelAction::Write | ChannelAction::React | ChannelAction::Speak => {
-            panic!("{action:?} is not applied yet")
+            allowed(control(session, place.playing, seek).await, &forbidden)
         }
     }
 }
 
-/// F610: each list, in turn for nobody, the members and everyone; a visitor, a
-/// member and an admin; what is explained of them, or of their role alone, is
-/// what they get.
-#[tokio::test]
-async fn what_is_explained_is_what_requests_get() {
-    let mut bench = Bench::start().await;
-    let (text, salon) = (bench.channel("général"), bench.channel("salon"));
+/// A visitor, a member and an admin, with their role; where they are asked,
+/// among what someone else wrote in `text` and launched in `salon`; and this
+/// person, who stays there.
+async fn people(
+    bench: &mut Bench,
+    (text, salon): (ChannelId, ChannelId),
+) -> ([(Session, u64); 3], Place, Session) {
     let mut host = bench.seated("hôte", salon).await;
     let visitor = bench.seated("visiteur", salon).await;
     let member_of = bench.seated("membre", salon).await;
@@ -179,11 +217,31 @@ async fn what_is_explained_is_what_requests_get() {
     ] {
         bench.root.ask(grant(user, role)).await.0.unwrap();
     }
-    let entry = bench.play(&mut host, salon, ("la sienne", 600)).await;
-    let mut subjects = [(visitor, VISITOR), (member_of, MEMBER), (admin, ADMIN)];
+    let playing = bench.play(&mut host, salon, ("la sienne", 600)).await;
+    let message = host.send(text, Some("la sienne"), &[]).await.unwrap().id;
+    let place = Place {
+        text,
+        message,
+        playing,
+    };
+    let people = [(visitor, VISITOR), (member_of, MEMBER), (admin, ADMIN)];
+    (people, place, host)
+}
+
+/// F610: each list, in turn for nobody, the members and everyone; a visitor, a
+/// member and an admin; what is explained of them, or of their role alone, is
+/// what they get. Where nobody is named, so is all the rest of the channel.
+#[tokio::test]
+async fn what_is_explained_is_what_requests_get() {
+    let mut bench = Bench::start().await;
+    let (text, salon) = (bench.channel("général"), bench.channel("salon"));
+    let (mut subjects, place, _host) = people(&mut bench, (text, salon)).await;
     let actions = [
-        (text, SendFiles),
         (text, MentionEveryone),
+        (text, SendFiles),
+        (text, Write),
+        (text, React),
+        (salon, Speak),
         (salon, Share),
         (salon, Webcam),
         (salon, Launch),
@@ -204,8 +262,17 @@ async fn what_is_explained_is_what_requests_get() {
                 assert_eq!(about, alone, "{action:?} for {whom:?}, {own}");
                 let expected = rank + names >= 2;
                 assert_eq!(is_yes(&about, action), expected, "{action:?}, {own}");
-                let done = does(&bench, session, (text, entry), action).await;
+                let done = does(&bench, session, place, action).await;
                 assert_eq!(done, expected, "{action:?} for {whom:?}, {own}");
+                if whom != Whom::Admins {
+                    continue;
+                }
+                let here = actions.iter().filter(|(place, _)| *place == channel);
+                for (_, other) in here {
+                    let done = does(&bench, session, place, *other).await;
+                    let said = is_yes(&about, *other);
+                    assert_eq!(done, said, "{other:?} without {action:?}, {own}");
+                }
             }
         }
     }

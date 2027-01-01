@@ -207,6 +207,7 @@ fn voice_welcome() -> Welcome {
         user_id: id(5),
         channel_id: id(3),
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
     }];
     welcome
 }
@@ -217,6 +218,7 @@ fn joined(user: u64, channel: u64) -> ServerMessage {
         user_id: id(user),
         channel_id: id(channel),
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     }
 }
@@ -285,6 +287,7 @@ fn view_refreshed_replaces_the_whole_state() {
         user_id: id(1),
         channel_id: id(3),
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
     }];
     state.apply(&ServerMessage::ViewRefreshed { server });
     assert_eq!(state.role(), Role::Admin);
@@ -364,6 +367,7 @@ fn self_voice_follows_presence() {
         channel_id: id(3),
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         self_voice: SelfVoice::Deafened,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: VoiceJoinReason::Moved,
     });
     assert_eq!(state.self_voice(id(1)), Some(SelfVoice::Deafened));

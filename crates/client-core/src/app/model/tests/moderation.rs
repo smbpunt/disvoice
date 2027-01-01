@@ -206,6 +206,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
             channel_id: channel(SALON),
             server_mute: ServerMute::Unmuted,
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
@@ -273,6 +274,7 @@ fn a_reconnection_does_not_lift_a_server_mute() {
         channel_id: channel(SALON),
         server_mute,
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     let told = |harness: &Harness| {

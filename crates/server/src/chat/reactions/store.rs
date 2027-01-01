@@ -3,7 +3,8 @@
 //! limit in the same transaction as the write (F209).
 
 use disvoice_protocol::{
-    ChannelId, Emoji, MAX_REACTORS, MessageId, ReactionChange, ReactionCount, Reactor,
+    ChannelAction, ChannelId, Emoji, MAX_REACTORS, MessageId, ReactionChange, ReactionCount,
+    Reactor,
 };
 
 use super::summary::{self, Reaction};
@@ -11,7 +12,7 @@ use crate::chat::place::{ChannelLookup, require_readable};
 use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
-use crate::rights::{Action, authorize_in};
+use crate::rights::{Action, authorize_in, authorize_there};
 use crate::storage::StoreError;
 
 /// Reading of reactions.
@@ -57,9 +58,9 @@ pub(crate) struct Changed {
     pub(crate) count: ReactionCount,
 }
 
-/// Adds the reaction of `requester` (F207). Already set: `None`, no
-/// effect. An emoji the message does not carry yet is refused if it
-/// already carries 5 (F209).
+/// Adds the reaction of `requester` (F207), who reacts in this channel (F605).
+/// Already set: `None`, no effect. An emoji the message does not carry yet is
+/// refused if it already carries 5 (F209).
 pub(crate) fn add<S>(
     store: &mut S,
     requester: Requester,
@@ -70,9 +71,10 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester, id, Use::Write(requester.viewer.powers))?
-            .0
-            .channel_id;
+        let viewer = requester.viewer;
+        let (message, policy) = require_readable(store, requester, id, Use::Write(viewer.powers))?;
+        let channel = message.channel_id;
+        authorize_there(viewer, channel, policy, ChannelAction::React)?;
         let present = store.reactions_of(id)?;
         let reaction = Reaction {
             emoji,

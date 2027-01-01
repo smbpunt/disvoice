@@ -211,6 +211,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::Pins { .. }
         | ServerMessage::SearchResults { .. }
         | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SpeechRightChanged { .. }
         | ServerMessage::SpeakingChanged { .. }
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }

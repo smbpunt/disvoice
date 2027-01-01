@@ -139,6 +139,7 @@ fn seat(user_id: UserId, channel_id: ChannelId) -> VoiceState {
     VoiceState {
         server_mute: disvoice_protocol::ServerMute::Unmuted,
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         user_id,
         channel_id,
     }

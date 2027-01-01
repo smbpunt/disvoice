@@ -326,6 +326,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
                 user_id: user(BOB),
                 channel_id: channel(SALON),
                 self_voice: disvoice_protocol::SelfVoice::Open,
+                speech: disvoice_protocol::SpeechRight::Allowed,
             }],
             unread: vec![UnreadCount {
                 mentions: 0,

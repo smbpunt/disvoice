@@ -8,7 +8,7 @@ use super::moderation::{moved, start};
 use super::*;
 
 /// Channel 5 where only the admins do this.
-fn closed_to(actions: &[ChannelAction]) -> Layout {
+pub(super) fn closed_to(actions: &[ChannelAction]) -> Layout {
     let lists: Vec<_> = actions.iter().map(|action| (*action, &[][..])).collect();
     let own = fixtures::lists(&lists);
     fixtures::open_layout(vec![fixtures::channel(5, ChannelType::Voice, own)])

@@ -53,18 +53,16 @@ impl Relay {
         now: Instant,
     ) -> Result<SessionDescription, ErrorCode> {
         let candidate = self.endpoint.candidate_for(local_ip);
+        let seat = self.presence.seat_of(user).ok_or(ErrorCode::InvalidState)?;
         let (mut peer, answer) = Peer::open(&self.crypto, candidate, sdp.as_str(), now)?;
         peer.set_muted(self.mutes.contains(user));
+        peer.set_speech(seat.speech);
         for source in self.presence.listeners_of(user) {
             peer.tracks_mut()
                 .open(TrackSource::Member { user_id: source });
         }
         // Whoever arrives in the middle of a piece hears it at once (F544).
-        if self
-            .presence
-            .channel_of(user)
-            .is_some_and(|c| self.music.plays_in(c))
-        {
+        if self.music.plays_in(seat.channel) {
             peer.tracks_mut().open(TrackSource::Music);
         }
         let ufrag = peer.link().ufrag().to_owned();

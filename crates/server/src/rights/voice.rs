@@ -1,11 +1,14 @@
 //! Rights of the voice: who sees the voice of a channel, the invitation of
 //! a member moved into a channel that they do not see (F110), who moderates the
-//! voice of another (F108, F111), who speaks with priority (F429).
+//! voice of another (F108, F111), who speaks there (F605), and with priority
+//! (F429).
 
-use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, UserId, VoiceLeaveReason};
+use disvoice_protocol::{
+    ChannelAction, ChannelId, ErrorCode, SpeechRight, UserId, VoiceLeaveReason,
+};
 
 use super::{
-    Action, ChannelPolicy, Denied, Gesture, Powers, RightsTable, Seated, Viewer, can_see_channel,
+    Action, ChannelPolicy, Gesture, Occupant, Powers, RightsTable, Seated, Viewer, can_see_channel,
 };
 
 /// Does `viewer` see this channel in the layout, with its voice presences
@@ -78,8 +81,27 @@ impl RightsTable {
         Ok(guest_seat(powers, id, policy).is_some())
     }
 
-    /// May `user` speak with priority (F429)?
-    pub(crate) fn may_speak_with_priority(&self, user: UserId) -> Result<(), Denied> {
-        self.authorize(user, Action::SpeakWithPriority)
+    /// May this occupant speak in this voice channel (F605)?
+    pub(crate) fn may_speak(&self, occupant: Occupant, id: ChannelId) -> Result<(), ErrorCode> {
+        self.authorize_inside(occupant, id, ChannelAction::Speak)
+    }
+
+    /// What everyone is told of it: do they speak there, or only listen?
+    pub(crate) fn speech_right(&self, occupant: Occupant, id: ChannelId) -> SpeechRight {
+        match self.may_speak(occupant, id) {
+            Ok(()) => SpeechRight::Allowed,
+            Err(_) => SpeechRight::ListenOnly,
+        }
+    }
+
+    /// May this occupant speak with priority in this voice channel (F429)?
+    /// Whoever moderates the voice, if they may speak there.
+    pub(crate) fn may_speak_with_priority(
+        &self,
+        occupant: Occupant,
+        id: ChannelId,
+    ) -> Result<(), ErrorCode> {
+        self.authorize(occupant.0, Action::SpeakWithPriority)?;
+        self.may_speak(occupant, id)
     }
 }

@@ -21,7 +21,7 @@ use crate::auth::login::BanLookup;
 use crate::chat::{ChannelLookup, ChatPlace, MessageDraft, MessageReader};
 use crate::moderation::UserDirectory;
 use crate::provisioning::Atomic;
-use crate::rights;
+use crate::rights::{self, Viewer};
 use crate::roles::{RolesReader, powers_in};
 use crate::storage::StoreError;
 
@@ -160,7 +160,8 @@ where
     }
     Ok(match store.chat_place(channel)? {
         Some(ChatPlace::Channel(policy)) => {
-            rights::authorize(powers_in(store, user)?, policy.action(ChannelAction::View)).is_ok()
+            let viewer = Viewer::new(powers_in(store, user)?);
+            rights::authorize_there(viewer, channel, policy, ChannelAction::Write).is_ok()
         }
         Some(ChatPlace::Conversation(_)) | None => false,
     })

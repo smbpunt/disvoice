@@ -284,6 +284,7 @@ impl ScreenSignal {
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::SelfVoiceChanged { .. }
+            | ServerMessage::SpeechRightChanged { .. }
             | ServerMessage::SpeakingChanged { .. }
             | ServerMessage::MessageCreated { .. }
             | ServerMessage::MessageEdited { .. }

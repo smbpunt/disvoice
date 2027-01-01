@@ -19,10 +19,11 @@ use crate::chat::ChannelLookup;
 use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
 use crate::rights::playback::{LaunchLost, LaunchRefusal, may_launch};
-use crate::rights::{Channels, Powers};
+use crate::rights::{Channels, Powers, Viewer};
 use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::StoreError;
+use crate::voice::Seat;
 
 /// Where someone asked for a launch.
 #[derive(Debug, Clone, Copy)]
@@ -105,17 +106,16 @@ impl From<LaunchError> for PlaybackFailure {
     }
 }
 
-/// May `user` launch in this voice channel now, from this text channel? The
-/// same rule as [`launch`], which asks it again. Whether they are in the
-/// voice channel is asked elsewhere.
+/// May `user`, in voice at this seat, launch there now, from this text channel?
+/// The same rule as [`launch`], where everything is asked again.
 pub(super) async fn check(
     context: &Context,
     user: UserId,
-    (voice_channel, text_channel): (ChannelId, ChannelId),
+    (seat, text_channel): (Seat, ChannelId),
 ) -> Result<(), LaunchError> {
     let known = read(context, user, text_channel).await;
     let known = known.map_err(|_| LaunchError::Internal)?;
-    known.allows(voice_channel)
+    known.allows(seat)
 }
 
 /// Launches entries: those that the queue still takes, at least one. The place
@@ -123,8 +123,9 @@ pub(super) async fn check(
 ///
 /// The right to write and the nickname are read in the turn of the
 /// announcements, held until the entries are in the queue: a change of nickname
-/// finds them there, or is already read. The right to launch is judged again by
-/// the queue as they enter.
+/// finds them there, or is already read. The right to launch is judged by the
+/// queue as they enter, which knows where the requester is then, as a guest or
+/// not (F110).
 pub(super) async fn launch(context: &Context, launch: Launch) -> Result<Added, LaunchError> {
     let read = read(context, launch.requester, launch.place.text_channel);
     let add = async |known| Ok(add(context, launch, known).await);
@@ -142,10 +143,9 @@ async fn read(context: &Context, user: UserId, text: ChannelId) -> Result<Known,
 }
 
 async fn add(context: &Context, launch: Launch, known: Known) -> Result<Added, LaunchError> {
-    let channel = launch.place.voice_channel;
-    known.allows(channel)?;
+    known.writes_there()?;
     let deck = Deck {
-        channel,
+        channel: launch.place.voice_channel,
         media: launch.media,
     };
     let entry = |item: Item| NewEntry {
@@ -199,10 +199,18 @@ struct Known {
 }
 
 impl Known {
-    fn allows(&self, voice: ChannelId) -> Result<(), LaunchError> {
-        let place = self.channels.voice_channel(voice);
+    fn allows(&self, seat: Seat) -> Result<(), LaunchError> {
+        let place = self.channels.voice_channel(seat.channel);
         let place = place.map_err(|_| LaunchError::NotInChannel)?;
-        may_launch(self.powers, self.state, place)?;
+        let viewer = Viewer {
+            powers: self.powers,
+            guest: seat.guest.then_some(seat.channel),
+        };
+        may_launch(viewer, self.state, (seat.channel, place))?;
+        self.writes_there()
+    }
+
+    fn writes_there(&self) -> Result<(), LaunchError> {
         if self.writes {
             Ok(())
         } else {

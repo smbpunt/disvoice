@@ -30,6 +30,7 @@ fn with_bob() -> Harness {
             channel_id: channel(SALON),
             server_mute: ServerMute::Unmuted,
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
@@ -262,6 +263,7 @@ fn headset_departure_and_move_take_the_alert_off() {
             channel_id: channel(9),
             server_mute: ServerMute::Unmuted,
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );

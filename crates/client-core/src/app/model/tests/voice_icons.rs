@@ -74,6 +74,7 @@ fn arrives(harness: &mut Harness, user_id: u64, self_voice: SelfVoice, server_mu
             channel_id: channel(SALON),
             server_mute,
             self_voice,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: VoiceJoinReason::Joined,
         },
     );

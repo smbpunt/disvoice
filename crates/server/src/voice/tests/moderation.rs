@@ -76,6 +76,7 @@ async fn muted_user_is_silenced_and_flagged() {
         channel_id: channel(5),
         server_mute: ServerMute::Muted,
         self_voice: SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
@@ -177,6 +178,7 @@ async fn moved_and_removed_users_leave_with_their_share() {
                 channel_id: channel(6),
                 server_mute: ServerMute::Unmuted,
                 self_voice: SelfVoice::Open,
+                speech: disvoice_protocol::SpeechRight::Allowed,
                 reason: disvoice_protocol::VoiceJoinReason::Moved,
             },
         ]

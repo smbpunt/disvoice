@@ -318,6 +318,7 @@ fn the_mic_shortcut_does_nothing_while_muted_by_an_admin() {
             channel_id: channel(SALON),
             server_mute: ServerMute::Muted,
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );

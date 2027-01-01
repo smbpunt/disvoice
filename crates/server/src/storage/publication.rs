@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use super::SqliteStore;
 use super::sqlite::RightsTouch;
+use crate::files::UploadCuts;
 use crate::rights::{RightsRevision, RightsTable};
 
 /// Someone who applies the rights: the registry, the voice, the playback.
@@ -41,19 +42,21 @@ enum Standing {
 #[derive(Default)]
 pub(super) struct Publisher {
     followers: Vec<Box<dyn RightsFollower>>,
+    cuts: Option<UploadCuts>,
     revision: RightsRevision,
     standing: Standing,
 }
 
 impl Publisher {
     /// From now on `followers`, in this order, get every table, beginning with
-    /// that of now.
+    /// that of now, then `cuts` ends the uploads that it no longer allows.
     pub(super) fn start(
         &mut self,
         store: &mut SqliteStore,
-        followers: Vec<Box<dyn RightsFollower>>,
+        (followers, cuts): (Vec<Box<dyn RightsFollower>>, UploadCuts),
     ) -> Result<(), super::StoreError> {
         self.followers = followers;
+        self.cuts = Some(cuts);
         // Nothing written before is told apart.
         store.take_rights_touch();
         self.publish(store)
@@ -104,7 +107,13 @@ impl Publisher {
         for follower in &self.followers {
             follower.follow(Arc::clone(&table));
         }
-        Ok(())
+        // The uploads last, once nobody can begin another.
+        let cut = self.cuts.as_ref();
+        cut.map_or(Ok(()), |cuts| cuts.apply(store, &table))
+            .inspect_err(|error| {
+                tracing::error!("uploads not cut: {error}");
+                self.standing = Standing::Late;
+            })
     }
 }
 

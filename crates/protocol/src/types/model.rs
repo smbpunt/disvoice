@@ -22,7 +22,7 @@ use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
 use crate::types::video::{VideoLimits, WebcamInfo};
-use crate::types::voice::{SelfVoice, ServerMute};
+use crate::types::voice::{SelfVoice, ServerMute, SpeechRight};
 
 /// Access to the server. In JSON: `"public"` or `"password_protected"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,6 +169,8 @@ pub struct VoiceState {
     pub server_mute: ServerMute,
     /// Microphone and headset chosen by the user (F140).
     pub self_voice: SelfVoice,
+    /// May they speak there, or do they only listen (F605)?
+    pub speech: SpeechRight,
 }
 
 /// Number of unread messages of a channel for the connected user (F35).

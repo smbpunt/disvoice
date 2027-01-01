@@ -6,19 +6,23 @@ use disvoice_protocol::{
 };
 
 use super::Relay;
+use crate::rights::Action;
 use crate::voice::presence::Participant;
 
 impl Relay {
-    /// `set_priority_speaker`: without the right, `forbidden`; outside voice
-    /// or from another session, `invalid_state`. A request that changes
-    /// nothing announces nothing.
+    /// `set_priority_speaker`: without the right, or that to speak in the
+    /// channel, `forbidden`; outside voice or from another session,
+    /// `invalid_state`. A request that changes nothing announces nothing.
     pub(crate) fn set_priority(
         &mut self,
         Participant { user, serial }: Participant,
         state: PriorityState,
     ) -> Result<(), ErrorCode> {
-        self.rights.may_speak_with_priority(user)?;
+        // Whoever has not the right learns it, in voice or not.
+        self.rights.authorize(user, Action::SpeakWithPriority)?;
         let channel = self.seat(user, serial)?;
+        let occupant = (user, self.is_guest(user));
+        self.rights.may_speak_with_priority(occupant, channel)?;
         match state {
             PriorityState::Priority => self.start_priority(user, channel),
             PriorityState::Normal => {

@@ -31,6 +31,7 @@ pub(super) fn in_call() -> Harness {
             channel_id: channel(SALON),
             server_mute: ServerMute::Unmuted,
             self_voice: SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: VoiceJoinReason::Joined,
         },
     );

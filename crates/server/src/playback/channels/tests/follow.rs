@@ -174,7 +174,8 @@ impl Rig {
 
     fn sits(&mut self, id: u64) {
         self.readers.remove(&id);
-        self.playbacks.seated(who(id), channel(1), s(self.now));
+        self.playbacks
+            .seated(who(id), (channel(1), false), s(self.now));
     }
 }
 
@@ -226,11 +227,11 @@ fn an_arrival_in_the_middle_of_an_addition_misses_nothing() {
         let mut reader = Reader::default();
         let playlist = vec![new_entry(ALICE, 1); 99];
         if arrives_first {
-            playbacks.seated(who(CAROL), channel(1), s(1));
+            playbacks.seated(who(CAROL), (channel(1), false), s(1));
             playbacks.add_playlist(playlist, s(1)).unwrap();
         } else {
             playbacks.add_playlist(playlist, s(1)).unwrap();
-            playbacks.seated(who(CAROL), channel(1), s(1));
+            playbacks.seated(who(CAROL), (channel(1), false), s(1));
         }
         // Told together.
         let untold = playbacks.take_untold();
@@ -257,7 +258,7 @@ fn an_arrival_in_the_middle_of_an_addition_misses_nothing() {
 fn the_longest_queue_fits_in_the_frames() {
     let mut playbacks = open_playbacks();
     for id in [ALICE, BOB] {
-        playbacks.seated(who(id), channel(1), s(0));
+        playbacks.seated(who(id), (channel(1), false), s(0));
     }
     let entry = |requester| NewEntry {
         requester: PlaybackRequester {

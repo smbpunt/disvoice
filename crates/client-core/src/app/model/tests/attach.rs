@@ -79,11 +79,16 @@ pub(super) fn notice(harness: &Harness) -> Option<String> {
 
 /// The list "Envoyer des fichiers" of every channel changes: am I in it?
 pub(super) fn set_files(harness: &mut Harness, listed: bool) {
+    set_list(harness, ChannelAction::SendFiles, listed);
+}
+
+/// Same, for the list of `action`.
+pub(super) fn set_list(harness: &mut Harness, action: ChannelAction, listed: bool) {
     let mut layout = harness.states.servers[&SERVER].channels().to_vec();
     for info in &mut layout {
-        let others = without(info.can, &[ChannelAction::SendFiles]);
-        let files = listed.then_some(ChannelAction::SendFiles);
-        info.can = others.iter().chain(files).collect();
+        let others = without(info.can, &[action]);
+        let mine = listed.then_some(action);
+        info.can = others.iter().chain(mine).collect();
     }
     let categories = harness.states.servers[&SERVER].categories().to_vec();
     harness.message(

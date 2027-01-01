@@ -280,7 +280,7 @@ fn an_end_or_a_failure_of_one_leaves_the_other_unchanged() {
 #[test]
 fn the_last_of_one_kind_starts_nothing_of_the_other() {
     let mut playbacks = open_playbacks();
-    playbacks.seated(who(ALICE), channel(1), s(0));
+    playbacks.seated(who(ALICE), (channel(1), false), s(0));
     for media in [Music, Video, Video] {
         playbacks.add(entry(media, ALICE), s(0)).unwrap();
     }
@@ -296,7 +296,7 @@ fn the_last_of_one_kind_starts_nothing_of_the_other() {
 #[test]
 fn a_launch_joins_its_own_queue() {
     let mut playbacks = open_playbacks();
-    playbacks.seated(who(ALICE), channel(1), s(0));
+    playbacks.seated(who(ALICE), (channel(1), false), s(0));
     let _ = playbacks.take_untold();
     for media in [Music, Video] {
         let mut place = 0;

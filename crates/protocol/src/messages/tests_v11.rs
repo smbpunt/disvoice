@@ -48,7 +48,7 @@ fn snapshot_json() -> Value {
     json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
            "categories": [], "channels": [], "users": [],
            "voice_states": [{"user_id": 1, "channel_id": 4, "server_mute": "unmuted",
-                             "self_voice": "open"}],
+                             "self_voice": "open", "speech": "allowed"}],
            "unread": [], "shares": [], "webcams": [], "playbacks": [],
            "video_limits": VideoLimits::default(),
            "priority_attenuation_percent": 70,
@@ -189,6 +189,7 @@ fn the_state_is_in_no_message_to_those_who_see_the_channel() {
         channel_id,
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Open,
+        speech: crate::SpeechRight::Allowed,
         reason: VoiceJoinReason::Joined,
     })
     .unwrap();
@@ -199,6 +200,7 @@ fn the_state_is_in_no_message_to_those_who_see_the_channel() {
             "reason",
             "self_voice",
             "server_mute",
+            "speech",
             "type",
             "user_id"
         ]
@@ -220,7 +222,13 @@ fn the_state_is_in_no_message_to_those_who_see_the_channel() {
     let server = &written["server"];
     assert_eq!(
         fields(&server["voice_states"][0]),
-        ["channel_id", "self_voice", "server_mute", "user_id"]
+        [
+            "channel_id",
+            "self_voice",
+            "server_mute",
+            "speech",
+            "user_id"
+        ]
     );
     let about_priority: Vec<&str> = fields(server)
         .into_iter()

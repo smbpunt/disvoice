@@ -140,19 +140,28 @@ fn what_each_place_lets_each_role_do() {
         of_admin.retain(|action| *action != ControlPlayback);
         assert_eq!(of_admin, participant);
     }
-    // Neither files nor anything of a voice channel in a place I do not know.
+    // Nothing in a place I do not know.
     for state in [&member, &admin] {
-        for action in [SendFiles, ShareScreen, TurnWebcamOn, LaunchPlayback] {
+        for action in [
+            Write,
+            React,
+            SendFiles,
+            ShareScreen,
+            TurnWebcamOn,
+            LaunchPlayback,
+        ] {
             assert!(!state.may_in(id(UNKNOWN), action), "{action:?}");
         }
     }
 }
 
-/// F119, F236, F469, F541, F604: each list decides for its own action only, as
-/// the server says it, for an admin too.
+/// F119, F236, F469, F541, F604, F605: each list decides for its own action
+/// only, as the server says it, for an admin too.
 #[test]
 fn each_list_of_a_channel_decides_for_its_action() {
     for (action, listed) in [
+        (Write, Listed::Write),
+        (React, Listed::React),
         (SendFiles, Listed::SendFiles),
         (MentionEveryone, Listed::MentionEveryone),
         (ShareScreen, Listed::Share),

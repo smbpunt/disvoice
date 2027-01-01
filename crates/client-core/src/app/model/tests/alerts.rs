@@ -42,6 +42,7 @@ pub(super) fn voice_joined(who: u64, channel_id: u64, reason: VoiceJoinReason) -
         channel_id: channel(channel_id),
         server_mute: ServerMute::Unmuted,
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason,
     }
 }

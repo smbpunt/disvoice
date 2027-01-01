@@ -8,7 +8,7 @@
 //! belongs to the message) but nothing is announced: no preview is sent
 //! while they are disabled (F399).
 
-use disvoice_protocol::{ChatMessage, FeatureState, MessageId, Timestamp};
+use disvoice_protocol::{ChannelAction, ChatMessage, FeatureState, MessageId, Timestamp};
 
 use super::super::attachments::{AttachmentWriter, MessageChange, check_change};
 use super::super::place::{ChannelLookup, require_message, require_readable};
@@ -20,7 +20,7 @@ use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects,
 use crate::link_preview::stored::PreviewState;
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
-use crate::rights::{Ownership, authorize_in};
+use crate::rights::{Ownership, authorize_in, authorize_there};
 use crate::storage::StoreError;
 
 /// What an edit did to the link preview of its message (F397).
@@ -71,6 +71,8 @@ where
     let ownership = Ownership::of(requester.user_id, message.author_id);
     let powers = requester.viewer.powers;
     authorize_in(powers, policy, Action::EditMessage(ownership))?;
+    let (viewer, channel) = (requester.viewer, message.channel_id);
+    authorize_there(viewer, channel, policy, ChannelAction::Write)?;
     let author = (requester.user_id, requester.viewer.powers);
     check_change(&message, change)?;
     let body = change.body.as_ref();

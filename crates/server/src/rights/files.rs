@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{ChannelAction, ChannelId, MessageId, UserId};
 
-use super::{ChannelPolicy, Denied, Viewer, authorize_chat, authorize_in, can_read_message};
+use super::{ChannelPolicy, Denied, Viewer, authorize_there, can_read_message};
 
 /// One WebSocket session: its user and its number in the registry. An
 /// upload belongs to the session that asked for it, not to the user.
@@ -17,20 +17,16 @@ pub(crate) struct SessionKey {
 }
 
 /// Authorizes `viewer` to send files in `channel`: they must be able to
-/// see it (otherwise the channel does not exist for them, F74), then its list
-/// must name them (F236, F604, `files_not_allowed`). In a conversation, every
+/// see it (otherwise the channel does not exist for them, F74), write there
+/// (F605, `forbidden`), then its list of files must name them (F236, F604,
+/// `files_not_allowed`). In a conversation, every
 /// participant sends files (F317).
 pub(crate) fn authorize_files(
     viewer: Viewer,
     channel: ChannelId,
     policy: ChannelPolicy,
 ) -> Result<(), Denied> {
-    authorize_chat(viewer, channel, policy)?;
-    authorize_in(
-        viewer.powers,
-        policy,
-        policy.action(ChannelAction::SendFiles),
-    )
+    authorize_there(viewer, channel, policy, ChannelAction::SendFiles)
 }
 
 /// May `caller` write the bytes of an upload, cancel it or attach it to a

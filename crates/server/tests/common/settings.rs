@@ -114,18 +114,21 @@ pub fn may(channels: &[ChannelInfo], name: &str, action: ChannelAction) -> bool 
     channel.unwrap().can.contains(action)
 }
 
-/// Opens to everyone, in full, a channel of a migrated database, whose channels
-/// all follow the server, for the members (X193): an admin of the token does
-/// it. Since arrival, nobody would read what precedes (F608).
+/// Opens to everyone, in full and to write in it, a channel of a migrated
+/// database, whose channels all follow the server, for the members (X193): an
+/// admin of the token does it. Since arrival, nobody would read what precedes
+/// (F608).
 pub async fn open_migrated(server: &RunningServer, channel_id: ChannelId) {
     let chief = Client::new();
     let connecting = chief.connect(server.local_addr(), "migrateur", None);
     let mut chief = connecting.await.unwrap();
     let token = server.admin_token().unwrap();
     chief.redeem_admin_token(token).await.unwrap();
-    let everyone = allow(ChannelAction::View, Whom::Everyone);
-    let opened = chief.set_channel_setting(channel_id, everyone).await;
-    opened.unwrap();
+    for action in [ChannelAction::View, ChannelAction::Write] {
+        let everyone = allow(action, Whom::Everyone);
+        let opened = chief.set_channel_setting(channel_id, everyone).await;
+        opened.unwrap();
+    }
     let history = SettingValue::History {
         history: HistoryMode::Full,
     };

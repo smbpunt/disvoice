@@ -45,6 +45,21 @@ pub enum SelfVoice {
     Deafened,
 }
 
+/// May a user speak where they are in voice (F605)? In JSON: `"allowed"` or
+/// `"listen_only"`.
+///
+/// Apart from [`ServerMute`]: one is the right to speak in this channel, the
+/// other the microphone that a moderator muted; finding one again does not give
+/// the other back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeechRight {
+    /// They may speak.
+    Allowed,
+    /// They only listen: the server drops their voice.
+    ListenOnly,
+}
+
 /// Reason for arriving in a voice channel (F136). In JSON: `"joined"`
 /// or `"moved"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

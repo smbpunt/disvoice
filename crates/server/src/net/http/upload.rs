@@ -1,7 +1,7 @@
 //! `PUT /uploads/<id>[/thumbnail]` (F233): the announced length is checked
 //! before the first byte, then the body goes to the disk as it arrives. The
-//! session closing, `cancel_upload` or 30 s without a byte cut it, and what
-//! was received is erased.
+//! session closing, `cancel_upload`, the right lost (F607) or 30 s without a
+//! byte cut it, and what was received is erased.
 
 use disvoice_protocol::UploadId;
 use http_body_util::BodyExt;
@@ -14,7 +14,7 @@ use super::response::{self, Body};
 use super::target::Refusal;
 use crate::files::{
     BlobHash, BlobStore, DiskBlobs, Part, PartRefusal, ReceiveError, Received, Signature, Transfer,
-    complete_part, receive, writable_part,
+    complete_part, receive, start_part,
 };
 use crate::net::Context;
 
@@ -70,17 +70,15 @@ pub(crate) async fn upload(
         return Ok(response::refused(Refusal::LengthRequired));
     };
     let caller = (grant.session.key, context.clock.now());
-    let expected = context
+    let transfers = context.files.transfers.clone();
+    let started = context
         .database
-        .call(move |store| writable_part(store, caller, id, part));
-    let expected = match expected.await.map_err(std::io::Error::other)? {
-        Ok(expected) => expected,
-        Err(refusal) => return refused(refusal),
-    };
+        .call(move |store| start_part((&*store, &transfers), caller, (id, part)));
     // A part in progress on another connection is a conflict, whatever the
     // announced length.
-    let Some(mut transfer) = context.files.transfers.start(id, part) else {
-        return Ok(response::refused(Refusal::Conflict));
+    let (expected, mut transfer) = match started.await.map_err(std::io::Error::other)? {
+        Ok(started) => started,
+        Err(refusal) => return refused(refusal),
     };
     if length != expected {
         return Ok(response::refused(Refusal::PayloadTooLarge));
@@ -93,7 +91,7 @@ pub(crate) async fn upload(
     )
     .await?;
     let (part, size) = ((id, part), expected);
-    complete_part(
+    let recorded = complete_part(
         context,
         Received {
             part,
@@ -106,5 +104,9 @@ pub(crate) async fn upload(
     .await
     .map_err(|_| std::io::Error::other("part not recorded"))?;
     drop(transfer);
-    Ok(response::empty(StatusCode::NO_CONTENT))
+    Ok(match recorded {
+        true => response::empty(StatusCode::NO_CONTENT),
+        // Cut as its last byte arrived: nothing of it was kept.
+        false => response::refused(Refusal::NotFound),
+    })
 }

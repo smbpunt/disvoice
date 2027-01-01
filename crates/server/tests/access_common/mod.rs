@@ -172,7 +172,7 @@ pub async fn agreed(admin: &mut Session, request: ClientMessage) {
 
 /// Applies the configuration of the server, with `to` in place of the first
 /// `from`.
-async fn apply(admin: &mut Session, from: &str, to: &str) {
+pub async fn apply(admin: &mut Session, from: &str, to: &str) {
     let request = ClientMessage::Config(ConfigRequest::GetConfig);
     admin.ask(request).await.0.unwrap();
     let wanted = |m: &ServerMessage| matches!(m, ServerMessage::Config(ConfigEvent::Config { .. }));

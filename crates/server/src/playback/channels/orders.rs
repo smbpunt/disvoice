@@ -9,7 +9,7 @@ use super::Playbacks;
 use crate::playback::handle::{Asker, Deck, Order, Played};
 use crate::playback::model::Outcome;
 use crate::playback::reports::{Finding, Word};
-use crate::rights::playback::{Clearing, may_clear, may_stop, sees_queue};
+use crate::rights::playback::{Clearing, sees_queue};
 
 impl Playbacks {
     /// Runs a request.
@@ -24,7 +24,7 @@ impl Playbacks {
             Order::Move { entry_id, before } => self.move_entry(asker, entry_id, before),
             Order::Clear(deck) => self.clear(asker, deck),
             Order::Stop(deck) => {
-                if !may_stop(asker.powers) {
+                if !self.rights.may_stop(asker.powers, deck.channel) {
                     return Err(ErrorCode::Forbidden);
                 }
                 self.change(deck, |_| Outcome::Over);
@@ -106,7 +106,8 @@ impl Playbacks {
 
     /// F524: the current entry goes on.
     fn clear(&mut self, asker: Asker, deck: Deck) -> Result<(), ErrorCode> {
-        let clearing = may_clear(asker.powers, self.sits(asker, deck.channel));
+        let seated = self.sits(asker, deck.channel);
+        let clearing = self.rights.may_clear(asker.powers, seated, deck.channel);
         let clearing = clearing.ok_or(ErrorCode::Forbidden)?;
         self.change(deck, |queue| {
             queue.remove_waiting(|entry| match clearing {

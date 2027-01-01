@@ -95,14 +95,13 @@ async fn a_settled_part_is_recorded_or_erased() {
         signature: Signature::Other,
     };
     let writer = written(&blobs, b"abc").await;
-    settle_detached(
+    let recorded = settle_detached(
         database.clone(),
         blobs.clone(),
         Arc::clone(&gate),
         received(writer, id),
-    )
-    .await
-    .unwrap();
+    );
+    assert!(recorded.await.unwrap());
     let upload = database.call(move |store| store.upload(id)).await.unwrap();
     assert_eq!(upload.unwrap().unwrap().file, Some(hash.clone()));
     assert!(blobs.contents().contains_key(&hash));
@@ -110,14 +109,13 @@ async fn a_settled_part_is_recorded_or_erased() {
     // referenced by the first upload.
     let gone = UploadId::new(99).unwrap();
     let writer = written(&blobs, b"abc").await;
-    settle_detached(
+    let recorded = settle_detached(
         database.clone(),
         blobs.clone(),
         Arc::clone(&gate),
         received(writer, gone),
-    )
-    .await
-    .unwrap();
+    );
+    assert!(!recorded.await.unwrap(), "said to whoever sent it");
     assert!(blobs.contents().contains_key(&hash));
     // Once the upload is removed, nothing references it any more.
     let all = database.call(|store| store.remove_uploads(UploadFilter::All));

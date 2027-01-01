@@ -81,6 +81,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SpeechRightChanged { .. }
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }

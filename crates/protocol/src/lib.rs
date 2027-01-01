@@ -185,7 +185,9 @@ pub use types::views::{
     ServedView, ServedViews, ServedViewsRule, VideoSlot, VideoSlotRule, VideoView, VideoViews,
     VideoViewsRule, ViewAudio, ViewMark, ViewVersion, WantedVersions, WantedVersionsRule,
 };
-pub use types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
+pub use types::voice::{
+    MediaSession, SelfVoice, ServerMute, SpeechRight, VoiceJoinReason, VoiceLeaveReason,
+};
 pub use types::youtube::{
     LinkRefusal, PlaylistId, PlaylistIdRule, VideoId, VideoIdRule, YoutubeLink,
 };

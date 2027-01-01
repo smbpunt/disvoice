@@ -8,6 +8,7 @@ use tokio::sync::oneshot;
 
 use super::publication::{Publisher, RightsFollower};
 use super::{SqliteStore, StoreError};
+use crate::files::UploadCuts;
 
 /// What remains to do once the rights changed by a job are published, or could
 /// not be: to answer whoever asked for it.
@@ -17,9 +18,10 @@ type Answer = Box<dyn FnOnce(Result<(), StoreError>)>;
 enum Job {
     /// To run a function on the database.
     Run(Box<dyn FnOnce(&mut SqliteStore) -> Answer + Send>),
-    /// To hand the rights to these followers, now and after each change.
+    /// To hand the rights to these followers, now and after each change, and to
+    /// cut the uploads they no longer allow.
     Follow(
-        Vec<Box<dyn RightsFollower>>,
+        (Vec<Box<dyn RightsFollower>>, UploadCuts),
         oneshot::Sender<Result<(), StoreError>>,
     ),
     /// To close the database, then to say so.
@@ -76,14 +78,15 @@ impl Database {
     }
 
     /// Hands the rights to these followers, in this order: those of now, then
-    /// those after each change (`publication`). To be called once, before
-    /// anyone may connect.
+    /// those after each change (`publication`); `cuts` ends the uploads that they
+    /// no longer allow. To be called once, before anyone may connect.
     pub(crate) async fn publish_rights_to(
         &self,
         followers: Vec<Box<dyn RightsFollower>>,
+        cuts: UploadCuts,
     ) -> Result<(), StoreError> {
         let (started, response) = oneshot::channel();
-        let job = Job::Follow(followers, started);
+        let job = Job::Follow((followers, cuts), started);
         self.jobs.send(job).map_err(|_| StoreError::Unavailable)?;
         response.await.map_err(|_| StoreError::Unavailable)?
     }

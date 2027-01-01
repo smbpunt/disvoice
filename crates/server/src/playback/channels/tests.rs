@@ -90,7 +90,7 @@ fn open_playbacks() -> Playbacks {
     let mut playbacks = Playbacks::default();
     let voice = |id| fixtures::channel(id, ChannelType::Voice, OwnSettings::default());
     let layout = fixtures::open_layout([1, 2, 3].map(voice).to_vec());
-    let members = [ALICE, BOB, CAROL].map(|id| (id, Rank::Member));
+    let members: Vec<_> = (1..=20).map(|id| (id, Rank::Member)).collect();
     playbacks.follow(table_of(1, &members, layout), s(0));
     playbacks
 }
@@ -99,7 +99,7 @@ fn open_playbacks() -> Playbacks {
 fn alice_launched() -> Playbacks {
     let mut playbacks = open_playbacks();
     for (id, place) in [(ALICE, 1), (BOB, 1), (CAROL, 2)] {
-        playbacks.seated(who(id), channel(place), s(0));
+        playbacks.seated(who(id), (channel(place), false), s(0));
     }
     let place = playbacks.add(new_entry(ALICE, 1), s(0)).unwrap();
     assert_eq!(place.get(), 0);
@@ -182,7 +182,7 @@ fn the_requester_controls_and_those_inside_once_they_left() {
     let mut try_seek = |asker, now| playbacks.run(asker, seek(now), s(now));
     assert_eq!(try_seek(member(BOB), 6), Ok(()));
     assert_eq!(try_seek(member(ALICE), 7), FORBIDDEN, "from outside");
-    playbacks.seated(who(ALICE), channel(1), s(8));
+    playbacks.seated(who(ALICE), (channel(1), false), s(8));
     let mut try_seek = |asker, now| playbacks.run(asker, seek(now), s(now));
     assert_eq!(try_seek(member(BOB), 9), FORBIDDEN);
     assert_eq!(try_seek(member(ALICE), 10), Ok(()));
@@ -197,7 +197,7 @@ fn a_replaced_session_is_no_longer_there() {
         user: user(ALICE),
         serial,
     };
-    playbacks.seated(newer, channel(1), s(1));
+    playbacks.seated(newer, (channel(1), false), s(1));
     let skip = control(1, PlaybackAction::Skip);
     assert_eq!(playbacks.run(member(ALICE), skip, s(2)), FORBIDDEN);
     assert_eq!(playbacks.run(member(ALICE), watch(1), s(2)), NOT_THERE);
@@ -262,7 +262,7 @@ fn the_players_are_those_of_the_channel() {
     assert_eq!(playbacks.run(member(BOB), plays(1), s(3)), Ok(()));
     assert_eq!(state(&playbacks, 1, 3), Some(PlaybackState::Playing));
     // Moving to another channel is leaving this one.
-    playbacks.seated(who(BOB), channel(2), s(4));
+    playbacks.seated(who(BOB), (channel(2), false), s(4));
     assert_eq!(state(&playbacks, 1, 4), Some(PlaybackState::Waiting));
 }
 
@@ -376,7 +376,7 @@ fn who_passes_a_refused_video() {
 #[test]
 fn a_departure_leaves_the_word_to_the_others() {
     let mut playbacks = alice_launched();
-    playbacks.seated(who(CAROL), channel(1), s(0));
+    playbacks.seated(who(CAROL), (channel(1), false), s(0));
     playbacks.run(member(BOB), watch(1), s(1)).unwrap();
     assert_eq!(playbacks.run(member(CAROL), blocked(1), s(1)), NOT_THERE);
     playbacks.run(member(ALICE), watch(1), s(1)).unwrap();

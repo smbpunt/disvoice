@@ -141,13 +141,14 @@ where
 }
 
 /// Puts a received content in place, records it, then erases it again if
-/// nothing references it (upload gone meanwhile), all under the gate.
+/// nothing references it, all under the gate. `false` if the upload is gone
+/// meanwhile.
 async fn settle<B: BlobStore>(
     database: &Database,
     blobs: &B,
     gate: &Mutex<()>,
     received: Received<B::Writer>,
-) -> Result<(), SettleError> {
+) -> Result<bool, SettleError> {
     let Received {
         part: (id, part),
         writer,
@@ -188,23 +189,24 @@ async fn settle_detached<B: BlobStore + Clone>(
     blobs: B,
     gate: Arc<Mutex<()>>,
     received: Received<B::Writer>,
-) -> Result<(), SettleError> {
+) -> Result<bool, SettleError> {
     let task = tokio::spawn(async move { settle(&database, &blobs, &gate, received).await });
     task.await.map_err(|_| SettleError::Stopped)?
 }
 
-/// A part was received whole: puts it in place and records it (F233).
+/// A part was received whole: puts it in place and records it (F233). `false`
+/// if its upload was cut meanwhile: nothing of it is kept.
 pub(crate) async fn complete_part(
     context: &Context,
     received: Received<<DiskBlobs as BlobStore>::Writer>,
-) -> Result<(), ErrorCode> {
+) -> Result<bool, ErrorCode> {
     let (database, blobs) = (context.database.clone(), context.files.blobs.clone());
     let gate = Arc::clone(&context.files.gate);
-    settle_detached(database, blobs, gate, received)
+    let recorded = settle_detached(database, blobs, gate, received)
         .await
         .map_err(internal)?;
     alert::refresh_alert(context).await;
-    Ok(())
+    Ok(recorded)
 }
 
 /// Removes these uploads from the registry of transfers and erases what

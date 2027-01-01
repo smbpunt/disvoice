@@ -2,11 +2,13 @@
 //! messages (F229 to F238): contents stored by SHA-256 (`blob`, `disk`),
 //! uploads received while streaming (`receive`), their limits (`quota`),
 //! their rules on the database thread (`store`), the WebSocket requests
-//! (`requests`), the erasing of what nothing references (`lifecycle`), the
+//! (`requests`), the uploads that new rights cut (`cuts`), the erasing of what
+//! nothing references (`lifecycle`), the
 //! storage alert (`alert`) and the GIF signature of a file (`signature`).
 
 mod alert;
 mod blob;
+mod cuts;
 mod disk;
 mod lifecycle;
 #[cfg(test)]
@@ -23,6 +25,7 @@ use std::path::Path;
 
 pub(crate) use alert::{current_alert, refresh_alert};
 pub(crate) use blob::{BlobHash, BlobStore, BlobWriter};
+pub(crate) use cuts::{UploadCuts, erase_freed};
 pub(crate) use disk::DiskBlobs;
 pub(crate) use lifecycle::{
     Files, Received, SettleError, cancel, collect, complete_part, end_session, expire,
@@ -38,7 +41,7 @@ pub(crate) use signature::{GIF_SIGNATURE_BYTES, SIGNATURE_BYTES, Signature};
 pub(crate) use store::{
     BlobIndex, Destination, FileReader, Part, PartRefusal, PendingUpload, StoredBlob, UploadDraft,
     UploadFilter, UploadReader, UploadUse, UploadWriter, UsageReader, readable_file, ready_upload,
-    writable_part,
+    start_part,
 };
 pub(crate) use transfers::Transfer;
 

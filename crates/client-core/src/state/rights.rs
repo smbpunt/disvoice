@@ -147,15 +147,12 @@ impl ServerState {
     /// May I do this in `place`?
     pub(crate) fn may_in(&self, place: ChannelId, action: ChannelAction) -> bool {
         match action {
-            // Two lists of the channel, which the server does not apply yet
-            // (T275): both stop only where a direct message is closed.
-            ChannelAction::Write | ChannelAction::React => self.takes_more(place),
-            ChannelAction::SendFiles => match self.place(place) {
-                Some(PlaceInfo::Channel(_)) => self.is_listed(place, Listed::SendFiles),
-                // Every participant, whatever the channels say (F317).
-                Some(PlaceInfo::Conversation(_)) => true,
-                None => false,
-            },
+            // In a direct message, as long as it is not closed.
+            ChannelAction::Write => self.is_open_to(place, Listed::Write, self.takes_more(place)),
+            ChannelAction::React => self.is_open_to(place, Listed::React, self.takes_more(place)),
+            // Every participant of a conversation, whatever the channels say
+            // (F317).
+            ChannelAction::SendFiles => self.is_open_to(place, Listed::SendFiles, true),
             ChannelAction::MentionEveryone => self.is_listed(place, Listed::MentionEveryone),
             ChannelAction::ShareScreen => self.is_listed(place, Listed::Share),
             ChannelAction::TurnWebcamOn => self.is_listed(place, Listed::Webcam),
@@ -310,6 +307,16 @@ impl ServerState {
     /// Nobody moderates a conversation, an admin included (F326).
     fn moderates_messages(&self, place: ChannelId) -> bool {
         !self.in_conversation(place) && self.may(ServerRight::ModerateMessages)
+    }
+
+    /// Does the server say that I do it in this channel or, `place` being one of
+    /// my conversations, is it `taken` there?
+    fn is_open_to(&self, place: ChannelId, action: Listed, taken: bool) -> bool {
+        match self.place(place) {
+            Some(PlaceInfo::Channel(_)) => self.is_listed(place, action),
+            Some(PlaceInfo::Conversation(_)) => taken,
+            None => false,
+        }
     }
 
     /// Does the server say that I do it in this channel (F604)? A guest does not

@@ -69,6 +69,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SpeechRightChanged { .. }
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }

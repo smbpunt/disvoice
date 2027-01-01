@@ -5,31 +5,44 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ErrorCode, PlaybackEntryId};
+use disvoice_protocol::{ChannelId, ErrorCode, PlaybackEntryId, UserId};
 
 use super::Playbacks;
 use crate::playback::handle::{Asker, Order};
 use crate::rights::RightsTable;
-use crate::rights::playback::learns_channels;
+use crate::rights::playback::{LaunchLost, learns_channels};
 use crate::voice::Participant;
 
 impl Playbacks {
-    /// Applies a table whole, and removes the entries that their requester,
-    /// connected or not, could no longer launch, those that play included; an
-    /// older table is ignored. Only these are removed: someone who left, was
-    /// banned or no longer sees the channel is absent, and those who are left
-    /// control their entries (F522).
+    /// Applies a table whole, and removes the entries that are no longer allowed;
+    /// an older table is ignored.
     pub(in crate::playback) fn follow(&mut self, table: Arc<RightsTable>, now: Duration) {
         if table.revision() <= self.rights.revision() {
             return;
         }
         self.rights = table;
-        let rights = &self.rights;
+        self.remove_unallowed(now);
+    }
+
+    /// May `user` launch in this channel (F541, F605), where they are, as a guest
+    /// or not, or that they left?
+    pub(super) fn may_launch(&self, user: UserId, channel: ChannelId) -> Result<(), LaunchLost> {
+        let seat = self.seat_in(user, channel);
+        let guest = seat.is_some_and(|seat| seat.guest);
+        self.rights.may_launch((user, guest), channel)
+    }
+
+    /// Removes the entries that their requester, connected or not, could no
+    /// longer launch, those that play included: they lost the list of the
+    /// channel, or no longer see it (F607, X200). Only these are removed:
+    /// someone who left or was banned is absent, and those who are left control
+    /// their entries (F522).
+    pub(super) fn remove_unallowed(&mut self, now: Duration) {
         let unallowed: HashSet<PlaybackEntryId> = self
             .launched()
             .filter(|entry| {
                 let place = entry.deck.channel;
-                rights.may_launch(entry.requester, place).is_err()
+                self.may_launch(entry.requester, place).is_err()
             })
             .map(|entry| entry.entry_id)
             .collect();

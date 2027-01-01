@@ -282,6 +282,7 @@ fn the_voice_volume_scales_every_voice() {
             user_id: carol,
             channel_id: channel(SALON),
             self_voice: SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: VoiceJoinReason::Joined,
         },
     );

@@ -12,6 +12,7 @@ mod explain;
 mod impact;
 mod settings;
 mod size;
+mod speech;
 
 #[test]
 fn constants_of_version_seventeen() {

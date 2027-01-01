@@ -73,7 +73,9 @@ async fn follow(database: &Database) -> Log {
         Box::new(Listener { name, log }) as Box<dyn RightsFollower>
     };
     let followers = NAMES.map(listener).into_iter().collect();
-    database.publish_rights_to(followers).await.unwrap();
+    let (cuts, _) = UploadCuts::new(Default::default());
+    let publishing = database.publish_rights_to(followers, cuts);
+    publishing.await.unwrap();
     let first = log.take();
     let names: Vec<_> = first.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, NAMES);

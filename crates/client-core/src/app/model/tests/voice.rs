@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use crate::state::Role;
-use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, SpeakingState};
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, SpeakingState, SpeechRight};
 
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::Command;
@@ -105,6 +105,7 @@ fn cues_follow_my_voice_channel() {
         user_id: super::user(user),
         channel_id: channel(channel_id),
         self_voice: disvoice_protocol::SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     assert!(cues(&harness.message(A, joined(BOB, SALON))).is_empty());
@@ -220,6 +221,7 @@ fn who_is_speaking() {
             user_id: user(ME),
             channel_id: channel(SALON),
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
@@ -284,4 +286,37 @@ fn own_speaking_is_announced() {
         speaking_request(&commands),
         Some((A, SpeakingState::Speaking))
     );
+}
+
+/// F605: what I say while I may only listen is refused; the right back, it is
+/// announced without waiting for my next word. Nothing for someone else, on
+/// another server, or while I am silent.
+#[test]
+fn speech_in_progress_is_announced_once_allowed() {
+    let mut harness = two_servers();
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    let changed = |user_id, state| ServerMessage::SpeechRightChanged {
+        user_id: user(user_id),
+        channel_id: channel(SALON),
+        state,
+    };
+    let silent = harness.message(A, changed(ME, SpeechRight::Allowed));
+    assert_eq!(speaking_request(&silent), None);
+    harness
+        .model
+        .speaking_changed(SpeakingState::Speaking, &harness.states);
+    for (server, who, state, expected) in [
+        (A, ME, SpeechRight::ListenOnly, None),
+        (A, BOB, SpeechRight::Allowed, None),
+        (B, ME, SpeechRight::Allowed, None),
+        (
+            A,
+            ME,
+            SpeechRight::Allowed,
+            Some((A, SpeakingState::Speaking)),
+        ),
+    ] {
+        let commands = harness.message(server, changed(who, state));
+        assert_eq!(speaking_request(&commands), expected, "{who} {state:?}");
+    }
 }

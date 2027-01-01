@@ -6,6 +6,7 @@ mod moderation;
 mod priority;
 mod rights;
 mod speaking;
+mod speech;
 mod versions;
 mod videos;
 
@@ -40,6 +41,7 @@ fn seat(id: u64, channel_id: u64) -> VoiceState {
         channel_id: channel(channel_id),
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
     }
 }
 
@@ -172,6 +174,7 @@ async fn presence_is_broadcast_and_listed() {
         channel_id: channel(5),
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     assert_eq!(next_voice(&mut inboxes[1]).await, joined);
@@ -270,6 +273,7 @@ async fn reserved_channel_events_do_not_reach_members() {
         channel_id: channel(5),
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: disvoice_protocol::VoiceJoinReason::Joined,
     };
     // Nothing from channel 7: the first voice message received is the arrival in 5.

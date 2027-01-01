@@ -11,7 +11,7 @@ use super::*;
 use crate::layout::{self, LayoutEdit};
 
 /// Writes this change as an admin's request does.
-fn written(edit: LayoutEdit) -> impl FnOnce(&mut SqliteStore) + Send + 'static {
+pub(super) fn written(edit: LayoutEdit) -> impl FnOnce(&mut SqliteStore) + Send + 'static {
     move |db| {
         layout::write(db, edit);
     }
@@ -38,7 +38,7 @@ pub(super) async fn seat_behind(session: &mut Connection, witness: &mut Connecti
     hear(witness, mine).await;
 }
 
-fn share() -> ClientMessage {
+pub(super) fn share() -> ClientMessage {
     ClientMessage::StartShare {
         source: ShareSource::Screen,
         audio: ShareAudio::Silent,
@@ -109,7 +109,7 @@ async fn nothing_is_written_in_a_channel_just_lost() {
 }
 
 /// A sending, an editing, a reaction, a file, each for one member.
-fn writes(message_id: MessageId) -> [ClientMessage; 4] {
+pub(super) fn writes(message_id: MessageId) -> [ClientMessage; 4] {
     let body = || MessageBody::new("trop tard").unwrap();
     let file = UploadSpec {
         name: FileName::new("a.txt").unwrap(),

@@ -28,8 +28,8 @@ pub(super) async fn start(
 ) -> Result<(), ErrorCode> {
     require_writable(context, caller, text_channel).await?;
     let seat = context.voice.seat_of(caller.participant()).await?;
-    let voice_channel = seat.ok_or(ErrorCode::InvalidState)?;
-    check(context, caller.user_id, (voice_channel, text_channel)).await?;
+    let seat = seat.ok_or(ErrorCode::InvalidState)?;
+    check(context, caller.user_id, (seat, text_channel)).await?;
     let one = |video_id: VideoId| match media {
         PlaybackMedia::Video => Wanted::Video(video_id),
         PlaybackMedia::Music => Wanted::Music(video_id),
@@ -42,7 +42,7 @@ pub(super) async fn start(
         PlaybackTarget::Playlist { playlist_id } => Wanted::Playlist(media, playlist_id),
     };
     let place = Place {
-        voice_channel,
+        voice_channel: seat.channel,
         text_channel,
     };
     match &wanted {

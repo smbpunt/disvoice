@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::music::Cue;
 use super::orders::{Moderation, SeatChange, VideoOrder, VoiceSnapshot};
-use super::presence::Participant;
+use super::presence::{Participant, Seat};
 use super::screen::ScreenHandle;
 use crate::rights::RightsTable;
 
@@ -72,7 +72,7 @@ pub(super) enum Command {
     Rights(Arc<RightsTable>),
     SeatOf {
         who: Participant,
-        reply: oneshot::Sender<Option<ChannelId>>,
+        reply: oneshot::Sender<Option<Seat>>,
     },
     Music {
         channel: ChannelId,
@@ -240,8 +240,8 @@ impl VoiceHandle {
         response.await.map_err(|_| VoiceClosed)
     }
 
-    /// Voice channel of the session of `who`, if they are in one.
-    pub(crate) async fn seat_of(&self, who: Participant) -> Result<Option<ChannelId>, ErrorCode> {
+    /// Seat of the session of `who`, if they are in voice.
+    pub(crate) async fn seat_of(&self, who: Participant) -> Result<Option<Seat>, ErrorCode> {
         let (reply, response) = oneshot::channel();
         let command = Command::SeatOf { who, reply };
         self.commands

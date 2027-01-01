@@ -81,6 +81,10 @@ impl UploadReader for MemoryStore {
         Ok(uploads.find(|upload| upload.id == id).cloned())
     }
 
+    fn uploads(&self) -> Result<Vec<PendingUpload>, StoreError> {
+        Ok(self.files.uploads.clone())
+    }
+
     fn pending_count(&self, owner: SessionKey) -> Result<usize, StoreError> {
         let uploads = self.files.uploads.iter();
         Ok(uploads.filter(|upload| upload.owner == owner).count())
@@ -111,22 +115,23 @@ impl UploadWriter for MemoryStore {
         part: Part,
         (hash, size): (&BlobHash, u64),
         signature: Signature,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         self.files.blobs.entry(hash.clone()).or_insert(size);
         let mut uploads = self.files.uploads.iter_mut();
-        if let Some(upload) = uploads.find(|upload| upload.id == id) {
-            match part {
-                Part::File if upload.file.is_none() => {
-                    upload.file = Some(hash.clone());
-                    upload.signature = signature;
-                }
-                Part::Thumbnail if upload.thumbnail.is_none() => {
-                    upload.thumbnail = Some(hash.clone());
-                }
-                Part::File | Part::Thumbnail => {}
+        let Some(upload) = uploads.find(|upload| upload.id == id) else {
+            return Ok(false);
+        };
+        match part {
+            Part::File if upload.file.is_none() => {
+                upload.file = Some(hash.clone());
+                upload.signature = signature;
             }
+            Part::Thumbnail if upload.thumbnail.is_none() => {
+                upload.thumbnail = Some(hash.clone());
+            }
+            Part::File | Part::Thumbnail => return Ok(false),
         }
-        Ok(())
+        Ok(true)
     }
 
     fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError> {

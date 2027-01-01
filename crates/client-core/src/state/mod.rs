@@ -278,6 +278,9 @@ impl ServerState {
             ServerMessage::SelfVoiceChanged { user_id, state, .. } => {
                 self.voice.self_voice_changed(*user_id, *state);
             }
+            // Who only listens is not shown yet (T280); `speaking_changed` and
+            // `priority_speaker_changed` say what ended with the right.
+            ServerMessage::SpeechRightChanged { .. } => {}
             ServerMessage::ServerMuteChanged { user_id, state } => {
                 self.voice.mute_changed(*user_id, *state);
             }

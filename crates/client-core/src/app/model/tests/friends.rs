@@ -152,6 +152,7 @@ fn a_member_in_voice_shows_the_room_only_if_i_see_it() {
             user_id: user(3),
             channel_id: channel(99),
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
         });
     });
     let view = friends(&mut harness).expect("section");

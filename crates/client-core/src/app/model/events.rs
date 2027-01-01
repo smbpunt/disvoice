@@ -157,6 +157,9 @@ impl AppModel {
                 reason,
             } => self.share_stopped(server, (*user_id, *channel_id), *reason, states),
             ServerMessage::Video(event) => self.video_event(server, event, states),
+            ServerMessage::SpeechRightChanged { user_id, state, .. } => {
+                self.speech_right_changed((server, *user_id), *state, states)
+            }
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }

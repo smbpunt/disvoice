@@ -92,9 +92,9 @@ fn an_unknown_identity_or_channel_has_no_right() {
     let unknown = user(UNKNOWN);
     assert_eq!(table.powers_of(unknown), None);
     assert_eq!(table.may_join(unknown, place(2)), Err(ErrorCode::NotFound));
-    let sends = table.may_send_video(unknown, place(2), VideoKind::Share);
+    let sends = table.may_send_video((unknown, false), place(2), VideoKind::Share);
     assert_eq!(sends, Err(ErrorCode::Forbidden));
-    let launches = table.may_launch(unknown, place(2));
+    let launches = table.may_launch((unknown, false), place(2));
     assert_eq!(launches, Err(LaunchLost::Refused(LaunchRefusal::Forbidden)));
     for guest in [false, true] {
         let lost = table.lost_seat(unknown, place(2), guest);
@@ -107,7 +107,7 @@ fn an_unknown_identity_or_channel_has_no_right() {
         table.may_join(user(ADMIN), place(9)),
         Err(ErrorCode::NotFound)
     );
-    let launches = table.may_launch(user(ADMIN), place(9));
+    let launches = table.may_launch((user(ADMIN), false), place(9));
     assert_eq!(launches, Err(LaunchLost::NoChannel));
     // The table of the start knows nobody.
     let empty = RightsTable::default();
@@ -207,11 +207,12 @@ fn a_moderator_acts_only_in_the_channels_they_see() {
 #[test]
 fn videos_and_launches_follow_the_channel() {
     let table = table();
-    let sends = |id, channel| table.may_send_video(user(id), place(channel), VideoKind::Webcam);
+    let sends =
+        |id, channel| table.may_send_video((user(id), false), place(channel), VideoKind::Webcam);
     assert_eq!(sends(MEMBER, 2), Ok(()));
     assert_eq!(sends(MEMBER, 4), Err(ErrorCode::Forbidden));
     assert_eq!(sends(ADMIN, 4), Ok(()));
-    let launches = |id, channel| table.may_launch(user(id), place(channel)).is_ok();
+    let launches = |id, channel| table.may_launch((user(id), false), place(channel)).is_ok();
     assert_eq!([launches(MEMBER, 2), launches(MEMBER, 4)], [true, false]);
     assert_eq!([launches(ADMIN, 2), launches(ADMIN, 4)], [true, true]);
     assert!(!launches(ADMIN, 1), "a text channel");
@@ -221,5 +222,5 @@ fn videos_and_launches_follow_the_channel() {
     };
     let off = RightsTable::new(RightsRevision(2), off);
     let refused = LaunchLost::Refused(LaunchRefusal::Disabled);
-    assert_eq!(off.may_launch(user(ADMIN), place(2)), Err(refused));
+    assert_eq!(off.may_launch((user(ADMIN), false), place(2)), Err(refused));
 }

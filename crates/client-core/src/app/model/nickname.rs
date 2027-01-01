@@ -237,7 +237,10 @@ fn profile_of(message: &ServerMessage) -> Option<&ProfileEvent> {
         M::HistoryReset { .. } | M::ReactionChanged { .. } | M::ReactionCleared { .. } => None,
         M::Reactors { .. } | M::MessagePinned { .. } | M::MessageUnpinned { .. } => None,
         M::Pins { .. } | M::SearchResults { .. } | M::VoiceJoined { .. } => None,
-        M::VoiceLeft { .. } | M::VoiceMoved { .. } | M::SelfVoiceChanged { .. } => None,
+        M::VoiceLeft { .. }
+        | M::VoiceMoved { .. }
+        | M::SelfVoiceChanged { .. }
+        | M::SpeechRightChanged { .. } => None,
         M::ServerMuteChanged { .. } | M::SpeakingChanged { .. } | M::ShareStarted { .. } => None,
         M::ShareStopped { .. } | M::SdpOffer { .. } | M::SdpAnswer { .. } => None,
         M::IceCandidate { .. } | M::VoiceTrack { .. } | M::Config(_) => None,

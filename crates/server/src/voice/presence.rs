@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{ChannelId, SelfVoice, ServerMute, UserId, VoiceState};
+use disvoice_protocol::{ChannelId, SelfVoice, ServerMute, SpeechRight, UserId, VoiceState};
 
 use crate::rights::SessionKey;
 
@@ -32,6 +32,8 @@ pub(crate) struct Seat {
     pub(crate) guest: bool,
     /// Mic and headset chosen by the user (F140), for display.
     pub(crate) self_voice: SelfVoice,
+    /// May they speak there (F605)? That of the last rights applied.
+    pub(crate) speech: SpeechRight,
 }
 
 /// Who is in which voice channel.
@@ -102,6 +104,15 @@ impl Presence {
         Some((seat.channel, changed))
     }
 
+    /// `user`, if they are in voice, may speak there from now on, or not (F605);
+    /// did it change?
+    pub(crate) fn set_speech(&mut self, user: UserId, speech: SpeechRight) -> bool {
+        let Some(seat) = self.seats.get_mut(&user) else {
+            return false;
+        };
+        std::mem::replace(&mut seat.speech, speech) != speech
+    }
+
     /// Members of `channel`, by ascending identifier.
     pub(crate) fn members(&self, channel: ChannelId) -> Vec<UserId> {
         let mut members: Vec<UserId> = self.seated(channel).collect();
@@ -150,6 +161,7 @@ impl Presence {
                 channel_id: seat.channel,
                 server_mute: mute_of(muted, *user),
                 self_voice: seat.self_voice,
+                speech: seat.speech,
             })
             .collect();
         states.sort_by_key(|state| state.user_id);
@@ -184,6 +196,7 @@ mod tests {
             serial,
             guest: false,
             self_voice: SelfVoice::Open,
+            speech: SpeechRight::Allowed,
         }
     }
 
@@ -233,6 +246,7 @@ mod tests {
                 channel_id: channel(11),
                 server_mute: ServerMute::Muted,
                 self_voice: SelfVoice::Open,
+                speech: SpeechRight::Allowed,
             }
         );
         assert_eq!(states[0].server_mute, ServerMute::Unmuted);

@@ -50,6 +50,8 @@ pub(super) enum AddRefusal {
 struct Seat {
     channel: ChannelId,
     serial: u64,
+    /// Moved there without seeing the channel (F110).
+    guest: bool,
 }
 
 /// Seats and queues of the voice channels, owned by the task.
@@ -69,24 +71,38 @@ pub(super) struct Playbacks {
 }
 
 impl Playbacks {
-    /// This session is seated in this channel: it learns what plays there
-    /// (F543), and the queues left alone go on (F525).
-    pub(super) fn seated(&mut self, who: Participant, channel: ChannelId, now: Duration) {
+    /// This session is seated in this channel, as its guest or not (F110): it
+    /// learns what plays there (F543), and the queues left alone go on (F525).
+    pub(super) fn seated(
+        &mut self,
+        who: Participant,
+        (channel, guest): (ChannelId, bool),
+        now: Duration,
+    ) {
         let Participant { user, serial } = who;
         self.left(user, now);
-        self.seats.insert(user, Seat { channel, serial });
+        let seat = Seat {
+            channel,
+            serial,
+            guest,
+        };
+        self.seats.insert(user, seat);
         self.change_both(channel, |queue| queue.joined(now));
         self.untold.asked.push((user, channel));
     }
 
-    /// `user` left voice, and what they watched with it.
+    /// `user` left voice, and what they watched with it. A guest no longer
+    /// reaches the channel: what they launched there goes too (X200).
     pub(super) fn left(&mut self, user: UserId, now: Duration) {
-        let Some(Seat { channel, .. }) = self.seats.remove(&user) else {
+        let Some(Seat { channel, guest, .. }) = self.seats.remove(&user) else {
             return;
         };
         self.change_both(channel, |queue| queue.departed(user, now));
         if self.present(channel).is_empty() {
             self.change_both(channel, |queue| queue.emptied(now));
+        }
+        if guest {
+            self.remove_unallowed(now);
         }
     }
 
@@ -158,17 +174,25 @@ impl Playbacks {
         }
     }
 
+    /// Seat of `user` in this channel. One that the rights no longer leave them
+    /// counts for nothing, even before the voice says that they left (F607).
+    fn seat_in(&self, user: UserId, channel: ChannelId) -> Option<Seat> {
+        let seat = self.seats.get(&user).copied();
+        let seat = seat.filter(|seat| seat.channel == channel)?;
+        let lost = self.rights.lost_seat(user, channel, seat.guest);
+        lost.is_none().then_some(seat)
+    }
+
     /// Is `user` in this channel?
     fn is_in(&self, user: UserId, channel: ChannelId) -> bool {
-        let seat = self.seats.get(&user);
-        seat.is_some_and(|seat| seat.channel == channel)
+        self.seat_in(user, channel).is_some()
     }
 
     /// Is this very session in this channel? One that was replaced no longer
     /// acts from there.
     fn sits(&self, asker: Asker, channel: ChannelId) -> bool {
-        let seat = self.seats.get(&asker.who.user);
-        seat.is_some_and(|seat| seat.channel == channel && seat.serial == asker.who.serial)
+        let seat = self.seat_in(asker.who.user, channel);
+        seat.is_some_and(|seat| seat.serial == asker.who.serial)
     }
 
     /// Removes these entries, the current ones included: they are no longer

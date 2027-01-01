@@ -143,7 +143,7 @@ fn a_queue_that_changes_meanwhile_is_left_as_it_is() {
 fn a_long_queue_is_changed_in_a_few_messages() {
     let mut playbacks = open_playbacks();
     for id in [ALICE, BOB] {
-        playbacks.seated(who(id), channel(1), s(0));
+        playbacks.seated(who(id), (channel(1), false), s(0));
     }
     let hundred = |requester| vec![new_entry(requester, 1); 100];
     playbacks.add_playlist(hundred(ALICE), s(0)).unwrap();

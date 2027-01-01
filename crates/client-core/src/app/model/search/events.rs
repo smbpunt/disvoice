@@ -69,7 +69,10 @@ impl AppModel {
             M::UserDisconnected { .. } | M::Roles(_) => Vec::new(),
             M::ServerRenamed { .. } | M::ServerAccessChanged { .. } => Vec::new(),
             M::Settings(_) | M::VoiceJoined { .. } => Vec::new(),
-            M::VoiceLeft { .. } | M::SelfVoiceChanged { .. } | M::SdpOffer { .. } => Vec::new(),
+            M::VoiceLeft { .. }
+            | M::SelfVoiceChanged { .. }
+            | M::SpeechRightChanged { .. }
+            | M::SdpOffer { .. } => Vec::new(),
             M::SdpAnswer { .. } | M::IceCandidate { .. } | M::VoiceTrack { .. } => Vec::new(),
             M::SpeakingChanged { .. } | M::ServerMuteChanged { .. } => Vec::new(),
             M::VoiceMoved { .. } | M::ShareStarted { .. } | M::ShareStopped { .. } => Vec::new(),

@@ -60,12 +60,14 @@ fn presence_carries_reasons() {
         channel_id: channel(2),
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Muted,
+        speech: crate::SpeechRight::Allowed,
         reason: VoiceJoinReason::Moved,
     };
     assert_eq!(
         serde_json::to_value(&joined).unwrap(),
         json!({"type": "voice_joined", "user_id": 3, "channel_id": 2,
-               "server_mute": "unmuted", "self_voice": "muted", "reason": "moved"})
+               "server_mute": "unmuted", "self_voice": "muted",
+               "speech": "allowed", "reason": "moved"})
     );
     let reasons = [
         (VoiceLeaveReason::Left, "left"),
@@ -98,10 +100,12 @@ fn voice_state_carries_self_voice() {
         channel_id: channel(2),
         server_mute: ServerMute::Muted,
         self_voice: SelfVoice::Open,
+        speech: crate::SpeechRight::Allowed,
     };
     assert_eq!(
         serde_json::to_value(state).unwrap(),
-        json!({"user_id": 3, "channel_id": 2, "server_mute": "muted", "self_voice": "open"})
+        json!({"user_id": 3, "channel_id": 2, "server_mute": "muted", "self_voice": "open",
+               "speech": "allowed"})
     );
 }
 

@@ -289,7 +289,7 @@ fn require_post<S: ChannelLookup + MessageReader>(
     };
     let post = Use::Write(viewer.powers);
     let policy = require_policy(store, requester, draft.channel_id, post)?;
-    rights::authorize_chat(viewer, draft.channel_id, policy)?;
+    rights::authorize_there(viewer, draft.channel_id, policy, ChannelAction::Write)?;
     if let Some(target) = draft.reply_to {
         require_target(store, requester, draft.channel_id, target)?;
     }

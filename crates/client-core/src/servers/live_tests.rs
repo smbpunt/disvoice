@@ -140,6 +140,7 @@ async fn nobody_speaks_any_more_once_the_connection_is_lost() {
         channel_id,
         server_mute: ServerMute::Unmuted,
         self_voice: SelfVoice::Open,
+        speech: disvoice_protocol::SpeechRight::Allowed,
         reason: VoiceJoinReason::Joined,
     });
     state.apply(&ServerMessage::SpeakingChanged {

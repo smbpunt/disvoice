@@ -91,6 +91,7 @@ fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
             user_id: user(user_id),
             channel_id: channel(SALON),
             self_voice: disvoice_protocol::SelfVoice::Open,
+            speech: disvoice_protocol::SpeechRight::Allowed,
         })
         .collect();
     welcome.server.users = (BOB..BOB + people)

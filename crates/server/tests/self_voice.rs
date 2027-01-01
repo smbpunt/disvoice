@@ -50,6 +50,7 @@ async fn self_voice_is_known_on_arrival_and_followed_live() {
             channel_id: lobby,
             server_mute: disvoice_protocol::ServerMute::Unmuted,
             self_voice: SelfVoice::Muted,
+            speech: disvoice_protocol::SpeechRight::Allowed,
             reason: VoiceJoinReason::Joined,
         }
     );

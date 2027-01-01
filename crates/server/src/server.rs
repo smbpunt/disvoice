@@ -22,7 +22,7 @@ use crate::bootstrap::{BootstrapStore, seed};
 use crate::cleanup::RetentionTask;
 use crate::clock::Clock;
 use crate::config::{Config, NetworkConfig, diff};
-use crate::files::{DiskBlobs, Files};
+use crate::files::{DiskBlobs, Files, UploadCuts, erase_freed};
 use crate::gifs::{DROP_FOLDER, RunningDeposit};
 use crate::hub::HubHandle;
 use crate::link_preview::{Loader, Previews};
@@ -248,15 +248,19 @@ fn spawn_hub(database: &Database, clock: &Arc<dyn Clock>) -> (HubHandle, LastSee
 
 /// Hands the rights stored now, then after each change, to those who apply
 /// them, in this order: the registry filters first, so that whoever leaves the
-/// voice after it is told only to those who still see the channel. Before
-/// anyone connects: nobody has a right until then.
-async fn publish_rights(context: &Context) -> Result<(), StartError> {
+/// voice after it is told only to those who still see the channel. Then the
+/// uploads no longer allowed are cut (F607). Before anyone connects: nobody has
+/// a right until then.
+async fn publish_rights(context: &Arc<Context>) -> Result<(), StartError> {
     let followers = vec![
         context.hub.rights_follower(),
         context.voice.rights_follower(),
         context.playback.rights_follower(),
     ];
-    Ok(context.database.publish_rights_to(followers).await?)
+    let (cuts, freed) = UploadCuts::new(context.files.transfers.clone());
+    erase_freed(context, freed);
+    let publishing = context.database.publish_rights_to(followers, cuts);
+    Ok(publishing.await?)
 }
 
 /// Starts the voice relay, from the muted users and the limits of the videos
