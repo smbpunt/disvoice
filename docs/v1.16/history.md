@@ -80,3 +80,18 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **F596, F609, F614** : `model/tests/admin_agreement/` (`every_change_asks_in_the_same_window`, `a_state_that_changed_is_asked_again`, `a_move_given_up_leaves_the_row_in_place`, `a_deleted_role_asks_too`…). **F610** : `admin_see_as.rs`, `admin_see_as/words.rs`. **F592** : `admin_roles/holders.rs`. Vrai serveur : `a_role_is_followed_by_see_as`.
   - **Limites** : les porteurs bannis ne sont pas listés, alors que la suppression d'un rôle les compte ; les listes déroulantes ne s'atteignent pas par Tab, comme le reste de l'administration.
   - **Revue** : `code-review medium`, sept remarques, cinq corrigées, deux écartées (X225 et X230).
+
+## Étape 156
+
+- [x] **T275** — Serveur : écrire, réagir, parler et effet immédiat (dev senior, sensible).
+  - **Fait le 01/01/2027** : une seule décision (`rights/there.rs`) pour les vraies demandes, `can` et « Voir comme » ; « Parler » est un état de la session vocale, distinct de la coupure d'un modérateur, lu sans verrou par le relais, fermé par défaut ; `SpeechRight` et `speech_right_changed` ; envois de fichiers coupés à la perte du droit (`files/cuts.rs`, limite de T265 levée) ; éléments de la file retirés.
+  - **F605** : `tests/writing_rights.rs` (`every_path_that_writes_needs_the_right`, `reacting_has_its_own_right`, `a_conversation_takes_everything_whatever_the_lists_say`), `no_note_without_the_right_to_write` ; vraies trames : `a_voice_is_relayed_only_with_the_right`, `a_guest_is_heard_for_the_passage_only` (D80).
+  - **F607** : `tests/lost_rights.rs`, dix actions × neuf causes, un test par cause ; `the_priority_and_the_lists_end_with_the_right` pour « Modérer le vocal » ; courses : `nothing_is_written_behind_a_list_just_closed`, `nothing_goes_on_in_a_voice_just_closed_to_it`, `a_priority_taken_during_a_demotion_ends` ; `files/cuts/tests.rs`, `a_download_begun_outlives_the_channel`.
+  - **F429, F543, F600** : `voice/tests/speech.rs`, `playback/channels/tests/rights.rs`, `a_moderator_moderates_only_where_they_see`. **F610** : les dix actions comparées à de vraies demandes (`what_is_explained_is_what_requests_get`).
+  - **Limite** : sans « Écrire », la saisie reste affichée et le bandeau dit « Action réservée aux admins », jusqu'à T280.
+  - **Revue** : `code-review medium`, trois remarques, corrigées ; décision, voix, file, envois et publication lus par l'orchestrateur.
+- [x] **T276** — Client : panneau des réglages (dev senior, normale).
+  - **Fait le 01/01/2027** : un seul panneau pour le serveur, une catégorie ou un canal ; « Qui peut ? » et « Autres réglages », origine, flèche, « Tout reprendre », « Sauf… », nombre de valeurs propres, point sur l'engrenage. Ancien panneau de canal supprimé.
+  - **F611 à F614, F604** : `each_setting_is_set_and_given_back_at_each_level` (quinze réglages, trois niveaux), `a_followed_value_says_where_it_comes_from`, `the_exceptions_are_named_or_counted`, `what_a_ticked_role_gives_is_greyed`, `the_roles_in_short`, `nothing_is_inherited_on_screen`, `a_moved_channel_follows_its_new_place`. **F576** : `the_two_parts_fit_at_any_width`, `the_keyboard_reaches_every_list`. Vrai serveur : `a_setting_goes_down_the_three_levels`, `who_sees_a_category_and_what_another_admin_changes`.
+  - **Limite** : une liste dépliée se referme si un autre admin change ce réglage précis (F484).
+  - **Revue** : `code-review medium`, trois remarques sur des coches rapprochées, corrigées.

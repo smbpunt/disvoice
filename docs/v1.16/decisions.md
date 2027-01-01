@@ -238,6 +238,10 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X237** (T273) — Un nouvel admin lit un canal « Depuis l'arrivée » qu'il ne voyait pas à partir de sa promotion, comme tout le monde.
 - **X238** (T274) — « Voir comme » s'ouvre sur le premier canal pour un rôle ou un membre, sur « Tout le monde » pour un canal. Les membres proposés sont les connectés, plus l'absent ouvert par son œil.
 - **X239** (T274) — Un rôle que seuls des bannis portent affiche « Personne, hors membres bannis. »
+- **X240** (T275) — Un invité du vocal parle pendant tout son passage, même s'il vient à voir le canal sans avoir « Parler ». Ce qu'il y a lancé part avec lui. S'il modère ailleurs, il ne modère rien là où il est invité.
+- **X241** (T275) — Sans « Écrire », un fichier est refusé pour cette raison, avant « Envoyer des fichiers ». Un fichier déjà reçu en entier mais pas encore joint n'est pas effacé : son envoi dans le canal est refusé.
+- **X242** (T276) — Décocher « Comme la catégorie » garde les mêmes rôles en valeur propre. Choisir une valeur égale à celle qu'on suit la rend propre.
+- **X243** (T276) — « Débit », « Historique » et « Mise en forme » perdent « du canal » : les textes servent aux trois niveaux.
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

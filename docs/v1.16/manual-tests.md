@@ -55,3 +55,14 @@ Partie V1.16 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rien ici ne bloque une t�
 - **T274.4** — Presser l'œil d'un rôle, d'un membre absent et d'un canal, changer les deux choix : raisons lisibles, Échap revient à la liste.
 - **T274.5** — La même page en anglais et en fenêtre étroite : rien n'est coupé.
 - **T274.6** — Ouvrir un rôle porté par des absents, sans passer par « Membres » : tous sont listés.
+
+## Étape 156
+
+- **T275.1** — À deux en vocal, retirer « Parler » à celui qui parle, puis le rendre : il se tait aussitôt pour l'autre, puis est réentendu sans se reconnecter.
+- **T275.2** — Couper son micro en modérateur, retirer puis rendre « Parler » : il reste muet jusqu'à la levée de la coupure.
+- **T275.3** — Retirer « Écrire » pendant l'envoi d'un gros fichier : l'envoi s'arrête, rien n'apparaît dans le canal.
+- **T276.1** — Engrenage de « Tous les canaux », d'une catégorie et d'un canal, fenêtre étroite puis large : panneau lisible, rien de coupé, point visible.
+- **T276.2** — Régler l'historique sur la catégorie, puis le rendre propre à un canal : le canal passe du gris avec origine au blanc avec flèche, la catégorie affiche « Sauf » et son nom.
+- **T276.3** — À deux admins, l'un déplie une liste, l'autre change la valeur : elle se met à jour en une seconde environ.
+- **T276.4** — Raccourcir la garde des messages du serveur : la fenêtre nomme les canaux touchés, « Annuler » ne change rien.
+- **T276.5** — Parcourir les deux volets avec Tab, Entrée et Échap : la sélection se voit partout, Échap ferme la liste puis le panneau.

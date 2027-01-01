@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 01/01/2027
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 à 155 faites, publiées sur `main` ; suite : étape 156 (T275, T276). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 à 156 faites, publiées sur `main` ; suite : étape 157 (T277, T278). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,12 +83,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T265 à T274 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265 à T276 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T275** — **Serveur : écrire, réagir, parler et effet immédiat** (F110, F429, F543, F600, F605, F607).
-  - Les cinq chemins d'écriture (envoi, modification, fichier, lancement depuis le chat, message de lecture) ; « Parler » par le booléen de la session, distinct de la coupure ; droits d'un invité ; modérer selon les canaux vus ; envois coupés ; éléments de la file retirés.
-  - Tests : chaque droit × chaque cause de perte ; aucune trame relayée sans « Parler », puis de nouveau après l'avoir reçu ; déplacé sans « Parler », entendu pendant le passage, plus après (D80) ; perte pendant qu'on écrit, partage et lance ; « Voir comme » comparé à de vraies demandes pour les dix actions (F610).
-- [ ] **T276** — **Client : panneau des réglages** (F611 à F614). Serveur, catégorie, canal ; deux volets ; valeur suivie ou propre, flèche, « Tout reprendre », « Sauf… », point sur l'engrenage ; liste de rôles, « Membre +2 ». Tests : chaque réglage à chaque niveau ; un autre admin change la valeur ; largeurs de F576.
 - [ ] **T277** — **Serveur : visiteur et messages privés** (F602, F603, F112, F316).
   - `presence(lecteur, cible)` pour l'état de connexion, arrivées, départs, statuts, pseudos, photos, rôles, coupures ; nom et photo des présents d'un vocal ; fiche, recherche, nombre, mentions, et noms cités dans un canal (X218) ; droit testé en tête de `admit`.
   - Tests : ceux de F602, où **tout ce que reçoit un visiteur est relu** pendant un scénario complet ; groupes compris ; Invisible et absent impossibles à distinguer.
