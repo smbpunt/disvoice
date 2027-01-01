@@ -13,15 +13,15 @@ use crate::chat::pins::store::{pin, pins, unpin};
 
 fn page<S: Store>(
     store: &S,
-    viewer: Viewer,
+    reader: Requester,
     channel: ChannelId,
     anchor: HistoryAnchor,
 ) -> HistoryPage {
-    anchored(store, reading(viewer), channel, anchor).unwrap()
+    anchored(store, reader, channel, anchor).unwrap()
 }
 
-fn named<S: Store>(store: &S, viewer: Viewer, channel: ChannelId) -> Vec<MessageId> {
-    let page = page(store, viewer, channel, HistoryAnchor::Latest);
+fn named<S: Store>(store: &S, reader: Requester, channel: ChannelId) -> Vec<MessageId> {
+    let page = page(store, reader, channel, HistoryAnchor::Latest);
     page.pins.as_slice().to_vec()
 }
 
@@ -29,7 +29,7 @@ fn named<S: Store>(store: &S, viewer: Viewer, channel: ChannelId) -> Vec<Message
 /// and of it alone, until they are unpinned or deleted.
 fn a_page_names_the_pins_it_does_not_hold<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let sent: Vec<MessageId> = (0..80)
         .map(|i| post(&mut store, member(alice), channel, &format!("m{i}")).id)
         .collect();
@@ -72,11 +72,11 @@ fn an_unreadable_pin_is_not_named<S: Setup>(mut store: S) {
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let shared = post(&mut store, member(alice), full, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = viewer(Powers::member(), carol.history_floor);
+    let carol = member(carol.id);
     for id in [old, shared] {
         pin(&mut store, admin(bob), id).unwrap();
     }
-    assert_eq!(named(&store, member(alice).viewer, channel), [old]);
+    assert_eq!(named(&store, member(alice), channel), [old]);
     for anchor in [
         HistoryAnchor::Latest,
         HistoryAnchor::After { message_id: old },
@@ -89,10 +89,10 @@ fn an_unreadable_pin_is_not_named<S: Setup>(mut store: S) {
     let fresh = post(&mut store, member(alice), channel, "après carol").id;
     pin(&mut store, admin(bob), fresh).unwrap();
     assert_eq!(named(&store, carol, channel), [fresh]);
-    let listed = pins(&store, reading(carol), channel, None).unwrap();
+    let listed = pins(&store, carol, channel, None).unwrap();
     assert_eq!(listed.messages.len(), 1, "as the list of the pins");
     let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
-    let hidden = anchored(&store, reading(carol), reserved, HistoryAnchor::Latest);
+    let hidden = anchored(&store, carol, reserved, HistoryAnchor::Latest);
     let hidden = hidden.map(|_| ()).map_err(ErrorCode::from);
     assert_eq!(hidden, Err(ErrorCode::NotFound));
 }
@@ -128,7 +128,7 @@ fn fifty_named_pins_count_in_the_page<S: Setup>(mut store: S) {
         let body = MessageBody::new("e".repeat(length)).unwrap();
         let change = MessageChange::text(body);
         edit(&mut store, author, oldest, &change, Timestamp(2_000)).unwrap();
-        let page = page(&store, author.viewer, channel, HistoryAnchor::Latest);
+        let page = page(&store, author, channel, HistoryAnchor::Latest);
         assert_eq!(page.pins.as_slice().len(), MAX_PINS_PER_CHANNEL);
         (page.messages.len(), frame_bytes(channel, page))
     };

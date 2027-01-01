@@ -42,7 +42,7 @@ pub(crate) async fn snapshot_for(
         })
         .await?;
     let voice = context.voice.snapshot().await.map_err(internal)?;
-    let unread = crate::chat::unread_for(context, user, viewer.history_floor).await?;
+    let unread = crate::chat::unread_for(context, user).await?;
     let conversation_unread = crate::direct::unread_for(context, user).await?;
     let direct_peers = crate::direct::peers_for(context, user).await?;
     // Read last: the clocks they carry run from this instant.
@@ -79,8 +79,7 @@ pub(crate) async fn snapshot_for(
 /// meanwhile were told first: the state is then gathered again, not to undo
 /// them.
 ///
-/// Offline, nothing is sent but all is gathered the same, from the same
-/// history floor: the admin who changes the role of an invisible member
+/// Offline, nothing is sent but all is gathered the same: the admin who changes the role of an invisible member
 /// would otherwise wait longer, or less, for their answer than for an
 /// offline one (F586).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {

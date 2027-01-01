@@ -5,8 +5,7 @@
 use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, UserId, VoiceLeaveReason};
 
 use super::{
-    Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Powers, RightsTable, Seated, Viewer,
-    can_see_channel,
+    Action, ChannelPolicy, Denied, Gesture, Powers, RightsTable, Seated, Viewer, can_see_channel,
 };
 
 /// Does `viewer` see this channel in the layout, with its voice presences
@@ -51,7 +50,7 @@ impl RightsTable {
             let guest = guest.then_some(id);
             let viewer = Viewer {
                 guest,
-                ..Viewer::new(powers, HistoryFloor::default())
+                ..Viewer::new(powers)
             };
             can_see_voice(viewer, id, &channel.policy)
         });

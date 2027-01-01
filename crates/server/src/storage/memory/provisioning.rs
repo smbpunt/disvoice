@@ -7,6 +7,7 @@ use std::path::Path;
 use disvoice_protocol::ChannelId;
 
 use super::MemoryStore;
+use super::access::Pace;
 use crate::provisioning::{Atomic, ConfigStateStore, Snapshot};
 use crate::storage::StoreError;
 
@@ -27,7 +28,12 @@ impl Atomic for MemoryStore {
         job: impl FnOnce(&mut Self) -> Result<R, E>,
     ) -> Result<R, E> {
         let before = self.clone();
-        let result = job(self);
+        self.pace = Pace::AtTheEnd;
+        let result = job(self).and_then(|done| {
+            self.pace = before.pace;
+            self.follow_rights()?;
+            Ok(done)
+        });
         if result.is_err() {
             *self = before;
         }

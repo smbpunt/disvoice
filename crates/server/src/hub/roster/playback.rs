@@ -61,7 +61,7 @@ mod tests {
             let mut inboxes = Vec::new();
             for (id, role) in [(1, Rank::Member), (2, Rank::Member), (3, Rank::Admin)] {
                 let (outbox, inbox) = mpsc::channel(8);
-                roster.join(session(id, role, 0), outbox, limit(5)).unwrap();
+                roster.join(session(id, role), outbox, limit(5)).unwrap();
                 inboxes.push(inbox);
             }
             let channel = ChannelId::new(channel).unwrap();
@@ -92,7 +92,7 @@ mod tests {
         let mut roster = roster();
         let mut join = || {
             let (outbox, inbox) = mpsc::channel(8);
-            let joined = roster.join(session(1, Rank::Member, 0), outbox, limit(5));
+            let joined = roster.join(session(1, Rank::Member), outbox, limit(5));
             (joined.unwrap().serial, inbox)
         };
         let ((first, _), (second, mut inbox)) = (join(), join());

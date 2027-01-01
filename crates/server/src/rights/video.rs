@@ -62,7 +62,7 @@ mod tests {
     use crate::channel_settings::fixtures::lists;
     use crate::rights::channel_fixtures::{open_policy, policy_with, reserved_policy};
     use crate::rights::fixtures::{EVERYONE, MEMBER};
-    use crate::rights::{HistoryFloor, Powers, authorize};
+    use crate::rights::{Powers, authorize};
 
     /// F474, F604: each kind of video follows its own list, apart from the other.
     #[test]
@@ -96,7 +96,7 @@ mod tests {
         let sees = |viewer, share, policy: &ChannelPolicy| {
             can_see_watchers(viewer, share, channel, policy)
         };
-        let viewer = |powers| Viewer::new(powers, HistoryFloor::default());
+        let viewer = |powers| Viewer::new(powers);
         let (member, admin) = (viewer(Powers::member()), viewer(Powers::admin()));
         let moderator = viewer(Powers::with(ServerRight::ModerateVoice));
         let (own, others) = (Ownership::Own, Ownership::Others);

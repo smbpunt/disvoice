@@ -7,6 +7,7 @@
 use disvoice_protocol::{BanExpiry, PublicKey, ServerMute, Timestamp, UserId};
 
 use crate::auth::login::UserRecord;
+use crate::provisioning::Atomic;
 use crate::storage::StoreError;
 
 /// Lookup of a user by identifier.
@@ -40,6 +41,13 @@ pub(crate) struct BanRecord {
     pub(crate) expiry: BanExpiry,
 }
 
+impl BanRecord {
+    /// Does it ban anyone, or was it already over when it was written?
+    pub(crate) fn takes_effect(&self) -> bool {
+        self.expiry.is_active_at(self.created_at)
+    }
+}
+
 /// Ban as read from the database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct KeyBan {
@@ -55,6 +63,10 @@ pub(crate) trait BanWriter {
     fn record_ban(&mut self, ban: &BanRecord) -> Result<(), StoreError>;
     /// Lifts the ban of this identity; `false` if there was none.
     fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError>;
+    /// This identity comes back after the end of its ban, which stays listed:
+    /// it reads the channels again, from now (F608). No effect if it already
+    /// came back.
+    fn end_ban(&mut self, key: &PublicKey) -> Result<(), StoreError>;
 }
 
 /// List of bans.
@@ -105,28 +117,37 @@ pub(crate) struct BanTerms {
     pub(crate) expiry: BanExpiry,
 }
 
-/// Bans the identity of a known user, connected or not.
+/// Bans the identity of a known user, connected or not, who reads no channel
+/// any more from there (F608).
 pub(crate) fn ban<S>(store: &mut S, user: UserId, terms: BanTerms) -> Result<(), ModerationError>
 where
-    S: UserDirectory + BanWriter,
+    S: UserDirectory + BanWriter + Atomic,
 {
-    let record = require_user(store, user)?;
-    store.record_ban(&BanRecord {
-        public_key: record.public_key,
-        banned_by: Some(terms.banned_by),
-        created_at: terms.created_at,
-        expiry: terms.expiry,
-    })?;
-    Ok(())
+    store.atomically(|store| {
+        let record = require_user(store, user)?;
+        store.record_ban(&BanRecord {
+            public_key: record.public_key,
+            banned_by: Some(terms.banned_by),
+            created_at: terms.created_at,
+            expiry: terms.expiry,
+        })?;
+        Ok(())
+    })
 }
 
-/// Lifts the ban of an identity; `NotFound` if it is not banned.
-pub(crate) fn unban<S: BanWriter>(store: &mut S, key: &PublicKey) -> Result<(), ModerationError> {
-    if store.remove_ban(key)? {
-        Ok(())
-    } else {
-        Err(ModerationError::NotFound)
-    }
+/// Lifts the ban of an identity, which reads the channels again from there
+/// (F608); `NotFound` if it is not banned.
+pub(crate) fn unban<S>(store: &mut S, key: &PublicKey) -> Result<(), ModerationError>
+where
+    S: BanWriter + Atomic,
+{
+    store.atomically(|store| {
+        if store.remove_ban(key)? {
+            Ok(())
+        } else {
+            Err(ModerationError::NotFound)
+        }
+    })
 }
 
 /// Mutes or unmutes the mic of a known user, connected or not

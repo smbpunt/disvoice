@@ -948,7 +948,7 @@ Les identifiants de message croissent avec le temps : un client remonte l'histor
 - Un `@` en début de message ou après un blanc, suivi d'un pseudo connu du serveur (connecté ou non), mentionne cet utilisateur. La comparaison ignore la casse et retient le plus long pseudo qui correspond (un pseudo peut contenir des espaces) ; le pseudo doit être suivi de la fin du texte ou d'un caractère qui n'est ni une lettre ni un chiffre (`@alice,` mentionne alice, `@alicex` personne).
 - Seuls les utilisateurs qui peuvent lire le message sont retenus, d'après `rights` (canal réservé, plancher d'historique). L'auteur n'est jamais retenu. Au-delà de 50 utilisateurs, les pseudos suivants restent du texte.
 - `@tous` donne `{"kind": "everyone"}` si l'auteur est admin. Pour un membre, il ne mentionne personne. `@tous` passe avant un utilisateur dont le pseudo serait « tous » (mais pas avant un pseudo plus long, « tous les jours »).
-- Une modification recalcule les mentions, avec le rôle de l'auteur au moment de la modification ; `message_edited` porte le nouveau `MentionSet`. Un message antérieur à l'arrivée d'un utilisateur, en « depuis l'arrivée », ne le mentionne jamais.
+- Une modification recalcule les mentions, avec le rôle de l'auteur au moment de la modification ; `message_edited` porte le nouveau `MentionSet`. Un message antérieur à l'accès d'un utilisateur au canal, en « depuis l'arrivée », ne le mentionne jamais.
 - `unread.mentions` compte les messages non lus qui mentionnent la session par `@pseudo`, `unread.everyone_mentions` ceux qui portent `@tous` (F152), dans `welcome` comme dans `view_refreshed` ; `mark_read` les fait baisser comme `count`. Un utilisateur hors ligne retrouve ses mentions dans `welcome`.
 - Le texte se lit de gauche à droite : un `@` placé dans la plage d'un pseudo déjà trouvé (un pseudo peut contenir `@` et des espaces) n'est pas examiné. Avec les pseudos « ab @cd » et « cd », `@ab @cd` ne mentionne que « ab @cd ». Seuls les 100 premiers `@` examinables d'un message sont examinés ; au-delà, ni mention ni plage. Une fois 50 utilisateurs mentionnés ou `@tous` retenu, plus aucune mention n'est retenue : seules les plages continuent.
 
@@ -963,9 +963,15 @@ Le texte d'un message reste tel qu'écrit, `@pseudo` compris : le serveur ne le 
 - Les plages comptent dans `MAX_PAGE_BYTES`. La recherche porte toujours sur le texte tel qu'écrit.
 - Messages antérieurs au protocole 8 : la migration `0014` ne calcule de plages que pour les mentions déjà retenues (`message_mentions`), en cherchant dans le texte, parmi tous les pseudos du moment de la migration (le plus long l'emporte), celui de chaque utilisateur retenu. Une mention retenue dont le pseudo a changé depuis reste une mention sans plage : elle compte, et son texte s'affiche tel qu'écrit, sans mise en évidence. Aucune plage n'est donnée à quelqu'un que le message ne mentionnait pas, ni à l'auteur.
 
-### Historique « depuis l'arrivée » (F53–F56)
+### Historique « depuis l'arrivée » (F53–F56, F608)
 
-Chaque utilisateur a un plancher : le dernier message qui existait à sa création. Dans un canal en `since_join` :
+Chaque utilisateur a un plancher par canal qu'il voit : le dernier message qui existait quand il a eu l'accès, connecté ou non. Le serveur le retient et le change avec les droits, dans la même transaction (rôle donné, retiré ou supprimé, parent changé, liste changée à un niveau, canal créé ou déplacé, catégorie supprimée, configuration appliquée, première connexion, bannissement) :
+
+- Accès perdu puis retrouvé : le plancher repart du retour. Un changement qui laisse l'accès ne le déplace pas.
+- Un bannissement retire l'accès. Il revient au débannissement ou, pour un bannissement arrivé à son terme, à la connexion suivante.
+- Sans accès, rien n'est lisible, même en historique complet.
+
+Dans un canal en `since_join` :
 
 - `fetch_history` ne rend que les messages au-dessus du plancher ; `older` vaut `complete` quand il est atteint ; `fetch_pins` et `search_messages` non plus ne rendent rien sous le plancher ;
 - `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned` et `message_unpinned` d'un message sous le plancher ne lui sont pas envoyés, et un message sous le plancher lui est cité `unavailable` ;
@@ -1584,7 +1590,7 @@ Règles :
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
 | `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action dont l'appelant n'a pas le droit, ou qui vise plus haut que lui (canaux et catégories ; réglages des canaux ; `set_server_name`, `set_server_password` ; configuration ; rôles ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage ou éteindre la webcam d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit ; `set_nickname` ou `remove_avatar` sur un autre ; `clear_tagline`, `remove_link`, sur lui-même aussi sans être admin) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran ou webcam refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
-| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible ; lien absent (`remove_link`), membre sans photo (`remove_avatar`) ; `kick` d'un membre hors ligne ou Invisible hors vocal |
+| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'accès en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible ; lien absent (`remove_link`), membre sans photo (`remove_avatar`) ; `kick` d'un membre hors ligne ou Invisible hors vocal |
 | `invalid_state` | | action impossible dans l'état courant |
 | `channel_would_open` | | sans être admin, ce changement montrerait un canal à des rôles qui ne le voient pas (F599) |
 | `holds_hidden_channel` | | la catégorie à supprimer contient un canal que l'appelant ne voit pas (F599) |

@@ -144,33 +144,19 @@ fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
 /// messages and state of the old side.
 fn history<S: Store>(
     store: &S,
-    viewer: Viewer,
+    reader: Requester,
     channel: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(Vec<ChatMessage>, HistoryState), ChatError> {
     let anchor = HistoryAnchor::older_than(before);
-    let page = crate::chat::history::history(store, reading(viewer), channel, anchor)?;
+    let page = crate::chat::history::history(store, reader, channel, anchor)?;
     Ok((page.messages, page.older))
-}
-
-/// Reader with no reaction or message: the history tests only look
-/// at what they see.
-fn reading(viewer: Viewer) -> Requester {
-    Requester {
-        user_id: UserId::new(u64::MAX >> 1).unwrap(),
-        viewer,
-        now: Timestamp(0),
-    }
-}
-
-fn viewer(powers: Powers, floor: HistoryFloor) -> Viewer {
-    Viewer::new(powers, floor)
 }
 
 fn member(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        viewer: viewer(Powers::member(), HistoryFloor::default()),
+        viewer: Viewer::new(Powers::member()),
         now: Timestamp(0),
     }
 }
@@ -178,13 +164,14 @@ fn member(user_id: UserId) -> Requester {
 fn admin(user_id: UserId) -> Requester {
     Requester {
         user_id,
-        viewer: viewer(Powers::admin(), HistoryFloor::default()),
+        viewer: Viewer::new(Powers::admin()),
         now: Timestamp(0),
     }
 }
 
 /// Makes an admin of whoever has this key: a gesture on a message reads the
-/// roles of both in the storage.
+/// roles of both in the storage, and reading a channel reserved to the admins
+/// needs an access there.
 fn promote<S: Store>(store: &mut S, key: u8) {
     let key = PublicKey::from_bytes([key; 32]);
     store.add_admin_key(&key, Timestamp(0)).unwrap();
@@ -270,7 +257,7 @@ fn history_pages_go_backwards_by_fifty<S: Setup>(mut store: S) {
     let sent: Vec<MessageId> = (0..120)
         .map(|i| post(&mut store, member(alice), channel, &format!("m{i}")).id)
         .collect();
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let (first, state) = history(&store, reader, channel, None).unwrap();
     assert_eq!(state, HistoryState::More);
     assert_eq!(first.len(), 50);
@@ -302,23 +289,22 @@ fn unread_counts_follow_mark_read<S: Setup>(mut store: S) {
         everyone_mentions: 0,
         replies: 0,
     };
-    let none = HistoryFloor::default();
     assert_eq!(
-        store.unread_counts(bob, none).unwrap(),
+        store.unread_counts(bob).unwrap(),
         [count(channel, 3), count(other, 1)]
     );
-    assert!(store.unread_counts(alice, none).unwrap() == [count(channel, 1)]);
+    assert!(store.unread_counts(alice).unwrap() == [count(channel, 1)]);
     mark_read(&mut store, member(bob), channel, ids[1]).unwrap();
     // Going backwards does not make unread counts reappear.
     mark_read(&mut store, member(bob), channel, ids[0]).unwrap();
     assert_eq!(
-        store.unread_counts(bob, none).unwrap(),
+        store.unread_counts(bob).unwrap(),
         [count(channel, 1), count(other, 1)]
     );
     let error = mark_read(&mut store, member(bob), channel, elsewhere).unwrap_err();
     assert!(matches!(error, ChatError::NotFound));
     mark_read(&mut store, member(bob), other, elsewhere).unwrap();
-    assert_eq!(store.unread_counts(bob, none).unwrap(), [count(channel, 1)]);
+    assert_eq!(store.unread_counts(bob).unwrap(), [count(channel, 1)]);
 }
 
 fn sqlite() -> SqliteStore {

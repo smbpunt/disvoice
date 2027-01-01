@@ -3,8 +3,8 @@
 //! each test sets otherwise.
 
 use disvoice_protocol::{
-    ChannelAction, ChannelId, ChannelInfo, ClientMessage, ImpactId, RoleIds, RoleRequest,
-    SettingKey, SettingValue, SettingsRequest, SettingsScope,
+    ChannelAction, ChannelId, ChannelInfo, ClientMessage, HistoryMode, ImpactId, RoleIds,
+    RoleRequest, SettingKey, SettingValue, SettingsRequest, SettingsScope,
 };
 
 use disvoice_server::RunningServer;
@@ -114,8 +114,9 @@ pub fn may(channels: &[ChannelInfo], name: &str, action: ChannelAction) -> bool 
     channel.unwrap().can.contains(action)
 }
 
-/// Opens to everyone a channel of a migrated database, whose channels all
-/// follow the server, for the members (X193): an admin of the token does it.
+/// Opens to everyone, in full, a channel of a migrated database, whose channels
+/// all follow the server, for the members (X193): an admin of the token does
+/// it. Since arrival, nobody would read what precedes (F608).
 pub async fn open_migrated(server: &RunningServer, channel_id: ChannelId) {
     let chief = Client::new();
     let connecting = chief.connect(server.local_addr(), "migrateur", None);
@@ -125,5 +126,10 @@ pub async fn open_migrated(server: &RunningServer, channel_id: ChannelId) {
     let everyone = allow(ChannelAction::View, Whom::Everyone);
     let opened = chief.set_channel_setting(channel_id, everyone).await;
     opened.unwrap();
+    let history = SettingValue::History {
+        history: HistoryMode::Full,
+    };
+    let full = chief.set_channel_setting(channel_id, history).await;
+    full.unwrap();
     chief.close().await.unwrap();
 }

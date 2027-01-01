@@ -93,7 +93,8 @@ impl Publisher {
     }
 
     fn publish(&mut self, store: &mut SqliteStore) -> Result<(), super::StoreError> {
-        let stored = store.stored_rights().inspect_err(|error| {
+        let stored = store.catch_up_access().and_then(|()| store.stored_rights());
+        let stored = stored.inspect_err(|error| {
             tracing::error!("rights not published: {error}");
             self.standing = Standing::Late;
         })?;

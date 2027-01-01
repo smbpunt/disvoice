@@ -67,7 +67,7 @@ fn reply<S: Store>(store: &mut S, author: UserId, channel: ChannelId, to: Messag
 
 /// Unread of `user`, all channels together: (messages, replies).
 fn unread<S: Store>(store: &S, user: UserId) -> (u64, u64) {
-    let counts = store.unread_counts(user, HistoryFloor::default()).unwrap();
+    let counts = store.unread_counts(user).unwrap();
     counts.iter().fold((0, 0), |(count, replies), channel| {
         assert_eq!((channel.mentions, channel.everyone_mentions), (0, 0));
         (count + channel.count, replies + channel.replies)
@@ -79,10 +79,7 @@ fn unread<S: Store>(store: &S, user: UserId) -> (u64, u64) {
 fn notes_are_never_unread<S: Noting>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     leave(&mut store, alice, other, "@bob et @tous");
-    assert_eq!(
-        store.unread_counts(bob, HistoryFloor::default()).unwrap(),
-        []
-    );
+    assert_eq!(store.unread_counts(bob).unwrap(), []);
     let first = post(&mut store, member(alice), channel, "un").id;
     let middle = leave(&mut store, alice, channel, "au milieu");
     post(&mut store, member(alice), channel, "deux");
@@ -107,7 +104,7 @@ fn notes_are_read_like_messages<S: Noting>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = leave(&mut store, alice, channel, "Rick Astley - Never Gonna");
     let answer = reply(&mut store, bob, channel, id);
-    let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(bob), channel, None).unwrap();
     let [quoting, read] = &page[..] else {
         panic!("two messages: {page:?}")
     };
@@ -239,7 +236,7 @@ fn notes_are_deleted_by_their_author_or_an_admin<S: Noting>(mut store: S) {
     assert_eq!(delete(&mut store, member(alice), own).unwrap(), gone);
     promote(&mut store, 2);
     assert_eq!(delete(&mut store, admin(bob), moderated).unwrap(), gone);
-    let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(bob), channel, None).unwrap();
     assert_eq!(page.len(), 1);
     assert_eq!(
         (page[0].id, &page[0].reply),

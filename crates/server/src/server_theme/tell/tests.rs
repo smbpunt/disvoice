@@ -8,7 +8,7 @@ use tokio::sync::{Notify, mpsc};
 use super::*;
 use crate::MaxUsers;
 use crate::hub::{self, OnlineSession};
-use crate::rights::{HistoryFloor, table_of};
+use crate::rights::table_of;
 use crate::server_info::Layout;
 use crate::server_theme::ServerThemeWriter;
 
@@ -33,7 +33,7 @@ impl World {
             status: Status::Online,
             avatar: None,
         };
-        let session = OnlineSession::new(user, HistoryFloor::default());
+        let session = OnlineSession::new(user);
         let joined = hub.join(session, outbox, MaxUsers::new(2).unwrap()).await;
         assert!(joined.unwrap().is_ok());
         Self {

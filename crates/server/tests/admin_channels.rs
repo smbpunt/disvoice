@@ -241,8 +241,9 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     setup.server.shutdown().await;
 }
 
-/// F75: a promoted member immediately sees the reserved channels; demoted, they
-/// lose them and leave their voice (the admins see them leave). The other
+/// F75: a promoted member immediately sees the reserved channels, where nothing
+/// said before is unread (F608); demoted, they lose them and leave their voice
+/// (the admins see them leave). The other
 /// members see nothing of it.
 #[tokio::test]
 async fn promotion_and_demotion_are_followed_at_runtime() {
@@ -268,14 +269,11 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
             .voice_states
             .contains(&seat(chief_id, setup.coulisses))
     );
-    let unread = UnreadCount {
-        mentions: 0,
-        channel_id: setup.secret,
-        count: 1,
-        everyone_mentions: 0,
-        replies: 0,
-    };
-    assert!(server.unread.contains(&unread), "{:?}", server.unread);
+    let unread = |channel| server.unread.iter().any(|u| u.channel_id == channel);
+    assert!(!unread(setup.secret), "{:?}", server.unread);
+    // Read in full, the channel shows the message all the same.
+    let page = member.fetch_history(setup.secret, None).await.unwrap();
+    assert_eq!(page.messages.len(), 1);
     assert_eq!(ask(&mut member, join(setup.coulisses)).await.0, Ok(()));
 
     setup.chief.set_role(member_id, Role::Member).await.unwrap();
@@ -312,7 +310,7 @@ async fn promotion_and_demotion_are_followed_at_runtime() {
 
 /// F75: a channel that becomes reserved disappears for members and
 /// makes them leave its voice (the admins see them leave); returned to everyone,
-/// it comes back with `view_refreshed`, unread counts included.
+/// it comes back with `view_refreshed`, read from there.
 #[tokio::test]
 async fn a_channel_made_reserved_then_public_at_runtime() {
     let mut setup = setup().await;
@@ -360,17 +358,14 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
     });
     assert!(!created_while_reserved, "{received:?}");
     let server = refreshed(&received);
-    let unread = UnreadCount {
-        mentions: 0,
-        channel_id: public,
-        count: 2,
-        everyone_mentions: 0,
-        replies: 0,
-    };
-    assert!(server.unread.contains(&unread), "{:?}", server.unread);
+    // The access starts again: what precedes it is no longer unread (F608).
+    let unread = |channel| server.unread.iter().any(|u| u.channel_id == channel);
+    assert!(!unread(public), "{:?}", server.unread);
     let page = alice.fetch_history(public, None).await.unwrap();
+    assert!(page.messages.is_empty(), "{:?}", page.messages);
+    let page = chief.fetch_history(public, None).await.unwrap();
     let ids: Vec<_> = page.messages.iter().map(|message| message.id).collect();
-    assert_eq!(ids, [second.id, first.id]);
+    assert_eq!(ids, [second.id, first.id], "an admin kept their access");
 
     // An admin gains nothing: no full state for them.
     chief.send_message(public, body("témoin")).await.unwrap();

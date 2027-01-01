@@ -11,7 +11,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::config::MaxUsers;
 use crate::hub::{self, HubHandle, OnlineSession};
-use crate::rights::{HistoryFloor, table_of};
+use crate::rights::table_of;
 use crate::server_info::Layout;
 use crate::storage::memory::MemoryStore;
 use crate::{Clock, ManualClock};
@@ -68,7 +68,7 @@ impl World {
             status,
             avatar: None,
         };
-        let session = OnlineSession::new(user, HistoryFloor::default());
+        let session = OnlineSession::new(user);
         let (outbox, inbox) = mpsc::channel(64);
         let joined = self.hub.join(session, outbox, MaxUsers::DEFAULT);
         (joined.await.unwrap().unwrap().serial, inbox)

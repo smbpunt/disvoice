@@ -52,7 +52,6 @@ mod tests {
     use super::*;
     use crate::channel_settings::fixtures::{channel, list, lists, open_layout, reserved};
     use crate::channel_settings::{Inherited, OwnSettings};
-    use crate::rights::HistoryFloor;
     use crate::rights::channel_fixtures::{channels_of, open_channels};
     use crate::rights::fixtures::{EVERYONE, MEMBER, Rank, powers};
 
@@ -113,7 +112,7 @@ mod tests {
         let files = ChannelAction::SendFiles;
         let browses = |rank, own: OwnSettings| {
             let channels = open_channels(vec![channel(1, ChannelType::Text, own)]);
-            let viewer = Viewer::new(powers(rank), HistoryFloor::default());
+            let viewer = Viewer::new(powers(rank));
             authorize_gif_browsing(viewer, &channels).is_ok()
         };
         let see_members = Rank::With(ServerRight::SeeMembers);
@@ -128,7 +127,7 @@ mod tests {
         for rank in [Rank::Member, see_members, gifs, Rank::Admin] {
             assert!(browses(rank, hidden()), "{rank:?}");
         }
-        let nobody = Viewer::new(Powers::NONE, HistoryFloor::default());
+        let nobody = Viewer::new(Powers::NONE);
         let open = open_channels(vec![channel(1, ChannelType::Text, OwnSettings::default())]);
         assert!(authorize_gif_browsing(nobody, &open).is_err());
     }

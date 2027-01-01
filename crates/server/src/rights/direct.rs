@@ -92,9 +92,9 @@ pub(crate) fn seat_policy(seat: Seat) -> ChannelPolicy {
 
 /// `message` of the conversation as the participant of `seat` reads it: a
 /// quoted message under their floor is `unavailable` (F213, F320). Neither
-/// their roles nor their floor on the server counts there.
+/// their roles nor their access to the channels counts there.
 pub(crate) fn message_for(seat: Seat, message: ChatMessage) -> ChatMessage {
-    let anyone = Viewer::new(Powers::NONE, HistoryFloor::default());
+    let anyone = Viewer::new(Powers::NONE);
     super::message_for(anyone, seat_policy(seat), message)
 }
 
@@ -170,9 +170,9 @@ fn can_read(seats: &[Seat], user: UserId, id: MessageId) -> bool {
 }
 
 /// Can `user`, seen as `viewer`, read message `id` of a place set by
-/// `policy` (F112, F116)? In a channel, from their role and floor; in a
-/// conversation whose participants are `seats`, only as one of them, from
-/// their floor there.
+/// `policy`, as they reach it (F112, F116)? In a channel, from their roles and
+/// their floor; in a conversation whose participants are `seats`, only as one
+/// of them, from their floor there.
 pub(crate) fn can_read_in(
     policy: ChannelPolicy,
     seats: &[Seat],

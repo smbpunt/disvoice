@@ -275,13 +275,14 @@ fn execute_access<S: ConfigWriter>(
             effects.admins.push(*key);
         }
         Change::Ban(ban) => {
-            store.record_ban(&BanRecord {
+            let ban = BanRecord {
                 public_key: ban.public_key,
                 banned_by: stamp.author,
                 created_at: stamp.now,
                 expiry: ban.expiry,
-            })?;
-            effects.bans.push(*ban);
+            };
+            store.record_ban(&ban)?;
+            effects.bans.push(ban);
         }
         Change::Unban(key) => {
             store.remove_ban(key)?;

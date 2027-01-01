@@ -3,7 +3,7 @@
 //! applied by the storage before the page limit; each result
 //! is re-checked by the pure rule (`Query::matches`).
 
-use std::sync::Arc;
+use std::collections::HashMap;
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MAX_PAGE_BYTES, MessageId, SEARCH_PAGE_SIZE, SearchQuery,
@@ -17,7 +17,7 @@ use crate::chat::rules::page;
 use crate::chat::searchable_text;
 use crate::chat::store::{ChatError, Requester};
 use crate::rights::direct::Use;
-use crate::rights::{self, ChannelPolicy, Channels, Searchable, Viewer};
+use crate::rights::{self, ChannelPolicy, Searchable, Viewer};
 use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
@@ -93,8 +93,9 @@ where
 enum Places {
     /// "This channel": a channel or a conversation of the requester.
     One(ChannelId, ChannelPolicy),
-    /// "The whole server": the channels of the layout.
-    Server(Arc<Channels>),
+    /// "The whole server": the channels of the layout, as the requester reaches
+    /// them.
+    Server(HashMap<ChannelId, ChannelPolicy>),
 }
 
 impl Places {
@@ -109,7 +110,14 @@ impl Places {
                 let policy = require_policy(store, requester, channel_id, Use::Read)?;
                 Places::One(channel_id, policy)
             }
-            SearchScope::Server => Places::Server(store.channels_now()?),
+            SearchScope::Server => {
+                let channels = store.channels_now()?;
+                let reached = channels.iter().map(|(channel, rules)| {
+                    let access = store.read_since(channel.id, requester.user_id)?;
+                    Ok((channel.id, rules.policy.reached(access)))
+                });
+                Places::Server(reached.collect::<Result<_, StoreError>>()?)
+            }
         })
     }
 
@@ -120,7 +128,10 @@ impl Places {
             Places::One(channel, policy) => {
                 Ok(rights::search_in_channel(viewer, *channel, *policy)?)
             }
-            Places::Server(channels) => Ok(rights::search_on_server(viewer, channels)),
+            Places::Server(channels) => {
+                let channels = channels.iter().map(|(id, policy)| (*id, *policy));
+                Ok(rights::search_on_server(viewer, channels))
+            }
         }
     }
 
@@ -128,7 +139,7 @@ impl Places {
     fn policy(&self, channel: ChannelId) -> Option<ChannelPolicy> {
         match self {
             Places::One(one, policy) => (*one == channel).then_some(*policy),
-            Places::Server(channels) => channels.policy(channel),
+            Places::Server(channels) => channels.get(&channel).copied(),
         }
     }
 }

@@ -210,6 +210,8 @@ mod tests {
             ],
         };
         insert_layout(&store.connection, &layout).unwrap();
+        // Written behind the back of the store.
+        store.forget_channels();
         let read = store.layout().unwrap();
         let names: Vec<&str> = read.categories.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["A", "B"]);

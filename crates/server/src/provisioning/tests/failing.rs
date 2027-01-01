@@ -119,6 +119,10 @@ impl<S: BanWriter> BanWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.remove_ban(key)
     }
+    fn end_ban(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.end_ban(key)
+    }
 }
 
 impl<S: SettingsWriter> SettingsWriter for Failing<'_, S> {

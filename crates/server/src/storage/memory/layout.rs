@@ -44,6 +44,7 @@ impl CategoryWriter for MemoryStore {
             own: OwnSettings::default(),
         });
         self.sort_layout();
+        self.follow_rights()?;
         Ok(id)
     }
 
@@ -54,7 +55,7 @@ impl CategoryWriter for MemoryStore {
             }
         }
         self.sort_layout();
-        Ok(())
+        self.follow_rights()
     }
 
     fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError> {
@@ -65,14 +66,14 @@ impl CategoryWriter for MemoryStore {
             }
         }
         self.sort_layout();
-        Ok(())
+        self.follow_rights()
     }
 }
 
 impl DefaultsWriter for MemoryStore {
     fn save_defaults(&mut self, defaults: &DefaultSettings) -> Result<(), StoreError> {
         self.layout.defaults = defaults.clone();
-        Ok(())
+        self.follow_rights()
     }
 }
 
@@ -88,6 +89,7 @@ impl ChannelWriter for MemoryStore {
             own: draft.own.clone(),
         });
         self.sort_layout();
+        self.follow_rights()?;
         Ok(id)
     }
 
@@ -98,7 +100,7 @@ impl ChannelWriter for MemoryStore {
             }
         }
         self.sort_layout();
-        Ok(())
+        self.follow_rights()
     }
 
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
@@ -106,6 +108,6 @@ impl ChannelWriter for MemoryStore {
         self.messages.retain(|message| message.channel_id != id);
         self.forget_orphans();
         self.read_states.retain(|(_, channel), _| *channel != id);
-        Ok(())
+        self.follow_rights()
     }
 }

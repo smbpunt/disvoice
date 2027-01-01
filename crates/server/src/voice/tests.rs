@@ -19,7 +19,7 @@ use disvoice_protocol::{
 use super::*;
 use crate::channel_settings::{OwnSettings, fixtures};
 use crate::hub::OnlineSession;
-use crate::rights::{HistoryFloor, table_of};
+use crate::rights::table_of;
 use crate::server_info::Layout;
 
 fn who(id: u64) -> Participant {
@@ -107,7 +107,7 @@ async fn setup_with_hub(
             status: disvoice_protocol::Status::Online,
             avatar: None,
         };
-        let session = OnlineSession::new(online, HistoryFloor::default());
+        let session = OnlineSession::new(online);
         hub.join(session, outbox, crate::config::MaxUsers::DEFAULT)
             .await
             .unwrap()

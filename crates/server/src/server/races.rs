@@ -7,9 +7,10 @@ mod agreed;
 mod closed;
 mod demoted;
 mod ranks;
+mod reading;
 mod together;
 
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use disvoice_client_core::{
@@ -25,6 +26,7 @@ use tokio::task::JoinHandle;
 
 use super::{RunningServer, ServerOptions, start};
 use crate::channel_settings::fixtures::OPEN_DEFAULTS;
+use crate::clock::{Clock, SystemClock};
 use crate::config::Config;
 use crate::storage::{Database, SqliteStore};
 
@@ -73,12 +75,20 @@ struct World {
 
 impl World {
     async fn new(admins: &[&Person]) -> Self {
+        Self::at(admins, Arc::new(SystemClock)).await
+    }
+
+    /// The same, at the time of this clock.
+    async fn at(admins: &[&Person], clock: Arc<dyn Clock>) -> Self {
         let data = tempfile::tempdir().unwrap();
         // The server gives the identifiers, in this order.
         let text = configuration(admins, "\"Tout le monde\"");
         let text = text.replace("id = 1\n", "").replace("id = 2\n", "");
         let config = Config::from_toml(&text).unwrap();
-        let options = ServerOptions::new(config, data.path().to_path_buf());
+        let options = ServerOptions {
+            clock,
+            ..ServerOptions::new(config, data.path().to_path_buf())
+        };
         let server = start(options).await.unwrap();
         Self {
             _data: data,

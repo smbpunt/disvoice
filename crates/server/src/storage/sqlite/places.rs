@@ -66,6 +66,10 @@ impl ChannelLookup for SqliteStore {
             .transpose()
     }
 
+    fn read_since(&self, id: ChannelId, user: UserId) -> Result<Option<HistoryFloor>, StoreError> {
+        Ok(self.access(id, user))
+    }
+
     fn seat(&self, id: ChannelId, user: UserId) -> Result<Option<Seat>, StoreError> {
         let sql = format!("{SEAT_COLUMNS} WHERE cm.channel_id = ?1 AND cm.user_id = ?2");
         let row = self

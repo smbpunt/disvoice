@@ -69,6 +69,7 @@ const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0028_last_seen.sql")),
     script(include_str!("../../migrations/0029_roles.sql")),
     script(include_str!("../../migrations/0030_settings.sql")),
+    script(include_str!("../../migrations/0031_channel_access.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -172,6 +173,9 @@ mod tests_0029;
 
 #[cfg(test)]
 mod tests_0030;
+
+#[cfg(test)]
+mod tests_0031;
 
 #[cfg(test)]
 mod tests {

@@ -51,11 +51,11 @@ struct Window {
     keep: Keep,
 }
 
-/// Where to read: channel, floor of `viewer` in "since arrival" (F54).
+/// Where to read: channel, and from where the requester reads it (F54, F608).
 #[derive(Clone, Copy)]
 struct Source {
     channel: ChannelId,
-    floor: Option<HistoryFloor>,
+    floor: HistoryFloor,
 }
 
 /// History page of the channel around `anchor`, seen by `requester`.
@@ -73,7 +73,7 @@ where
     rights::authorize_chat(viewer, channel, policy)?;
     let source = Source {
         channel,
-        floor: rights::readable_floor(viewer, policy),
+        floor: rights::readable_floor(policy).ok_or(ChatError::NotFound)?,
     };
     let mut window = match anchor {
         HistoryAnchor::Latest => before(store, source, None)?,

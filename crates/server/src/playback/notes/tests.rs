@@ -13,6 +13,7 @@ use crate::channel_settings::fixtures::{full_draft, open, reserved};
 use crate::chat::MessageWriter;
 use crate::layout::{ChannelWriter, DefaultsWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
+use crate::rights::HistoryFloor;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -89,7 +90,7 @@ fn draft(author_id: UserId, channel_id: ChannelId) -> NoteDraft {
 fn left<S: Store>(store: &mut S, author: UserId, channel: ChannelId) -> bool {
     let count = |store: &S| {
         store
-            .messages_before(channel, None, None, 50)
+            .messages_before(channel, None, HistoryFloor::BEGINNING, 50)
             .unwrap()
             .len()
     };

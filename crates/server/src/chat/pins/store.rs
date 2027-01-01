@@ -22,21 +22,20 @@ pub(crate) trait PinReader {
     /// Number of pinned messages of the channel, all readers combined.
     fn pinned_count(&self, channel: ChannelId) -> Result<usize, StoreError>;
     /// At most `limit` pinned messages of the channel, before `before`
-    /// (all if `None`) and after `floor` (all if `None`), from
-    /// newest to oldest.
+    /// (all if `None`) and above `floor`, from newest to oldest.
     fn pinned_before(
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
-    /// Identifiers of the pinned messages of the channel after `floor` (all
-    /// if `None`), from newest to oldest.
+    /// Identifiers of the pinned messages of the channel above `floor`, from
+    /// newest to oldest.
     fn pinned_ids(
         &self,
         channel: ChannelId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
     ) -> Result<Vec<MessageId>, StoreError>;
 }
 
@@ -122,7 +121,7 @@ where
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
     rights::authorize_chat(viewer, channel, policy)?;
-    let floor = rights::readable_floor(viewer, policy);
+    let floor = rights::readable_floor(policy).ok_or(ChatError::NotFound)?;
     let rows = store.pinned_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
     let (rows, state) = page(rows, HISTORY_PAGE_SIZE);
     let messages: Vec<ChatMessage> = rows
@@ -138,7 +137,7 @@ where
 pub(crate) fn readable<S: PinReader>(
     store: &S,
     channel: ChannelId,
-    floor: Option<HistoryFloor>,
+    floor: HistoryFloor,
 ) -> Result<PinnedMessages, StoreError> {
     // 50 per channel at most, whoever reads them (`admits`).
     PinnedMessages::new(store.pinned_ids(channel, floor)?)

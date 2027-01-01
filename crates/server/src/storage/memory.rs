@@ -1,5 +1,6 @@
 //! In-memory storage, to test the logic without SQLite.
 
+mod access;
 mod avatars;
 mod chat;
 mod files;
@@ -14,7 +15,7 @@ mod server_photo;
 mod server_theme;
 mod storage;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
@@ -32,7 +33,7 @@ use crate::channel_settings::fixtures::starting;
 use crate::config::MaxUsers;
 use crate::moderation::AdminKeys;
 use crate::rights::fixtures::{Rank, one_per_right};
-use crate::rights::{Channels, HistoryFloor, Roles};
+use crate::rights::{Accesses, Channels, Roles};
 use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{
     Layout, LayoutStore, ServerSettings, SettingsStore, StoredCategory, StoredChannel,
@@ -78,6 +79,12 @@ pub(crate) struct MemoryStore {
     holders: Vec<(PublicKey, RoleId)>,
     voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
+    /// Among them, those who came back after the end of their ban.
+    returned: HashSet<PublicKey>,
+    /// Since when everyone reads each channel, and when to compare it with the
+    /// rights.
+    access: Accesses,
+    pace: access::Pace,
     settings: Option<ServerSettings>,
     admin_token: Option<AdminToken>,
     layout: MemoryLayout,
@@ -121,6 +128,7 @@ impl MemoryStore {
     /// Bans an identity, known or not.
     pub(crate) fn ban(&mut self, key: PublicKey, expiry: BanExpiry) {
         self.bans.push((key, expiry));
+        self.follow_rights().unwrap();
     }
 
     /// Declares an admin key, known or not.
@@ -131,6 +139,7 @@ impl MemoryStore {
     /// Gives a role to an identity, known or not.
     pub(crate) fn give(&mut self, key: PublicKey, rank: Rank) {
         self.holders.extend(rank.role().map(|role| (key, role)));
+        self.follow_rights().unwrap();
     }
 
     /// May this known user do everything?
@@ -192,11 +201,11 @@ impl UserWriter for MemoryStore {
             id: Self::next_id(self.users.len())?,
             public_key: *key,
             nickname: nickname.clone(),
-            history_floor: HistoryFloor::new(self.last_message_id()),
         };
         self.users.push(user.clone());
         self.joined.insert(user.id, now);
         self.last_seen.insert(user.id, now);
+        self.follow_rights()?;
         Ok(user)
     }
 
@@ -284,7 +293,7 @@ impl BootstrapStore for MemoryStore {
             });
             self.push_channels(Some(id), &category.channels)?;
         }
-        Ok(())
+        self.follow_rights()
     }
 }
 

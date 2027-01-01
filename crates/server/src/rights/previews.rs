@@ -52,17 +52,25 @@ mod tests {
     /// previews are disabled.
     #[test]
     fn a_preview_is_read_by_the_readers_of_its_message() {
-        let member = Viewer::new(Powers::member(), HistoryFloor::new(10));
-        let admin = Viewer::new(Powers::admin(), HistoryFloor::new(10));
-        let open = open_policy(HistoryMode::Full);
-        let reserved = reserved_policy(HistoryMode::Full);
-        let since_arrival = open_policy(HistoryMode::SinceJoin);
+        let member = Viewer::new(Powers::member());
+        let admin = Viewer::new(Powers::admin());
+        let floor = Some(HistoryFloor::new(10));
+        let open = open_policy(HistoryMode::Full).reached(floor);
+        let reserved = reserved_policy(HistoryMode::Full).reached(floor);
+        let since_arrival = open_policy(HistoryMode::SinceJoin).reached(floor);
         let on = FeatureState::Enabled;
         assert!(can_read_preview(on, member, open, message(5)));
         assert!(!can_read_preview(on, member, reserved, message(50)));
         assert!(can_read_preview(on, admin, reserved, message(50)));
         assert!(!can_read_preview(on, member, since_arrival, message(5)));
         assert!(can_read_preview(on, member, since_arrival, message(11)));
+        // Without an access, nobody (F608).
+        assert!(!can_read_preview(
+            on,
+            admin,
+            open.reached(None),
+            message(50)
+        ));
         let off = FeatureState::Disabled;
         assert!(!can_read_preview(off, admin, open, message(50)));
     }

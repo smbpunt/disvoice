@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use disvoice_protocol::{ChannelId, ErrorCode, FeatureState, UserId};
 
-use super::{Action, ChannelRules, Channels, Denied, Powers, Roles, WhyNot, authorize};
+use super::{Accesses, Action, ChannelRules, Channels, Denied, Powers, Roles, WhyNot, authorize};
 
 /// Number of a table, increasing in the order of the writes in the database;
 /// 0 is the empty table that everyone starts with.
@@ -33,6 +33,8 @@ pub(crate) struct StoredRights {
     pub(crate) roles: Arc<Roles>,
     /// Categories and channels, with what applies to each.
     pub(crate) channels: Arc<Channels>,
+    /// Since when everyone reads each channel that they see (F608).
+    pub(crate) access: Arc<Accesses>,
     /// Music and videos, switched on or off for the server (F542).
     pub(crate) playback: FeatureState,
 }
@@ -63,6 +65,11 @@ impl RightsTable {
     /// The roles, and who has them.
     pub(crate) fn roles(&self) -> &Roles {
         &self.stored.roles
+    }
+
+    /// Since when everyone reads each channel.
+    pub(crate) fn access(&self) -> &Arc<Accesses> {
+        &self.stored.access
     }
 
     /// What this identity may do; `None` if it is unknown.

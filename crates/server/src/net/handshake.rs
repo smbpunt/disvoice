@@ -283,7 +283,7 @@ async fn register(
     let session = OnlineSession {
         nickname_revision: revision,
         avatar_revision: revision,
-        ..OnlineSession::new(user_info, user.history_floor)
+        ..OnlineSession::new(user_info)
     };
     let ticket = context
         .hub

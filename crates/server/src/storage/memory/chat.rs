@@ -137,6 +137,10 @@ impl ChannelLookup for MemoryStore {
         Ok(policy.map(ChatPlace::Channel))
     }
 
+    fn read_since(&self, id: ChannelId, user: UserId) -> Result<Option<HistoryFloor>, StoreError> {
+        Ok(self.access.since(id, user))
+    }
+
     fn seat(&self, _id: ChannelId, _user: UserId) -> Result<Option<Seat>, StoreError> {
         Ok(None)
     }
@@ -178,7 +182,7 @@ impl MessageReader for MemoryStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         self.messages
@@ -186,7 +190,7 @@ impl MessageReader for MemoryStore {
             .rev()
             .filter(|message| message.channel_id == channel)
             .filter(|message| before.is_none_or(|before| message.id < before))
-            .filter(|message| floor.is_none_or(|floor| floor.admits(message.id)))
+            .filter(|message| floor.admits(message.id))
             .take(limit)
             .map(|message| self.display(message))
             .collect()
@@ -196,13 +200,13 @@ impl MessageReader for MemoryStore {
         &self,
         channel: ChannelId,
         after: MessageId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         self.messages
             .iter()
             .filter(|message| message.channel_id == channel && message.id > after)
-            .filter(|message| floor.is_none_or(|floor| floor.admits(message.id)))
+            .filter(|message| floor.admits(message.id))
             .take(limit)
             .map(|message| self.display(message))
             .collect()
@@ -304,7 +308,7 @@ impl MentionDirectory for MemoryStore {
             .map(|user| MentionProfile {
                 user_id: user.id,
                 nickname: user.nickname.clone(),
-                viewer: Viewer::new(powers_in(self, user.id).unwrap(), user.history_floor),
+                viewer: Viewer::new(powers_in(self, user.id).unwrap()),
             })
             .collect())
     }

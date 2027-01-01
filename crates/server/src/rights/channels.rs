@@ -59,12 +59,21 @@ pub(crate) struct ChannelPolicy {
     pub(crate) place: Place,
     /// Do its GIFs feed the library?
     pub(super) library: Library,
+    /// Floor there of the person whose policy this is, in a channel of the
+    /// layout ([`Self::reached`]). Without it, nothing of it is readable.
+    pub(super) access: Option<HistoryFloor>,
 }
 
 impl ChannelPolicy {
     /// Doing this there, to be authorized.
     pub(crate) fn action(&self, action: ChannelAction) -> Action {
         Action::In(action, *self.allowed.get(action))
+    }
+
+    /// The same channel as someone reaches it, `access` being their floor there
+    /// (F608); `None` if they do not see it.
+    pub(crate) fn reached(self, access: Option<HistoryFloor>) -> Self {
+        Self { access, ..self }
     }
 }
 
@@ -214,6 +223,7 @@ fn rules_of(
             history: applied(defaults.history, own, |own| &own.history),
             place: Place::Layout,
             library: library(roles, allowed.get(ChannelAction::View).roles, server.roles),
+            access: None,
         },
         formatting: applied(defaults.formatting, own, |own| &own.formatting),
         keep_files: applied(defaults.keep_files, own, |own| &own.keep_files),

@@ -298,7 +298,9 @@ fn floor(db: &Path, admin: bool) -> Result<Viewer> {
     let connection = Connection::open(db)?;
     let name = if admin { "auteur1" } else { "membre1" };
     let floor: Option<i64> = connection.query_row(
-        "SELECT history_floor FROM users WHERE nickname = ?1",
+        // The same in each channel that they see.
+        "SELECT MAX(a.floor_message_id) FROM channel_access a
+         JOIN users u ON u.id = a.user_id WHERE u.nickname = ?1",
         [name],
         |row| row.get(0),
     )?;

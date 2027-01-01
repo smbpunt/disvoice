@@ -10,7 +10,7 @@ use rusqlite::{Connection, params};
 use super::chat::{MESSAGE_COLUMNS, floor_to_sql, message_from_row, read_row};
 use super::{SqliteStore, decode, id_to_sql};
 use crate::chat::{SearchReader, searchable_text};
-use crate::rights::Searchable;
+use crate::rights::{HistoryFloor, Searchable};
 use crate::storage::StoreError;
 
 /// Indexes message `id` of text `body`: its folded words
@@ -57,21 +57,25 @@ fn match_expression(query: &Query) -> String {
     parts.join(" ")
 }
 
-/// JSON list of channel identifiers, read by `json_each`.
-fn json_ids(channels: &[ChannelId]) -> String {
-    let ids: Vec<String> = channels.iter().map(|id| id.get().to_string()).collect();
-    format!("[{}]", ids.join(","))
+/// JSON list of the channels, each with its floor, read by `json_each`.
+fn json_floors(channels: &[(ChannelId, HistoryFloor)]) -> String {
+    let pairs = channels.iter();
+    let pairs = pairs.map(|(id, floor)| format!("[{},{}]", id.get(), floor.get()));
+    format!("[{}]", pairs.collect::<Vec<_>>().join(","))
 }
 
-/// Identifiers found by the index, rights applied (full channels,
-/// "since arrival" channels above the floor), from newest to
-/// oldest; FTS5 drives the join (`CROSS JOIN`).
-const FOUND_IDS: &str = "SELECT w.rowid
+/// Identifiers found by the index, rights applied (each channel above its
+/// floor), from newest to oldest; FTS5 drives the joins (`CROSS JOIN`), and the
+/// floors are read once, then found by their channel: without the type of the
+/// `CAST`, SQLite reads them all again for each message found.
+const FOUND_IDS: &str = "WITH readable (channel, floor) AS MATERIALIZED
+         (SELECT CAST(value ->> 0 AS INTEGER), CAST(value ->> 1 AS INTEGER)
+          FROM json_each(?4))
+     SELECT w.rowid
      FROM message_words w CROSS JOIN messages s ON s.id = w.rowid
+     CROSS JOIN readable r ON r.channel = s.channel_id AND s.id > r.floor
      WHERE w.message_words MATCH ?1 AND w.rowid < ?2 AND w.rowid > ?3
-       AND (s.channel_id IN (SELECT value FROM json_each(?4))
-            OR (s.channel_id IN (SELECT value FROM json_each(?5)) AND s.id > ?6))
-     ORDER BY w.rowid DESC LIMIT ?7";
+     ORDER BY w.rowid DESC LIMIT ?5";
 
 impl SearchReader for SqliteStore {
     fn search_messages(
@@ -83,17 +87,14 @@ impl SearchReader for SqliteStore {
     ) -> Result<Vec<ChatMessage>, StoreError> {
         let sql = format!("{MESSAGE_COLUMNS} WHERE m.id IN ({FOUND_IDS}) ORDER BY m.id DESC");
         let before = before.map_or(Ok(i64::MAX), id_to_sql)?;
-        let lowest = floor_to_sql(within.common_floor().unwrap_or_default())?;
-        let floor = floor_to_sql(within.floor)?;
+        let lowest = floor_to_sql(within.common_floor())?;
         let limit = decode(i64::try_from(limit))?;
         let mut statement = self.connection.prepare_cached(&sql)?;
         let values = params![
             match_expression(query),
             before,
             lowest,
-            json_ids(&within.full),
-            json_ids(&within.since_join),
-            floor,
+            json_floors(within.channels()),
             limit
         ];
         let rows = statement.query_map(values, read_row)?;
@@ -115,10 +116,30 @@ mod tests {
         );
     }
 
+    /// A frequent word of a channel that the reader does not see must not cost
+    /// as many readings as messages times channels.
+    #[test]
+    fn the_floors_are_found_by_an_index() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let sql = format!("EXPLAIN QUERY PLAN {FOUND_IDS}");
+        let mut plan = store.connection.prepare(&sql).unwrap();
+        let steps = plan.query_map(params!["a", 9, 0, "[[1,0]]", 26], |row| row.get(3));
+        let steps: Vec<String> = steps.unwrap().collect::<Result<_, _>>().unwrap();
+        let floors = steps.iter().find(|step| step.starts_with("SEARCH r "));
+        assert!(
+            floors.is_some_and(|step| step.contains("INDEX")),
+            "{steps:?}"
+        );
+    }
+
     #[test]
     fn channel_lists_are_json_arrays() {
-        let ids = [ChannelId::new(3).unwrap(), ChannelId::new(12).unwrap()];
-        assert_eq!(json_ids(&ids), "[3,12]");
-        assert_eq!(json_ids(&[]), "[]");
+        let channel = |id| ChannelId::new(id).unwrap();
+        let floors = [
+            (channel(3), HistoryFloor::new(7)),
+            (channel(12), HistoryFloor::BEGINNING),
+        ];
+        assert_eq!(json_floors(&floors), "[[3,7],[12,0]]");
+        assert_eq!(json_floors(&[]), "[]");
     }
 }

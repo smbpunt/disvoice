@@ -1,5 +1,8 @@
 -- Takes a database back before migration 0030, without its settings: the
 -- downgrades of the older migrations start from there.
+DROP TABLE channel_access;
+ALTER TABLE users ADD COLUMN history_floor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bans DROP COLUMN ended;
 DROP TABLE permission_list_roles;
 DROP TABLE permission_lists;
 ALTER TABLE settings DROP COLUMN default_keep_messages;

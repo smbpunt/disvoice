@@ -1,5 +1,6 @@
 //! SQLite implementation of the storage traits.
 
+mod access;
 mod avatars;
 mod channel_settings;
 mod chat;
@@ -38,7 +39,8 @@ use rusqlite::Connection;
 
 use super::StoreError;
 use super::migrations::migrate;
-use crate::rights::{Channels, Roles};
+use crate::rights::{Accesses, Channels, Roles};
+use access::Reconciliation;
 pub(super) use chat::insert_spans;
 pub(super) use rights::RightsTouch;
 
@@ -54,6 +56,10 @@ pub(crate) struct SqliteStore {
     roles: RefCell<Option<Arc<Roles>>>,
     /// The channels and what applies to them, in the same way.
     channels: RefCell<Option<Arc<Channels>>>,
+    /// Since when everyone reads each channel: what the database holds.
+    access: Arc<Accesses>,
+    /// Was it compared with the rights since these were last touched?
+    reconciliation: Reconciliation,
 }
 
 impl SqliteStore {
@@ -79,12 +85,18 @@ impl SqliteStore {
         // outgrows its in-memory buffer (B1 of 18/12/2026).
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         migrate(&mut connection)?;
-        Ok(Self {
+        let access = Arc::new(access::load(&connection)?);
+        let mut store = Self {
             connection,
             rights: RightsTouch::default(),
             roles: RefCell::default(),
             channels: RefCell::default(),
-        })
+            access,
+            // A migration leaves rows to those who see nothing.
+            reconciliation: Reconciliation::Due,
+        };
+        store.settle_access()?;
+        Ok(store)
     }
 }
 

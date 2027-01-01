@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 use super::super::visibility::Presence;
 use super::super::{OnlineSession, Roster, ServerFull};
 use crate::config::MaxUsers;
-use crate::rights::{HistoryFloor, SessionKey};
+use crate::rights::SessionKey;
 
 type Inbox = mpsc::Receiver<ServerMessage>;
 
@@ -32,7 +32,7 @@ fn user(value: u64, status: Status) -> OnlineUser {
 fn session(value: u64, status: Status) -> OnlineSession {
     OnlineSession {
         powers: Powers::member(),
-        ..OnlineSession::new(user(value, status), HistoryFloor::default())
+        ..OnlineSession::new(user(value, status))
     }
 }
 

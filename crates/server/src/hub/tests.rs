@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::rights::fixtures::{Rank, roles_told, standing_of, standings_told};
-use crate::rights::{HistoryFloor, Powers, table_of};
+use crate::rights::{Powers, table_of};
 use crate::server_info::Layout;
 use disvoice_protocol::Nickname;
 
@@ -19,7 +19,7 @@ fn user(id: u64) -> OnlineUser {
 fn session(id: u64) -> OnlineSession {
     OnlineSession {
         powers: Powers::member(),
-        ..OnlineSession::new(user(id), HistoryFloor::default())
+        ..OnlineSession::new(user(id))
     }
 }
 
@@ -132,13 +132,10 @@ async fn shutdown_disconnects_everyone() {
 #[tokio::test]
 async fn a_session_enters_with_the_roles_of_the_last_table() {
     let hub = hub().await;
-    let promoted = OnlineSession::new(
-        OnlineUser {
-            standing: standing_of(Rank::Admin),
-            ..user(1)
-        },
-        HistoryFloor::default(),
-    );
+    let promoted = OnlineSession::new(OnlineUser {
+        standing: standing_of(Rank::Admin),
+        ..user(1)
+    });
     let (tx, _rx) = mpsc::channel(8);
     let ticket = hub.join(promoted, tx, limit(5)).await.unwrap().unwrap();
     assert_eq!(ticket.users, [user(1)]);

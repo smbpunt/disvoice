@@ -337,7 +337,7 @@ pub(crate) fn fill(path: &Path, n: usize, authors: &[i64], members: &[i64]) -> R
                 let floor = tx.last_insert_rowid();
                 for member in members {
                     tx.execute(
-                        "UPDATE users SET history_floor = ?2 WHERE id = ?1",
+                        "UPDATE channel_access SET floor_message_id = ?2 WHERE user_id = ?1",
                         params![member, floor],
                     )?;
                 }

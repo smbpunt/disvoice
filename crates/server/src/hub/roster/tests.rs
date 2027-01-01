@@ -3,7 +3,7 @@ use disvoice_protocol::{ChannelId, ChannelName, ChannelType, MessageId, Nickname
 
 use super::*;
 use crate::channel_settings::{OwnSettings, fixtures};
-use crate::rights::{Powers, RightsTable, Viewer, table_of as table, visible_layout};
+use crate::rights::{Powers, RightsTable, Viewer, table_of as table, table_since, visible_layout};
 use crate::server_info::Layout;
 
 pub(super) fn user(id: u64) -> OnlineUser {
@@ -16,7 +16,7 @@ pub(super) fn user(id: u64) -> OnlineUser {
     }
 }
 
-pub(super) fn session(id: u64, rank: Rank, floor: u64) -> OnlineSession {
+pub(super) fn session(id: u64, rank: Rank) -> OnlineSession {
     let standing = standing_of(rank);
     let user = OnlineUser {
         standing,
@@ -24,12 +24,12 @@ pub(super) fn session(id: u64, rank: Rank, floor: u64) -> OnlineSession {
     };
     OnlineSession {
         powers: powers(rank),
-        ..OnlineSession::new(user, HistoryFloor::new(floor))
+        ..OnlineSession::new(user)
     }
 }
 
 fn member(id: u64) -> OnlineSession {
-    session(id, Rank::Member, 0)
+    session(id, Rank::Member)
 }
 
 /// Channel 1 public, channel 2 reserved to admins.
@@ -43,7 +43,7 @@ fn layout() -> Layout {
 /// What this user is told of the channels of this table.
 pub(super) fn layout_told(table: &RightsTable, id: u64) -> ServerMessage {
     let powers = table.powers_of(user(id).user_id).unwrap();
-    let viewer = Viewer::new(powers, HistoryFloor::default());
+    let viewer = Viewer::new(powers);
     let told = visible_layout(viewer, table.channels());
     ServerMessage::LayoutChanged {
         categories: told.categories,
@@ -52,6 +52,11 @@ pub(super) fn layout_told(table: &RightsTable, id: u64) -> ServerMessage {
 }
 
 pub(super) fn roster() -> Roster {
+    roster_since(&[])
+}
+
+/// Users 1 to 4, where these ones read the channels from this floor.
+fn roster_since(floors: &[(u64, u64)]) -> Roster {
     let mut roster = Roster::default();
     let everyone = [
         (1, Rank::Member),
@@ -59,7 +64,7 @@ pub(super) fn roster() -> Roster {
         (3, Rank::Member),
         (4, Rank::Member),
     ];
-    roster.follow(table(1, &everyone, layout()));
+    roster.follow(table_since(1, &everyone, layout(), floors));
     roster
 }
 
@@ -154,14 +159,14 @@ fn slow_session_is_dropped_and_its_departure_announced() {
 /// message predating their arrival.
 #[test]
 fn scoped_broadcasts_follow_each_session_rights() {
-    let mut roster = roster();
+    let mut roster = roster_since(&[(1, 10), (2, 10)]);
     let (member_tx, mut member_rx) = mpsc::channel(8);
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
     roster
-        .join(session(1, Rank::Member, 10), member_tx, limit(5))
+        .join(session(1, Rank::Member), member_tx, limit(5))
         .unwrap();
     roster
-        .join(session(2, Rank::Admin, 10), admin_tx, limit(5))
+        .join(session(2, Rank::Admin), admin_tx, limit(5))
         .unwrap();
     let (public, reserved) = (ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap());
     let event = |channel_id| ServerMessage::MessageDeleted {
@@ -192,7 +197,7 @@ fn layout_is_published_per_session_and_roles_follow() {
     let (admin_tx, mut admin_rx) = mpsc::channel(8);
     roster.join(member(1), member_tx, limit(5)).unwrap();
     roster
-        .join(session(2, Rank::Admin, 0), admin_tx, limit(5))
+        .join(session(2, Rank::Admin), admin_tx, limit(5))
         .unwrap();
     let roles = [(1, Rank::Member), (2, Rank::Admin)];
     let renamed = || {
@@ -257,16 +262,16 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
 /// nothing to whoever does not read the reply.
 #[test]
 fn chat_broadcasts_choose_the_quote_for_each_reader() {
-    let mut roster = roster();
+    let mut roster = roster_since(&[(2, 5), (3, 9)]);
     let (veteran_tx, mut veteran_rx) = mpsc::channel(8);
     let (newcomer_tx, mut newcomer_rx) = mpsc::channel(8);
     let (late_tx, mut late_rx) = mpsc::channel(8);
     roster.join(member(1), veteran_tx, limit(5)).unwrap();
     roster
-        .join(session(2, Rank::Member, 5), newcomer_tx, limit(5))
+        .join(session(2, Rank::Member), newcomer_tx, limit(5))
         .unwrap();
     roster
-        .join(session(3, Rank::Admin, 9), late_tx, limit(5))
+        .join(session(3, Rank::Admin), late_tx, limit(5))
         .unwrap();
     let quoted = disvoice_protocol::Reply::Available {
         message_id: MessageId::new(4).unwrap(),

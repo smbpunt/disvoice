@@ -95,7 +95,6 @@ mod tests {
     use super::*;
     use crate::config::MaxUsers;
     use crate::hub::OnlineSession;
-    use crate::rights::HistoryFloor;
 
     fn token(byte: u8) -> FileToken {
         FileToken::from_bytes([byte; 32])
@@ -118,7 +117,7 @@ mod tests {
             avatar: None,
         };
         let (outbox, receiver) = mpsc::channel(8);
-        let session = OnlineSession::new(user, HistoryFloor::new(0));
+        let session = OnlineSession::new(user);
         let joined = roster.join(session, outbox, MaxUsers::DEFAULT).unwrap();
         (user_id, joined.serial, receiver)
     }

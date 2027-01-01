@@ -75,8 +75,13 @@ fn id(value: u64) -> MessageId {
     MessageId::new(value).unwrap()
 }
 
-fn viewer(powers: Powers, floor: u64) -> Viewer {
-    Viewer::new(powers, HistoryFloor::new(floor))
+fn viewer(powers: Powers) -> Viewer {
+    Viewer::new(powers)
+}
+
+/// This channel, as someone whose floor is this one reaches it.
+fn since(floor: u64, policy: ChannelPolicy) -> ChannelPolicy {
+    policy.reached(Some(HistoryFloor::new(floor)))
 }
 
 /// F598: each action with no role but everybody's, with that of the members,
@@ -176,7 +181,7 @@ fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
     assert_eq!(guest_seat(Powers::member(), reserved, &public()), None);
     let guest = Viewer {
         guest: Some(reserved),
-        ..viewer(Powers::member(), 0)
+        ..viewer(Powers::member())
     };
     assert!(can_see_voice(guest, reserved, &hidden()));
     assert!(!can_see_voice(guest, other, &hidden()));
@@ -188,7 +193,7 @@ fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
         chat_action(guest, other, hidden()),
         hidden().action(ChannelAction::View)
     );
-    let member = viewer(Powers::member(), 0);
+    let member = viewer(Powers::member());
     assert_eq!(
         chat_action(member, reserved, hidden()),
         hidden().action(ChannelAction::View)
@@ -256,19 +261,37 @@ fn a_message_is_deleted_by_its_author_or_a_moderator() {
 
 #[test]
 fn messages_before_arrival_are_hidden_in_since_join_only() {
-    let member = viewer(Powers::member(), 10);
-    assert!(!can_read_message(member, public(), id(10)));
-    assert!(can_read_message(member, public(), id(11)));
-    let full = ChannelPolicy {
+    let member = viewer(Powers::member());
+    let since_join = since(10, public());
+    assert!(!can_read_message(member, since_join, id(10)));
+    assert!(can_read_message(member, since_join, id(11)));
+    let full = since(10, full());
+    assert!(can_read_message(member, full, id(1)));
+    assert_eq!(readable_floor(full), Some(HistoryFloor::BEGINNING));
+    assert_eq!(readable_floor(since_join), Some(HistoryFloor::new(10)));
+}
+
+/// F608: whatever the history and the role, whoever has no access of their own
+/// to a channel reads nothing of it, not even what it will hold.
+#[test]
+fn without_an_access_nothing_is_readable() {
+    for policy in [public(), full(), hidden()] {
+        for policy in [policy, policy.reached(None), since(0, policy).reached(None)] {
+            assert_eq!(readable_floor(policy), None);
+            for powers in [Powers::member(), Powers::admin()] {
+                let read = can_read_message(viewer(powers), policy, id(u64::MAX >> 1));
+                assert!(!read, "{policy:?}");
+            }
+        }
+    }
+}
+
+/// Channel open to everyone, whose history is read whole.
+fn full() -> ChannelPolicy {
+    ChannelPolicy {
         history: HistoryMode::Full,
         ..public()
-    };
-    assert!(can_read_message(member, full, id(1)));
-    assert_eq!(readable_floor(member, full), None);
-    assert_eq!(
-        readable_floor(member, public()),
-        Some(HistoryFloor::new(10))
-    );
+    }
 }
 
 #[test]
@@ -278,19 +301,19 @@ fn reserved_messages_reach_admins_only() {
         ..hidden()
     };
     assert!(!can_read_message(
-        viewer(Powers::member(), 0),
-        full_reserved,
+        viewer(Powers::member()),
+        since(0, full_reserved),
         id(5)
     ));
     assert!(can_read_message(
-        viewer(Powers::admin(), 0),
-        full_reserved,
+        viewer(Powers::admin()),
+        since(0, full_reserved),
         id(5)
     ));
     // The floor also applies to admins.
     assert!(!can_read_message(
-        viewer(Powers::admin(), 9),
-        hidden(),
+        viewer(Powers::admin()),
+        since(9, hidden()),
         id(5)
     ));
 }
@@ -307,11 +330,11 @@ fn layout_is_filtered_by_role() {
         let seen = visible_layout(viewer, &channels).channels;
         seen.iter().map(|channel| channel.id.get()).collect()
     };
-    assert_eq!(ids(viewer(Powers::member(), 0)), [1, 3]);
-    assert_eq!(ids(viewer(Powers::admin(), 0)), [1, 2, 3]);
+    assert_eq!(ids(viewer(Powers::member())), [1, 3]);
+    assert_eq!(ids(viewer(Powers::admin())), [1, 2, 3]);
     let guest = Viewer {
         guest: ChannelId::new(2).ok(),
-        ..viewer(Powers::member(), 0)
+        ..viewer(Powers::member())
     };
     assert_eq!(ids(guest), [1, 2, 3]);
 }
@@ -331,20 +354,17 @@ fn quoted(id: u64) -> Reply {
 /// message stays `unavailable` for everyone.
 #[test]
 fn a_quote_is_shown_only_to_readers_of_the_quoted_message() {
-    let full = ChannelPolicy {
-        history: HistoryMode::Full,
-        ..public()
-    };
-    let newcomer = viewer(Powers::admin(), 5);
-    let veteran = viewer(Powers::member(), 0);
-    assert_eq!(quote_for(newcomer, public(), quoted(5)), Reply::Unavailable);
-    assert_eq!(quote_for(newcomer, public(), quoted(6)), quoted(6));
-    assert_eq!(quote_for(veteran, public(), quoted(5)), quoted(5));
-    assert_eq!(quote_for(newcomer, full, quoted(5)), quoted(5));
-    assert_eq!(quote_for(veteran, hidden(), quoted(9)), Reply::Unavailable);
+    let (newcomer, veteran) = (viewer(Powers::admin()), viewer(Powers::member()));
+    let (late, early) = (since(5, public()), since(0, public()));
+    assert_eq!(quote_for(newcomer, late, quoted(5)), Reply::Unavailable);
+    assert_eq!(quote_for(newcomer, late, quoted(6)), quoted(6));
+    assert_eq!(quote_for(veteran, early, quoted(5)), quoted(5));
+    assert_eq!(quote_for(newcomer, since(5, full()), quoted(5)), quoted(5));
+    let hidden = since(0, hidden());
+    assert_eq!(quote_for(veteran, hidden, quoted(9)), Reply::Unavailable);
     for reader in [newcomer, veteran] {
         assert_eq!(
-            quote_for(reader, full, Reply::Unavailable),
+            quote_for(reader, since(0, full()), Reply::Unavailable),
             Reply::Unavailable
         );
     }

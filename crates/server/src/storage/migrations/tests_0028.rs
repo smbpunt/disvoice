@@ -18,7 +18,10 @@ fn members_already_there_have_no_date_and_new_ones_do() {
         .execute_batch(
             "INSERT INTO users (id, public_key, nickname, nickname_key, created_at, last_seen_at,
                                 history_floor, tagline)
-             VALUES (7, zeroblob(32), 'Alice', 'alice', 100, 900, 3, 'Salut');",
+             VALUES (7, zeroblob(32), 'Alice', 'alice', 100, 900, 3, 'Salut');
+             INSERT INTO settings (id, name, created_at) VALUES (1, 'Serveur', 0);
+             INSERT INTO channels (id, name, kind, position) VALUES (4, 'un', 'text', 0);
+             INSERT INTO admin_keys (public_key, added_at) VALUES (zeroblob(32), 0);",
         )
         .unwrap();
     drop(connection);
@@ -40,7 +43,9 @@ fn members_already_there_have_no_date_and_new_ones_do() {
     let connection = Connection::open(&path).unwrap();
     let kept: (i64, i64, String) = connection
         .query_row(
-            "SELECT created_at, history_floor, tagline FROM users WHERE id = 7",
+            // The floor is elsewhere from version 31 on.
+            "SELECT u.created_at, a.floor_message_id, u.tagline FROM users u
+             JOIN channel_access a ON a.user_id = u.id WHERE u.id = 7",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )

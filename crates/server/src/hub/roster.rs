@@ -33,7 +33,7 @@ use super::conversation::{Delivery, Reader};
 use super::scope::{Policies, Scope};
 use super::sightings::{OfflineMembers, Sighting};
 use crate::config::MaxUsers;
-use crate::rights::{self, HistoryFloor, Powers, RightsTable, Viewer};
+use crate::rights::{self, Powers, RightsTable, Viewer};
 
 /// Send queue of a session.
 pub(crate) type Outbox = mpsc::Sender<ServerMessage>;
@@ -52,8 +52,6 @@ pub(crate) struct OnlineSession {
     /// What they may do, as the registry last learned it; nothing before their
     /// session is in.
     pub(crate) powers: Powers,
-    /// History floor.
-    pub(crate) history_floor: HistoryFloor,
     /// Reserved channel where an admin moved them (F110).
     pub(crate) guest: Option<ChannelId>,
     /// When the nickname of `user` was read from the database.
@@ -64,11 +62,10 @@ pub(crate) struct OnlineSession {
 
 impl OnlineSession {
     /// Session without invitation.
-    pub(crate) fn new(user: OnlineUser, history_floor: HistoryFloor) -> Self {
+    pub(crate) fn new(user: OnlineUser) -> Self {
         Self {
             user,
             powers: Powers::NONE,
-            history_floor,
             guest: None,
             nickname_revision: ProfileRevision::default(),
             avatar_revision: ProfileRevision::default(),
@@ -79,7 +76,6 @@ impl OnlineSession {
     pub(crate) fn viewer(&self) -> Viewer {
         Viewer {
             powers: self.powers,
-            history_floor: self.history_floor,
             guest: self.guest,
         }
     }
@@ -321,7 +317,7 @@ impl Roster {
         let policies = &self.policies;
         deliver(&mut self.entries, |user_id, session| {
             let viewer = session.viewer();
-            let policy = policies.policy(channel)?;
+            let policy = policies.policy(channel, user_id)?;
             policies
                 .admits(user_id, viewer, scope)
                 .then(|| event.server_message_for(viewer, policy, message))

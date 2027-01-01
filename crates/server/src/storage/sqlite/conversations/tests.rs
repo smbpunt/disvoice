@@ -111,8 +111,7 @@ fn the_unread_of_a_conversation_stay_apart() {
         .unwrap();
     let first = say(&mut store, place, alice, 2);
     say(&mut store, place, alice, 3);
-    let floor = HistoryFloor::default();
-    assert!(store.unread_counts(bob, floor).unwrap().is_empty());
+    assert!(store.unread_counts(bob).unwrap().is_empty());
     let unread = store.conversation_unread(bob, 100, true).unwrap();
     assert_eq!(unread.len(), 1);
     assert_eq!((unread[0].channel_id, unread[0].count), (place, 2));

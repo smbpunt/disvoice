@@ -157,11 +157,12 @@ async fn a_member_demoted_between_two_pages() {
     for n in 0..20 {
         public.push(post(&mut chief, full, &format!("rapport {n}")).await.id);
     }
+    // Promoted before: what precedes the access is not readable (F608).
+    let alice_id = alice.welcome().user_id;
+    chief.set_role(alice_id, Role::Admin).await.unwrap();
     for n in 0..20 {
         post(&mut chief, secret, &format!("rapport secret {n}")).await;
     }
-    let alice_id = alice.welcome().user_id;
-    chief.set_role(alice_id, Role::Admin).await.unwrap();
     let (first, state) = first_page(&mut alice, SERVER, "rapport").await;
     assert_eq!((first.len(), state), (SEARCH_PAGE_SIZE, HistoryState::More));
     assert_eq!(first.iter().filter(|m| m.channel_id == secret).count(), 20);

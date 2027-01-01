@@ -11,10 +11,10 @@ use super::*;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::channel_settings::OwnSettings;
-use crate::channel_settings::fixtures::{full_draft, lists, reserved, with_history};
+use crate::channel_settings::fixtures::{full_draft, lists, open, reserved, with_history};
 use crate::chat::{AttachmentWriter, MessageDraft, MessageWriter};
-use crate::layout::{ChannelDraft, ChannelWriter};
-use crate::rights::HistoryFloor;
+use crate::layout::{ChannelDraft, ChannelWriter, DefaultsWriter};
+use crate::moderation::AdminKeys;
 use crate::rights::Powers;
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
@@ -34,6 +34,8 @@ trait Store:
     + SettingsStore
     + crate::administration::LimitsWriter
     + Atomic
+    + AdminKeys
+    + DefaultsWriter
 {
 }
 impl<S> Store for S where
@@ -50,6 +52,8 @@ impl<S> Store for S where
         + SettingsStore
         + crate::administration::LimitsWriter
         + Atomic
+        + AdminKeys
+        + DefaultsWriter
 {
 }
 
@@ -99,7 +103,7 @@ fn as_member(owner: SessionKey) -> (SessionKey, Powers) {
 }
 
 fn viewer(powers: Powers) -> Viewer {
-    Viewer::new(powers, HistoryFloor::default())
+    Viewer::new(powers)
 }
 
 fn spec(size: u64, image: bool) -> UploadSpec {
@@ -308,27 +312,37 @@ fn contents_leave_with_their_last_reference_on_both_stores() {
 }
 
 fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
-    let alice = session(&mut store, 1);
+    store.save_defaults(&open()).unwrap();
+    let (alice, chief) = (session(&mut store, 1), session(&mut store, 9));
+    let admin = PublicKey::from_bytes([9; 32]);
+    store.add_admin_key(&admin, Timestamp(0)).unwrap();
     let open = channel(&mut store, OwnSettings::default());
     let reserved = channel(&mut store, reserved());
     post_file(&mut store, alice, open, b"public");
     post_file(&mut store, alice, reserved, b"secret");
     let (public, secret) = (FileId::new(1).unwrap(), FileId::new(2).unwrap());
     let member = viewer(Powers::member());
-    let read = |store: &S, viewer, id| {
-        readable_file(store, (alice.user, viewer), (id, Part::File), Timestamp(0)).unwrap()
+    let read = |store: &S, (user, viewer): (SessionKey, Viewer), id| {
+        readable_file(store, (user.user, viewer), (id, Part::File), Timestamp(0)).unwrap()
     };
-    assert_eq!(read(&store, member, public), Some(hash_of(b"public")));
-    assert_eq!(read(&store, member, secret), None);
     assert_eq!(
-        read(&store, viewer(Powers::admin()), secret),
+        read(&store, (alice, member), public),
+        Some(hash_of(b"public"))
+    );
+    assert_eq!(read(&store, (alice, member), secret), None);
+    assert_eq!(
+        read(&store, (chief, viewer(Powers::admin())), secret),
         Some(hash_of(b"secret"))
     );
     let guest = Viewer {
         guest: Some(reserved),
         ..member
     };
-    assert_eq!(read(&store, guest, secret), None, "a guest reads no chat");
+    assert_eq!(
+        read(&store, (alice, guest), secret),
+        None,
+        "a guest reads no chat"
+    );
     // Message 3 of a "since arrival" channel: under the floor of who arrived
     // after it.
     let since_join = store
@@ -339,23 +353,11 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
         .unwrap();
     post_file(&mut store, alice, since_join, b"old");
     let old = FileId::new(3).unwrap();
-    assert_eq!(
-        read(
-            &store,
-            Viewer::new(Powers::member(), HistoryFloor::new(3)),
-            old
-        ),
-        None
-    );
-    assert_eq!(
-        read(
-            &store,
-            Viewer::new(Powers::member(), HistoryFloor::new(2)),
-            old
-        ),
-        Some(hash_of(b"old"))
-    );
-    assert_eq!(read(&store, member, FileId::new(9).unwrap()), None);
+    let late = session(&mut store, 2);
+    assert_eq!(read(&store, (late, member), old), None);
+    assert_eq!(read(&store, (alice, member), old), Some(hash_of(b"old")));
+    let unknown = FileId::new(9).unwrap();
+    assert_eq!(read(&store, (alice, member), unknown), None);
     let thumbnail = readable_file(
         &store,
         (alice.user, member),

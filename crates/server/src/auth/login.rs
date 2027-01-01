@@ -7,9 +7,9 @@ use disvoice_protocol::{
     BanExpiry, MemberCount, Nickname, NicknameKey, PublicKey, Standing, Timestamp, UserId,
 };
 
+use crate::moderation::BanWriter;
 use crate::profile::MemberCounter;
 use crate::provisioning::Atomic;
-use crate::rights::HistoryFloor;
 use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
@@ -22,8 +22,6 @@ pub(crate) struct UserRecord {
     pub(crate) public_key: PublicKey,
     /// Current nickname.
     pub(crate) nickname: Nickname,
-    /// Last existing message at their creation (F54, F56).
-    pub(crate) history_floor: HistoryFloor,
 }
 
 /// User lookup.
@@ -36,9 +34,8 @@ pub(crate) trait UserLookup {
 
 /// Writing of users.
 pub(crate) trait UserWriter {
-    /// Creates the user of a new identity, with the last existing message
-    /// as history floor, last seen `now` even if they arrive invisible: a
-    /// member without a date would give them away (F586).
+    /// Creates the user of a new identity, last seen `now` even if they arrive
+    /// invisible: a member without a date would give them away (F586).
     fn create_user(
         &mut self,
         key: &PublicKey,
@@ -78,8 +75,6 @@ pub(crate) struct LoggedIn {
     pub(crate) nickname: Nickname,
     /// Their roles, and what protects them.
     pub(crate) standing: Standing,
-    /// History floor.
-    pub(crate) history_floor: HistoryFloor,
     /// Number of members once logged in, this identity included (F314).
     pub(crate) members: MemberCount,
 }
@@ -105,12 +100,12 @@ pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKe
 
 /// Logs in an identity in one transaction: a known identity keeps its
 /// nickname, whatever the client sends (F279), and only the ban is checked;
-/// a new identity needs a free nickname (F04) and is created. The date of the visit is not noted here: only
-/// the registry knows whether the session is let in, and shown (F586). To be
-/// run on the database thread.
+/// a new identity needs a free nickname (F04) and is created. The date of the
+/// visit is not noted here: only the registry knows whether the session is let
+/// in, and shown (F586). To be run on the database thread.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
-    S: UserLookup + UserWriter + BanLookup + RolesReader + MemberCounter + Atomic,
+    S: UserLookup + UserWriter + BanLookup + BanWriter + RolesReader + MemberCounter + Atomic,
 {
     store.atomically(|store| {
         let user = match store.user_by_key(&request.public_key)? {
@@ -120,6 +115,9 @@ where
             }
             None => welcome_newcomer(store, request)?,
         };
+        // After a ban, before their first visit too, their access to the
+        // channels starts here (F608).
+        store.end_ban(&user.public_key)?;
         let standing = store.roles_now()?.standing_of(user.id);
         let standing = standing
             .ok_or_else(|| StoreError::Corrupt(format!("user {} without a role", user.id)))?;
@@ -127,7 +125,6 @@ where
             user_id: user.id,
             nickname: user.nickname,
             standing,
-            history_floor: user.history_floor,
             members: store.member_count()?,
         })
     })

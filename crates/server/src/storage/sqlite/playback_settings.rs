@@ -35,8 +35,7 @@ impl PlaybackSettingsWriter for SqliteStore {
             [feature_to_sql(state)],
         )?;
         // Who may launch depends on it (F542).
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 
     fn set_companion_key(&mut self, key: Option<CompanionKey>) -> Result<(), StoreError> {

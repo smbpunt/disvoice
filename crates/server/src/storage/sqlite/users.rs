@@ -5,10 +5,9 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
-use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
-type UserRow = (i64, Vec<u8>, String, i64);
+type UserRow = (i64, Vec<u8>, String);
 
 /// Public key as read from the database.
 pub(super) fn key_from_sql(bytes: Vec<u8>) -> Result<PublicKey, StoreError> {
@@ -24,12 +23,11 @@ pub(super) fn expiry_from_sql(expires_at: Option<i64>) -> BanExpiry {
     }
 }
 
-fn user_from_row((id, key, nickname, floor): UserRow) -> Result<UserRecord, StoreError> {
+fn user_from_row((id, key, nickname): UserRow) -> Result<UserRecord, StoreError> {
     Ok(UserRecord {
         id: id_from_sql(id)?,
         public_key: key_from_sql(key)?,
         nickname: decode(Nickname::new(nickname))?,
-        history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
     })
 }
 
@@ -39,12 +37,11 @@ impl SqliteStore {
         condition: &str,
         value: &dyn rusqlite::ToSql,
     ) -> Result<Option<UserRecord>, StoreError> {
-        let sql =
-            format!("SELECT id, public_key, nickname, history_floor FROM users WHERE {condition}");
+        let sql = format!("SELECT id, public_key, nickname FROM users WHERE {condition}");
         let row: Option<UserRow> = self
             .connection
             .query_row(&sql, [value], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
             })
             .optional()?;
         row.map(user_from_row).transpose()
@@ -77,27 +74,24 @@ impl UserWriter for SqliteStore {
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError> {
-        // History floor: the last existing message at creation.
-        let (id, floor): (i64, i64) = self.connection.query_row(
-            "INSERT INTO users (public_key, nickname, nickname_key, created_at, last_seen_at,
-                                history_floor)
-             VALUES (?1, ?2, ?3, ?4, ?4, (SELECT COALESCE(MAX(id), 0) FROM messages))
-             RETURNING id, history_floor",
+        let id: i64 = self.connection.query_row(
+            "INSERT INTO users (public_key, nickname, nickname_key, created_at, last_seen_at)
+             VALUES (?1, ?2, ?3, ?4, ?4) RETURNING id",
             params![
                 key.as_bytes().as_slice(),
                 nickname.as_str(),
                 nickname.key().as_str(),
                 now.0
             ],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| row.get(0),
         )?;
-        // A newcomer has the rights of everyone from now on, not before.
-        self.touch_roles();
+        // A newcomer has the rights of everyone from now on, not before, and
+        // reads the channels from there.
+        self.touch_roles()?;
         Ok(UserRecord {
             id: id_from_sql(id)?,
             public_key: *key,
             nickname: nickname.clone(),
-            history_floor: HistoryFloor::new(decode(u64::try_from(floor))?),
         })
     }
 

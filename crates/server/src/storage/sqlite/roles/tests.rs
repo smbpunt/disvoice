@@ -160,8 +160,9 @@ fn the_rights_are_rebuilt_in_time() {
     let mut store = large();
     let mut times: Vec<_> = (0..50)
         .map(|_| {
-            store.touch_roles();
+            // It reads the roles and compares who sees what (F608).
             let start = std::time::Instant::now();
+            store.touch_roles().unwrap();
             let stored = store.stored_rights().unwrap();
             let time = start.elapsed();
             assert_eq!(stored.roles.list().len(), disvoice_protocol::MAX_ROLES);

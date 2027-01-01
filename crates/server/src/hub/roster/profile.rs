@@ -117,7 +117,6 @@ mod tests {
     use super::*;
     use crate::config::MaxUsers;
     use crate::hub::OnlineSession;
-    use crate::rights::HistoryFloor;
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
@@ -131,7 +130,7 @@ mod tests {
             status: Status::Online,
             avatar: None,
         };
-        OnlineSession::new(user, HistoryFloor::default())
+        OnlineSession::new(user)
     }
 
     /// A roster with sessions 1 and 2, and their queues.

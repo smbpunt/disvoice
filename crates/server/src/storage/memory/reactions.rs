@@ -104,7 +104,7 @@ impl PinReader for MemoryStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         self.pins
@@ -112,7 +112,7 @@ impl PinReader for MemoryStore {
             .rev()
             .filter(|id| self.channel_of(**id) == Some(channel))
             .filter(|id| before.is_none_or(|before| **id < before))
-            .filter(|id| floor.is_none_or(|floor| floor.admits(**id)))
+            .filter(|id| floor.admits(**id))
             .take(limit)
             .filter_map(|id| self.message(*id).transpose())
             .collect()
@@ -121,7 +121,7 @@ impl PinReader for MemoryStore {
     fn pinned_ids(
         &self,
         channel: ChannelId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
     ) -> Result<Vec<MessageId>, StoreError> {
         let pinned = self.pinned_before(channel, None, floor, self.pins.len())?;
         Ok(pinned.iter().map(|message| message.id).collect())

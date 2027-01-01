@@ -138,7 +138,7 @@ impl SqliteStore {
                 id_to_sql(role.parent)?
             ],
         )?;
-        self.touch_roles();
+        self.touch_roles()?;
         id_from_sql(self.connection.last_insert_rowid())
     }
 
@@ -163,8 +163,7 @@ impl SqliteStore {
             save_rights(&transaction, role)?;
         }
         transaction.commit()?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 
     /// Deletes a role, that no other has as its parent; those who had it lose
@@ -172,8 +171,7 @@ impl SqliteStore {
     pub(crate) fn delete_role(&mut self, id: RoleId) -> Result<(), StoreError> {
         self.connection
             .execute("DELETE FROM roles WHERE id = ?1", [id_to_sql(id)?])?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 
     /// Gives a role to an identity, known or not; no effect if it has it.
@@ -188,8 +186,7 @@ impl SqliteStore {
              ON CONFLICT (public_key, role_id) DO NOTHING",
             params![key.as_bytes().as_slice(), id_to_sql(role)?, now.0],
         )?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 
     /// Takes a role back from an identity; no effect if it does not have it.
@@ -202,8 +199,7 @@ impl SqliteStore {
             "DELETE FROM role_holders WHERE public_key = ?1 AND role_id = ?2",
             params![key.as_bytes().as_slice(), id_to_sql(role)?],
         )?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 }
 

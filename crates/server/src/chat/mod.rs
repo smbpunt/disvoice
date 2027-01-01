@@ -47,7 +47,7 @@ pub(crate) use store::{
 use crate::hub::ChatEvent;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{HistoryFloor, Place};
+use crate::rights::Place;
 use crate::storage::SqliteStore;
 pub(crate) use audience::{About, broadcast, broadcast_chat};
 use store::{ChatError, Requester};
@@ -305,12 +305,11 @@ pub(crate) async fn mark_read(
     }
 }
 
-/// Unread counts of the user, posterior to their arrival (F35, F56), before
+/// Unread counts of the user, posterior to their access (F35, F56), before
 /// filtering the channels they do not see.
 pub(crate) async fn unread_for(
     context: &Context,
     user: UserId,
-    floor: HistoryFloor,
 ) -> Result<Vec<UnreadCount>, ErrorCode> {
-    run(context, move |db| Ok(db.unread_counts(user, floor)?)).await
+    run(context, move |db| Ok(db.unread_counts(user)?)).await
 }

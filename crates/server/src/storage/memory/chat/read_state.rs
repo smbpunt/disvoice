@@ -3,7 +3,6 @@
 use disvoice_protocol::{ChannelId, MessageId, UnreadCount, UserId};
 
 use crate::chat::{Notice, ReadStateStore, is_unread, notice};
-use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 use crate::storage::memory::MemoryStore;
 
@@ -22,15 +21,14 @@ impl ReadStateStore for MemoryStore {
         Ok(())
     }
 
-    fn unread_counts(
-        &self,
-        user: UserId,
-        floor: HistoryFloor,
-    ) -> Result<Vec<UnreadCount>, StoreError> {
+    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError> {
         let mut counts: Vec<UnreadCount> = Vec::new();
         for message in &self.messages {
             let last_read = self.read_states.get(&(user, message.channel_id)).copied();
             let note = message.note.as_ref();
+            let Some(floor) = self.access.since(message.channel_id, user) else {
+                continue;
+            };
             if !is_unread(message.id, note, message.author_id, user, last_read, floor) {
                 continue;
             }

@@ -2,6 +2,7 @@
 
 use disvoice_protocol::{AdminToken, Timestamp, UserId};
 
+use crate::provisioning::Atomic;
 use crate::storage::StoreError;
 
 /// Access to the pending admin token.
@@ -37,19 +38,20 @@ pub(crate) fn token_matches(pending: Option<&AdminToken>, given: &AdminToken) ->
 }
 
 /// The first to enter the right token becomes admin; the token is then
-/// invalidated. To be run in one go on the database thread.
-pub(crate) fn redeem<S: AdminTokenStore>(
+/// invalidated, in one transaction. To be run on the database thread.
+pub(crate) fn redeem<S: AdminTokenStore + Atomic>(
     store: &mut S,
     user: UserId,
     given: &AdminToken,
     now: Timestamp,
 ) -> Result<(), RedeemError> {
-    let pending = store.pending_admin_token()?;
-    if !token_matches(pending.as_ref(), given) {
-        return Err(RedeemError::Invalid);
-    }
-    store.consume_admin_token(user, now)?;
-    Ok(())
+    store.atomically(|store| {
+        let pending = store.pending_admin_token()?;
+        if !token_matches(pending.as_ref(), given) {
+            return Err(RedeemError::Invalid);
+        }
+        Ok(store.consume_admin_token(user, now)?)
+    })
 }
 
 #[cfg(test)]

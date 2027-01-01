@@ -4,9 +4,7 @@
 use disvoice_protocol::{ChannelId, MessageId, UnreadCount, UserId};
 use rusqlite::{OptionalExtension, params};
 
-use super::floor_to_sql;
 use crate::chat::ReadStateStore;
-use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 use crate::storage::sqlite::{SqliteStore, decode, id_from_sql, id_to_sql};
 
@@ -41,18 +39,14 @@ impl ReadStateStore for SqliteStore {
     }
 
     /// Same rule as `chat::is_unread`, in SQL: messages of others,
-    /// after the last read and the arrival of the user; among
+    /// after the last read and their access to the channel (F608); among
     /// them, those that mention them by `@nickname`, apart from those that
     /// mention everyone (F152), and apart again from those that
     /// reply to an existing message of the user without mentioning them
     /// (F215), like `chat::notice`. Led by the channels of the layout
     /// (index `channels_in_layout`): the messages of the conversations are
     /// never read (T117). The note of a playback never counts (F540).
-    fn unread_counts(
-        &self,
-        user: UserId,
-        floor: HistoryFloor,
-    ) -> Result<Vec<UnreadCount>, StoreError> {
+    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT m.channel_id, COUNT(*),
                     SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
@@ -64,14 +58,15 @@ impl ReadStateStore for SqliteStore {
                         WHERE q.id = m.reply_to AND q.channel_id = m.channel_id
                         AND q.author_id = ?1))
              FROM channels c
+             JOIN channel_access a ON a.channel_id = c.id AND a.user_id = ?1
              LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = c.id
              JOIN messages m ON m.channel_id = c.id
-                            AND m.id > MAX(?2, COALESCE(r.last_read_message_id, 0))
+                            AND m.id > MAX(a.floor_message_id, COALESCE(r.last_read_message_id, 0))
              WHERE c.place = 'layout' AND m.author_id != ?1
                AND NOT EXISTS (SELECT 1 FROM playback_notes n WHERE n.message_id = m.id)
              GROUP BY m.channel_id ORDER BY m.channel_id",
         )?;
-        let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {
+        let rows = statement.query_map([id_to_sql(user)?], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, i64>(1)?,

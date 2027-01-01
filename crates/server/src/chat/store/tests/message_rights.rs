@@ -30,6 +30,7 @@ fn answers<S: Store>(store: &mut S, who: Requester, id: MessageId) -> Vec<Result
 /// supposed role; `fetch_pins`, which names the channel, answers `forbidden`.
 fn a_guest_cannot_tell_messages_apart<S: Setup>(mut store: S) {
     let (alice, bob, _, _) = prepare(&mut store);
+    promote(&mut store, 2);
     let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
     pin(&mut store, admin(bob), secret).unwrap();
@@ -55,15 +56,12 @@ fn a_guest_cannot_tell_messages_apart<S: Setup>(mut store: S) {
 /// reserved channel) and `forbidden` only for a message they read.
 fn a_member_reads_before_his_role_counts<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
+    promote(&mut store, 2);
     let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = Requester {
-        user_id: carol.id,
-        viewer: viewer(Powers::member(), carol.history_floor),
-        now: Timestamp(0),
-    };
+    let carol = member(carol.id);
     let seen = post(&mut store, member(alice), channel, "après carol").id;
     let thumbs = Emoji::new("👍").unwrap();
     for id in [secret, old, seen] {

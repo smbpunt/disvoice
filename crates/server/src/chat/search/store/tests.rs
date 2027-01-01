@@ -8,7 +8,7 @@ use disvoice_protocol::{
 use disvoice_text::Query;
 
 use super::{SearchReader, checked_page};
-use crate::rights::{HistoryFloor, Searchable};
+use crate::rights::Searchable;
 use crate::storage::StoreError;
 
 /// Test index: returns its rows without looking at the query, like an
@@ -74,11 +74,7 @@ fn index(count: u64, refused: &[u64]) -> LooseIndex {
 }
 
 fn everything() -> Searchable {
-    Searchable {
-        full: vec![ChannelId::new(1).unwrap()],
-        since_join: Vec::new(),
-        floor: HistoryFloor::default(),
-    }
+    Searchable::whole(&[ChannelId::new(1).unwrap()])
 }
 
 /// All pages, following `before` = last returned result.

@@ -213,6 +213,12 @@ impl Roles {
         self.holders.get(&user).map(|held| self.powers_with(*held))
     }
 
+    /// Every known identity, in any order, with what it may do.
+    pub(super) fn everybody(&self) -> impl Iterator<Item = (UserId, Powers)> {
+        let holders = self.holders.iter();
+        holders.map(|(user, held)| (*user, self.powers_with(*held)))
+    }
+
     /// What someone may do whose only role is this one, with that of everybody
     /// (F610); `None` if it does not exist.
     pub(crate) fn powers_of_role(&self, role: RoleId) -> Option<Powers> {

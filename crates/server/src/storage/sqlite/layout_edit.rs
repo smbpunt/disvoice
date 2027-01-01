@@ -24,7 +24,7 @@ impl CategoryWriter for SqliteStore {
             "INSERT INTO categories (name, position) VALUES (?1, ?2)",
             params![name.as_str(), position_to_sql(position)],
         )?;
-        self.touch_rights();
+        self.touch_rights()?;
         id_from_sql(self.connection.last_insert_rowid())
     }
 
@@ -45,16 +45,14 @@ impl CategoryWriter for SqliteStore {
             save_own(&transaction, Owner::Category(id), &category.own)?;
         }
         transaction.commit()?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 
     fn delete_category(&mut self, id: CategoryId) -> Result<(), StoreError> {
         // Its lists leave with it (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM categories WHERE id = ?1", [id_to_sql(id)?])?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 }
 
@@ -77,7 +75,7 @@ impl ChannelWriter for SqliteStore {
         let id = transaction.last_insert_rowid();
         save_own(&transaction, Owner::Channel(id), &draft.own)?;
         transaction.commit()?;
-        self.touch_rights();
+        self.touch_rights()?;
         id_from_sql(id)
     }
 
@@ -98,8 +96,7 @@ impl ChannelWriter for SqliteStore {
             save_own(&transaction, Owner::Channel(id), &channel.own)?;
         }
         transaction.commit()?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
@@ -107,8 +104,7 @@ impl ChannelWriter for SqliteStore {
         // reactions and pins with their messages (ON DELETE CASCADE).
         self.connection
             .execute("DELETE FROM channels WHERE id = ?1", [id_to_sql(id)?])?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 }
 

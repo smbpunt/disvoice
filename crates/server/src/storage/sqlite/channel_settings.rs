@@ -312,8 +312,7 @@ impl DefaultsWriter for SqliteStore {
         )?;
         save_lists(&transaction, None, defaults.allowed.iter())?;
         transaction.commit()?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 }
 

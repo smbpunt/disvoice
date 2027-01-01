@@ -47,11 +47,14 @@ pub(crate) async fn download(
     (id, part): (FileId, Part),
     cut: Arc<Notify>,
 ) -> Result<Response<Body>, std::io::Error> {
-    let reader = (grant.session.key.user, grant.session.viewer);
+    let (user, guest) = (grant.session.key.user, grant.session.viewer.guest);
     let now = context.clock.now();
     let found = context
         .database
-        .call(move |store| readable_file(store, reader, (id, part), now))
+        .call(move |store| {
+            let viewer = store.viewer_now(user, guest)?;
+            readable_file(store, (user, viewer), (id, part), now)
+        })
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;
@@ -134,11 +137,14 @@ pub(crate) async fn preview(
     id: PreviewPictureId,
     cut: Arc<Notify>,
 ) -> Result<Response<Body>, std::io::Error> {
-    let reader = (grant.session.key.user, grant.session.viewer);
+    let (user, guest) = (grant.session.key.user, grant.session.viewer.guest);
     let now = context.clock.now();
     let found = context
         .database
-        .call(move |store| readable_preview(store, reader, &id, now))
+        .call(move |store| {
+            let viewer = store.viewer_now(user, guest)?;
+            readable_preview(store, (user, viewer), &id, now)
+        })
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;

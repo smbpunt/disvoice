@@ -5,9 +5,7 @@ use disvoice_protocol::{AccessSubject, ChannelId, ErrorCode, ServerMessage, Sett
 
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{
-    Action, HistoryFloor, NotExplained, Powers, Roles, Viewer, authorize, explain,
-};
+use crate::rights::{Action, NotExplained, Powers, Roles, Viewer, authorize, explain};
 use crate::storage::SqliteStore;
 
 impl From<NotExplained> for ErrorCode {
@@ -40,7 +38,7 @@ pub(super) async fn answer(
         let powers = powers_of(&stored.roles, subject).ok_or(ErrorCode::NotFound)?;
         let viewer = Viewer {
             guest,
-            ..Viewer::new(powers, HistoryFloor::default())
+            ..Viewer::new(powers)
         };
         explain(&stored, viewer, channel_id).map_err(ErrorCode::from)
     };

@@ -19,11 +19,7 @@ fn newcomer_after<S: Setup>(
 }
 
 fn as_member(user: &UserRecord) -> Requester {
-    Requester {
-        user_id: user.id,
-        viewer: viewer(Powers::member(), user.history_floor),
-        now: Timestamp(0),
-    }
+    member(user.id)
 }
 
 fn ids(messages: &[ChatMessage]) -> Vec<MessageId> {
@@ -37,11 +33,14 @@ fn not_found(error: ChatError) -> bool {
 fn since_join_pages_stop_at_the_floor<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let (old, carol) = newcomer_after(&mut store, channel, alice, 60);
-    assert_eq!(carol.history_floor, HistoryFloor::new(old[59].get()));
+    assert_eq!(
+        store.read_since(channel, carol.id).unwrap(),
+        Some(HistoryFloor::new(old[59].get()))
+    );
     let recent: Vec<MessageId> = (0..55)
         .map(|i| post(&mut store, member(alice), channel, &format!("après {i}")).id)
         .collect();
-    let reader = as_member(&carol).viewer;
+    let reader = as_member(&carol);
     let (first, state) = history(&store, reader, channel, None).unwrap();
     assert_eq!((first.len(), state), (50, HistoryState::More));
     let (second, state) = history(&store, reader, channel, Some(first[49].id)).unwrap();
@@ -66,7 +65,7 @@ fn full_history_shows_everything<S: Setup>(mut store: S) {
         OwnSettings::default(),
     );
     let (old, carol) = newcomer_after(&mut store, full, alice, 3);
-    let (page, state) = history(&store, as_member(&carol).viewer, full, None).unwrap();
+    let (page, state) = history(&store, as_member(&carol), full, None).unwrap();
     assert_eq!(state, HistoryState::Complete);
     assert_eq!(ids(&page), old.iter().rev().copied().collect::<Vec<_>>());
     // The old message is readable: carol can mark it as read.
@@ -78,11 +77,7 @@ fn old_messages_do_not_exist_for_the_newcomer<S: Setup>(mut store: S) {
     let (old, carol) = newcomer_after(&mut store, channel, alice, 2);
     let body = MessageBody::new("non").unwrap();
     promote(&mut store, 3);
-    let carol_admin = Requester {
-        user_id: carol.id,
-        viewer: viewer(Powers::admin(), carol.history_floor),
-        now: Timestamp(0),
-    };
+    let carol_admin = admin(carol.id);
     let edit_error = edit(
         &mut store,
         carol_admin,
@@ -111,10 +106,7 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
     );
     post(&mut store, member(alice), full, "ancien");
     let (_, carol) = newcomer_after(&mut store, channel, alice, 4);
-    assert_eq!(
-        store.unread_counts(carol.id, carol.history_floor).unwrap(),
-        []
-    );
+    assert_eq!(store.unread_counts(carol.id).unwrap(), []);
     post(&mut store, member(alice), full, "nouveau");
     let count = |channel_id, count| UnreadCount {
         channel_id,
@@ -123,14 +115,13 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
         everyone_mentions: 0,
         replies: 0,
     };
-    assert_eq!(
-        store.unread_counts(carol.id, carol.history_floor).unwrap(),
-        [count(full, 1)]
-    );
+    assert_eq!(store.unread_counts(carol.id).unwrap(), [count(full, 1)]);
 }
 
 fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
     let (alice, bob, _, _) = prepare(&mut store);
+    let chief = create_user(&mut store, 9, "chef").id;
+    promote(&mut store, 9);
     let reserved = create_channel(&mut store, "admins", HistoryMode::Full, reserved());
     let sent = post(&mut store, admin(alice), reserved, "entre admins");
     let draft = MessageDraft {
@@ -145,7 +136,7 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
         send(&mut store, reader.viewer, &draft, &MessageFiles::Nothing).unwrap_err()
     ));
     assert!(not_found(
-        history(&store, reader.viewer, reserved, None).unwrap_err()
+        history(&store, reader, reserved, None).unwrap_err()
     ));
     assert!(not_found(
         mark_read(&mut store, reader, reserved, sent.id).unwrap_err()
@@ -162,7 +153,7 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
         )
         .unwrap_err()
     ));
-    let (page, _) = history(&store, admin(bob).viewer, reserved, None).unwrap();
+    let (page, _) = history(&store, admin(chief), reserved, None).unwrap();
     assert_eq!(ids(&page), [sent.id]);
 }
 

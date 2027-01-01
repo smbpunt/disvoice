@@ -41,19 +41,16 @@ fn the_rights_are_those_of_now_and_an_unknown_identity_has_none() {
     assert!(matches!(viewer, Err(StoreError::Corrupt(_))));
 }
 
-/// The viewer carries the floor of the member and their invitation (F54,
-/// F110).
+/// The viewer carries the rights of the member and their invitation (F110).
 #[test]
-fn the_viewer_carries_its_floor_and_its_invitation() {
+fn the_viewer_carries_its_rights_and_its_invitation() {
     let mut store = SqliteStore::open_in_memory().unwrap();
     let alice = create(&mut store, 1);
-    let sql = "UPDATE users SET history_floor = 7";
-    store.connection.execute(sql, []).unwrap();
     let invited = ChannelId::new(4).ok();
     let viewer = store.viewer_now(alice, invited).unwrap();
     let expected = Viewer {
         guest: invited,
-        ..Viewer::new(powers(Rank::Visitor), HistoryFloor::new(7))
+        ..Viewer::new(powers(Rank::Visitor))
     };
     assert_eq!(viewer, expected);
 }

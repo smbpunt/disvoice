@@ -11,11 +11,11 @@ use crate::chat::history::{HistoryPage, history as anchored};
 
 fn page<S: Store>(
     store: &S,
-    viewer: Viewer,
+    reader: Requester,
     channel: ChannelId,
     anchor: HistoryAnchor,
 ) -> HistoryPage {
-    anchored(store, reading(viewer), channel, anchor).unwrap()
+    anchored(store, reader, channel, anchor).unwrap()
 }
 
 /// Identifiers of the page, from oldest to newest.
@@ -38,16 +38,16 @@ const DONE: HistoryState = HistoryState::Complete;
 type Seen = (Vec<MessageId>, (HistoryState, HistoryState));
 
 /// 120 messages posted by alice: their identifiers, the channel, its view.
-fn hundred_twenty<S: Setup>(store: &mut S) -> (Vec<MessageId>, ChannelId, Viewer) {
+fn hundred_twenty<S: Setup>(store: &mut S) -> (Vec<MessageId>, ChannelId, Requester) {
     let (alice, _, channel, _) = prepare(store);
     let sent = (0..120)
         .map(|i| post(store, member(alice), channel, &format!("m{i}")).id)
         .collect();
-    (sent, channel, member(alice).viewer)
+    (sent, channel, member(alice))
 }
 
-fn seen<S: Store>(store: &S, viewer: Viewer, channel: ChannelId, anchor: HistoryAnchor) -> Seen {
-    let page = page(store, viewer, channel, anchor);
+fn seen<S: Store>(store: &S, reader: Requester, channel: ChannelId, anchor: HistoryAnchor) -> Seen {
+    let page = page(store, reader, channel, anchor);
     (ascending(&page), states(&page))
 }
 
@@ -84,18 +84,18 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
     delete(&mut store, member(alice), gone).unwrap();
     let old = post(&mut store, member(alice), channel, "ancien").id;
     let carol = create_user(&mut store, 3, "carol");
-    let newcomer = viewer(Powers::member(), carol.history_floor);
+    let newcomer = member(carol.id);
     let unknown = MessageId::new(999).unwrap();
     for (reader, target) in [
-        (member(alice).viewer, unknown),
-        (member(alice).viewer, gone),
-        (member(alice).viewer, elsewhere),
+        (member(alice), unknown),
+        (member(alice), gone),
+        (member(alice), elsewhere),
         // Under the floor in "since arrival".
         (newcomer, old),
     ] {
         let found = anchored(
             &store,
-            reading(reader),
+            reader,
             channel,
             HistoryAnchor::Around { message_id: target },
         );
@@ -110,11 +110,11 @@ fn around_does_not_reveal_a_reserved_message<S: Setup>(mut store: S) {
     let (alice, bob, public, _) = prepare(&mut store);
     let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let around = |channel, message_id| {
         anchored(
             &store,
-            reading(reader),
+            reader,
             channel,
             HistoryAnchor::Around { message_id },
         )
@@ -139,7 +139,7 @@ fn bounds_under_the_floor_reveal_nothing<S: Setup>(mut store: S) {
     let recent: Vec<MessageId> = (0..3)
         .map(|i| post(&mut store, member(alice), channel, &format!("après {i}")).id)
         .collect();
-    let reader = viewer(Powers::member(), carol.history_floor);
+    let reader = member(carol.id);
     let at = |anchor| seen(&store, reader, channel, anchor);
     let (existing, gone) = (old[1], old[2]);
     let before = |message_id| HistoryAnchor::Before { message_id };
@@ -158,7 +158,7 @@ fn bounds_may_be_deleted<S: Setup>(mut store: S) {
         .map(|i| post(&mut store, member(alice), channel, &format!("m{i}")).id)
         .collect();
     delete(&mut store, member(alice), sent[2]).unwrap();
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let after = page(
         &store,
         reader,
@@ -189,7 +189,7 @@ fn pages_are_bounded_in_bytes<S: Setup>(mut store: S) {
     let sent: Vec<MessageId> = (0..60)
         .map(|_| post(&mut store, member(alice), channel, &long).id)
         .collect();
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let frame = |page: &HistoryPage| {
         let message = ServerMessage::History(History {
             channel_id: channel,

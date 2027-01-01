@@ -3,7 +3,6 @@
 use super::*;
 use crate::channel_settings::OwnSettings;
 use crate::channel_settings::fixtures::{channel, reserved};
-use crate::rights::HistoryFloor;
 use crate::rights::Powers;
 use crate::rights::channel_fixtures::open_channels;
 use crate::rights::fixtures::{Rank, roles_of};
@@ -82,7 +81,7 @@ fn view() -> ServerView {
 }
 
 fn viewer(powers: Powers) -> Viewer {
-    Viewer::new(powers, HistoryFloor::default())
+    Viewer::new(powers)
 }
 
 #[test]

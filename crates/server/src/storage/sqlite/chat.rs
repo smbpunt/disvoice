@@ -264,7 +264,7 @@ impl MessageReader for SqliteStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         let sql = format!(
@@ -272,7 +272,7 @@ impl MessageReader for SqliteStore {
              AND m.id > ?3 ORDER BY m.id DESC LIMIT ?4"
         );
         let before = before.map(id_to_sql).transpose()?;
-        let floor = floor_to_sql(floor.unwrap_or_default())?;
+        let floor = floor_to_sql(floor)?;
         let limit = decode(i64::try_from(limit))?;
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
@@ -285,14 +285,14 @@ impl MessageReader for SqliteStore {
         &self,
         channel: ChannelId,
         after: MessageId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         let sql = format!(
             "{MESSAGE_COLUMNS} WHERE m.channel_id = ?1 AND m.id > ?2 AND m.id > ?3
              ORDER BY m.id ASC LIMIT ?4"
         );
-        let floor = floor_to_sql(floor.unwrap_or_default())?;
+        let floor = floor_to_sql(floor)?;
         let limit = decode(i64::try_from(limit))?;
         let mut statement = self.connection.prepare(&sql)?;
         let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
@@ -372,24 +372,19 @@ impl MentionDirectory for SqliteStore {
     fn mention_profiles(&self) -> Result<Vec<MentionProfile>, StoreError> {
         let mut statement = self
             .connection
-            .prepare_cached("SELECT id, nickname, history_floor FROM users ORDER BY id")?;
+            .prepare_cached("SELECT id, nickname FROM users ORDER BY id")?;
         let roles = self.roles_now()?;
         let rows = statement.query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, i64>(2)?,
-            ))
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
         })?;
         rows.map(|row| {
-            let (id, nickname, floor) = row?;
+            let (id, nickname) = row?;
             let user_id = id_from_sql(id)?;
             let powers = roles.powers_of(user_id).unwrap_or(Powers::NONE);
-            let floor = HistoryFloor::new(decode(u64::try_from(floor))?);
             Ok(MentionProfile {
                 user_id,
                 nickname: decode(Nickname::new(nickname))?,
-                viewer: Viewer::new(powers, floor),
+                viewer: Viewer::new(powers),
             })
         })
         .collect()

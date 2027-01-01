@@ -10,7 +10,6 @@ use crate::bootstrap::InitialSettings;
 use crate::channel_settings::OwnSettings as Own;
 use crate::channel_settings::fixtures::{channel, every_own, lists, open_layout, reserved};
 use crate::provisioning::{Stamp, seed_and_apply};
-use crate::rights::HistoryFloor;
 use crate::rights::channel_fixtures::channels_of;
 use crate::rights::fixtures::{EVERYONE, MEMBER, Rank, powers};
 use crate::server_info::LayoutStore;
@@ -21,7 +20,7 @@ use ChannelAction::{
 };
 
 fn viewer(rank: Rank) -> Viewer {
-    Viewer::new(powers(rank), HistoryFloor::default())
+    Viewer::new(powers(rank))
 }
 
 fn chan(id: u64) -> ChannelId {

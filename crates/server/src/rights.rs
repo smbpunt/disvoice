@@ -14,9 +14,10 @@
 //! `server_photo`), its theme (F506, F507, `server_theme`), the link previews
 //! (F395, F398, F428, `previews`), the music and videos (F522, F541, F542,
 //! `playback`), the lists of members (`members`), who sees a channel before and
-//! after a change (F596, F609, `sight`), and what « See as » says (F610,
-//! `explain`).
+//! after a change (F596, F609, `sight`), since when they read it (F608,
+//! `access`), and what « See as » says (F610, `explain`).
 
+mod access;
 mod channels;
 mod denied;
 pub(crate) mod direct;
@@ -45,6 +46,7 @@ use disvoice_protocol::{
     ChannelAction, ChannelId, ChatMessage, HistoryMode, MessageId, Reply, ServerRight, UserId,
 };
 
+pub(crate) use access::Accesses;
 #[cfg(test)]
 pub(crate) use channels::fixtures as channel_fixtures;
 pub(crate) use channels::{ChannelPolicy, ChannelRules, Channels, Listed, Place};
@@ -74,7 +76,7 @@ pub(crate) use server_theme::authorize_server_theme;
 pub(crate) use sight::{Sight, closed, opened};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 #[cfg(test)]
-pub(crate) use table::tests::table_of;
+pub(crate) use table::tests::{table_of, table_since};
 pub(crate) use table::{RightsRevision, RightsTable, StoredRights};
 pub(crate) use video::can_see_watchers;
 pub(crate) use voice::can_see_voice;
@@ -104,8 +106,6 @@ impl Ownership {
 pub(crate) struct Viewer {
     /// What they may do on the server.
     pub(crate) powers: Powers,
-    /// History floor.
-    pub(crate) history_floor: HistoryFloor,
     /// Channel that they do not see and where someone moved them (F110): they see
     /// its voice, not its chat, as long as they are there.
     pub(crate) guest: Option<ChannelId>,
@@ -113,10 +113,9 @@ pub(crate) struct Viewer {
 
 impl Viewer {
     /// User without an invitation.
-    pub(crate) fn new(powers: Powers, history_floor: HistoryFloor) -> Self {
+    pub(crate) fn new(powers: Powers) -> Self {
         Self {
             powers,
-            history_floor,
             guest: None,
         }
     }
@@ -177,23 +176,24 @@ pub(crate) fn can_see_channel(powers: Powers, policy: &ChannelPolicy) -> bool {
     decide(powers, policy.action(ChannelAction::View)).is_allowed()
 }
 
-/// Can `viewer` read this message of a channel set by `policy`? In "since
-/// arrival", a message predating their arrival never reaches them (F54, F55);
-/// the voice guest of a channel reads none of them (F110). A request targeting
-/// an unreadable message by its identifier (react, pin, edit…) answers
-/// `not_found`, guests included, as for an unknown identifier: otherwise the
-/// difference with `forbidden` would reveal which identifiers exist.
+/// Can `viewer` read this message of a channel set by `policy`, as they reach
+/// it ([`ChannelPolicy::reached`])? In "since arrival", a message predating
+/// their access never reaches them (F54, F55, F608); the voice guest of a
+/// channel reads none of them (F110). A request targeting an unreadable
+/// message by its identifier (react, pin, edit…) answers `not_found`, guests
+/// included, as for an unknown identifier: otherwise the difference with
+/// `forbidden` would reveal which identifiers exist.
 pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: MessageId) -> bool {
     if !can_read_chat(viewer, policy) {
         return false;
     }
-    readable_floor(viewer, policy).is_none_or(|floor| floor.admits(message))
+    readable_floor(policy).is_some_and(|floor| floor.admits(message))
 }
 
 /// Message quoted by a reply as `viewer` sees it (F212, F213): the
 /// reply is in the same channel as the quoted message, set by `policy`.
 /// Its text and author go only to a reader who can read it;
-/// otherwise (predating their arrival, F55), it is `unavailable`, like a
+/// otherwise (predating their access, F55), it is `unavailable`, like a
 /// deleted message.
 pub(crate) fn quote_for(viewer: Viewer, policy: ChannelPolicy, quote: Reply) -> Reply {
     match quote {
@@ -218,13 +218,14 @@ pub(crate) fn message_for(
     }
 }
 
-/// First readable message of a channel: the oldest ones are hidden by
-/// the floor in "since arrival" (F54). `None`: everything is readable.
-pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<HistoryFloor> {
+/// What is readable of a place by whoever reaches it as `policy` says: nothing
+/// for `None`, otherwise all that this floor admits. In "since arrival", it is
+/// that of their access (F54, F608). The only place that decides it.
+pub(crate) fn readable_floor(policy: ChannelPolicy) -> Option<HistoryFloor> {
     match (policy.place, policy.history) {
         (Place::Conversation(floor), _) => Some(floor),
-        (Place::Layout, HistoryMode::Full) => None,
-        (Place::Layout, HistoryMode::SinceJoin) => Some(viewer.history_floor),
+        (Place::Layout, HistoryMode::Full) => policy.access.map(|_| HistoryFloor::BEGINNING),
+        (Place::Layout, HistoryMode::SinceJoin) => policy.access,
     }
 }
 

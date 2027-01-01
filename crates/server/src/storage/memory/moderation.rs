@@ -46,12 +46,12 @@ impl AdminKeys for MemoryStore {
         if !self.holders.contains(&(*key, admin())) {
             self.holders.push((*key, admin()));
         }
-        Ok(())
+        self.follow_rights()
     }
 
     fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
         self.holders.retain(|held| *held != (*key, admin()));
-        Ok(())
+        self.follow_rights()
     }
 }
 
@@ -59,13 +59,23 @@ impl BanWriter for MemoryStore {
     fn record_ban(&mut self, ban: &BanRecord) -> Result<(), StoreError> {
         self.bans.retain(|(key, _)| *key != ban.public_key);
         self.bans.push((ban.public_key, ban.expiry));
-        Ok(())
+        self.returned.remove(&ban.public_key);
+        if !ban.takes_effect() {
+            self.returned.insert(ban.public_key);
+        }
+        self.follow_rights()
     }
 
     fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError> {
         let before = self.bans.len();
         self.bans.retain(|(banned, _)| banned != key);
+        self.follow_rights()?;
         Ok(self.bans.len() < before)
+    }
+
+    fn end_ban(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        self.returned.insert(*key);
+        self.follow_rights()
     }
 }
 

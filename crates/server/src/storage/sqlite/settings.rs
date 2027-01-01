@@ -43,8 +43,7 @@ impl BootstrapStore for SqliteStore {
         )?;
         insert_layout(&transaction, layout)?;
         transaction.commit()?;
-        self.touch_rights();
-        Ok(())
+        self.touch_rights()
     }
 }
 
@@ -178,8 +177,7 @@ impl AdminTokenStore for SqliteStore {
             params![id_to_sql(user)?, now.0],
         )?;
         transaction.commit()?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 }
 

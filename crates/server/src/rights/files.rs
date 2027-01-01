@@ -62,7 +62,7 @@ mod tests {
     }
 
     fn viewer(powers: Powers) -> Viewer {
-        Viewer::new(powers, HistoryFloor::new(10))
+        Viewer::new(powers)
     }
 
     /// F236, F604: the list of the channel, whose own can be empty.
@@ -110,15 +110,18 @@ mod tests {
     }
 
     /// F232: the floor of "since arrival" and the reserved channels apply to
-    /// files as to their messages.
+    /// files as to their messages, and the access (F608).
     #[test]
     fn a_file_is_readable_like_its_message() {
-        let since = open_policy(HistoryMode::SinceJoin);
+        let floor = Some(HistoryFloor::new(10));
+        let since = open_policy(HistoryMode::SinceJoin).reached(floor);
         let old = MessageId::new(10).unwrap();
         let new = MessageId::new(11).unwrap();
         assert!(!can_read_file(viewer(Powers::member()), since, old));
         assert!(can_read_file(viewer(Powers::member()), since, new));
-        let reserved = reserved_policy(HistoryMode::Full);
+        let lost = since.reached(None);
+        assert!(!can_read_file(viewer(Powers::member()), lost, new));
+        let reserved = reserved_policy(HistoryMode::Full).reached(floor);
         assert!(!can_read_file(viewer(Powers::member()), reserved, new));
         assert!(can_read_file(viewer(Powers::admin()), reserved, new));
         let guest = Viewer {

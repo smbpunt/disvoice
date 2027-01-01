@@ -96,7 +96,6 @@ mod tests {
 
     use super::*;
     use crate::config::MaxUsers;
-    use crate::rights::HistoryFloor;
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
@@ -122,7 +121,7 @@ mod tests {
             status,
             avatar: None,
         };
-        OnlineSession::new(user, HistoryFloor::default())
+        OnlineSession::new(user)
     }
 
     /// A roster with sessions 1 (invisible) and 2, and their queues.

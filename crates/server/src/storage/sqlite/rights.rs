@@ -1,11 +1,12 @@
 //! The rights as they are stored: those of one person, read by the job that
 //! needs them, and those of everyone, published after each change.
 
-use disvoice_protocol::{ChannelId, UserId};
-use rusqlite::OptionalExtension;
+use std::sync::Arc;
 
-use super::{SqliteStore, decode, id_to_sql};
-use crate::rights::{HistoryFloor, Powers, StoredRights, Viewer};
+use disvoice_protocol::{ChannelId, UserId};
+
+use super::SqliteStore;
+use crate::rights::{Powers, StoredRights, Viewer};
 use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::StoreError;
@@ -35,25 +36,19 @@ impl SqliteStore {
         user: UserId,
         guest: Option<ChannelId>,
     ) -> Result<Viewer, StoreError> {
-        let powers = self.powers_now(user)?;
-        let floor: Option<i64> = self
-            .connection
-            .prepare_cached("SELECT history_floor FROM users WHERE id = ?1")?
-            .query_row([id_to_sql(user)?], |row| row.get(0))
-            .optional()?;
-        let floor = floor.ok_or_else(|| StoreError::Corrupt(format!("user {user} unknown")))?;
-        let floor = HistoryFloor::new(decode(u64::try_from(floor))?);
         Ok(Viewer {
             guest,
-            ..Viewer::new(powers, floor)
+            ..Viewer::new(self.powers_now(user)?)
         })
     }
 
-    /// The rights of everyone.
+    /// The rights of everyone, and since when they read each channel: both of
+    /// the same instant.
     pub(crate) fn stored_rights(&self) -> Result<StoredRights, StoreError> {
         Ok(StoredRights {
             roles: self.roles_now()?,
             channels: self.channels_now()?,
+            access: Arc::clone(&self.access),
             playback: self.server_settings()?.playback.state,
         })
     }
@@ -63,16 +58,30 @@ impl SqliteStore {
         std::mem::take(&mut self.rights)
     }
 
+    /// The floors follow the rights, if a failure left them behind: to be done
+    /// before the rights are published.
+    pub(in crate::storage) fn catch_up_access(&mut self) -> Result<(), StoreError> {
+        self.settle_access()
+    }
+
     /// Something changed the rights, but neither the roles nor who has them.
-    pub(super) fn touch_rights(&mut self) {
+    /// Once it is written.
+    pub(super) fn touch_rights(&mut self) -> Result<(), StoreError> {
         self.rights = RightsTouch::Touched;
         self.forget_channels();
+        self.touch_access()
     }
 
     /// A role, who has it, or a member changed.
-    pub(super) fn touch_roles(&mut self) {
-        self.touch_rights();
+    pub(super) fn touch_roles(&mut self) -> Result<(), StoreError> {
         self.forget_roles();
+        self.touch_rights()
+    }
+
+    /// A ban began or ended: who reads what changed, and nothing else.
+    pub(super) fn touch_bans(&mut self) -> Result<(), StoreError> {
+        self.rights = RightsTouch::Touched;
+        self.touch_access()
     }
 }
 

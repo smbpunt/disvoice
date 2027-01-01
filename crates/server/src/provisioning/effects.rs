@@ -11,8 +11,8 @@ use disvoice_protocol::{
 };
 
 use crate::auth::login::UserLookup;
-use crate::config::BanEntry;
 use crate::hub::Scope;
+use crate::moderation::BanRecord;
 use crate::net::{Context, internal};
 use crate::playback::Switch;
 use crate::view::{Change, Effect};
@@ -52,7 +52,7 @@ pub(crate) struct Effects {
     /// Keys entered into or left from the admins.
     pub(crate) admins: Vec<PublicKey>,
     /// Bans set or extended.
-    pub(crate) bans: Vec<BanEntry>,
+    pub(crate) bans: Vec<BanRecord>,
     /// Bans lifted.
     pub(crate) unbans: Vec<PublicKey>,
 }
@@ -240,11 +240,11 @@ async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), Erro
 
 /// Banned and connected identities receive `disconnected`; the
 /// others will be refused at their next connection. Their conversations
-/// learn it (F332).
-async fn disconnect_banned(context: &Context, bans: Vec<BanEntry>) -> Result<(), ErrorCode> {
-    let now = context.clock.now();
+/// learn it (F332). Those whose ban ended since it was written too: it took
+/// their access to the channels away until they come back (F608).
+async fn disconnect_banned(context: &Context, bans: Vec<BanRecord>) -> Result<(), ErrorCode> {
     for ban in bans {
-        if !ban.expiry.is_active_at(now) {
+        if !ban.takes_effect() {
             continue;
         }
         if let Some(user) = user_of(context, ban.public_key).await? {

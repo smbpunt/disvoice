@@ -30,7 +30,7 @@ impl PinReader for SqliteStore {
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError> {
         // Pins drive the read: there are few per channel.
@@ -40,7 +40,7 @@ impl PinReader for SqliteStore {
              ORDER BY m.id DESC LIMIT ?4"
         );
         let before = before.map(id_to_sql).transpose()?;
-        let floor = floor_to_sql(floor.unwrap_or_default())?;
+        let floor = floor_to_sql(floor)?;
         let limit = decode(i64::try_from(limit))?;
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
@@ -52,10 +52,10 @@ impl PinReader for SqliteStore {
     fn pinned_ids(
         &self,
         channel: ChannelId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
     ) -> Result<Vec<MessageId>, StoreError> {
         let mut statement = self.connection.prepare(PINNED_IDS)?;
-        let floor = floor_to_sql(floor.unwrap_or_default())?;
+        let floor = floor_to_sql(floor)?;
         let rows = statement.query_map(params![id_to_sql(channel)?, floor], |row| {
             row.get::<_, i64>(0)
         })?;

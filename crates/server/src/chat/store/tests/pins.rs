@@ -8,8 +8,8 @@ use super::*;
 use crate::chat::pins::store::{PinsPage, pin, pins, unpin};
 use disvoice_protocol::ErrorCode;
 
-fn list<S: Store>(store: &S, viewer: Viewer, channel: ChannelId) -> PinsPage {
-    pins(store, reading(viewer), channel, None).unwrap()
+fn list<S: Store>(store: &S, reader: Requester, channel: ChannelId) -> PinsPage {
+    pins(store, reader, channel, None).unwrap()
 }
 
 fn ids(page: &PinsPage) -> Vec<MessageId> {
@@ -53,11 +53,7 @@ fn pinning_is_for_admins<S: Setup>(mut store: S) {
     let refused = unpin(&mut store, member(alice), id);
     assert!(matches!(refused, Err(ChatError::Forbidden(_))));
     let late = create_user(&mut store, 3, "carol");
-    let late_admin = Requester {
-        user_id: late.id,
-        viewer: viewer(Powers::admin(), late.history_floor),
-        now: Timestamp(0),
-    };
+    let late_admin = admin(late.id);
     let unknown = MessageId::new(999).unwrap();
     for target in [id, unknown] {
         let hidden = pin(&mut store, late_admin, target);
@@ -71,7 +67,7 @@ fn deleted_pins_disappear<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "épinglé").id;
     pin(&mut store, admin(bob), id).unwrap();
-    let (page, _) = history(&store, member(alice).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(alice), channel, None).unwrap();
     assert_eq!(page[0].pin, PinState::Pinned);
     let body = MessageBody::new("épinglé, corrigé").unwrap();
     let edited = edit(
@@ -83,13 +79,9 @@ fn deleted_pins_disappear<S: Setup>(mut store: S) {
     )
     .unwrap();
     assert_eq!(edited.pin, PinState::Pinned);
-    assert_eq!(ids(&list(&store, member(alice).viewer, channel)), [id]);
+    assert_eq!(ids(&list(&store, member(alice), channel)), [id]);
     delete(&mut store, member(alice), id).unwrap();
-    assert!(
-        list(&store, member(alice).viewer, channel)
-            .messages
-            .is_empty()
-    );
+    assert!(list(&store, member(alice), channel).messages.is_empty());
     assert_eq!(store.pinned_count(channel).unwrap(), 0);
 }
 
@@ -100,7 +92,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = viewer(Powers::member(), carol.history_floor);
+    let carol = member(carol.id);
     let draft = MessageDraft {
         channel_id: channel,
         author_id: alice,
@@ -120,10 +112,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     for id in [old, answer] {
         pin(&mut store, admin(bob), id).unwrap();
     }
-    assert_eq!(
-        ids(&list(&store, member(alice).viewer, channel)),
-        [answer, old]
-    );
+    assert_eq!(ids(&list(&store, member(alice), channel)), [answer, old]);
     let seen = list(&store, carol, channel);
     assert_eq!(ids(&seen), [answer]);
     assert_eq!(seen.messages[0].reply, Some(Reply::Unavailable));
@@ -145,7 +134,7 @@ fn the_list_is_paged_in_bytes<S: Setup>(mut store: S) {
     for id in &sent {
         pin(&mut store, admin(bob), *id).unwrap();
     }
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let first = list(&store, reader, channel);
     assert_eq!(first.state, HistoryState::More);
     assert!(first.messages.len() < MAX_PINS_PER_CHANNEL);
@@ -160,7 +149,7 @@ fn the_list_is_paged_in_bytes<S: Setup>(mut store: S) {
     let mut page = first;
     while page.state == HistoryState::More {
         let oldest = page.messages.last().map(|message| message.id);
-        page = pins(&store, reading(reader), channel, oldest).unwrap();
+        page = pins(&store, reader, channel, oldest).unwrap();
         all.extend(ids(&page));
     }
     all.reverse();

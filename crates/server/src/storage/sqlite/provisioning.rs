@@ -2,6 +2,7 @@
 //! enclosing transaction and backup through `VACUUM INTO` (F84).
 
 use std::path::Path;
+use std::sync::Arc;
 
 use disvoice_protocol::ChannelId;
 
@@ -39,7 +40,12 @@ impl Atomic for SqliteStore {
             .execute_batch("BEGIN IMMEDIATE")
             .map_err(StoreError::from)?;
         let touched = self.rights;
-        let result = job(self);
+        let (access, reconciliation) = (Arc::clone(&self.access), self.reconciliation);
+        // Who reads what since when changes with the rights, or not at all.
+        let result = job(self).and_then(|done| {
+            self.reconcile_access()?;
+            Ok(done)
+        });
         let ending = if result.is_ok() {
             self.connection.execute_batch("COMMIT")
         } else {
@@ -53,6 +59,7 @@ impl Atomic for SqliteStore {
         if result.is_err() {
             // What was written is cancelled: it touched nothing.
             self.rights = touched;
+            (self.access, self.reconciliation) = (access, reconciliation);
             // Nor are the roles and the channels those read meanwhile.
             self.forget_roles();
             self.forget_channels();

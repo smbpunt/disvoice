@@ -6,13 +6,13 @@ use disvoice_protocol::{ChannelId, ChatMessage, ConversationKind, MessageId, Tim
 
 use super::store::{ChatError, MessageReader, Requester};
 use crate::rights::direct::{DirectRefusal, Seat, Standing, Use};
-use crate::rights::{self, ChannelPolicy, Place};
+use crate::rights::{self, ChannelPolicy, HistoryFloor, Place};
 use crate::storage::StoreError;
 
 /// What a `ChannelId` designates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChatPlace {
-    /// Channel of the layout, with its policy.
+    /// Channel of the layout, with its policy, which nobody reaches yet.
     Channel(ChannelPolicy),
     /// Conversation of this kind: only its participants reach it
     /// (`rights::direct`).
@@ -23,6 +23,9 @@ pub(crate) enum ChatPlace {
 pub(crate) trait ChannelLookup {
     /// What `id` designates; `None` if it does not exist.
     fn chat_place(&self, id: ChannelId) -> Result<Option<ChatPlace>, StoreError>;
+    /// Floor of `user` in channel `id` of the layout, connected or not (F608);
+    /// `None` if they do not see it: nothing there is readable by them.
+    fn read_since(&self, id: ChannelId, user: UserId) -> Result<Option<HistoryFloor>, StoreError>;
     /// Seat of `user` in conversation `id`; `None` if they do not take part
     /// in it, or if it is not a conversation.
     fn seat(&self, id: ChannelId, user: UserId) -> Result<Option<Seat>, StoreError>;
@@ -53,7 +56,8 @@ pub(crate) trait ConversationActivity {
     ) -> Result<Vec<UserId>, StoreError>;
 }
 
-/// Policy of place `channel` for `user`: that of a channel of the layout, or
+/// Policy of place `channel` for `user`: that of a channel of the layout, with
+/// their floor there, or
 /// that of a conversation for one of its participants; `None` if it does not
 /// exist for them (F74, F330).
 pub(crate) fn policy_for<S: ChannelLookup>(
@@ -63,7 +67,7 @@ pub(crate) fn policy_for<S: ChannelLookup>(
 ) -> Result<Option<ChannelPolicy>, StoreError> {
     Ok(match store.chat_place(channel)? {
         None => None,
-        Some(ChatPlace::Channel(policy)) => Some(policy),
+        Some(ChatPlace::Channel(policy)) => Some(policy.reached(store.read_since(channel, user)?)),
         Some(ChatPlace::Conversation(_)) => rights::direct::policy(store.seat(channel, user)?),
     })
 }

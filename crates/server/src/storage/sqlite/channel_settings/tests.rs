@@ -105,6 +105,8 @@ fn a_deleted_role_leaves_the_lists() {
     let sql = "DELETE FROM roles WHERE id = ?1";
     let gone = store.connection.execute(sql, [member.get() as i64]);
     assert_eq!(gone.unwrap(), 1);
+    // Written behind the back of the store.
+    store.forget_channels();
     let read = store.layout().unwrap();
     let left = lists(&[(View, &[]), (Launch, &[EVERYONE])]);
     assert_eq!(read.categories[0].own, left);

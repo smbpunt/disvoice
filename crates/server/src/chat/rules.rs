@@ -25,7 +25,7 @@ pub(crate) fn advance_read(current: Option<MessageId>, read: MessageId) -> Optio
 }
 
 /// Does a message count as unread for `reader`? Their own messages
-/// never count, nor those predating their arrival (under `floor`),
+/// never count, nor those predating their access (under `floor`),
 /// whatever the history setting of the channel (F56), nor the note of a
 /// playback (F540). SQLite applies the same rule in its counting query; both
 /// storages pass the same test scenarios.

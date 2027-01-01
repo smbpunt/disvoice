@@ -10,14 +10,13 @@ use super::super::tests::{limit, roster, user};
 use super::super::{OnlineSession, Roster, ServerFull};
 use crate::hub::sightings::OfflineMembers::{self, Joined, Same};
 use crate::hub::sightings::Passage::{self, Arrival, Departure};
-use crate::rights::HistoryFloor;
 use crate::rights::Powers;
 
 const NOTED: [Status; 3] = [Status::Online, Status::Away, Status::DoNotDisturb];
 
 fn session(id: u64, status: Status) -> OnlineSession {
     let user = OnlineUser { status, ..user(id) };
-    OnlineSession::new(user, HistoryFloor::default())
+    OnlineSession::new(user)
 }
 
 fn id(id: u64) -> UserId {

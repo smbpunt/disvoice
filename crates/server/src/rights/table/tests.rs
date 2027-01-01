@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use disvoice_protocol::{
@@ -9,15 +10,38 @@ use crate::channel_settings::OwnSettings;
 use crate::channel_settings::fixtures::{channel, lists, open_layout, reserved};
 use crate::rights::fixtures::{Rank, roles_of};
 use crate::rights::playback::{LaunchLost, LaunchRefusal};
-use crate::rights::{Gesture, Ownership};
+use crate::rights::{Gesture, HistoryFloor, Ownership, Sight};
 use crate::server_info::Layout;
 
 /// Table of this number, with these users and these channels, music and
 /// videos on.
 pub(crate) fn table_of(revision: u64, ranks: &[(u64, Rank)], layout: Layout) -> Arc<RightsTable> {
+    table_since(revision, ranks, layout, &[])
+}
+
+/// The same, where these users read the channels they see from this floor, and
+/// the others from the beginning.
+pub(crate) fn table_since(
+    revision: u64,
+    ranks: &[(u64, Rank)],
+    layout: Layout,
+    floors: &[(u64, u64)],
+) -> Arc<RightsTable> {
     let roles = Arc::new(roles_of(ranks));
+    let channels = Arc::new(Channels::new(layout, &roles));
+    let sight = Sight {
+        roles: &roles,
+        channels: &channels,
+    };
+    let seen = Accesses::default().change_to(sight, &HashSet::new()).gained;
+    let access = seen.into_iter().map(|(channel, user)| {
+        let floor = floors.iter().find(|(known, _)| *known == user.get());
+        let floor = floor.map_or(0, |(_, floor)| *floor);
+        ((channel, user), HistoryFloor::new(floor))
+    });
     let stored = StoredRights {
-        channels: Arc::new(Channels::new(layout, &roles)),
+        access: Arc::new(Accesses::of(access)),
+        channels,
         roles,
         playback: FeatureState::Enabled,
     };

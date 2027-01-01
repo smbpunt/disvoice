@@ -18,22 +18,22 @@ impl<S: Setup + SearchReader + LayoutStore> Searching for S {}
 
 fn find<S: Searching>(
     store: &S,
-    viewer: Viewer,
+    reader: Requester,
     scope: SearchScope,
     text: &str,
     before: Option<MessageId>,
 ) -> Result<SearchPage, ChatError> {
     search(
         store,
-        reading(viewer),
+        reader,
         scope,
         &SearchQuery::new(text).unwrap(),
         before,
     )
 }
 
-fn on_server<S: Searching>(store: &S, viewer: Viewer, text: &str) -> SearchPage {
-    find(store, viewer, SearchScope::Server, text, None).unwrap()
+fn on_server<S: Searching>(store: &S, reader: Requester, text: &str) -> SearchPage {
+    find(store, reader, SearchScope::Server, text, None).unwrap()
 }
 
 fn ids(page: &SearchPage) -> Vec<MessageId> {
@@ -48,6 +48,7 @@ fn newest_first(sent: &[MessageId]) -> Vec<MessageId> {
 /// page of a member: they receive their 25 readable, older results.
 fn rights_apply_before_the_limit<S: Searching>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
+    promote(&mut store, 2);
     let (full, admins) = (HistoryMode::Full, reserved());
     let secret = create_channel(&mut store, "secret", full, admins);
     let readable: Vec<MessageId> = (0..SEARCH_PAGE_SIZE)
@@ -56,14 +57,14 @@ fn rights_apply_before_the_limit<S: Searching>(mut store: S) {
     for i in 0..30 {
         post(&mut store, admin(bob), secret, &format!("chat secret {i}"));
     }
-    let page = on_server(&store, member(alice).viewer, "chat");
+    let page = on_server(&store, member(alice), "chat");
     assert_eq!(ids(&page), newest_first(&readable));
     assert_eq!(page.state, HistoryState::Complete);
-    let page = on_server(&store, admin(bob).viewer, "chat");
+    let page = on_server(&store, admin(bob), "chat");
     assert!(page.messages.iter().all(|m| m.channel_id == secret));
     assert_eq!(page.state, HistoryState::More);
     let scope = channel_scope(secret);
-    let refused = find(&store, member(alice).viewer, scope, "chat", None).map_err(ErrorCode::from);
+    let refused = find(&store, member(alice), scope, "chat", None).map_err(ErrorCode::from);
     assert_eq!(refused, Err(ErrorCode::NotFound));
 }
 
@@ -85,10 +86,10 @@ fn the_floor_hides_old_messages<S: Searching>(mut store: S) {
     let kept = post(&mut store, member(alice), full, "vieux café").id;
     let carol = create_user(&mut store, 3, "carol");
     let fresh = post(&mut store, member(alice), since_join, "café neuf").id;
-    let reader = viewer(Powers::member(), carol.history_floor);
+    let reader = member(carol.id);
     assert_eq!(ids(&on_server(&store, reader, "cafe")), [fresh, kept]);
     assert_eq!(
-        ids(&on_server(&store, member(alice).viewer, "cafe")),
+        ids(&on_server(&store, member(alice), "cafe")),
         [fresh, kept, hidden]
     );
     let page = find(&store, reader, channel_scope(since_join), "vieux", None).unwrap();
@@ -104,7 +105,7 @@ fn pages_go_backwards<S: Searching>(mut store: S) {
             post(&mut store, member(alice), target, &format!("Réunion n°{i}")).id
         })
         .collect();
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     let first = on_server(&store, reader, "reu");
     assert_eq!(ids(&first), newest_first(&sent[5..]));
     assert_eq!(first.state, HistoryState::More);
@@ -125,7 +126,7 @@ fn pages_are_bounded_in_bytes<S: Searching>(mut store: S) {
     let sent: Vec<MessageId> = (0..SEARCH_PAGE_SIZE)
         .map(|_| post(&mut store, member(alice), channel, &long).id)
         .collect();
-    let page = on_server(&store, member(alice).viewer, "mot");
+    let page = on_server(&store, member(alice), "mot");
     assert!(page.messages.len() < SEARCH_PAGE_SIZE);
     assert_eq!(page.messages.first().map(|m| m.id), sent.last().copied());
     assert_eq!(page.state, HistoryState::More);
@@ -150,7 +151,7 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
         Timestamp(2),
     )
     .unwrap();
-    let reader = member(alice).viewer;
+    let reader = member(alice);
     assert!(on_server(&store, reader, "ancien").messages.is_empty());
     let found = on_server(&store, reader, "nouv");
     assert_eq!(
@@ -167,13 +168,13 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
 fn a_query_without_words_finds_nothing<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     post(&mut store, member(alice), channel, "a b c 🎉 !");
-    let page = on_server(&store, member(alice).viewer, "a b 🎉 !");
+    let page = on_server(&store, member(alice), "a b 🎉 !");
     assert_eq!(
         (page.messages.len(), page.state),
         (0, HistoryState::Complete)
     );
     let unknown = channel_scope(ChannelId::new(999).unwrap());
-    let refused = find(&store, member(alice).viewer, unknown, "a", None);
+    let refused = find(&store, member(alice), unknown, "a", None);
     assert!(matches!(refused, Err(ChatError::NotFound)));
 }
 

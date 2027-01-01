@@ -28,7 +28,7 @@ fn event(channel: u64) -> (Scope, ServerMessage) {
 
 fn enter(roster: &mut Roster, id: u64, rank: Rank) -> mpsc::Receiver<ServerMessage> {
     let (outbox, inbox) = mpsc::channel(8);
-    roster.join(session(id, rank, 0), outbox, limit(5)).unwrap();
+    roster.join(session(id, rank), outbox, limit(5)).unwrap();
     inbox
 }
 

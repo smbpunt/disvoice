@@ -183,15 +183,14 @@ async fn changes_to_an_old_message_never_reach_the_newcomer() {
 }
 
 /// Populated V1 database: after the migration, its channels are in "since
-/// arrival" and each existing user reads only what followed their
-/// creation.
+/// arrival" and an admin still reads only what followed their creation. The
+/// others, who no longer see anything (X193), will read from the day they do.
 #[tokio::test]
 async fn existing_channels_are_since_join_after_migration() {
     let data = tempfile::tempdir().unwrap();
     let veteran = Client::new();
     let general = write_v1_database(data.path(), &veteran);
-    // Migrated, then opened to those who have no role (X193): this database has
-    // no admin.
+    // Migrated, then opened to those who have no role (X193).
     let server = start_server(config(""), data.path()).await;
     server.shutdown().await;
     rusqlite::Connection::open(data.path().join("disvoice.sqlite"))
@@ -228,7 +227,7 @@ async fn existing_channels_are_since_join_after_migration() {
 }
 
 /// Writes a database in the V1 schema: "ancien" (created at 100) posted at 500 and
-/// at 1500; `veteran` was created at 1000. Returns the channel.
+/// at 1500; `veteran`, an admin, was created at 1000. Returns the channel.
 fn write_v1_database(dir: &std::path::Path, veteran: &Client) -> ChannelId {
     let connection = rusqlite::Connection::open(dir.join("disvoice.sqlite")).unwrap();
     connection
@@ -248,8 +247,9 @@ fn write_v1_database(dir: &std::path::Path, veteran: &Client) -> ChannelId {
     let key = veteran.identity.public_key();
     connection
         .execute(
-            "INSERT INTO users (id, public_key, nickname, nickname_key, created_at, last_seen_at)
-             VALUES (2, ?1, 'veteran', 'veteran', 1000, 1000)",
+            "INSERT INTO users (id, public_key, nickname, nickname_key, created_at, last_seen_at,
+                                role)
+             VALUES (2, ?1, 'veteran', 'veteran', 1000, 1000, 'admin')",
             [key.as_bytes().as_slice()],
         )
         .unwrap();

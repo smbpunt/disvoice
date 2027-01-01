@@ -40,8 +40,7 @@ impl AdminKeys for SqliteStore {
              ON CONFLICT (public_key, role_id) DO NOTHING",
             params![key.as_bytes().as_slice(), now.0],
         )?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 
     fn remove_admin_key(&mut self, key: &PublicKey) -> Result<(), StoreError> {
@@ -50,8 +49,7 @@ impl AdminKeys for SqliteStore {
              AND role_id IN (SELECT id FROM roles WHERE kind = 'admin')",
             [key.as_bytes().as_slice()],
         )?;
-        self.touch_roles();
-        Ok(())
+        self.touch_roles()
     }
 }
 
@@ -63,18 +61,20 @@ impl BanWriter for SqliteStore {
         };
         let banned_by = ban.banned_by.map(id_to_sql).transpose()?;
         self.connection.execute(
-            "INSERT INTO bans (public_key, banned_by, created_at, expires_at)
-             VALUES (?1, ?2, ?3, ?4)
+            "INSERT INTO bans (public_key, banned_by, created_at, expires_at, ended)
+             VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT (public_key) DO UPDATE SET banned_by = excluded.banned_by,
-             created_at = excluded.created_at, expires_at = excluded.expires_at",
+             created_at = excluded.created_at, expires_at = excluded.expires_at,
+             ended = excluded.ended",
             params![
                 ban.public_key.as_bytes().as_slice(),
                 banned_by,
                 ban.created_at.0,
-                expires_at
+                expires_at,
+                !ban.takes_effect()
             ],
         )?;
-        Ok(())
+        self.touch_bans()
     }
 
     fn remove_ban(&mut self, key: &PublicKey) -> Result<bool, StoreError> {
@@ -82,7 +82,19 @@ impl BanWriter for SqliteStore {
             "DELETE FROM bans WHERE public_key = ?1",
             [key.as_bytes().as_slice()],
         )?;
+        self.touch_bans()?;
         Ok(removed > 0)
+    }
+
+    fn end_ban(&mut self, key: &PublicKey) -> Result<(), StoreError> {
+        let ended = self
+            .connection
+            .prepare_cached("UPDATE bans SET ended = 1 WHERE public_key = ?1 AND ended = 0")?
+            .execute([key.as_bytes().as_slice()])?;
+        if ended > 0 {
+            self.touch_bans()?;
+        }
+        Ok(())
     }
 }
 

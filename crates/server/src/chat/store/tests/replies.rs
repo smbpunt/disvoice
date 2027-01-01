@@ -36,7 +36,7 @@ fn quoting(message: &ChatMessage) -> Reply {
 /// Unread counts of a channel: (messages, `@nickname`, `@tous`, replies).
 fn unread(store: &impl ReadStateStore, user: UserId, channel: ChannelId) -> (u64, u64, u64, u64) {
     store
-        .unread_counts(user, HistoryFloor::default())
+        .unread_counts(user)
         .unwrap()
         .into_iter()
         .find(|count| count.channel_id == channel)
@@ -67,15 +67,11 @@ fn reply_targets_are_checked<S: Setup>(mut store: S) {
     // Under carol's floor, in a "since arrival" channel.
     let old = post(&mut store, member(alice), channel, "avant carol");
     let carol = create_user(&mut store, 3, "carol");
-    let carol = Requester {
-        user_id: carol.id,
-        viewer: viewer(Powers::member(), carol.history_floor),
-        now: Timestamp(0),
-    };
+    let carol = member(carol.id);
     let refused = reply(&mut store, carol, channel, "non", old.id);
     assert!(matches!(refused, Err(ChatError::NotFound)));
     // Nothing was written by the refused sends.
-    let (page, _) = history(&store, member(alice).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(alice), channel, None).unwrap();
     assert_eq!(page.len(), 1);
     let own = reply(&mut store, member(alice), channel, "moi encore", old.id).unwrap();
     assert_eq!(own.reply, Some(quoting(&old)));
@@ -100,7 +96,7 @@ fn quotes_follow_the_quoted_message<S: Setup>(mut store: S) {
         Timestamp(3),
     )
     .unwrap();
-    let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(bob), channel, None).unwrap();
     assert_eq!(page[1].reply, Some(quoting(&edited)));
     let body = MessageBody::new("réponse modifiée").unwrap();
     let changed = edit(
@@ -113,7 +109,7 @@ fn quotes_follow_the_quoted_message<S: Setup>(mut store: S) {
     .unwrap();
     assert_eq!(changed.reply, Some(quoting(&edited)));
     delete(&mut store, member(alice), first.id).unwrap();
-    let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(bob), channel, None).unwrap();
     assert_eq!(page[1].reply, Some(Reply::Unavailable));
     assert_eq!(page[0].reply, None);
 }
@@ -125,12 +121,12 @@ fn quotes_are_hidden_from_later_readers<S: Setup>(mut store: S) {
     let old = post(&mut store, member(alice), channel, "avant carol");
     let carol = create_user(&mut store, 3, "carol");
     let answer = reply(&mut store, member(bob), channel, "réponse", old.id).unwrap();
-    let carol_viewer = viewer(Powers::admin(), carol.history_floor);
+    let carol_viewer = admin(carol.id);
     let (page, _) = history(&store, carol_viewer, channel, None).unwrap();
     assert_eq!(page.len(), 1);
     assert_eq!(page[0].id, answer.id);
     assert_eq!(page[0].reply, Some(Reply::Unavailable));
-    let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(bob), channel, None).unwrap();
     assert_eq!(page[0].reply, Some(quoting(&old)));
 }
 
@@ -186,7 +182,7 @@ fn quotes_from_another_channel_are_unavailable<S: Setup>(mut store: S) {
         reply_to: Some(elsewhere.id),
     };
     let id = store.insert_message(&draft).unwrap();
-    let (page, _) = history(&store, member(alice).viewer, channel, None).unwrap();
+    let (page, _) = history(&store, member(alice), channel, None).unwrap();
     assert_eq!(page[0].id, id);
     assert_eq!(page[0].reply, Some(Reply::Unavailable));
     assert_eq!(unread(&store, alice, channel), (1, 0, 0, 0));

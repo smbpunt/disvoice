@@ -10,9 +10,9 @@ use disvoice_protocol::{
 use super::*;
 use crate::channel_settings::OwnSettings;
 use crate::channel_settings::fixtures::{channel, lists, open, reserved};
+use crate::rights::Channels;
 use crate::rights::fixtures::{ADMIN, EVERYONE, MEMBER, VISITOR, custom, id, initial};
 use crate::rights::layout::actions_of;
-use crate::rights::{Channels, HistoryFloor};
 use crate::server_info::{Layout, StoredCategory};
 
 use ChannelAction::{
@@ -71,6 +71,7 @@ fn stored(playback: FeatureState) -> StoredRights {
     StoredRights {
         roles,
         channels,
+        access: Arc::default(),
         playback,
     }
 }
@@ -93,7 +94,7 @@ fn of_category() -> SettingsScope {
 
 fn viewer(stored: &StoredRights, user: u64) -> Viewer {
     let powers = stored.roles.powers_of(UserId::new(user).unwrap()).unwrap();
-    Viewer::new(powers, HistoryFloor::default())
+    Viewer::new(powers)
 }
 
 /// What is answered about each action.
@@ -148,7 +149,7 @@ fn each_answer_names_the_list_that_decides() {
 
     // By their role alone: a member who is no raider.
     let member = stored.roles.powers_of_role(id(MEMBER)).unwrap();
-    let member = Viewer::new(member, HistoryFloor::default());
+    let member = Viewer::new(member);
     let member = answers(&stored, member, 2);
     assert_eq!(answer(&member, View), by(MEMBER, of_category()));
     assert_eq!(answer(&member, Share), lacks(&[RAID], of_category()));

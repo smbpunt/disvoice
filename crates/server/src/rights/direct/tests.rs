@@ -29,15 +29,16 @@ fn only_participants_reach_a_conversation() {
     let policy = policy(Some(seat(1, 4, Listing::Hidden))).unwrap();
     assert_eq!(policy.place, Place::Conversation(HistoryFloor::new(4)));
     for role in [Powers::member(), Powers::admin()] {
-        let viewer = crate::rights::Viewer::new(role, HistoryFloor::new(0));
+        let viewer = crate::rights::Viewer::new(role);
         assert!(!crate::rights::can_read_message(viewer, policy, id(4)));
         assert!(crate::rights::can_read_message(viewer, policy, id(5)));
     }
     assert_eq!(super::policy(None), None);
-    // The global floor of the user does not count: a direct message is
-    // read from its own floor.
-    let late = crate::rights::Viewer::new(Powers::member(), HistoryFloor::new(100));
+    // An access to a channel does not count: a direct message is read from its
+    // own floor.
+    let late = crate::rights::Viewer::new(Powers::member());
     let direct = super::policy(Some(seat(1, 0, Listing::Shown))).unwrap();
+    let direct = direct.reached(Some(HistoryFloor::new(100)));
     assert!(crate::rights::can_read_message(late, direct, id(1)));
 }
 
@@ -48,7 +49,7 @@ fn a_participant_needs_no_list() {
     let policy = policy(Some(seat(1, 0, Listing::Shown))).unwrap();
     let place = disvoice_protocol::ChannelId::new(9).unwrap();
     for powers in [Powers::NONE, Powers::member(), Powers::admin()] {
-        let viewer = crate::rights::Viewer::new(powers, HistoryFloor::new(0));
+        let viewer = crate::rights::Viewer::new(powers);
         assert!(crate::rights::authorize_chat(viewer, place, policy).is_ok());
         assert!(crate::rights::authorize_files(viewer, place, policy).is_ok());
     }

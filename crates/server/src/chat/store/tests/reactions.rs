@@ -129,11 +129,11 @@ fn clear_is_for_admins<S: Setup>(mut store: S) {
 /// emoji: empty list and 0.
 fn reactors_are_the_first_fifty<S: Setup>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
-    let id = post(&mut store, member(alice), channel, "populaire").id;
     let thumbs = emoji("👍");
     let people: Vec<UserId> = (0..51u8)
         .map(|n| create_user(&mut store, 10 + n, &format!("u{n}")).id)
         .collect();
+    let id = post(&mut store, member(alice), channel, "populaire").id;
     for user in &people[..3] {
         add(&mut store, member(*user), id, thumbs).unwrap();
     }
@@ -230,11 +230,7 @@ fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
-    let carol = Requester {
-        user_id: carol.id,
-        viewer: viewer(Powers::member(), carol.history_floor),
-        now: Timestamp(0),
-    };
+    let carol = member(carol.id);
     let thumbs = emoji("👍");
     let unknown = MessageId::new(999).unwrap();
     for (who, id) in [
@@ -257,12 +253,9 @@ fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
 fn reactions_follow_their_message<S: Setup>(mut store: S) {
     let (alice, bob, channel, other) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "un").id;
-    let before = store.unread_counts(alice, HistoryFloor::default()).unwrap();
+    let before = store.unread_counts(alice).unwrap();
     add(&mut store, member(bob), id, emoji("👍")).unwrap();
-    assert_eq!(
-        store.unread_counts(alice, HistoryFloor::default()).unwrap(),
-        before
-    );
+    assert_eq!(store.unread_counts(alice).unwrap(), before);
     assert_eq!(
         crate::chat::history::history(&store, member(alice), channel, HistoryAnchor::Latest)
             .unwrap()

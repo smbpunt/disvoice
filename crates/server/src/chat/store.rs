@@ -37,22 +37,21 @@ pub(crate) trait MessageReader {
     /// Message by identifier.
     fn message(&self, id: MessageId) -> Result<Option<ChatMessage>, StoreError>;
     /// At most `limit` messages of the channel before `before` (all if
-    /// `None`) and after `floor` (all if `None`), from newest to
-    /// oldest.
+    /// `None`) above `floor`, from newest to oldest.
     fn messages_before(
         &self,
         channel: ChannelId,
         before: Option<MessageId>,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
-    /// At most `limit` messages of the channel after `after` and `floor`
-    /// (all if `None`), from oldest to newest (F214).
+    /// At most `limit` messages of the channel after `after` and above
+    /// `floor`, from oldest to newest (F214).
     fn messages_after(
         &self,
         channel: ChannelId,
         after: MessageId,
-        floor: Option<HistoryFloor>,
+        floor: HistoryFloor,
         limit: usize,
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
@@ -98,7 +97,7 @@ pub(crate) struct MentionProfile {
     pub(crate) user_id: UserId,
     /// Their nickname.
     pub(crate) nickname: Nickname,
-    /// Their role and history floor, connected or not.
+    /// What they may do, connected or not.
     pub(crate) viewer: Viewer,
 }
 
@@ -120,16 +119,13 @@ pub(crate) trait ReadStateStore {
         message: MessageId,
     ) -> Result<(), StoreError>;
     /// Unread counts of each channel that has any, according to `rules::is_unread`: the
-    /// messages under the `floor` never count (F56). Among
+    /// messages predating the access of `user` never count, whatever the
+    /// history of the channel (F56, F608). Among
     /// them, those that mention `user` by `@nickname`, those that carry
     /// `@tous` (F115, F116, F152), and those that reply to an
     /// existing message of `user` without mentioning them (F215), according to
     /// `replies::notice`. The note of a playback never counts (F540).
-    fn unread_counts(
-        &self,
-        user: UserId,
-        floor: HistoryFloor,
-    ) -> Result<Vec<UnreadCount>, StoreError>;
+    fn unread_counts(&self, user: UserId) -> Result<Vec<UnreadCount>, StoreError>;
 }
 
 /// Refused chat request.
@@ -177,7 +173,7 @@ pub(crate) enum ChatError {
 pub(crate) struct Requester {
     /// User.
     pub(crate) user_id: UserId,
-    /// What they may do now, and their history floor.
+    /// What they may do now.
     pub(crate) viewer: Viewer,
     /// Instant of the request: a ban is read at it (F332).
     pub(crate) now: Timestamp,
@@ -202,19 +198,16 @@ fn mentions_of<S: MentionDirectory + ChannelLookup>(
         Place::Layout => Vec::new(),
         Place::Conversation(_) => store.seats(channel)?,
     };
-    let known: Vec<Mentionable<'_>> = profiles
-        .iter()
-        .map(|profile| Mentionable {
+    let known = profiles.iter().map(|profile| {
+        let reader = (profile.user_id, profile.viewer);
+        let policy = policy.reached(store.read_since(channel, profile.user_id)?);
+        Ok(Mentionable {
             user_id: profile.user_id,
             nickname: &profile.nickname,
-            can_read: rights::direct::can_read_in(
-                policy,
-                &seats,
-                (profile.user_id, profile.viewer),
-                id,
-            ),
+            can_read: rights::direct::can_read_in(policy, &seats, reader, id),
         })
-        .collect();
+    });
+    let known: Vec<Mentionable<'_>> = known.collect::<Result<_, StoreError>>()?;
     let everyone = authorize_in(
         powers,
         policy,
