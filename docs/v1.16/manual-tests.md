@@ -34,3 +34,12 @@ Partie V1.16 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rien ici ne bloque une t�
 - **T270.6** — Un autre admin supprime le rôle pendant ses réglages, puis pendant qu'on le renomme : l'écran le dit et se referme.
 - **T270.7** — À 860 pixels, puis Échap : rien ne déborde, le panneau se ferme.
 - **T270.8** — Ouvrir « Membres », puis les porteurs d'un rôle : les absents y sont. *(Complété par T274.)*
+
+## Étape 154
+
+- **T271.1** — En admin, raccourcir la garde d'un canal dans « Stockage », puis confirmer : la durée s'applique et les anciens messages partent.
+- **T272.1** — Onglet « Membres » : donner deux rôles par « + », en retirer un par sa croix : effet immédiat, ligne lisible à la largeur minimale et avec un nom de rôle long.
+- **T272.2** — « Visiteurs », chercher, « Voir plus », puis donner un rôle à un absent : il quitte la liste, le nombre baisse, les bannis sont masqués.
+- **T272.3** — Avec un second compte qui n'a que « Donner des rôles » : un seul onglet, pas de crayon, d'expulsion ni de bannissement, aucune icône sur la ligne d'un admin.
+- **T272.4** — Ce compte a aussi « Gérer les canaux » et « Gérer les membres » ; lui retirer ceux de « Membres » pendant qu'il y tape un pseudo : « Canaux » s'ouvre, le bandeau le dit, rien n'est enregistré.
+- **T272.5** — Fiche d'un membre : rôles en pastilles sans croix, ni « Promouvoir » ni « Rétrograder ».

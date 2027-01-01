@@ -49,3 +49,18 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **Tests** : `model/tests/admin_roles*.rs`, `views/tests/admin_roles.rs`, `client-core/tests/admin_roles.rs`.
   - **Limites** : porteurs hors ligne seulement si « Membres » a été ouvert, jusqu'à T274 ; deux glissers très rapprochés peuvent poser un rôle une place à côté, comme dans « Canaux ».
   - **Revue** : `code-review medium`, cinq remarques, trois corrigées, deux écartées.
+
+## Étape 154
+
+- [x] **T271** — Serveur : accord, durées de garde, « Voir comme » (dev senior, sensible).
+  - **Fait le 01/01/2027** : `confirmation_required { impact }` pour sept demandes ; l'accord porte l'identifiant de l'effet, recalculé dans la transaction (`agreement.rs`) ; il couvre les rôles qui gagnent ou perdent la vue et les gardes raccourcies. Nettoyage lancé après tout changement qui raccourcit. `explain_access` (`rights/explain.rs`), raison tirée de `decide`. Membres absents filtrés par rôle.
+  - **F596, F609, F614** : `layout/tests/agreement.rs` (`each_way_to_open_a_channel_is_asked_first`, `each_way_to_keep_for_less_time_is_asked_first`, `a_manager_who_agrees_still_opens_nothing`…), `tests/agreements.rs` (`what_leaves_the_channels_that_follow_is_added_up`, `a_deleted_role_says_what_it_closes`, `the_agreement_of_a_manager_opens_nothing`…).
+  - **Deux admins en même temps** (`server/races/agreed.rs`) : `of_two_openings_the_second_is_asked_again`, `of_two_shorter_durations_the_second_is_asked_again`, `a_role_given_while_it_is_deleted_is_asked_again`.
+  - **F610** : `what_is_explained_is_what_requests_get`, `the_switch_of_the_server_is_explained`, `a_guest_is_explained_where_they_were_moved`, `only_an_admin_sees_as_someone`.
+  - **Limites** : écrire, réagir et parler expliqués d'après leur liste, appliquée par T275 ; la ligne de commande ne peut pas encore donner l'accord (T279).
+  - **Revue** : `code-review medium`, deux remarques, une corrigée, l'autre est la limite de la ligne de commande ; accord, rangement, rôles et explications lus par l'orchestrateur.
+- [x] **T272** — Client : onglet « Membres » et page d'un non-admin (dev senior, normale).
+  - **Fait le 01/01/2027** : pastilles, croix et « + », filtre « Tous » ou « Visiteurs » avec leurs nombres ; onglets selon les droits, repli et bandeau ; fiche en lecture. Menu Membre ou Admin, « Promouvoir » et « Rétrograder » supprimés.
+  - **F594** : `roles_come_and_go_by_their_pill`, `what_i_may_not_give_is_not_offered`, `a_role_gains_a_right_while_it_is_given`, `the_roles_that_i_hand`, `roles_are_given_by_whoever_may`, `an_invisible_member_is_given_a_role`.
+  - **F601** : `each_right_opens_its_own_tabs`, `the_tabs_add_up`, `a_tab_lost_while_typing`, `the_settings_of_a_channel_are_for_the_admins`, `a_row_without_any_command`. **F616** : `the_visitors_alone`, `the_number_follows_a_role_at_once`, `the_filter_with_a_search_and_see_more`.
+  - **Revue** : `code-review medium`, trois remarques, corrigées.

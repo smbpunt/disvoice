@@ -228,6 +228,11 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X227** (T269) — Parcourir la banque de GIF demande de pouvoir envoyer un fichier quelque part, ou « Voir les membres et leur écrire », ou « Gérer les GIF ».
 - **X228** (T269) — Un nom de rôle inconnu dans le fichier n'empêche pas le serveur de démarrer : le fichier est laissé tel quel, signalé, et le serveur garde ses derniers réglages.
 - **X229** (T270) — À la création d'un rôle, la couleur se choisit par son nom dans un menu ; au départ, parent « Tout le monde » et couleur bleue. Un droit venu de plusieurs ancêtres cite le plus proche.
+- **X230** (T271) — L'accord vaut pour un effet précis : mêmes canaux, mêmes rôles, mêmes durées, même nombre de porteurs. Le nombre de messages et de fichiers, qui change à chaque seconde, n'en fait pas partie. Un accord devenu sans objet est accepté. 50 canaux listés au plus, avec le total.
+- **X231** (T271) — Supprimer un rôle ne demande rien si personne ne perd la vue d'un canal. Le filtre des membres par rôle prend les porteurs directs, pas ceux des rôles enfants.
+- **X232** (T271) — « Voir comme » dit « ne voit pas le canal » avant « musique et vidéos désactivées ».
+- **X233** (T272) — Les nombres du filtre me comptent, avec connectés et absents, et suivent la recherche. « + » est masqué quand il n'y a rien à donner.
+- **X234** (T272) — « Gérer les membres » perdu pendant qu'on tape le pseudo d'un autre : il n'est pas envoyé, le bandeau le dit, et un bannissement en préparation se ferme. Un membre qui sort du filtre « Visiteurs » pendant la saisie : le pseudo tapé est enregistré.
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

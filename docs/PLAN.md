@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 01/01/2027
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 à 153 faites, publiées sur `main` ; suite : étape 154 (T271, T272). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Avant T271, ne pas essayer `main` sur un serveur aux messages utiles : déplacer un canal peut raccourcir sa garde sans confirmation. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 à 154 faites, publiées sur `main` ; suite : étape 155 (T273, T274). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,12 +83,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T265 à T270 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265 à T272 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T271** — **Serveur : accord, durées de garde, « Voir comme »** (F596, F609, F610, F614).
-  - `confirmation_required` pour chaque cas, calculé dans la transaction ; garde additionnée canal par canal ; nettoyage lancé après tout changement qui raccourcit, déplacement compris ; `explain_access`.
-  - Tests : chaque cas de F609 et F614 ; accord périmé, deux admins en même temps ; accord d'un non-admin, sans aucun rôle dans la réponse ; canal à durée propre exclu ; filtre des membres hors ligne par rôle (il manque à T270 pour lister tous les porteurs) ; raisons de « Voir comme », comparées à de vraies demandes pour les actions déjà appliquées.
-- [ ] **T272** — **Client : onglet « Membres » et page d'un non-admin** (F594, F601, F616). Pastilles, croix et « + » selon les rôles que je peux donner, filtre et nombre, fiche en lecture (F310) ; onglets selon les droits, repli quand un droit se perd. Tests : chaque droit seul ; filtre avec recherche et « Voir plus » ; ligne sur laquelle je ne peux rien ; droit perdu pendant une saisie.
 - [ ] **T273** — **Serveur : lire depuis l'accès** (F54 à F56, F608). Migration `0031`, `channel_access`, `reconcile_access` à chaque changement et à la première connexion ; un plancher par canal dans les pages, la recherche, les épinglés, les citations, les fichiers, les aperçus, les mentions et les non-lus ; `history_floor` disparaît. Tests : ceux de F608 pour chaque cause ; invité du vocal ; membre absent, banni, jamais venu ; mesure à 1 000 identités et 100 canaux.
 - [ ] **T274** — **Client : demander d'abord et « Voir comme »** (F596, F609, F610, F614). La fenêtre pour chaque cas, mise à jour si l'état a changé ; l'œil sur les rôles, les membres et les canaux, la page et ses raisons. Porteurs absents d'un rôle, lus par le filtre de T271. Tests : chaque cas de F609 ; annuler remet la ligne à sa place ; Échap ; chaque raison en français et en anglais.
 - [ ] **T275** — **Serveur : écrire, réagir, parler et effet immédiat** (F110, F429, F543, F600, F605, F607).
@@ -99,7 +95,7 @@ Faites : T265 à T270 ([history.md](v1.16/history.md)). Chaque tâche écrit ses
   - `presence(lecteur, cible)` pour l'état de connexion, arrivées, départs, statuts, pseudos, photos, rôles, coupures ; nom et photo des présents d'un vocal ; fiche, recherche, nombre, mentions, et noms cités dans un canal (X218) ; droit testé en tête de `admit`.
   - Tests : ceux de F602, où **tout ce que reçoit un visiteur est relu** pendant un scénario complet ; groupes compris ; Invisible et absent impossibles à distinguer.
 - [ ] **T278** — **Client : couleur des pseudos** (F617). Teinte par thème dans `crates/theme` ; chat et liste des membres ; messages déjà chargés mis à jour. Tests : contraste sur les cinq thèmes, un thème importé et une image de fond ; rôle recoloré, déplacé, supprimé ; auteur absent.
-- [ ] **T279** — **Serveur : rôles dans le fichier, MCP, bot et ligne de commande** (F597, F618). Blocs `[[roles]]`, refus avec la ligne, lignes `expose` du plan, commandes de `disvoice-cli` ; fichier fourni et ses commentaires ; serveur neuf. Tests : ceux de F618 ; serveur neuf vu par un nouveau venu ; suppression d'un rôle sans `allow_deletions`.
+- [ ] **T279** — **Serveur : rôles dans le fichier, MCP, bot et ligne de commande** (F597, F618). Blocs `[[roles]]`, refus avec la ligne, lignes `expose` du plan, commandes de `disvoice-cli`, dont l'accord demandé par T271 (déplacer un canal, supprimer une catégorie) ; fichier fourni et ses commentaires ; serveur neuf. Tests : ceux de F618 ; serveur neuf vu par un nouveau venu ; suppression d'un rôle sans `allow_deletions`.
 - [ ] **T280** — **Client : l'application selon mes droits** (F321, F375, F378, F602, F603, F605, F607). Saisie remplacée par sa raison, micro grisé, « écoute seulement », réagir sans écrire, conversation en lecture seule, liste des admins et modérateurs, canal fermé pendant qu'on le lit, aucun canal. Tests : chaque droit retiré à chaud, brouillon gardé ; visiteur en vocal ; un droit rendu.
 - [ ] **T281** — **Recette et version `0.16.0-beta.1`.** Recette de F592 à F618 et des exigences modifiées dans `v1.16/acceptance.md`, tests complets, mesures, spec comparée au code, essais triés, index (`SPEC.md`, `DECISIONS.md`, `HISTORY.md`, `ROADMAP.md`), `PRIVACY.md`, `MCP.md`, `BOT.md`. Dans les notes de version : refermer les canaux réservés avant de donner Membre (X193). Le tag attend l'accord de Bastien.
 
