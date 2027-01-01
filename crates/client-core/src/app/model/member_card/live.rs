@@ -1,7 +1,7 @@
 //! The open card follows its member (F311): its profile is asked again on
 //! `profile_changed`, on `profile_features_changed`, after a
 //! synchronization and after the `ack` of a request of the card; the
-//! nickname, the role and the picture follow their own events. A step
+//! nickname, the roles and the picture follow their own events. A step
 //! whose action is no longer offered goes away.
 
 use disvoice_protocol::{
@@ -14,7 +14,7 @@ use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
 use super::{CardPurpose, CardStep, Fetched, MemberCard, ReadIn};
-use crate::i18n::{AdminAction, ConnectionText, MemberCardText, Translated};
+use crate::i18n::{ConnectionText, MemberCardText, Translated};
 use crate::servers::{ConnectionStatus, RequestError, ServerEvent, ServerEventKind, ServerId};
 
 impl AppModel {
@@ -83,9 +83,8 @@ impl AppModel {
     }
 
     /// A request of the card refused: said in the banner.
-    pub(crate) fn card_failed(&mut self, server: ServerId, why: CardPurpose, error: &RequestError) {
+    pub(crate) fn card_failed(&mut self, why: CardPurpose, error: &RequestError) {
         match why {
-            CardPurpose::Role => self.admin_failed(server, AdminAction::SetRole, error),
             CardPurpose::Removal(removal) => {
                 let (zone, error) = (self.zone, error.clone());
                 self.say(move |lang| {

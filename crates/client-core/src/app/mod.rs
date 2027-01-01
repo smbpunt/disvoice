@@ -152,7 +152,7 @@ pub use intent::{
     AdminTab, AdminTarget, Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent,
     KeyPress, LogLevelFilter, MemberList, Moderation, ModifierKey, Modifiers, ParticipantIntent,
     PlaceSpot, RoleSpot, SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine,
-    Slider, Step, TrackPoint, UnheardIntent,
+    ShownMembers, Slider, Step, TrackPoint, UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -257,9 +257,9 @@ pub use view::{
     CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
     ChannelSettingsView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
-    ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView,
-    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
-    MemberCommandsView, MemberGroupView, MemberMenuView, MemberSearchView, MemberView, MembersView,
+    ExportStatus, ExportView, FieldView, FingerprintView, GearView, HistoryView, HomeCardView,
+    HomeView, IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
+    MemberFilterView, MemberGroupView, MemberMenuView, MemberSearchView, MemberView, MembersView,
     MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
     NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParticipantIcon, ParticipantView,
     PasswordView, PushToTalkView, RemoveServerView, SendingView, ServerItem, ServerMenuItem,

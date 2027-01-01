@@ -2,6 +2,7 @@
 //! F199, F236, F469): what every tab shares, then each tab from its module.
 
 use super::super::intent::AdminTab;
+use super::super::model::admin::page;
 use super::super::panels::admin::AdminPanel;
 use super::super::states::ServerStates;
 use super::admin_types::AdminView;
@@ -19,9 +20,11 @@ mod roles;
 mod server;
 
 pub use channel_settings::ChannelSettingsView;
-pub use channels::{AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView};
+pub use channels::{
+    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, GearView,
+};
 pub use member_types::{
-    AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberCommandsView,
+    AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberFilterView,
     MemberGroupView, MemberSearchView,
 };
 pub use parts::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
@@ -47,6 +50,7 @@ pub(super) fn view(
             .and_then(|card| member_card::view(model, card, states))
             .map(Box::new),
         question: parts::question(panel, model.admin_page_waits(), lang),
+        tabs: page::tabs(state).collect(),
         tab: panel.tab,
         error: panel
             .error

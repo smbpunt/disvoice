@@ -13,8 +13,6 @@ use crate::theme::Theme;
 /// The pill. `id`: a name of its own on the page, that of the member and of
 /// the role. A long name is cut where there is no room; in a row of pills, the
 /// row wraps.
-// Only the tests draw it until T272.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(super) fn role_pill(id: &str, view: &PillView, pen: Pen<'_>) -> Div {
     let t = pen.theme;
     let selector = format!("pill-{id}");

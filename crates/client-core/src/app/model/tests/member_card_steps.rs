@@ -5,12 +5,10 @@
 use crate::state::Role;
 use disvoice_protocol::{ClientMessage, LinkSite, ProfileRequest};
 
-use super::member_card::{SERVER, card, fetched, link, open_with, profile, reply};
-use super::member_card_admin::{act, admin, admin_labels, request};
-use super::{BOB, SALON, channel, user};
-use crate::app::command::Purpose;
+use super::member_card::{SERVER, card, link, open_with, profile};
+use super::member_card_admin::{act, admin, request};
+use super::{BOB, Harness, SALON, channel, user};
 use crate::app::intent::{BanChoice, Intent, MemberCardIntent};
-use crate::app::model::member_card::CardPurpose;
 
 /// F306: while the card is open, a click meant for the page behind does
 /// nothing (the interface swallows the press that closes it).
@@ -55,24 +53,22 @@ fn a_press_outside_closes_the_card_at_any_step() {
     }
 }
 
-/// F311: no event follows the role of a member offline; the `ack` of the
-/// change reads the profile again, and the card offers the other role.
+/// F311, F616: a role given from the page under the card to a member offline
+/// shows on the card.
 #[test]
-fn a_role_given_is_read_again_after_its_ack() {
+fn a_role_given_to_someone_away_shows_on_the_card() {
     let mut harness = admin();
     let mut absent = profile(7, "carl");
     absent.status = None;
-    open_with(&mut harness, 7, absent.clone());
-    let promote = request(&harness.intent(act(MemberCardIntent::SetRole(Role::Admin))));
-    let (_, purpose) = promote.expect("set_role");
-    assert_eq!(purpose, Purpose::Card(CardPurpose::Role));
-    let commands = harness
-        .model
-        .request_answered(SERVER, purpose, Ok(()), &harness.states);
-    let ticket = fetched(&commands, 7).expect("read again");
-    absent.standing = crate::state::role::fixtures::standing(Role::Admin);
-    reply(&mut harness, ticket, absent);
-    assert!(admin_labels(&harness).contains(&"Rétrograder".to_owned()));
+    open_with(&mut harness, 7, absent);
+    let roles = |harness: &Harness| {
+        let roles = card(harness).roles.into_iter();
+        roles.map(|role| role.label).collect::<Vec<_>>()
+    };
+    assert_eq!(roles(&harness), ["Visiteur"]);
+    let given = crate::state::role::fixtures::role_of(user(7), Role::Admin);
+    harness.message(SERVER, given);
+    assert_eq!(roles(&harness), ["Admin"]);
 }
 
 /// F296: a link no longer in the profile is not removed.

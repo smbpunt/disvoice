@@ -2,7 +2,7 @@
 //! and which one gives a right. Only to show them and to offer what the server
 //! takes; what I may do myself is read in `rights.rs`.
 
-use disvoice_protocol::{Access, RoleId, RoleInfo, RoleKind, RoleSettings, ServerRight};
+use disvoice_protocol::{Access, RoleId, RoleInfo, RoleKind, RoleSettings, ServerRight, Standing};
 
 use super::ServerState;
 
@@ -76,6 +76,19 @@ impl<'a> Roles<'a> {
     /// Those of this nature, the highest first.
     pub(crate) fn of(self, wanted: Nature) -> impl Iterator<Item = &'a RoleInfo> {
         self.list.iter().filter(move |role| nature(role) == wanted)
+    }
+
+    /// Those of someone, the highest first; that of the visitors for whoever
+    /// was given none. One deleted since is not there.
+    pub(crate) fn held(self, standing: &Standing) -> impl Iterator<Item = &'a RoleInfo> {
+        let held = standing.roles.as_slice();
+        self.list.iter().filter(move |role| held.contains(&role.id))
+    }
+
+    /// Was this someone given no role?
+    pub(crate) fn is_visitor(self, standing: &Standing) -> bool {
+        self.held(standing)
+            .any(|role| nature(role) == Nature::Visitor)
     }
 
     fn settings(self, id: RoleId) -> Option<&'a RoleSettings> {

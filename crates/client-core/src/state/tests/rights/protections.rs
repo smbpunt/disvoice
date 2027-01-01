@@ -4,7 +4,9 @@
 use disvoice_protocol::{Protection, Protections};
 
 use super::*;
-use crate::state::role::fixtures::{role_id, standing};
+use crate::state::role::fixtures::{
+    FRIEND, RAID, giving, holding, role_id, standing, with_created,
+};
 
 const BOB: u64 = 2;
 
@@ -106,5 +108,42 @@ fn the_voice_is_moderated_where_it_is_seen() {
         }
         state.roles = roles(Role::Admin);
         assert!(state.may_on(id(BOB), MemberGesture::Mute));
+    }
+}
+
+/// F594: whoever gives roles gives those that the server tells them, to anyone
+/// but an admin or themself, and takes them from whoever does not give roles
+/// too, known by their profile or connected; an admin does all of it, but with
+/// the roles that nobody gives.
+#[test]
+fn the_roles_that_i_hand() {
+    use MemberGesture::{GiveRole, TakeRole};
+    let role = |id| disvoice_protocol::RoleId::new(id).unwrap();
+    let mut state = holder(GivenRight::GiveRoles, &[]);
+    state.roles = giving(&[GivenRight::GiveRoles], &[FRIEND]);
+    let cases: [(&[Protection], bool, bool); 4] = [
+        (&[], true, true),
+        (&[Protection::ManageMembers], true, true),
+        (&[Protection::GiveRoles], true, false),
+        (&[Protection::Admin], false, false),
+    ];
+    for (protections, gives, takes) in cases {
+        let told = holding(&[FRIEND], protections);
+        let may = |gesture| state.may_on_known(id(BOB), Some(&told), gesture);
+        assert_eq!(may(GiveRole(role(FRIEND))), gives, "{protections:?}");
+        assert_eq!(may(TakeRole(role(FRIEND))), takes, "{protections:?}");
+        for other in [1, 2, 3, RAID] {
+            assert!(!may(GiveRole(role(other))) && !may(TakeRole(role(other))));
+        }
+    }
+    let admin = with_created(roles(Role::Admin));
+    state.roles = admin;
+    let chief = standing(Role::Admin);
+    let may = |who, gesture| state.may_on_known(id(who), Some(&chief), gesture);
+    for (other, handed) in [(1, true), (2, false), (3, false), (RAID, true), (99, false)] {
+        for gesture in [GiveRole(role(other)), TakeRole(role(other))] {
+            assert_eq!(may(BOB, gesture), handed, "{other}");
+            assert!(!may(1, gesture), "nor on me");
+        }
     }
 }

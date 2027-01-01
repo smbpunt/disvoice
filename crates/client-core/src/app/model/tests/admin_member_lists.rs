@@ -191,7 +191,7 @@ fn an_arrival_changes_group_at_once() {
     assert_eq!((online, offline), (vec![ME, BOB, 5], vec![6]));
     server.offline.remove(0);
     let commands = due(&mut harness);
-    assert_eq!(answer_all(&mut harness, commands, &server), 2);
+    assert_eq!(answer_all(&mut harness, commands, &server), 3);
     assert_eq!(groups(&harness).0[1], "Hors ligne · 1");
     // A ban lifted elsewhere, and the member back before the pages.
     harness.arrives(7);
@@ -244,7 +244,7 @@ fn see_more_while_the_list_moves() {
     shown.dedup();
     assert_eq!(shown.len(), count, "nobody twice");
     let commands = due(&mut harness);
-    assert_eq!(answer_all(&mut harness, commands, &server), 3);
+    assert_eq!(answer_all(&mut harness, commands, &server), 4);
     let (titles, _, offline) = groups(&harness);
     assert_eq!(titles[1], "Hors ligne · 120");
     let expected: Vec<u64> = std::iter::once(BOB).chain((30..129).rev()).collect();
@@ -263,7 +263,7 @@ fn nothing_is_asked_from_another_tab() {
     assert_eq!(harness.model.members_due_in(), None);
     advance(&mut harness, Duration::from_secs(5));
     let commands = harness.intent(show(AdminTab::Members));
-    assert_eq!(answer_all(&mut harness, commands, &server), 2);
+    assert_eq!(answer_all(&mut harness, commands, &server), 3);
     assert_eq!(groups(&harness).2, [5]);
 }
 
@@ -291,7 +291,7 @@ fn the_lists_wait_for_the_server() {
     let mut commands = harness.event(A, ServerEventKind::Synchronized);
     let connected = ServerEventKind::Status(ConnectionStatus::Connected);
     commands.extend(harness.event(A, connected));
-    assert_eq!(answer_all(&mut harness, commands, &server), 2);
+    assert_eq!(answer_all(&mut harness, commands, &server), 3);
     assert_eq!(groups(&harness).2, [6, 5]);
 }
 
@@ -316,7 +316,7 @@ fn a_refused_page_is_said() {
     assert_eq!(groups(&harness).2.len(), 50);
     advance(&mut harness, Duration::from_secs(1));
     let commands = harness.intent(retry.intent);
-    assert_eq!(answer_all(&mut harness, commands, &server), 3);
+    assert_eq!(answer_all(&mut harness, commands, &server), 4);
     assert_eq!(panel(&harness).members.failed, None);
     assert_eq!(groups(&harness).2.len(), 100);
 }
@@ -330,8 +330,8 @@ fn the_dropdown_leaves_with_its_row() {
         bans: Vec::new(),
     };
     let mut harness = members_tab(&server);
-    let role = row(&harness, 5).commands.unwrap().role;
-    harness.intent(role.opening().unwrap());
+    let add = row(&harness, 5).add.expect("roles to give");
+    harness.intent(add.opening().unwrap());
     assert!(harness.view().open_select.is_some());
     server.offline.clear();
     advance(&mut harness, Duration::from_secs(1));

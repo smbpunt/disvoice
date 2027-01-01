@@ -25,6 +25,8 @@ use super::super::model::member_card::rights::{
 use super::super::model::member_card::{CardStep, Fetched, MemberCard, nickname};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
+use super::admin::PillView;
+use super::admin::parts::pills;
 use super::moderation::ModerationView;
 use super::{ConfirmView, NameView, moderation, panels};
 use crate::i18n::{
@@ -32,7 +34,7 @@ use crate::i18n::{
     MemberCardLabel, MemberCardText, PresenceLabel, SettingsLabel, VoiceLabel,
 };
 use crate::profile::link_address;
-use crate::state::{Role, ServerState};
+use crate::state::ServerState;
 
 /// The open card, if its server is still known.
 pub(super) fn view(
@@ -74,6 +76,7 @@ pub(super) fn view(
                 .map(CardLoss::Tagline),
         ),
         links: links(profile, loss, lang),
+        roles: roles(card, state),
         facts: profile
             .map(|profile| facts(profile, model, lang))
             .unwrap_or_default(),
@@ -228,7 +231,15 @@ fn status_label(status: Option<Status>, lang: Lang) -> String {
     }
 }
 
-/// "Member since…", role and number of messages (F307).
+/// Their roles: those of the profile, otherwise of the online list.
+fn roles(card: &MemberCard, state: &ServerState) -> Vec<PillView> {
+    let read = card.profile.profile().map(|profile| &profile.standing);
+    let online = || state.online_user(card.user).map(|user| &user.standing);
+    let standing = read.or_else(online);
+    standing.map_or_else(Vec::new, |standing| pills(state, standing, |_| None))
+}
+
+/// "Member since…" and number of messages (F307).
 fn facts(profile: &Profile, model: &AppModel, lang: Lang) -> Vec<String> {
     let since = DateTime::<Utc>::from_timestamp_millis(profile.member_since.0)
         .map(|utc| {
@@ -238,9 +249,6 @@ fn facts(profile: &Profile, model: &AppModel, lang: Lang) -> Vec<String> {
         .unwrap_or_default();
     vec![
         MemberCardText::MemberSince(since).text(lang),
-        MemberCardLabel::Role(Role::of(&profile.standing))
-            .text(lang)
-            .to_owned(),
         MemberCardText::Messages(profile.message_count.get()).text(lang),
     ]
 }
@@ -285,10 +293,6 @@ fn admin(actions: &[CardAction], kick: Option<ConfirmView>, lang: Lang) -> Optio
         .filter_map(|action| {
             let (label, intent) = match action {
                 CardAction::Ban => (AdminLabel::StartBan.text(lang), MemberCardIntent::StartBan),
-                CardAction::Role(role) => (
-                    AdminLabel::GiveRole(*role).text(lang),
-                    MemberCardIntent::SetRole(*role),
-                ),
                 CardAction::EditMine
                 | CardAction::SendDirect
                 | CardAction::Block

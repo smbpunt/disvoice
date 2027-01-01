@@ -13,6 +13,7 @@ use super::super::super::view::ChannelKindView;
 use super::{Form, Request, command, moves};
 use crate::i18n::{AdminAction, AdminLabel};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// An action of the tab: what it sends, if anything.
 pub(super) fn act(
@@ -40,8 +41,9 @@ pub(super) fn act(
             None
         }
         AdminChannelIntent::OpenSettings(channel) => {
-            let exists = state.channel(channel).is_some();
-            form.panel.show_settings(exists.then_some(channel));
+            // The settings are for the admins (F601).
+            let shown = state.channel(channel).is_some() && state.may(ServerRight::Administer);
+            form.panel.show_settings(shown.then_some(channel));
             None
         }
         AdminChannelIntent::CloseSettings => {

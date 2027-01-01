@@ -5,7 +5,7 @@
 
 use disvoice_client_core::app::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardPlacement,
-    CardStepView, ConfirmView, Field, Intent, MemberCardView,
+    CardStepView, ConfirmView, Field, Intent, MemberCardView, PillView,
 };
 use disvoice_client_core::i18n::MemberCardLabel;
 use gpui::{
@@ -15,12 +15,13 @@ use gpui::{
 };
 
 use super::controls::{chip, danger_chip};
+use super::role_pill::role_pill;
 use super::slider::slider;
 use super::widgets::{
     AvatarSize, ButtonKind, Face, Ground, Look, TIP_LAYER, avatar, button, caption, confirm,
     inline_name, raised, status_avatar,
 };
-use super::{Ctx, link_warning, moderation};
+use super::{Ctx, Pen, link_warning, moderation};
 use crate::icons;
 use crate::keys::MEMBER_CARD;
 use crate::site_icons;
@@ -95,6 +96,7 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
             with_trash(text, card.remove_tagline.as_ref(), ctx)
         }))
         .children((!card.links.is_empty()).then(|| links(&card.links, ctx)))
+        .children((!card.roles.is_empty()).then(|| roles(&card.roles, ctx)))
         .children((!card.facts.is_empty()).then(|| facts(&card.facts, t)))
         .children(card.loading.as_ref().map(|text| caption(text.clone(), t)))
         .children(card.server_muted.as_ref().map(|text| {
@@ -227,7 +229,14 @@ fn links(links: &[CardLinkView], ctx: &Ctx) -> Div {
     div().flex().flex_col().gap(t.space.sm).children(rows)
 }
 
-/// "Member since…", role, number of messages.
+/// Their roles, side by side then under one another (F310).
+fn roles(roles: &[PillView], ctx: &Ctx) -> Div {
+    let pills = roles.iter();
+    let pills = pills.map(|pill| role_pill(&format!("card-{}", pill.id), pill, Pen::from(ctx)));
+    row(ctx.theme).children(pills)
+}
+
+/// "Member since…", number of messages.
 fn facts(facts: &[String], t: &Theme) -> Div {
     div()
         .flex()
@@ -236,7 +245,7 @@ fn facts(facts: &[String], t: &Theme) -> Div {
         .children(facts.iter().map(|fact| caption(fact.clone(), t)))
 }
 
-/// Kick, ban, role (F310).
+/// Kick, ban (F310).
 fn admin_actions(admin: &CardAdminView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let actions = admin.buttons.iter().enumerate().map(|(index, action)| {

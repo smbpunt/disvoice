@@ -1,6 +1,6 @@
-//! What the interface shows of the roles until it has a page for them (T272):
-//! an admin, or not. The roles themselves are those of protocol 17; what they
-//! allow is read in `rights.rs`, never from here.
+//! An admin, or not: what the banners, the label under my nickname, the command
+//! line, the bot and the MCP server say of someone. The roles themselves are
+//! in `roles.rs`; what they allow is read in `rights.rs`, never from here.
 
 use disvoice_protocol::{Access, Protection, RoleKind, RoleRequest, RolesView, Standing, UserId};
 #[cfg(feature = "share")]
@@ -51,12 +51,6 @@ impl ServerState {
     /// Am I an admin?
     pub fn role(&self) -> Role {
         Role::mine(&self.roles)
-    }
-
-    /// The request that gives this role to `user`.
-    #[cfg(feature = "share")]
-    pub(crate) fn role_request(&self, user: UserId, role: Role) -> Option<RoleRequest> {
-        role.request(user, &self.roles)
     }
 
     /// Does this message tell me my roles, changed or not?

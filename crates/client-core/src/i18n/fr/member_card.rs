@@ -2,8 +2,6 @@
 
 use disvoice_protocol::LinkSite;
 
-use crate::state::Role;
-
 use crate::i18n::member_card::{CardRemoval, MemberCardLabel, MemberCardText};
 
 pub(crate) fn label(label: MemberCardLabel) -> &'static str {
@@ -21,8 +19,6 @@ pub(crate) fn label(label: MemberCardLabel) -> &'static str {
         MemberCardLabel::RemoveAvatar => "Retirer la photo",
         MemberCardLabel::OpenLinkQuestion => "Ouvrir ce lien dans votre navigateur ?",
         MemberCardLabel::Open => "Ouvrir",
-        MemberCardLabel::Role(Role::Member) => "Membre",
-        MemberCardLabel::Role(Role::Admin) => "Admin",
         MemberCardLabel::Site(site) => site_name(site),
         MemberCardLabel::DatePattern => "%d/%m/%Y",
     }

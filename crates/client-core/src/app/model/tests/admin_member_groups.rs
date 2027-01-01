@@ -36,10 +36,9 @@ fn an_invisible_member_is_a_member_gone() {
         let commands = due(&mut harness);
         answer_all(&mut harness, commands, &server);
         let place = groups(&harness).2.iter().position(|id| *id == leaving);
-        let mut row = row(&harness, leaving);
+        let row = row(&harness, leaving);
         assert_eq!(row.seen.as_deref(), Some("à l'instant"));
-        let commands = row.commands.as_mut().unwrap();
-        assert_eq!(commands.kick, None);
+        assert_eq!(row.kick, None);
         let named = format!("{row:?}");
         (place, named.replace(&leaving.to_string(), "x"))
     };
@@ -68,7 +67,7 @@ fn an_invisible_member_in_voice_is_online() {
     harness.arrives(5);
     assert_eq!(groups(&harness).2, [6]);
     let in_voice = row(&harness, 5);
-    assert!(in_voice.commands.unwrap().kick.is_some());
+    assert!(in_voice.kick.is_some());
     assert_eq!(in_voice.seen, None);
     server.offline.remove(0);
     let commands = due(&mut harness);
@@ -188,7 +187,7 @@ fn the_end_of_a_ban_empties_its_row() {
     server.offline = vec![gone(7, 1)];
     server.bans.clear();
     let commands = due(&mut harness);
-    assert_eq!(answer_all(&mut harness, commands, &server), 2);
+    assert_eq!(answer_all(&mut harness, commands, &server), 3);
     assert_eq!(panel(&harness).members.banned, None);
     assert_eq!(groups(&harness).2, [7]);
 }

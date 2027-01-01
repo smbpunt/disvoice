@@ -7,10 +7,10 @@ use disvoice_protocol::{
 };
 use disvoice_server::RunningServer;
 
-use super::admin::member_id;
+use super::admin::{member_id, set_admin};
 use super::profile::reader;
 use super::{Client, WAIT};
-use crate::app::intent::{AdminIntent, AdminMemberIntent, Intent};
+use crate::app::intent::{AdminIntent, Intent};
 use crate::connection::Connection;
 use crate::state::Role;
 
@@ -40,9 +40,10 @@ impl RawAdmin {
     pub(super) async fn named_by(first: &mut Client, server: &RunningServer) -> Self {
         let (connection, identity) = reader(server).await;
         let id = member_id(first, "lecteur").await;
-        first.send(Intent::Admin(AdminIntent::Members(
-            AdminMemberIntent::SetRole(id, Role::Admin),
-        )));
+        first.send(Intent::Admin(AdminIntent::Members(set_admin(
+            id,
+            Role::Admin,
+        ))));
         let mut named = Self {
             connection,
             _identity: identity,

@@ -305,8 +305,10 @@ impl AppModel {
                 let stopped = self
                     .slot(server)
                     .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
-                let row = self.nickname_row(CardTarget::new(server, user), states);
-                (!stopped && row != Row::Gone, row == Row::Shown)
+                return match self.nickname_row(CardTarget::new(server, user), states) {
+                    _ if stopped => Row::Gone,
+                    row => row,
+                };
             }
         };
         match (exists, shown) {

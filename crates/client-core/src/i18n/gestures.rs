@@ -7,6 +7,8 @@ use super::{Lang, en, fr};
 pub enum GestureLabel {
     /// What was being renamed no longer exists: banner (F568).
     NameGone,
+    /// I may no longer change the nickname being typed: banner (F601).
+    NameRefused,
     /// Its server was away when the field was left (F568, F579).
     NameUnsaved,
     /// Beside a trash, or in place of a text, after the first press (F569).

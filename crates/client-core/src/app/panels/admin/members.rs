@@ -1,20 +1,23 @@
-//! "Members" tab of the admin menu (F41, F584): its search, its lists, who
-//! is in which group, the ban being prepared and the pure rules of its
+//! "Members" tab of the admin menu (F41, F584, F616): its search, its filter,
+//! its lists, who is in which group, the ban being prepared and the pure rules of its
 //! duration.
 
 use std::collections::HashSet;
 
 use disvoice_protocol::{
-    Ban, BanDuration, BanSeconds, MemberQuery, OfflineMember, OnlineUser, UserId,
+    Ban, BanDuration, BanSeconds, MemberQuery, OfflineMember, OnlineUser, RoleId, UserId,
 };
 use disvoice_text::matches_nickname;
 
 use super::super::super::field_text::{FieldText, Revisions};
 use super::super::super::focus::{BanEntry, Form};
-use super::super::super::intent::{BanChoice, SelectId};
+use super::super::super::intent::{
+    AdminIntent, AdminMemberIntent, BanChoice, Intent, MemberList, SelectId, ShownMembers,
+};
 use super::super::super::member_lists::{Lists, MemberLists};
 use crate::i18n::{AdminLabel, Translated};
 use crate::state::ServerState;
+use crate::state::rights::MemberGesture;
 
 /// Ban being prepared.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +32,8 @@ pub(crate) struct BanDraft {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MembersPanel {
     pub(crate) search: FieldText,
+    /// Everyone, or the visitors alone.
+    pub(crate) filter: ShownMembers,
     pub(crate) lists: MemberLists,
     pub(crate) ban: Option<BanDraft>,
 }
@@ -46,6 +51,7 @@ impl MembersPanel {
     pub(super) fn new(revisions: &mut Revisions) -> Self {
         Self {
             search: FieldText::written("", revisions),
+            filter: ShownMembers::Everyone,
             lists: MemberLists::default(),
             ban: None,
         }
@@ -74,27 +80,61 @@ impl MembersPanel {
         MemberQuery::new(self.search.text()).ok()
     }
 
-    /// Those I see connected, me included, in the order of their column.
+    /// Those shown that I see connected, me included, in the order of their
+    /// column.
     pub(crate) fn online<'a>(&self, state: &'a ServerState) -> Vec<&'a OnlineUser> {
+        self.online_in(self.filter, state)
+    }
+
+    fn online_in<'a>(&self, filter: ShownMembers, state: &'a ServerState) -> Vec<&'a OnlineUser> {
         let query = self.query();
         let mut online = state.column();
-        online.retain(|user| found(query.as_ref(), user.nickname.as_str()));
+        online.retain(|user| {
+            let kept = match filter {
+                ShownMembers::Everyone => true,
+                ShownMembers::Visitors => state.roles().is_visitor(&user.standing),
+            };
+            kept && found(query.as_ref(), user.nickname.as_str())
+        });
         online
     }
 
-    /// Those I do not see connected. Who arrives or is banned leaves at
-    /// once, before the pages are read again. Nothing here says who is
+    /// The list of those shown that I do not see connected.
+    pub(crate) fn offline_list(&self) -> MemberList {
+        match self.filter {
+            ShownMembers::Everyone => MemberList::Offline,
+            ShownMembers::Visitors => MemberList::Visitors,
+        }
+    }
+
+    /// Those shown that I do not see connected. Who arrives or is banned leaves
+    /// at once, before the pages are read again. Nothing here says who is
     /// invisible: their row is the one of anybody gone (F586).
     pub(crate) fn offline(&self, state: &ServerState) -> Group<'_, OfflineMember> {
+        self.offline_in(self.filter, state)
+    }
+
+    /// How many answer the search under this filter, connected or not; `None`:
+    /// not known yet.
+    pub(crate) fn count(&self, filter: ShownMembers, state: &ServerState) -> Option<u64> {
+        let offline = self.offline_in(filter, state).total?;
+        Some(offline + self.online_in(filter, state).len() as u64)
+    }
+
+    fn offline_in(&self, filter: ShownMembers, state: &ServerState) -> Group<'_, OfflineMember> {
         let Some(lists) = self.lists.shown() else {
             return Group::unknown();
+        };
+        let pages = match filter {
+            ShownMembers::Everyone => &lists.offline,
+            ShownMembers::Visitors => &lists.visitors,
         };
         let banned = lists.bans.rows().iter();
         let banned: HashSet<UserId> = banned.filter_map(member_of).collect();
         let elsewhere = |member: &OfflineMember| {
             is_online(state, member.user_id) || banned.contains(&member.user_id)
         };
-        self.group(lists, lists.offline.rows(), lists.offline.total(), |row| {
+        self.group(lists, pages.rows(), pages.total(), |row| {
             (
                 elsewhere(row),
                 found(self.query().as_ref(), row.nickname.as_str()),
@@ -137,25 +177,52 @@ impl MembersPanel {
         }
     }
 
-    /// The nickname of a member with a row I may act on: online or offline,
-    /// never me.
+    /// The nickname of a member with a row, connected or not, but for mine.
     pub(crate) fn nickname_of(&self, user: UserId, state: &ServerState) -> Option<String> {
+        self.nickname_in(self.filter, user, state)
+    }
+
+    fn nickname_in(
+        &self,
+        filter: ShownMembers,
+        user: UserId,
+        state: &ServerState,
+    ) -> Option<String> {
         if user == state.user_id() {
             return None;
         }
-        let online = self.online(state).into_iter();
+        let online = self.online_in(filter, state).into_iter();
         let online = online.filter(|known| known.user_id == user);
         let mut online = online.map(|known| known.nickname.to_string());
         online.next().or_else(|| {
-            let offline = self.offline(state).rows.into_iter();
+            let offline = self.offline_in(filter, state).rows.into_iter();
             let mut offline = offline.filter(|known| known.user_id == user);
             offline.next().map(|known| known.nickname.to_string())
         })
     }
 
-    /// Has this member no row any more, once nothing is awaited? Between a
-    /// departure and the pages that say it, nobody is gone.
+    /// May I do this to this member? What their row says of them counts for
+    /// whoever is not connected.
+    pub(crate) fn allows(&self, user: UserId, gesture: MemberGesture, state: &ServerState) -> bool {
+        let lists = self.lists.shown();
+        let mut rows = lists.iter().flat_map(|lists| {
+            let offline = lists.offline.rows().iter();
+            offline.chain(lists.visitors.rows())
+        });
+        let told = rows.find(|row| row.user_id == user);
+        state.may_on_known(user, told.map(|row| &row.standing), gesture)
+    }
+
+    /// Has this member no row any more, under no filter, once nothing is
+    /// awaited? Between a departure and the pages that say it, nobody is gone.
     pub(crate) fn is_gone(&self, user: UserId, state: &ServerState) -> bool {
+        let everyone = ShownMembers::Everyone;
+        self.lists.settled() && self.nickname_in(everyone, user, state).is_none()
+    }
+
+    /// Has this member no row under the filter chosen, once nothing is awaited:
+    /// gone, or given a role while the visitors are shown?
+    pub(crate) fn is_unseen(&self, user: UserId, state: &ServerState) -> bool {
         self.lists.settled() && self.nickname_of(user, state).is_none()
     }
 }
@@ -172,9 +239,16 @@ impl<R> Group<'_, R> {
 /// What the names of the dropdowns below start with.
 pub(crate) const ROLE_SELECT: &str = "member-role-";
 
-/// The dropdown of the role of a member.
+/// The dropdown of the roles to give to a member, by the "+" of their row.
 pub(crate) fn role_select(user: UserId) -> SelectId {
     SelectId::new(format!("{ROLE_SELECT}{user}"))
+}
+
+/// What a choice of this dropdown sends.
+pub(crate) fn give_role(user: UserId, role: RoleId) -> Intent {
+    Intent::Admin(AdminIntent::Members(AdminMemberIntent::GiveRole(
+        user, role,
+    )))
 }
 
 fn is_online(state: &ServerState, user: UserId) -> bool {

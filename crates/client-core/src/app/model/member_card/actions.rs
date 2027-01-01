@@ -13,7 +13,7 @@ use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
 use super::{CardPurpose, CardStep, MemberCard};
 use crate::i18n::{AdminAction, CardRemoval};
-use crate::state::{Role, ServerState};
+use crate::state::ServerState;
 
 impl AppModel {
     /// Is `action` offered by the open card now?
@@ -108,7 +108,7 @@ impl AppModel {
         }
     }
 
-    /// Kick, ban, role and removals from the profile, if offered.
+    /// Kick, ban and removals from the profile, if offered.
     pub(super) fn card_request(
         &mut self,
         asked: CardRequest,
@@ -121,7 +121,7 @@ impl AppModel {
             return Vec::new();
         };
         let offered = card_actions(card, state);
-        let Some((message, purpose)) = request((card, state), asked, &offered) else {
+        let Some((message, purpose)) = request(card, asked, &offered) else {
             return Vec::new();
         };
         let server = card.server;
@@ -144,8 +144,6 @@ pub(super) enum CardRequest {
     /// Confirmed ban, for the duration of the step (never the custom one,
     /// typed in "Members").
     Ban,
-    /// Give this role.
-    Role(Role),
     /// Clear the tagline.
     Tagline,
     /// Remove this link, if it is still in the profile.
@@ -157,7 +155,7 @@ pub(super) enum CardRequest {
 /// Request of an action of the card, if it is offered (and confirmed,
 /// for a ban).
 fn request(
-    (card, state): (&MemberCard, &ServerState),
+    card: &MemberCard,
     asked: CardRequest,
     offered: &[CardAction],
 ) -> Option<(ClientMessage, Purpose)> {
@@ -174,11 +172,6 @@ fn request(
             let duration = ban_duration(choice, "").ok()?;
             let message = ClientMessage::Ban { user_id, duration };
             (CardAction::Ban, message, Purpose::Admin(AdminAction::Ban))
-        }
-        CardRequest::Role(role) => {
-            let message = ClientMessage::Roles(state.role_request(user_id, role)?);
-            let purpose = Purpose::Card(CardPurpose::Role);
-            (CardAction::Role(role), message, purpose)
         }
         CardRequest::Tagline | CardRequest::Link(_) | CardRequest::Avatar => {
             removal_request(card, asked)?
@@ -210,7 +203,7 @@ fn removal_request(
             ProfileRequest::RemoveAvatar { user_id },
             CardRemoval::Avatar,
         ),
-        CardRequest::Kick | CardRequest::Ban | CardRequest::Role(_) => return None,
+        CardRequest::Kick | CardRequest::Ban => return None,
     };
     let message = ClientMessage::Profile(request);
     Some((

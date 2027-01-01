@@ -6,7 +6,8 @@
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
-    AdminIntent, AdminTarget, ChannelKindView, ConfirmView, Field, Intent, NameView,
+    AdminIntent, AdminTarget, ChannelId, ChannelKindView, ConfirmView, Field, GearView, Intent,
+    NameView,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
@@ -238,7 +239,8 @@ fn channel_row(view: &AdminChannelView, rank: Rank, ctx: &Ctx, cx: &App) -> Div 
         delete: &view.delete,
     };
     let sign = channel_sign(view.kind).into_any_element();
-    place_row(place, sign, div(), Some(gear(view, ctx)), ctx, cx)
+    let gear = view.gear.map(|shown| gear(view.id, shown, ctx));
+    place_row(place, sign, div(), gear, ctx, cx)
 }
 
 /// What a category and a channel share on their row.
@@ -299,20 +301,21 @@ fn place_row(
 }
 
 /// Opens the settings of the channel, or closes them when they are (F583).
-fn gear(view: &AdminChannelView, ctx: &Ctx) -> Stateful<Div> {
+fn gear(channel: ChannelId, shown: GearView, ctx: &Ctx) -> Stateful<Div> {
     let t = ctx.theme;
-    let (action, label) = if view.open {
-        (AdminChannelIntent::CloseSettings, AdminLabel::CloseSettings)
-    } else {
-        let open = AdminChannelIntent::OpenSettings(view.id);
-        (open, AdminLabel::ChannelSettings)
+    let (action, label, ground) = match shown {
+        GearView::Open => (
+            AdminChannelIntent::CloseSettings,
+            AdminLabel::CloseSettings,
+            t.color.selected,
+        ),
+        GearView::Closed => (
+            AdminChannelIntent::OpenSettings(channel),
+            AdminLabel::ChannelSettings,
+            t.color.transparent,
+        ),
     };
-    let id = SharedString::from(format!("channel-settings-{}", view.id));
-    let ground = if view.open {
-        t.color.selected
-    } else {
-        t.color.transparent
-    };
+    let id = SharedString::from(format!("channel-settings-{channel}"));
     let button = tool_button(id, icons::SETTINGS, label.text(ctx.lang), t);
     let button = button
         .debug_selector(|| "gear".into())

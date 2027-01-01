@@ -1,24 +1,28 @@
-//! "Members" tab of the administration (F584 to F586), as the interface
+//! "Members" tab of the administration (F584 to F586, F616), as the interface
 //! draws it. The row of an offline member says nothing of an invisible one:
 //! both are made of the same fields.
 
 use disvoice_protocol::{PublicKey, UserId};
 
-use super::super::super::intent::{BanChoice, CardTarget};
+use super::super::super::intent::{BanChoice, CardTarget, Intent};
 use super::super::super::model::photos::PhotoKey;
 use super::super::super::monogram::Monogram;
 use super::super::{ActionView, ConfirmView, FieldView, NameView, SelectView};
+use super::parts::PillView;
 
 /// "Members" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminMembersView {
     /// Search over the three groups.
     pub search: MemberSearchView,
+    /// « Tous · 15 », « Visiteurs · 2 ».
+    pub filters: Vec<MemberFilterView>,
     /// « En ligne · 3 ».
     pub online: MemberGroupView<AdminMemberView>,
     /// « Hors ligne · 12 ».
     pub offline: MemberGroupView<AdminMemberView>,
-    /// « Bannis · 1 », absent when there are none.
+    /// « Bannis · 1 », absent when there are none, when they are not for me and
+    /// among the visitors.
     pub banned: Option<MemberGroupView<BannedView>>,
     /// The lists were refused or lost: why, and « Réessayer ».
     pub failed: Option<(String, ActionView)>,
@@ -31,6 +35,18 @@ pub struct MemberSearchView {
     pub field: FieldView,
     /// The cross that empties it, once something is typed.
     pub clear: Option<ActionView>,
+}
+
+/// Who the tab shows, by one press.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberFilterView {
+    /// Its name and how many answer the search, connected or not; the name
+    /// alone until the server has answered.
+    pub label: String,
+    /// It is the one in use.
+    pub chosen: bool,
+    /// What a press sends.
+    pub intent: Intent,
 }
 
 /// A group of the tab.
@@ -62,23 +78,18 @@ pub struct AdminMemberView {
     pub photo: Option<PhotoKey>,
     /// Last time they were seen, offline and with a known date.
     pub seen: Option<String>,
-    /// My own role, « Admin (vous) »: nothing changes on my row.
+    /// « (vous) »: nothing changes on my row.
     pub me: Option<String>,
-    /// What an admin may do to them; nothing on my row.
-    pub commands: Option<MemberCommandsView>,
+    /// Their roles, each with its cross if I may take it away (F616).
+    pub roles: Vec<PillView>,
+    /// « + »: the roles that I may give them; absent without any.
+    pub add: Option<SelectView>,
+    /// « Expulser », in two presses, when they are connected and I may.
+    pub kick: Option<ConfirmView>,
+    /// « Bannir », if I may: opens the choice under the row.
+    pub start_ban: Option<ActionView>,
     /// Their ban being prepared, under their row.
     pub ban: Option<BanView>,
-}
-
-/// What an admin may do to a member.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MemberCommandsView {
-    /// Their role: member or admin.
-    pub role: SelectView,
-    /// « Expulser », in two presses, when they are connected.
-    pub kick: Option<ConfirmView>,
-    /// « Bannir »: opens the choice under the row.
-    pub ban: ActionView,
 }
 
 /// Ban duration offered.

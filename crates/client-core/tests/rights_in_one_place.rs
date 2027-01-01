@@ -31,7 +31,7 @@ const EXCLUDED: &str = "client-core/src/app/runtime/measure";
 
 /// Lines allowed to read a role or a right, by file, and why. One more line,
 /// even in these files, makes the test fail.
-const SHOWN: [(&str, &str, &[&str]); 12] = [
+const SHOWN: [(&str, &str, &[&str]); 8] = [
     (
         "client-core/src/state/roles.rs",
         "lists the roles and what an admin set on them, to show it",
@@ -46,7 +46,7 @@ const SHOWN: [(&str, &str, &[&str]); 12] = [
     ),
     (
         "client-core/src/state/role.rs",
-        "says whether someone is an admin, to show it, until T272",
+        "says whether someone is an admin, to show it or to say that it changed",
         &[
             "if standing.has(Protection::Admin) {",
             "Access::Admin { .. } => Self::Admin,",
@@ -76,36 +76,9 @@ const SHOWN: [(&str, &str, &[&str]); 12] = [
         ],
     ),
     (
-        "client-core/src/app/model/member_card/rights.rs",
-        "names the role that the button gives, the one they do not have",
-        &[
-            ".map(|profile| Role::of(&profile.standing))",
-            "online.map(|online| Role::of(&online.standing))",
-            "Role::Admin => Role::Member,",
-            "Role::Member => Role::Admin,",
-        ],
-    ),
-    (
-        "client-core/src/app/view/member_card/mod.rs",
-        "label of the role on the card",
-        &["MemberCardLabel::Role(Role::of(&profile.standing))"],
-    ),
-    (
         "client-core/src/app/view/server.rs",
         "label of my role",
         &["role: ServersLabel::Role(state.role()).text(lang).to_owned(),"],
-    ),
-    (
-        "client-core/src/app/view/admin/members.rs",
-        "label and choice of the role of each member",
-        &[
-            "role: Role::of(&user.standing),",
-            "role: Role::of(&member.standing),",
-            "let role = MemberCardLabel::Role(known.role).text(self.lang);",
-            "role: self.role(&known),",
-            "&known.role,",
-            "[Role::Member, Role::Admin],",
-        ],
     ),
     (
         "client-core/src/admin_tools/users.rs",
@@ -120,11 +93,6 @@ const SHOWN: [(&str, &str, &[&str]); 12] = [
         "client/src/views/user_panel.rs",
         "draws the label of my role",
         &[".child(caption(server.role.clone(), t).truncate())"],
-    ),
-    (
-        "client/src/views/admin_members.rs",
-        "draws the choice of a role",
-        &["select_in_row(&view.role, ctx)"],
     ),
 ];
 
@@ -269,7 +237,7 @@ fn each_way_to_read_a_right_is_found() {
 fn what_is_not_a_right_is_not_found() {
     for source in [
         "use disvoice_protocol::{Access, ChannelActions};",
-        "SetRole(UserId, Role),",
+        "GiveRole(UserId, RoleId),",
         "ServersLabel::Role(name)",
         "// Role::Admin",
         "let text = \"Role::Admin\";",

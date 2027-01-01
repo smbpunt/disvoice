@@ -5,8 +5,6 @@
 
 use disvoice_protocol::{ProfileLink, UserId};
 
-use crate::state::Role;
-
 use super::admin::BanChoice;
 use crate::servers::ServerId;
 
@@ -84,8 +82,6 @@ pub enum MemberCardIntent {
     Ban(BanChoice),
     /// Confirms the ban for the chosen duration.
     ConfirmBan,
-    /// Gives this role to the member.
-    SetRole(Role),
     /// The trash of the tagline, pressed twice: clears it (F296).
     ClearTagline,
     /// The trash of this link, pressed twice (F296); nothing leaves if it is no

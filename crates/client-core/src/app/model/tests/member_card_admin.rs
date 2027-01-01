@@ -75,7 +75,6 @@ fn a_member_sees_no_admin_action() {
         MemberCardIntent::Kick,
         MemberCardIntent::Ban(BanChoice::Hour),
         MemberCardIntent::ConfirmBan,
-        MemberCardIntent::SetRole(Role::Admin),
         MemberCardIntent::ClearTagline,
         MemberCardIntent::RemoveLink(link(LinkSite::Github, "bob.dev")),
         MemberCardIntent::RemoveAvatar,
@@ -90,14 +89,14 @@ fn a_member_sees_no_admin_action() {
 }
 
 /// F310: an admin, on a member in voice: the voice actions, then kick,
-/// ban, role, nickname, tagline and picture; each link can be removed.
+/// ban, nickname, tagline and picture; each link can be removed.
 #[test]
 fn an_admin_sees_every_action_on_a_member_in_voice() {
     let mut harness = admin();
     open_with(&mut harness, BOB, profile(BOB, "bob"));
     let shown = card(&harness);
     assert!(shown.voice.is_some());
-    assert_eq!(admin_labels(&harness), ["Bannir…", "Promouvoir"]);
+    assert_eq!(admin_labels(&harness), ["Bannir…"]);
     assert!(shown.nickname.pencil.is_some());
     assert!(shown.remove_photo.is_some() && shown.remove_tagline.is_some());
     let kick = shown.admin.as_ref().and_then(|admin| admin.kick.clone());
@@ -112,13 +111,13 @@ fn an_admin_sees_every_action_on_a_member_in_voice() {
     );
     assert_eq!(shown.admin.expect("admin").title, "ADMINISTRATION");
     assert!(shown.links.iter().all(|link| link.remove.is_some()));
-    // Nothing to remove, nothing offered; an admin is demoted.
+    // Nothing to remove, nothing offered.
     let mut bare = profile(BOB, "bob");
     (bare.tagline, bare.avatar) = (None, None);
     bare.standing = crate::state::role::fixtures::standing(Role::Admin);
     bare.links = disvoice_protocol::ProfileLinks::new(Vec::new()).unwrap();
     open_with(&mut harness, BOB, bare);
-    assert_eq!(admin_labels(&harness), ["Bannir…", "Rétrograder"]);
+    assert_eq!(admin_labels(&harness), ["Bannir…"]);
     let bare = card(&harness);
     assert_eq!((bare.remove_photo, bare.remove_tagline), (None, None));
 }
@@ -183,9 +182,9 @@ fn an_admin_who_is_away_is_protected_too() {
 }
 
 /// F310, F570: kick at the second press, ban for a chosen duration after its
-/// confirmation, role.
+/// confirmation.
 #[test]
-fn an_admin_kicks_bans_and_promotes_from_the_card() {
+fn an_admin_kicks_and_bans_from_the_card() {
     let mut harness = admin();
     open_with(&mut harness, BOB, profile(BOB, "bob"));
     let icon = card(&harness).admin.and_then(|admin| admin.kick);
@@ -229,12 +228,6 @@ fn an_admin_kicks_bans_and_promotes_from_the_card() {
     // Without its step, a ban confirmation sends nothing.
     let unasked = harness.intent(act(MemberCardIntent::ConfirmBan));
     assert_eq!(request(&unasked), None);
-    let promote = request(&harness.intent(act(MemberCardIntent::SetRole(Role::Admin))));
-    let role = crate::state::role::fixtures::set_role(user(BOB), Role::Admin);
-    assert_eq!(promote, Some((role, Purpose::Card(CardPurpose::Role))));
-    // The role already held is not offered.
-    let same = harness.intent(act(MemberCardIntent::SetRole(Role::Member)));
-    assert_eq!(request(&same), None);
 }
 
 /// F296, F302: tagline, a link and the picture removed by an admin; a

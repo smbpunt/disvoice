@@ -28,6 +28,7 @@ use gpui::{
 };
 
 use super::Ctx;
+use super::controls::{by_tab, tool_button};
 use super::widgets::{caption, clickable, floating_menu, one_line, raised};
 use crate::icons;
 use crate::theme::Theme;
@@ -121,6 +122,19 @@ pub(crate) fn select(view: &SelectView, ctx: &Ctx) -> Div {
 /// The dropdown without its title, as wide as the place its row gives it.
 pub(crate) fn select_in_row(view: &SelectView, ctx: &Ctx) -> Div {
     with_list(closed(view, ctx).w_full().justify_between(), view, ctx)
+}
+
+/// A "+" instead of the current value, for a list that adds something: `view`
+/// has no value, and its title is the tooltip.
+pub(crate) fn select_to_add(view: &SelectView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let id = SharedString::from(format!("select-{}", view.id.as_str()));
+    let button = tool_button(id, icons::PLUS, &view.title, t);
+    let button = match view.opening() {
+        Some(opening) => button.on_click(ctx.intents.on_click_here(opening)),
+        None => button,
+    };
+    with_list(by_tab(button, t), view, ctx)
 }
 
 /// The closed dropdown, its list under it once open.

@@ -1,29 +1,30 @@
-//! "Members" tab of the administration menu on screen (F584 to F586): the
-//! three groups, their rows and the ban being prepared.
+//! "Members" tab of the administration menu on screen (F584 to F586, F616): the
+//! filter, the three groups, their rows and the ban being prepared.
 
-use disvoice_protocol::{AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, UserId};
-
-use crate::state::Role;
+use disvoice_protocol::{AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, Standing, UserId};
 
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
 use super::super::super::intent::{
-    AdminIntent, AdminMemberIntent, BanChoice, CardTarget, Intent, MemberList,
+    AdminIntent, AdminMemberIntent, BanChoice, CardTarget, Intent, MemberList, ShownMembers,
 };
 use super::super::super::last_seen::ago;
 use super::super::super::model::AppModel;
 use super::super::super::monogram::Monogram;
-use super::super::super::panels::admin::{AdminPanel, BanDraft, role_select};
+use super::super::super::panels::admin::{AdminPanel, BanDraft, give_role, role_select};
+use super::super::select::SelectOptionView;
 use super::super::{ActionView, ConfirmView, NameView, SelectView, field_view};
 use super::member_types::{
-    AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberCommandsView,
+    AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberFilterView,
     MemberGroupView, MemberSearchView,
 };
+use super::parts::{PillView, pills};
 use crate::i18n::{
     AdminLabel, ConnectionText, GestureLabel, Lang, MemberCardLabel, MemberGroup, MembersLabel,
-    MembersText, VoiceText,
+    MembersText,
 };
 use crate::state::ServerState;
+use crate::state::rights::{MemberGesture, ServerRight};
 
 /// Characters of the key shown for who never came.
 const KEY_START: usize = 12;
@@ -45,6 +46,7 @@ pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> 
     };
     AdminMembersView {
         search: tab.search(),
+        filters: tab.filters(),
         online: tab.online(),
         offline: tab.offline(),
         banned: tab.banned(),
@@ -61,7 +63,7 @@ struct Known<'a> {
     user: UserId,
     nickname: &'a str,
     avatar: Option<&'a AvatarId>,
-    role: Role,
+    standing: &'a Standing,
 }
 
 impl Tab<'_> {
@@ -80,6 +82,20 @@ impl Tab<'_> {
             clear: typed
                 .then(|| self.action(MembersLabel::ClearSearch, AdminMemberIntent::ClearSearch)),
         }
+    }
+
+    fn filters(&self) -> Vec<MemberFilterView> {
+        let members = &self.panel.members;
+        let filters = [ShownMembers::Everyone, ShownMembers::Visitors];
+        let filters = filters.map(|filter| MemberFilterView {
+            label: match members.count(filter, self.state) {
+                Some(count) => MembersText::Filter(filter, count).text(self.lang),
+                None => MembersLabel::Filter(filter).text(self.lang).to_owned(),
+            },
+            chosen: members.filter == filter,
+            intent: act(AdminMemberIntent::Filter(filter)),
+        });
+        filters.into()
     }
 
     fn failed(&self) -> Option<(String, ActionView)> {
@@ -108,24 +124,20 @@ impl Tab<'_> {
     fn offline(&self) -> MemberGroupView<AdminMemberView> {
         let members = &self.panel.members;
         let group = members.offline(self.state);
-        let more = members
-            .lists
-            .shown()
-            .is_some_and(|lists| lists.offline.more());
+        let list = members.offline_list();
+        let more = members.lists.shown().is_some_and(|lists| lists.more(list));
         let rows: Vec<AdminMemberView> = group.rows.into_iter().map(|row| self.gone(row)).collect();
         let empty = group.total.is_some() && rows.is_empty() && !more;
         let nobody = match members.query() {
-            None => Some(MembersLabel::NobodyOffline),
+            None => Some(match members.filter {
+                ShownMembers::Everyone => MembersLabel::NobodyOffline,
+                ShownMembers::Visitors => MembersLabel::NoVisitorOffline,
+            }),
             // Said once, when no group has anybody.
             Some(_) => self.found_nobody_else().then_some(MembersLabel::NoMatch),
         };
         let nobody = nobody.filter(|_| empty);
-        let mut view = self.pages(
-            (MemberGroup::Offline, MemberList::Offline),
-            rows,
-            group.total,
-            more,
-        );
+        let mut view = self.pages((MemberGroup::Offline, list), rows, group.total, more);
         view.note = view
             .note
             .or(nobody.map(|label| label.text(self.lang).to_owned()));
@@ -135,11 +147,22 @@ impl Tab<'_> {
     /// Nobody connected nor banned answers the search.
     fn found_nobody_else(&self) -> bool {
         let members = &self.panel.members;
-        members.online(self.state).is_empty() && members.banned(self.state).rows.is_empty()
+        let banned = self.shows_bans() && !members.banned(self.state).rows.is_empty();
+        members.online(self.state).is_empty() && !banned
+    }
+
+    /// The bans are for whoever manages the members (F584), and nobody banned is
+    /// among the visitors (F616).
+    fn shows_bans(&self) -> bool {
+        let all = self.panel.members.filter == ShownMembers::Everyone;
+        all && self.state.may(ServerRight::ManageMembers)
     }
 
     /// Absent when nobody is banned, or found.
     fn banned(&self) -> Option<MemberGroupView<BannedView>> {
+        if !self.shows_bans() {
+            return None;
+        }
         let members = &self.panel.members;
         let group = members.banned(self.state);
         let more = members.lists.shown().is_some_and(|lists| lists.bans.more());
@@ -181,16 +204,18 @@ impl Tab<'_> {
     }
 
     fn connected(&self, user: &OnlineUser) -> AdminMemberView {
-        let mut row = self.row(Known {
+        let known = Known {
             user: user.user_id,
             nickname: user.nickname.as_str(),
             avatar: user.avatar.as_ref(),
-            role: Role::of(&user.standing),
-        });
-        if let Some(commands) = row.commands.as_mut() {
-            commands.kick = Some(self.kick(user.user_id));
+            standing: &user.standing,
+        };
+        AdminMemberView {
+            kick: self
+                .may(&known, MemberGesture::Kick)
+                .then(|| self.kick(user.user_id)),
+            ..self.row(known)
         }
-        row
     }
 
     fn gone(&self, member: &OfflineMember) -> AdminMemberView {
@@ -203,7 +228,7 @@ impl Tab<'_> {
                 user: member.user_id,
                 nickname: member.nickname.as_str(),
                 avatar: member.avatar.as_ref(),
-                role: Role::of(&member.standing),
+                standing: &member.standing,
             })
         }
     }
@@ -215,32 +240,35 @@ impl Tab<'_> {
         AdminMemberView {
             id: user,
             card: CardTarget::new(server, user),
-            name: self.name(&known, me),
+            name: self.name(&known),
             monogram: Monogram::of(known.nickname),
             photo: self
                 .model
                 .photo_key(self.state, (server, user), known.avatar),
             seen: None,
-            me: me.then(|| {
-                let role = MemberCardLabel::Role(known.role).text(self.lang);
-                VoiceText::Me(role.to_owned()).text(self.lang)
-            }),
-            commands: (!me).then(|| MemberCommandsView {
-                role: self.role(&known),
-                kick: None,
-                ban: self.action(MembersLabel::Ban, AdminMemberIntent::StartBan(user)),
-            }),
+            me: me.then(|| MembersLabel::You.text(self.lang).to_owned()),
+            roles: self.roles(&known),
+            add: self.add(&known),
+            kick: None,
+            start_ban: self
+                .may(&known, MemberGesture::Ban)
+                .then(|| self.action(MembersLabel::Ban, AdminMemberIntent::StartBan(user))),
             ban: draft
                 .filter(|draft| draft.user == user && !me)
                 .map(|draft| ban_view(draft, self.lang)),
         }
     }
 
-    /// The nickname and its pencil. Under a card, which has the same field,
+    fn may(&self, known: &Known<'_>, gesture: MemberGesture) -> bool {
+        let told = Some(known.standing);
+        self.state.may_on_known(known.user, told, gesture)
+    }
+
+    /// The nickname, and its pencil for whoever may change it. Under a card, which has the same field,
     /// or a question, the row only shows the name.
-    fn name(&self, known: &Known<'_>, me: bool) -> NameView {
+    fn name(&self, known: &Known<'_>) -> NameView {
         let nickname = known.nickname.to_owned();
-        if me {
+        if !self.may(known, MemberGesture::Rename) {
             return NameView::plain(nickname);
         }
         let hint = MemberCardLabel::Rename.text(self.lang).to_owned();
@@ -252,15 +280,32 @@ impl Tab<'_> {
         name
     }
 
-    fn role(&self, known: &Known<'_>) -> SelectView {
-        self.model.select(
-            role_select(known.user),
-            MembersLabel::Role.text(self.lang),
-            &known.role,
-            [Role::Member, Role::Admin],
-            |role| MemberCardLabel::Role(*role).text(self.lang).to_owned(),
-            |role| act(AdminMemberIntent::SetRole(known.user, role)),
-        )
+    /// Their roles, each with its cross where I may take it away (F594).
+    fn roles(&self, known: &Known<'_>) -> Vec<PillView> {
+        pills(self.state, known.standing, |role| {
+            let taken = self.may(known, MemberGesture::TakeRole(role.id));
+            taken.then(|| {
+                let hint = MembersText::TakeRole(role.name.to_string()).text(self.lang);
+                let take = AdminMemberIntent::TakeRole(known.user, role.id);
+                (hint, act(take))
+            })
+        })
+    }
+
+    /// The roles that I may give them, but those they have (F594).
+    fn add(&self, known: &Known<'_>) -> Option<SelectView> {
+        let roles = self.state.roles_to_give(known.user, known.standing);
+        let options = roles.map(|role| {
+            let give = give_role(known.user, role.id);
+            SelectOptionView::new(role.name.to_string(), false, Ok(give))
+        });
+        let options: Vec<SelectOptionView> = options.collect();
+        if options.is_empty() {
+            return None;
+        }
+        let title = MembersLabel::AddRole.text(self.lang).to_owned();
+        let id = role_select(known.user);
+        Some(self.model.select_among(id, title, String::new(), options))
     }
 
     fn kick(&self, user: UserId) -> ConfirmView {

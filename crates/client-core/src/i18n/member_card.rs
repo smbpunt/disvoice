@@ -3,8 +3,6 @@
 
 use disvoice_protocol::LinkSite;
 
-use crate::state::Role;
-
 use super::{Lang, en, fr};
 
 /// Label of the card, without a parameter.
@@ -36,8 +34,6 @@ pub enum MemberCardLabel {
     OpenLinkQuestion,
     /// Button of the warning that opens the link.
     Open,
-    /// Name of a role (F307).
-    Role(Role),
     /// Name of a link site.
     Site(LinkSite),
     /// `chrono` pattern of the date of "Member since".
@@ -122,8 +118,6 @@ mod tests {
             "Ouvrir ce lien dans votre navigateur ?"
         );
         assert_eq!(MemberCardLabel::Open.text(Lang::Fr), "Ouvrir");
-        assert_eq!(MemberCardLabel::Role(Role::Member).text(Lang::Fr), "Membre");
-        assert_eq!(MemberCardLabel::Role(Role::Admin).text(Lang::En), "Admin");
         assert_eq!(
             MemberCardLabel::EditMine.text(Lang::Fr),
             "Modifier mon profil"

@@ -1,5 +1,7 @@
 //! « Membres » de l'administration, en français.
 
+use crate::app::ShownMembers;
+
 use crate::i18n::admin_members::{Ago, MemberGroup, MembersLabel, MembersText};
 
 pub(crate) fn label(label: MembersLabel) -> &'static str {
@@ -14,7 +16,11 @@ pub(crate) fn label(label: MembersLabel) -> &'static str {
         MembersLabel::Retry => "Réessayer",
         MembersLabel::NoMatch => "Aucun membre ne correspond.",
         MembersLabel::NobodyOffline => "Aucun membre hors ligne.",
-        MembersLabel::Role => "Rôle",
+        MembersLabel::NoVisitorOffline => "Aucun visiteur hors ligne.",
+        MembersLabel::Filter(ShownMembers::Everyone) => "Tous",
+        MembersLabel::Filter(ShownMembers::Visitors) => "Visiteurs",
+        MembersLabel::You => "(vous)",
+        MembersLabel::AddRole => "Ajouter un rôle",
         MembersLabel::Ban => "Bannir",
         MembersLabel::LiftBan => "Lever le bannissement",
         MembersLabel::Forever => "Définitivement",
@@ -27,6 +33,10 @@ pub(crate) fn text(text: &MembersText) -> String {
         MembersText::Group(group, count) => {
             format!("{} · {count}", label(MembersLabel::Group(*group)))
         }
+        MembersText::Filter(filter, count) => {
+            format!("{} · {count}", label(MembersLabel::Filter(*filter)))
+        }
+        MembersText::TakeRole(role) => format!("Retirer le rôle « {role} »"),
         MembersText::Seen(ago) => seen(*ago),
         MembersText::Until(date) => format!("Jusqu'au {date}"),
         MembersText::Key(start) => format!("Clé {start}…"),

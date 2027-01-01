@@ -9,7 +9,7 @@ use std::time::Duration;
 use crate::state::Role;
 use disvoice_server::RunningServer;
 
-use super::admin::{admin_view, member_id, redeem};
+use super::admin::{admin_view, member_id, redeem, set_admin};
 use super::{Client, server, shown};
 use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
@@ -20,16 +20,18 @@ use crate::app::view::{AppView, MainView, ModalView};
 /// Bob sees his role change: admin menu then nothing.
 async fn promote_then_demote(alice: &mut Client, bob: &mut Client) {
     let bob_id = member_id(alice, "bob").await;
-    alice.send(Intent::Admin(AdminIntent::Members(
-        AdminMemberIntent::SetRole(bob_id, Role::Admin),
-    )));
+    alice.send(Intent::Admin(AdminIntent::Members(set_admin(
+        bob_id,
+        Role::Admin,
+    ))));
     bob.wait("Bob promu admin", |view| {
         shown(view).is_some_and(|server| server.admin)
     })
     .await;
-    alice.send(Intent::Admin(AdminIntent::Members(
-        AdminMemberIntent::SetRole(bob_id, Role::Member),
-    )));
+    alice.send(Intent::Admin(AdminIntent::Members(set_admin(
+        bob_id,
+        Role::Member,
+    ))));
     bob.wait("Bob demoted", |view| {
         shown(view).is_some_and(|server| !server.admin)
     })

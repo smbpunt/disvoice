@@ -83,7 +83,7 @@ fn what_waits_then_the_ban() {
     harness.intent(Intent::Gesture(kick));
     let state = |view: &AdminView| {
         let rows = view.members.members();
-        let mut kicks = rows.filter_map(|row| row.commands.as_ref()?.kick.as_ref());
+        let mut kicks = rows.filter_map(|row| row.kick.as_ref());
         let armed = kicks.any(|kick| kick.armed);
         (armed, view.members.ban().is_some())
     };

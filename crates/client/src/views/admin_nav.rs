@@ -3,10 +3,7 @@
 //! (F577).
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, ControlsView, Intent};
-use disvoice_client_core::i18n::{
-    AdminLabel, AdminText, GifLabel, Lang, LinkPreviewLabel, RolesLabel, ServerThemeLabel,
-    StorageLabel,
-};
+use disvoice_client_core::i18n::{AdminLabel, AdminText, Lang, tab_name};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Div, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
@@ -18,18 +15,6 @@ use super::controls::{by_tab, mute_buttons};
 use super::widgets::{ButtonKind, button, caption, panel};
 use crate::intents::Intents;
 use crate::theme::Theme;
-
-/// The tabs, in the order of the column.
-const TABS: [AdminTab; 8] = [
-    AdminTab::Channels,
-    AdminTab::Roles,
-    AdminTab::Members,
-    AdminTab::Server,
-    AdminTab::Gifs,
-    AdminTab::Storage,
-    AdminTab::LinkPreviews,
-    AdminTab::Theme,
-];
 
 /// The column; `controls`: those of the microphone and of the headset.
 pub(super) fn column(admin: &AdminView, controls: &ControlsView, ctx: &Ctx) -> Div {
@@ -51,7 +36,7 @@ pub(super) fn column(admin: &AdminView, controls: &ControlsView, ctx: &Ctx) -> D
                 .px(t.space.md)
                 .my(t.space.xs),
         )
-        .child(tabs(admin.tab, ctx.intents, ctx.lang, t))
+        .child(tabs(&admin.tabs, admin.tab, ctx.intents, ctx.lang, t))
         .child(div().flex_1())
         .children(voice.map(|channel| voice_block(channel, controls, ctx)))
 }
@@ -70,9 +55,16 @@ pub(crate) fn back(intents: &Intents, lang: Lang, t: &Theme) -> Stateful<Div> {
     by_tab(button, t).flex_none()
 }
 
-/// The tabs, one under another.
-pub(crate) fn tabs(current: AdminTab, intents: &Intents, lang: Lang, t: &Theme) -> Div {
-    let rows = TABS.map(|shown| row(shown, shown == current, intents, lang, t));
+/// The tabs open to me, one under another.
+pub(crate) fn tabs(
+    open: &[AdminTab],
+    current: AdminTab,
+    intents: &Intents,
+    lang: Lang,
+    t: &Theme,
+) -> Div {
+    let rows = open.iter();
+    let rows = rows.map(|shown| row(*shown, *shown == current, intents, lang, t));
     div().flex().flex_col().gap(t.space.xs).children(rows)
 }
 
@@ -97,7 +89,7 @@ fn row(shown: AdminTab, open: bool, intents: &Intents, lang: Lang, t: &Theme) ->
         .text_color(color)
         .when(open, |row| row.bg(t.color.selected))
         .hover(move |style| style.bg(hover))
-        .child(label(shown, lang))
+        .child(tab_name(shown, lang))
         .on_click(intents.on_click(Intent::Admin(AdminIntent::ShowTab(shown))));
     by_tab(row, t)
 }
@@ -112,19 +104,6 @@ fn id(tab: AdminTab) -> &'static str {
         AdminTab::Storage => "tab-storage",
         AdminTab::LinkPreviews => "tab-link-previews",
         AdminTab::Theme => "tab-theme",
-    }
-}
-
-fn label(tab: AdminTab, lang: Lang) -> &'static str {
-    match tab {
-        AdminTab::Channels => AdminLabel::ChannelsTab.text(lang),
-        AdminTab::Roles => RolesLabel::Tab.text(lang),
-        AdminTab::Members => AdminLabel::MembersTab.text(lang),
-        AdminTab::Server => AdminLabel::ServerTab.text(lang),
-        AdminTab::Gifs => GifLabel::Tab.text(lang),
-        AdminTab::Storage => StorageLabel::Tab.text(lang),
-        AdminTab::LinkPreviews => LinkPreviewLabel::Tab.text(lang),
-        AdminTab::Theme => ServerThemeLabel::Tab.text(lang),
     }
 }
 

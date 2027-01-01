@@ -1,6 +1,6 @@
 //! The "GIF" tab of the admin menu (F251, F252, F588): what its list
 //! searches, remove a GIF, enable or disable the library. The server judges
-//! the right (admins only) and the state of the library; its refusals are said
+//! the right and the state of the library; its refusals are said
 //! in the tab. What changes in the list is in [`super::changes`].
 
 use disvoice_protocol::{ClientMessage, FileRequest, GifId, GifLibraryState};
@@ -72,7 +72,7 @@ impl AppModel {
         vec![request(server, message, GifRequest::Remove(gif_id))]
     }
 
-    /// Enables or disables the library (F252); the state shown follows
+    /// Enables or disables the library (F252), for the admins; the state shown follows
     /// `gif_library_changed`.
     pub(super) fn set_gif_library(
         &mut self,
@@ -82,7 +82,8 @@ impl AppModel {
         let Some(server) = self.gif_admin_server() else {
             return Vec::new();
         };
-        if states.state(server).is_none() {
+        let told = states.state(server);
+        if !told.is_some_and(|told| told.may(ServerRight::Administer)) {
             return Vec::new();
         }
         let message = ClientMessage::Files(FileRequest::SetGifLibrary { state });

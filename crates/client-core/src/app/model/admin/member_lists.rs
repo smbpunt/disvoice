@@ -5,17 +5,22 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, MemberEvent, ProfileEvent, RoleEvent, ServerMessage, UserId,
+    ClientMessage, ErrorCode, MemberEvent, ProfileEvent, RoleEvent, ServerMessage, Standing, UserId,
 };
 
 use super::super::super::command::{Asked, Command};
 use super::super::super::intent::AdminTab;
+use super::super::super::member_lists::BanAccess;
 use super::super::super::panels::Panel;
-use super::super::super::panels::admin::{AdminPanel, MembersPanel, ROLE_SELECT, role_select};
+use super::super::super::panels::admin::{
+    AdminPanel, MembersPanel, ROLE_SELECT, give_role, role_select,
+};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerEvent, ServerEventKind, ServerId};
+use crate::state::ServerState;
+use crate::state::rights::{MemberGesture, ServerRight};
 
 /// "5 minutes ago" gets older: the tab is drawn again at this pace.
 const AGES_EVERY: Duration = Duration::from_secs(60);
@@ -23,13 +28,21 @@ const AGES_EVERY: Duration = Duration::from_secs(60);
 impl AppModel {
     /// A server event, whatever the tab shown: the lists of its page are
     /// corrected where they are, or are to be read again.
-    pub(in super::super) fn members_event(&mut self, event: &ServerEvent) {
+    pub(in super::super) fn members_event(
+        &mut self,
+        event: &ServerEvent,
+        states: &dyn ServerStates,
+    ) {
         let Some(members) = self.members_of(event.server) else {
             return;
         };
         match &event.kind {
             ServerEventKind::Synchronized => members.lists.connected(),
-            ServerEventKind::Message(message) => follow(members, message),
+            ServerEventKind::Message(message) => {
+                if let Some(state) = states.state(event.server) {
+                    follow(members, message, state);
+                }
+            }
             ServerEventKind::Status(_) | ServerEventKind::Voice(_) => {}
         }
     }
@@ -37,7 +50,7 @@ impl AppModel {
     /// After an action, an event, an answer or a wait: what the tab shown has
     /// to ask for, one request at a time.
     pub(crate) fn settle_member_lists(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        self.close_role_of_gone(states);
+        self.close_roles_changed(states);
         let at = (self.storage.clock.now(), self.storage.clock.date());
         let waits = self.admin_page_waits();
         let Some(panel) = members_tab(self.panel.as_mut()) else {
@@ -46,8 +59,17 @@ impl AppModel {
         let (server, members) = (panel.server, &mut panel.members);
         members.lists.search(members.query());
         if let Some(state) = states.state(server) {
-            let gone = |user: UserId| members.is_gone(user, state);
-            if members.ban.as_ref().is_some_and(|ban| gone(ban.user)) {
+            // The bans are for whoever manages the members (F584).
+            members
+                .lists
+                .reads_bans(match state.may(ServerRight::ManageMembers) {
+                    true => BanAccess::Given,
+                    false => BanAccess::Refused,
+                });
+            let lost = |user: UserId| {
+                members.is_unseen(user, state) || !members.allows(user, MemberGesture::Ban, state)
+            };
+            if members.ban.as_ref().is_some_and(|ban| lost(ban.user)) {
                 members.ban = None;
             }
         }
@@ -117,19 +139,30 @@ impl AppModel {
         lifted
     }
 
-    /// Closes the dropdown of the role of a member who has no row any more.
-    fn close_role_of_gone(&mut self, states: &dyn ServerStates) {
+    /// Closes the roles offered to a member who has no row any more, or to whom
+    /// others can be given now: Enter would act on what is not on screen.
+    fn close_roles_changed(&mut self, states: &dyn ServerStates) {
         let Some((server, members)) = self.members_tab_shown() else {
             return;
         };
         let (Some(open), Some(state)) = (self.select.id(), states.state(server)) else {
             return;
         };
-        let online = members.online(state).into_iter().map(|user| user.user_id);
+        if !open.as_str().starts_with(ROLE_SELECT) {
+            return;
+        }
+        let online = members.online(state).into_iter();
+        let online = online.map(|user| (user.user_id, &user.standing));
         let offline = members.offline(state).rows.into_iter();
-        let mut rows = online.chain(offline.map(|member| member.user_id));
-        let of_a_member = open.as_str().starts_with(ROLE_SELECT);
-        if of_a_member && !rows.any(|user| role_select(user) == *open) {
+        let offline = offline.map(|member| (member.user_id, &member.standing));
+        let mut rows = online.chain(offline);
+        let offered = rows.any(|(user, standing)| {
+            let roles = state.roles_to_give(user, standing);
+            let choices: Vec<_> = roles.map(|role| Some(give_role(user, role.id))).collect();
+            let id = role_select(user);
+            id == *open && self.select.highlighted(&id, &choices).is_some()
+        });
+        if !offered {
             self.select.close();
         }
     }
@@ -161,7 +194,7 @@ fn members_tab(panel: Option<&mut Panel>) -> Option<&mut AdminPanel> {
 
 /// What a message changes in the lists: a nickname, a picture and roles where
 /// they are; arrivals, departures and bans by reading them again.
-fn follow(members: &mut MembersPanel, message: &ServerMessage) {
+fn follow(members: &mut MembersPanel, message: &ServerMessage, state: &ServerState) {
     let moved = matches!(
         message,
         ServerMessage::UserConnected { .. }
@@ -173,7 +206,10 @@ fn follow(members: &mut MembersPanel, message: &ServerMessage) {
     }
     if let ServerMessage::Roles(RoleEvent::MemberRolesChanged { members: ranked }) = message {
         for member in ranked.as_slice() {
-            members.lists.ranked(member.user_id, &member.standing);
+            let visitor = |standing: &Standing| state.roles().is_visitor(standing);
+            members
+                .lists
+                .ranked(member.user_id, &member.standing, visitor);
         }
     }
     let ServerMessage::Profile(event) = message else {

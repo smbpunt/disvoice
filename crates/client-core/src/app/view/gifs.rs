@@ -19,6 +19,7 @@ use super::{ActionView, ThumbnailView, field_view};
 use crate::files::display::thumbnail_box;
 use crate::i18n::{GestureLabel, GifLabel, GifText, Lang, SearchLabel};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// "GIF" tab button of a picker opened on the draft, where the library is
 /// enabled and the channel lets me send files (F236, F252).
@@ -183,10 +184,10 @@ pub(super) fn admin_gifs(
     let (imports, clear_imports) = imports(model, panel, lang);
     Some(AdminGifsView {
         state: state_label.text(lang).to_owned(),
-        toggle: ActionView {
+        toggle: state.may(ServerRight::Administer).then(|| ActionView {
             label: toggle.text(lang).to_owned(),
             intent: Intent::Gifs(GifIntent::SetLibrary(next)),
-        },
+        }),
         hint: (!enabled).then(|| GifLabel::DisabledHint.text(lang).to_owned()),
         import: enabled.then(|| GifLabel::Import.text(lang).to_owned()),
         list: browse.map(|browse| list(model, browse, lang)),

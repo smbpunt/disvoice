@@ -146,7 +146,7 @@ fn view(count: usize, last: Last) -> AdminGifsView {
     };
     AdminGifsView {
         state: "Banque de GIF activée".into(),
-        toggle: action(GifIntent::More),
+        toggle: Some(action(GifIntent::More)),
         hint: None,
         import: Some("Importer des GIF…".into()),
         list: Some(GifListView {

@@ -1,6 +1,6 @@
 //! Card of a member (F306 to F311), model side: one card at a time, a
 //! panel near the click; its profile is asked by `fetch_profile` at the
-//! opening and again on `profile_changed`, while the nickname, the role
+//! opening and again on `profile_changed`, while the nickname, the roles
 //! and the picture follow their own events and the status is read live
 //! from the state (F311). It stays open when the member goes offline
 //! (F309). What it offers is decided by [`rights::card_actions`]; the
@@ -93,8 +93,6 @@ pub(crate) enum CardStep {
 /// its refusal is said in the banner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CardPurpose {
-    /// Role given.
-    Role,
     /// Removal from the profile (F296, F302).
     Removal(CardRemoval),
 }
@@ -168,7 +166,6 @@ impl AppModel {
                 self.ask_step(CardStep::ConfirmBan(choice), CardAction::Ban, states)
             }
             MemberCardIntent::ConfirmBan => self.card_request(CardRequest::Ban, states),
-            MemberCardIntent::SetRole(role) => self.card_request(CardRequest::Role(role), states),
             MemberCardIntent::ClearTagline => self.card_request(CardRequest::Tagline, states),
             MemberCardIntent::RemoveLink(link) => {
                 self.card_request(CardRequest::Link(link), states)

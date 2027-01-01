@@ -13,7 +13,9 @@ use super::{ANNONCES, BOB, DISCUSSION, Harness, SALON, channel, user};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, Field, Intent,
 };
-use crate::app::view::{AdminChannelView, AdminView, ChannelKindView, ChannelSettingsView};
+use crate::app::view::{
+    AdminChannelView, AdminView, ChannelKindView, ChannelSettingsView, GearView,
+};
 
 pub(super) fn act(action: AdminChannelIntent) -> Intent {
     Intent::Admin(AdminIntent::Channels(action))
@@ -211,7 +213,10 @@ fn the_gear_shows_the_settings() {
     assert_eq!(voice.place, "Canal vocal · Jeux");
     assert!(voice.bitrate.is_some());
     let view = panel(&harness);
-    let open: Vec<_> = rows(&view).into_iter().filter(|row| row.open).collect();
+    let open: Vec<_> = rows(&view)
+        .into_iter()
+        .filter(|row| matches!(row.gear, Some(GearView::Open)))
+        .collect();
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].id, channel(SALON));
     harness.intent(act(AdminChannelIntent::CloseSettings));

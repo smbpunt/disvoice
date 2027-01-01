@@ -1,5 +1,5 @@
-//! Administration menu (F13, F26, F40–F41, F57, F73, F119, F236): visible to admins only
-//! (decided here from the role), it translates the forms into requests, those
+//! Administration menu (F13, F26, F40–F41, F57, F73, F119, F236), for whoever one
+//! of its tabs is open to (F601): it translates the forms into requests, those
 //! of each tab in its own module.
 //! The server remains the only judge: its refusals are displayed in the menu.
 
@@ -15,13 +15,12 @@ use super::AppModel;
 use crate::i18n::{AdminAction, AdminLabel, AdminText, MembersLabel, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
-use crate::state::rights::ServerRight;
 
 mod channels;
 mod member_lists;
 mod members;
 pub(crate) mod moves;
-mod page;
+pub(crate) mod page;
 pub(crate) mod roles;
 mod server;
 
@@ -50,6 +49,10 @@ impl AppModel {
             }));
             return Vec::new();
         };
+        // Pressed just before its tab was lost (F601).
+        if !page::opens(panel.tab, state) {
+            return Vec::new();
+        }
         panel.error = None;
         panel.agreed(&action);
         let server = panel.server;
@@ -63,7 +66,8 @@ impl AppModel {
         apply(form, action, state).into_iter().collect()
     }
 
-    /// Opens the menu of the displayed server, for an admin only (F40).
+    /// Opens the page of the displayed server on the first tab open to me, if
+    /// there is one (F40, F601).
     fn open_admin(&mut self, states: &dyn ServerStates) {
         let Some(server) = self.selected() else {
             return;
@@ -71,8 +75,8 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return;
         };
-        if state.may(ServerRight::Administer) {
-            let panel = AdminPanel::new(server, &mut self.revisions);
+        if let Some(tab) = page::tabs(state).next() {
+            let panel = AdminPanel::new(server, tab, &mut self.revisions);
             self.panel = Some(Panel::Admin(Box::new(panel)));
         }
     }

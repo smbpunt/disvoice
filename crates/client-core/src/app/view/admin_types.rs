@@ -21,6 +21,8 @@ pub struct AdminView {
     pub card: Option<Box<MemberCardView>>,
     /// Question asked over the page before a change; never with the card.
     pub question: Option<AdminQuestionView>,
+    /// The tabs open to me, in the order of the column (F601).
+    pub tabs: Vec<AdminTab>,
     /// Displayed tab.
     pub tab: AdminTab,
     /// Server refusal or input error.

@@ -275,7 +275,7 @@ impl AppModel {
             Purpose::HideConversation => return self.direct_failed(error),
             Purpose::Group => return self.group_failed(error),
             Purpose::Rename(target, _) => return self.name_failed(&target, error),
-            Purpose::Card(why) => return self.card_failed(server, why, error),
+            Purpose::Card(why) => return self.card_failed(why, error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {
                 tracing::debug!("who reacted: request refused: {error}");

@@ -20,6 +20,7 @@ use super::channel_settings::{self, ChannelSettingsView};
 use crate::i18n::{AdminLabel, GestureLabel, Lang};
 use crate::servers::ServerId;
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// Category in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +33,15 @@ pub struct AdminCategoryView {
     pub delete: ConfirmView,
 }
 
+/// Gear of a row: what it opens is open, or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GearView {
+    /// A press closes the settings.
+    Open,
+    /// A press opens them.
+    Closed,
+}
+
 /// Channel in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminChannelView {
@@ -41,8 +51,8 @@ pub struct AdminChannelView {
     pub name: NameView,
     /// Text or voice.
     pub kind: ChannelKindView,
-    /// Its settings are open (F583).
-    pub open: bool,
+    /// Its gear, for the admins (F601): its settings are open, or not (F583).
+    pub gear: Option<GearView>,
     /// Trash.
     pub delete: ConfirmView,
 }
@@ -71,6 +81,9 @@ pub struct AdminChannelsView {
     pub new_category: Option<FieldView>,
     /// Settings of a channel, once its gear was pressed (F583).
     pub settings: Option<ChannelSettingsView>,
+    /// What their column says while there are none; `None`: they are not for
+    /// me, and have no column (F601).
+    pub settings_hint: Option<String>,
 }
 
 impl AdminChannelsView {
@@ -100,6 +113,9 @@ pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> 
         groups: groups(model, panel, state),
         new_category: tab.new_category.as_ref().map(field_view),
         settings: settings.map(|channel| channel_settings::view(model, panel, state, channel)),
+        settings_hint: state
+            .may(ServerRight::Administer)
+            .then(|| AdminLabel::NoChannelChosen.text(model.lang()).to_owned()),
     }
 }
 
@@ -109,7 +125,9 @@ fn groups(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> Vec<Admi
     let inside = |category: Option<CategoryId>| -> Vec<AdminChannelView> {
         let channels = state.channels().iter();
         let siblings = channels.filter(|channel| channel.category_id == category);
-        siblings.map(|info| channel(model, panel, info)).collect()
+        siblings
+            .map(|info| channel(model, panel, state, info))
+            .collect()
     };
     let loose = Some(inside(None)).filter(|channels| !channels.is_empty());
     let loose = loose.map(|channels| AdminGroupView {
@@ -132,13 +150,22 @@ fn category(model: &AppModel, server: ServerId, info: &CategoryInfo) -> AdminCat
     }
 }
 
-fn channel(model: &AppModel, panel: &AdminPanel, info: &ChannelInfo) -> AdminChannelView {
+fn channel(
+    model: &AppModel,
+    panel: &AdminPanel,
+    state: &ServerState,
+    info: &ChannelInfo,
+) -> AdminChannelView {
+    let gear = match panel.channels.settings == Some(info.id) {
+        true => GearView::Open,
+        false => GearView::Closed,
+    };
     let target = AdminTarget::Channel(info.id);
     AdminChannelView {
         id: info.id,
         name: name(model, panel.server, target, info.name.to_string()),
         kind: channels::kind(&info.kind),
-        open: panel.channels.settings == Some(info.id),
+        gear: state.may(ServerRight::Administer).then_some(gear),
         delete: delete(model, panel.server, target, AdminLabel::DeleteChannelHint),
     }
 }

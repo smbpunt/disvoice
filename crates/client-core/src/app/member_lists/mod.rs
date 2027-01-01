@@ -1,5 +1,5 @@
-//! Offline members and bans of the "Members" tab (F584): the pages shown, and
-//! when they are read again.
+//! Offline members, the visitors among them and the bans of the "Members" tab
+//! (F584, F616): the pages shown, and when they are read again.
 //!
 //! The lists move while they are shown. An event only says that they did; the
 //! pages shown are then asked again one by one and replace the former ones as
@@ -8,6 +8,7 @@
 //! one after it, never too soon. Neither network nor clock here: the time
 //! comes as a parameter, and [`MemberLists::next`] says what to send.
 
+mod changes;
 #[cfg(test)]
 pub(crate) mod fake;
 mod pages;
@@ -17,11 +18,9 @@ mod tests;
 
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{
-    AvatarId, BanExpiry, MemberEvent, MemberQuery, MemberRequest, Nickname, Standing, Timestamp,
-    UserId,
-};
+use disvoice_protocol::{BanExpiry, MemberEvent, MemberQuery, MemberRequest, Timestamp};
 
+use pages::Pages;
 pub(crate) use reading::Lists;
 use reading::Reading;
 
@@ -54,11 +53,20 @@ enum Step {
     More(MemberList),
 }
 
+/// Does the server give me the bans?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BanAccess {
+    Given,
+    Refused,
+}
+
 /// The lists of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MemberLists {
     /// The search typed; the lists shown may still be those of another one.
     query: Option<MemberQuery>,
+    /// The bans are not for everyone who reads the members (F584).
+    bans: BanAccess,
     /// `None` until a first reading has ended.
     shown: Option<Lists>,
     reading: Option<Reading>,
@@ -82,6 +90,7 @@ impl Default for MemberLists {
     fn default() -> Self {
         Self {
             query: None,
+            bans: BanAccess::Given,
             shown: None,
             reading: None,
             more: Vec::new(),
@@ -143,6 +152,21 @@ impl MemberLists {
         self.ask();
     }
 
+    /// Whether the bans are to be read: gained, everything is read again; lost,
+    /// nothing is left of them.
+    pub(crate) fn reads_bans(&mut self, bans: BanAccess) {
+        if self.bans == bans {
+            return;
+        }
+        self.bans = bans;
+        self.more.retain(|list| *list != MemberList::Bans);
+        if let Some(lists) = self.shown.as_mut() {
+            lists.bans = Pages::default();
+        }
+        self.revision += 1;
+        self.ask();
+    }
+
     /// The lists moved.
     pub(crate) fn moved(&mut self) {
         if self.need == Need::Nothing {
@@ -168,10 +192,8 @@ impl MemberLists {
     /// "See more" under this list.
     pub(crate) fn see_more(&mut self, list: MemberList) {
         let more = self.answers_search()
-            && self.shown.as_ref().is_some_and(|lists| match list {
-                MemberList::Offline => lists.offline.more(),
-                MemberList::Bans => lists.bans.more(),
-            });
+            && self.shown.as_ref().is_some_and(|lists| lists.more(list))
+            && (list != MemberList::Bans || self.bans == BanAccess::Given);
         if more && !self.more.contains(&list) {
             self.more.push(list);
         }
@@ -219,17 +241,21 @@ impl MemberLists {
         };
         match (answer, step) {
             (Err(error), _) => self.refused(error, now, date),
+            // The bans may have been taken from me since.
+            (Ok(_), Step::More(MemberList::Bans)) if self.bans == BanAccess::Refused => {}
             (Ok(event), Step::More(list)) => {
                 self.more.retain(|waiting| *waiting != list);
                 self.revision += 1;
                 if let Some(lists) = self.shown.as_mut() {
-                    lists.push(event);
+                    lists.push(list, event);
                 }
             }
             // The reading may have been given up since.
             (Ok(event), Step::Reading) => {
-                if let Some(mut reading) = self.reading.take() {
-                    reading.lists.push(event);
+                if let Some(mut reading) = self.reading.take()
+                    && let Some(list) = reading.next()
+                {
+                    reading.lists.push(list, event);
                     if reading.request().is_some() {
                         self.reading = Some(reading);
                     } else {
@@ -250,57 +276,6 @@ impl MemberLists {
         // The reading it asks for waits for the pause too.
         let ban = ban.map(|left| left.max(left_before(self.pause.max(self.breath), now)));
         [self.reading_in(now), ban].into_iter().flatten().min()
-    }
-
-    /// A member is renamed: their rows follow where they are.
-    pub(crate) fn renamed(&mut self, user: UserId, nickname: &Nickname) {
-        self.each_of(user, |name, _| name.clone_from(nickname));
-        self.corrected();
-    }
-
-    /// A member has another picture, or none.
-    pub(crate) fn pictured(&mut self, user: UserId, picture: Option<&AvatarId>) {
-        self.each_of(user, |_, avatar| *avatar = picture.cloned());
-        self.corrected();
-    }
-
-    /// A member has other roles, or is protected otherwise.
-    pub(crate) fn ranked(&mut self, user: UserId, standing: &Standing) {
-        for lists in self.lists_at_hand() {
-            let mut members = lists.offline.rows_mut().iter_mut();
-            if let Some(row) = members.find(|row| row.user_id == user) {
-                row.standing.clone_from(standing);
-            }
-        }
-        self.corrected();
-    }
-
-    /// Those shown, and those of a reading under way.
-    fn lists_at_hand(&mut self) -> impl Iterator<Item = &mut Lists> {
-        let reading = self.reading.as_mut().map(|reading| &mut reading.lists);
-        self.shown.as_mut().into_iter().chain(reading)
-    }
-
-    /// A page on its way may have been read before the change.
-    fn corrected(&mut self) {
-        if self.sent.is_some() {
-            self.moved();
-        }
-    }
-
-    /// Changes the rows of `user`, those of a reading under way too.
-    fn each_of(&mut self, user: UserId, change: impl Fn(&mut Nickname, &mut Option<AvatarId>)) {
-        for lists in self.lists_at_hand() {
-            let members = lists.offline.rows_mut().iter_mut();
-            for row in members.filter(|row| row.user_id == user) {
-                change(&mut row.nickname, &mut row.avatar);
-            }
-            let bans = lists.bans.rows_mut().iter_mut();
-            let banned = bans.filter_map(|ban| ban.member.as_mut());
-            for row in banned.filter(|row| row.user_id == user) {
-                change(&mut row.nickname, &mut row.avatar);
-            }
-        }
     }
 
     /// Time left before a reading; `None` if none is to come.
@@ -336,7 +311,11 @@ impl MemberLists {
         let pages = |count: Option<u32>| count.unwrap_or(1).max(1);
         self.reading = Some(Reading {
             offline: pages(same.map(|lists| lists.offline.count())),
-            bans: pages(same.map(|lists| lists.bans.count())),
+            visitors: pages(same.map(|lists| lists.visitors.count())),
+            bans: match self.bans {
+                BanAccess::Given => pages(same.map(|lists| lists.bans.count())),
+                BanAccess::Refused => 0,
+            },
             lists: Lists {
                 query: self.query.clone(),
                 ..Lists::default()

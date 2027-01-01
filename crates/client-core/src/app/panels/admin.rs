@@ -11,7 +11,9 @@ mod server;
 
 pub(crate) use channels::ChannelsPanel;
 pub(crate) use gifs::GifsPanel;
-pub(crate) use members::{BanDraft, MembersPanel, ROLE_SELECT, ban_duration, role_select};
+pub(crate) use members::{
+    BanDraft, MembersPanel, ROLE_SELECT, ban_duration, give_role, role_select,
+};
 pub(crate) use question::Question;
 pub(crate) use roles::RolesPanel;
 pub(crate) use server::ServerPanel;
@@ -95,10 +97,11 @@ pub(crate) fn owns(field: Field) -> bool {
 }
 
 impl AdminPanel {
-    pub(crate) fn new(server: ServerId, revisions: &mut Revisions) -> Self {
+    /// The page, open on this tab.
+    pub(crate) fn new(server: ServerId, tab: AdminTab, revisions: &mut Revisions) -> Self {
         Self {
             server,
-            tab: AdminTab::Channels,
+            tab,
             channels: ChannelsPanel::new(revisions),
             roles: RolesPanel::new(revisions),
             members: MembersPanel::new(revisions),

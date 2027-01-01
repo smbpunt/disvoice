@@ -9,8 +9,8 @@ use std::sync::Arc;
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
     AdminIntent, AdminQuestionView, AdminTab, AppView, ArmTarget, CategoryId, ChannelId,
-    ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field, Intent, LinkHandle,
-    LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView,
+    ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field, GearView, Intent,
+    LinkHandle, LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
@@ -134,7 +134,10 @@ pub(in super::super) fn channel(id: u64, kind: ChannelKindView, open: bool) -> A
         id: ChannelId::new(id).unwrap(),
         name: name(),
         kind,
-        open,
+        gear: Some(match open {
+            true => GearView::Open,
+            false => GearView::Closed,
+        }),
         delete: delete(),
     }
 }
@@ -183,6 +186,7 @@ pub(crate) fn view(shown: bool) -> AdminChannelsView {
         }],
         new_category: None,
         settings: shown.then(settings),
+        settings_hint: Some("Ouvrez les réglages d'un canal.".into()),
     }
 }
 
@@ -346,6 +350,28 @@ fn the_gear_and_the_cross(cx: &mut TestAppContext) {
     }
 }
 
+/// F601: whoever manages the channels without being an admin has no gear; the
+/// trash stays, whole at the end of the row, and no column is kept for settings.
+#[gpui::test]
+fn a_channel_without_a_gear(cx: &mut TestAppContext) {
+    for width in WIDTHS {
+        let mut cx = cx.clone();
+        let mut shown = view(false);
+        for channel in shown
+            .groups
+            .iter_mut()
+            .flat_map(|group| &mut group.channels)
+        {
+            channel.gear = None;
+        }
+        shown.settings_hint = None;
+        let (_, cx) = page(&mut cx, width, shown);
+        assert!(cx.debug_bounds("gear").is_none(), "{width}");
+        assert!(cx.debug_bounds("settings").is_none(), "{width}");
+        within(bounds(cx, "commands"), bounds(cx, "place"), "commands");
+    }
+}
+
 /// F580: each kind of row has its commands; only a channel has a gear, which
 /// Tab reaches like the cross (F572).
 #[test]
@@ -355,7 +381,7 @@ fn the_rows_and_their_commands() {
     assert!(category.contains("icons::LAYERS") && category.contains(".border_t("));
     assert!(category.contains("name, None, ctx"), "no gear");
     let channel = super::section(lists, "fn channel_row", "\n}");
-    assert!(channel.contains("channel_sign(") && channel.contains("Some(gear("));
+    assert!(channel.contains("channel_sign(") && channel.contains("view.gear.map("));
     let row = super::section(lists, "fn place_row", "\n}");
     assert!(row.contains("inline_name(") && row.contains("Look::Trash"));
     assert!(super::section(lists, "fn gear", "\n}").contains("by_tab("));

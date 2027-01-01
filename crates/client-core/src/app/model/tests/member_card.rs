@@ -141,10 +141,7 @@ fn a_card_shows_the_profile_near_the_click() {
         [(LinkSite::Github, "bob.dev"), (LinkSite::Steam, "bobby")]
     );
     assert_eq!(shown.links[0].site_name, "GitHub");
-    assert_eq!(
-        shown.facts,
-        ["Membre depuis le 14/11/2023", "Membre", "42 messages"]
-    );
+    assert_eq!(shown.facts, ["Membre depuis le 14/11/2023", "42 messages"]);
 }
 
 /// F306: a second card closes the first; a late answer for the first is
@@ -311,7 +308,10 @@ fn an_open_card_follows_its_member() {
         SERVER,
         crate::state::role::fixtures::role_of(user(BOB), Role::Admin),
     );
-    assert_eq!(card(&harness).facts[1], "Admin");
+    let roles = card(&harness).roles;
+    assert!(roles.iter().all(|role| role.remove.is_none()), "only read");
+    let roles: Vec<_> = roles.iter().map(|role| role.label.as_str()).collect();
+    assert_eq!(roles, ["Admin"]);
     harness.message(
         SERVER,
         ServerMessage::Profile(ProfileEvent::StatusChanged {

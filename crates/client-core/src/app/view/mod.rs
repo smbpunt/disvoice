@@ -97,9 +97,9 @@ pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use admin::{
     AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
     AdminMembersView, AdminQuestionView, AdminRoleView, AdminRolesView, AdminServerView, BanOption,
-    BanView, BannedView, ChannelSettingsView, CheckListView, CheckRowView, CheckState,
-    MemberCommandsView, MemberGroupView, MemberSearchView, PillView, RoleHoldersView,
-    RoleRightsView, RoleSettingsView,
+    BanView, BannedView, ChannelSettingsView, CheckListView, CheckRowView, CheckState, GearView,
+    MemberFilterView, MemberGroupView, MemberSearchView, PillView, RoleHoldersView, RoleRightsView,
+    RoleSettingsView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};

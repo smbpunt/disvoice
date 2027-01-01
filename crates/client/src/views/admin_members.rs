@@ -1,10 +1,10 @@
-//! "Membres" tab (F584 to F586) of the administration page: the search, then
-//! the members online, offline and banned. The choice of a ban opens under
+//! "Membres" tab (F584 to F586, F616) of the administration page: the search, the
+//! filter, then the members online, offline and banned. The choice of a ban opens under
 //! the row of the member, in the page itself.
 
 use disvoice_client_core::app::{
     ActionView, AdminIntent, AdminMemberIntent, AdminMemberView, AdminMembersView, BanView,
-    BannedView, CardTarget, Field, MemberCommandsView, MemberGroupView, MemberSearchView,
+    BannedView, CardTarget, Field, MemberFilterView, MemberGroupView, MemberSearchView,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel, Lang, MembersLabel};
 use gpui::{
@@ -12,13 +12,14 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
-use super::Ctx;
 use super::admin_lists::{admin, row};
 use super::controls::{by_tab, chip, cross, danger_chip, tool_button};
-use super::select::select_in_row;
+use super::role_pill::role_pill;
+use super::select::select_to_add;
 use super::widgets::{
     AvatarSize, Face, Ground, Look, avatar, caption, confirm, error_text, inline_name,
 };
+use super::{Ctx, Pen};
 use crate::icons;
 
 /// What a field of the tab shows while it is empty.
@@ -50,7 +51,14 @@ pub(crate) fn members_tab(view: &AdminMembersView, ctx: &Ctx, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.x2l)
-        .child(search(&view.search, ctx, cx))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(t.space.md)
+                .child(search(&view.search, ctx, cx))
+                .child(filters(&view.filters, ctx)),
+        )
         .children(failed)
         .child(group("online", &view.online, member, ctx))
         .child(group("offline", &view.offline, member, ctx))
@@ -81,6 +89,19 @@ fn search(view: &MemberSearchView, ctx: &Ctx, cx: &App) -> Div {
                 .child(ctx.input(Field::AdminMemberQuery, cx)),
         )
         .children(clear)
+}
+
+/// Everyone, or the visitors alone.
+fn filters(view: &[MemberFilterView], ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let choices = view.iter().enumerate().map(|(rank, filter)| {
+        let id = SharedString::from(format!("member-filter-{rank}"));
+        let selector = id.to_string();
+        let press = ctx.intents.on_click(filter.intent.clone());
+        let chip = chip(id, filter.label.clone(), filter.chosen, Some(press), t);
+        by_tab(chip.debug_selector(move || selector), t)
+    });
+    div().flex().gap(t.space.xs).children(choices)
 }
 
 /// The title of a group, its rows, then what is awaited or "See more".
@@ -130,50 +151,69 @@ fn member_row(member: &AdminMemberView, ctx: &Ctx, cx: &App) -> Div {
         .child(div().flex_1())
         .children(member.seen.clone().map(|seen| aside(seen, ctx)))
         .children(member.me.clone().map(|me| aside(me, ctx)))
-        .children(
-            member
-                .commands
-                .as_ref()
-                .map(|all| commands(&id, all, member.ban.is_some(), ctx)),
-        );
+        .child(roles(member, ctx))
+        .children(commands(&id, member, ctx));
     let ban = member.ban.as_ref().map(|ban| ban_choice(ban, ctx, cx));
     div().flex().flex_col().child(line).children(ban)
 }
 
-/// Their role, "Kick" if they are connected, and "Ban"; `open`: its choice is
-/// under the row.
-fn commands(id: &str, view: &MemberCommandsView, open: bool, ctx: &Ctx) -> Div {
+/// Their roles, each with its cross if it may go, then the "+" that gives one
+/// (F616). Where there is no room, the pills wrap.
+fn roles(member: &AdminMemberView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let kick = view.kick.as_ref();
-    let ground = if open {
-        t.color.selected
-    } else {
-        t.color.transparent
-    };
-    let ban = tool_button(
-        SharedString::from(format!("member-ban-{id}")),
-        icons::BAN,
-        &view.ban.label,
-        t,
-    )
-    .debug_selector(|| "ban".into())
-    .border(t.size.border)
-    .border_color(t.color.transparent)
-    .bg(ground)
-    .on_click(ctx.intents.on_click(view.ban.intent.clone()));
+    let pills = member.roles.iter().map(|pill| {
+        let id = format!("{}-{}", member.id, pill.id);
+        role_pill(&id, pill, Pen::from(ctx))
+    });
+    let add = member.add.as_ref().map(|add| {
+        select_to_add(add, ctx)
+            .debug_selector(|| "add-role".into())
+            .flex_none()
+    });
     div()
+        .debug_selector(|| "roles".into())
+        .flex()
+        .flex_wrap()
+        .justify_end()
+        .items_center()
+        .min_w_0()
+        .max_w(t.size.admin_member_roles)
+        .gap(t.space.xs)
+        .children(pills)
+        .children(add)
+}
+
+/// "Kick" and "Ban", where I may; nothing where I may do neither.
+fn commands(id: &str, member: &AdminMemberView, ctx: &Ctx) -> Option<Div> {
+    let t = ctx.theme;
+    let kick = member.kick.as_ref();
+    let kick = kick.map(|kick| confirm(kick, Look::Icon(icons::KICK), ctx.intents, t));
+    let ban = member.start_ban.as_ref().map(|ban| {
+        // Its choice is under the row.
+        let ground = match member.ban {
+            Some(_) => t.color.selected,
+            None => t.color.transparent,
+        };
+        let id = SharedString::from(format!("member-ban-{id}"));
+        tool_button(id, icons::BAN, &ban.label, t)
+            .debug_selector(|| "ban".into())
+            .border(t.size.border)
+            .border_color(t.color.transparent)
+            .bg(ground)
+            .on_click(ctx.intents.on_click(ban.intent.clone()))
+    });
+    if kick.is_none() && ban.is_none() {
+        return None;
+    }
+    let commands = div()
         .debug_selector(|| "commands".into())
         .flex()
         .flex_none()
         .items_center()
         .gap(t.space.xs)
-        .child(
-            select_in_row(&view.role, ctx)
-                .flex_none()
-                .w(t.size.admin_member_role),
-        )
-        .children(kick.map(|kick| confirm(kick, Look::Icon(icons::KICK), ctx.intents, t)))
-        .child(by_tab(ban, t))
+        .children(kick)
+        .children(ban.map(|ban| by_tab(ban, t)));
+    Some(commands)
 }
 
 /// Someone banned: until when, and what lifts it.

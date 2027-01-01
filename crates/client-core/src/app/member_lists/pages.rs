@@ -101,6 +101,32 @@ impl<R: Listed> Pages<R> {
         self.rows.last().map(Listed::place)
     }
 
+    /// The row that `named` names is no longer of this list: it goes, and the
+    /// number with it. Nothing before the first page.
+    pub(super) fn leaves(&mut self, named: &R::Id) {
+        if self.count > 0 {
+            self.rows.retain(|row| row.id() != *named);
+            self.total = self.total.saturating_sub(1);
+        }
+    }
+
+    /// A row is now of this list: at its place, if that is among the pages
+    /// read, and counted.
+    pub(super) fn enters(&mut self, row: R)
+    where
+        R::Cursor: Ord,
+    {
+        if self.count == 0 {
+            return;
+        }
+        self.total += 1;
+        let place = row.place();
+        let at = self.rows.partition_point(|known| known.place() < place);
+        if at < self.rows.len() || !self.more() {
+            self.rows.insert(at, row);
+        }
+    }
+
     /// The page after those. A row that moved in the meantime is only where
     /// it is now.
     pub(super) fn push(&mut self, page: Page<R>) {

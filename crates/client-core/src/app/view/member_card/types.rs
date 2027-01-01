@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{LinkSite, Status, UserId};
 
+use super::super::admin::PillView;
 use super::super::gestures::{ConfirmView, NameView};
 use super::super::moderation::ModerationView;
 use super::super::panel_types::SliderView;
@@ -37,7 +38,9 @@ pub struct MemberCardView {
     pub remove_tagline: Option<ConfirmView>,
     /// Links, in the member's order (F295).
     pub links: Vec<CardLinkView>,
-    /// "Member since…", role, "{n} messages" (F307); empty until the
+    /// Their roles, to read only (F310); empty until they are known.
+    pub roles: Vec<PillView>,
+    /// "Member since…", "{n} messages" (F307); empty until the
     /// profile has come.
     pub facts: Vec<String>,
     /// Profile being read, or why it is not.
@@ -106,7 +109,7 @@ pub struct CardAdminView {
     pub title: String,
     /// « Expulser », an icon that asks « Expulser ? » (F570).
     pub kick: Option<ConfirmView>,
-    /// Ban, then role.
+    /// Ban.
     pub buttons: Vec<CardButtonView>,
 }
 

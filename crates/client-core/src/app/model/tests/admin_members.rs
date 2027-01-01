@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use crate::state::Role;
+use crate::state::role::fixtures::{role_id, role_of};
 use disvoice_protocol::{
     BanDuration, BanExpiry, BanSeconds, ClientMessage, ErrorCode, ProfileRequest, PublicKey,
 };
@@ -46,7 +47,7 @@ fn arm_kick(harness: &mut Harness, id: u64) -> Vec<Command> {
 #[test]
 fn the_second_press_kicks() {
     let mut harness = with_eve();
-    let kick = |harness: &Harness| row(harness, BOB).commands.unwrap().kick.unwrap();
+    let kick = |harness: &Harness| row(harness, BOB).kick.unwrap();
     assert!(arm_kick(&mut harness, BOB).is_empty());
     assert!(kick(&harness).armed);
     assert_eq!(kick(&harness).text(), "Expulser ?");
@@ -62,7 +63,7 @@ fn the_second_press_kicks() {
 #[test]
 fn only_the_connected_are_kicked() {
     let mut harness = with_eve();
-    assert_eq!(row(&harness, EVE).commands.unwrap().kick, None);
+    assert_eq!(row(&harness, EVE).kick, None);
     for id in [EVE, ME] {
         arm_kick(&mut harness, id);
         assert!(!harness.view().confirming, "{id}");
@@ -73,20 +74,21 @@ fn only_the_connected_are_kicked() {
     assert!(!harness.view().confirming);
 }
 
-/// F585: the role is chosen in a dropdown, for a member offline too.
+/// F585, F616: a role is given by the "+", to a member offline too.
 #[test]
-fn the_role_is_a_dropdown() {
+fn a_role_is_given_by_the_plus() {
     let mut harness = with_eve();
     for id in [BOB, EVE] {
-        let role = row(&harness, id).commands.unwrap().role;
-        assert_eq!(role.value, "Membre");
-        let labels: Vec<&str> = role.options.iter().map(|o| o.label.as_str()).collect();
-        assert_eq!(labels, ["Membre", "Admin"]);
-        let commands = harness.choose(&role, "Admin");
+        let before = row(&harness, id);
+        let add = before.add.clone().expect("roles to give");
+        assert_eq!(add.title, "Ajouter un rôle");
+        let labels: Vec<&str> = add.options.iter().map(|o| o.label.as_str()).collect();
+        assert_eq!(labels, ["Admin"]);
+        let commands = harness.choose(&add, "Admin");
         let expected = crate::state::role::fixtures::set_role(user(id), Role::Admin);
         assert_eq!(request(&commands), Some(expected));
         // Nothing changes before the server says so.
-        assert_eq!(row(&harness, id).commands.unwrap().role.value, "Membre");
+        assert_eq!(row(&harness, id).roles, before.roles);
     }
 }
 
@@ -166,7 +168,7 @@ fn a_name_half_typed_leaves_with_its_row() {
         bans: vec![banned(EVE, 30, BanExpiry::Permanent)],
     };
     let sent = answer_all(&mut harness, commands, &server);
-    assert_eq!(sent, 2);
+    assert_eq!(sent, 3);
     let view = harness.view();
     assert!(view.renaming.is_none());
     let said = view.notice.expect("said").text;
@@ -211,17 +213,23 @@ fn a_ban_prepared_during_a_cut() {
 #[test]
 fn my_row_has_no_command() {
     let mut harness = with_eve();
+    harness.message(A, role_of(user(ME), Role::Admin));
     let mine = row(&harness, ME);
     assert_eq!(mine.name.pencil, None);
-    assert_eq!(mine.commands, None);
-    assert_eq!(mine.me.as_deref(), Some("Membre (vous)"));
+    assert_eq!((mine.add, mine.kick, mine.start_ban), (None, None, None));
+    assert_eq!(mine.me.as_deref(), Some("(vous)"));
+    assert_eq!(mine.roles.len(), 1);
+    assert_eq!(
+        (mine.roles[0].label.as_str(), &mine.roles[0].remove),
+        ("Admin", &None)
+    );
     let target = EditTarget::Nickname(A, user(ME));
     harness.intent(Intent::Gesture(GestureIntent::EditName(target)));
     assert!(harness.view().renaming.is_none());
     for action in [
         AdminMemberIntent::Kick(user(ME)),
         AdminMemberIntent::StartBan(user(ME)),
-        AdminMemberIntent::SetRole(user(ME), Role::Member),
+        AdminMemberIntent::TakeRole(user(ME), role_id(Role::Admin)),
     ] {
         assert_eq!(admin(&mut harness, members(action)), None);
     }

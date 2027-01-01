@@ -1,10 +1,13 @@
 //! Parts that several tabs of the administration page share, as the interface
 //! draws them: a list of boxes to tick, a pill, a question.
 
+use disvoice_protocol::{RoleId, RoleInfo, Standing};
+
 use super::super::super::intent::{AdminIntent, Intent, SelectId};
 use super::super::super::palette::NamedColor;
 use super::super::super::panels::admin::AdminPanel;
 use crate::i18n::Lang;
+use crate::state::ServerState;
 
 /// A setting whose value is a list of boxes, unfolded under it in the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +54,8 @@ pub enum CheckState {
 /// A role in a pill.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PillView {
+    /// The role it shows.
+    pub id: RoleId,
     /// Name.
     pub label: String,
     /// Colour.
@@ -70,6 +75,23 @@ pub struct AdminQuestionView {
     pub agree: String,
     /// What it sends; `None` while the server is away.
     pub confirm: Option<Intent>,
+}
+
+/// The roles of someone, the highest first; `remove`: the hint of the cross of
+/// each and what it sends, if it may be taken away.
+pub(in super::super) fn pills(
+    state: &ServerState,
+    standing: &Standing,
+    remove: impl Fn(&RoleInfo) -> Option<(String, Intent)>,
+) -> Vec<PillView> {
+    let held = state.roles().held(standing);
+    held.map(|role| PillView {
+        id: role.id,
+        label: role.name.to_string(),
+        color: role.color.into(),
+        remove: remove(role),
+    })
+    .collect()
 }
 
 /// The list `id` of the page, its `rows` built only if it is unfolded.

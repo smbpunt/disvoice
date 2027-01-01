@@ -1,6 +1,8 @@
 //! "Members" tab of the administration (F584 to F586): its groups, its
 //! search, the end of a ban and the last time a member was seen.
 
+use crate::app::ShownMembers;
+
 use super::{Lang, en, fr};
 
 /// Group of the tab.
@@ -33,8 +35,14 @@ pub enum MembersLabel {
     NoMatch,
     /// Nobody is offline.
     NobodyOffline,
-    /// Tooltip of the dropdown of the role.
-    Role,
+    /// Among the visitors, nobody is offline.
+    NoVisitorOffline,
+    /// Everyone, or the visitors alone, their number not known yet (F616).
+    Filter(ShownMembers),
+    /// On my own row.
+    You,
+    /// Tooltip of the "+" that gives a role.
+    AddRole,
     /// Button that opens the choice of a ban, for its tooltip.
     Ban,
     /// Button that lifts a ban.
@@ -81,6 +89,10 @@ pub enum Ago {
 pub enum MembersText {
     /// A group and its number.
     Group(MemberGroup, u64),
+    /// Everyone, or the visitors alone, and their number (F616).
+    Filter(ShownMembers, u64),
+    /// Tooltip of the cross of this role.
+    TakeRole(String),
     /// Last time a member was seen (F586).
     Seen(Ago),
     /// End of a ban, as a date.

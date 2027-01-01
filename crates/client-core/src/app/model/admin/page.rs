@@ -1,6 +1,6 @@
-//! The administration as a page (F575, F579): its tabs and what each asks the
-//! server for, its closing when I may no longer be there, and its wait while
-//! the server is away.
+//! The administration as a page (F575, F579, F601): its tabs, to whom each is
+//! open and what it asks the server for, what happens once I may no longer be
+//! there, and its wait while the server is away.
 
 use super::super::super::command::Command;
 use super::super::super::intent::{AdminIntent, AdminMemberIntent, AdminTab, GifIntent, Intent};
@@ -9,8 +9,32 @@ use super::super::super::panels::admin::AdminPanel;
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot, storage};
 use super::moves::ChannelOrder;
+use crate::i18n::AdminText;
 use crate::servers::{ConnectionStatus, ServerId};
+use crate::state::ServerState;
 use crate::state::rights::ServerRight;
+
+/// The tabs open to me, in the order of the column; without any, I have no
+/// administration page.
+pub(crate) fn tabs(state: &ServerState) -> impl Iterator<Item = AdminTab> {
+    AdminTab::ALL.into_iter().filter(|tab| opens(*tab, state))
+}
+
+/// Do I have a right that this tab serves (F601)?
+pub(crate) fn opens(tab: AdminTab, state: &ServerState) -> bool {
+    match tab {
+        AdminTab::Channels => state.may(ServerRight::ManageChannels),
+        AdminTab::Members => {
+            state.may(ServerRight::ManageMembers) || state.may(ServerRight::GiveRoles)
+        }
+        AdminTab::Gifs => state.may(ServerRight::ManageGifs),
+        AdminTab::Roles
+        | AdminTab::Server
+        | AdminTab::Storage
+        | AdminTab::LinkPreviews
+        | AdminTab::Theme => state.may(ServerRight::Administer),
+    }
+}
 
 impl AppModel {
     /// Shows a tab: what was in progress in the one left closes, what is
@@ -23,8 +47,14 @@ impl AppModel {
         let Some(panel) = self.admin_page_mut() else {
             return Vec::new();
         };
+        let state = states.state(panel.server);
+        if state.is_some_and(|state| !opens(tab, state)) {
+            return Vec::new();
+        }
         panel.leave_tab();
         panel.tab = tab;
+        // Open on the tab left, when it was lost: Enter would still choose.
+        self.select.close();
         self.read_admin_tab(states)
     }
 
@@ -59,16 +89,19 @@ impl AppModel {
         }
     }
 
-    /// Connected again with the page open: the tab shown is read again.
+    /// Connected again with the page open: the tab shown is read again, unless
+    /// it was lost meanwhile.
     pub(in super::super) fn admin_page_after_cut(
         &mut self,
         server: ServerId,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let shown = self
+        let tab = self
             .admin_page_mut()
-            .is_some_and(|panel| panel.server == server);
-        if shown && administers(server, states) {
+            .filter(|panel| panel.server == server)
+            .map(|panel| panel.tab);
+        let open = tab.zip(states.state(server));
+        if open.is_some_and(|(tab, state)| opens(tab, state)) {
             self.gifs_after_cut(server);
             self.read_admin_tab(states)
         } else {
@@ -76,36 +109,67 @@ impl AppModel {
         }
     }
 
-    /// After an event: the page closes once I am no longer an admin of its
-    /// server, or once its link has stopped, kicked and banned included. A
+    /// After an event: the page closes once no tab of it is open to me any
+    /// more, or once its link has stopped, kicked and banned included. A
     /// server only away keeps it. A name being typed on it then goes with it:
     /// nothing is sent nor said, so that the banner keeps telling why.
-    pub(in super::super) fn settle_admin_page(&mut self, states: &dyn ServerStates) {
-        let Some(server) = self.admin_page_mut().map(|panel| panel.server) else {
-            return;
+    pub(in super::super) fn settle_admin_page(
+        &mut self,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some((server, tab)) = self.admin_page_mut().map(|panel| (panel.server, panel.tab))
+        else {
+            return Vec::new();
         };
         let stopped = self
             .slot(server)
             .is_none_or(|slot| matches!(slot.status, ConnectionStatus::Stopped(_)));
-        if stopped || !administers(server, states) {
+        let state = states.state(server).filter(|_| !stopped);
+        let Some((state, first)) = state.and_then(|state| Some((state, tabs(state).next()?)))
+        else {
             self.gestures.edit = None;
             self.close_panel();
+            return Vec::new();
+        };
+        let commands = match opens(tab, state) {
+            true => Vec::new(),
+            false => self.tab_lost((tab, first), states),
+        };
+        self.settle_channels_tab(state);
+        self.settle_roles(state);
+        commands
+    }
+
+    /// The tab shown is no longer open to me: the first of those left takes its
+    /// place, and the banner says so (F601). What was typed is not sent.
+    fn tab_lost(
+        &mut self,
+        (lost, first): (AdminTab, AdminTab),
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        self.gestures.edit = None;
+        self.say(|_| AdminText::TabLost(lost));
+        self.show_admin_tab(first, states)
+    }
+
+    /// What the "Channels" tab shows and is no longer true.
+    fn settle_channels_tab(&mut self, state: &ServerState) {
+        let Some(panel) = self.admin_page_mut() else {
             return;
-        }
-        if let (Some(panel), Some(state)) = (self.admin_page_mut(), states.state(server))
-            && panel.channels.moving.as_ref() != Some(&ChannelOrder::of(state))
-        {
+        };
+        if panel.channels.moving.as_ref() != Some(&ChannelOrder::of(state)) {
             panel.channels.moving = None;
         }
-        if let Some(state) = states.state(server) {
-            self.settle_roles(state);
-        }
-        // The settings of a channel that is gone empty (F583).
-        let open = |panel: &AdminPanel| panel.channels.settings;
-        if let (Some(panel), Some(state)) = (self.admin_page_mut(), states.state(server))
-            && open(panel).is_some_and(|channel| state.channel(channel).is_none())
-        {
+        // The settings of a channel that is gone empty (F583); they are for the
+        // admins (F601).
+        let gone = |channel| state.channel(channel).is_none();
+        if panel.channels.settings.is_some_and(gone) || !state.may(ServerRight::Administer) {
+            let shown = panel.channels.settings.is_some();
             panel.show_settings(None);
+            if shown {
+                // One of its dropdowns may be open.
+                self.select.close();
+            }
         }
     }
 
@@ -122,14 +186,16 @@ impl AppModel {
     pub(in super::super) fn admin_page_refuses(&self, intent: &Intent) -> bool {
         let command = match intent {
             Intent::Admin(action) => {
-                // The last three ask nothing of the server.
+                // The last ones ask nothing of the server.
                 !matches!(
                     action,
                     AdminIntent::ShowTab(_)
                         | AdminIntent::Close
                         | AdminIntent::Fold(_)
                         | AdminIntent::Members(
-                            AdminMemberIntent::CancelBan | AdminMemberIntent::ClearSearch
+                            AdminMemberIntent::CancelBan
+                                | AdminMemberIntent::ClearSearch
+                                | AdminMemberIntent::Filter(_)
                         )
                 )
             }
@@ -154,10 +220,4 @@ impl AppModel {
             Some(_) | None => None,
         }
     }
-}
-
-/// May I administer `server`, as it last said?
-fn administers(server: ServerId, states: &dyn ServerStates) -> bool {
-    let state = states.state(server);
-    state.is_some_and(|state| state.may(ServerRight::Administer))
 }

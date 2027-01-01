@@ -12,7 +12,7 @@ mod roles;
 mod server;
 
 pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
-pub use members::{AdminMemberIntent, BanChoice, MemberList};
+pub use members::{AdminMemberIntent, BanChoice, MemberList, ShownMembers};
 pub use roles::{AdminRoleIntent, RoleSpot};
 pub use server::{AdminServerIntent, VideoLimit};
 
@@ -23,7 +23,7 @@ pub enum AdminTab {
     Channels,
     /// Roles: their order, their parents and their rights (F592 to F595).
     Roles,
-    /// Members: kick, ban, promote (F41).
+    /// Members: their roles, kick, ban (F41, F616).
     Members,
     /// Server name and password.
     Server,
@@ -37,8 +37,22 @@ pub enum AdminTab {
     Theme,
 }
 
-/// Action of the admin menu, reserved to admins; the server remains the sole
-/// judge of rights.
+impl AdminTab {
+    /// Every tab, in the order of the column.
+    pub const ALL: [AdminTab; 8] = [
+        AdminTab::Channels,
+        AdminTab::Roles,
+        AdminTab::Members,
+        AdminTab::Server,
+        AdminTab::Gifs,
+        AdminTab::Storage,
+        AdminTab::LinkPreviews,
+        AdminTab::Theme,
+    ];
+}
+
+/// Action of the admin menu, for whoever its tab is open to (F601); the server
+/// remains the sole judge of rights.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminIntent {
     /// Opens the page for the displayed server.

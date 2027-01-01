@@ -14,7 +14,8 @@ use super::select::select_in_row;
 use super::widgets::caption;
 use super::{Ctx, admin_panel, admin_storage};
 
-/// The column of the settings of a channel, `top` under the top of the page.
+/// The column of the settings of a channel, `top` under the top of the page;
+/// none for whoever they are not for.
 pub(super) fn column(
     view: &AdminChannelsView,
     refused: Option<&String>,
@@ -26,7 +27,7 @@ pub(super) fn column(
         .settings
         .as_ref()
         .map(|settings| channel(settings, ctx));
-    let empty = AdminLabel::NoChannelChosen.text(ctx.lang);
+    let empty = view.settings_hint.as_deref()?;
     admin_panel::column(shown, empty, refused, top, dim, ctx)
 }
 

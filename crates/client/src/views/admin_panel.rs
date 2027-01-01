@@ -43,7 +43,7 @@ pub(super) fn place(window: Pixels, t: &Theme) -> Place {
 /// does to its commands while the server is away.
 pub(super) fn column(
     shown: Option<Div>,
-    empty: &'static str,
+    empty: &str,
     refused: Option<&String>,
     top: Pixels,
     dim: impl FnOnce(Div) -> Div,
@@ -115,7 +115,7 @@ fn framed(content: Div, t: &Theme) -> Div {
         .child(content.flex_1().min_h_0())
 }
 
-fn nothing_chosen(text: &'static str, t: &Theme) -> Div {
+fn nothing_chosen(text: &str, t: &Theme) -> Div {
     let gear = svg()
         .path(icons::SETTINGS)
         .size(t.size.icon_lg)
@@ -127,7 +127,11 @@ fn nothing_chosen(text: &'static str, t: &Theme) -> Div {
         .justify_center()
         .gap(t.space.lg)
         .child(gear)
-        .child(caption(text, t).whitespace_normal().text_center())
+        .child(
+            caption(text.to_owned(), t)
+                .whitespace_normal()
+                .text_center(),
+        )
 }
 
 fn header(name: &str, under: &str, close: Intent, ctx: &Ctx) -> Div {

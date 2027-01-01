@@ -11,7 +11,7 @@ use crate::state::Role;
 use disvoice_protocol::{ChannelAction, ChannelId, UserId};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
-use super::admin::{member_id, redeem};
+use super::admin::{member_id, redeem, set_admin};
 use super::raw_admin::{RawAdmin, listing};
 use super::voice::{Sound, join_salon, next_cue};
 use super::{Client, WAIT, card_voice, channel, open_card};
@@ -332,9 +332,10 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     assert_eq!(heard_alone(&bob).await, Some(CueKind::Removed));
 
     let carol_id = member_id(&mut alice, "carol").await;
-    alice.send(Intent::Admin(AdminIntent::Members(
-        AdminMemberIntent::SetRole(carol_id, Role::Admin),
-    )));
+    alice.send(Intent::Admin(AdminIntent::Members(set_admin(
+        carol_id,
+        Role::Admin,
+    ))));
     notice_is(&mut carol, "Un admin de « Chez nous » vous a nommé admin").await;
     assert_eq!(heard_alone(&carol).await, Some(CueKind::Promoted));
     let mut carol_sound = in_salon(&mut carol).await;
@@ -343,9 +344,10 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
         Some(CueKind::Joined)
     );
 
-    alice.send(Intent::Admin(AdminIntent::Members(
-        AdminMemberIntent::SetRole(carol_id, Role::Member),
-    )));
+    alice.send(Intent::Admin(AdminIntent::Members(set_admin(
+        carol_id,
+        Role::Member,
+    ))));
     heard_once(&mut carol_sound, CueKind::Demoted).await;
     heard_once(&mut alice_sound, CueKind::Left).await;
     let demoted = "Un admin de « Chez nous » vous a retiré le rôle admin";

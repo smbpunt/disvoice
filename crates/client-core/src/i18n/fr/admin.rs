@@ -2,11 +2,10 @@
 
 use disvoice_protocol::{FeatureState, FrameRate, HistoryMode, ServerAccess};
 
-use crate::state::Role;
-
 use crate::app::BanChoice;
 use crate::i18n::FormattingLabel;
-use crate::i18n::admin::{AdminAction, AdminLabel, AdminText};
+use crate::i18n::Lang;
+use crate::i18n::admin::{AdminAction, AdminLabel, AdminText, tab_name};
 use crate::i18n::launcher::definition;
 
 pub(crate) fn label(label: AdminLabel) -> &'static str {
@@ -40,8 +39,6 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::FrameRate(FrameRate::Fps30) => "30 images/s",
         AdminLabel::FrameRate(FrameRate::Fps60) => "60 images/s",
         AdminLabel::Definition(value) => definition(value),
-        AdminLabel::GiveRole(Role::Member) => "Rétrograder",
-        AdminLabel::GiveRole(Role::Admin) => "Promouvoir",
         AdminLabel::BanChoice(choice) => ban_choice(choice),
         AdminLabel::ChannelsTab => "Canaux",
         AdminLabel::MembersTab => "Membres",
@@ -128,6 +125,10 @@ pub(crate) fn text(text: &AdminText) -> String {
     match text {
         AdminText::Failed { action, reason } => format!("{} : {reason}", action_label(*action)),
         AdminText::Title(server) => format!("Administration — {server}"),
+        AdminText::TabLost(tab) => format!(
+            "Vous n'avez plus accès à l'onglet « {} »",
+            tab_name(*tab, Lang::Fr)
+        ),
         AdminText::BanWho(name) => format!("Bannir {name} :"),
     }
 }

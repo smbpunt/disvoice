@@ -4,10 +4,8 @@
 
 use disvoice_protocol::{FeatureState, FrameRate, HistoryMode, ServerAccess, VideoDefinition};
 
-use crate::state::Role;
-
-use super::{Lang, en, fr};
-use crate::app::BanChoice;
+use super::{GifLabel, Lang, LinkPreviewLabel, RolesLabel, ServerThemeLabel, StorageLabel, en, fr};
+use crate::app::{AdminTab, BanChoice};
 
 /// Administration or moderation request, named in a refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +16,7 @@ pub enum AdminAction {
     History,
     /// Formatting of a channel (F199).
     Formatting,
-    /// Role change.
+    /// Role given or taken away.
     SetRole,
     /// Removal of the server password.
     RemovePassword,
@@ -131,8 +129,6 @@ pub enum AdminLabel {
     Definition(VideoDefinition),
     /// Images per second.
     FrameRate(FrameRate),
-    /// Button that gives this role.
-    GiveRole(Role),
     /// Ban duration offered.
     BanChoice(BanChoice),
     /// Channels tab.
@@ -219,6 +215,8 @@ pub enum AdminText {
     },
     /// Title of the menu, with the server name.
     Title(String),
+    /// The tab shown is no longer open to me (F601).
+    TabLost(AdminTab),
     /// Title of the ban of this member.
     BanWho(String),
 }
@@ -230,5 +228,19 @@ impl AdminText {
             Lang::Fr => fr::admin::text(self),
             Lang::En => en::admin::text(self),
         }
+    }
+}
+
+/// Name of a tab of the administration page.
+pub fn tab_name(tab: AdminTab, lang: Lang) -> &'static str {
+    match tab {
+        AdminTab::Channels => AdminLabel::ChannelsTab.text(lang),
+        AdminTab::Roles => RolesLabel::Tab.text(lang),
+        AdminTab::Members => AdminLabel::MembersTab.text(lang),
+        AdminTab::Server => AdminLabel::ServerTab.text(lang),
+        AdminTab::Gifs => GifLabel::Tab.text(lang),
+        AdminTab::Storage => StorageLabel::Tab.text(lang),
+        AdminTab::LinkPreviews => LinkPreviewLabel::Tab.text(lang),
+        AdminTab::Theme => ServerThemeLabel::Tab.text(lang),
     }
 }

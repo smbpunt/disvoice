@@ -39,6 +39,8 @@ enum Row {
     Hidden,
     /// It no longer exists.
     Gone,
+    /// It is there, and I may no longer change it.
+    Refused,
 }
 
 impl AppModel {
@@ -166,10 +168,13 @@ impl AppModel {
         let mut commands = match self.name_row(&edit.target, states) {
             Row::Shown => return Vec::new(),
             Row::Hidden => self.drop_name(),
-            Row::Gone => {
+            row @ (Row::Gone | Row::Refused) => {
                 // Its request answers for itself.
                 if !edit.is_sent() {
-                    self.say(|_| GestureLabel::NameGone);
+                    self.say(|_| match row {
+                        Row::Refused => GestureLabel::NameRefused,
+                        Row::Gone | Row::Shown | Row::Hidden => GestureLabel::NameGone,
+                    });
                 }
                 self.gestures.edit = None;
                 Vec::new()

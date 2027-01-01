@@ -20,12 +20,12 @@ impl AppModel {
     ) -> Vec<Command> {
         let (shown, hidden) = (self.current(), self.page_over_the_chat());
         self.storage_event(event, states);
-        self.members_event(event);
+        self.members_event(event, states);
         let mut commands = self.apply_event(event, states);
         commands.extend(self.follow_voice(states));
         self.remember_room(states);
         self.shown_changed(shown);
-        self.settle_admin_page(states);
+        commands.extend(self.settle_admin_page(states));
         commands.extend(self.settle_thread(states));
         self.read_once_uncovered(hidden, &mut commands, states);
         self.settle_menus(states);

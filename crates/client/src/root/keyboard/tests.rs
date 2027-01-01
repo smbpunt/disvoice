@@ -112,6 +112,7 @@ impl Render for Administration {
                     .key_context(ADMIN_PAGE)
                     .child(admin_nav::back(&self.intents, Lang::Fr, &t))
                     .child(admin_nav::tabs(
+                        &AdminTab::ALL,
                         AdminTab::Channels,
                         &self.intents,
                         Lang::Fr,

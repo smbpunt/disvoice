@@ -63,6 +63,55 @@ pub(crate) fn roles_with(rights: &[ServerRight]) -> RolesView {
     })
 }
 
+/// Two roles that an admin created, under Admin in the list.
+pub(crate) const RAID: u64 = 10;
+pub(crate) const FRIEND: u64 = 11;
+
+/// The same server, where an admin created [`RAID`] and [`FRIEND`].
+pub(crate) fn with_created(mut roles: RolesView) -> RolesView {
+    let created = [(RAID, "Raid"), (FRIEND, "Ami")].map(|(id, name)| RoleInfo {
+        id: RoleId::new(id).unwrap(),
+        name: RoleName::new(name).unwrap(),
+        color: RoleColor::Gray,
+        kind: RoleKind::Custom,
+    });
+    let mut list = roles.list.as_slice().to_vec();
+    list.splice(1..1, created);
+    roles.list = RoleList::new(list).unwrap();
+    roles
+}
+
+/// What the server tells someone with these rights, who may give these of
+/// [`RAID`] and [`FRIEND`].
+pub(crate) fn giving(rights: &[ServerRight], may_give: &[u64]) -> RolesView {
+    let may_give = may_give.iter().map(|id| RoleId::new(*id).unwrap());
+    with_created(view(Access::Member {
+        rights: ServerRights::new(rights.to_vec()).unwrap(),
+        may_give: RoleIds::new(may_give.collect()).unwrap(),
+    }))
+}
+
+/// What everyone reads of someone who has these roles and protections.
+pub(crate) fn holding(roles: &[u64], protections: &[Protection]) -> Standing {
+    let roles = roles.iter().map(|id| RoleId::new(*id).unwrap());
+    Standing {
+        roles: HeldRoles::new(roles.collect()).unwrap(),
+        protections: Protections::new(protections.to_vec()).unwrap(),
+    }
+}
+
+/// These roles are now those of a member.
+pub(crate) fn now_holds(user_id: UserId, standing: Standing) -> ServerMessage {
+    let members = vec![MemberStanding { user_id, standing }];
+    let members = ChangedMembers::new(members).unwrap();
+    ServerMessage::Roles(RoleEvent::MemberRolesChanged { members })
+}
+
+/// The roles, and what I may do, are now these.
+pub(crate) fn told(roles: RolesView) -> ServerMessage {
+    ServerMessage::Roles(RoleEvent::RolesChanged { roles })
+}
+
 fn view(access: Access) -> RolesView {
     let list = BUILT_IN.map(|(id, name, kind)| RoleInfo {
         id: RoleId::new(id).unwrap(),
@@ -78,17 +127,13 @@ fn view(access: Access) -> RolesView {
 
 /// My role is now this one.
 pub(crate) fn my_role(role: Role) -> ServerMessage {
-    let roles = roles(role);
-    ServerMessage::Roles(RoleEvent::RolesChanged { roles })
+    told(roles(role))
 }
 
 /// The role of a member is now this one, mine or not: when it is mine,
 /// [`my_role`] came first.
 pub(crate) fn role_of(user_id: UserId, role: Role) -> ServerMessage {
-    let standing = standing(role);
-    let members = vec![MemberStanding { user_id, standing }];
-    let members = ChangedMembers::new(members).unwrap();
-    ServerMessage::Roles(RoleEvent::MemberRolesChanged { members })
+    now_holds(user_id, standing(role))
 }
 
 /// The request that gives this role.

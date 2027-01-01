@@ -17,8 +17,8 @@
 )]
 
 use disvoice_protocol::{
-    Access, ChannelAction as Listed, ChannelId, ChatMessage, Protection, RoleId, RoleKind,
-    RolesView, ServerRight as GivenRight, Standing, UserId,
+    Access, ChannelAction as Listed, ChannelId, ChatMessage, Protection, RoleId, RoleInfo,
+    RoleKind, RolesView, ServerRight as GivenRight, Standing, UserId,
 };
 
 use super::ServerState;
@@ -40,8 +40,13 @@ pub(crate) enum ServerRight {
     ManageMembers,
     /// Import, rename and remove the GIFs of the library.
     ManageGifs,
-    /// What stays with the admins: the administration page, the settings of
-    /// the server, its storage, its theme, its picture.
+    /// Create, rename, move and delete the channels and their categories.
+    ManageChannels,
+    /// Give some of the roles and take them away; which ones, and whose:
+    /// [`MemberGesture::GiveRole`].
+    GiveRoles,
+    /// What stays with the admins: the roles themselves, the settings of the
+    /// channels and of the server, its storage, its theme, its picture.
     Administer,
 }
 
@@ -91,8 +96,10 @@ pub(crate) enum MemberGesture {
     Rename,
     /// Remove their tagline, a link or their picture.
     CleanProfile,
-    /// Give them a role, or take it away.
-    GiveRole,
+    /// Give them this role.
+    GiveRole(RoleId),
+    /// Take this role away from them.
+    TakeRole(RoleId),
 }
 
 /// Gesture on a message, mine or not.
@@ -113,6 +120,8 @@ impl ServerRight {
             Self::ModerateVoice => GivenRight::ModerateVoice,
             Self::ManageMembers => GivenRight::ManageMembers,
             Self::ManageGifs => GivenRight::ManageGifs,
+            Self::ManageChannels => GivenRight::ManageChannels,
+            Self::GiveRoles => GivenRight::GiveRoles,
             Self::Administer => return is_admin(roles),
         };
         match &roles.access {
@@ -207,8 +216,15 @@ impl ServerState {
                 let protected = self.is_protected((member, told), &stopped_by);
                 !mine && !protected && self.may(ServerRight::ManageMembers)
             }
-            // The only choice for now is to be an admin or not (T272).
-            MemberGesture::GiveRole => !mine && self.is_admin(),
+            MemberGesture::GiveRole(role) => {
+                let protected = self.is_protected((member, told), &[Protection::Admin]);
+                !mine && !protected && self.hands(role)
+            }
+            MemberGesture::TakeRole(role) => {
+                let stopped_by = [Protection::Admin, Protection::GiveRoles];
+                let protected = self.is_protected((member, told), &stopped_by);
+                !mine && !protected && self.hands(role)
+            }
         }
     }
 
@@ -221,6 +237,33 @@ impl ServerState {
                 let protected = self.shows_admin(message.author_role) && !self.is_admin();
                 mine || (!protected && self.moderates_messages(message.channel_id))
             }
+        }
+    }
+
+    /// The roles that I may give to `member`, but those of `told`, what is known
+    /// of them; the highest first.
+    pub(crate) fn roles_to_give<'a>(
+        &'a self,
+        member: UserId,
+        told: &'a Standing,
+    ) -> impl Iterator<Item = &'a RoleInfo> {
+        self.roles.list.as_slice().iter().filter(move |role| {
+            let held = told.roles.as_slice().contains(&role.id);
+            !held && self.may_on_known(member, Some(told), MemberGesture::GiveRole(role.id))
+        })
+    }
+
+    /// Is it a role that I may give and take away (F594)? The server tells a
+    /// non-admin which ones. Nobody gives that of the visitors nor everybody's.
+    fn hands(&self, role: RoleId) -> bool {
+        match &self.roles.access {
+            Access::Admin { .. } => {
+                let mut known = self.roles.list.as_slice().iter();
+                known.any(|known| {
+                    known.id == role && matches!(known.kind, RoleKind::Admin | RoleKind::Custom)
+                })
+            }
+            Access::Member { may_give, .. } => may_give.as_slice().contains(&role),
         }
     }
 

@@ -8,8 +8,9 @@ use std::sync::Arc;
 use disvoice_client_core::app::{
     ActionView, AdminIntent, AdminMemberIntent, AdminMemberView, AdminMembersView, AdminTab,
     AppView, BanChoice, BanOption, BanView, BannedView, CardTarget, Field, Intent,
-    MemberCardIntent, MemberCommandsView, MemberGroupView, MemberList, MemberSearchView, Monogram,
-    PublicKey, SelectView, UserId,
+    MemberCardIntent, MemberFilterView, MemberGroupView, MemberList, MemberSearchView, Monogram,
+    NameView, NamedColor, PillView, PublicKey, RoleId, SelectOptionView, SelectView, ShownMembers,
+    UserId,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
@@ -21,7 +22,7 @@ use gpui::{
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
 
-use super::admin_channels::{delete, name, select};
+use super::admin_channels::{LONG, delete, name, select};
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
@@ -102,11 +103,51 @@ fn ban() -> BanView {
     }
 }
 
-fn role() -> SelectView {
+/// The roles I may give, by the "+".
+fn add() -> SelectView {
+    let give = AdminMemberIntent::GiveRole(user(1), role(7));
     SelectView {
-        value: "Membre".into(),
-        ..select("Rôle")
+        value: String::new(),
+        options: vec![SelectOptionView {
+            label: "Ami".into(),
+            chosen: false,
+            intent: Ok(Intent::Admin(AdminIntent::Members(give))),
+        }],
+        ..select("Ajouter un rôle")
     }
+}
+
+fn role(id: u64) -> RoleId {
+    RoleId::new(id).unwrap()
+}
+
+/// What the cross of this role sends.
+fn take(id: u64, role_id: u64) -> Intent {
+    let action = AdminMemberIntent::TakeRole(user(id), role(role_id));
+    Intent::Admin(AdminIntent::Members(action))
+}
+
+/// Role `role_id` of member `id`, which I may take away or not.
+fn pill(id: u64, role_id: u64, label: &str, mine_to_take: bool) -> PillView {
+    PillView {
+        id: role(role_id),
+        label: label.into(),
+        color: NamedColor::Blue,
+        remove: mine_to_take.then(|| ("Retirer le rôle".to_owned(), take(id, role_id))),
+    }
+}
+
+fn filters() -> Vec<MemberFilterView> {
+    let filters = [
+        ("Tous · 61", ShownMembers::Everyone),
+        ("Visiteurs · 12", ShownMembers::Visitors),
+    ];
+    let filters = filters.map(|(label, filter)| MemberFilterView {
+        label: label.into(),
+        chosen: filter == ShownMembers::Everyone,
+        intent: Intent::Admin(AdminIntent::Members(AdminMemberIntent::Filter(filter))),
+    });
+    filters.into()
 }
 
 /// A member with a long name; their kick waits for its second press.
@@ -120,11 +161,15 @@ fn member(id: u64, online: bool) -> AdminMemberView {
         photo: None,
         seen: (!online).then(|| "il y a 11 mois".into()),
         me: None,
-        commands: Some(MemberCommandsView {
-            role: role(),
-            kick: online.then(delete),
-            ban: action("Bannir", ban_them),
-        }),
+        // As many roles as it takes to wrap, one of them with a long name.
+        roles: vec![
+            pill(id, 4, LONG, true),
+            pill(id, 5, "Raid", true),
+            pill(id, 6, "Modérateur", false),
+        ],
+        add: Some(add()),
+        kick: online.then(delete),
+        start_ban: Some(action("Bannir", ban_them)),
         ban: None,
     }
 }
@@ -162,6 +207,7 @@ fn view(online: bool) -> AdminMembersView {
             field: Default::default(),
             clear: Some(action("Vider", AdminMemberIntent::ClearSearch)),
         },
+        filters: filters(),
         online: group("En ligne · 1", here, None),
         offline: group("Hors ligne · 60", gone, Some(MemberList::Offline)),
         banned: Some(group("Bannis · 1", vec![banned], None)),
@@ -220,6 +266,14 @@ fn a_row_holds_its_commands(cx: &mut TestAppContext) {
         within(row, bounds(cx, "admin-tab"), "row");
         within(commands, row, "commands");
         within(bounds(cx, "ban"), commands, "ban");
+        let roles = bounds(cx, "roles");
+        within(roles, row, "roles");
+        assert!(roles.right() <= commands.left(), "{width}");
+        assert!(roles.top() >= row.top() && roles.bottom() <= row.bottom());
+        for pill in ["pill-1-4", "pill-1-5", "pill-1-6", "add-role"] {
+            within(bounds(cx, pill), roles, pill);
+        }
+        assert!(bounds(cx, "pencil").right() <= roles.left(), "{width}");
         assert!(row.right() - commands.right() < px(1.), "at the right end");
         assert!(bounds(cx, "pencil").right() <= commands.left(), "{width}");
         assert_eq!(cx.debug_bounds("question").is_some(), online);
@@ -251,14 +305,44 @@ fn the_ban_opens_under_the_row(cx: &mut TestAppContext) {
     }
 }
 
-/// F585, F587: what a press does: the picture opens the card, "Ban" the
-/// choice; a ban is lifted at once.
+/// F601, F616: on the row of someone I may do nothing to, the roles are only
+/// read, and nothing is pressed.
+#[gpui::test]
+fn a_row_without_any_command(cx: &mut TestAppContext) {
+    for width in WIDTHS {
+        let mut cx = cx.clone();
+        let mut shown = view(true);
+        let row = &mut shown.online.rows[0];
+        row.name = NameView {
+            pencil: None,
+            ..name()
+        };
+        row.roles = vec![pill(1, 4, "Admin", false)];
+        (row.add, row.kick, row.start_ban) = (None, None, None);
+        let (_, cx) = page(&mut cx, width, shown);
+        within(bounds(cx, "pill-1-4"), bounds(cx, "member"), "its role");
+        for absent in ["pill-remove-1-4", "add-role", "commands", "ban", "pencil"] {
+            assert!(cx.debug_bounds(absent).is_none(), "{width}: {absent}");
+        }
+    }
+}
+
+/// F585, F587, F616: what a press does: the picture opens the card, "Ban" the
+/// choice; a ban is lifted and a role taken away at once; the "+" opens its
+/// list.
 #[gpui::test]
 fn the_presses_of_a_row(cx: &mut TestAppContext) {
     let of = |action| Intent::Admin(AdminIntent::Members(action));
     for (pressed, expected) in [
         ("ban", Some(of(AdminMemberIntent::StartBan(user(1))))),
         ("lift", Some(of(AdminMemberIntent::LiftBan(key())))),
+        ("pill-remove-1-4", Some(take(1, 4))),
+        ("pill-remove-1-5", Some(take(1, 5))),
+        ("add-role", add().opening()),
+        (
+            "member-filter-1",
+            Some(of(AdminMemberIntent::Filter(ShownMembers::Visitors))),
+        ),
         ("photo", None),
     ] {
         let mut cx = cx.clone();
@@ -283,7 +367,7 @@ fn the_presses_of_a_row(cx: &mut TestAppContext) {
     }
 }
 
-/// F572: Tab reaches every button of the tab; the dropdown of a role is painted
+/// F572: Tab reaches every button of the tab; the list of the "+" is painted
 /// after the rest, and GPUI refuses one such layer inside another.
 #[test]
 fn the_commands_of_the_tab() {
@@ -292,7 +376,7 @@ fn the_commands_of_the_tab() {
         "inline_name(",
         "Look::Icon(icons::KICK)",
         "icons::BAN",
-        "select_in_row(",
+        "select_to_add(",
         "cross(\"clear-member-search\", ",
     ] {
         assert!(code.contains(drawn), "{drawn}");

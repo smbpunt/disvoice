@@ -41,11 +41,13 @@ pub(crate) fn banned(user: u64, minute: u64, expiry: BanExpiry) -> Ban {
     }
 }
 
-/// Whoever is not an admin was given no role here.
 fn in_filter(filter: MemberFilter, row: &OfflineMember) -> bool {
     match filter {
         MemberFilter::Everyone => true,
-        MemberFilter::Visitors => Role::of(&row.standing) == Role::Member,
+        MemberFilter::Visitors => {
+            let visitor = crate::state::role::fixtures::role_id(Role::Member);
+            row.standing.roles.as_slice().contains(&visitor)
+        }
         MemberFilter::Role { role_id } => row.standing.roles.as_slice().contains(&role_id),
     }
 }

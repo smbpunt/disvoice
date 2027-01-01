@@ -8,7 +8,7 @@ use std::time::Duration;
 use disvoice_protocol::Status;
 use tempfile::TempDir;
 
-use super::admin::{admin_view, redeem};
+use super::admin::{admin_view, redeem, set_admin};
 use super::presence::choose;
 use super::{Client, RunningServer, channel, server};
 use crate::app::arming::ArmTarget;
@@ -17,6 +17,9 @@ use crate::app::intent::{
 };
 use crate::app::view::{ActionView, AdminMemberView, AdminMembersView, AppView, BannedView};
 use crate::servers::ServerId;
+use crate::state::Role;
+
+mod roles;
 
 /// Alice, admin, and Bob, on the same server with `gone` members that nobody
 /// has seen since the first of January 2024.
@@ -177,15 +180,11 @@ async fn an_offline_member_is_changed_banned_and_forgiven() {
         })
         .await;
     let row = members(&view).offline.rows[0].clone();
-    world.act(AdminMemberIntent::SetRole(
-        row.id,
-        crate::state::Role::Admin,
-    ));
+    world.act(set_admin(row.id, Role::Admin));
     world
         .until("the new role", |members| {
             first_offline(members, "old2")
-                .and_then(|row| row.commands.as_ref())
-                .is_some_and(|commands| commands.role.value == "Admin")
+                .is_some_and(|row| row.roles.iter().any(|pill| pill.label == "Admin"))
         })
         .await;
     let pencil = row.name.pencil.expect("a pencil").target;
@@ -239,7 +238,7 @@ async fn an_invisible_member_moves_with_the_voice() {
         })
         .await;
     let hidden = members(&view).offline.rows[0].clone();
-    assert_eq!(hidden.commands.expect("commands").kick, None);
+    assert_eq!(hidden.kick, None);
     assert_eq!(hidden.seen.as_deref(), Some("à l'instant"));
     let salon = channel(&world.bob.views.borrow(), "salon")
         .expect("salon")
@@ -252,7 +251,7 @@ async fn an_invisible_member_moves_with_the_voice() {
         .await;
     let online = &members(&view).online.rows;
     let bob = online.iter().find(|row| row.name.text == "bob").unwrap();
-    assert!(bob.commands.as_ref().unwrap().kick.is_some());
+    assert!(bob.kick.is_some());
     world.bob.send(Intent::LeaveVoice);
     world
         .until("bob offline again", |members| {

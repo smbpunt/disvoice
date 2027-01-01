@@ -15,6 +15,7 @@ use crate::app::view::{
     AdminChannelView, AdminView, AppView, ChannelKindView, ChannelSettingsView, IdentityView,
     MainView, ModalView, ServerMenuItem, SettingsView,
 };
+use crate::state::Role;
 
 pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
     match &view.modal {
@@ -172,6 +173,15 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
 
 /// Identifier of an online member, read in the admin menu
 /// (left open on the members tab).
+/// What makes this member an admin, or no longer one.
+pub(super) fn set_admin(user: UserId, role: Role) -> AdminMemberIntent {
+    let id = crate::state::role::fixtures::role_id(Role::Admin);
+    match role {
+        Role::Admin => AdminMemberIntent::GiveRole(user, id),
+        Role::Member => AdminMemberIntent::TakeRole(user, id),
+    }
+}
+
 pub(super) async fn member_id(admin: &mut Client, nickname: &str) -> UserId {
     admin.send(Intent::Admin(AdminIntent::Open));
     admin.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)));

@@ -246,7 +246,7 @@ fn tab_wants<'a>(
     let Some(lists) = members.lists.shown() else {
         return;
     };
-    for member in lists.offline.rows() {
+    for member in lists.offline.rows().iter().chain(lists.visitors.rows()) {
         wants.push(state, (server, member.user_id), member.avatar.as_ref());
     }
     for member in lists

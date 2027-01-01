@@ -54,7 +54,7 @@ pub(crate) fn gifs_tab(gifs: &AdminGifsView, ctx: &Ctx, cx: &App) -> Div {
         .children(gifs.list.as_ref().map(|gifs| list(gifs, ctx, cx)))
 }
 
-/// State of the library and its switch.
+/// State of the library and, for an admin, its switch.
 fn state(gifs: &AdminGifsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -63,13 +63,15 @@ fn state(gifs: &AdminGifsView, ctx: &Ctx) -> Div {
         .justify_between()
         .gap(t.space.md)
         .child(capitals(&gifs.state, t))
-        .child(chip(
-            "gif-library-toggle",
-            gifs.toggle.label.clone(),
-            false,
-            Some(ctx.intents.on_click(gifs.toggle.intent.clone())),
-            t,
-        ))
+        .children(gifs.toggle.as_ref().map(|toggle| {
+            chip(
+                "gif-library-toggle",
+                toggle.label.clone(),
+                false,
+                Some(ctx.intents.on_click(toggle.intent.clone())),
+                t,
+            )
+        }))
 }
 
 /// Where each imported file stands, and the cross that forgets the finished

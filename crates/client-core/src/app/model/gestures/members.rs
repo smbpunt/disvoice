@@ -9,6 +9,7 @@ use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot};
 use super::Row;
 use crate::servers::ServerId;
+use crate::state::rights::MemberGesture;
 use disvoice_protocol::UserId;
 
 impl AppModel {
@@ -24,7 +25,9 @@ impl AppModel {
             if self.admin_page_waits() {
                 return None;
             }
-            members.nickname_of(member.user, states.state(member.server)?)
+            let state = states.state(member.server)?;
+            let allowed = members.allows(member.user, MemberGesture::Rename, state);
+            allowed.then(|| members.nickname_of(member.user, state))?
         })
     }
 
@@ -43,8 +46,15 @@ impl AppModel {
             return Row::Hidden;
         };
         let state = states.state(member.server);
+        let allowed = |state| members.allows(member.user, MemberGesture::Rename, state);
         if state.is_some_and(|state| members.is_gone(member.user, state)) {
             Row::Gone
+        } else if state.is_some_and(|state| !allowed(state)) {
+            Row::Refused
+        } else if state.is_some_and(|state| members.is_unseen(member.user, state)) {
+            // Given a role while the visitors alone are shown: saved as when
+            // the tab is left.
+            Row::Hidden
         } else {
             Row::Shown
         }
@@ -82,7 +92,7 @@ impl AppModel {
         };
         let mut online = members.online(state).into_iter();
         !self.admin_page_waits()
-            && user != state.user_id()
+            && members.allows(user, MemberGesture::Kick, state)
             && online.any(|known| known.user_id == user)
     }
 

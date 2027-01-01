@@ -212,7 +212,7 @@ async fn an_admin_moderates_a_profile_from_the_card() {
             .as_ref()
             .is_some_and(|admin| admin.kick.is_some())
     );
-    assert_eq!(shown.facts.get(2).map(String::as_str), Some("0 message"));
+    assert_eq!(shown.facts.get(1).map(String::as_str), Some("0 message"));
     // Only the sounds played from now on count.
     while bob.streams.try_recv().is_ok() {}
 

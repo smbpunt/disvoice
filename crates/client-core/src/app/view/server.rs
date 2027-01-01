@@ -4,9 +4,10 @@
 
 use disvoice_protocol::ChannelId;
 
+use super::super::model::admin::page;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
-use super::super::panels::server_menu;
+use super::super::panels::{MenuAccess, server_menu};
 use super::super::states::ServerStates;
 use super::{
     CenterView, InCall, MembersView, ServerView, StorageAlertView, call, channels, chat, direct,
@@ -59,11 +60,12 @@ impl AppModel {
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
             status_menu: presence::menu(self, lang),
             menu: (self.server_menu == Some(slot.id)).then(|| {
-                server_menu(
-                    state.may(ServerRight::Administer),
-                    invite.is_some(),
-                    state.features().server_photo,
-                )
+                let admin = match state.may(ServerRight::Administer) {
+                    true => MenuAccess::Admin,
+                    false if page::tabs(state).next().is_some() => MenuAccess::SomeTabs,
+                    false => MenuAccess::NoTab,
+                };
+                server_menu(admin, invite.is_some(), state.features().server_photo)
             }),
             level_menu: super::notifications::menu(self, state),
             invite,

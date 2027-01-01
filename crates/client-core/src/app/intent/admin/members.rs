@@ -1,8 +1,15 @@
 //! Actions of the "Members" tab of the admin menu (F41).
 
-use disvoice_protocol::{PublicKey, UserId};
+use disvoice_protocol::{PublicKey, RoleId, UserId};
 
-use crate::state::Role;
+/// Whom the tab shows (F616).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShownMembers {
+    /// Everyone.
+    Everyone,
+    /// Those whom nobody gave a role.
+    Visitors,
+}
 
 /// Ban duration offered (F41).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,6 +45,8 @@ impl BanChoice {
 pub enum MemberList {
     /// Those not seen connected.
     Offline,
+    /// Those of them who were given no role (F616).
+    Visitors,
     /// The banned, whether they came or not.
     Bans,
 }
@@ -57,8 +66,12 @@ pub enum AdminMemberIntent {
     ConfirmBan,
     /// Lifts the ban of this identity.
     LiftBan(PublicKey),
-    /// Promotes or demotes a user.
-    SetRole(UserId, Role),
+    /// Gives a role to a member, by the "+" of their row (F616).
+    GiveRole(UserId, RoleId),
+    /// Takes a role away from a member, by the cross of its pill (F616).
+    TakeRole(UserId, RoleId),
+    /// Shows everyone, or the visitors alone.
+    Filter(ShownMembers),
     /// Next page of a list.
     SeeMore(MemberList),
     /// Empties the search.

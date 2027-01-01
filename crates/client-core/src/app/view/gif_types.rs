@@ -115,8 +115,8 @@ pub struct GifPickerView {
 pub struct AdminGifsView {
     /// State of the library in words.
     pub state: String,
-    /// Enables or disables it.
-    pub toggle: ActionView,
+    /// Enables or disables it, for the admins (F251).
+    pub toggle: Option<ActionView>,
     /// What a disabled library still does.
     pub hint: Option<String>,
     /// "Import GIFs…", when the library is enabled.

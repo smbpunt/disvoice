@@ -69,7 +69,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "share")]
-pub use admin::{AdminAction, AdminLabel, AdminText};
+pub use admin::{AdminAction, AdminLabel, AdminText, tab_name};
 #[cfg(feature = "share")]
 pub use admin_members::{Ago, MemberGroup, MembersLabel, MembersText};
 #[cfg(feature = "share")]

@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use disvoice_client_core::app::{
     AdminIntent, AdminQuestionView, CheckListView, CheckRowView, CheckState, Intent, NamedColor,
-    PillView, SelectId,
+    PillView, RoleId, SelectId,
 };
 use disvoice_client_core::i18n::Lang;
 use gpui::{
@@ -183,6 +183,7 @@ fn the_mouse_ticks_the_boxes(cx: &mut TestAppContext) {
 
 fn pill(name: &str, removable: bool) -> PillView {
     PillView {
+        id: RoleId::new(4).unwrap(),
         label: name.into(),
         color: NamedColor::Violet,
         remove: removable.then(|| ("Retirer".to_owned(), pressed(name))),

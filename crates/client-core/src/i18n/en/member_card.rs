@@ -1,7 +1,5 @@
 //! Card of a member, in English.
 
-use crate::state::Role;
-
 use crate::i18n::fr::member_card::site_name;
 use crate::i18n::member_card::{CardRemoval, MemberCardLabel, MemberCardText};
 
@@ -20,8 +18,6 @@ pub(crate) fn label(label: MemberCardLabel) -> &'static str {
         MemberCardLabel::RemoveAvatar => "Remove the picture",
         MemberCardLabel::OpenLinkQuestion => "Open this link in your browser?",
         MemberCardLabel::Open => "Open",
-        MemberCardLabel::Role(Role::Member) => "Member",
-        MemberCardLabel::Role(Role::Admin) => "Admin",
         MemberCardLabel::Site(site) => site_name(site),
         MemberCardLabel::DatePattern => "%B %-d, %Y",
     }

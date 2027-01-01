@@ -1,10 +1,12 @@
 //! The lists against a server that moves (F584): no hole nor duplicate, one
 //! request at a time, and the pauses between the readings.
 
-use disvoice_protocol::{ErrorCode, OfflineMember, UserId};
+use disvoice_protocol::{ErrorCode, Nickname, OfflineMember, UserId};
 
 use super::fake::{Server, banned, gone};
 use super::*;
+
+mod visitors;
 
 /// The lists are read long after the departures.
 const TODAY: Timestamp = Timestamp(1_800_000_000_000);
@@ -102,7 +104,7 @@ impl World {
 #[test]
 fn pages_follow_each_other() {
     let mut world = World::new(120);
-    assert_eq!(world.settle(), 2);
+    assert_eq!(world.settle(), 3);
     world.assert_exact(50);
     assert_eq!(world.lists.shown().unwrap().offline.total(), 120);
     for (rows, more) in [(100, true), (120, false)] {
@@ -145,7 +147,7 @@ fn moves_during_see_more() {
             .all(|user| users.contains(&user))
     );
     world.wait(PAUSE);
-    assert_eq!(world.settle(), 3, "both pages, and the bans");
+    assert_eq!(world.settle(), 4, "both pages, the visitors and the bans");
     world.assert_exact(100);
 }
 
@@ -164,12 +166,12 @@ fn moves_during_a_reading() {
     assert_eq!(world.users(), before, "replaced as a block");
     world.arrives(4);
     world.leaves(3);
-    assert_eq!(world.settle(), 2, "the rest of the same reading");
+    assert_eq!(world.settle(), 3, "the rest of the same reading");
     assert_eq!(world.settle(), 0, "not before the pause");
     let due = world.lists.due_in(world.now, world.date).unwrap();
     assert_eq!(due, PAUSE);
     world.wait(due);
-    assert_eq!(world.settle(), 3);
+    assert_eq!(world.settle(), 4);
     world.assert_exact(100);
     assert_eq!(world.settle(), 0);
     assert_eq!(world.lists.due_in(world.now, world.date), None);
@@ -185,7 +187,7 @@ fn a_burst_is_one_reading() {
     }
     assert_eq!(world.settle(), 0);
     world.wait(PAUSE);
-    assert_eq!(world.settle(), 2);
+    assert_eq!(world.settle(), 3);
     world.assert_exact(1);
 }
 
@@ -200,19 +202,19 @@ fn the_pause_grows_with_the_pages() {
     }
     world.wait(PAUSE);
     world.lists.moved();
-    assert_eq!(world.settle(), 8, "seven pages, and the bans");
+    assert_eq!(world.settle(), 9, "seven pages, the visitors and the bans");
     let due = |world: &World| world.lists.due_in(world.now, world.date);
     world.lists.moved();
-    assert_eq!(due(&world), Some(Duration::from_millis(1_600)));
-    world.wait(Duration::from_millis(1_599));
+    assert_eq!(due(&world), Some(Duration::from_millis(1_800)));
+    world.wait(Duration::from_millis(1_799));
     assert_eq!(world.settle(), 0);
     world.wait(Duration::from_millis(1));
-    assert_eq!(world.settle(), 8);
+    assert_eq!(world.settle(), 9);
     // One more page does not shorten it.
     world.lists.see_more(MemberList::Offline);
     assert_eq!(world.settle(), 1);
     world.lists.moved();
-    assert_eq!(due(&world), Some(Duration::from_millis(1_600)));
+    assert_eq!(due(&world), Some(Duration::from_millis(1_800)));
 }
 
 /// F584: the number is right again once someone of a page not loaded came.
@@ -290,11 +292,11 @@ fn the_end_of_a_ban_is_read_again() {
     world.wait(Duration::from_secs(89));
     assert_eq!(world.settle(), 0);
     world.wait(Duration::from_secs(1));
-    assert_eq!(world.settle(), 2);
+    assert_eq!(world.settle(), 3);
     assert_eq!(due(&world), Some(LATE_CLOCK));
     world.wait(LATE_CLOCK);
     world.server.bans.pop();
-    assert_eq!(world.settle(), 2);
+    assert_eq!(world.settle(), 3);
     assert_eq!(world.lists.shown().unwrap().bans.rows().len(), 1);
     assert_eq!(due(&world), Some(Duration::from_secs(480)));
 }
@@ -314,7 +316,7 @@ fn a_refusal_is_said_and_tried_again() {
     world.assert_exact(50);
     world.lists.ask();
     world.wait(PAUSE);
-    assert_eq!(world.settle(), 3, "the lists, then the page asked for");
+    assert_eq!(world.settle(), 4, "the lists, then the page asked for");
     assert_eq!(world.lists.failed(), None);
     world.assert_exact(100);
 }
@@ -339,7 +341,7 @@ fn a_cut_reads_again() {
     let late = world.server.reply(&request);
     world.lists.answered(ticket, Ok(late), at);
     world.arrives(1);
-    assert_eq!(world.settle(), 3);
+    assert_eq!(world.settle(), 4);
     world.assert_exact(79);
 }
 
@@ -379,7 +381,7 @@ fn a_page_older_than_a_rename_is_read_again() {
     world.lists.answered(ticket, Ok(old), at);
     world.settle();
     world.wait(PAUSE);
-    assert_eq!(world.settle(), 2);
+    assert_eq!(world.settle(), 3);
     assert_eq!(world.lists.shown().unwrap().offline.rows()[0].nickname, zoe);
 }
 

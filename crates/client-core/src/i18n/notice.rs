@@ -231,6 +231,13 @@ impl NoticeText for WebcamText {
 }
 
 impl NoticeText for AdminText {
+    fn kind(&self) -> NoticeKind {
+        match self {
+            Self::TabLost(_) => NoticeKind::Information,
+            Self::Failed { .. } | Self::Title(_) | Self::BanWho(_) => NoticeKind::Failure,
+        }
+    }
+
     fn render(&self, lang: Lang) -> String {
         self.text(lang)
     }

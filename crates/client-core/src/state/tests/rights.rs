@@ -15,7 +15,7 @@ use crate::state::rights::ChannelAction::{
 };
 use crate::state::rights::fixtures::{starting, without};
 use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture, ServerRight};
-use crate::state::role::fixtures::{roles, roles_with};
+use crate::state::role::fixtures::{role_id, roles, roles_with};
 
 mod protections;
 
@@ -234,7 +234,8 @@ fn an_admin_acts_on_the_others_only() {
         MemberGesture::Ban,
         MemberGesture::Rename,
         MemberGesture::CleanProfile,
-        MemberGesture::GiveRole,
+        MemberGesture::GiveRole(role_id(Role::Admin)),
+        MemberGesture::TakeRole(role_id(Role::Admin)),
     ] {
         for (role, on_bob) in [(Role::Member, false), (Role::Admin, true)] {
             let state = open(role);
@@ -281,8 +282,11 @@ fn each_right_opens_its_own() {
         (GivenRight::ModerateVoice, Some(ServerRight::ModerateVoice)),
         (GivenRight::ManageMembers, Some(ServerRight::ManageMembers)),
         (GivenRight::ManageGifs, Some(ServerRight::ManageGifs)),
-        (GivenRight::ManageChannels, None),
-        (GivenRight::GiveRoles, None),
+        (
+            GivenRight::ManageChannels,
+            Some(ServerRight::ManageChannels),
+        ),
+        (GivenRight::GiveRoles, Some(ServerRight::GiveRoles)),
         (GivenRight::SeeMembers, None),
     ];
     for (given, opened) in own {
@@ -293,6 +297,8 @@ fn each_right_opens_its_own() {
             ServerRight::ModerateVoice,
             ServerRight::ManageMembers,
             ServerRight::ManageGifs,
+            ServerRight::ManageChannels,
+            ServerRight::GiveRoles,
             ServerRight::Administer,
         ] {
             assert_eq!(
@@ -301,6 +307,8 @@ fn each_right_opens_its_own() {
                 "{given:?} {right:?}"
             );
         }
-        assert!(!state.may_on(id(2), MemberGesture::GiveRole), "{given:?}");
+        // The server told of no role to give.
+        let give = MemberGesture::GiveRole(role_id(Role::Admin));
+        assert!(!state.may_on(id(2), give), "{given:?}");
     }
 }
