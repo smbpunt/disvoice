@@ -7,7 +7,7 @@ use std::hash::Hash;
 use disvoice_protocol::{
     BanExpiry, CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, FeatureState,
     GifLibraryState, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, RoleName,
-    ServerName, StorageLimits, VideoLimits,
+    RoleNameKey, ServerName, StorageLimits, VideoLimits,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -15,6 +15,10 @@ use crate::channel_settings::{DefaultSettings, OwnSettings, resolve};
 use crate::link_preview::domains::DomainLists;
 use crate::playback::settings::PlaybackSettings;
 use crate::server_info::DirectFeatures;
+
+mod roles;
+
+pub(crate) use roles::{Renames, RoleEntry, RoleSettings, RolesError, has_own_rights, recognized};
 
 /// Only version of the file format accepted by the engine.
 pub(crate) const SUPPORTED_VERSION: i64 = 3;
@@ -128,6 +132,8 @@ pub(crate) struct CategoryEntry {
 pub(crate) struct DocumentParts {
     /// Name, maximum users, limits.
     pub(crate) settings: ServerSettings,
+    /// Roles, the highest first (F618).
+    pub(crate) roles: Vec<RoleEntry>,
     /// Settings that every channel follows, section `[defaults]` (F604, F611).
     pub(crate) defaults: NamedDefaults,
     /// Address and ports, applied at restart only (F79).
@@ -163,10 +169,14 @@ pub(crate) enum DocumentError {
     /// Identical WebSocket and audio ports.
     #[error("websocket_port et audio_port doivent être différents")]
     SamePorts,
+    /// Roles, or a list that quotes them (F618).
+    #[error(transparent)]
+    Roles(#[from] RolesError),
 }
 
 /// Complete administrable state of the server, consistent by construction:
-/// no duplicate identifier, admin or ban, distinct ports.
+/// no duplicate identifier, admin or ban, distinct ports, roles that make a
+/// whole and lists that only quote those that may be there.
 /// The content is boxed: the document travels in `enum`s (mirror
 /// decisions) which thus stay small.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,7 +186,7 @@ pub(crate) struct ConfigDocument {
 
 impl ConfigDocument {
     /// Validates and builds the document.
-    pub(crate) fn new(parts: DocumentParts) -> Result<Self, DocumentError> {
+    pub(crate) fn new(mut parts: DocumentParts) -> Result<Self, DocumentError> {
         let network = &parts.network;
         if network.websocket_port != 0 && network.websocket_port == network.audio_port {
             return Err(DocumentError::SamePorts);
@@ -190,9 +200,56 @@ impl ConfigDocument {
         let channel_ids = all_channels(&parts.channels, &parts.categories).filter_map(|c| c.id);
         first_duplicate(channel_ids)
             .map_or(Ok(()), |id| Err(DocumentError::DuplicateChannelId(id)))?;
+        roles::settle(&mut parts)?;
         Ok(Self {
             parts: Box::new(parts),
         })
+    }
+
+    /// Roles, the highest first.
+    pub(crate) fn roles(&self) -> &[RoleEntry] {
+        &self.parts.roles
+    }
+
+    /// The same document, its roles quoted as `names` says, in the lists and as
+    /// parents: to compare it with one where they have these names.
+    pub(crate) fn requoted(&self, names: &Renames) -> Self {
+        let named = |name: &RoleName| Some(names.get(&name.key()).unwrap_or(name).clone());
+        let mut document = self.clone();
+        roles::requote(&mut document.parts, named);
+        document
+    }
+
+    /// The same document, where nothing quotes the roles of these names.
+    pub(crate) fn unquoted(&self, names: &[RoleNameKey]) -> Self {
+        let named = |name: &RoleName| (!names.contains(&name.key())).then(|| name.clone());
+        let mut document = self.clone();
+        roles::requote(&mut document.parts, named);
+        document
+    }
+
+    /// The same document, its roles themselves named as `names` says; refused if
+    /// two of them then have the same name.
+    pub(crate) fn renamed(&self, names: &Renames) -> Result<Self, DocumentError> {
+        let mut parts = self.requoted(names).parts;
+        for role in &mut parts.roles {
+            if let Some(name) = names.get(&role.name.key()) {
+                role.name = name.clone();
+            }
+        }
+        Self::new(*parts)
+    }
+
+    /// The same document, where a role without identifier has the one of `known`
+    /// that it is (F618).
+    pub(crate) fn identified(&self, known: &[RoleEntry]) -> Self {
+        let mut document = self.clone();
+        let ranks = recognized(known, self.roles());
+        for (role, rank) in document.parts.roles.iter_mut().zip(ranks) {
+            let same = rank.and_then(|rank| known.get(rank)?.id);
+            role.id = role.id.or(same);
+        }
+        document
     }
 
     /// Settings that every channel follows.
@@ -235,14 +292,10 @@ impl ConfigDocument {
         &self.parts.categories
     }
 
-    /// Every role that a list quotes, as often as it does.
-    pub(crate) fn listed_roles(&self) -> impl Iterator<Item = &RoleName> {
-        let channels = all_channels(self.channels(), self.categories());
-        let owns = self.categories().iter().map(|category| &category.own);
-        let owns = owns.chain(channels.map(|channel| &channel.settings.own));
-        let own = owns.flat_map(|own| own.allowed.iter().filter_map(|(_, list)| list.own()));
-        let server = self.defaults().allowed.iter().map(|(_, list)| list);
-        server.chain(own).flat_map(RoleNames::as_slice)
+    /// The channel of this identifier.
+    pub(crate) fn channel(&self, id: ChannelId) -> Option<&ChannelEntry> {
+        let mut channels = all_channels(self.channels(), self.categories());
+        channels.find(|channel| channel.id == Some(id))
     }
 
     /// How long the files, then the messages, of each channel that has an

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    CategoryId, CategoryName, ChannelId, Position, PublicKey, ServerName, Timestamp,
+    CategoryId, CategoryName, ChannelId, Position, PublicKey, RoleId, ServerName, Timestamp,
 };
 
 use super::*;
@@ -18,8 +18,8 @@ use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{BanRecord, BanWriter};
 use crate::playback::settings::{CompanionKey, PlaybackSettingsWriter};
 use crate::provisioning::{apply, plan_text, read_state};
-use crate::rights::{Channels, Roles};
-use crate::roles::RolesReader;
+use crate::rights::{Channels, Role, Roles};
+use crate::roles::{NewRole, RolesReader, RolesWriter};
 use crate::server_info::{Layout, LayoutStore, StoredCategory, StoredChannel};
 use crate::storage::memory::MemoryStore;
 use crate::storage::{SqliteStore, StoreError};
@@ -52,6 +52,21 @@ impl<S: LayoutStore> LayoutStore for Failing<'_, S> {
 impl<S: RolesReader> RolesReader for Failing<'_, S> {
     fn roles_now(&self) -> Result<Arc<Roles>, StoreError> {
         self.inner.roles_now()
+    }
+}
+
+impl<S: RolesWriter> RolesWriter for Failing<'_, S> {
+    fn insert_role(&mut self, role: &NewRole) -> Result<RoleId, StoreError> {
+        self.spend()?;
+        self.inner.insert_role(role)
+    }
+    fn save_roles(&mut self, roles: &[Role]) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.save_roles(roles)
+    }
+    fn delete_role(&mut self, id: RoleId) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.delete_role(id)
     }
 }
 

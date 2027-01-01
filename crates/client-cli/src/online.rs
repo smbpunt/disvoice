@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use disvoice_client_core::{ConnectRequest, Connection, KnownServers, connect};
-use disvoice_protocol::{ClientMessage, Id, Nickname, ServerMessage, ServerPassword};
+use disvoice_protocol::{ClientMessage, ErrorCode, Id, Nickname, ServerMessage, ServerPassword};
 
 use crate::{ServerArgs, explain, load_identity};
 
@@ -49,11 +49,16 @@ pub(crate) fn id<M>(value: u64) -> anyhow::Result<Id<M>> {
     Id::new(value).context("invalid identifier")
 }
 
+/// Refusal of a request by the server.
+#[derive(Debug, thiserror::Error)]
+#[error("refused by the server: {0:?}")]
+pub(crate) struct Refused(pub(crate) ErrorCode);
+
 /// Longest wait for the answer to a request.
 pub(crate) const ANSWER_WAIT: Duration = Duration::from_secs(15);
 
 /// Sends a request and reads until its `ack`, at most [`ANSWER_WAIT`]; a
-/// refusal or a silent server is an error. The messages read meanwhile
+/// refusal ([`Refused`]) or a silent server is an error. The messages read meanwhile
 /// are returned, in order.
 pub(crate) async fn ask(
     connection: &mut Connection,
@@ -74,7 +79,7 @@ pub(crate) async fn ask(
             ServerMessage::Error {
                 request_id: Some(request_id),
                 error,
-            } if request_id == id => bail!("refused by the server: {error:?}"),
+            } if request_id == id => return Err(Refused(error).into()),
             other => before.push(other),
         }
     }

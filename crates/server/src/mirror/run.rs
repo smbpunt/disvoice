@@ -164,7 +164,7 @@ impl Runner {
         }
         let now = self.context.clock.now();
         let database = self.context.database.clone();
-        let work = Work::Change(change.changes);
+        let work = Work::Change(Box::new(self.mirror.synced().document.clone()));
         match apply_file(&database, &self.paths, change.file, work, now).await {
             Ok(applied) => {
                 if has_changes {

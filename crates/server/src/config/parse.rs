@@ -23,12 +23,13 @@ mod legacy;
 mod locate;
 mod playback;
 mod previews;
+mod roles;
 mod settings;
 mod video;
 
 pub(crate) use fields::{MIB, quota_from_mb};
 pub(crate) use legacy::{LegacyFile, legacy, previous};
-pub(crate) use locate::{Element, locate};
+pub(crate) use locate::{Element, RoleAt, locate};
 
 /// Position in the text, counted from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +152,7 @@ fn parse_with(text: &str, rule: VersionRule) -> Result<ConfigDocument, ParseErro
     }
     let parts = document_parts(&Fields::new(text, root, word::ROOT_KEYS)?)?;
     ConfigDocument::new(parts).map_err(|error| ParseError {
-        location: locate(text, &Element::of_error(&error), 1).unwrap_or(Location::START),
+        location: locate::of_error(text, &error).unwrap_or(Location::START),
         problem: Problem::Document(error),
     })
 }
@@ -222,6 +223,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
     let categories = root.tables(word::CATEGORIES, &allowed, category)?;
     Ok(DocumentParts {
         settings,
+        roles: roles::roles(root)?,
         defaults: settings::defaults(root)?,
         network,
         preview_domains,

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, CleanupCount, RoleKind, RoleName};
+use disvoice_protocol::{ChannelId, CleanupCount, RoleId};
 
 use super::document::ConfigDocument;
 use super::parse::parse;
@@ -13,11 +13,13 @@ mod attenuation;
 mod diff;
 mod direct;
 mod gifs;
+mod meanwhile;
 mod patch;
 mod plan;
 mod playback;
 mod previews;
 mod profile;
+mod roles;
 mod roundtrip;
 mod rules;
 mod server_photo;
@@ -46,6 +48,67 @@ bind_address = "0.0.0.0"
 websocket_port = 7443
 # Le port audio.
 audio_port = 7444
+
+# Les chefs.
+[[roles]]
+# Son id.
+id = 61
+# D'office.
+kind = "admin"   # toujours là
+# Son nom.
+name = "Admin"
+# Sa couleur.
+color = "orange"
+
+# Ceux du raid.
+[[roles]]
+# Son id.
+id = 65
+# Son nom.
+name = "Raid"
+# Sa couleur.
+color = "pink"
+# Au-dessus de lui.
+parent = "Membre"   # ce qu'ils ont aussi
+# Ses droits.
+rights = []
+
+# Les membres.
+[[roles]]
+# Son id.
+id = 64
+# Son nom.
+name = "Membre"
+# Sa couleur.
+color = "blue"
+# Au-dessus de lui.
+parent = "Tout le monde"
+# Ses droits.
+rights = ["see_members"]
+
+# Les visiteurs.
+[[roles]]
+# Son id.
+id = 62
+# D'office.
+kind = "visitor"
+# Son nom.
+name = "Visiteur"
+# Sa couleur.
+color = "gray"
+
+# Tous.
+[[roles]]
+# Son id.
+id = 63
+# D'office.
+kind = "everyone"
+# Son nom.
+name = "Tout le monde"
+# Sa couleur.
+color = "white"
+# Ses droits.
+rights = []
 
 # Tous les canaux.
 [defaults]
@@ -179,9 +242,9 @@ pub(super) fn assert_fully_commented(text: &str) {
     }
 }
 
-/// Roles of a new server and « Raid »; number of messages per channel, what a
-/// retention removes, and what the retention of the direct messages removes, in
-/// memory.
+/// Number of messages per channel, what a retention removes, and what the
+/// retention of the direct messages removes, in memory. Each role has as many
+/// holders as the last digit of its identifier says.
 #[derive(Default)]
 pub(super) struct Counts(
     pub(super) HashMap<ChannelId, u64>,
@@ -190,14 +253,8 @@ pub(super) struct Counts(
 );
 
 impl ServerFacts for Counts {
-    fn role_kind(&self, name: &RoleName) -> Option<RoleKind> {
-        match name.as_str() {
-            "Admin" => Some(RoleKind::Admin),
-            "Visiteur" => Some(RoleKind::Visitor),
-            "Tout le monde" => Some(RoleKind::Everyone),
-            "Membre" | "Raid" => Some(RoleKind::Custom),
-            _ => None,
-        }
+    fn role_holders(&self, role: RoleId) -> usize {
+        usize::try_from(role.get() % 10).unwrap()
     }
 
     fn message_count(&self, channel: ChannelId) -> u64 {

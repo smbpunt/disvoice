@@ -6,10 +6,10 @@ use disvoice_protocol::{ChannelAction, RoleName, SettingKey};
 use toml_edit::DocumentMut;
 
 use super::super::diff::diff;
-use super::super::document::NamedOwn;
+use super::super::document::{DocumentError, NamedOwn, RolesError};
 use super::super::parse::{ParseError, Problem, parse};
 use super::super::patch::patch;
-use super::super::plan::{Plan, PlanError};
+use super::super::plan::Plan;
 use super::super::render::render;
 use super::super::vocabulary::setting_key;
 use super::{Counts, FIXTURE, assert_fully_commented, doc, edited};
@@ -180,19 +180,25 @@ fn a_voice_setting_of_a_text_channel_is_refused_with_its_line() {
 }
 
 /// X194, F618: a list quotes a role of the server, neither that of the admins
-/// nor that of the visitors; wherever it is.
+/// nor that of the visitors; wherever it is, the line is told.
 #[test]
-fn a_role_that_is_never_in_a_list_or_unknown_refuses_the_plan() {
+fn a_role_that_is_never_in_a_list_or_unknown_refuses_the_file() {
     let name = |text: &str| RoleName::new(text).unwrap();
     for (role, refused) in [
-        ("Admin", PlanError::NeverListed(name("Admin"))),
-        ("Visiteur", PlanError::NeverListed(name("Visiteur"))),
-        ("Fantôme", PlanError::UnknownRole(name("Fantôme"))),
+        ("Admin", RolesError::NeverListed(name("Admin"))),
+        ("Visiteur", RolesError::NeverListed(name("Visiteur"))),
+        ("Fantôme", RolesError::Unknown(name("Fantôme"))),
     ] {
         let line = format!("view = [\"{role}\"]");
         for target in [in_defaults(&line), in_category(&line), in_channel(&line)] {
-            let plan = Plan::new(&doc(FIXTURE), &doc(&target), &Counts::default());
-            assert_eq!(plan, Err(refused.clone()));
+            let error = parse(&target).map(|_| ()).unwrap_err();
+            let refused = Problem::Document(DocumentError::Roles(refused.clone()));
+            assert_eq!(error.problem, refused);
+            let start = target.find(&line).unwrap();
+            assert_eq!(
+                error.location.line,
+                target[..start].matches('\n').count() + 1
+            );
         }
     }
 }

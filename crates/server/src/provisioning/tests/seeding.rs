@@ -52,7 +52,7 @@ fn refusal_leaves_the_base_empty<S: Store>(mut store: S) {
     let Err(ProvisioningError::Invalid { line, message }) = refused else {
         panic!("refusal expected: {refused:?}");
     };
-    assert_eq!(line, Some(26));
+    assert_eq!(line, Some(52));
     assert!(message.contains("identifiant de canal 1"), "{message}");
     assert!(!store.is_initialized().unwrap());
 }

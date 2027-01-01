@@ -38,6 +38,11 @@ pub(crate) fn custom(role: u64, parent: u64, rights: &[ServerRight]) -> Role {
 fn built_in(role: u64, name: &str, kind: RoleKind) -> Role {
     Role {
         name: RoleName::new(name).unwrap(),
+        color: match kind {
+            RoleKind::Admin => RoleColor::Orange,
+            RoleKind::Everyone => RoleColor::White,
+            RoleKind::Visitor | RoleKind::Custom => RoleColor::Gray,
+        },
         kind,
         parent: None,
         ..custom(role, EVERYONE, &[])

@@ -9,7 +9,7 @@ use crate::server_info::{StoredCategory, StoredChannel};
 use crate::storage::StoreError;
 
 /// Identifier following the largest already assigned (never reused).
-fn next_id<M>(existing: impl Iterator<Item = Id<M>>) -> Result<Id<M>, StoreError> {
+pub(super) fn next_id<M>(existing: impl Iterator<Item = Id<M>>) -> Result<Id<M>, StoreError> {
     let max = existing.map(Id::get).max().unwrap_or(0);
     Id::new(max + 1).map_err(|error| StoreError::Corrupt(error.to_string()))
 }

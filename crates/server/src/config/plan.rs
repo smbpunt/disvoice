@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use disvoice_protocol::{CategoryId, ChannelId, CleanupCount, RoleKind, RoleName};
+use disvoice_protocol::{CategoryId, ChannelId, CleanupCount, RoleId};
 
 use super::describe::describe;
 use super::diff::{Change, diff};
@@ -12,9 +12,8 @@ use super::document::{ConfigDocument, NamedOwn, all_channels};
 /// What the plan needs to know of the server besides its configuration,
 /// provided by the caller: a table in tests, the database in `provisioning/`.
 pub(crate) trait ServerFacts {
-    /// Kind of the role of this name, whatever its case; `None` if there is
-    /// none.
-    fn role_kind(&self, name: &RoleName) -> Option<RoleKind>;
+    /// How many known members were given this role (F596).
+    fn role_holders(&self, role: RoleId) -> usize;
     /// Messages of the channel; 0 for an unknown channel.
     fn message_count(&self, channel: ChannelId) -> u64;
     /// What the retention that applies to the channel in the target document
@@ -64,7 +63,7 @@ pub(super) fn cut_by(
     }
 }
 
-/// Does `change` lose data: a deleted channel or category, or a retention
+/// Does `change` lose data: a deleted channel, category or role, or a retention
 /// that removes messages or files right away (F258, F367)?
 fn loses_data(change: &Change, target: &ConfigDocument, facts: &dyn ServerFacts) -> bool {
     change.is_deletion() || cut_by(change, target, facts) != CleanupCount::default()
@@ -87,16 +86,15 @@ pub(crate) enum PlanError {
          (le serveur l'écrira)"
     )]
     UnknownCategoryId(CategoryId),
-    /// A list quotes a role that does not exist.
-    #[error("aucun rôle ne s'appelle « {0} »")]
-    UnknownRole(RoleName),
-    /// A list quotes the role of the admins or that of the visitors, which no
-    /// list holds (X194, F618).
+    /// Unknown role identifier.
     #[error(
-        "le rôle « {0} » ne se met pas dans une liste : les admins ont toujours le droit, \
-         [] veut dire « admins seulement »"
+        "identifiant de rôle {0} inconnu : pour créer un rôle, retirer sa ligne « id » (le \
+         serveur l'écrira)"
     )]
-    NeverListed(RoleName),
+    UnknownRoleId(RoleId),
+    /// A built-in role becomes a created one, or the reverse (F593).
+    #[error("le rôle {0} ne peut pas changer de « kind » : un rôle d'office le reste")]
+    RoleKindChanged(RoleId),
     /// The target document removes the last admin.
     #[error("le dernier admin ne peut pas être retiré : garder au moins une clé dans admins")]
     LastAdminRemoved,
@@ -126,10 +124,10 @@ impl Plan {
         facts: &dyn ServerFacts,
     ) -> Result<Self, PlanError> {
         check_ids(current, target)?;
+        check_roles(current, target)?;
         if target.admins().is_empty() && !current.admins().is_empty() {
             return Err(PlanError::LastAdminRemoved);
         }
-        check_roles(target, facts)?;
         let changes = diff(current, target);
         check_types(&changes)?;
         let lines = changes
@@ -169,13 +167,13 @@ impl Plan {
             .join("\n")
     }
 
-    /// For each change, does it lose data (channel, category, messages or
-    /// files of a shortened retention)?
+    /// For each change, does it lose data (channel, category, role, messages
+    /// or files of a shortened retention)?
     pub(crate) fn losses(&self) -> &[bool] {
         &self.losses
     }
 
-    /// Does the plan delete a channel, a category, or messages and files
+    /// Does the plan delete a channel, a category, a role, or messages and files
     /// through a shortened retention (F84, F89, F258)?
     pub(crate) fn has_deletions(&self) -> bool {
         self.losses.iter().any(|loses| *loses)
@@ -202,18 +200,14 @@ fn check_ids(current: &ConfigDocument, target: &ConfigDocument) -> Result<(), Pl
     unknown.map_or(Ok(()), |id| Err(PlanError::UnknownCategoryId(id)))
 }
 
-/// The lists only quote roles that may be in one.
-pub(crate) fn check_roles(
-    target: &ConfigDocument,
-    facts: &dyn ServerFacts,
-) -> Result<(), PlanError> {
-    for name in target.listed_roles() {
-        match facts.role_kind(name) {
-            Some(RoleKind::Everyone | RoleKind::Custom) => {}
-            Some(RoleKind::Admin | RoleKind::Visitor) => {
-                return Err(PlanError::NeverListed(name.clone()));
-            }
-            None => return Err(PlanError::UnknownRole(name.clone())),
+/// Each role that has an identifier exists, and is what it was.
+fn check_roles(current: &ConfigDocument, target: &ConfigDocument) -> Result<(), PlanError> {
+    for role in target.roles() {
+        let Some(id) = role.id else { continue };
+        let known = current.roles().iter().find(|known| known.id == role.id);
+        let known = known.ok_or(PlanError::UnknownRoleId(id))?;
+        if known.kind != role.kind {
+            return Err(PlanError::RoleKindChanged(id));
         }
     }
     Ok(())

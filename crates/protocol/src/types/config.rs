@@ -97,15 +97,18 @@ pub type ChangeSummary = BoundedText<ChangeSummaryRule>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChangeAction {
-    /// Element created (channel, category, admin, ban).
+    /// Element created (role, channel, category, admin, ban).
     Create,
     /// Element modified (name, position, setting, end of a ban).
     Modify,
-    /// Element deleted (channel and its history, category, admin,
+    /// Element deleted (role, channel and its history, category, admin,
     /// ban).
     Delete,
     /// Change taken into account only at restart (network).
     Restart,
+    /// What the other changes do to a channel: more roles see it. Nothing to
+    /// apply by itself (X212).
+    Expose,
 }
 
 /// A change of a configuration plan.

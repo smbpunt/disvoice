@@ -23,9 +23,9 @@ pub(crate) use boot::{BootContext, Booted, boot};
 pub(crate) use run::{MirrorTask, spawn};
 
 use crate::bootstrap::InitialSettings;
-use crate::config::{Change, NetworkConfig, render};
+use crate::config::{Change, ConfigDocument, NetworkConfig, render};
 use crate::provisioning::{
-    BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, check_lists, read_state,
+    self, BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state,
     seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
@@ -124,8 +124,8 @@ enum Work {
     /// First start: the empty database is initialized, then takes everything
     /// the file says, in the same transaction.
     Seed(InitialSettings),
-    /// Its changes since the last synchronized version.
-    Change(Vec<Change>),
+    /// Its changes since this one, the last synchronized version.
+    Change(Box<ConfigDocument>),
 }
 
 /// Applies the changes of the file to the current state (backup before
@@ -147,9 +147,9 @@ async fn apply_file(
                 Work::Seed(settings) => {
                     seed_and_apply(store, settings, (&target.document, &target.text), stamp)?
                 }
-                Work::Change(changes) => {
-                    check_lists(store, &target.document, &target.text)?;
-                    apply_changes(store, network, changes, stamp, &backups)?
+                Work::Change(synced) => {
+                    let change = (synced.as_ref(), &target.document);
+                    provisioning::apply_file(store, change, stamp, &backups)?
                 }
             };
             Ok::<_, ProvisioningError>((outcome, read_state(store, network)?))

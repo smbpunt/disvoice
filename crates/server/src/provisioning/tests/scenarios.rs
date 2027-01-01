@@ -187,7 +187,7 @@ fn check_effects(effects: &super::super::Effects) {
     assert_eq!(effects.max_users.map(|max| max.value()), Some(3));
     assert_eq!(effects.admins, [other()]);
     assert_eq!(effects.bans.len(), 1);
-    let layout = effects.layout.as_ref().expect("layout changed");
+    let layout = effects.rights.as_ref().expect("layout changed");
     let ids = |access: &crate::view::Access| -> Vec<u64> {
         let channels = access.channels.iter();
         channels.map(|(channel, _)| channel.id.get()).collect()
@@ -258,7 +258,7 @@ fn refusals_before_writing<S: Store>(mut store: S) {
     let unknown = base_toml().replace("id = 3", "id = 99");
     let unknown = request(unknown, current.into(), DeletionPolicy::Allow);
     match apply_text(&mut store, &network(), &unknown) {
-        Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(37)),
+        Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(63)),
         other => panic!("unknown identifier expected: {other:?}"),
     }
     let broken = request(

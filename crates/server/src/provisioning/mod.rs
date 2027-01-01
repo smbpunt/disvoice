@@ -12,6 +12,7 @@ mod apply;
 mod backup;
 mod describe;
 mod effects;
+mod exposure;
 mod quota_lock;
 mod requests;
 mod seed;
@@ -36,13 +37,14 @@ pub(crate) use state::{ConfigStateStore, read_state};
 
 use crate::config::{
     Change, ConfigDocument, ConfigRevision, Element, NetworkConfig, ParseError, Plan, PlanError,
-    ServerFacts, check_roles, locate, parse, rebase, render,
+    RoleAt, ServerFacts, locate, parse, rebase, render, since,
 };
 use crate::files::TotalQuota;
 use crate::net::internal;
 use crate::storage::StoreError;
 use apply::ApplyError;
 use describe::describe;
+use exposure::exposures;
 use state::StoreFacts;
 
 /// Folder of the backups, in the data folder.
@@ -219,7 +221,8 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
     let facts = StoreFacts::read(store, (&current, &target), now)?;
     let plan = plan_for(&current, &target, text, &facts)?;
     check_total_quota(plan.changes(), total_quota)?;
-    let changes = describe(&plan, &current)?;
+    let mut changes = describe(&plan, &current)?;
+    changes.extend(exposures(store, &target)?);
     if changes
         .iter()
         .any(|change| change.action == ChangeAction::Restart)
@@ -290,19 +293,24 @@ pub(crate) struct FileApplied {
     pub(crate) effects: Effects,
 }
 
-/// Checks the roles that the lists of `target`, read from `text`, quote: one that
-/// does not exist, or that no list holds, is located in the text.
-pub(crate) fn check_lists<S: ConfigStateStore>(
-    store: &S,
-    target: &ConfigDocument,
-    text: &str,
-) -> Result<(), ProvisioningError> {
-    let facts = StoreFacts::of_roles(store)?;
-    Ok(check_roles(target, &facts).map_err(|error| refused_plan(text, error))?)
+/// Applies to the current state the changes of the mirror file since `synced`,
+/// its last synchronized version (F81).
+pub(crate) fn apply_file<S>(
+    store: &mut S,
+    (synced, file): (&ConfigDocument, &ConfigDocument),
+    stamp: Stamp,
+    backup_dir: &std::path::Path,
+) -> Result<FileApplied, ProvisioningError>
+where
+    S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
+{
+    let network = file.network();
+    let state = read_state(store, network)?;
+    let changes = since((synced, file), &state).map_err(conflict)?;
+    apply_changes(store, network, &changes, stamp, backup_dir)
 }
 
-/// Applies to the current state already computed changes: those of the
-/// mirror file since its last synchronized version (F81). The state is
+/// Applies already computed changes to the current state. The state is
 /// read with the network of the file, which therefore never changes here (F79). What
 /// the clients changed in the meantime stays; a change that targets a
 /// vanished element is refused entirely.
@@ -389,8 +397,8 @@ fn refused_plan(text: &str, error: PlanError) -> InvalidConfig {
             Some(Element::Channel(*id))
         }
         PlanError::UnknownCategoryId(id) => Some(Element::Category(*id)),
-        PlanError::UnknownRole(name) | PlanError::NeverListed(name) => {
-            Some(Element::Role(name.clone()))
+        PlanError::UnknownRoleId(id) | PlanError::RoleKindChanged(id) => {
+            Some(Element::Role(RoleAt::Id(*id)))
         }
         PlanError::LastAdminRemoved => None,
     };

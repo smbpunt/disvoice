@@ -17,7 +17,7 @@ use crate::channel_settings::{Inherited, OwnSettings};
 use crate::moderation::AdminKeys;
 use crate::rights::OwnRights;
 use crate::rights::fixtures::{ADMIN, EVERYONE, MEMBER, VISITOR, id};
-use crate::roles::{NewRole, RolesReader};
+use crate::roles::{NewRole, RolesReader, RolesWriter};
 use crate::server_info::{LayoutStore, StoredChannel};
 
 /// Writes this change, as an admin's request does.

@@ -6,21 +6,22 @@ use crate::direct::DirectFeaturesWriter;
 use std::collections::HashMap;
 
 mod features;
-mod target;
+pub(super) mod target;
 
-use disvoice_protocol::{CategoryId, ChannelId, Position, Timestamp, UserId};
+use disvoice_protocol::{CategoryId, ChannelId, Position, RoleId, RoleKind, Timestamp, UserId};
 
 use self::target::Target;
 use super::effects::Effects;
+use super::state::role_entries;
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::channel_settings::OwnSettings;
-use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan};
+use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan, RoleChange};
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter, DefaultsWriter};
 use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::playback::settings::PlaybackSettingsWriter;
 use crate::profile::ProfileFeaturesWriter;
-use crate::roles::RolesReader;
+use crate::roles::{NewRole, RolesReader, RolesWriter};
 use crate::server_info::LayoutStore;
 use crate::server_photo::ServerPhotoSwitch;
 use crate::storage::StoreError;
@@ -41,6 +42,7 @@ pub(crate) trait Atomic: Sized {
 pub(crate) trait ConfigWriter:
     LayoutStore
     + RolesReader
+    + RolesWriter
     + CategoryWriter
     + ChannelWriter
     + DefaultsWriter
@@ -59,6 +61,7 @@ pub(crate) trait ConfigWriter:
 impl<S> ConfigWriter for S where
     S: LayoutStore
         + RolesReader
+        + RolesWriter
         + CategoryWriter
         + ChannelWriter
         + DefaultsWriter
@@ -103,19 +106,21 @@ pub(crate) enum ApplyError {
 /// Identifiers assigned to the created elements, by location in the
 /// target document.
 #[derive(Debug, Default)]
-struct Created {
-    categories: HashMap<Position, CategoryId>,
-    channels: HashMap<(Option<CategoryId>, Position), ChannelId>,
+pub(super) struct Created {
+    pub(super) roles: HashMap<Position, RoleId>,
+    pub(super) categories: HashMap<Position, CategoryId>,
+    pub(super) channels: HashMap<(Option<CategoryId>, Position), ChannelId>,
 }
 
 /// Applies `plan`, which leads the current state to `target`, and returns what
 /// must be announced. To be run in `Atomic::atomically`: an error leaves
 /// partial writes that only the transaction cancels.
 ///
-/// Creations and settings first; then the whole layout is written
-/// as in `target` (names, places, settings of each level: this is what
+/// Creations and settings first; then all the roles, and the whole layout, are
+/// written as in `target` (names, places, settings of each level: this is what
 /// carries renamings, moves and modifications); deletions
-/// come last, channels before categories.
+/// come last, channels before categories, then the roles that nothing quotes
+/// any more.
 pub(crate) fn apply<S: ConfigWriter>(
     store: &mut S,
     plan: &Plan,
@@ -132,8 +137,11 @@ pub(crate) fn apply<S: ConfigWriter>(
     for change in others {
         execute(store, change, stamp, &mut created, &mut effects)?;
     }
+    let current = role_entries(&before.roles)?;
+    let roles = target::roles((&current, target), &created)?;
+    store.save_roles(&roles)?;
     let layout = Target {
-        roles: &before.roles,
+        roles: &roles,
         created: &created,
     }
     .layout(target)?;
@@ -144,8 +152,9 @@ pub(crate) fn apply<S: ConfigWriter>(
         execute(store, change, stamp, &mut created, &mut effects)?;
     }
     let after = view::Access::now(store)?;
-    let moved = before.channels.layout() != after.channels.layout();
-    effects.layout = moved.then_some(view::Change { before, after });
+    let moved = before.channels.layout() != after.channels.layout()
+        || before.roles.list() != after.roles.list();
+    effects.rights = moved.then_some(view::Change { before, after });
     Ok(effects)
 }
 
@@ -160,6 +169,7 @@ fn execute<S: ConfigWriter>(
     effects: &mut Effects,
 ) -> Result<(), ApplyError> {
     match change {
+        Change::Role(change) => execute_role(store, change, created)?,
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetVideoLimits { .. }
@@ -229,7 +239,8 @@ fn execute_setting<S: ConfigWriter>(
             store.set_storage_limits(*to)?;
             effects.storage_limits = Some(*to);
         }
-        Change::SetDefaults { .. }
+        Change::Role(_)
+        | Change::SetDefaults { .. }
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
@@ -288,7 +299,8 @@ fn execute_access<S: ConfigWriter>(
             store.remove_ban(key)?;
             effects.unbans.push(*key);
         }
-        Change::RenameServer { .. }
+        Change::Role(_)
+        | Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaults { .. }
         | Change::SetVideoLimits { .. }
@@ -314,6 +326,33 @@ fn execute_access<S: ConfigWriter>(
         | Change::MoveChannel { .. }
         | Change::UpdateChannel { .. }
         | Change::DeleteChannel { .. } => {}
+    }
+    Ok(())
+}
+
+/// Roles created and deleted. A created one waits under everybody for the
+/// writing of all the roles, which gives it its parent, its rights and its
+/// place.
+fn execute_role<S: ConfigWriter>(
+    store: &mut S,
+    change: &RoleChange,
+    created: &mut Created,
+) -> Result<(), ApplyError> {
+    match change {
+        RoleChange::Create { role, position } => {
+            let roles = store.roles_now()?;
+            let mut roles = roles.list().iter();
+            let everyone = roles.find(|role| role.kind == RoleKind::Everyone);
+            let new = NewRole {
+                name: role.name.clone(),
+                color: role.settings.color,
+                parent: everyone.ok_or(ApplyError::MissingId)?.id,
+            };
+            let id = store.insert_role(&new)?;
+            created.roles.insert(*position, id);
+        }
+        RoleChange::Delete { id, .. } => store.delete_role(*id)?,
+        RoleChange::Rename { .. } | RoleChange::Update { .. } | RoleChange::Move { .. } => {}
     }
     Ok(())
 }

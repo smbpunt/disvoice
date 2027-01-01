@@ -2,7 +2,7 @@
 //! and formatting stay, added blocks are
 //! commented like a new file.
 
-use disvoice_protocol::{CategoryId, ChannelId, PublicKey};
+use disvoice_protocol::{CategoryId, ChannelId, PublicKey, RoleId};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use super::NetworkConfig;
@@ -17,8 +17,10 @@ use super::render::{
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
+use roles::RoleChanges;
 
 mod layout;
+mod roles;
 
 /// The file does not contain an element that the changes target.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -29,6 +31,9 @@ pub(crate) enum PatchError {
     /// Category to modify absent from the file.
     #[error("la catégorie {0} est introuvable dans le fichier")]
     MissingCategory(CategoryId),
+    /// Role to modify absent from the file.
+    #[error("le rôle {0} est introuvable dans le fichier")]
+    MissingRole(RoleId),
     /// Created category not found at its position.
     #[error("aucune catégorie à la position {0} du fichier")]
     MissingNewCategory(u32),
@@ -42,6 +47,8 @@ pub(crate) enum PatchError {
 pub(crate) fn patch(file: &mut DocumentMut, changes: &[Change]) -> Result<(), PatchError> {
     let root = file.as_table_mut();
     let mut layout = LayoutChanges::default();
+    // First of all: the lists that change are written with the new names.
+    RoleChanges::of(changes).apply(root)?;
     for change in changes {
         apply(root, change, &mut layout)?;
     }
@@ -51,13 +58,14 @@ pub(crate) fn patch(file: &mut DocumentMut, changes: &[Change]) -> Result<(), Pa
 }
 
 /// Applies a setting change; sets aside those of layout, which
-/// are applied together.
+/// are applied together, as those of the roles already were.
 fn apply<'a>(
     root: &mut Table,
     change: &'a Change,
     layout: &mut LayoutChanges<'a>,
 ) -> Result<(), PatchError> {
     match change {
+        Change::Role(_) => {}
         Change::RenameServer { to, .. } => set_root(root, word::NAME, to.as_str(), comments::NAME),
         Change::SetMaxUsers { to, .. } => {
             let max = integer(u64::try_from(to.get()).unwrap_or(u64::MAX));

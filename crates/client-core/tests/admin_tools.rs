@@ -201,6 +201,32 @@ async fn deletions_are_refused_without_allow() {
     server.shutdown().await;
 }
 
+/// F618, X212: the plan that an LLM reads names the channel shown to more roles,
+/// with these roles, and tells to ask before; `apply_config` refuses nothing.
+#[tokio::test]
+async fn a_plan_says_what_it_shows_to_more_roles() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = server(&data, &admin).await;
+    let (mut manager, id) = admin.manager(&server, "mcp");
+    let mut link = ManagerLink::new(&mut manager, id, admin.key());
+
+    let (open, asks) = (channel(Some(1), "accueil"), "obtenir son accord avant");
+    let closed = format!("{open}view = [\"Membre\"]\n");
+    for (channels, opens) in [(closed, false), (open, true)] {
+        let base = read_revision(&mut link).await;
+        let arguments = json!({ "toml": target(&admin, &channels), "base_revision": base });
+        let plan = tool(&mut link, "plan_config", arguments.clone()).await;
+        let line = "- [ouverture] ouvre #accueil à plus de rôles (avant : Membre ; après : Tout \
+            le monde)";
+        assert_eq!(plan.text().contains(line), opens, "{}", plan.text());
+        assert_eq!(plan.text().contains(asks), opens, "{}", plan.text());
+        let applied = tool(&mut link, "apply_config", arguments).await;
+        assert!(!applied.is_refused(), "{}", applied.text());
+    }
+    server.shutdown().await;
+}
+
 /// F312, F313: `[profile]` is read and set through the file; disabling a
 /// part is a change, never a deletion: applied without `allow_deletions`,
 /// and followed live by the connected members.

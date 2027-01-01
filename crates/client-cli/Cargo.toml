@@ -18,6 +18,7 @@ anyhow.workspace = true
 clap.workspace = true
 dirs.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 str0m.workspace = true
 tokio.workspace = true
 # The fake music program of the load test (T218): its connection and its key.

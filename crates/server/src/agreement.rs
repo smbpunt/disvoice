@@ -50,8 +50,7 @@ fn out_of_bounds(error: ValidationError) -> StoreError {
     StoreError::Corrupt(error.to_string())
 }
 
-/// Channels that more roles see after a change that leaves the roles in their
-/// order.
+/// Channels that more roles see after a change.
 pub(crate) fn opened_by(before: &Access, after: &Access) -> Result<Vec<ViewChange>, StoreError> {
     rights::opened(before.sight(), after.sight()).map_err(out_of_bounds)
 }

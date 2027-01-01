@@ -257,12 +257,16 @@ $CLI connect $SERVER --nickname alice
 $CLI profile $SERVER --nickname alice set-nickname alicia
 $CLI redeem-admin-token $SERVER --nickname alice --token <jeton>
 $CLI channels $SERVER --nickname alice list
+$CLI roles $SERVER --nickname alice create Modo --color green --parent Membre
+$CLI roles $SERVER --nickname alice grant Modo 3
 $CLI chat $SERVER --nickname alice send 1 "Salut"
 $CLI playback $SERVER --nickname alice play --channel "Salon vocal" https://youtu.be/<id> --seconds 600
 $CLI admin $SERVER --nickname alice ban 3 --seconds 3600
 ```
 
 Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`. La ligne de commande n'affiche aucun aperçu de lien.
+
+Un changement qui montre un canal à plus de rôles, le garde moins longtemps ou le ferme à certains (`channels move-channel`, `delete-category`, `set-audience`, `roles set-parent`, `delete`) n'est pas fait tout de suite : la commande dit ce qu'il ferait et donne un code. La relancer avec `--confirm <code>` l'accepte.
 
 `playback` lance une vidéo par son lien (`play`) et contrôle la musique et la vidéo d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>` (vidéo seulement), `stop` (admins) et `clear`, chacune avec `--channel`. Si une musique et une vidéo sont en cours, `--media music` ou `--media video` dit laquelle ; `queue` montre les deux. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin n'y entre que pour `play`. La ligne de commande prend par défaut l'identité du client de bureau et le déconnecte du serveur, donc du vocal ; `--data-dir` en utilise une autre.
 

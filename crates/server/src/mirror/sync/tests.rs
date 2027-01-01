@@ -83,7 +83,7 @@ fn an_invalid_file_is_rejected_with_its_line() {
     );
     let error = rejected(mirror().on_file(&unknown));
     assert!(error.message.contains("identifiant de canal 9"), "{error}");
-    assert_eq!(error.line, Some(42), "line of its « id = 9 »");
+    assert_eq!(error.line, Some(68), "line of its « id = 9 »");
     let password = format!("password = \"x\"\n{}", file("accueil", 1, ""));
     let error = rejected(mirror().on_file(&password));
     assert!(error.message.contains("DISVOICE_INITIAL_PASSWORD"));

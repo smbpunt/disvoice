@@ -6,7 +6,7 @@
 # regroupés par catégories, chat persistant, administration depuis le client.
 #
 # Ce fichier décrit tout l'état administrable du serveur : réglages, réseau,
-# admins, bannissements, catégories et canaux. C'est un miroir vivant :
+# admins, rôles, bannissements, catégories et canaux. C'est un miroir vivant :
 # - au premier démarrage (base vide), le serveur est créé d'après ce fichier ;
 # - ensuite, une modification de ce fichier est appliquée à chaud, sans
 #   redémarrage, sauf la section [network], lue au démarrage seulement ;
@@ -17,9 +17,9 @@
 #
 # Règles à connaître avant de modifier :
 # - un élément absent du fichier est SUPPRIMÉ ; un canal supprimé perd tout son
-#   historique. La base est sauvegardée avant (dossier de données, « backups »,
-#   10 copies gardées) ;
-# - chaque canal et chaque catégorie porte un « id » écrit par le serveur : ne
+#   historique, un rôle supprimé est retiré à ceux qui l'ont. La base est
+#   sauvegardée avant (dossier de données, « backups », 10 copies gardées) ;
+# - chaque rôle, catégorie et canal porte un « id » écrit par le serveur : ne
 #   jamais le changer ni le recopier sur un autre bloc. Garder l'id et changer
 #   le nom renomme sans rien perdre ; un bloc sans id est créé, et le serveur y
 #   écrit son id. Les blocs ci-dessous n'en ont pas encore : le serveur les
@@ -198,16 +198,90 @@ enabled = true
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
+# Rôles, du plus haut au plus bas : un bloc [[roles]] chacun, 50 au plus. L'ordre
+# ne donne aucun droit : il choisit le rôle affiché à côté d'un pseudo, et sa
+# couleur. Appliqué à chaud.
+#
+# Trois rôles d'office sont toujours là, reconnus à leur « kind ». Ils se
+# renomment et changent de couleur, mais ne se suppriment pas :
+# - "admin", le premier bloc : peut tout. Ses membres sont dans « admins », plus
+#   haut ;
+# - "visitor", l'avant-dernier : qui n'a reçu aucun rôle, comme un nouveau venu.
+#   Il n'a aucun droit à lui ;
+# - "everyone", le dernier : tout le monde, visiteurs compris.
+#
+# Champs d'un autre rôle, tous obligatoires sauf « id » :
+#   id           écrit par le serveur, ne pas changer
+#   name         nom, de 1 à 32 caractères, unique sans tenir compte des
+#                majuscules. Les listes et « parent » citent ce nom : le changer
+#                ici demande de le changer aussi dans ces lignes. Renommé dans le
+#                client, tout suit
+#   color        "white", "blue", "green", "purple", "pink", "orange",
+#                "turquoise", "yellow" ou "gray"
+#   parent       rôle dont celui-ci a aussi les droits, souvent « Tout le
+#                monde » ; ni Admin, ni Visiteur, ni un rôle qui en descend
+#   rights       droits sur le serveur, en plus de ceux du parent, [] pour
+#                aucun : "manage_channels" (gérer les canaux),
+#                "moderate_messages" (modérer les messages), "moderate_voice"
+#                (modérer le vocal), "manage_members" (gérer les membres),
+#                "give_roles" (donner des rôles), "manage_gifs" (gérer les GIF),
+#                "see_members" (voir les membres et leur écrire)
+#
+# Retirer un bloc supprime le rôle : ceux qui l'ont le perdent, et il faut aussi
+# l'ôter des listes. Ce fichier ne dit pas qui a quel rôle, sauf les admins :
+# cela se règle dans le client, page « Membres ».
+# -----------------------------------------------------------------------------
+
+# Rôle d'office des admins.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "admin"
+# Nom du rôle.
+name = "Admin"
+# Couleur du rôle.
+color = "orange"
+
+# Rôle que les admins donnent aux habitués.
+[[roles]]
+# Nom du rôle.
+name = "Membre"
+# Couleur du rôle.
+color = "blue"
+# Rôle dont celui-ci a aussi les droits.
+parent = "Tout le monde"
+# Droits sur le serveur : voir les membres et leur écrire.
+rights = ["see_members"]
+
+# Rôle d'office de qui n'en a reçu aucun.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "visitor"
+# Nom du rôle.
+name = "Visiteur"
+# Couleur du rôle.
+color = "gray"
+
+# Rôle d'office de tout le monde.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "everyone"
+# Nom du rôle.
+name = "Tout le monde"
+# Couleur du rôle.
+color = "white"
+# Droits sur le serveur de tous, visiteurs compris : aucun.
+rights = []
+
+# -----------------------------------------------------------------------------
 # Réglages de tous les canaux : qui peut quoi, historique, mise en forme, durées
 # de garde, débit. Un canal les suit, sauf ceux qu'il règle lui-même ou que sa
 # catégorie règle (plus bas). Toutes les lignes sont obligatoires. Appliqué à
 # chaud.
 #
-# Une liste cite les rôles autorisés par leur nom, tel qu'il est affiché dans le
-# client. Elle vaut aussi pour les rôles qui héritent des leurs. « Tout le
-# monde » est le rôle de tous, visiteurs compris ; « Membre » est donné par un
-# admin. Les admins peuvent toujours tout, et « Visiteur » ne se met dans aucune
-# liste. Liste vide, [] : admins seulement.
+# Une liste cite les rôles autorisés par leur nom, celui de leur bloc [[roles]].
+# Elle vaut aussi pour les rôles qui en descendent. Les admins peuvent toujours
+# tout, et ni leur rôle ni « Visiteur » ne se met dans une liste. Liste vide,
+# [] : admins seulement.
 # -----------------------------------------------------------------------------
 [defaults]
 

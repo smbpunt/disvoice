@@ -1,6 +1,7 @@
 //! `disvoice-cli` binary: headless Disvoice client.
 
 mod admin;
+mod agreement;
 mod channels;
 mod chat;
 mod config;
@@ -9,6 +10,7 @@ mod loadtest;
 mod online;
 mod playback;
 mod profile;
+mod roles;
 mod screen;
 mod synthetic;
 mod voice;
@@ -80,6 +82,13 @@ enum Command {
         server: ServerArgs,
         #[command(subcommand)]
         command: admin::AdminCommand,
+    },
+    /// Rôles du serveur : les afficher, les changer, les donner.
+    Roles {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: roles::RoleCommand,
     },
     /// Son propre profil sur ce serveur : pseudo.
     Profile {
@@ -163,6 +172,7 @@ fn main() -> anyhow::Result<()> {
         Command::Channels { server, command } => channels::run(&dir, &server, command),
         Command::Chat { server, command } => chat::run(&dir, &server, command),
         Command::Admin { server, command } => admin::run(&dir, &server, command),
+        Command::Roles { server, command } => roles::run(&dir, &server, command),
         Command::Config { server, command } => config::run(&dir, &server, command),
         Command::Profile { server, command } => profile::run(&dir, &server, command),
         Command::Playback { server, command } => playback::run(&dir, &server, command),

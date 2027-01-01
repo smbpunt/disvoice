@@ -121,9 +121,16 @@ async fn execute(
             change: Some(change),
         } => {
             tracing::info!("{path} modified during the shutdown: changes applied");
-            match apply(context, change.file, Work::Change(change.changes)).await {
+            match apply(
+                context,
+                change.file,
+                Work::Change(Box::new(synced.document.clone())),
+            )
+            .await
+            {
                 Ok(synced) => synced,
-                // What only the database refuses, such as an unknown role.
+                // What only the database refuses, such as the name of a role that
+                // a client took meanwhile.
                 Err(MirrorError::Provisioning(ProvisioningError::Invalid { line, message })) => {
                     let error = InvalidConfig { line, message };
                     return Ok(kept_invalid(context, synced, &error, file));

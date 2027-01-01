@@ -52,7 +52,8 @@ pub(super) fn execute_feature<S: ConfigWriter>(
             store.set_companion_key(*to)?;
             effects.playback.get_or_insert(Switch::Unmoved);
         }
-        Change::RenameServer { .. }
+        Change::Role(_)
+        | Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaults { .. }
         | Change::SetVideoLimits { .. }

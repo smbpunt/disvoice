@@ -17,7 +17,8 @@ use config_common::{Target, revision};
 use disvoice_protocol::{ChangeAction, CompanionState, ConfigText, DeletionPolicy, ErrorCode};
 use files_common::Session;
 use mirror_common::{
-    POLL, Paths, SETTLE, channel_block, log_until, mirror_file, start_mirrored, try_start,
+    POLL, Paths, SETTLE, channel_block, has_channel, log_until, mirror_file, start_mirrored,
+    try_start,
 };
 use playback_common::{
     KEY, OFF, ON, OTHER_KEY, heard, next_right, next_status, next_switch, right, set_right, status,
@@ -72,7 +73,7 @@ async fn the_key_of_the_file_is_applied_live() {
     let none = (ON, CompanionState::NotConfigured);
     assert_eq!(status(&mut root).await, Ok(none.clone()));
     // Its identifiers written by the server.
-    let without = paths.file_until(|text| text.contains("id = ")).await;
+    let without = paths.file_until(|text| has_channel(text, 1)).await;
 
     let line = format!("enabled = true\n# Sur le NAS.\ncompanion_key = \"{KEY}\"\n");
     let declared = without.replace("enabled = true\n", &line);
@@ -106,7 +107,7 @@ async fn an_admin_named_with_the_key_hears_the_status() {
     let address = server.local_addr();
     let promoted = Client::new();
     let mut bob = Session::open(address, &promoted, "bob").await;
-    let written = paths.file_until(|text| text.contains("id = ")).await;
+    let written = paths.file_until(|text| has_channel(text, 1)).await;
 
     let root_key = format!("\"{}\"", admin.identity.public_key().to_hex());
     let bob_key = format!("\"{}\"", promoted.identity.public_key().to_hex());
@@ -226,7 +227,7 @@ async fn the_file_and_a_request_at_once_keep_both_changes() {
     let address = server.local_addr();
     let mut root = Session::open(address, &admin, "root").await;
     let mut bob = Session::open(address, &Client::new(), "bob").await;
-    paths.file_until(|text| text.contains("id = ")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let keys = [KEY, OTHER_KEY];
     for round in 0..8 {
         let (from, to) = (keys[round % 2], keys[(round + 1) % 2]);

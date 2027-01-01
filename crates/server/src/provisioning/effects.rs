@@ -10,6 +10,7 @@ use disvoice_protocol::{
     ProfileFeatures, PublicKey, ServerMessage, ServerName, StorageLimits, UserId, VideoLimits,
 };
 
+use crate::agreement::opened_by;
 use crate::auth::login::UserLookup;
 use crate::hub::{MembersNews, Scope};
 use crate::moderation::BanRecord;
@@ -20,8 +21,9 @@ use crate::view::{Change, Effect};
 /// What an application changed and that the sessions must learn.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Effects {
-    /// Rights before and after, if the channels or their settings changed.
-    pub(crate) layout: Option<Change>,
+    /// Rights before and after, if the roles, the channels or their settings
+    /// changed.
+    pub(crate) rights: Option<Change>,
     /// New server name.
     pub(crate) server_name: Option<ServerName>,
     /// New maximum number of users.
@@ -73,7 +75,7 @@ pub(crate) async fn publish(context: &Context, effects: Effects) -> Result<(), E
 
 async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     let Effects {
-        layout,
+        rights,
         server_name,
         max_users,
         video_limits,
@@ -105,9 +107,13 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     publish_features(context, (gif_library, profile_features)).await?;
     apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
     let moved = users_of(context, admins).await?;
-    if let Some(change) = layout {
-        note_openings(&change);
-        crate::view::follow_layout(context, change, &moved).await?;
+    if let Some(change) = rights {
+        note_openings(&change)?;
+        if change.before.roles.list() == change.after.roles.list() {
+            crate::view::follow_layout(context, change, &moved).await?;
+        } else {
+            crate::view::follow_roles(context, change, &moved).await?;
+        }
     }
     for user in moved {
         crate::view::follow_role(context, user, Effect::Changed).await?;
@@ -223,11 +229,15 @@ async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), 
 
 /// The log notes each channel that a configuration shows to more roles: nobody
 /// was asked about it (X212).
-fn note_openings(change: &Change) {
-    let (before, after) = (&change.before.channels, &change.after.channels);
-    for channel in after.opened_since(before) {
-        tracing::warn!("#{} now opens to more roles", channel.name);
+fn note_openings(change: &Change) -> Result<(), ErrorCode> {
+    let opened = opened_by(&change.before, &change.after).map_err(internal)?;
+    let opens = |id| opened.iter().any(|change| change.channel_id == id);
+    for (channel, _) in change.after.channels.iter() {
+        if opens(channel.id) {
+            tracing::warn!("#{} now opens to more roles", channel.name);
+        }
     }
+    Ok(())
 }
 
 async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), ErrorCode> {

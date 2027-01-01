@@ -11,7 +11,10 @@ use super::diff::{Change, Parent};
 use super::document::{BanEntry, ConfigDocument};
 use super::plan::{ServerFacts, cut_by};
 
+pub(crate) use roles::{exposure_text, more_exposures_text};
+
 mod features;
+mod roles;
 mod settings;
 mod video;
 
@@ -50,6 +53,7 @@ fn sentence(change: &Change, target: &ConfigDocument, facts: &dyn ServerFacts) -
     match change {
         Change::RenameServer { from, to } => format!("renomme le serveur « {from} » en « {to} »"),
         Change::SetMaxUsers { from, to } => between(MAX_USERS, from.get(), to.get(), ""),
+        Change::Role(change) => roles::sentence(change, facts),
         Change::SetDefaults { from, to } => {
             format!(
                 "modifie tous les canaux : {}",

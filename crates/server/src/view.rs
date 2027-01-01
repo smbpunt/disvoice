@@ -241,8 +241,12 @@ impl Change {
 
 /// What follows a change of the roles themselves, as [`follow`] says, and those
 /// who list the members receive `members_changed`.
-pub(crate) async fn follow_roles(context: &Context, change: Change) -> Result<(), ErrorCode> {
-    let followed = follow(context, &change, &[]).await;
+pub(crate) async fn follow_roles(
+    context: &Context,
+    change: Change,
+    moved: &[UserId],
+) -> Result<(), ErrorCode> {
+    let followed = follow(context, &change, moved).await;
     crate::members::changed(context, MembersNews::Any).await?;
     followed
 }

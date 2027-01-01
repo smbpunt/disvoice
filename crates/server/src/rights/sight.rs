@@ -2,7 +2,7 @@
 //! asks for: the channels that it opens (F609), and those that a deleted role
 //! closes to some member (F596).
 
-use disvoice_protocol::{ChannelAction, ChannelId, RoleIds, ValidationError, ViewChange};
+use disvoice_protocol::{ChannelAction, ChannelId, RoleId, RoleIds, ValidationError, ViewChange};
 
 use super::{Channels, Roles, can_see_channel};
 
@@ -36,17 +36,39 @@ fn change(
     })
 }
 
-/// Channels that some role, held or not, sees `after` and not `before`, in the
-/// order of the server (F609, X212). The roles of both are in the same order,
-/// as a change of the channels or of a parent leaves them.
+/// Channels of both that some role, held or not, sees `after` and not `before`,
+/// in the order of the server (F609, F618, X212). A role created in between saw
+/// what its parent did: it only gives more if a list quotes it.
 pub(crate) fn opened(
     before: Sight<'_>,
     after: Sight<'_>,
 ) -> Result<Vec<ViewChange>, ValidationError> {
-    let opened = after.channels.opened_since(before.channels);
-    opened
-        .map(|channel| change(channel.id, (before, after)))
-        .collect()
+    let ids = after.channels.iter().map(|(channel, _)| channel.id);
+    let known = ids.filter(|id| before.channels.policy(*id).is_some());
+    let changes: Result<Vec<_>, _> = known.map(|id| change(id, (before, after))).collect();
+    let opens = |change: &ViewChange| {
+        let mut viewers = change.after.as_slice().iter();
+        let saw = |role| {
+            let role = known_as(role, (before.roles, after.roles));
+            role.is_some_and(|role| change.before.as_slice().contains(&role))
+        };
+        !viewers.all(|role| saw(*role))
+    };
+    Ok(changes?.into_iter().filter(opens).collect())
+}
+
+/// This role, or the nearest one whose rights it has that there was `before`.
+fn known_as(role: RoleId, (before, after): (&Roles, &Roles)) -> Option<RoleId> {
+    let mut current = Some(role);
+    // Each parent once: a loop, which the writes refuse, would not hold it.
+    for _ in 0..=after.list().len() {
+        let id = current?;
+        if before.role(id).is_some() {
+            return Some(id);
+        }
+        current = after.role(id)?.parent;
+    }
+    None
 }
 
 /// Channels that some known identity sees `before` and no more `after`, in the

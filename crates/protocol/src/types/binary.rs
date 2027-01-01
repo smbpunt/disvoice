@@ -79,11 +79,21 @@ impl ImpactId {
     pub fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
+
+    /// Reads the identifier from 64 hexadecimal characters.
+    pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
+        decode_hex(text, "impact_id").map(Self)
+    }
+
+    /// Lowercase hexadecimal representation.
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
 }
 
 impl fmt::Debug for ImpactId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ImpactId({})", hex::encode(self.0))
+        write!(f, "ImpactId({})", self.to_hex())
     }
 }
 

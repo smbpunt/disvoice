@@ -3,63 +3,18 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{
-    PublicKey, RoleColor, RoleId, RoleKind, RoleName, ServerRight, Timestamp, UserId,
-};
+use disvoice_protocol::{PublicKey, RoleId, RoleName, Timestamp, UserId};
 use rusqlite::{Connection, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use crate::config::vocabulary as word;
 use crate::rights::{OwnRights, Role, Roles};
-use crate::roles::{NewRole, RolesReader};
+use crate::roles::{NewRole, RolesReader, RolesWriter};
 use crate::storage::StoreError;
 
-fn color_to_sql(color: RoleColor) -> &'static str {
-    match color {
-        RoleColor::White => "white",
-        RoleColor::Blue => "blue",
-        RoleColor::Green => "green",
-        RoleColor::Purple => "purple",
-        RoleColor::Pink => "pink",
-        RoleColor::Orange => "orange",
-        RoleColor::Turquoise => "turquoise",
-        RoleColor::Yellow => "yellow",
-        RoleColor::Gray => "gray",
-    }
-}
-
-fn right_to_sql(right: ServerRight) -> &'static str {
-    match right {
-        ServerRight::ManageChannels => "manage_channels",
-        ServerRight::ModerateMessages => "moderate_messages",
-        ServerRight::ModerateVoice => "moderate_voice",
-        ServerRight::ManageMembers => "manage_members",
-        ServerRight::GiveRoles => "give_roles",
-        ServerRight::ManageGifs => "manage_gifs",
-        ServerRight::SeeMembers => "see_members",
-    }
-}
-
-fn kind_to_sql(kind: RoleKind) -> &'static str {
-    match kind {
-        RoleKind::Admin => "admin",
-        RoleKind::Visitor => "visitor",
-        RoleKind::Everyone => "everyone",
-        RoleKind::Custom => "custom",
-    }
-}
-
-const KINDS: [RoleKind; 4] = [
-    RoleKind::Admin,
-    RoleKind::Visitor,
-    RoleKind::Everyone,
-    RoleKind::Custom,
-];
-
-/// The value of `all` written `text`.
-fn known<T: Copy>(all: &[T], written: fn(T) -> &'static str, text: &str) -> Result<T, StoreError> {
-    let mut all = all.iter().copied();
-    all.find(|value| written(*value) == text)
-        .ok_or_else(|| StoreError::Corrupt(format!("unknown value of a role: {text}")))
+/// The value written `text`.
+fn known<T>(from: fn(&str) -> Option<T>, text: &str) -> Result<T, StoreError> {
+    from(text).ok_or_else(|| StoreError::Corrupt(format!("unknown value of a role: {text}")))
 }
 
 type RoleRow = (i64, String, String, String, Option<i64>);
@@ -89,8 +44,8 @@ impl SqliteStore {
             Ok(Role {
                 id: id_from_sql(id)?,
                 name: decode(RoleName::new(name))?,
-                color: known(&RoleColor::ALL, color_to_sql, &color)?,
-                kind: known(&KINDS, kind_to_sql, &kind)?,
+                color: known(word::role_color_from, &color)?,
+                kind: known(word::role_kind_from, &kind)?,
                 parent: parent.map(id_from_sql).transpose()?,
                 rights: self.own_rights(id)?,
             })
@@ -103,7 +58,7 @@ impl SqliteStore {
             .connection
             .prepare_cached("SELECT right FROM role_rights WHERE role_id = ?1")?;
         let rows = statement.query_map([role], |row| row.get::<_, String>(0))?;
-        let rights = rows.map(|right| known(&ServerRight::ALL, right_to_sql, &right?));
+        let rights = rows.map(|right| known(word::server_right_from, &right?));
         let rights = rights.collect::<Result<Vec<_>, StoreError>>()?;
         Ok(OwnRights::of(&rights))
     }
@@ -123,55 +78,6 @@ impl SqliteStore {
             Ok((id_from_sql(user)?, role.map(id_from_sql).transpose()?))
         })
         .collect()
-    }
-
-    /// Creates a role without any right, below all the others: the list saved
-    /// next gives it its place.
-    pub(crate) fn insert_role(&mut self, role: &NewRole) -> Result<RoleId, StoreError> {
-        self.connection.execute(
-            "INSERT INTO roles (name, name_key, kind, color, parent_id, position)
-             VALUES (?1, ?2, 'custom', ?3, ?4, (SELECT COUNT(*) FROM roles))",
-            params![
-                role.name.as_str(),
-                role.name.key().as_str(),
-                color_to_sql(role.color),
-                id_to_sql(role.parent)?
-            ],
-        )?;
-        self.touch_roles()?;
-        id_from_sql(self.connection.last_insert_rowid())
-    }
-
-    /// Stores these roles, all those that exist, in this order. Their kind
-    /// never changes.
-    pub(crate) fn save_roles(&mut self, roles: &[Role]) -> Result<(), StoreError> {
-        // Savepoint: it nests in the transaction of the caller, if any.
-        let transaction = self.connection.savepoint()?;
-        for (position, role) in (0_i64..).zip(roles) {
-            transaction.execute(
-                "UPDATE roles SET name = ?2, name_key = ?3, color = ?4, parent_id = ?5,
-                 position = ?6 WHERE id = ?1",
-                params![
-                    id_to_sql(role.id)?,
-                    role.name.as_str(),
-                    role.name.key().as_str(),
-                    color_to_sql(role.color),
-                    role.parent.map(id_to_sql).transpose()?,
-                    position
-                ],
-            )?;
-            save_rights(&transaction, role)?;
-        }
-        transaction.commit()?;
-        self.touch_roles()
-    }
-
-    /// Deletes a role, that no other has as its parent; those who had it lose
-    /// it (F596).
-    pub(crate) fn delete_role(&mut self, id: RoleId) -> Result<(), StoreError> {
-        self.connection
-            .execute("DELETE FROM roles WHERE id = ?1", [id_to_sql(id)?])?;
-        self.touch_roles()
     }
 
     /// Gives a role to an identity, known or not; no effect if it has it.
@@ -211,7 +117,7 @@ fn save_rights(transaction: &Connection, role: &Role) -> Result<(), StoreError> 
     for right in role.rights.iter() {
         transaction
             .prepare_cached("INSERT INTO role_rights (role_id, right) VALUES (?1, ?2)")?
-            .execute(params![id, right_to_sql(right)])?;
+            .execute(params![id, word::server_right_word(right)])?;
     }
     Ok(())
 }
@@ -224,6 +130,60 @@ impl RolesReader for SqliteStore {
         let roles = Arc::new(Roles::new(self.role_list()?, self.given_roles()?));
         self.roles.replace(Some(Arc::clone(&roles)));
         Ok(roles)
+    }
+}
+
+impl RolesWriter for SqliteStore {
+    /// Its name is not compared with the others yet: one of them may be about to
+    /// lose it. No name starts with a space.
+    fn insert_role(&mut self, role: &NewRole) -> Result<RoleId, StoreError> {
+        self.connection.execute(
+            "INSERT INTO roles (name, name_key, kind, color, parent_id, position)
+             SELECT ?1, ' new ' || COUNT(*), 'custom', ?2, ?3, COUNT(*) FROM roles",
+            params![
+                role.name.as_str(),
+                word::role_color_word(role.color),
+                id_to_sql(role.parent)?
+            ],
+        )?;
+        self.touch_roles()?;
+        id_from_sql(self.connection.last_insert_rowid())
+    }
+
+    fn save_roles(&mut self, roles: &[Role]) -> Result<(), StoreError> {
+        // Savepoint: it nests in the transaction of the caller, if any.
+        let transaction = self.connection.savepoint()?;
+        // Every name is let go first: two roles may exchange theirs.
+        transaction.execute("UPDATE roles SET name_key = ' ' || id", [])?;
+        for (position, role) in (0_i64..).zip(roles) {
+            transaction.execute(
+                "UPDATE roles SET name = ?2, name_key = ?3, color = ?4, parent_id = ?5,
+                 position = ?6 WHERE id = ?1",
+                params![
+                    id_to_sql(role.id)?,
+                    role.name.as_str(),
+                    role.name.key().as_str(),
+                    word::role_color_word(role.color),
+                    role.parent.map(id_to_sql).transpose()?,
+                    position
+                ],
+            )?;
+            save_rights(&transaction, role)?;
+        }
+        transaction.commit()?;
+        self.touch_roles()
+    }
+
+    fn delete_role(&mut self, id: RoleId) -> Result<(), StoreError> {
+        let id = id_to_sql(id)?;
+        self.connection.execute(
+            "UPDATE roles SET parent_id = (SELECT parent_id FROM roles WHERE id = ?1)
+             WHERE parent_id = ?1",
+            [id],
+        )?;
+        self.connection
+            .execute("DELETE FROM roles WHERE id = ?1", [id])?;
+        self.touch_roles()
     }
 }
 

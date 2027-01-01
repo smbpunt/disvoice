@@ -1,3 +1,29 @@
+[[roles]]
+kind = "admin"
+id = 1
+name = "Admin"
+color = "orange"
+
+[[roles]]
+id = 4
+name = "Membre"
+color = "blue"
+parent = "Tout le monde"
+rights = ["see_members"]
+
+[[roles]]
+kind = "visitor"
+id = 2
+name = "Visiteur"
+color = "gray"
+
+[[roles]]
+kind = "everyone"
+id = 3
+name = "Tout le monde"
+color = "white"
+rights = ["see_members"]
+
 [defaults]
 view = ["Tout le monde"]
 write = ["Tout le monde"]

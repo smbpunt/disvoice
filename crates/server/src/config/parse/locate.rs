@@ -1,18 +1,35 @@
 //! Finds in the text the place of an element of the document, to locate
 //! an error discovered after parsing (duplicate, unknown identifier).
 
-use disvoice_protocol::{CategoryId, ChannelId, PublicKey, RoleName, SettingKey};
+use disvoice_protocol::{CategoryId, ChannelId, PublicKey, RoleId, RoleKind, RoleName, SettingKey};
 use toml_edit::{Document, Item, Table, Value};
 
-use super::super::document::DocumentError;
+use super::super::document::{DocumentError, RolesError};
 use super::super::vocabulary as word;
 use super::Location;
+
+/// What is found of the roles; the names, whatever their case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RoleAt {
+    /// The block of this identifier.
+    Id(RoleId),
+    /// The block of this name.
+    Name(RoleName),
+    /// The block of a built-in role.
+    Kind(RoleKind),
+    /// The parent of the role of this name.
+    ParentOf(RoleName),
+    /// The first block.
+    First,
+}
 
 /// Element of the file to find.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Element {
-    /// A role quoted by a list, by its name.
-    Role(RoleName),
+    /// A role quoted by a list, by its name, whatever its case.
+    Quote(RoleName),
+    /// A `[[roles]]` block, or its parent.
+    Role(RoleAt),
     /// A key of the `admins` list.
     Admin(PublicKey),
     /// The `[[bans]]` block of a key.
@@ -25,17 +42,32 @@ pub(crate) enum Element {
     AudioPort,
 }
 
-impl Element {
-    /// Element at fault in an inconsistency of the document.
-    pub(crate) fn of_error(error: &DocumentError) -> Self {
-        match error {
-            DocumentError::DuplicateAdmin(key) => Element::Admin(*key),
-            DocumentError::DuplicateBan(key) => Element::Ban(*key),
-            DocumentError::DuplicateChannelId(id) => Element::Channel(*id),
-            DocumentError::DuplicateCategoryId(id) => Element::Category(*id),
-            DocumentError::SamePorts => Element::AudioPort,
-        }
-    }
+/// Position of what makes the document inconsistent: a duplicate at its second
+/// appearance.
+pub(super) fn of_error(text: &str, error: &DocumentError) -> Option<Location> {
+    let (element, occurrence) = match error {
+        DocumentError::DuplicateAdmin(key) => (Element::Admin(*key), 1),
+        DocumentError::DuplicateBan(key) => (Element::Ban(*key), 1),
+        DocumentError::DuplicateChannelId(id) => (Element::Channel(*id), 1),
+        DocumentError::DuplicateCategoryId(id) => (Element::Category(*id), 1),
+        DocumentError::SamePorts => (Element::AudioPort, 0),
+        DocumentError::Roles(error) => match error {
+            RolesError::DuplicateId(id) => (Element::Role(RoleAt::Id(*id)), 1),
+            RolesError::DuplicateName(name) => (Element::Role(RoleAt::Name(name.clone())), 1),
+            RolesError::MissingBuiltIn(_) => (Element::Role(RoleAt::First), 0),
+            RolesError::DuplicateBuiltIn(kind) => (Element::Role(RoleAt::Kind(*kind)), 1),
+            RolesError::Misplaced(name) | RolesError::TooMany(name) => {
+                (Element::Role(RoleAt::Name(name.clone())), 0)
+            }
+            RolesError::UnknownParent { role, .. }
+            | RolesError::NeverParent { role, .. }
+            | RolesError::Cycle(role) => (Element::Role(RoleAt::ParentOf(role.clone())), 0),
+            RolesError::Unknown(name) | RolesError::NeverListed(name) => {
+                (Element::Quote(name.clone()), 0)
+            }
+        },
+    };
+    locate(text, &element, occurrence)
 }
 
 /// Position of the `occurrence`-th appearance (from 0) of
@@ -44,7 +76,8 @@ pub(crate) fn locate(text: &str, element: &Element, occurrence: usize) -> Option
     let document = Document::parse(text).ok()?;
     let root = document.as_table();
     let span = match element {
-        Element::Role(name) => listed_role(root, name, occurrence),
+        Element::Quote(name) => listed_role(root, name, occurrence),
+        Element::Role(at) => role_block(root, at, occurrence),
         Element::Admin(key) => root
             .get(word::ADMINS)
             .and_then(Item::as_array)
@@ -93,8 +126,28 @@ fn listed_role(root: &Table, name: &RoleName, occurrence: usize) -> Option<std::
     });
     let mut quotes = lists
         .flat_map(|list| list.iter())
-        .filter(|value| value.as_str() == Some(name.as_str()));
+        .filter(|value| name_matches(value, name));
     quotes.nth(occurrence).and_then(Value::span)
+}
+
+/// Range of what an element of the roles names.
+fn role_block(root: &Table, at: &RoleAt, occurrence: usize) -> Option<std::ops::Range<usize>> {
+    let mut blocks = tables(root, word::ROLES);
+    match at {
+        RoleAt::Id(id) => nth_field(blocks, word::ID, occurrence, |v| id_matches(v, id.get())),
+        RoleAt::Name(name) => nth_field(blocks, word::NAME, occurrence, |v| name_matches(v, name)),
+        RoleAt::Kind(kind) => nth_field(blocks, word::KIND, occurrence, |v| {
+            v.as_str().and_then(word::role_kind_from) == Some(*kind)
+        }),
+        RoleAt::ParentOf(name) => {
+            let named = |block: &&Table| {
+                let own = block.get(word::NAME).and_then(Item::as_value);
+                own.is_some_and(|own| name_matches(own, name))
+            };
+            blocks.find(named)?.get(word::PARENT)?.span()
+        }
+        RoleAt::First => blocks.next()?.span(),
+    }
 }
 
 /// `[[key]]` blocks of a table, or none.
@@ -125,6 +178,11 @@ fn key_matches(value: &Value, key: &PublicKey) -> bool {
         .as_str()
         .and_then(|text| PublicKey::from_hex(text).ok())
         .is_some_and(|candidate| candidate == *key)
+}
+
+fn name_matches(value: &Value, name: &RoleName) -> bool {
+    let candidate = value.as_str().and_then(|text| RoleName::new(text).ok());
+    candidate.is_some_and(|candidate| candidate.key() == name.key())
 }
 
 fn id_matches(value: &Value, id: u64) -> bool {

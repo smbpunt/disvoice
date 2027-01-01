@@ -15,7 +15,7 @@ use disvoice_protocol::{
     ChangeAction, ChannelFormatting, ChannelId, ChannelInfo, ChannelName, ChannelType,
     ClientMessage, ErrorCode, SettingValue,
 };
-use mirror_common::{Paths, channel_block, layout_until, mirror_file, start_mirrored};
+use mirror_common::{Paths, channel_block, has_channel, layout_until, mirror_file, start_mirrored};
 use policy_common::ask;
 
 fn set(channel_id: ChannelId, formatting: ChannelFormatting) -> ClientMessage {
@@ -107,7 +107,7 @@ async fn formatting_follows_between_the_file_and_the_clients() {
         .await
         .unwrap();
     // A channel whose line is not written keeps its default value.
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let welcome = &chief.welcome().server.channels;
     let general = ChannelId::new(1).unwrap();
     assert_eq!(

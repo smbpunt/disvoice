@@ -49,17 +49,45 @@ companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511
 public_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 expires = 2126-12-05T18:00:00Z
 
+[[roles]]
+kind = "admin"
+name = "Chefs"
+color = "purple"
+
+[[roles]]
+name = "Modo"
+color = "green"
+parent = "Membre"
+rights = ["manage_channels", "moderate_messages", "moderate_voice", "manage_members", "give_roles", "manage_gifs"]
+
+[[roles]]
+name = "Membre"
+color = "turquoise"
+parent = "Tous"
+rights = []
+
+[[roles]]
+kind = "visitor"
+name = "Passants"
+color = "yellow"
+
+[[roles]]
+kind = "everyone"
+name = "Tous"
+color = "pink"
+rights = ["see_members"]
+
 [defaults]
-view = ["Tout le monde"]
+view = ["Tous"]
 write = []
-react = ["Tout le monde"]
+react = ["Tous"]
 send_files = []
 mention_everyone = ["Membre"]
 speak = []
 share = []
-webcam = ["Membre", "Tout le monde"]
+webcam = ["Membre", "Tous"]
 launch = []
-control = ["Membre"]
+control = ["Modo"]
 history = "full"
 formatting = "disabled"
 keep_files = 90
@@ -106,14 +134,14 @@ bitrate_kbps = 128
 [[categories.channels]]
 name = "partie"
 type = "voice"
-view = ["Tout le monde"]
+view = ["Tous"]
 write = []
-react = ["Tout le monde"]
+react = ["Tous"]
 send_files = []
 mention_everyone = ["Membre"]
 speak = []
 share = []
-webcam = ["Membre", "Tout le monde"]
+webcam = ["Membre", "Tous"]
 launch = []
 control = ["Membre"]
 history = "since_join"

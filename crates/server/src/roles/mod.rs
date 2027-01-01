@@ -9,7 +9,7 @@ mod store;
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ErrorCode, RoleRequest, UserId};
+use disvoice_protocol::{ErrorCode, RoleId, RoleRequest, UserId};
 
 pub(crate) use plan::NewRole;
 use plan::{RoleEdit, RoleRefused};
@@ -17,13 +17,26 @@ use store::RoleError;
 
 use crate::net::Context;
 use crate::net::dispatch::Caller;
-use crate::rights::{Gesture, Powers, Roles};
+use crate::rights::{Gesture, Powers, Role, Roles};
 use crate::storage::StoreError;
 
 /// Reading of the roles and of who has them.
 pub(crate) trait RolesReader {
     /// The roles at this very moment, to be read in the job that acts on them.
     fn roles_now(&self) -> Result<Arc<Roles>, StoreError>;
+}
+
+/// Writing of the list of the roles.
+pub(crate) trait RolesWriter {
+    /// Creates a role without any right, below all the others. The list saved
+    /// next gives it its name and its place, and refuses a name taken.
+    fn insert_role(&mut self, role: &NewRole) -> Result<RoleId, StoreError>;
+    /// Stores these roles, all those that stay, in this order. Their kind never
+    /// changes.
+    fn save_roles(&mut self, roles: &[Role]) -> Result<(), StoreError>;
+    /// Deletes a role: its children go to its parent, and those who had it lose
+    /// it (F596).
+    fn delete_role(&mut self, id: RoleId) -> Result<(), StoreError>;
 }
 
 /// What `user` may do at this very moment; nobody unknown is asked about.
@@ -108,7 +121,7 @@ pub(crate) async fn handle(
     let change = context
         .run(move |db| store::edit(db, by, edit, agreement))
         .await?;
-    crate::view::follow_roles(context, change).await
+    crate::view::follow_roles(context, change, &[]).await
 }
 
 /// `grant_role` and `revoke_role`: `target` gets or loses a role. The rights

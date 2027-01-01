@@ -114,7 +114,21 @@ impl ToolName {
 const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : TOML commenté (même \
     texte que son fichier disvoice.toml) et révision. À lire avant tout plan : \
     le TOML voulu se construit en modifiant ce texte, et la révision se passe \
-    à plan_config et apply_config. [defaults] porte les réglages de \
+    à plan_config et apply_config. Un bloc [[roles]] par rôle, du plus haut \
+    au plus bas, 50 au plus : id (écrit par le serveur, ne pas le changer ; \
+    sans id, le rôle est créé), name (unique, 32 caractères au plus), color \
+    (white, blue, green, purple, pink, orange, turquoise, yellow ou gray), \
+    parent (nom du rôle dont il a aussi les droits, souvent \"Tout le monde\" ; \
+    ni celui des admins, ni celui des visiteurs) et rights (droits sur le \
+    serveur : manage_channels, moderate_messages, moderate_voice, \
+    manage_members, give_roles, manage_gifs, see_members). Les trois rôles \
+    d'office ont kind = \"admin\" (en premier, peut tout), \"visitor\" (qui n'a \
+    reçu aucun rôle) et \"everyone\" (tous, en dernier) ; ils se renomment \
+    mais ne se suppriment pas et n'ont pas de parent. Renommer un rôle demande \
+    de changer aussi son nom dans les listes et les lignes parent ; en \
+    supprimer un, de l'ôter des listes. Ce TOML ne dit pas qui a quel rôle, \
+    sauf les admins (admins, à la racine), et aucun outil ne donne un rôle. \
+    [defaults] porte les réglages de \
     tous les canaux, toutes ses lignes obligatoires ; une catégorie ou un \
     canal peut avoir les siens, sinon il suit ce qui est au-dessus, et en \
     retirer la ligne le fait suivre à nouveau. Qui peut : view (voir et \
@@ -123,9 +137,9 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     (parler), share (partager son écran), webcam (allumer sa webcam), launch \
     (lancer musique et vidéos), control (contrôler celles des autres) ; \
     chacun est une liste de noms de rôles, qui vaut aussi pour les rôles qui \
-    en héritent : [\"Tout le monde\"] ouvre à tous, visiteurs compris, [] \
-    réserve aux admins, qui peuvent toujours tout ; Admin et Visiteur y sont \
-    refusés. Les autres réglages : history (\"since_join\" ou \"full\"), \
+    en descendent : [\"Tout le monde\"] ouvre à tous, visiteurs compris, [] \
+    réserve aux admins, qui peuvent toujours tout ; les rôles des admins et \
+    des visiteurs y sont refusés. Les autres réglages : history (\"since_join\" ou \"full\"), \
     formatting (\"enabled\" ou \"disabled\"), la rétention (keep_files, \
     keep_messages = \"forever\", 7, 30, 90 ou 365 jours) et bitrate_kbps \
     (débit d'un vocal, de 32 à 128). [storage] porte la taille maximale d'un fichier (max_file_mb), \
@@ -189,12 +203,14 @@ const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (cré
     désactiver [direct_messages] (enabled, groups), server_photo, \
     [link_previews] (enabled) ou [playback] (enabled), changer les listes de \
     domaines ou companion_key, est une modification, jamais une suppression. \
-    Le TOML est la configuration complète voulue : un canal ou une catégorie \
-    absent est supprimé. Refusé si la configuration a changé depuis la \
+    Le TOML est la configuration complète voulue : un rôle, un canal ou une \
+    catégorie absent est supprimé. Une ligne [ouverture] par canal que plus \
+    de rôles verraient, avec les rôles avant et après : à montrer à \
+    l'utilisateur, apply_config ne demande rien. Refusé si la configuration a changé depuis la \
     révision lue.";
 
 const APPLY_CONFIG: &str = "Applique ce TOML (configuration complète voulue), en entier ou pas du \
-    tout. Toute suppression (canal et son historique, catégorie, admin, \
+    tout. Toute suppression (rôle, canal et son historique, catégorie, admin, \
     bannissement, rétention raccourcie qui retire des messages ou des \
     fichiers) est refusée sauf avec allow_deletions à true : ne le mettre \
     qu'après avoir montré le plan à l'utilisateur et obtenu son accord. \

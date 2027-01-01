@@ -7,13 +7,13 @@
 
 use disvoice_protocol::{
     CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState, Position,
-    PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits,
-    VideoLimits,
+    PriorityAttenuation, ProfileFeatures, PublicKey, Retention, RoleId, RoleName, ServerName,
+    StorageLimits, VideoLimits,
 };
 
 use super::document::{
-    BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, NamedDefaults, NamedOwn,
-    ServerSettings,
+    BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, NamedDefaults, NamedOwn, RoleEntry,
+    RoleSettings, ServerSettings,
 };
 use super::{MaxUsers, NetworkConfig};
 use crate::link_preview::domains::DomainLists;
@@ -21,6 +21,8 @@ use crate::playback::settings::{CompanionKey, PlaybackSettings};
 use crate::server_info::DirectFeatures;
 
 mod layout;
+mod order;
+mod roles;
 
 /// Location of a channel in the target document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +42,8 @@ pub(crate) enum Change {
     RenameServer { from: ServerName, to: ServerName },
     /// New maximum number of users.
     SetMaxUsers { from: MaxUsers, to: MaxUsers },
+    /// Change of a role (F618).
+    Role(RoleChange),
     /// Settings that every channel follows, modified (F604, F611). A shortened
     /// retention that removes something right away is a deletion for the plan
     /// (F258), here as for a category or a channel.
@@ -174,11 +178,52 @@ pub(crate) enum Change {
     DeleteChannel { id: ChannelId, name: ChannelName },
 }
 
+/// A change of a role. Its parent is quoted as the target document names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RoleChange {
+    /// Role created; the identifier is known only in the database to file
+    /// direction.
+    Create { role: RoleEntry, position: Position },
+    /// Role renamed: the lists that quote it follow.
+    Rename {
+        id: RoleId,
+        from: RoleName,
+        to: RoleName,
+    },
+    /// Color, parent or rights modified.
+    Update {
+        id: RoleId,
+        name: RoleName,
+        from: RoleSettings,
+        to: RoleSettings,
+    },
+    /// Role moved, without any effect on the rights (F595).
+    Move {
+        id: RoleId,
+        name: RoleName,
+        position: Position,
+    },
+    /// Role deleted: those who had it lose it (F596).
+    Delete { id: RoleId, name: RoleName },
+}
+
+impl RoleChange {
+    fn is_deletion(&self) -> bool {
+        match self {
+            Self::Delete { .. } => true,
+            Self::Create { .. } | Self::Rename { .. } | Self::Update { .. } | Self::Move { .. } => {
+                false
+            }
+        }
+    }
+}
+
 impl Change {
-    /// Does the change destroy data (channel or category)?
+    /// Does the change destroy data (channel, category or role)?
     pub(crate) fn is_deletion(&self) -> bool {
         match self {
             Change::DeleteCategory { .. } | Change::DeleteChannel { .. } => true,
+            Change::Role(change) => change.is_deletion(),
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
             | Change::SetDefaults { .. }
@@ -212,10 +257,18 @@ impl Change {
 }
 
 /// Changes that lead from `before` to `after`, in an
-/// applicable order: settings, admins, bans, creations and
-/// modifications, then channel deletions and finally category deletions.
+/// applicable order: settings, roles, admins, bans, creations and
+/// modifications, then channel, category and finally role deletions. A role
+/// renamed is quoted by its new name on both sides: no list that holds it
+/// changed for that. One that goes and leaves its name to another is no longer
+/// quoted: a list that holds this name does change.
 pub(crate) fn diff(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Change> {
+    let taken = roles::taken_names(before.roles(), after.roles());
+    let renames = roles::renames(before.roles(), after.roles());
+    let before = &before.unquoted(&taken).requoted(&renames);
     let mut changes = settings(before.settings(), after.settings());
+    let (roles, deleted_roles) = roles::diff_roles(before.roles(), after.roles());
+    changes.extend(roles.into_iter().map(Change::Role));
     if before.defaults() != after.defaults() {
         changes.push(Change::SetDefaults {
             from: Box::new(before.defaults().clone()),
@@ -234,6 +287,7 @@ pub(crate) fn diff(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Chang
     changes.extend(admins(before.admins(), after.admins()));
     changes.extend(bans(before.bans(), after.bans()));
     changes.extend(layout::diff_layout(before, after));
+    changes.extend(deleted_roles.into_iter().map(Change::Role));
     changes
 }
 

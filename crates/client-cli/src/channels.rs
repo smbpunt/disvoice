@@ -8,11 +8,12 @@ use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::admin_tools::status_text;
 use disvoice_client_core::{Connection, Role, ServerState};
 use disvoice_protocol::{
-    Bitrate, CategoryName, ChannelAction, ChannelKind, ChannelName, ChannelType, HistoryMode,
-    Position, RoleIds, RoleKind, SettingValue,
+    Bitrate, CategoryName, ChannelAction, ChannelKind, ChannelName, ChannelType, ClientMessage,
+    HistoryMode, Position, RoleIds, RoleKind, SettingValue, SettingsRequest, SettingsScope,
 };
 
 use crate::ServerArgs;
+use crate::agreement::{Agreement, ask_agreeing};
 use crate::online::{id, with_connection};
 
 #[derive(Debug, Subcommand)]
@@ -56,6 +57,8 @@ pub(crate) enum CategoryEdit {
     Delete {
         /// Identifiant de la catégorie.
         category: u64,
+        #[command(flatten)]
+        agreement: Agreement,
     },
 }
 
@@ -88,6 +91,8 @@ pub(crate) enum ChannelEdit {
         /// Catégorie de destination ; hors catégorie si absent.
         #[arg(long)]
         category: Option<u64>,
+        #[command(flatten)]
+        agreement: Agreement,
     },
     /// Supprime un canal et son historique.
     DeleteChannel {
@@ -114,6 +119,8 @@ pub(crate) enum ChannelEdit {
         channel: u64,
         /// Tout le monde, ou admins seulement.
         audience: AllowedArg,
+        #[command(flatten)]
+        agreement: Agreement,
     },
     /// Règle qui peut partager son écran dans un canal vocal (F119).
     SetShare {
@@ -195,7 +202,17 @@ async fn edit_category(connection: &mut Connection, command: CategoryEdit) -> an
         CategoryEdit::Move { category, position } => Ok(connection
             .move_category(id(category)?, Position(position))
             .await?),
-        CategoryEdit::Delete { category } => Ok(connection.delete_category(id(category)?).await?),
+        CategoryEdit::Delete {
+            category,
+            agreement,
+        } => {
+            let category_id = id(category)?;
+            let request = |confirmed| ClientMessage::DeleteCategory {
+                category_id,
+                confirmed,
+            };
+            ask_agreeing(connection, request, &agreement).await
+        }
     }
 }
 
@@ -224,9 +241,17 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
             channel,
             position,
             category,
-        } => Ok(connection
-            .move_channel(id(channel)?, optional(category)?, Position(position))
-            .await?),
+            agreement,
+        } => {
+            let (channel_id, category_id) = (id(channel)?, optional(category)?);
+            let request = |confirmed| ClientMessage::MoveChannel {
+                channel_id,
+                category_id,
+                position: Position(position),
+                confirmed,
+            };
+            ask_agreeing(connection, request, &agreement).await
+        }
         ChannelEdit::DeleteChannel { channel } => {
             Ok(connection.delete_channel(id(channel)?).await?)
         }
@@ -241,9 +266,21 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
             let value = SettingValue::History { history };
             Ok(connection.set_channel_setting(id(channel)?, value).await?)
         }
-        ChannelEdit::SetAudience { channel, audience } => {
+        ChannelEdit::SetAudience {
+            channel,
+            audience,
+            agreement,
+        } => {
+            let channel_id = id(channel)?;
             let value = audience.value(connection, ChannelAction::View)?;
-            Ok(connection.set_channel_setting(id(channel)?, value).await?)
+            let request = |confirmed| {
+                ClientMessage::Settings(SettingsRequest::SetSetting {
+                    scope: SettingsScope::Channel { channel_id },
+                    value: value.clone(),
+                    confirmed,
+                })
+            };
+            ask_agreeing(connection, request, &agreement).await
         }
         ChannelEdit::SetShare { channel, share } => {
             let value = share.value(connection, ChannelAction::Share)?;

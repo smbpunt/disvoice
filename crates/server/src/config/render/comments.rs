@@ -10,7 +10,7 @@ pub(crate) const HEADER: &str = "\
 # =============================================================================
 #
 # Ce fichier décrit tout l'état administrable du serveur : réglages, réseau,
-# admins, bannissements, catégories et canaux. C'est un miroir vivant :
+# admins, rôles, bannissements, catégories et canaux. C'est un miroir vivant :
 # - une modification de ce fichier est appliquée à chaud, sans redémarrage,
 #   sauf la section [network], lue au démarrage seulement ;
 # - une modification faite depuis un client est réécrite ici, commentaires
@@ -20,8 +20,9 @@ pub(crate) const HEADER: &str = "\
 #
 # Règles à connaître avant de modifier :
 # - un élément absent du fichier est SUPPRIMÉ ; un canal supprimé perd tout son
-#   historique. La base est sauvegardée avant (10 copies gardées) ;
-# - chaque canal et chaque catégorie porte un « id » écrit par le serveur : ne
+#   historique, un rôle supprimé est retiré à ceux qui l'ont. La base est
+#   sauvegardée avant (10 copies gardées) ;
+# - chaque rôle, catégorie et canal porte un « id » écrit par le serveur : ne
 #   jamais le changer ni le recopier sur un autre bloc. Garder l'id et changer
 #   le nom renomme sans rien perdre ; un bloc sans id est créé, et le serveur y
 #   écrit son id ;
@@ -29,6 +30,14 @@ pub(crate) const HEADER: &str = "\
 # - le mot de passe du serveur n'est pas ici : il se change dans le client, ou
 #   vient de la variable d'environnement DISVOICE_INITIAL_PASSWORD au premier
 #   démarrage (base vide). Un champ « password » rend le fichier invalide.
+#
+# Rôles : un bloc [[roles]] chacun, le plus haut d'abord. Clés : id, name, color,
+# parent, rights, et kind pour les trois rôles d'office, toujours présents :
+# \"admin\" (en premier, peut tout), \"visitor\" (qui n'a reçu aucun rôle) puis
+# \"everyone\" (tous, en dernier). Un rôle a aussi les droits de son parent. Les
+# listes et « parent » citent un rôle par son nom : le renommer ici demande de
+# changer aussi ces lignes. Ce fichier ne dit pas qui a quel rôle, sauf les
+# admins.
 #
 # Blocs répétables :
 # - [[bans]] : public_key (obligatoire), expires (date UTC de fin, par exemple
@@ -96,6 +105,18 @@ pub(crate) const AUDIO_PORT: &str =
 pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP ou\n\
      un nom d'hôte (résolu chaque minute), suivi de :port si le port vu de l'extérieur\n\
      diffère. Ligne absente : adresse d'écoute.";
+
+pub(crate) const ROLE: &str = "Rôle.";
+pub(crate) const ROLE_KIND: &str =
+    "Rôle d'office : se renomme et change de couleur, mais ne se supprime pas.";
+pub(crate) const ROLE_NAME: &str = "Nom du rôle, de 1 à 32 caractères, unique.";
+pub(crate) const ROLE_COLOR: &str = "Couleur : « white », « blue », « green », « purple », « pink », « orange »,\n\
+     « turquoise », « yellow » ou « gray ».";
+pub(crate) const ROLE_PARENT: &str =
+    "Rôle dont celui-ci a aussi les droits : ni Admin, ni Visiteur, ni un descendant.";
+pub(crate) const ROLE_RIGHTS: &str = "Droits sur le serveur, en plus de ceux du parent : « manage_channels »,\n\
+     « moderate_messages », « moderate_voice », « manage_members », « give_roles »,\n\
+     « manage_gifs », « see_members » (voir les membres et leur écrire).";
 
 pub(crate) const DEFAULTS: &str = "Réglages de tous les canaux : ce que suit tout canal, sauf s'il a le sien ou si\n\
      sa catégorie en a un. Toutes les lignes sont obligatoires. Les listes citent\n\

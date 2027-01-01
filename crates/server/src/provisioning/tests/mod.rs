@@ -2,6 +2,7 @@
 //! memory and in SQLite.
 
 mod failing;
+mod roles;
 mod scenarios;
 mod seeding;
 

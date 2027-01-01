@@ -36,7 +36,7 @@ pub(crate) enum ConfigCommand {
         /// Révision affichée par `config get`.
         #[arg(long)]
         base_revision: String,
-        /// Accepte les suppressions (canaux et leur historique, catégories,
+        /// Accepte les suppressions (rôles, canaux et leur historique, catégories,
         /// admins, bannissements).
         #[arg(long)]
         allow_deletions: bool,

@@ -1,6 +1,6 @@
 //! The roles as SQLite keeps them, and what it refuses.
 
-use disvoice_protocol::Nickname;
+use disvoice_protocol::{Nickname, RoleColor, ServerRight};
 
 use super::*;
 use crate::auth::login::UserWriter;

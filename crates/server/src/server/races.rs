@@ -86,6 +86,10 @@ impl World {
         // The server gives the identifiers, in this order.
         let text = configuration(admins, "\"Tout le monde\"");
         let text = text.replace("id = 1\n", "").replace("id = 2\n", "");
+        // A visitor knows nobody, as on a new server.
+        let everyone = "color = \"white\"\nrights = [\"see_members\"]";
+        assert_eq!(text.matches(everyone).count(), 1);
+        let text = text.replace(everyone, "color = \"white\"\nrights = []");
         let config = Config::from_toml(&text).unwrap();
         let options = ServerOptions {
             clock,

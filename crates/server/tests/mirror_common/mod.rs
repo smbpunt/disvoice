@@ -101,6 +101,13 @@ pub fn mirror_file(admin: &Client, blocks: &str) -> String {
     )
 }
 
+/// Does a channel of this file have this identifier? The roles have theirs.
+pub fn has_channel(text: &str, id: u64) -> bool {
+    let blocks = text.split("channels]]\n").skip(1);
+    let mut blocks = blocks.filter_map(|block| block.split("\n[").next());
+    blocks.any(|block| block.lines().any(|line| line == format!("id = {id}")))
+}
+
 /// Commented block of a channel outside any category.
 pub fn channel_block(id: Option<u64>, name: &str, kind: &str) -> String {
     let id = id.map_or(String::new(), |id| format!("# Id.\nid = {id}\n"));

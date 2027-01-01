@@ -16,8 +16,14 @@ use super::args::VideoArgs;
 /// Maximum startup time of a server started by the test.
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Settings of its channels: the speakers of the test have no role.
-const OPEN_TO_EVERYONE: &str = "[defaults]\n\
+/// Its roles, those that no server goes without, and the settings of its
+/// channels: the speakers of the test have no role.
+const OPEN_TO_EVERYONE: &str = "\
+    [[roles]]\nkind = \"admin\"\nname = \"Admin\"\ncolor = \"orange\"\n\
+    [[roles]]\nkind = \"visitor\"\nname = \"Visiteur\"\ncolor = \"gray\"\n\
+    [[roles]]\nkind = \"everyone\"\nname = \"Tout le monde\"\ncolor = \"white\"\n\
+    rights = []\n\
+    [defaults]\n\
     view = [\"Tout le monde\"]\nwrite = [\"Tout le monde\"]\nreact = [\"Tout le monde\"]\n\
     send_files = [\"Tout le monde\"]\nmention_everyone = []\n\
     speak = [\"Tout le monde\"]\nshare = [\"Tout le monde\"]\nwebcam = [\"Tout le monde\"]\n\

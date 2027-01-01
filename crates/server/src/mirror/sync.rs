@@ -7,7 +7,7 @@
 //! whole file imposed on the state. What the clients changed while
 //! the file was invalid is therefore not undone.
 
-use disvoice_protocol::{ChannelId, RoleKind, RoleName};
+use disvoice_protocol::{ChannelId, RoleId};
 use toml_edit::DocumentMut;
 
 use crate::config::{
@@ -87,12 +87,12 @@ pub(crate) struct Mirror {
 }
 
 /// Nothing known of the server: the mirror plans are only used to validate the
-/// file by itself, and the roles that it quotes are checked when it is applied.
+/// file by itself.
 struct NoFacts;
 
 impl ServerFacts for NoFacts {
-    fn role_kind(&self, _name: &RoleName) -> Option<RoleKind> {
-        Some(RoleKind::Custom)
+    fn role_holders(&self, _role: RoleId) -> usize {
+        0
     }
 
     fn message_count(&self, _channel: ChannelId) -> u64 {

@@ -11,6 +11,7 @@ mod moderation;
 mod profile;
 mod provisioning;
 mod reactions;
+mod roles;
 mod server_photo;
 mod server_theme;
 mod storage;
@@ -33,7 +34,7 @@ use crate::channel_settings::OwnSettings;
 use crate::channel_settings::fixtures::starting;
 use crate::config::MaxUsers;
 use crate::moderation::AdminKeys;
-use crate::rights::fixtures::{Rank, one_per_right};
+use crate::rights::fixtures::{self, Rank};
 use crate::rights::{Accesses, Channels, Roles};
 use crate::roles::{RolesReader, powers_in};
 use crate::server_info::{
@@ -75,8 +76,9 @@ pub(crate) struct MemoryStore {
     joined: HashMap<UserId, Timestamp>,
     /// Last time each user was seen (F586).
     last_seen: HashMap<UserId, Timestamp>,
-    /// Roles given to each identity, known or not; the list of the roles is
-    /// that of a new server.
+    /// Roles, the highest first.
+    roles: roles::MemoryRoles,
+    /// Roles given to each identity, known or not.
     holders: Vec<(PublicKey, RoleId)>,
     voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
@@ -224,7 +226,7 @@ impl RolesReader for MemoryStore {
             let held = held.map(|(_, role)| (user.id, Some(*role)));
             held.chain([(user.id, None)])
         });
-        Ok(Arc::new(Roles::new(one_per_right(), given)))
+        Ok(Arc::new(Roles::new(self.roles.0.clone(), given)))
     }
 }
 
@@ -283,6 +285,7 @@ impl BootstrapStore for MemoryStore {
             playback: crate::playback::settings::PlaybackSettings::default(),
         });
         self.admin_token = Some(settings.admin_token);
+        self.roles = roles::MemoryRoles(fixtures::initial());
         self.push_channels(None, &layout.channels)?;
         for (index, category) in layout.categories.iter().enumerate() {
             let id: CategoryId = Self::next_id(self.layout.categories.len())?;

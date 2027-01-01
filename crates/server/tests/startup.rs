@@ -11,7 +11,7 @@ use disvoice_client_core::ConnectError;
 use disvoice_client_core::Role;
 use disvoice_protocol::{ErrorCode, MessageBody};
 use disvoice_server::{DEFAULT_CONFIG, StartError};
-use mirror_common::{Paths, channel_block, mirror_file, start_mirrored, try_start};
+use mirror_common::{Paths, channel_block, has_channel, mirror_file, start_mirrored, try_start};
 
 /// The file provided with the `0.15`, as is.
 const FILE_OF_0_15: &str = include_str!("file_of_0_15.toml");
@@ -35,7 +35,7 @@ async fn empty_base_without_file_writes_the_default_file() {
     }
     let text = paths.read();
     assert!(text.starts_with(&DEFAULT_CONFIG[..200]), "{text}");
-    assert!(text.contains("id = 4"), "identifiers written:\n{text}");
+    assert!(has_channel(&text, 4), "identifiers written:\n{text}");
 }
 
 /// Empty database, version 3 file: the database is created from the file, the
@@ -70,7 +70,7 @@ async fn empty_base_is_created_from_the_file_with_the_initial_password() {
         .collect();
     assert_eq!(names, ["accueil", "salon"]);
     let text = paths.read();
-    assert!(text.contains("id = 1") && text.contains("id = 2"), "{text}");
+    assert!(has_channel(&text, 1) && has_channel(&text, 2), "{text}");
     assert!(text.contains("# Notes de l'admin, à garder."));
     drop(chief);
     server.shutdown().await;

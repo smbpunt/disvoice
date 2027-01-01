@@ -80,6 +80,7 @@ impl<'a> LayoutChanges<'a> {
             } => self.channel_moves.push((*id, *parent, *position)),
             Change::DeleteChannel { id, .. } => self.channel_deletes.push(*id),
             Change::RenameServer { .. }
+            | Change::Role(_)
             | Change::SetMaxUsers { .. }
             | Change::SetDefaults { .. }
             | Change::SetVideoLimits { .. }
@@ -259,7 +260,7 @@ fn container(root: &mut Table, parent: Parent) -> Result<&mut ArrayOfTables, Pat
 }
 
 /// All the channel lists of the file.
-fn channel_lists(root: &mut Table) -> Vec<&mut ArrayOfTables> {
+pub(super) fn channel_lists(root: &mut Table) -> Vec<&mut ArrayOfTables> {
     let mut lists = Vec::new();
     for (key, item) in root.iter_mut() {
         let Some(array) = item.as_array_of_tables_mut() else {
@@ -303,13 +304,13 @@ fn find_channel<'t>(
 }
 
 /// Takes out the block that carries this identifier.
-fn take(list: &mut ArrayOfTables, id: u64) -> Option<Table> {
+pub(super) fn take(list: &mut ArrayOfTables, id: u64) -> Option<Table> {
     let index = list.iter().position(|table| table_id(table) == Some(id))?;
     Some(list.remove(index))
 }
 
 /// Puts blocks back at their target position, by increasing position.
-fn insert_sorted(list: &mut ArrayOfTables, mut placed: Vec<(Position, Table)>) {
+pub(super) fn insert_sorted(list: &mut ArrayOfTables, mut placed: Vec<(Position, Table)>) {
     placed.sort_by_key(|(position, _)| *position);
     for (position, table) in placed {
         let index = usize::try_from(position.0)

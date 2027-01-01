@@ -6,6 +6,13 @@ use disvoice_protocol::{
     SettingKey, VideoDefinition,
 };
 
+mod roles;
+
+pub(crate) use roles::{
+    role_color_from, role_color_word, role_kind_from, role_kind_word, server_right_from,
+    server_right_word,
+};
+
 pub(crate) const CONFIG_VERSION: &str = "config_version";
 pub(crate) const NAME: &str = "name";
 pub(crate) const SERVER_PHOTO: &str = "server_photo";
@@ -20,6 +27,7 @@ pub(crate) const PRIORITY_ATTENUATION: &str = "priority_attenuation_percent";
 pub(crate) const ADMINS: &str = "admins";
 pub(crate) const PASSWORD: &str = "password";
 pub(crate) const NETWORK: &str = "network";
+pub(crate) const ROLES: &str = "roles";
 pub(crate) const BANS: &str = "bans";
 pub(crate) const CHANNELS: &str = "channels";
 pub(crate) const CATEGORIES: &str = "categories";
@@ -58,6 +66,10 @@ pub(crate) const PUBLIC_KEY: &str = "public_key";
 pub(crate) const EXPIRES: &str = "expires";
 
 pub(crate) const ID: &str = "id";
+pub(crate) const KIND: &str = "kind";
+pub(crate) const COLOR: &str = "color";
+pub(crate) const PARENT: &str = "parent";
+pub(crate) const RIGHTS: &str = "rights";
 pub(crate) const TYPE: &str = "type";
 pub(crate) const BITRATE: &str = "bitrate_kbps";
 pub(crate) const HISTORY: &str = "history";
@@ -82,6 +94,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     PRIORITY_ATTENUATION,
     ADMINS,
     NETWORK,
+    ROLES,
     DEFAULTS,
     STORAGE,
     PROFILE,
@@ -115,6 +128,8 @@ pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS, KEEP];
 pub(crate) const LINK_PREVIEWS_KEYS: &[&str] = &[ENABLED, ALLOWED_DOMAINS, BLOCKED_DOMAINS];
 /// Fields allowed in `[playback]` (F542, F545).
 pub(crate) const PLAYBACK_KEYS: &[&str] = &[ENABLED, COMPANION_KEY];
+/// Fields allowed in a `[[roles]]` block (F618).
+pub(crate) const ROLE_KEYS: &[&str] = &[ID, KIND, NAME, COLOR, PARENT, RIGHTS];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in `[defaults]`, and in a category or a channel besides its

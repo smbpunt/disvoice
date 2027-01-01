@@ -176,7 +176,7 @@ fn invalid_file_on_an_existing_base_is_kept_and_reported() {
         panic!("kept file expected: {decision:?}");
     };
     assert_eq!(synced, good);
-    assert_eq!(error.line, Some(28));
+    assert_eq!(error.line, Some(54));
     let unknown = v3(1, &ACCUEIL.replace("id = 1", "id = 4"));
     let decision = decide(Base::Existing, present(&unknown), Some(good)).unwrap();
     assert!(matches!(decision, Startup::KeepInvalid { .. }));

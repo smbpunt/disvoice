@@ -12,7 +12,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     if is_new {
         let file = rusqlite::Connection::open(database).expect("database");
         // The third role of every server.
-        let given = "INSERT INTO role_rights (role_id, right) VALUES (3, 'see_members')";
+        let given = "INSERT OR IGNORE INTO role_rights (role_id, right) VALUES (3, 'see_members')";
         file.execute_batch(given).expect("right given");
     }
     Ok(server)

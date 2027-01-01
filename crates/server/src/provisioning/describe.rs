@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{ChangeAction, ChangeSummary, ConfigChange, ValidationError};
 
-use crate::config::{Change, ConfigDocument, Plan};
+use crate::config::{Change, ConfigDocument, Plan, RoleChange};
 
 /// Changes of the plan as sent to the client; a change that loses data
 /// (shortened retention included, F258) is a `delete`.
@@ -32,9 +32,10 @@ pub(super) fn describe(
 /// changes its end.
 fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
     match change {
-        Change::CreateCategory { .. } | Change::CreateChannel { .. } | Change::AddAdmin(_) => {
-            ChangeAction::Create
-        }
+        Change::CreateCategory { .. }
+        | Change::CreateChannel { .. }
+        | Change::AddAdmin(_)
+        | Change::Role(RoleChange::Create { .. }) => ChangeAction::Create,
         Change::Ban(ban) => {
             let known = current
                 .bans()
@@ -49,7 +50,8 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         Change::DeleteCategory { .. }
         | Change::DeleteChannel { .. }
         | Change::RemoveAdmin(_)
-        | Change::Unban(_) => ChangeAction::Delete,
+        | Change::Unban(_)
+        | Change::Role(RoleChange::Delete { .. }) => ChangeAction::Delete,
         Change::SetNetwork(_) => ChangeAction::Restart,
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
@@ -66,6 +68,9 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetLinkPreviewDomains { .. }
         | Change::SetPlayback { .. }
         | Change::SetCompanionKey { .. }
+        | Change::Role(
+            RoleChange::Rename { .. } | RoleChange::Update { .. } | RoleChange::Move { .. },
+        )
         | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }

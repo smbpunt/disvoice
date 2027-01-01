@@ -41,15 +41,18 @@ mod revision;
 pub(crate) mod vocabulary;
 
 pub(crate) use datetime::from_timestamp;
-pub(crate) use diff::{Change, Parent, diff};
+pub(crate) use describe::{exposure_text, more_exposures_text};
+pub(crate) use diff::{Change, Parent, RoleChange, diff};
 pub(crate) use document::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    RoleNames, ServerSettings,
+    RoleEntry, RoleNames, RoleSettings, ServerSettings, recognized,
 };
-pub(crate) use parse::{Element, LegacyFile, ParseError, Problem, legacy, locate, parse, previous};
+pub(crate) use parse::{
+    Element, LegacyFile, ParseError, Problem, RoleAt, legacy, locate, parse, previous,
+};
 pub(crate) use patch::{PatchError, patch};
-pub(crate) use plan::{Plan, PlanError, ServerFacts, check_roles};
-pub(crate) use rebase::rebase;
+pub(crate) use plan::{Plan, PlanError, ServerFacts};
+pub(crate) use rebase::{rebase, since};
 pub(crate) use render::{canonical, render};
 pub(crate) use revision::ConfigRevision;
 
@@ -258,6 +261,7 @@ mod tests {
         let file = parse(DEFAULT_CONFIG).unwrap();
         let mut parts = DocumentParts {
             settings: file.settings().clone(),
+            roles: file.roles().to_vec(),
             defaults: file.defaults().clone(),
             network: file.network().clone(),
             preview_domains: file.preview_domains().clone(),
@@ -266,6 +270,9 @@ mod tests {
             channels: file.channels().to_vec(),
             categories: file.categories().to_vec(),
         };
+        for (index, role) in parts.roles.iter_mut().enumerate() {
+            role.id = disvoice_protocol::RoleId::new(index as u64 + 1).ok();
+        }
         let mut next = 0;
         let mut number = |channel: &mut ChannelEntry| {
             next += 1;

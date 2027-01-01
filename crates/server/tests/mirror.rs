@@ -17,7 +17,8 @@ use disvoice_protocol::{
 };
 use disvoice_server::RunningServer;
 use mirror_common::{
-    Paths, SETTLE, channel_block, layout_until, log_until, mirror_file, names, start_mirrored,
+    Paths, SETTLE, channel_block, has_channel, layout_until, log_until, mirror_file, names,
+    start_mirrored,
 };
 use support::wait_for;
 
@@ -44,7 +45,7 @@ fn synced_file(admin: &Client, extra: &str) -> String {
 async fn an_edit_of_the_file_is_applied_live() {
     let (paths, admin) = (Paths::new(), Client::new());
     let (server, mut chief) = started(&paths, &admin).await;
-    let text = paths.file_until(|text| text.contains("id = 1")).await;
+    let text = paths.file_until(|text| has_channel(text, 1)).await;
     assert!(text.contains("# Notes de l'admin, à garder."), "{text}");
     let renamed = synced_file(&admin, "").replace("name = \"accueil\"", "name = \"bienvenue\"")
         + &channel_block(None, "neuf", "voice");
@@ -56,7 +57,7 @@ async fn an_edit_of_the_file_is_applied_live() {
         ChannelId::new(1).unwrap(),
         "renamed, not recreated"
     );
-    let written = paths.file_until(|text| text.contains("id = 2")).await;
+    let written = paths.file_until(|text| has_channel(text, 2)).await;
     assert!(written.contains("# Le canal neuf."), "{written}");
     assert!(written.contains("# Notes de l'admin, à garder."));
     server.shutdown().await;
@@ -68,7 +69,7 @@ async fn an_edit_of_the_file_is_applied_live() {
 async fn an_invalid_file_is_ignored_and_left_intact() {
     let (paths, admin) = (Paths::new(), Client::new());
     let (server, mut chief) = started(&paths, &admin).await;
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let before = chief.get_config().await.unwrap();
     let invalid = synced_file(&admin, "").replace("type = \"text\"", "type = \"vidéo\"");
     paths.write(&invalid);
@@ -102,7 +103,7 @@ async fn an_invalid_file_is_ignored_and_left_intact() {
 async fn a_client_change_is_written_back_with_comments_kept() {
     let (paths, admin) = (Paths::new(), Client::new());
     let (server, mut chief) = started(&paths, &admin).await;
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let accueil = ChannelId::new(1).unwrap();
     let name = ChannelName::new("hall").unwrap();
     chief.rename_channel(accueil, name).await.unwrap();
@@ -120,10 +121,7 @@ async fn a_client_change_is_written_back_with_comments_kept() {
         "comment kept:\n{text}"
     );
     assert!(text.contains("# Notes de l'admin, à garder."));
-    assert!(
-        text.contains("id = 2"),
-        "created channel identifier:\n{text}"
-    );
+    assert!(has_channel(&text, 2), "created channel identifier:\n{text}");
     server.shutdown().await;
 }
 
@@ -137,7 +135,7 @@ async fn a_removed_channel_is_deleted_after_a_backup() {
         &admin,
         &channel_block(None, "éphémère", "text"),
     ));
-    paths.file_until(|text| text.contains("id = 2")).await;
+    paths.file_until(|text| has_channel(text, 2)).await;
     assert_eq!(paths.backups(), 0);
     paths.write(&synced_file(&admin, ""));
     let channels = layout_until(&mut chief, |channels| channels.len() == 1).await;
@@ -155,7 +153,7 @@ async fn a_removed_channel_is_deleted_after_a_backup() {
 async fn a_port_change_has_no_live_effect() {
     let (paths, admin) = (Paths::new(), Client::new());
     let (server, mut chief) = started(&paths, &admin).await;
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let edited = synced_file(&admin, "")
         .replace("websocket_port = 0", "websocket_port = 1")
         .replace("name = \"accueil\"", "name = \"bienvenue\"");
@@ -181,7 +179,7 @@ async fn a_port_change_has_no_live_effect() {
 async fn a_client_change_made_while_the_file_was_invalid_survives() {
     let (paths, admin) = (Paths::new(), Client::new());
     let (server, mut chief) = started(&paths, &admin).await;
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     paths.write(&synced_file(&admin, "").replace("max_users = 20", "max_users = zéro"));
     tokio::time::sleep(SETTLE).await;
     let name = ChannelName::new("du client").unwrap();
@@ -214,7 +212,7 @@ async fn the_share_right_follows_between_the_file_and_the_clients() {
         .connect(server.local_addr(), "chef", None)
         .await
         .unwrap();
-    paths.file_until(|text| text.contains("id = 1")).await;
+    paths.file_until(|text| has_channel(text, 1)).await;
     let salon = ChannelId::new(1).unwrap();
     chief
         .set_channel_setting(salon, allow(ChannelAction::Share, Whom::Admins))
@@ -268,7 +266,7 @@ async fn a_renamed_role_is_renamed_in_the_lists() {
     let server = start_mirrored(&paths).await;
     let address = server.local_addr();
     let mut chief = admin.connect(address, "chef", None).await.unwrap();
-    let before = paths.file_until(|text| text.contains("id = ")).await;
+    let before = paths.file_until(|text| has_channel(text, 1)).await;
     let rename = ClientMessage::Roles(RoleRequest::RenameRole {
         role_id: role_id(MEMBER),
         name: RoleName::new("Habitué").unwrap(),

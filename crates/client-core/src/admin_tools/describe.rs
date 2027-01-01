@@ -52,14 +52,17 @@ pub(crate) fn plan(plan: &ConfigOutcome) -> String {
         );
     }
     let mut text = plan_lines(plan);
-    if plan
-        .changes
-        .iter()
-        .any(|change| change.action == ChangeAction::Delete)
-    {
+    let has = |action| plan.changes.iter().any(|change| change.action == action);
+    if has(ChangeAction::Delete) {
         text.push_str(
             "Ce plan supprime des éléments : apply_config le refusera sans allow_deletions \
-             à true. Montrer ces suppressions à l'utilisateur et obtenir son accord avant.",
+             à true. Montrer ces suppressions à l'utilisateur et obtenir son accord avant.\n",
+        );
+    }
+    if has(ChangeAction::Expose) {
+        text.push_str(
+            "Ce plan montre des canaux à plus de rôles, et apply_config ne demandera rien : \
+             montrer ces ouvertures à l'utilisateur et obtenir son accord avant.\n",
         );
     }
     text
@@ -98,6 +101,7 @@ fn push_changes(text: &mut String, changes: &[ConfigChange]) {
             ChangeAction::Modify => "modification",
             ChangeAction::Delete => "suppression",
             ChangeAction::Restart => "au redémarrage du serveur seulement",
+            ChangeAction::Expose => "ouverture",
         };
         // Writing into a `String` cannot fail.
         let _ = writeln!(text, "- [{action}] {}", change.summary.as_str());

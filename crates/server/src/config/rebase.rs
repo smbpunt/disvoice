@@ -6,10 +6,11 @@
 //! (`patch`) of the canonical form of the state, then through parsing: no
 //! rule is rewritten here.
 
+use disvoice_protocol::{RoleName, ValidationError};
 use toml_edit::DocumentMut;
 
-use super::diff::Change;
-use super::document::ConfigDocument;
+use super::diff::{Change, diff};
+use super::document::{ConfigDocument, DocumentError, Renames, RoleEntry};
 use super::parse::{ParseError, parse};
 use super::patch::{PatchError, patch};
 use super::render::canonical;
@@ -23,9 +24,73 @@ pub(crate) enum RebaseError {
     /// The result is not a valid document (duplicate, for example).
     #[error("{0}")]
     Parse(#[from] ParseError),
+    /// A role that a client renamed has the name of another one of the file.
+    #[error(transparent)]
+    Document(#[from] DocumentError),
+    /// A name could not be given to a role that is gone.
+    #[error("{0}")]
+    Name(#[from] ValidationError),
     /// The canonical form could not be re-read: engine defect.
     #[error("forme canonique illisible : {0}")]
     Canonical(String),
+}
+
+/// Changes of the file since its last synchronized version, to apply to `state`.
+/// The file quotes the roles by their names, and the clients may have changed
+/// them meanwhile: both versions are first named as in `state`.
+pub(crate) fn since(
+    (synced, file): (&ConfigDocument, &ConfigDocument),
+    state: &ConfigDocument,
+) -> Result<Vec<Change>, RebaseError> {
+    let synced = &synced.identified(state.roles());
+    let mut names = Meanwhile::default();
+    for role in synced.roles() {
+        names.follow(role, file, state)?;
+    }
+    Ok(diff(
+        &synced.renamed(&names.synced)?,
+        &file.renamed(&names.file)?,
+    ))
+}
+
+/// The names that the roles of each version of the file have from now on.
+#[derive(Default)]
+struct Meanwhile {
+    synced: Renames,
+    file: Renames,
+}
+
+impl Meanwhile {
+    /// `role`, of the synchronized version, is named as in `state`; but one that
+    /// the file renames has the name that the file says. One that a client
+    /// deleted leaves its name to whoever took it.
+    fn follow(
+        &mut self,
+        role: &RoleEntry,
+        file: &ConfigDocument,
+        state: &ConfigDocument,
+    ) -> Result<(), RebaseError> {
+        let Some(id) = role.id else { return Ok(()) };
+        let named = |document: &ConfigDocument| {
+            let role = document.roles().iter().find(|role| role.id == Some(id))?;
+            Some(role.name.clone())
+        };
+        let taken = || {
+            let mut others = state.roles().iter();
+            others.any(|other| other.name.key() == role.name.key())
+        };
+        let now = match named(state) {
+            Some(now) if now == role.name => return Ok(()),
+            Some(now) => now,
+            None if taken() => RoleName::new(format!("rôle supprimé {id}"))?,
+            None => return Ok(()),
+        };
+        if named(file).as_ref() == Some(&role.name) {
+            self.file.insert(role.name.key(), now.clone());
+        }
+        self.synced.insert(role.name.key(), now);
+        Ok(())
+    }
 }
 
 /// Document obtained by applying `changes` to `state`.

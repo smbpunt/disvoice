@@ -18,11 +18,13 @@ mod blocks;
 pub(crate) mod comments;
 mod playback;
 mod previews;
+mod roles;
 mod settings;
 mod video;
 
 pub(crate) use playback::{apply_companion_key, apply_playback, playback_table};
 pub(crate) use previews::{apply_preview_domains, apply_previews, previews_table};
+pub(crate) use roles::{apply_role, change_role, name_role, role_table};
 pub(crate) use settings::{change_channel_settings, change_defaults, change_own, defaults_table};
 pub(crate) use video::change_video_limits;
 
@@ -45,6 +47,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     root_fields(root, document, style);
     let network = blocks::network_table(document.network(), style);
     root.insert(word::NETWORK, Item::Table(network));
+    let roles = document.roles().iter().map(|role| role_table(role, style));
+    insert_tables(root, word::ROLES, roles);
     let defaults = defaults_table(document.defaults(), style);
     root.insert(word::DEFAULTS, Item::Table(defaults));
     let mut storage = storage_table(&document.settings().storage, style);

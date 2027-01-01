@@ -4,18 +4,18 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, CleanupCount, CleanupTarget, Retention, RoleId, RoleKind, RoleName, Timestamp,
+    ChannelId, CleanupCount, CleanupTarget, Retention, RoleId, RoleName, Timestamp,
 };
 
 use crate::channel_settings::RoleList;
 use crate::cleanup::CleanupReader;
 use crate::config::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    NetworkConfig, RoleNames, ServerFacts, ServerSettings,
+    NetworkConfig, RoleEntry, RoleNames, RoleSettings, ServerFacts, ServerSettings,
 };
 use crate::link_preview::settings::PreviewSettingsReader;
 use crate::moderation::{AdminKeys, BanList};
-use crate::rights::Roles;
+use crate::rights::{Role, Roles};
 use crate::roles::RolesReader;
 use crate::server_info::{Layout, LayoutStore, SettingsStore, StoredChannel};
 use crate::storage::StoreError;
@@ -70,6 +70,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             link_previews: stored.link_previews,
             playback: stored.playback,
         },
+        roles: role_entries(&roles)?,
         defaults: layout.defaults.with_lists(names)?,
         network: network.clone(),
         preview_domains: store.preview_settings()?.domains().clone(),
@@ -81,14 +82,33 @@ pub(crate) fn read_state<S: ConfigStateStore>(
     ConfigDocument::new(parts).map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
+/// Roles, the highest first, each parent quoted by its name.
+pub(super) fn role_entries(roles: &Roles) -> Result<Vec<RoleEntry>, StoreError> {
+    let entry = |role: &Role| {
+        let parent = role.parent.map(|parent| name_of(roles, parent));
+        Ok(RoleEntry {
+            id: Some(role.id),
+            kind: role.kind,
+            name: role.name.clone(),
+            settings: RoleSettings {
+                color: role.color,
+                parent: parent.transpose()?,
+                rights: role.rights,
+            },
+        })
+    };
+    roles.list().iter().map(entry).collect()
+}
+
+fn name_of(roles: &Roles, id: RoleId) -> Result<RoleName, StoreError> {
+    let role = roles.role(id);
+    let role = role.ok_or_else(|| StoreError::Corrupt(format!("role {id} unknown")))?;
+    Ok(role.name.clone())
+}
+
 /// Names of the roles of a list.
 fn names_of(roles: &Roles, list: &RoleList) -> Result<RoleNames, StoreError> {
-    let name = |id: &RoleId| {
-        let role = roles.role(*id);
-        let role = role.ok_or_else(|| StoreError::Corrupt(format!("role {id} unknown")))?;
-        Ok(role.name.clone())
-    };
-    let names = list.ids().iter().map(name);
+    let names = list.ids().iter().map(|id| name_of(roles, *id));
     Ok(RoleNames::new(
         names.collect::<Result<Vec<_>, StoreError>>()?,
     ))
@@ -129,31 +149,19 @@ fn layout_entries(
     ))
 }
 
-/// Kind of each role, number of messages per channel, and what each retention
+/// Holders of each role, number of messages per channel, and what each retention
 /// changed by the
 /// target removes at once, that of the direct messages included (F368),
 /// read once from the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct StoreFacts {
-    /// By the key of its name, whatever its case.
-    roles: HashMap<String, RoleKind>,
+    holders: HashMap<RoleId, usize>,
     messages: HashMap<ChannelId, u64>,
     cuts: HashMap<ChannelId, CleanupCount>,
     direct: CleanupCount,
 }
 
 impl StoreFacts {
-    /// The roles alone.
-    pub(crate) fn of_roles<S: RolesReader>(store: &S) -> Result<Self, StoreError> {
-        let roles = store.roles_now()?;
-        let roles = roles.list().iter();
-        let roles = roles.map(|role| (role.name.key().as_str().to_owned(), role.kind));
-        Ok(Self {
-            roles: roles.collect(),
-            ..Self::default()
-        })
-    }
-
     /// Database counts, for the plan from `current` to `target` at `now`.
     pub(crate) fn read<S: ConfigStateStore>(
         store: &S,
@@ -178,11 +186,14 @@ impl StoreFacts {
             }
             Some(_) | None => CleanupCount::default(),
         };
+        let roles = store.roles_now()?;
+        let held = roles.list().iter();
+        let held = held.map(|role| (role.id, roles.holders_of(role.id)));
         Ok(Self {
+            holders: held.collect(),
             messages,
             cuts,
             direct,
-            ..Self::of_roles(store)?
         })
     }
 }
@@ -200,8 +211,8 @@ fn retention_changes(
 }
 
 impl ServerFacts for StoreFacts {
-    fn role_kind(&self, name: &RoleName) -> Option<RoleKind> {
-        self.roles.get(name.key().as_str()).copied()
+    fn role_holders(&self, role: RoleId) -> usize {
+        self.holders.get(&role).copied().unwrap_or(0)
     }
 
     fn message_count(&self, channel: ChannelId) -> u64 {
