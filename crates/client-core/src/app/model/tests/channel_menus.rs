@@ -4,11 +4,11 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    Bitrate, ChannelFormatting, ChannelKind, ClientMessage, HistoryMode, ServerMessage,
-    SettingValue, SettingsRequest, SettingsScope,
+    Bitrate, ChannelFormatting, ChannelKind, ClientMessage, HistoryMode, SettingValue,
+    SettingsRequest, SettingsScope,
 };
 
-use super::admin_channels::open_settings;
+use super::admin_channels::{layout, open_settings};
 use super::storage::panel;
 use super::{DISCUSSION, Harness, SALON, channel};
 use crate::app::command::{Command, Purpose};
@@ -76,7 +76,14 @@ fn the_history_dropdown() {
         (view.title.as_str(), view.value.as_str()),
         ("Historique", "Depuis l'arrivée")
     );
-    assert_eq!(labels(&view), ["Depuis l'arrivée", "Complet"]);
+    assert_eq!(
+        labels(&view),
+        [
+            "Comme la catégorie (Depuis l'arrivée)",
+            "Depuis l'arrivée",
+            "Complet"
+        ]
+    );
     assert_eq!(
         admin_request(&harness.choose(&view, "Complet"), AdminAction::History),
         set_to(
@@ -95,7 +102,10 @@ fn the_formatting_dropdown() {
     let mut harness = menu(LanguageChoice::Fr);
     let view = open_settings(&mut harness, DISCUSSION).formatting;
     assert_eq!(view.title, "Mise en forme");
-    assert_eq!(labels(&view), ["Activée", "Désactivée"]);
+    assert_eq!(
+        labels(&view),
+        ["Comme la catégorie (Activée)", "Activée", "Désactivée"]
+    );
     let commands = harness.choose(&view, "Désactivée");
     assert_eq!(
         admin_request(&commands, AdminAction::Formatting),
@@ -114,19 +124,13 @@ fn bitrate(kbps: u32) -> Bitrate {
 
 /// The server says the salon now has this bitrate.
 fn announced_bitrate(harness: &mut Harness, kbps: u32) {
-    let server = &harness.states.servers[&A];
-    let categories = server.categories().to_vec();
-    let mut channels = server.channels().to_vec();
-    for info in &mut channels {
-        if let ChannelKind::Voice { bitrate: old, .. } = &mut info.kind {
-            *old = bitrate(kbps);
+    layout(harness, |_, channels| {
+        for info in channels {
+            if let ChannelKind::Voice { bitrate: old, .. } = &mut info.kind {
+                *old = bitrate(kbps);
+            }
         }
-    }
-    let event = ServerMessage::LayoutChanged {
-        categories,
-        channels,
-    };
-    harness.message(A, event);
+    });
 }
 
 /// F485, F26: the bitrate, in the steps of before; a value set elsewhere is
@@ -139,8 +143,9 @@ fn the_bitrate_dropdown() {
         .bitrate
         .expect("voice channel");
     assert_eq!(view.title, "Débit");
+    assert_eq!(labels(&view)[0], "Comme la catégorie (64 kbit/s)");
     assert_eq!(
-        labels(&view),
+        labels(&view)[1..],
         [32, 48, 64, 80, 96, 112, 128].map(|kbps| format!("{kbps} kbit/s"))
     );
     assert_eq!(ticked(&view), ["64 kbit/s"]);
@@ -160,7 +165,7 @@ fn the_bitrate_dropdown() {
         .expect("voice channel");
     assert_eq!(view.value, "40 kbit/s");
     assert_eq!(ticked(&view), ["40 kbit/s"]);
-    assert_eq!(labels(&view)[..3], ["32 kbit/s", "40 kbit/s", "48 kbit/s"]);
+    assert_eq!(labels(&view)[1..4], ["32 kbit/s", "40 kbit/s", "48 kbit/s"]);
     assert!(harness.choose(&view, "40 kbit/s").is_empty());
 }
 
@@ -189,10 +194,21 @@ fn the_dropdowns_in_english() {
     );
     let [category, bitrate, history, formatting] = views;
     assert_eq!(labels(&category), ["No category", "Jeux", "Vide"]);
+    assert_eq!(labels(&bitrate)[0], "Same as the category (64 kbit/s)");
     assert_eq!(
-        labels(&bitrate),
+        labels(&bitrate)[1..],
         [32, 48, 64, 80, 96, 112, 128].map(|kbps| format!("{kbps} kbit/s"))
     );
-    assert_eq!(labels(&history), ["Since joining", "Full"]);
-    assert_eq!(labels(&formatting), ["On", "Off"]);
+    assert_eq!(
+        labels(&history),
+        [
+            "Same as the category (Since joining)",
+            "Since joining",
+            "Full"
+        ]
+    );
+    assert_eq!(
+        labels(&formatting),
+        ["Same as the category (On)", "On", "Off"]
+    );
 }

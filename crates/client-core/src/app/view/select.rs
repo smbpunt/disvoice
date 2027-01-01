@@ -34,7 +34,7 @@ pub struct SelectOptionView {
 impl SelectOptionView {
     /// The value `label`, that sends `intent` unless it is already the current
     /// one.
-    pub(super) fn new(label: String, chosen: bool, intent: Result<Intent, String>) -> Self {
+    pub(crate) fn new(label: String, chosen: bool, intent: Result<Intent, String>) -> Self {
         let intent = intent.map(|intent| match chosen {
             true => Intent::Select(SelectIntent::Close),
             false => intent,
@@ -103,7 +103,7 @@ impl AppModel {
 
     /// Dropdown whose values are already made, some perhaps greyed; `value` is
     /// the current one, offered or not.
-    pub(super) fn select_among(
+    pub(crate) fn select_among(
         &self,
         id: SelectId,
         title: String,

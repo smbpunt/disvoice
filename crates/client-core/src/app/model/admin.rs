@@ -25,6 +25,7 @@ pub(crate) mod moves;
 pub(crate) mod page;
 mod role_holders;
 pub(crate) mod roles;
+mod scope_settings;
 pub(crate) mod see_as;
 mod server;
 
@@ -66,7 +67,11 @@ impl AppModel {
             panel,
             revisions: &mut self.revisions,
         };
-        apply(form, action, state).into_iter().collect()
+        let command = apply(form, action, state);
+        if let Some(command) = &command {
+            self.change_leaves(command);
+        }
+        command.into_iter().collect()
     }
 
     /// Opens the page of the displayed server on the first tab open to me, if

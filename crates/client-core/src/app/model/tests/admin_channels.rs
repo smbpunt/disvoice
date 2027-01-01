@@ -2,36 +2,77 @@
 //! bar, the creations, and the settings of a channel. Helpers shared by the
 //! tests of these settings.
 
+use std::time::Duration;
+
 use crate::state::Role;
 use disvoice_protocol::{
-    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelName, ServerMessage,
+    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelName, Retention, ServerMessage,
+    SettingValue, SettingsEvent, SettingsScope,
 };
 
 use super::admin_page_escape::{page, to_another_tab_and_back};
-use super::storage::{A, panel};
+use super::scope_settings::all_own;
+use super::storage::{A, advance, panel};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, SALON, channel, user};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, Field, Intent,
+    SettingsPane,
 };
-use crate::app::view::{
-    AdminChannelView, AdminView, ChannelKindView, ChannelSettingsView, GearView,
-};
+use crate::app::view::{AdminChannelView, AdminView, ChannelKindView, FlatSettings};
 
 pub(super) fn act(action: AdminChannelIntent) -> Intent {
     Intent::Admin(AdminIntent::Channels(action))
 }
 
-/// The settings shown.
-pub(super) fn settings(harness: &Harness) -> ChannelSettingsView {
-    panel(harness).channels.settings.expect("settings shown")
+/// The other settings shown.
+pub(super) fn settings(harness: &Harness) -> FlatSettings {
+    let shown = panel(harness).channels.settings.expect("settings shown");
+    FlatSettings::of(&shown).expect("the other settings, read")
 }
 
-/// The gear of this channel, then its settings.
-pub(super) fn open_settings(harness: &mut Harness, id: u64) -> ChannelSettingsView {
-    harness.intent(act(AdminChannelIntent::OpenSettings(channel(id))));
+/// This channel, as what a setting is set for.
+pub(super) fn of_channel(id: u64) -> SettingsScope {
+    SettingsScope::Channel {
+        channel_id: channel(id),
+    }
+}
+
+/// Files, or messages, of this channel kept so long.
+pub(super) fn files_kept(id: u64, keep_files: Retention) -> AdminChannelIntent {
+    AdminChannelIntent::Set(of_channel(id), SettingValue::KeepFiles { keep_files })
+}
+
+pub(super) fn messages_kept(id: u64, keep_messages: Retention) -> AdminChannelIntent {
+    AdminChannelIntent::Set(of_channel(id), SettingValue::KeepMessages { keep_messages })
+}
+
+/// The gear of this channel, then its other settings as the server has them:
+/// each its own. The clock stops: they are not read again meanwhile.
+pub(super) fn open_settings(harness: &mut Harness, id: u64) -> FlatSettings {
+    advance(harness, Duration::ZERO);
+    harness.intent(act(AdminChannelIntent::OpenSettings(of_channel(id))));
+    harness.intent(act(AdminChannelIntent::ShowPane(SettingsPane::Others)));
+    settings_read(harness);
     let shown = settings(harness);
-    assert_eq!(shown.id, channel(id));
+    assert_eq!(shown.scope, of_channel(id));
     shown
+}
+
+/// The server answers the settings of the channel shown, if there is one.
+fn settings_read(harness: &mut Harness) {
+    let Some(shown) = panel(harness).channels.settings else {
+        return;
+    };
+    let SettingsScope::Channel { channel_id } = shown.scope else {
+        return;
+    };
+    let info = harness.states.servers[&A].channel(channel_id).unwrap();
+    let settings = Box::new(all_own(info));
+    let event = SettingsEvent::Settings {
+        scope: shown.scope,
+        settings,
+    };
+    harness.message(A, ServerMessage::Settings(event));
 }
 
 /// The channels of the list, whatever their category.
@@ -54,6 +95,7 @@ pub(super) fn layout(
         channels,
     };
     harness.message(A, event);
+    settings_read(harness);
 }
 
 /// The list as it reads: each category, then its channels.
@@ -215,7 +257,7 @@ fn the_gear_shows_the_settings() {
     let view = panel(&harness);
     let open: Vec<_> = rows(&view)
         .into_iter()
-        .filter(|row| matches!(row.gear, Some(GearView::Open)))
+        .filter(|row| row.gear.as_ref().is_some_and(|gear| gear.open))
         .collect();
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].id, channel(SALON));
@@ -232,7 +274,11 @@ fn a_deleted_channel_empties_its_settings() {
     layout(&mut harness, |_, channels| {
         channels.retain(|info| info.id != channel(SALON));
     });
-    assert_eq!(settings(&harness).id, channel(DISCUSSION), "another one");
+    assert_eq!(
+        settings(&harness).scope,
+        of_channel(DISCUSSION),
+        "another one"
+    );
     layout(&mut harness, |_, channels| {
         channels.retain(|info| info.id != channel(DISCUSSION));
     });
@@ -264,7 +310,7 @@ fn the_settings_follow_the_server() {
 #[test]
 fn nothing_opens_without_its_channel() {
     let mut harness = page(AdminTab::Channels);
-    harness.intent(act(AdminChannelIntent::OpenSettings(channel(999))));
+    harness.intent(act(AdminChannelIntent::OpenSettings(of_channel(999))));
     assert!(panel(&harness).channels.settings.is_none());
     let mut member = Harness::new();
     member.connect(1, "Alpha", Role::Member);

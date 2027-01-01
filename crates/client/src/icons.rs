@@ -111,13 +111,16 @@ pub(crate) const KICK: &str = "icons/user-x.svg";
 pub(crate) const BAN: &str = "icons/ban.svg";
 /// Red check of the second press of a trash (F569).
 pub(crate) const CHECK: &str = "icons/check.svg";
+/// Gives a value back to what is above (F612).
+pub(crate) const GIVE_BACK: &str = "icons/undo-2.svg";
 /// Category of the "Canaux" tab (D47).
 pub(crate) const LAYERS: &str = "icons/layers.svg";
 /// Handle of a row that is dragged to another place (F581).
 pub(crate) const GRIP: &str = "icons/grip-vertical.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 54] = [
+const EMBEDDED: [(&str, &[u8]); 55] = [
+    (GIVE_BACK, include_bytes!("../assets/icons/undo-2.svg")),
     (LAYERS, include_bytes!("../assets/icons/layers.svg")),
     (GRIP, include_bytes!("../assets/icons/grip-vertical.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),

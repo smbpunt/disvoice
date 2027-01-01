@@ -211,7 +211,8 @@ fn an_admin_switches_the_channel_formatting() {
     harness.intent(Intent::Admin(AdminIntent::Open));
     let row = open_settings(&mut harness, ANNONCES);
     assert_eq!(row.formatting.value, "Activée");
-    let other = row.formatting.options.iter().find(|option| !option.chosen);
+    let mut options = row.formatting.options.iter();
+    let other = options.find(|option| option.label == "Désactivée");
     let commands = harness.intent(other.expect("the other value").intent.clone().unwrap());
     let sent = commands.iter().any(|command| {
         matches!(

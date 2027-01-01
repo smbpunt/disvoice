@@ -1,13 +1,13 @@
 //! "Canaux" tab (F580, F582) of the administration page: the line that
-//! creates a channel, then the categories and their channels, in the order of
-//! the left bar. The settings of a channel are beside
+//! creates a channel, « Tous les canaux », then the categories and their
+//! channels, in the order of the left bar. Their settings are beside
 //! ([`super::admin_settings`]). Also what the tab shares with "Membres"
 //! ([`super::admin_members`]).
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
-    AdminIntent, AdminTarget, ChannelId, ChannelKindView, ConfirmView, Field, GearView, Intent,
-    NameView,
+    AdminIntent, AdminTarget, AllChannelsView, ChannelKindView, ConfirmView, Field, GearView,
+    Intent, NameView, SettingsScope,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
@@ -18,7 +18,9 @@ use gpui::{
 use super::Ctx;
 use super::admin_moves::{Drops, Rank, handle};
 use super::admin_see_as::eye;
+use super::admin_settings::place_id;
 use super::controls::{by_tab, chip, tool_button};
+use super::role_pill::dot;
 use super::select::select_in_row;
 use super::widgets::{Ground, Look, channel_sign, clickable, confirm, inline_name};
 use crate::icons;
@@ -68,6 +70,12 @@ pub(crate) fn placeholder(field: Field) -> Option<AdminLabel> {
 pub(crate) fn channels_tab(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div {
     let gap = ctx.theme.space.x2l;
     let drops = Drops::new(view, ctx, cx);
+    let head = div()
+        .flex()
+        .flex_col()
+        .gap(gap)
+        .child(new_channel(view, ctx, cx))
+        .children(view.all.as_ref().map(|all| all_channels(all, ctx)));
     let groups = view.groups.iter().enumerate();
     let groups = groups.map(|shown| group(shown, gap, &drops, ctx, cx));
     // Down to the bottom of the page: a row let go there goes to the end.
@@ -77,7 +85,7 @@ pub(crate) fn channels_tab(view: &AdminChannelsView, ctx: &Ctx, cx: &App) -> Div
         .flex_col()
         .min_h_full()
         .gap(gap)
-        .child(drops.over_the_list(new_channel(view, ctx, cx), gap))
+        .child(drops.over_the_list(head, gap))
         .children(groups)
         .child(drops.under_the_list(end, gap))
 }
@@ -214,7 +222,24 @@ fn group(
     drops.on_group(group, target, above)
 }
 
-/// A category: the layers, its name, and a thin line above (D47).
+/// « Tous les canaux »: a name and a gear, nothing to move nor to delete.
+fn all_channels(view: &AllChannelsView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    line(ctx)
+        .debug_selector(|| "all-channels".into())
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(t.text.md)
+                .font_weight(t.weight.semibold)
+                .child(SharedString::from(view.name.clone())),
+        )
+        .child(gear(SettingsScope::Server, &view.gear, ctx))
+}
+
+/// A category: the layers, its name, its gear, and a thin line above (D47).
 fn category_row(view: &AdminCategoryView, rank: Rank, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let sign = small_icon(icons::LAYERS, ctx).into_any_element();
@@ -225,7 +250,12 @@ fn category_row(view: &AdminCategoryView, rank: Rank, ctx: &Ctx, cx: &App) -> Di
         delete: &view.delete,
     };
     let name = div().font_weight(t.weight.semibold);
-    place_row(place, sign, name, None, ctx, cx)
+    let scope = SettingsScope::Category {
+        category_id: view.id,
+    };
+    let gear = view.gear.as_ref().map(|view| gear(scope, view, ctx));
+    let own = gear.map(|gear| div().flex().child(gear));
+    place_row(place, sign, name, own, ctx, cx)
         .pt(t.space.md)
         .border_t(t.size.border)
         .border_color(t.color.divider)
@@ -242,7 +272,10 @@ fn channel_row(view: &AdminChannelView, rank: Rank, ctx: &Ctx, cx: &App) -> Div 
     let sign = channel_sign(view.kind).into_any_element();
     let see_as = view.see_as.as_ref();
     let see_as = see_as.map(|see_as| eye(&format!("channel-{}", view.id), see_as, ctx));
-    let gear = view.gear.map(|shown| gear(view.id, shown, ctx));
+    let scope = SettingsScope::Channel {
+        channel_id: view.id,
+    };
+    let gear = view.gear.as_ref().map(|view| gear(scope, view, ctx));
     let own = div()
         .flex()
         .items_center()
@@ -309,29 +342,35 @@ fn place_row(
     ctx.list_moves.in_sight(row, view.target, view.rank)
 }
 
-/// Opens the settings of the channel, or closes them when they are (F583).
-fn gear(channel: ChannelId, shown: GearView, ctx: &Ctx) -> Stateful<Div> {
+/// Opens the settings of this place, or closes them when they are (F583); a
+/// dot says that it has values of its own (F612).
+fn gear(scope: SettingsScope, view: &GearView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let (action, label, ground) = match shown {
-        GearView::Open => (
-            AdminChannelIntent::CloseSettings,
-            AdminLabel::CloseSettings,
-            t.color.selected,
-        ),
-        GearView::Closed => (
-            AdminChannelIntent::OpenSettings(channel),
-            AdminLabel::ChannelSettings,
-            t.color.transparent,
-        ),
+    let ground = match view.open {
+        true => t.color.selected,
+        false => t.color.transparent,
     };
-    let id = SharedString::from(format!("channel-settings-{channel}"));
-    let button = tool_button(id, icons::SETTINGS, label.text(ctx.lang), t);
-    let button = button
-        .debug_selector(|| "gear".into())
+    let place = place_id(scope);
+    let (id, selector) = (format!("gear-{place}"), format!("gear-{place}"));
+    let button = tool_button(SharedString::from(id), icons::SETTINGS, &view.hint, t)
+        .debug_selector(move || selector)
         .border(t.size.border)
         .border_color(t.color.transparent)
-        .bg(ground);
-    by_tab(button.on_click(act(ctx, action)), t)
+        .bg(ground)
+        .on_click(ctx.intents.on_click(view.press.clone()));
+    let dot = view.own.then(|| {
+        dot(t.color.accent, t)
+            .debug_selector(move || format!("dot-{place}"))
+            .absolute()
+            .top_0()
+            .right_0()
+    });
+    div()
+        .relative()
+        .flex()
+        .flex_none()
+        .child(by_tab(button, t))
+        .children(dot)
 }
 
 fn small_icon(path: &'static str, ctx: &Ctx) -> Svg {

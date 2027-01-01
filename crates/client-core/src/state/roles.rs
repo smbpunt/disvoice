@@ -107,6 +107,17 @@ impl<'a> Roles<'a> {
             .take(self.list.len())
     }
 
+    /// The one among `listed` whose rights this role has too, the nearest.
+    pub(crate) fn listed_above(self, id: RoleId, listed: &[RoleId]) -> Option<&'a RoleInfo> {
+        self.ancestors(id).find(|role| listed.contains(&role.id))
+    }
+
+    /// How many roles have the rights of this one too.
+    pub(crate) fn count_below(self, id: RoleId) -> usize {
+        let below = |role: &&RoleInfo| self.listed_above(role.id, &[id]).is_some();
+        self.list.iter().filter(below).count()
+    }
+
     /// The parents offered: neither Admin nor the visitors (X194), and for a
     /// role that exists, neither itself nor what descends from it.
     pub(crate) fn parents_for(self, child: Option<RoleId>) -> impl Iterator<Item = &'a RoleInfo> {

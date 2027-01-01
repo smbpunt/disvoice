@@ -8,7 +8,7 @@ use disvoice_protocol::{
     AccessSubject, ChannelId, ExplainedActions, Nickname, SettingsRequest, UserId,
 };
 
-use super::super::super::member_lists::{PAUSE, RETRY, left_before};
+use super::asking::{Asking, Refusal};
 use crate::servers::RequestError;
 
 /// The page, open.
@@ -20,12 +20,7 @@ pub(crate) struct SeeAs {
     member: Option<(UserId, String)>,
     /// The last answer for this choice.
     answer: Option<Result<ExplainedActions, RequestError>>,
-    /// To be read, or read again.
-    moved: bool,
-    /// Ticket of the request on its way.
-    sent: Option<u64>,
-    /// No request before.
-    pause: Option<Instant>,
+    asking: Asking,
 }
 
 impl SeeAs {
@@ -35,9 +30,7 @@ impl SeeAs {
             subject,
             member: None,
             answer: None,
-            moved: true,
-            sent: None,
-            pause: None,
+            asking: Asking::new(),
         }
     }
 
@@ -81,12 +74,12 @@ impl SeeAs {
 
     /// The answer may be another one by now.
     pub(crate) fn moved(&mut self) {
-        self.moved = true;
+        self.asking.moved();
     }
 
     /// Connected again: nothing that was on its way will be answered.
     pub(crate) fn connected(&mut self) {
-        (self.sent, self.pause, self.moved) = (None, None, true);
+        self.asking = Asking::new();
     }
 
     /// What to send now, if anything, under this ticket.
@@ -95,11 +88,7 @@ impl SeeAs {
         now: Instant,
         ticket: impl FnOnce() -> u64,
     ) -> Option<(u64, SettingsRequest)> {
-        if !self.due_in(now)?.is_zero() {
-            return None;
-        }
-        let ticket = ticket();
-        (self.sent, self.moved) = (Some(ticket), false);
+        let ticket = self.asking.next(now, ticket)?;
         let request = SettingsRequest::ExplainAccess {
             channel_id: self.channel,
             subject: self.subject,
@@ -115,7 +104,7 @@ impl SeeAs {
         now: Instant,
     ) {
         if about == (self.channel, self.subject) {
-            (self.sent, self.pause) = (None, Some(now + PAUSE));
+            self.asking.answered(now);
             self.answer = Some(Ok(actions.clone()));
         }
     }
@@ -123,23 +112,14 @@ impl SeeAs {
     /// The request `ticket` is refused or lost; one of another choice is
     /// ignored. Asked again after a while.
     pub(crate) fn refused(&mut self, ticket: u64, error: RequestError, now: Instant) {
-        if self.sent.take_if(|sent| *sent == ticket).is_none() {
-            return;
+        if self.asking.refused(ticket, &error, now) == Refusal::Said {
+            self.answer = Some(Err(error));
         }
-        self.moved = true;
-        self.pause = Some(match error {
-            RequestError::Interrupted | RequestError::NotConnected => now + PAUSE,
-            error => {
-                self.answer = Some(Err(error));
-                now + RETRY
-            }
-        });
     }
 
     /// Time left before [`SeeAs::next`] has something to send; `None` if
     /// nothing is to come.
     pub(crate) fn due_in(&self, now: Instant) -> Option<Duration> {
-        let waits = self.moved && self.sent.is_none();
-        waits.then(|| left_before(self.pause, now))
+        self.asking.due_in(now)
     }
 }

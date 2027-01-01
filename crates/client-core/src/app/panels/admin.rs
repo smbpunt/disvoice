@@ -2,11 +2,13 @@
 //! own in its module. The requests are built by the model; the server
 //! remains the sole judge.
 
+mod asking;
 mod channels;
 mod gifs;
 mod members;
 mod question;
 mod roles;
+mod scope_settings;
 mod see_as;
 mod server;
 
@@ -17,14 +19,15 @@ pub(crate) use members::{
 };
 pub(crate) use question::Question;
 pub(crate) use roles::RolesPanel;
+pub(crate) use scope_settings::ScopePanel;
 pub(crate) use see_as::SeeAs;
 pub(crate) use server::ServerPanel;
 
-use disvoice_protocol::{ChannelId, UserId};
+use disvoice_protocol::{SettingsScope, UserId};
 
 use super::super::field_text::{FieldText, Revisions};
 use super::super::focus::Form;
-use super::super::intent::{AdminTab, Field, SelectId};
+use super::super::intent::{AdminTab, Field, SelectId, SettingsPane};
 use super::super::model::member_card::{CardStep, MemberCard};
 use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
@@ -225,13 +228,22 @@ impl AdminPanel {
         })
     }
 
-    /// Opens the settings of a channel, or closes them: the list unfolded in
+    /// Opens the settings of this place, or closes them: the list unfolded in
     /// those of another one folds.
-    pub(crate) fn show_settings(&mut self, channel: Option<ChannelId>) {
-        if self.channels.settings != channel {
+    pub(crate) fn show_settings(&mut self, scope: Option<SettingsScope>) {
+        let tab = &mut self.channels;
+        if tab.settings.as_ref().map(ScopePanel::scope) != scope {
+            self.unfolded = None;
+            tab.settings = scope.map(ScopePanel::new);
+        }
+    }
+
+    /// Shows this part of the settings: the list unfolded in the other folds.
+    pub(crate) fn show_pane(&mut self, pane: SettingsPane) {
+        if self.channels.pane != pane {
             self.unfolded = None;
         }
-        self.channels.settings = channel;
+        self.channels.pane = pane;
     }
 
     /// Unfolds this list in place of the one that was, or folds it.

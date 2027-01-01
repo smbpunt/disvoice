@@ -48,11 +48,13 @@ impl AppModel {
     }
 
     /// After an action, an event, an answer or a wait: what the "Members" tab,
-    /// the settings of a role or « Voir comme » have to ask for.
+    /// the settings of a role, « Voir comme » or the settings of a channel have to
+    /// ask for.
     pub(crate) fn settle_member_lists(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = self.settle_members_tab(states);
         commands.extend(self.settle_role_holders(states));
         commands.extend(self.settle_see_as());
+        commands.extend(self.settle_scope_settings());
         commands
     }
 
@@ -129,6 +131,7 @@ impl AppModel {
             self.members_tab_due_in(),
             self.role_holders_due_in(),
             self.see_as_due_in(),
+            self.scope_settings_due_in(),
         ];
         waits.into_iter().flatten().min()
     }

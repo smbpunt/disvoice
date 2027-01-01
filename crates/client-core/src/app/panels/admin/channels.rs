@@ -1,13 +1,14 @@
-//! "Channels" tab of the admin menu (F13): fields of the creations, and channel
-//! whose settings are open.
+//! "Channels" tab of the admin menu (F13): fields of the creations, and the
+//! settings open.
 
-use disvoice_protocol::{CategoryId, ChannelId};
+use disvoice_protocol::CategoryId;
 
 use super::super::super::field_text::{FieldText, Revisions};
 use super::super::super::focus::{CategoryEntry, Form};
-use super::super::super::intent::Field;
+use super::super::super::intent::{Field, SettingsPane};
 use super::super::super::model::admin::moves::ChannelOrder;
 use super::super::super::view::ChannelKindView;
+use super::ScopePanel;
 
 /// State of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,8 +18,11 @@ pub(crate) struct ChannelsPanel {
     pub(crate) new_channel: FieldText,
     pub(crate) new_kind: ChannelKindView,
     pub(crate) new_parent: Option<CategoryId>,
-    /// Channel whose settings are open (F583).
-    pub(crate) settings: Option<ChannelId>,
+    /// Settings of the server, of a category or of a channel, once open (F583,
+    /// F611).
+    pub(crate) settings: Option<ScopePanel>,
+    /// Part of them that is shown, the same from one place to the next.
+    pub(crate) pane: SettingsPane,
     /// List a move was asked on: until the server gives another one, an arrow
     /// would start from a place already left (F581).
     pub(crate) moving: Option<ChannelOrder>,
@@ -32,6 +36,7 @@ impl ChannelsPanel {
             new_kind: ChannelKindView::Text,
             new_parent: None,
             settings: None,
+            pane: SettingsPane::Who,
             moving: None,
         }
     }

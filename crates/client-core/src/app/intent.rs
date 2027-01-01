@@ -49,7 +49,7 @@ use crate::servers::ServerId;
 pub use admin::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminSeeAsIntent,
     AdminServerIntent, AdminTab, AdminTarget, Arrow, BanChoice, MemberList, Moderation, PlaceSpot,
-    RoleSpot, ShownMembers, VideoLimit,
+    RoleSpot, SettingsPane, ShownMembers, VideoLimit,
 };
 pub use desktop::DesktopIntent;
 pub use direct::{DirectIntent, ParticipantIntent};

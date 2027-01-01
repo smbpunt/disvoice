@@ -32,8 +32,8 @@ fn bold(message: &MessageView) -> bool {
 }
 
 /// Formatting setting of "accueil" in Alice's menu.
-fn formatting_value(view: &AppView) -> Option<&str> {
-    admin_settings(view, "accueil").map(|open| open.formatting.value.as_str())
+fn formatting_value(view: &AppView) -> Option<String> {
+    admin_settings(view, "accueil").map(|open| open.formatting.value)
 }
 
 /// Alice chooses the other value of the formatting dropdown of "accueil".
@@ -43,10 +43,12 @@ async fn toggle(alice: &mut Client, expected: &str) {
         .formatting
         .options
         .iter()
-        .find(|option| !option.chosen);
+        .find(|option| option.label == expected);
     alice.send(other.expect("the other value").intent.clone().unwrap());
     alice
-        .wait(expected, |view| formatting_value(view) == Some(expected))
+        .wait(expected, |view| {
+            formatting_value(view).as_deref() == Some(expected)
+        })
         .await;
 }
 

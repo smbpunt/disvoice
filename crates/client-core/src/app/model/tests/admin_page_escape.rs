@@ -7,15 +7,14 @@ use crate::state::Role;
 use disvoice_protocol::{CleanupCount, LinkSite, Retention};
 
 use super::admin_agreement::{asks, shortening};
-use super::admin_channels::{act, open_settings};
+use super::admin_channels::{act, files_kept, open_settings};
 use super::member_card::{link, open_with, profile};
 use super::storage::{A, panel, read_tab, show_files};
 use super::{BOB, DISCUSSION, Harness, channel, open_card, user};
 use crate::app::arming::ArmTarget;
 use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent,
-    Intent, MemberCardIntent,
+    AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent, Intent, MemberCardIntent,
 };
 use crate::app::view::AdminView;
 
@@ -145,7 +144,7 @@ fn the_card_before_the_shown_deletion() {
 fn the_shown_deletion_before_the_settings() {
     let mut harness = page(AdminTab::Channels);
     open_settings(&mut harness, DISCUSSION);
-    let shorter = AdminChannelIntent::KeepChannelFiles(channel(DISCUSSION), Retention::Days7);
+    let shorter = files_kept(DISCUSSION, Retention::Days7);
     let sent = harness.intent(act(shorter));
     let forever = (Retention::Forever, Retention::Forever);
     let change = (DISCUSSION, forever, (Retention::Days7, Retention::Forever));

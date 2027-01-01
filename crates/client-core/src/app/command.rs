@@ -78,6 +78,9 @@ pub(crate) enum Purpose {
     /// What « Voir comme » shows (F610), by its ticket: the answer comes as an
     /// event, a refusal is said on the page.
     SeeAs(u64),
+    /// Settings of a place read for its panel (F612), by its ticket: as
+    /// [`Purpose::SeeAs`].
+    ScopeSettings(u64),
     /// First-start admin token (F42).
     Token,
     /// Screen share (F117–F124): the response counts, `ack` included.
@@ -170,6 +173,7 @@ impl Purpose {
                 | Self::VideoLimits
                 | Self::ServerTheme(_)
                 | Self::PlaybackOrder(_)
+                | Self::Change(_)
         )
     }
 

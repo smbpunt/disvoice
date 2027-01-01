@@ -265,6 +265,7 @@ impl AppModel {
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
             | Purpose::SeeAs(_)
+            | Purpose::ScopeSettings(_)
             | Purpose::ServerTheme(_)
             | Purpose::PlaybackOrder(_)
             | Purpose::Reply(_) => return,

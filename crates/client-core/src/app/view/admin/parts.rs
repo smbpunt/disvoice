@@ -81,8 +81,6 @@ pub(in super::super) fn pills(
 }
 
 /// The list `id` of the page, its `rows` built only if it is unfolded.
-// Only the tests build one until T276.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn check_list(
     panel: &AdminPanel,
     id: SelectId,

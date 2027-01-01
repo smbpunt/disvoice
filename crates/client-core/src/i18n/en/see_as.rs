@@ -19,7 +19,7 @@ pub(crate) fn label(label: SeeAsLabel) -> &'static str {
     }
 }
 
-fn action(action: ChannelAction) -> &'static str {
+pub(super) fn action(action: ChannelAction) -> &'static str {
     match action {
         ChannelAction::View => "See and join",
         ChannelAction::Write => "Write",

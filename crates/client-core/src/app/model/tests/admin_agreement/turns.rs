@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{CategoryId, Position};
 
-use super::super::admin_channels::{act, layout};
+use super::super::admin_channels::{act, files_kept, layout, messages_kept};
 use super::super::admin_page_escape::page;
 use super::super::{ANNONCES, DISCUSSION, SALON};
 use super::*;
@@ -14,10 +14,9 @@ use Retention::{Days7, Forever};
 /// turn, and agreed to or given up by itself.
 #[test]
 fn two_changes_ask_one_after_the_other() {
-    let id = channel(DISCUSSION);
     let both = |harness: &mut Harness| {
-        let files = harness.intent(act(AdminChannelIntent::KeepChannelFiles(id, Days7)));
-        let messages = harness.intent(act(AdminChannelIntent::KeepChannelMessages(id, Days7)));
+        let files = harness.intent(act(files_kept(DISCUSSION, Days7)));
+        let messages = harness.intent(act(messages_kept(DISCUSSION, Days7)));
         let before = (Forever, Forever);
         let shorter = |id, after| {
             let change = [(DISCUSSION, before, after)];

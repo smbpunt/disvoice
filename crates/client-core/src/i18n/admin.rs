@@ -2,7 +2,9 @@
 //! F73, F108 to F111, F119, F438, F469 to F473): labels, input rules, confirmations and
 //! names of the requests, to explain a refusal of the server.
 
-use disvoice_protocol::{FeatureState, FrameRate, HistoryMode, ServerAccess, VideoDefinition};
+use disvoice_protocol::{
+    ChannelAction, FeatureState, FrameRate, HistoryMode, ServerAccess, VideoDefinition,
+};
 
 use super::{GifLabel, Lang, LinkPreviewLabel, RolesLabel, ServerThemeLabel, StorageLabel, en, fr};
 use crate::app::{AdminTab, BanChoice};
@@ -10,14 +12,18 @@ use crate::app::{AdminTab, BanChoice};
 /// Administration or moderation request, named in a refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdminAction {
-    /// Bitrate of a voice channel (F26).
+    /// Bitrate of the voice channels (F26).
     Bitrate,
-    /// History of a channel (F57).
+    /// History of the channels (F57).
     History,
-    /// Formatting of a channel (F199).
+    /// Formatting of the chat (F199).
     Formatting,
     /// How long files or messages are kept (F258).
     Retention,
+    /// Roles that may do this in the channels (F604).
+    Allowed(ChannelAction),
+    /// Every setting of a category or a channel given back (F612).
+    ResetSettings,
     /// Role given or taken away.
     SetRole,
     /// Removal of the server password.

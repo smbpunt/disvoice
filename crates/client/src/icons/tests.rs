@@ -52,7 +52,7 @@ fn every_embedded_icon_loads_from_the_binary() {
         .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
         .chain([VOLUME, VOLUME_OFF, ENLARGE, GRID])
         .chain([
-            SEE_AS, LAYERS, GRIP, PLUS, REVEAL, BELL_OFF, VIDEO, VIDEO_OFF,
+            SEE_AS, GIVE_BACK, LAYERS, GRIP, PLUS, REVEAL, BELL_OFF, VIDEO, VIDEO_OFF,
         ])
         .collect();
     for path in &icons {

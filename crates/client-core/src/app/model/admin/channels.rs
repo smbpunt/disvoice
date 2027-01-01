@@ -1,19 +1,15 @@
-//! "Channels" tab of the administration menu (F13, F26, F57, F199):
+//! "Channels" tab of the administration menu (F13, F580 to F583, F611):
 //! its forms, translated into requests; the moves are in [`super::moves`].
 
-use disvoice_protocol::{
-    CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, SettingValue,
-    SettingsRequest, SettingsScope,
-};
+use disvoice_protocol::{CategoryName, ChannelName, ChannelType, ClientMessage, SettingValue};
 
 use super::super::super::command::Command;
 use super::super::super::field_text::FieldText;
 use super::super::super::intent::{AdminChannelIntent, AdminTarget};
 use super::super::super::view::ChannelKindView;
-use super::{Form, Request, command, moves};
+use super::{Form, Request, command, moves, scope_settings};
 use crate::i18n::{AdminAction, AdminLabel};
 use crate::state::ServerState;
-use crate::state::rights::ServerRight;
 
 /// An action of the tab: what it sends, if anything.
 pub(super) fn act(
@@ -40,14 +36,17 @@ pub(super) fn act(
             form.panel.channels.new_category = None;
             None
         }
-        AdminChannelIntent::OpenSettings(channel) => {
-            // The settings are for the admins (F601).
-            let shown = state.channel(channel).is_some() && state.may(ServerRight::Administer);
-            form.panel.show_settings(shown.then_some(channel));
+        AdminChannelIntent::OpenSettings(scope) => {
+            let shown = scope_settings::shown(scope, state);
+            form.panel.show_settings(shown.then_some(scope));
             None
         }
         AdminChannelIntent::CloseSettings => {
             form.panel.show_settings(None);
+            None
+        }
+        AdminChannelIntent::ShowPane(pane) => {
+            form.panel.show_pane(pane);
             None
         }
         AdminChannelIntent::Delete(target) => Some(deletion(target)),
@@ -60,44 +59,19 @@ pub(super) fn act(
         AdminChannelIntent::Push(moved, arrow) => {
             moves::push(&mut form.panel.channels, state, (moved, arrow))
         }
-        AdminChannelIntent::SetChannelBitrate(channel, bitrate) => Some(setting(
-            channel,
-            SettingValue::Bitrate { bitrate },
-            AdminAction::Bitrate,
-        )),
-        AdminChannelIntent::SetChannelHistory(channel, history) => Some(setting(
-            channel,
-            SettingValue::History { history },
-            AdminAction::History,
-        )),
-        AdminChannelIntent::SetChannelFormatting(channel, formatting) => Some(setting(
-            channel,
-            SettingValue::Formatting { formatting },
-            AdminAction::Formatting,
-        )),
-        AdminChannelIntent::KeepChannelFiles(channel, keep_files) => Some(setting(
-            channel,
-            SettingValue::KeepFiles { keep_files },
-            AdminAction::Retention,
-        )),
-        AdminChannelIntent::KeepChannelMessages(channel, keep_messages) => Some(setting(
-            channel,
-            SettingValue::KeepMessages { keep_messages },
-            AdminAction::Retention,
-        )),
+        AdminChannelIntent::Set(scope, value) => Some(scope_settings::set(scope, value)),
+        AdminChannelIntent::SetRole(scope, action, role, ticked) => {
+            let open = form.panel.channels.settings.as_ref();
+            open.filter(|open| open.scope() == scope).and_then(|open| {
+                let roles = scope_settings::with_role(open, state, (action, role, ticked))?;
+                let value = SettingValue::Allowed { action, roles };
+                Some(scope_settings::set(scope, value))
+            })
+        }
+        AdminChannelIntent::Reset(scope, key) => Some(scope_settings::reset(scope, key)),
+        AdminChannelIntent::ResetAll(scope) => Some(scope_settings::reset_all(scope)),
     };
     request.map(|request| command(server, request))
-}
-
-/// One setting of a channel, at its new value, its own from now on.
-fn setting(channel_id: ChannelId, value: SettingValue, action: AdminAction) -> Request {
-    let scope = SettingsScope::Channel { channel_id };
-    let request = SettingsRequest::SetSetting {
-        scope,
-        value,
-        confirmed: None,
-    };
-    (ClientMessage::Settings(request), action)
 }
 
 /// What the second press of a trash sends (F574, F580).

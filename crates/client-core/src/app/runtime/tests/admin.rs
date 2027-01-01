@@ -4,16 +4,16 @@
 //! (F26), ban for a duration (F41); identity export then import → same user on the
 //! server side (F03), confirmed removal of the server (F70).
 
-use disvoice_protocol::{Bitrate, UserId};
+use disvoice_protocol::{Bitrate, SettingValue, SettingsScope, UserId};
 
 use super::{Client, channel, server, shown};
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, BanChoice, Field, Intent,
-    SettingsTab,
+    SettingsPane, SettingsTab,
 };
 use crate::app::view::{
-    AdminChannelView, AdminView, AppView, ChannelKindView, ChannelSettingsView, IdentityView,
-    MainView, ModalView, ServerMenuItem, SettingsView,
+    AdminChannelView, AdminView, AppView, ChannelKindView, FlatSettings, IdentityView, MainView,
+    ModalView, ServerMenuItem, SettingsView,
 };
 use crate::state::Role;
 
@@ -157,7 +157,12 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
     let raid = admin_channel(&view, "raid").expect("raid").id;
     open_settings(alice, "raid").await;
     alice.send(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::SetChannelBitrate(raid, Bitrate::from_kbps(80).expect("bitrate")),
+        AdminChannelIntent::Set(
+            SettingsScope::Channel { channel_id: raid },
+            SettingValue::Bitrate {
+                bitrate: Bitrate::from_kbps(80).expect("bitrate"),
+            },
+        ),
     )));
     bob.wait("canal visible chez Bob", |view| {
         channel(view, "raid").is_some()
@@ -165,7 +170,7 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
     .await;
     alice
         .wait("bitrate at 80 kbit/s", |view| {
-            let bitrate = admin_settings(view, "raid").and_then(|open| open.bitrate.as_ref());
+            let bitrate = admin_settings(view, "raid").and_then(|open| open.bitrate);
             bitrate.is_some_and(|bitrate| bitrate.value == "80 kbit/s")
         })
         .await;
@@ -277,14 +282,14 @@ pub(super) fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a Adm
     rows.find(|row| row.name.text == name)
 }
 
-/// Settings of a channel, if they are the ones open.
-pub(super) fn admin_settings<'a>(view: &'a AppView, name: &str) -> Option<&'a ChannelSettingsView> {
+/// The other settings of a channel, if they are the ones open, once read.
+pub(super) fn admin_settings(view: &AppView, name: &str) -> Option<FlatSettings> {
     let settings = admin_view(view)?.channels.settings.as_ref();
-    settings.filter(|settings| settings.name == name)
+    FlatSettings::of(settings?).filter(|settings| settings.name == name)
 }
 
 /// The gear of a channel in the open admin menu.
-pub(super) async fn open_settings(admin: &mut Client, name: &str) -> ChannelSettingsView {
+pub(super) async fn open_settings(admin: &mut Client, name: &str) -> FlatSettings {
     let view = admin
         .wait("channel in the menu", |view| {
             admin_channel(view, name).is_some()
@@ -292,12 +297,15 @@ pub(super) async fn open_settings(admin: &mut Client, name: &str) -> ChannelSett
         .await;
     let id = admin_channel(&view, name).expect("channel").id;
     admin.send(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::OpenSettings(id),
+        AdminChannelIntent::OpenSettings(SettingsScope::Channel { channel_id: id }),
+    )));
+    admin.send(Intent::Admin(AdminIntent::Channels(
+        AdminChannelIntent::ShowPane(SettingsPane::Others),
     )));
     let view = admin
         .wait("its settings", |view| admin_settings(view, name).is_some())
         .await;
-    admin_settings(&view, name).expect("settings").clone()
+    admin_settings(&view, name).expect("settings")
 }
 
 /// F03: exports the identity to `file`.

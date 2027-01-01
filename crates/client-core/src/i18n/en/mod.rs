@@ -63,6 +63,8 @@ pub(super) mod replies;
 #[cfg(feature = "share")]
 pub(super) mod roles;
 #[cfg(feature = "share")]
+pub(super) mod scope_settings;
+#[cfg(feature = "share")]
 pub(super) mod search;
 #[cfg(feature = "share")]
 pub(super) mod see_as;

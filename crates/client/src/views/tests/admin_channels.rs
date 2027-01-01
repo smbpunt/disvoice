@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use disvoice_client_core::app::{
     ActionView, AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView,
-    AdminGroupView, AdminIntent, AdminQuestionView, AdminSeeAsIntent, AdminTab, AppView, ArmTarget,
-    CategoryId, ChannelId, ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field,
+    AdminGroupView, AdminIntent, AdminQuestionView, AdminSeeAsIntent, AdminTab, AllChannelsView,
+    AppView, ArmTarget, CategoryId, ChannelId, ChannelKindView, ConfirmView, EditTarget, Field,
     GearView, Intent, LinkHandle, LinkSite, NameView, PencilView, ProfileLink, SelectId,
-    SelectView,
+    SelectView, SettingsPane, SettingsScope,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
@@ -23,6 +23,7 @@ use gpui::{
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
 
+use super::admin_settings::settings;
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
@@ -38,7 +39,7 @@ use crate::views::{Ctx, admin, admin_lists, admin_panel, admin_question, admin_s
 pub(crate) const LONG: &str =
     "un nom de canal vraiment interminable, bien plus large que la place qui reste";
 /// F576: under the threshold, at it, and over it.
-const WIDTHS: [f32; 5] = [860., 1_139., 1_140., 1_440., 1_750.];
+pub(super) const WIDTHS: [f32; 5] = [860., 1_139., 1_140., 1_440., 1_750.];
 
 /// What a test shows in the panel, in place of the settings of a channel.
 pub(crate) type Part = Rc<dyn Fn(&Ctx) -> Div>;
@@ -135,12 +136,35 @@ pub(in super::super) fn channel(id: u64, kind: ChannelKindView, open: bool) -> A
         id: ChannelId::new(id).unwrap(),
         name: name(),
         kind,
-        gear: Some(match open {
-            true => GearView::Open,
-            false => GearView::Closed,
-        }),
+        gear: Some(gear(of_channel(id), open)),
         see_as: Some(eye()),
         delete: delete(),
+    }
+}
+
+pub(super) fn of_channel(id: u64) -> SettingsScope {
+    SettingsScope::Channel {
+        channel_id: ChannelId::new(id).unwrap(),
+    }
+}
+
+pub(super) fn of_category() -> SettingsScope {
+    SettingsScope::Category {
+        category_id: CategoryId::new(1).unwrap(),
+    }
+}
+
+/// The gear of a place, which has values of its own.
+fn gear(scope: SettingsScope, open: bool) -> GearView {
+    let action = match open {
+        true => AdminChannelIntent::CloseSettings,
+        false => AdminChannelIntent::OpenSettings(scope),
+    };
+    GearView {
+        open,
+        own: true,
+        hint: LONG.into(),
+        press: Intent::Admin(AdminIntent::Channels(action)),
     }
 }
 
@@ -162,20 +186,6 @@ pub(super) fn select(title: &str) -> SelectView {
     }
 }
 
-fn settings() -> ChannelSettingsView {
-    ChannelSettingsView {
-        id: ChannelId::new(2).unwrap(),
-        name: LONG.into(),
-        place: format!("Canal vocal · {LONG}"),
-        history: select("Historique"),
-        formatting: select("Mise en forme"),
-        keep_files: select("Fichiers gardés"),
-        keep_messages: select("Messages gardés"),
-        keep_hint: LONG.into(),
-        bitrate: Some(select("Qualité")),
-    }
-}
-
 /// A category of two channels, the settings of the second one.
 pub(crate) fn view(shown: bool) -> AdminChannelsView {
     AdminChannelsView {
@@ -186,6 +196,7 @@ pub(crate) fn view(shown: bool) -> AdminChannelsView {
             category: Some(AdminCategoryView {
                 id: CategoryId::new(1).unwrap(),
                 name: name(),
+                gear: Some(gear(of_category(), false)),
                 delete: delete(),
             }),
             channels: vec![
@@ -194,7 +205,11 @@ pub(crate) fn view(shown: bool) -> AdminChannelsView {
             ],
         }],
         new_category: None,
-        settings: shown.then(settings),
+        all: Some(AllChannelsView {
+            name: "Tous les canaux".into(),
+            gear: gear(SettingsScope::Server, false),
+        }),
+        settings: shown.then(|| settings(of_channel(2), SettingsPane::Others)),
         settings_hint: Some("Ouvrez les réglages d'un canal.".into()),
     }
 }
@@ -238,7 +253,7 @@ pub(super) fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<P
     cx.debug_bounds(name).expect(name)
 }
 
-fn applied(cx: &mut VisualTestContext) -> Rc<Theme> {
+pub(super) fn applied(cx: &mut VisualTestContext) -> Rc<Theme> {
     cx.update(|_, cx| theme::current(cx))
 }
 
@@ -291,11 +306,22 @@ fn nothing_is_cut_at_any_width(cx: &mut TestAppContext) {
         assert_eq!(row.size.width, creation.size.width);
         let commands = bounds(cx, "commands");
         within(commands, row, "commands");
-        within(bounds(cx, "gear"), commands, "gear");
+        within(bounds(cx, "gear-channel-2"), commands, "gear");
+        within(bounds(cx, "dot-channel-2"), commands, "dot");
         let eye = bounds(cx, "see-as-channel-2");
         within(eye, commands, "eye");
-        assert!(eye.right() <= bounds(cx, "gear").left(), "{width}");
+        assert!(
+            eye.right() <= bounds(cx, "gear-channel-2").left(),
+            "{width}"
+        );
         assert!(row.right() - commands.right() < px(1.), "at the right end");
+        // « Tous les canaux », then a category: their gears over each other.
+        let all = bounds(cx, "all-channels");
+        assert!(creation.bottom() <= all.top() && all.bottom() <= row.top());
+        let gears = ["gear-server", "gear-category-1", "gear-channel-2"];
+        for gear in gears.map(|name| bounds(cx, name)) {
+            within(gear, creation, "gear");
+        }
         within(bounds(cx, "setting"), settings, "setting");
         within(bounds(cx, "close-settings"), settings, "cross");
         match place(px(width), &t) {
@@ -342,11 +368,13 @@ fn a_refusal_is_said_over_the_list(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_gear_and_the_cross(cx: &mut TestAppContext) {
     let of = |action| Intent::Admin(AdminIntent::Channels(action));
-    let last = ChannelId::new(2).unwrap();
+    let opens = |scope| of(AdminChannelIntent::OpenSettings(scope));
     let close = of(AdminChannelIntent::CloseSettings);
     let cases = [
-        (false, "gear", of(AdminChannelIntent::OpenSettings(last))),
-        (true, "gear", close.clone()),
+        (false, "gear-channel-2", opens(of_channel(2))),
+        (false, "gear-category-1", opens(of_category())),
+        (false, "gear-server", opens(SettingsScope::Server)),
+        (true, "gear-channel-2", close.clone()),
         (true, "close-settings", close),
         (false, "see-as-channel-2", eye().intent),
     ];
@@ -377,25 +405,35 @@ fn a_channel_without_a_gear(cx: &mut TestAppContext) {
         {
             (channel.gear, channel.see_as) = (None, None);
         }
-        shown.settings_hint = None;
+        for category in shown
+            .groups
+            .iter_mut()
+            .flat_map(|group| &mut group.category)
+        {
+            category.gear = None;
+        }
+        (shown.all, shown.settings_hint) = (None, None);
         let (_, cx) = page(&mut cx, width, shown);
-        assert!(cx.debug_bounds("gear").is_none(), "{width}");
+        for gear in ["gear-server", "gear-category-1", "gear-channel-2"] {
+            assert!(cx.debug_bounds(gear).is_none(), "{width}: {gear}");
+        }
+        assert!(cx.debug_bounds("all-channels").is_none(), "{width}");
         assert!(cx.debug_bounds("see-as-channel-2").is_none(), "{width}");
         assert!(cx.debug_bounds("settings").is_none(), "{width}");
         within(bounds(cx, "commands"), bounds(cx, "place"), "commands");
     }
 }
 
-/// F580: each kind of row has its commands; only a channel has a gear, which
-/// Tab reaches like the cross (F572).
+/// F580: each kind of row has its commands; a category and a channel have a
+/// gear, which Tab reaches like the cross (F572).
 #[test]
 fn the_rows_and_their_commands() {
     let lists = include_str!("../admin_lists.rs");
     let category = super::section(lists, "fn category_row", "\n}");
     assert!(category.contains("icons::LAYERS") && category.contains(".border_t("));
-    assert!(category.contains("name, None, ctx"), "no gear");
+    assert!(category.contains("view.gear.as_ref().map("));
     let channel = super::section(lists, "fn channel_row", "\n}");
-    assert!(channel.contains("channel_sign(") && channel.contains("view.gear.map("));
+    assert!(channel.contains("channel_sign(") && channel.contains("view.gear.as_ref().map("));
     let row = super::section(lists, "fn place_row", "\n}");
     assert!(row.contains("inline_name(") && row.contains("Look::Trash"));
     assert!(super::section(lists, "fn gear", "\n}").contains("by_tab("));
@@ -403,18 +441,4 @@ fn the_rows_and_their_commands() {
     assert!(super::section(panel, "fn cross", "\n}").contains("controls::cross("));
     let controls = include_str!("../controls.rs");
     assert!(super::section(controls, "fn cross", "\n}").contains("by_tab("));
-}
-
-/// F583: its dropdowns are painted after the rest, and GPUI refuses one such
-/// layer inside another.
-#[test]
-fn the_settings_are_in_no_deferred_layer() {
-    for drawn in [
-        include_str!("../admin_settings.rs"),
-        include_str!("../admin_panel.rs"),
-    ] {
-        for layer in ["deferred", "floating"] {
-            assert!(!drawn.contains(layer), "{layer}");
-        }
-    }
 }

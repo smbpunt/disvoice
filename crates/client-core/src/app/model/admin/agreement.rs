@@ -119,6 +119,7 @@ impl AppModel {
         error: RequestError,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        self.change_not_applied(server, &change.request);
         let panel = match self.panel.as_mut() {
             Some(Panel::Admin(panel)) if panel.server == server => Some(panel),
             Some(_) | None => None,

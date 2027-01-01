@@ -12,7 +12,7 @@ mod roles;
 mod see_as;
 mod server;
 
-pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
+pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot, SettingsPane};
 pub use members::{AdminMemberIntent, BanChoice, MemberList, ShownMembers};
 pub use roles::{AdminRoleIntent, RoleSpot};
 pub use see_as::AdminSeeAsIntent;

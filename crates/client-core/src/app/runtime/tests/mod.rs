@@ -47,6 +47,7 @@ mod profile;
 mod push_to_talk;
 mod queue_restart;
 mod raw_admin;
+mod scope_settings;
 mod self_voice;
 mod server_photo;
 mod server_theme;

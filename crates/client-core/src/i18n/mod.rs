@@ -52,6 +52,8 @@ mod notice;
 #[cfg(feature = "share")]
 mod notifications;
 #[cfg(feature = "share")]
+mod scope_settings;
+#[cfg(feature = "share")]
 mod see_as;
 #[cfg(feature = "share")]
 mod servers;
@@ -115,6 +117,8 @@ pub use notice::NoticeKind;
 pub(crate) use notice::{Both, Notice, NoticeText};
 #[cfg(feature = "share")]
 pub use notifications::{NotifyLabel, NotifyText};
+#[cfg(feature = "share")]
+pub(crate) use scope_settings::{Above, ScopeLabel, ScopeText};
 #[cfg(feature = "share")]
 pub(crate) use see_as::{SeeAsLabel, SeeAsPlace, SeeAsReason, SeeAsText};
 #[cfg(feature = "share")]

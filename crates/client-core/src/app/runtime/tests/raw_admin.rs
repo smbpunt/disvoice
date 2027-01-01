@@ -1,5 +1,5 @@
-//! An admin connected directly to the server, beside the application, for the
-//! settings that its administration page does not have yet: who may do what in a channel (T276).
+//! An admin connected directly to the server, beside the application:
+//! what another admin does.
 
 use disvoice_protocol::{
     ChannelAction, ChannelId, ClientMessage, RoleId, RoleIds, ServerMessage, SettingValue,

@@ -107,7 +107,7 @@ pub use disvoice_protocol::ServerMute;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
     CategoryId, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, PublicKey, RightState,
-    RoleId, ServerRight, Status, UserId,
+    RoleId, ServerRight, SettingKey, SettingsScope, Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
@@ -151,8 +151,9 @@ pub use intent::{
     AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminSeeAsIntent,
     AdminServerIntent, AdminTab, AdminTarget, Arrow, BanChoice, CueIntent, DesktopIntent,
     DirectIntent, Field, Intent, KeyPress, LogLevelFilter, MemberList, Moderation, ModifierKey,
-    Modifiers, ParticipantIntent, PlaceSpot, RoleSpot, SettingsTab, ShareIntent, SharedSlider,
-    ShortcutAction, ShortcutLine, ShownMembers, Slider, Step, TrackPoint, UnheardIntent,
+    Modifiers, ParticipantIntent, PlaceSpot, RoleSpot, SettingsPane, SettingsTab, ShareIntent,
+    SharedSlider, ShortcutAction, ShortcutLine, ShownMembers, Slider, Step, TrackPoint,
+    UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -254,19 +255,19 @@ pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminChannelsView,
     AdminGroupView, AdminMemberView, AdminMembersView, AdminServerView, AdminView, AppView,
     AppearanceOption, AppearanceView, AudioView, BanOption, BanView, BannedView, CallBarView,
-    CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
-    ChannelSettingsView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
-    ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
-    ExportStatus, ExportView, FieldView, FingerprintView, GearView, HistoryView, HomeCardView,
-    HomeView, IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
-    MemberFilterView, MemberGroupView, MemberMenuView, MemberSearchView, MemberView, MembersView,
-    MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    NicknameNoteView, NoticeView, NotificationsView, OfflineView, ParticipantIcon, ParticipantView,
-    PasswordView, PushToTalkView, RemoveServerView, SendingView, ServerItem, ServerMenuItem,
-    ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareMenuRow,
-    ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
-    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerFeed, ViewerSoundView,
-    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall,
+    ChatKindView, ChatView, ComposerView, ConnectionBadge, ControlsView, DeviceOption, DevicesView,
+    DirectRowView, DirectSectionView, EntryClosedView, ExportStatus, ExportView, FieldView,
+    FingerprintView, GearView, HistoryView, HomeCardView, HomeView, IconTone, IdentityView,
+    LevelMenuView, LevelOption, LevelView, LogsView, MainView, MemberFilterView, MemberGroupView,
+    MemberMenuView, MemberSearchView, MemberView, MembersView, MessageView, MicTestView, ModalView,
+    ModerationAction, ModerationView, NavTab, NicknameNoteView, NoticeView, NotificationsView,
+    OfflineView, ParticipantIcon, ParticipantView, PasswordView, PushToTalkView, RemoveServerView,
+    SendingView, ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView,
+    ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView,
+    SliderView, SpeakingView, StatusTone, SuggestionView, TitleBarView, TokenView,
+    ToolbarButtonView, ViewerFeed, ViewerSoundView, ViewerView, VoiceBarView, VoiceIcon,
+    VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -281,8 +282,10 @@ pub use view::{
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 pub use view::{
-    AdminQuestionView, ChangedChannelView, ChangedChannelsView, CheckListView, CheckRowView,
-    CheckState, PillView, SeeAsView, SeenActionView,
+    AdminQuestionView, AllChannelsView, AllowedView, ChangedChannelView, ChangedChannelsView,
+    CheckListView, CheckRowView, CheckState, FollowedSelectView, OriginView, OtherSettingsView,
+    PaneTabView, PaneView, PillView, ScopeContentView, ScopeSettingsView, SeeAsView,
+    SeenActionView, WhoView,
 };
 /// Parts of the administration page.
 pub use view::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};

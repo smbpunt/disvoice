@@ -22,7 +22,7 @@ use disvoice_client_core::app::{
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, FocusHandle, InteractiveElement as _, KeyDownEvent, Keystroke, MouseDownEvent,
+    App, Div, FocusHandle, Hsla, InteractiveElement as _, KeyDownEvent, Keystroke, MouseDownEvent,
     ParentElement as _, Pixels, ScrollHandle, SharedString, Size, Stateful,
     StatefulInteractiveElement as _, Styled as _, Window, anchored, div, point, svg,
 };
@@ -122,6 +122,13 @@ pub(crate) fn select(view: &SelectView, ctx: &Ctx) -> Div {
 /// The dropdown without its title, as wide as the place its row gives it.
 pub(crate) fn select_in_row(view: &SelectView, ctx: &Ctx) -> Div {
     with_list(closed(view, ctx).w_full().justify_between(), view, ctx)
+}
+
+/// The same in the settings of a place (F612): its value in this `tint`, and
+/// reached by Tab.
+pub(crate) fn select_from(view: &SelectView, tint: Hsla, ctx: &Ctx) -> Div {
+    let closed = closed(view, ctx).w_full().justify_between();
+    with_list(by_tab(closed.text_color(tint), ctx.theme), view, ctx)
 }
 
 /// A "+" instead of the current value, for a list that adds something: `view`

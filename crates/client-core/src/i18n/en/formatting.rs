@@ -16,6 +16,6 @@ pub(crate) fn label(label: FormattingLabel) -> &'static str {
         FormattingLabel::Button(FormatButton::Quote) => "Quote",
         FormattingLabel::Button(FormatButton::List) => "List",
         FormattingLabel::Button(FormatButton::Spoiler) => "Spoiler",
-        FormattingLabel::Request => "Channel formatting",
+        FormattingLabel::Request => "Formatting",
     }
 }

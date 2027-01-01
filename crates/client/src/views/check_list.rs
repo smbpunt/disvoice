@@ -7,7 +7,7 @@
 use disvoice_client_core::app::{CheckListView, CheckRowView, CheckState, Intent};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
+    Div, Hsla, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
@@ -17,13 +17,21 @@ use super::widgets::caption;
 use crate::icons;
 use crate::theme::Theme;
 
+/// What a setting shows besides its name, its value and its boxes.
+pub(super) struct Beside {
+    /// Colour of the value: greyed when it is set elsewhere.
+    pub(super) value: Hsla,
+    /// At the end of the line of the name: where it comes from.
+    pub(super) origin: Option<Div>,
+}
+
 /// A setting, what is ticked in short, and its boxes once unfolded. A press on
 /// it, Enter or Space unfolds or folds it; the model folds it on Escape.
-// Only the tests draw it until T276.
-#[cfg_attr(not(test), expect(dead_code))]
-pub(super) fn check_list(view: &CheckListView, pen: Pen<'_>) -> Div {
+pub(super) fn check_list(view: &CheckListView, beside: Beside, pen: Pen<'_>) -> Div {
     let t = pen.theme;
     let title = div()
+        .flex_1()
+        .min_w_0()
         .whitespace_normal()
         .text_size(t.text.sm)
         .text_color(t.color.secondary)
@@ -33,8 +41,15 @@ pub(super) fn check_list(view: &CheckListView, pen: Pen<'_>) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.sm)
-        .child(title)
-        .child(value(view, pen))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(t.space.md)
+                .child(title)
+                .children(beside.origin),
+        )
+        .child(value(view, pen).text_color(beside.value))
         .children(rows.map(|rows| check_rows(view.id.as_str(), rows, pen)))
 }
 

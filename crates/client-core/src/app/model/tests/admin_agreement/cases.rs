@@ -1,13 +1,11 @@
-//! Each change that asks first (F609), from what sends it in the page; those of
-//! a category or of the server, which have no screen yet (T276), from the
-//! request itself.
+//! Each change that asks first (F609, F614), from what sends it in the page.
 
 use disvoice_protocol::{
     CategoryId, ChannelAction, RoleRequest, ServerRight, SettingKey, SettingValue, SettingsRequest,
     SettingsScope,
 };
 
-use super::super::admin_channels::{act, layout};
+use super::super::admin_channels::{act, files_kept, layout, of_channel};
 use super::super::admin_page_escape::page;
 use super::super::admin_roles::{HELPER, MEMBER, MODERATOR, chain, told};
 use super::super::{ANNONCES, BOB, DISCUSSION, SALON, open_card};
@@ -15,8 +13,6 @@ use super::*;
 use crate::app::intent::{
     AdminChannelIntent, AdminRoleIntent, AdminTab, AdminTarget, Arrow, PlaceSpot,
 };
-use crate::app::model::admin::command;
-use crate::i18n::AdminAction;
 use crate::servers::{ServerEventKind, ServerId};
 use crate::state::Role;
 use crate::state::role::fixtures::{self as rights, giving};
@@ -39,20 +35,18 @@ fn admin_page() -> Harness {
     harness
 }
 
-fn settings(request: SettingsRequest) -> Vec<Command> {
-    let message = ClientMessage::Settings(request);
-    vec![command(A, (message, AdminAction::Retention))]
+fn of_category() -> SettingsScope {
+    SettingsScope::Category {
+        category_id: CategoryId::new(JEUX).unwrap(),
+    }
 }
 
-fn seen_by_members(scope: SettingsScope) -> Vec<Command> {
-    settings(SettingsRequest::SetSetting {
-        scope,
-        value: SettingValue::Allowed {
-            action: ChannelAction::View,
-            roles: roles(&[MEMBER]),
-        },
-        confirmed: None,
-    })
+fn seen_by_members(harness: &mut Harness, scope: SettingsScope) -> Vec<Command> {
+    let value = SettingValue::Allowed {
+        action: ChannelAction::View,
+        roles: roles(&[MEMBER]),
+    };
+    harness.intent(act(AdminChannelIntent::Set(scope, value)))
 }
 
 /// What sends each change.
@@ -87,32 +81,23 @@ fn category_deleted(harness: &mut Harness) -> Vec<Command> {
     harness.intent(act(AdminChannelIntent::Delete(category(JEUX))))
 }
 
-fn view_of_a_category(_: &mut Harness) -> Vec<Command> {
-    let category_id = CategoryId::new(JEUX).unwrap();
-    seen_by_members(SettingsScope::Category { category_id })
+fn view_of_a_category(harness: &mut Harness) -> Vec<Command> {
+    seen_by_members(harness, of_category())
 }
 
-fn view_of_the_server(_: &mut Harness) -> Vec<Command> {
-    seen_by_members(SettingsScope::Server)
+fn view_of_the_server(harness: &mut Harness) -> Vec<Command> {
+    seen_by_members(harness, SettingsScope::Server)
 }
 
-fn value_given_back(_: &mut Harness) -> Vec<Command> {
-    let channel_id = channel(DISCUSSION);
-    settings(SettingsRequest::ResetSetting {
-        scope: SettingsScope::Channel { channel_id },
-        key: SettingKey::Allowed {
-            action: ChannelAction::View,
-        },
-        confirmed: None,
-    })
+fn value_given_back(harness: &mut Harness) -> Vec<Command> {
+    let key = SettingKey::Allowed {
+        action: ChannelAction::View,
+    };
+    harness.intent(act(AdminChannelIntent::Reset(of_channel(DISCUSSION), key)))
 }
 
-fn all_given_back(_: &mut Harness) -> Vec<Command> {
-    let category_id = CategoryId::new(JEUX).unwrap();
-    settings(SettingsRequest::ResetSettings {
-        scope: SettingsScope::Category { category_id },
-        confirmed: None,
-    })
+fn all_given_back(harness: &mut Harness) -> Vec<Command> {
+    harness.intent(act(AdminChannelIntent::ResetAll(of_category())))
 }
 
 fn parent_changed(harness: &mut Harness) -> Vec<Command> {
@@ -128,10 +113,7 @@ fn role_deleted(harness: &mut Harness) -> Vec<Command> {
 }
 
 fn kept_for_less_time(harness: &mut Harness) -> Vec<Command> {
-    harness.intent(act(AdminChannelIntent::KeepChannelFiles(
-        channel(DISCUSSION),
-        Days7,
-    )))
+    harness.intent(act(files_kept(DISCUSSION, Days7)))
 }
 
 /// The same request, agreed to.

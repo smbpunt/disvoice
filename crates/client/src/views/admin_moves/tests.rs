@@ -30,6 +30,7 @@ fn group(id: u64, channels: std::ops::Range<u64>) -> AdminGroupView {
     let category = AdminCategoryView {
         id: CategoryId::new(id).unwrap(),
         name: name(),
+        gear: None,
         delete: delete(),
     };
     let channels = channels.map(|id| channel(id, ChannelKindView::Text, false));

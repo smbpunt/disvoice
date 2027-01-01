@@ -94,13 +94,16 @@ mod webcam_seats;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
+#[cfg(test)]
+pub(crate) use admin::FlatSettings;
 pub use admin::{
     AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
-    AdminMembersView, AdminQuestionView, AdminRoleView, AdminRolesView, AdminServerView, BanOption,
-    BanView, BannedView, ChangedChannelView, ChangedChannelsView, ChannelSettingsView,
-    CheckListView, CheckRowView, CheckState, GearView, MemberFilterView, MemberGroupView,
-    MemberSearchView, PillView, RoleHoldersView, RoleRightsView, RoleSettingsView, SeeAsView,
-    SeenActionView,
+    AdminMembersView, AdminQuestionView, AdminRoleView, AdminRolesView, AdminServerView,
+    AllChannelsView, AllowedView, BanOption, BanView, BannedView, ChangedChannelView,
+    ChangedChannelsView, CheckListView, CheckRowView, CheckState, FollowedSelectView, GearView,
+    MemberFilterView, MemberGroupView, MemberSearchView, OriginView, OtherSettingsView,
+    PaneTabView, PaneView, PillView, RoleHoldersView, RoleRightsView, RoleSettingsView,
+    ScopeContentView, ScopeSettingsView, SeeAsView, SeenActionView, WhoView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};

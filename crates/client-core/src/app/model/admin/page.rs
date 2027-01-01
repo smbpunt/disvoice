@@ -4,13 +4,15 @@
 
 use super::super::super::command::Command;
 use super::super::super::intent::{
-    AdminIntent, AdminMemberIntent, AdminSeeAsIntent, AdminTab, GifIntent, Intent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminSeeAsIntent, AdminTab, GifIntent,
+    Intent,
 };
 use super::super::super::panels::Panel;
-use super::super::super::panels::admin::AdminPanel;
+use super::super::super::panels::admin::{AdminPanel, ScopePanel};
 use super::super::super::states::ServerStates;
 use super::super::{AppModel, Slot, storage};
 use super::moves::ChannelOrder;
+use super::scope_settings;
 use crate::i18n::AdminText;
 use crate::servers::{ConnectionStatus, ServerId};
 use crate::state::ServerState;
@@ -163,16 +165,13 @@ impl AppModel {
         if panel.channels.moving.as_ref() != Some(&ChannelOrder::of(state)) {
             panel.channels.moving = None;
         }
-        // The settings of a channel that is gone empty (F583); they are for the
-        // admins (F601).
-        let gone = |channel| state.channel(channel).is_none();
-        if panel.channels.settings.is_some_and(gone) || !state.may(ServerRight::Administer) {
-            let shown = panel.channels.settings.is_some();
+        // The settings of what is gone empty (F583); they are for the admins
+        // (F601).
+        let open = panel.channels.settings.as_ref().map(ScopePanel::scope);
+        if open.is_some_and(|scope| !scope_settings::shown(scope, state)) {
             panel.show_settings(None);
-            if shown {
-                // One of its dropdowns may be open.
-                self.select.close();
-            }
+            // One of its dropdowns may be open.
+            self.select.close();
         }
     }
 
@@ -196,6 +195,7 @@ impl AppModel {
                         | AdminIntent::Close
                         | AdminIntent::Fold(_)
                         | AdminIntent::SeeAs(AdminSeeAsIntent::Close)
+                        | AdminIntent::Channels(AdminChannelIntent::ShowPane(_))
                         | AdminIntent::Members(
                             AdminMemberIntent::CancelBan
                                 | AdminMemberIntent::ClearSearch

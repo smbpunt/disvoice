@@ -122,6 +122,7 @@ mod reply_counts;
 mod reply_escape;
 mod reveal;
 mod save_as_place;
+mod scope_settings;
 mod search;
 mod search_events;
 mod search_follow;

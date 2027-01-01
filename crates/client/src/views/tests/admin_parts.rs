@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use super::admin_channels::{LONG, Page, Rig, bounds, page, view, within};
-use crate::views::check_list::{check_list, check_rows};
+use crate::views::check_list::{Beside, check_list, check_rows};
 use crate::views::color_choice::color_choice;
 use crate::views::role_pill::role_pill;
 use crate::views::{Ctx, Pen};
@@ -123,6 +123,13 @@ fn list(unfolded: bool) -> CheckListView {
     }
 }
 
+fn beside(ctx: &Ctx) -> Beside {
+    Beside {
+        value: ctx.theme.color.text,
+        origin: None,
+    }
+}
+
 /// F604: Tab goes from the setting to each box that can be pressed, never to a
 /// greyed one; folded, the setting is alone.
 #[gpui::test]
@@ -130,7 +137,7 @@ fn the_keyboard_ticks_the_boxes(cx: &mut TestAppContext) {
     for unfolded in [false, true] {
         let mut cx = cx.clone();
         let mut rig = shown(&mut cx, move |ctx| {
-            check_list(&list(unfolded), Pen::from(ctx))
+            check_list(&list(unfolded), beside(ctx), Pen::from(ctx))
         });
         let mut said = walk(&mut rig);
         said.retain(|intent| matches!(intent, Intent::Admin(AdminIntent::Fold(_))));
@@ -150,7 +157,7 @@ fn the_mouse_ticks_the_boxes(cx: &mut TestAppContext) {
     let mut rig = shown(cx, |ctx| {
         // The rows alone, as the rights of a role are.
         div()
-            .child(check_list(&list(true), Pen::from(ctx)))
+            .child(check_list(&list(true), beside(ctx), Pen::from(ctx)))
             .child(check_rows("rights", &rows(), Pen::from(ctx)))
     });
     assert_eq!(click(&mut rig, "check-list-write"), [list(true).fold()]);

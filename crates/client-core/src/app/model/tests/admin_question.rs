@@ -4,7 +4,7 @@
 use disvoice_protocol::{CategoryId, ClientMessage, ErrorCode, Impact};
 
 use super::admin_agreement::opening;
-use super::admin_channels::{act, open_settings, rows};
+use super::admin_channels::{act, of_channel, open_settings, rows};
 use super::admin_page_escape::{page, to_another_tab_and_back};
 use super::storage::{A, panel};
 use super::{BOB, DISCUSSION, Harness, SALON, channel, open_card};
@@ -181,7 +181,7 @@ fn nothing_answers_under_the_question() {
     let other = AdminTarget::Channel(channel(SALON));
     for refused in [
         act(AdminChannelIntent::Delete(other)),
-        act(AdminChannelIntent::OpenSettings(channel(DISCUSSION))),
+        act(AdminChannelIntent::OpenSettings(of_channel(DISCUSSION))),
         Intent::Admin(AdminIntent::ShowTab(AdminTab::Members)),
         Intent::Admin(AdminIntent::Close),
         Intent::Edit(Field::NewChannel, "photos".to_owned()),

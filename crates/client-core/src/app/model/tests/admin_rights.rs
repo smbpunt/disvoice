@@ -6,10 +6,10 @@ use crate::state::Role;
 use disvoice_protocol::{ClientMessage, GifLibraryState, ServerRight, UserId};
 
 use super::admin::panel;
-use super::admin_channels::rows;
+use super::admin_channels::{of_channel, open_settings, rows};
 use super::admin_member_lists::{answer_all, asked, members_tab};
 use super::storage::A;
-use super::{BOB, Harness, SALON, channel, user, welcome};
+use super::{BOB, Harness, SALON, user, welcome};
 use crate::app::command::{Command, Purpose};
 use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
@@ -58,7 +58,7 @@ fn requests(commands: &[Command]) -> Vec<&ClientMessage> {
 }
 
 /// My rights are now these, on the page of `harness`.
-fn left_with(harness: &mut Harness, rights: &[ServerRight]) -> Vec<Command> {
+pub(super) fn left_with(harness: &mut Harness, rights: &[ServerRight]) -> Vec<Command> {
     harness.message(A, told(giving(rights, &[FRIEND])))
 }
 
@@ -125,7 +125,7 @@ fn the_tabs_add_up() {
 /// F601: « Canaux » has no gear; what would open the settings is refused.
 #[test]
 fn the_settings_of_a_channel_are_for_the_admins() {
-    let settings = AdminChannelIntent::OpenSettings(channel(SALON));
+    let settings = AdminChannelIntent::OpenSettings(of_channel(SALON));
     let settings = Intent::Admin(AdminIntent::Channels(settings));
     let mut harness = holder(&[ManageChannels]);
     open(&mut harness);
@@ -140,9 +140,7 @@ fn the_settings_of_a_channel_are_for_the_admins() {
     // An admin who keeps the tab without being one any more loses them.
     harness.message(A, my_role(Role::Admin));
     assert!(gears(&harness) > 0);
-    harness.intent(settings);
-    let shown = panel(&harness).channels;
-    let bitrate = shown.settings.expect("the settings").bitrate;
+    let bitrate = open_settings(&mut harness, SALON).bitrate;
     harness.intent(bitrate.expect("of a voice channel").opening().unwrap());
     harness.intent(Intent::Select(SelectIntent::Previous));
     left_with(&mut harness, &[ManageChannels]);

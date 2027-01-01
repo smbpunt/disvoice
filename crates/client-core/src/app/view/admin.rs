@@ -9,7 +9,6 @@ use super::admin_types::AdminView;
 use super::{admin_theme, member_card, preview_settings, storage, voice};
 use crate::i18n::AdminLabel;
 
-mod channel_settings;
 mod channels;
 #[cfg(feature = "test-support")]
 mod interface_tests;
@@ -18,12 +17,13 @@ mod members;
 pub(crate) mod parts;
 mod question;
 mod roles;
+mod scope_settings;
 mod see_as;
 mod server;
 
-pub use channel_settings::ChannelSettingsView;
 pub use channels::{
-    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, GearView,
+    AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AllChannelsView,
+    GearView,
 };
 pub use member_types::{
     AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberFilterView,
@@ -32,6 +32,12 @@ pub use member_types::{
 pub use parts::{CheckListView, CheckRowView, CheckState, PillView};
 pub use question::{AdminQuestionView, ChangedChannelView, ChangedChannelsView};
 pub use roles::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};
+#[cfg(test)]
+pub(crate) use scope_settings::flat::FlatSettings;
+pub use scope_settings::{
+    AllowedView, FollowedSelectView, OriginView, OtherSettingsView, PaneTabView, PaneView,
+    ScopeContentView, ScopeSettingsView, WhoView,
+};
 pub use see_as::{SeeAsView, SeenActionView};
 pub use server::AdminServerView;
 

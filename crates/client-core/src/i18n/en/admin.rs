@@ -77,9 +77,11 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
 
 fn action_label(action: AdminAction) -> &'static str {
     match action {
-        AdminAction::Bitrate => "Channel bitrate",
-        AdminAction::History => "Channel history",
+        AdminAction::Bitrate => "Bitrate",
+        AdminAction::History => "History",
         AdminAction::Formatting => super::formatting::label(FormattingLabel::Request),
+        AdminAction::Allowed(action) => super::see_as::action(action),
+        AdminAction::ResetSettings => "Settings given back",
         AdminAction::Retention => "How long it is kept",
         AdminAction::SetRole => "Role change",
         AdminAction::RemovePassword => "Password removal",

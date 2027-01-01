@@ -10,7 +10,9 @@ use disvoice_protocol::{
 };
 
 use super::admin_agreement::{agree, agreement, asks, change, question, refused, shortening};
-use super::admin_channels::{act, layout, open_settings, settings};
+use super::admin_channels::{
+    act, files_kept, layout, messages_kept, of_channel, open_settings, settings,
+};
 use super::admin_page_escape::{page, to_another_tab_and_back};
 use super::storage::{applied_files, panel, read_tab, show_files, storage};
 use super::{ANNONCES, DISCUSSION, Harness, channel};
@@ -39,13 +41,11 @@ fn now_keeps(harness: &mut Harness, files: Retention, messages: Retention) {
 }
 
 fn keep_files(harness: &mut Harness, duration: Retention) -> Vec<Command> {
-    let id = channel(DISCUSSION);
-    harness.intent(act(AdminChannelIntent::KeepChannelFiles(id, duration)))
+    harness.intent(act(files_kept(DISCUSSION, duration)))
 }
 
 fn keep_messages(harness: &mut Harness, duration: Retention) -> Vec<Command> {
-    let id = channel(DISCUSSION);
-    harness.intent(act(AdminChannelIntent::KeepChannelMessages(id, duration)))
+    harness.intent(act(messages_kept(DISCUSSION, duration)))
 }
 
 /// The channel keeps its files so long, as its own duration.
@@ -108,7 +108,14 @@ fn a_longer_duration_is_applied_at_once() {
     let labels: Vec<&str> = list.options.iter().map(|o| o.label.as_str()).collect();
     assert_eq!(
         labels,
-        ["toujours", "7 jours", "30 jours", "90 jours", "365 jours"]
+        [
+            "Comme la catégorie (toujours)",
+            "toujours",
+            "7 jours",
+            "30 jours",
+            "90 jours",
+            "365 jours"
+        ]
     );
     assert!(harness.choose(&list, "7 jours").is_empty());
     let commands = harness.choose(&list, "toujours");
@@ -152,7 +159,7 @@ fn a_second_choice_keeps_the_first_one() {
     let mut harness = kept(Days7, Days7);
     assert_eq!(sent(&keep_files(&mut harness, Days30)), files(Days30));
     assert_eq!(sent(&keep_messages(&mut harness, Days90)), messages(Days90));
-    let other = AdminChannelIntent::KeepChannelFiles(channel(ANNONCES), Days365);
+    let other = files_kept(ANNONCES, Days365);
     assert_eq!(harness.intent(act(other)).len(), 1);
     now_keeps(&mut harness, Days30, Days7);
     assert_eq!(shown(&harness), ("30 jours".into(), "7 jours".into()));
@@ -258,9 +265,9 @@ fn nothing_else_answers_under_the_window() {
     let impact = asked_for(&mut harness, Days7);
     assert!(keep_messages(&mut harness, Days30).is_empty());
     harness.intent(act(AdminChannelIntent::CloseSettings));
-    harness.intent(act(AdminChannelIntent::OpenSettings(channel(ANNONCES))));
+    harness.intent(act(AdminChannelIntent::OpenSettings(of_channel(ANNONCES))));
     to_another_tab_and_back(&mut harness);
-    assert_eq!(settings(&harness).id, channel(DISCUSSION));
+    assert_eq!(settings(&harness).scope, of_channel(DISCUSSION));
     assert!(question(&harness).is_some());
     layout(&mut harness, |_, channels| {
         channels.retain(|info| info.id != channel(DISCUSSION));

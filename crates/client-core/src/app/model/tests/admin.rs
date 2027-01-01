@@ -2,11 +2,9 @@
 //! roles), categories and channels (F13), bitrate (F26), server name and password, readable refusals.
 
 use crate::state::Role;
-use disvoice_protocol::{
-    CategoryId, ChannelType, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
-};
+use disvoice_protocol::{CategoryId, ChannelType, ClientMessage, ErrorCode, HistoryMode};
 
-use super::admin_channels::{open_settings, settings};
+use super::admin_channels::{layout, open_settings, settings};
 use super::{DISCUSSION, Harness};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{
@@ -132,18 +130,11 @@ fn channel_history() {
     open_settings(&mut harness, DISCUSSION);
     let shown = |harness: &Harness| settings(harness).history.value;
     assert_eq!(shown(&harness), "Depuis l'arrivée");
-    let mut layout = harness.states.servers[&A].channels().to_vec();
-    for info in &mut layout {
-        info.history = HistoryMode::Full;
-    }
-    let categories = harness.states.servers[&A].categories().to_vec();
-    harness.message(
-        A,
-        ServerMessage::LayoutChanged {
-            categories,
-            channels: layout,
-        },
-    );
+    layout(&mut harness, |_, channels| {
+        for info in channels {
+            info.history = HistoryMode::Full;
+        }
+    });
     assert_eq!(shown(&harness), "Complet");
 }
 
@@ -192,7 +183,7 @@ fn refusals_are_readable() {
             &RequestError::Rejected(code),
         );
         let error = panel(&harness).error.expect("refusal shown");
-        assert!(error.starts_with("Débit du canal : "), "{error}");
+        assert!(error.starts_with("Débit : "), "{error}");
         assert!(error.contains(text), "{error}");
     }
     harness.intent(Intent::Cancel);

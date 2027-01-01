@@ -92,6 +92,10 @@ impl AppModel {
                 self.role_not_created(server, &error, states)
             }
             (Purpose::SeeAs(ticket), Err(error)) => self.access_refused(server, ticket, error),
+            (Purpose::ScopeSettings(ticket), Err(error)) => {
+                self.scope_settings_refused(server, ticket, error)
+            }
+            (Purpose::Change(change), Ok(())) => self.change_applied(server, &change.request),
             (Purpose::Change(change), Err(error)) => {
                 self.change_refused(server, *change, error, states)
             }

@@ -1,7 +1,9 @@
-//! Actions of the "Channels" tab of the admin menu (F13, F26, F57, F199).
+//! Actions of the "Channels" tab of the admin menu (F13, F580 to F583), the
+//! settings of the server, of a category or of a channel included (F611).
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, ChannelFormatting, ChannelId, HistoryMode, Retention,
+    CategoryId, ChannelAction, ChannelId, RightState, RoleId, SettingKey, SettingValue,
+    SettingsScope,
 };
 
 use crate::app::view::ChannelKindView;
@@ -39,6 +41,15 @@ pub enum Arrow {
     Down,
 }
 
+/// Part of the settings of the server, of a category or of a channel (F612).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsPane {
+    /// « Qui peut ? »: a list of roles for each action.
+    Who,
+    /// The other settings.
+    Others,
+}
+
 /// Action of the "Channels" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminChannelIntent {
@@ -54,10 +65,13 @@ pub enum AdminChannelIntent {
     SetNewChannelCategory(Option<CategoryId>),
     /// Creates a channel named by [`Field::NewChannel`].
     CreateChannel,
-    /// The gear: the settings of this channel (F583).
-    OpenSettings(ChannelId),
-    /// Closes the settings of the channel.
+    /// The gear: the settings of every channel, of a category or of a channel
+    /// (F583, F611).
+    OpenSettings(SettingsScope),
+    /// Closes the settings shown.
     CloseSettings,
+    /// Shows this part of the settings.
+    ShowPane(SettingsPane),
     /// A row starts being dragged: what waits for a second press no longer
     /// does.
     Lift,
@@ -68,15 +82,14 @@ pub enum AdminChannelIntent {
     /// Deletes a category or a channel: what the second press of its trash
     /// sends (F569).
     Delete(AdminTarget),
-    /// Bitrate of a voice channel (F26).
-    SetChannelBitrate(ChannelId, Bitrate),
-    /// History of a channel: full or since arrival (F57).
-    SetChannelHistory(ChannelId, HistoryMode),
-    /// Formatting of a channel's chat: enabled or disabled (F199).
-    SetChannelFormatting(ChannelId, ChannelFormatting),
-    /// How long a channel keeps its files (F258); the server asks for an
-    /// agreement before a shorter duration (F614).
-    KeepChannelFiles(ChannelId, Retention),
-    /// The same for its messages.
-    KeepChannelMessages(ChannelId, Retention),
+    /// Gives this place its own value of a setting; the server may ask for an
+    /// agreement first (F609, F614).
+    Set(SettingsScope, SettingValue),
+    /// Ticks or unticks a role in the list of an action (F604), which becomes
+    /// its own.
+    SetRole(SettingsScope, ChannelAction, RoleId, RightState),
+    /// Follows again what is above, for this setting (F612).
+    Reset(SettingsScope, SettingKey),
+    /// The same for all its settings.
+    ResetAll(SettingsScope),
 }

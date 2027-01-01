@@ -11,7 +11,7 @@ use disvoice_server::{ServerOptions, start};
 use super::admin::{admin_view, open_settings, redeem};
 use super::{Client, WAIT};
 use crate::app::intent::{AdminIntent, AdminTab, Intent, SelectIntent};
-use crate::app::view::{AppView, SelectView};
+use crate::app::view::{AppView, FlatSettings, SelectView};
 
 /// Settings of a server open to everyone.
 const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
@@ -38,9 +38,11 @@ fn dropdown(view: &AppView, name: &str) -> Option<SelectView> {
         .flat_map(|view| &view.groups);
     let limits = limits.flat_map(|group| &group.selects);
     let open = admin.channels.settings.as_ref();
-    let bitrate = open.and_then(|settings| settings.bitrate.as_ref());
-    let mut all = limits.chain(bitrate);
-    all.find(|view| view.id.as_str().starts_with(name)).cloned()
+    let bitrate = open
+        .and_then(FlatSettings::of)
+        .and_then(|open| open.bitrate);
+    let mut all = limits.cloned().chain(bitrate);
+    all.find(|view| view.id.as_str().starts_with(name))
 }
 
 async fn value(client: &mut Client, name: &str, value: &str) -> SelectView {
@@ -109,13 +111,13 @@ async fn the_menu_and_the_file_follow_each_other() {
     // Bitrate of the voice channel, both ways too.
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     open_settings(&mut alice, "salon").await;
-    let bitrate = value(&mut alice, "channel-bitrate-", "64 kbit/s").await;
+    let bitrate = value(&mut alice, "setting-Bitrate-", "64 kbit/s").await;
     choose(&alice, &bitrate, "96 kbit/s");
-    value(&mut alice, "channel-bitrate-", "96 kbit/s").await;
+    value(&mut alice, "setting-Bitrate-", "96 kbit/s").await;
     let own = "bitrate_kbps = 96";
     let written = file_with(&file, &[own]).await;
     std::fs::write(&file, written.replace(own, "bitrate_kbps = 112")).expect("file write");
-    value(&mut alice, "channel-bitrate-", "112 kbit/s").await;
+    value(&mut alice, "setting-Bitrate-", "112 kbit/s").await;
 
     alice.shutdown().await;
     server.shutdown().await;

@@ -7,9 +7,9 @@ use super::admin::{admin_settings, open_settings, redeem};
 use super::raw_admin::{RawAdmin, listing};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Field, Intent};
-use crate::app::view::{AppView, ChannelSettingsView, SelectView};
+use crate::app::view::{AppView, FlatSettings, SelectView};
 
-fn history(row: &ChannelSettingsView) -> &SelectView {
+fn history(row: &FlatSettings) -> &SelectView {
     &row.history
 }
 
@@ -18,7 +18,7 @@ fn history(row: &ChannelSettingsView) -> &SelectView {
 async fn choose_setting(
     alice: &mut Client,
     name: &str,
-    setting: fn(&ChannelSettingsView) -> &SelectView,
+    setting: fn(&FlatSettings) -> &SelectView,
     value: &str,
 ) {
     let shown = open_settings(alice, name).await;
@@ -27,7 +27,7 @@ async fn choose_setting(
     alice.send(option.expect("value offered").intent.clone().unwrap());
     alice
         .wait(value, |view| {
-            admin_settings(view, name).is_some_and(|open| setting(open).value == value)
+            admin_settings(view, name).is_some_and(|open| setting(&open).value == value)
         })
         .await;
 }
