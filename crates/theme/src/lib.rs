@@ -10,6 +10,8 @@
 //!   background image at hand;
 //! - [`Theme::contrast_warnings`] gives the texts that are hard to read
 //!   (F501);
+//! - [`Theme::role_colors`] gives the colors of the roles, readable on this
+//!   theme (F617);
 //! - [`check_image_weight`], [`check_image_pixels`] and [`prepared_size`]
 //!   carry the bounds of the background image (F502), which is never decoded
 //!   here;
@@ -30,6 +32,7 @@ mod contrast;
 mod image;
 mod key;
 mod name;
+mod oklch;
 mod problem;
 mod read;
 mod scan;
@@ -39,7 +42,7 @@ mod theme;
 pub use bounded::Bounded;
 pub use built_in::BuiltIn;
 pub use color::{Color, Percent, Rgb};
-pub use contrast::{ContrastWarning, ImageTones};
+pub use contrast::{ContrastWarning, ImageTones, RoleColors};
 pub use image::{
     ImageProblem, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_PREPARED_BYTES, MAX_PREPARED_PIXELS,
     MAX_PREPARED_SIDE, check_image_pixels, check_image_weight, prepared_size,

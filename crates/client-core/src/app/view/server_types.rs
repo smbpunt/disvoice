@@ -64,7 +64,7 @@ pub struct ServerView {
     pub mute_in_panel: bool,
     /// The user is admin of this server.
     pub admin: bool,
-    /// Role in full words.
+    /// Name of my highest role (X216).
     pub role: String,
     /// My avatar of the bottom panel and its status menu (F284).
     pub status_menu: super::StatusMenuView,

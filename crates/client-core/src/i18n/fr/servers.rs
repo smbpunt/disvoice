@@ -1,7 +1,5 @@
 //! Serveurs, en français.
 
-use crate::state::Role;
-
 use crate::app::ServerMenuItem;
 use crate::i18n::servers::{DialogLabel, HomeLabel, ServersLabel, ServersText};
 use crate::i18n::{ConnectionText, ErrorText, Lang};
@@ -25,8 +23,6 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
         ServersLabel::InviteCopied => {
             "Lien d'invitation copié. Il ne contient ni mot de passe ni pseudo."
         }
-        ServersLabel::Role(Role::Admin) => "admin",
-        ServersLabel::Role(Role::Member) => "membre",
         ServersLabel::MenuItem(ServerMenuItem::CopyInvite) => "Copier le lien d'invitation",
         ServersLabel::MenuItem(ServerMenuItem::Administration) => "Administration",
         ServersLabel::MenuItem(ServerMenuItem::ServerPhoto) => "Photo du serveur",

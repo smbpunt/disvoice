@@ -1,5 +1,6 @@
 //! One message: the author's avatar (F300), author, date and time (F31),
-//! both opening the author's card on a left click (F308), formatted text
+//! both opening the author's card on a left click (F308), the nickname in the
+//! color of its role (F617), formatted text
 //! with its
 //! links, spoilers and highlighted mentions (F190 to F202, F112), which is
 //! selected with the mouse (F560), lit when
@@ -167,11 +168,6 @@ fn lit(message: &MessageView, ctx: &Painter<'_>) -> Div {
 
 fn heading(message: &MessageView, ctx: &Painter<'_>) -> Div {
     let t = ctx.theme;
-    let author = if message.own {
-        t.color.accent_text
-    } else {
-        t.color.text
-    };
     let small = |text: SharedString| {
         div()
             .text_size(t.text.xs)
@@ -186,7 +182,7 @@ fn heading(message: &MessageView, ctx: &Painter<'_>) -> Div {
             div()
                 .id(SharedString::from(format!("author-name-{}", message.id)))
                 .font_weight(t.weight.semibold)
-                .text_color(author)
+                .text_color(t.color.nickname(message.author_color))
                 .cursor_pointer()
                 .hover(|style| style.underline())
                 .on_click(ctx.intents.on_open_card(message.author_card))

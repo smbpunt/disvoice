@@ -1,7 +1,7 @@
 //! The nine colours a role can have (F592), by their names: the theme says
 //! what each of them looks like.
 
-use disvoice_protocol::RoleColor;
+use disvoice_protocol::{RoleColor, RoleInfo};
 
 /// A colour, by its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -39,6 +39,11 @@ impl NamedColor {
         Self::Yellow,
         Self::Gray,
     ];
+
+    /// That of a nickname whose highest role is `role` (F617).
+    pub(crate) fn of(role: Option<&RoleInfo>) -> Option<Self> {
+        role.map(|role| role.color.into())
+    }
 }
 
 impl From<RoleColor> for NamedColor {

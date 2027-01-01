@@ -1,6 +1,7 @@
 //! What the avatars on screen read (F300): the loaded messages near the
 //! visible zone of a thread, an online member by identifier, and the
-//! order of the members column (F183); the members who leave or whose roles change.
+//! order of the members column (F183); the members who leave, or whose roles
+//! change, in the messages already loaded too (F617).
 
 #[cfg(feature = "share")]
 use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
@@ -10,6 +11,9 @@ use super::ServerState;
 
 impl ServerState {
     pub(super) fn user_left(&mut self, user_id: UserId) {
+        if let Some(user) = self.users.iter().find(|known| known.user_id == user_id) {
+            self.renamed.left(user);
+        }
         self.users.retain(|known| known.user_id != user_id);
         self.voice.left(user_id);
         self.videos_of_left(user_id);
@@ -27,6 +31,11 @@ impl ServerState {
                     if let Some(user) = users.find(|user| user.user_id == member.user_id) {
                         user.standing = member.standing.clone();
                     }
+                    self.renamed.ranked(member);
+                }
+                let latest = &self.renamed;
+                for chat in self.chats.values_mut() {
+                    chat.each_message_mut(|message| latest.follow_role(message));
                 }
             }
         }

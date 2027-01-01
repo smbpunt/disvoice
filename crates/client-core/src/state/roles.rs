@@ -1,8 +1,11 @@
 //! The roles as an admin sets them (F592, F593): their order, their parents,
 //! and which one gives a right. Only to show them and to offer what the server
-//! takes; what I may do myself is read in `rights.rs`.
+//! takes; what I may do myself is read in `rights.rs`. And the one role that
+//! gives a nickname its color (F617).
 
-use disvoice_protocol::{Access, RoleId, RoleInfo, RoleKind, RoleSettings, ServerRight, Standing};
+use disvoice_protocol::{
+    Access, RoleId, RoleInfo, RoleKind, RoleSettings, ServerRight, Standing, UserId,
+};
 
 use super::ServerState;
 
@@ -51,6 +54,17 @@ impl ServerState {
             settings,
         }
     }
+
+    /// The role a member shows, the highest of theirs (F617): as the online
+    /// list says, otherwise as last told or seen during the session. `None` for
+    /// someone away of whom the server said nothing.
+    pub(crate) fn shown_role(&self, user: UserId) -> Option<&RoleInfo> {
+        let roles = self.roles();
+        match self.online_user(user) {
+            Some(online) => roles.shown(&online.standing),
+            None => roles.get(self.renamed.role_of(user)?),
+        }
+    }
 }
 
 /// What this role is.
@@ -83,6 +97,13 @@ impl<'a> Roles<'a> {
     pub(crate) fn held(self, standing: &Standing) -> impl Iterator<Item = &'a RoleInfo> {
         let held = standing.roles.as_slice();
         self.list.iter().filter(move |role| held.contains(&role.id))
+    }
+
+    /// The highest of someone's, in the order of now; that of the visitors once
+    /// all of theirs are deleted.
+    fn shown(self, standing: &Standing) -> Option<&'a RoleInfo> {
+        let highest = self.held(standing).next();
+        highest.or_else(|| self.of(Nature::Visitor).next())
     }
 
     /// Was this someone given no role?

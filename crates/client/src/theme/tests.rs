@@ -1,11 +1,14 @@
 //! Contrast of the text/background pairs of each theme (WCAG 2): at least
 //! 4.5 for regular text, 3 for muted, large or decorative text.
 
+use std::sync::Arc;
+
 use gpui::{Hsla, Rgba};
 
+use disvoice_client_core::app::NamedColor;
 use disvoice_theme::BuiltIn;
 
-use super::{Colors, Theme, built_in};
+use super::{ActiveTheme, Colors, Theme, built_in};
 use crate::views::composer::suggestion_colors;
 use crate::views::widgets::{LinkGround, link_colors};
 
@@ -320,4 +323,29 @@ fn panels_are_translucent_in_both_themes() {
         assert!(theme.color.panel.a < 1.0, "{name:?}");
         assert!(theme.color.panel.a > 0.0, "{name:?}");
     }
+}
+
+/// F617: the colors of the roles follow the background image once it is drawn,
+/// and only a change of its tones draws the windows again.
+#[test]
+fn the_role_colors_follow_the_background_image() {
+    let file = BuiltIn::Neon
+        .source()
+        .replacen("name = \"Neon\"", "name = \"Test\"", 1)
+        .replacen("panel = \"#17181E 86%\"", "panel = \"#17181E 70%\"", 1)
+        + "\n[backdrop.image]\nfile = \"fond.png\"\nveil = \"#0E0F13 40%\"\n";
+    let values = disvoice_theme::Theme::parse(file.as_bytes()).unwrap();
+    let bare = ActiveTheme::new(Arc::new(values));
+    let white = disvoice_theme::Rgb::new(255, 255, 255);
+    let tones = Some(disvoice_theme::ImageTones {
+        lightest: white,
+        darkest: white,
+    });
+    assert!(bare.with_image(None).is_none());
+    let drawn = bare.with_image(tones).unwrap();
+    let gray = |active: &ActiveTheme| active.theme.color.named(NamedColor::Gray);
+    assert!(gray(&drawn).l > gray(&bare).l, "a lighter ground");
+    assert!(drawn.with_image(tones).is_none());
+    assert!(drawn.replaced_by(&drawn.values).is_none());
+    assert_eq!(*drawn.with_image(None).unwrap().theme, *bare.theme);
 }

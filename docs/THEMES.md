@@ -238,7 +238,7 @@ Les couleurs transparentes laissent voir ce qu'il y a dessous.
 | `on_accent` | Le texte posé sur `accent`, et le bouton d'un interrupteur allumé. |
 | `accent_soft` | Le fond léger du canal vocal où vous êtes, des mentions « en vocal » et du mot trouvé par une recherche. |
 | `accent_ink` | Le texte posé sur `accent_soft`. |
-| `accent_text` | Le texte en couleur d'accent : votre nom sur vos messages, un lien d'action survolé, « parle » dans l'appel. |
+| `accent_text` | Le texte en couleur d'accent : un lien d'action survolé, « parle » dans l'appel. |
 | `accent_edge` | La petite barre à gauche du canal vocal où vous êtes. |
 | `knob_off` | Le bouton d'un interrupteur éteint. |
 
@@ -461,6 +461,8 @@ On ne choisit que le fichier du thème : Disvoice va chercher l'image à côté.
 ## 6. Garder les textes lisibles
 
 À l'import, Disvoice mesure le contraste de chaque texte avec ce qu'il recouvre : panneaux transparents, ombres, halo, taches, vignette et image compris. En dessous de 4,5 pour 1, il affiche un avertissement par couleur, avec l'endroit le plus défavorable. Le thème s'importe quand même.
+
+Les couleurs des rôles ne se règlent pas : Disvoice les adapte au thème pour que les pseudos restent lisibles, au mieux si aucune couleur n'atteint 4,5 pour 1.
 
 Pour corriger un avertissement :
 

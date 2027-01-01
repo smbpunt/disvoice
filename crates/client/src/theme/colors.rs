@@ -3,7 +3,7 @@
 //! `transparent`).
 
 use disvoice_client_core::app::{NamedColor, Tint};
-use disvoice_theme::{Color, ColorKey};
+use disvoice_theme::{Color, ColorKey, ImageTones, RoleColors};
 use gpui::{Hsla, Rgba};
 
 /// Background and ink of a tint (F160).
@@ -64,7 +64,7 @@ pub(crate) struct Colors {
     pub(crate) accent_soft: Hsla,
     /// Text on `accent_soft`.
     pub(crate) accent_ink: Hsla,
-    /// Accent text on the background (hovered link, the one speaking, author).
+    /// Accent text on the background (hovered link, the one speaking).
     pub(crate) accent_text: Hsla,
     /// Thin bar of the voice channel one is in.
     pub(crate) accent_edge: Hsla,
@@ -138,6 +138,8 @@ pub(crate) struct Colors {
     pub(crate) tints: [TintColors; 5],
     /// The five colors of the folders, in the same order.
     pub(crate) folders: [Hsla; 5],
+    /// The nine colors of the roles, worked out once for the theme (F617).
+    roles: RoleColors<Hsla>,
 }
 
 impl Colors {
@@ -151,8 +153,29 @@ impl Colors {
         self.folders[rank(tint)]
     }
 
-    /// Colors of a theme.
-    pub(super) fn new(theme: &disvoice_theme::Theme) -> Self {
+    /// Color of a role (F592): that of its dot and of the nicknames.
+    pub(crate) fn named(&self, color: NamedColor) -> Hsla {
+        match color {
+            NamedColor::White => self.roles.white,
+            NamedColor::Blue => self.roles.blue,
+            NamedColor::Green => self.roles.green,
+            NamedColor::Violet => self.roles.violet,
+            NamedColor::Pink => self.roles.pink,
+            NamedColor::Orange => self.roles.orange,
+            NamedColor::Turquoise => self.roles.turquoise,
+            NamedColor::Yellow => self.roles.yellow,
+            NamedColor::Gray => self.roles.gray,
+        }
+    }
+
+    /// Color of a nickname (F617): that of the role it shows, or that of the
+    /// text when the server told none.
+    pub(crate) fn nickname(&self, role: Option<NamedColor>) -> Hsla {
+        role.map_or(self.text, |color| self.named(color))
+    }
+
+    /// Colors of a theme, over these tones of its background image.
+    pub(super) fn new(theme: &disvoice_theme::Theme, image: Option<ImageTones>) -> Self {
         let color = |key| hsla(theme.colors.get(key));
         Self {
             background: color(ColorKey::Background),
@@ -220,6 +243,9 @@ impl Colors {
                 .folders
                 .named()
                 .map(|(_, folder)| hsla(Color::opaque(folder))),
+            roles: theme
+                .role_colors(image)
+                .map(|role| hsla(Color::opaque(role))),
         }
     }
 }
@@ -246,23 +272,6 @@ pub(super) fn hsla(color: Color) -> Hsla {
     Rgba { r, g, b, a }.into()
 }
 
-impl Colors {
-    /// Color of a role (F592), among those a theme already has.
-    pub(crate) fn named(&self, color: NamedColor) -> Hsla {
-        match color {
-            NamedColor::White => self.text,
-            NamedColor::Blue => self.folder(Tint::Periwinkle),
-            NamedColor::Green => self.folder(Tint::Green),
-            NamedColor::Violet => self.folder(Tint::Violet),
-            NamedColor::Pink => self.folder(Tint::Coral),
-            NamedColor::Orange => self.pending,
-            NamedColor::Turquoise => self.online,
-            NamedColor::Yellow => self.folder(Tint::Sand),
-            NamedColor::Gray => self.muted,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use disvoice_theme::BuiltIn;
@@ -273,7 +282,7 @@ mod tests {
     #[test]
     fn the_nine_colours_are_different() {
         for built_in in BuiltIn::ALL {
-            let colors = Colors::new(&built_in.theme().unwrap());
+            let colors = Colors::new(&built_in.theme().unwrap(), None);
             let mut close = Vec::new();
             for (rank, one) in NamedColor::ALL.into_iter().enumerate() {
                 for other in &NamedColor::ALL[rank + 1..] {
@@ -285,6 +294,22 @@ mod tests {
                 }
             }
             assert!(close.is_empty(), "{built_in:?}: {close:?}");
+        }
+    }
+
+    /// F616, F617: a nickname, the dot of a pill and the choice of a color
+    /// draw the same one; without a known role, that of the text.
+    #[test]
+    fn a_nickname_has_the_color_of_the_dot_of_its_role() {
+        for built_in in BuiltIn::ALL {
+            let values = built_in.theme().unwrap();
+            let colors = Colors::new(&values, None);
+            for name in NamedColor::ALL {
+                assert_eq!(colors.nickname(Some(name)), colors.named(name));
+            }
+            assert_eq!(colors.nickname(None), colors.text);
+            let blue = hsla(Color::opaque(values.role_colors(None).blue));
+            assert_eq!(colors.named(NamedColor::Blue), blue);
         }
     }
 }

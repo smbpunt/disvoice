@@ -85,8 +85,8 @@ pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
 pub use backdrop::{
     BLOB_STEP, BackdropDrift, BackdropPicture, BackdropScene, BlobImage, BlobRect, BlobShift,
-    GrainTile, Shelf, TILE, TileSpan, VignetteImage, blob_images, cover, grain_tile, stroke_width,
-    strokes, tile_spans, vignette_image,
+    GrainTile, Shelf, TILE, TileSpan, VignetteImage, blob_images, cover, frame_tones, grain_tile,
+    stroke_width, strokes, tile_spans, vignette_image,
 };
 /// Buttons reduced to their icon when room is short (F263).
 pub use buttons_fit::ButtonsFit;

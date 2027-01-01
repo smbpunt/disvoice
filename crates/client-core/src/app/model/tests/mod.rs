@@ -81,6 +81,7 @@ mod moderation;
 mod mosaic;
 mod navigation;
 mod nickname;
+mod nickname_colors;
 mod nickname_views;
 mod notes;
 mod notices;

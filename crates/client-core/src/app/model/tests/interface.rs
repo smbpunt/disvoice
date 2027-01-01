@@ -160,12 +160,14 @@ fn the_appearance_tab_shows_both_choices() {
 }
 
 /// F187: changing language changes the view's texts right away,
-/// without restarting: the open tab, its choices, the displayed server's role.
+/// without restarting: the open tab, its choices, the displayed server's members.
 #[test]
 fn switching_language_changes_the_view_without_restart() {
+    const FRENCH: &str = "2 en ligne · 12 membres";
+    const ENGLISH: &str = "2 online · 12 members";
     let mut harness = Harness::new();
     harness.connect(1, "Repaire", Role::Member);
-    assert_eq!(harness.server_view().role, "membre");
+    assert_eq!(harness.server_view().online, FRENCH);
     open_appearance(&mut harness);
     harness.intent(Intent::SetLanguage(LanguageChoice::En));
     let tab = appearance_tab(&harness);
@@ -178,11 +180,11 @@ fn switching_language_changes_the_view_without_restart() {
         "Audio and mic"
     );
     harness.intent(Intent::Cancel);
-    assert_eq!(harness.server_view().role, "member");
+    assert_eq!(harness.server_view().online, ENGLISH);
     harness.model.system_language("fr_CA.UTF-8");
-    assert_eq!(harness.server_view().role, "member", "English choice kept");
+    assert_eq!(harness.server_view().online, ENGLISH, "English choice kept");
     harness.intent(Intent::SetLanguage(LanguageChoice::System));
-    assert_eq!(harness.server_view().role, "membre");
+    assert_eq!(harness.server_view().online, FRENCH);
 }
 
 /// F188: a model message is written in the displayed language.

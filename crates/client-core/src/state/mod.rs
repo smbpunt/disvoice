@@ -98,7 +98,8 @@ pub struct ServerState {
     me: UserId,
     /// My nickname on this server, the server's (F279).
     nickname: Nickname,
-    /// Members renamed during the session (F280).
+    /// Members whose nickname, picture or roles changed during the session
+    /// (F280, F300, F617).
     renamed: Renamed,
     /// The roles, and what they let me do.
     roles: RolesView,
@@ -337,6 +338,7 @@ impl ServerState {
 
     /// Adds a history page received by `Connection::fetch_history`.
     pub fn add_history(&mut self, channel_id: ChannelId, page: &HistoryPage) {
+        self.renamed.seen_on(&page.messages);
         let followed = self.renamed.followed(&page.messages);
         let messages = followed.as_deref().unwrap_or(&page.messages);
         self.chat_mut(channel_id).add_page(messages, page.older);
@@ -373,6 +375,7 @@ impl ServerState {
 
     fn message_created(&mut self, message: &ChatMessage) {
         let me = self.me;
+        self.renamed.seen_on(std::slice::from_ref(message));
         let mut message = message.clone();
         self.renamed.follow(&mut message);
         self.admit(&mut message);

@@ -1,4 +1,5 @@
-//! Nicknames that follow the identity (F278, F280), as pure logic: a
+//! Nicknames, pictures and roles that follow the identity (F278, F280, F300,
+//! F617), as pure logic: a
 //! `nickname_changed` renames the author of every loaded message and of
 //! every quoted message, and a message read before a rename but received
 //! after it (known server limit) still shows the latest nickname, because
@@ -9,17 +10,23 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    AvatarId, ChatMessage, Nickname, OnlineUser, PlaybackEntry, Reply, UserId,
+    AvatarId, ChatMessage, MemberStanding, Nickname, OnlineUser, PlaybackEntry, Reply, RoleId,
+    UserId,
 };
 
 /// Latest nickname of each member renamed during the session, by
-/// `nickname_changed`, and latest picture of each member who changed it,
-/// by `avatar_changed` (F300). The server never sends an older change
+/// `nickname_changed`, latest picture of each member who changed it, by
+/// `avatar_changed` (F300), and latest highest role of each member whose
+/// roles changed, by `member_roles_changed` (F617). The server never sends an older change
 /// after a newer one: the last received is the current one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Renamed {
     names: HashMap<UserId, Nickname>,
     pictures: HashMap<UserId, Option<AvatarId>>,
+    roles: HashMap<UserId, RoleId>,
+    /// Highest role last seen of a member, on a message or when they left: for
+    /// whoever is away and is in no other list. It changes no message.
+    seen: HashMap<UserId, RoleId>,
 }
 
 impl Renamed {
@@ -33,6 +40,43 @@ impl Renamed {
         self.pictures.insert(user, avatar.cloned());
     }
 
+    /// `member_roles_changed` received: the highest of their roles is the one
+    /// their messages show.
+    pub(crate) fn ranked(&mut self, member: &MemberStanding) {
+        if let Some(highest) = member.standing.roles.as_slice().first() {
+            self.roles.insert(member.user_id, *highest);
+        }
+    }
+
+    /// The authors of these messages have the role the server just read.
+    pub(crate) fn seen_on(&mut self, messages: &[ChatMessage]) {
+        let roles = messages.iter();
+        let roles = roles.map(|message| (message.author_id, message.author_role));
+        self.seen.extend(roles);
+    }
+
+    /// Someone leaves: their role is kept.
+    pub(crate) fn left(&mut self, user: &OnlineUser) {
+        if let Some(highest) = user.standing.roles.as_slice().first() {
+            self.seen.insert(user.user_id, *highest);
+        }
+    }
+
+    /// Highest role of a member, as last told during the session, otherwise as
+    /// last seen.
+    #[cfg(feature = "share")]
+    pub(crate) fn role_of(&self, user: UserId) -> Option<RoleId> {
+        let told = self.roles.get(&user);
+        told.or_else(|| self.seen.get(&user)).copied()
+    }
+
+    /// The author of this message shows their latest highest role.
+    pub(crate) fn follow_role(&self, message: &mut ChatMessage) {
+        if let Some(current) = self.roles.get(&message.author_id) {
+            message.author_role = *current;
+        }
+    }
+
     /// Current nickname of a member renamed during the session.
     pub(crate) fn get(&self, user: UserId) -> Option<&Nickname> {
         self.names.get(&user)
@@ -40,9 +84,10 @@ impl Renamed {
 
     /// Message received from the server: its author and its quoted author
     /// take their latest nickname, if they were renamed since it was
-    /// read, and its author their latest picture: a page read before an
-    /// `avatar_changed` never names a former picture.
+    /// read, and its author their latest picture and role: a page read before
+    /// an `avatar_changed` never names a former picture.
     pub(crate) fn follow(&self, message: &mut ChatMessage) {
+        self.follow_role(message);
         if let Some(current) = self.pictures.get(&message.author_id) {
             message.author_avatar.clone_from(current);
         }
@@ -79,9 +124,10 @@ impl Renamed {
     }
 
     /// Messages received from the server, in a copy that follows the
-    /// nicknames; `None` when nobody was renamed, to spare the copy.
+    /// nicknames, the pictures and the roles; `None` when none changed, to
+    /// spare the copy.
     pub(crate) fn followed(&self, messages: &[ChatMessage]) -> Option<Vec<ChatMessage>> {
-        if self.names.is_empty() && self.pictures.is_empty() {
+        if self.names.is_empty() && self.pictures.is_empty() && self.roles.is_empty() {
             return None;
         }
         let mut copy = messages.to_vec();

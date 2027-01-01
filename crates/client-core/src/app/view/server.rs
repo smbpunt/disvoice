@@ -13,7 +13,7 @@ use super::{
     CenterView, InCall, MembersView, ServerView, StorageAlertView, call, channels, chat, direct,
     presence, side, storage, voice, webcam_seats,
 };
-use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
+use crate::i18n::{ConnectionText, Lang, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::rights::ServerRight;
 use crate::state::{PlaceInfo, ServerState};
@@ -57,7 +57,9 @@ impl AppModel {
             // the call bar carries them, whichever server is displayed.
             mute_in_panel: voice::bar(self, states).is_none(),
             admin: state.may(ServerRight::Administer),
-            role: ServersLabel::Role(state.role()).text(lang).to_owned(),
+            role: state
+                .shown_role(state.user_id())
+                .map_or_else(String::new, |role| role.name.to_string()),
             status_menu: presence::menu(self, lang),
             menu: (self.server_menu == Some(slot.id)).then(|| {
                 let admin = match state.may(ServerRight::Administer) {

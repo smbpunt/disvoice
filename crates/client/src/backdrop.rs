@@ -27,14 +27,13 @@
 
 mod images;
 mod paint;
+mod picture;
 mod previewed;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_client_core::app::{
-    AppView, BackdropDrift, BackdropPicture, BlobShift, DisplayError, Shelf,
-};
+use disvoice_client_core::app::{AppView, BackdropDrift, BackdropPicture, BlobShift, Shelf};
 use gpui::{
     App, Context, IntoElement, ParentElement as _, Render, RenderImage, Styled as _, Subscription,
     Task, Window, canvas, div,
@@ -246,27 +245,6 @@ impl Backdrop {
         );
     }
 
-    /// Background image given by the model, already prepared (F502): decoded
-    /// off the interface thread, the former given back at once.
-    fn show_picture(
-        &mut self,
-        picture: Option<BackdropPicture>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let left = match picture {
-            Some(picture) => self
-                .pictures
-                .show(picture, |picture| decode(picture.clone(), window, cx)),
-            None => self.pictures.clear(),
-        };
-        if !left.is_empty() {
-            let images = left.iter().filter_map(Picture::image).cloned();
-            release(images, window, cx);
-            cx.notify();
-        }
-    }
-
     /// What there is to draw now.
     fn drawing(&mut self, paint: &BackdropPaint) -> Drawing {
         self.drawn = self.shifts(paint);
@@ -329,44 +307,6 @@ fn release(
 ) {
     for image in images {
         cx.drop_image(image, Some(window));
-    }
-}
-
-/// Decodes a background image off the interface thread.
-fn decode(picture: BackdropPicture, window: &Window, cx: &mut Context<Backdrop>) -> Picture {
-    let task = cx.spawn_in(window, async move |this, cx| {
-        let source = picture.clone();
-        let decoded = cx
-            .background_executor()
-            .spawn(async move { source.decode() });
-        let decoded = decoded.await;
-        let shown = this.update(cx, |this, cx| {
-            let applied = this.pictures.get_mut(&picture);
-            let slot = applied.or_else(|| this.previewed_pictures.get_mut(&picture));
-            if let Some(slot) = slot {
-                finish(slot, decoded);
-                cx.notify();
-            }
-        });
-        if shown.is_err() {
-            tracing::debug!("backdrop closed before its image was decoded");
-        }
-    });
-    Picture::Decoding(task)
-}
-
-/// The image of `slot` has been decoded, or refused.
-fn finish(slot: &mut Picture, decoded: Result<image::Frame, DisplayError>) {
-    let ready = match decoded {
-        Ok(frame) => Picture::Ready(Arc::new(RenderImage::new([frame]))),
-        Err(error) => {
-            tracing::warn!("background image not shown: {error}");
-            Picture::Refused
-        }
-    };
-    if let Picture::Decoding(task) = std::mem::replace(slot, ready) {
-        // The task that brings it: let it end by itself.
-        task.detach();
     }
 }
 

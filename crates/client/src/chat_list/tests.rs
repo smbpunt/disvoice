@@ -11,6 +11,7 @@ fn message(id: u64, body: &str) -> MessageView {
         id: MessageId::new(id).unwrap(),
         author: String::new(),
         author_monogram: Monogram::of(""),
+        author_color: None,
         author_photo: None,
         author_card: CardTarget::for_interface_tests(UserId::new(1).unwrap()),
         time: String::new(),

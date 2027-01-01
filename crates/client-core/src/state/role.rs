@@ -1,5 +1,4 @@
-//! An admin, or not: what the banners, the label under my nickname, the command
-//! line, the bot and the MCP server say of someone. The roles themselves are
+//! An admin, or not: what the banners, the command line, the bot and the MCP server say of someone. The roles themselves are
 //! in `roles.rs`; what they allow is read in `rights.rs`, never from here.
 
 use disvoice_protocol::{Access, Protection, RoleKind, RoleRequest, RolesView, Standing, UserId};

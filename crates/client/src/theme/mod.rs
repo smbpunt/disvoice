@@ -32,6 +32,7 @@ mod viewer;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use disvoice_theme::ImageTones;
 use gpui::{App, Global};
 
 pub(crate) use backdrop::{BackdropPaint, HorizonPaint, StrokePaint};
@@ -92,11 +93,18 @@ pub(crate) struct Theme {
 impl Theme {
     /// Theme drawn from these values. Only the colors, the shadows, the
     /// backdrop and the fonts of the titles depend on them; sizes and shapes
-    /// are common to all (F156).
+    /// are common to all (F156). Without its background image: see
+    /// [`Self::over_image`].
     pub(crate) fn new(values: &disvoice_theme::Theme) -> Self {
+        Self::over_image(values, None)
+    }
+
+    /// Same, its background image drawn: the colors of the roles stay readable
+    /// over these tones (F617).
+    fn over_image(values: &disvoice_theme::Theme, image: Option<ImageTones>) -> Self {
         Self {
             dark: values.is_dark(),
-            color: Colors::new(values),
+            color: Colors::new(values, image),
             shadow: Shadows::new(&values.shadows),
             backdrop: BackdropPaint::new(values),
             font: Fonts::new(&values.fonts),
@@ -123,6 +131,8 @@ impl Theme {
 /// it was drawn from.
 pub(crate) struct ActiveTheme {
     values: Arc<disvoice_theme::Theme>,
+    /// Those of its background image, while it is drawn.
+    image: Option<ImageTones>,
     theme: Rc<Theme>,
 }
 
@@ -133,7 +143,18 @@ impl ActiveTheme {
         Self {
             theme: Rc::new(Theme::new(&values)),
             values,
+            image: None,
         }
+    }
+
+    /// The same theme once its background image is drawn, or no longer;
+    /// nothing if that changes nothing.
+    fn with_image(&self, image: Option<ImageTones>) -> Option<Self> {
+        (self.image != image).then(|| Self {
+            values: Arc::clone(&self.values),
+            image,
+            theme: Rc::new(Theme::over_image(&self.values, image)),
+        })
     }
 
     /// What replaces this theme when the model asks for `values`: nothing if
@@ -156,6 +177,15 @@ pub(crate) fn install(values: Arc<disvoice_theme::Theme>, cx: &mut App) {
 /// (the backdrop, drawn cached) are notified by `set_global`.
 pub(crate) fn apply(values: &Arc<disvoice_theme::Theme>, cx: &mut App) {
     if let Some(next) = cx.global::<ActiveTheme>().replaced_by(values) {
+        cx.set_global(next);
+        cx.refresh_windows();
+    }
+}
+
+/// Tones of the background image that is drawn, told by the backdrop once it
+/// has it; the windows are redrawn if they change.
+pub(crate) fn show_image(image: Option<ImageTones>, cx: &mut App) {
+    if let Some(next) = cx.global::<ActiveTheme>().with_image(image) {
         cx.set_global(next);
         cx.refresh_windows();
     }

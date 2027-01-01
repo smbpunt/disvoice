@@ -12,6 +12,7 @@ use super::super::intent::{CardTarget, DirectIntent, Intent, LevelTarget, Notify
 use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
+use super::super::palette::NamedColor;
 use super::excerpt::{ExcerptLook, ExcerptPart, message_parts};
 use super::{ActionView, MemberView, MembersView, badge, call, groups};
 use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
@@ -262,6 +263,7 @@ pub(super) fn participants(
                     .voice_channel_of(user)
                     .and_then(|channel| call::in_voice(state, channel, lang)),
                 status: status(state, user, me),
+                color: NamedColor::of(state.shown_role(user)),
                 name,
                 menu: groups::participant_menu(model, state, (server, conversation, user), online),
             }

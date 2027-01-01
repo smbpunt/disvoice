@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use disvoice_client_core::app::{BlobImage, blob_images, grain_tile, vignette_image};
-use disvoice_theme::Grain;
+use disvoice_theme::{Grain, ImageTones};
 use gpui::{RenderImage, Task};
 use image::{Frame, RgbaImage};
 
@@ -111,7 +111,8 @@ impl Prepared {
 pub(super) enum Picture {
     /// Being decoded; dropping the task forgets its result.
     Decoding(Task<()>),
-    Ready(Arc<RenderImage>),
+    /// With its lightest and darkest colors.
+    Ready(Arc<RenderImage>, Option<ImageTones>),
     /// Damaged or too large: the theme applies without it.
     Refused,
 }
@@ -120,7 +121,15 @@ impl Picture {
     /// The image, once decoded.
     pub(super) fn image(&self) -> Option<&Arc<RenderImage>> {
         match self {
-            Self::Ready(image) => Some(image),
+            Self::Ready(image, _) => Some(image),
+            Self::Decoding(_) | Self::Refused => None,
+        }
+    }
+
+    /// Its tones, once decoded.
+    pub(super) fn tones(&self) -> Option<ImageTones> {
+        match self {
+            Self::Ready(_, tones) => *tones,
             Self::Decoding(_) | Self::Refused => None,
         }
     }

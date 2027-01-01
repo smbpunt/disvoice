@@ -10,6 +10,7 @@
 //! count.
 
 mod pairs;
+mod roles;
 mod scene;
 mod shadows;
 
@@ -17,6 +18,7 @@ use crate::color::Rgb;
 use crate::key::ColorKey;
 use crate::theme::Theme;
 use pairs::{Pair, Role};
+pub use roles::RoleColors;
 
 /// Least contrast of a text.
 const TEXT_MINIMUM: f64 = 4.5;

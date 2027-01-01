@@ -15,6 +15,7 @@ use super::rich::{Marks, RichText, rich_text};
 use super::{marks, reactions, replies};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
+use crate::app::palette::NamedColor;
 use crate::state::ServerState;
 use crate::state::rights::{ChannelAction, MessageGesture};
 use crate::state::shown::{Shown, written};
@@ -26,6 +27,9 @@ pub struct MessageView {
     pub id: MessageId,
     /// Nickname of the author.
     pub author: String,
+    /// Color of their highest role (F617); `None` if the server told no such
+    /// role.
+    pub author_color: Option<NamedColor>,
     /// Initials of the author, beside the message (F300).
     pub author_monogram: Monogram,
     /// Picture of the author, once in memory (F300).
@@ -105,6 +109,7 @@ pub(super) fn message_view(
     MessageView {
         id: message.id,
         author_monogram: Monogram::of(&author),
+        author_color: NamedColor::of(state.roles().get(message.author_role)),
         author_photo: model.photo_key(
             state,
             (place.0, message.author_id),

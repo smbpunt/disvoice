@@ -153,6 +153,7 @@ impl ServerState {
     /// of the whole place (F218).
     pub(super) fn history_page(&mut self, page: &History) {
         let messages = &page.messages;
+        self.renamed.seen_on(messages);
         let mut followed = self.renamed.followed(messages);
         if messages
             .iter()

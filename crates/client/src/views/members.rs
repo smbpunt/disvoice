@@ -1,6 +1,6 @@
 //! Online members of the right column (F183): under "En ligne ·
 //! {n}", each with their initials, the badge of their status (F285),
-//! nickname and "En vocal · {salon}" if they are in it.
+//! nickname in the color of their role (F617) and "En vocal · {salon}" if they are in it.
 //! Offline members are not shown: the protocol does not give them.
 //! A click on a member opens their profile (F24).
 
@@ -57,7 +57,7 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
                         .truncate()
                         .text_size(t.text.md)
                         .font_weight(t.weight.medium)
-                        .text_color(t.color.text)
+                        .text_color(t.color.nickname(member.color))
                         .child(SharedString::from(member.name.clone())),
                 )
                 .children(

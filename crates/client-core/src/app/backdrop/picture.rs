@@ -6,7 +6,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use disvoice_theme::{MAX_PREPARED_PIXELS, MAX_PREPARED_SIDE};
+use disvoice_theme::{ImageTones, MAX_PREPARED_PIXELS, MAX_PREPARED_SIDE, Rgb};
 use image::Frame;
 
 use crate::files::display::{DisplayError, StillBounds, decode_within, sides_within};
@@ -52,6 +52,16 @@ impl BackdropPicture {
     pub fn decode(&self) -> Result<Frame, DisplayError> {
         decode_within(&self.0, BOUNDS)
     }
+}
+
+/// Lightest and darkest colors of a decoded background image (F617). Reads
+/// every pixel: call it off the interface thread.
+pub fn frame_tones(frame: &Frame) -> Option<ImageTones> {
+    let pixels = frame.buffer().pixels();
+    ImageTones::of(pixels.map(|pixel| {
+        let [blue, green, red, _] = pixel.0;
+        Rgb::new(red, green, blue)
+    }))
 }
 
 impl PartialEq for BackdropPicture {
@@ -106,6 +116,9 @@ mod tests {
         }
         let frame = picture(2, 2, ImageFormat::Png).decode().unwrap();
         assert_eq!(frame.buffer().get_pixel(0, 0).0, [30, 20, 10, 255]);
+        let only = Rgb::new(10, 20, 30);
+        let tones = frame_tones(&frame).unwrap();
+        assert_eq!((tones.lightest, tones.darkest), (only, only));
     }
 
     /// X8: nothing larger, by its side or by its pixels, nor a damaged file.

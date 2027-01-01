@@ -31,7 +31,7 @@ const EXCLUDED: &str = "client-core/src/app/runtime/measure";
 
 /// Lines allowed to read a role or a right, by file, and why. One more line,
 /// even in these files, makes the test fail.
-const SHOWN: [(&str, &str, &[&str]); 8] = [
+const SHOWN: [(&str, &str, &[&str]); 7] = [
     (
         "client-core/src/state/roles.rs",
         "lists the roles and what an admin set on them, to show it",
@@ -74,11 +74,6 @@ const SHOWN: [(&str, &str, &[&str]); 8] = [
             "Role::Admin => Alert::target(CueKind::Promoted, AlertText::Promoted(server)),",
             "Role::Member => Alert::target(CueKind::Demoted, AlertText::Demoted(server)),",
         ],
-    ),
-    (
-        "client-core/src/app/view/server.rs",
-        "label of my role",
-        &["role: ServersLabel::Role(state.role()).text(lang).to_owned(),"],
     ),
     (
         "client-core/src/admin_tools/users.rs",

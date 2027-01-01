@@ -7,6 +7,7 @@ use disvoice_protocol::{ChannelId, SelfVoice, Status};
 use super::super::intent::CardTarget;
 use super::super::model::AppModel;
 use super::super::monogram::Monogram;
+use super::super::palette::NamedColor;
 use super::super::states::ServerStates;
 use super::voice::PriorityMark;
 use super::{
@@ -111,6 +112,7 @@ pub(super) fn members(
                 } else {
                     user.status
                 },
+                color: NamedColor::of(state.shown_role(user.user_id)),
                 name,
                 menu: None,
             }

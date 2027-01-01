@@ -17,7 +17,7 @@ pub(super) fn shade(color: Rgb) -> Shade {
 }
 
 /// `color` laid on `below`.
-fn over(color: Color, below: Shade) -> Shade {
+pub(super) fn over(color: Color, below: Shade) -> Shade {
     mix(color, f64::from(color.opacity.get()) / 100.0, below)
 }
 

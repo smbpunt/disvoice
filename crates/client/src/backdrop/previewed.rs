@@ -5,7 +5,8 @@ use disvoice_client_core::app::ThemePreviewView;
 use gpui::{Context, Window};
 
 use super::images::{Picture, Prepared};
-use super::{Backdrop, decode, release};
+use super::picture::decode;
+use super::{Backdrop, release};
 use crate::theme::BackdropPaint;
 
 impl Backdrop {

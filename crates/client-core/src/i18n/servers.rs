@@ -1,8 +1,6 @@
 //! Liste des serveurs, ajout d'un serveur, liens d'invitation et accueil
 //! (F01, F05, F65, F70, F104 à F107, F153).
 
-use crate::state::Role;
-
 use super::{Lang, en, fr};
 use crate::app::ServerMenuItem;
 use crate::invite::InviteError;
@@ -31,8 +29,6 @@ pub enum ServersLabel {
     InviteIgnored,
     /// Lien d'invitation copié (F104).
     InviteCopied,
-    /// Rôle en toutes lettres.
-    Role(Role),
     /// Entrée du menu du serveur (F65).
     MenuItem(ServerMenuItem),
     /// Accueil : onglet de la barre du haut et maison d'un serveur (F164, F589).

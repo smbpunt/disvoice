@@ -23,7 +23,7 @@ pub(crate) use drift::drifts;
 pub use drift::{BackdropDrift, BackdropScene, BlobShift};
 pub use grain::{GrainTile, TILE, TileSpan, grain_tile, tile_spans};
 pub use motifs::{VignetteImage, cover, stroke_width, strokes, vignette_image};
-pub use picture::BackdropPicture;
+pub use picture::{BackdropPicture, frame_tones};
 pub use shelf::Shelf;
 
 /// Components 0..1 of a color, in R, G, B order.

@@ -10,6 +10,7 @@ use super::{
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
+use crate::app::palette::NamedColor;
 
 /// Call view: the voice room one is in, its participants large
 /// (F181), or small above the watched shares (F185). The room's chat
@@ -86,6 +87,9 @@ pub struct MemberView {
     pub card: CardTarget,
     /// Nickname.
     pub name: String,
+    /// Color of their highest role (F617); `None` for a participant of a
+    /// conversation who is away and whose role the server did not tell.
+    pub color: Option<NamedColor>,
     /// Initials and tint of their avatar (F160).
     pub monogram: Monogram,
     /// Their picture, once in memory (F300).
