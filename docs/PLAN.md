@@ -14,8 +14,9 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 01/01/2027
 
 - **Publiée** : `0.16.0-beta.1`, le 01/01/2027 ([page](https://github.com/smbpunt/disvoice/releases/tag/v0.16.0-beta.1), [recette](v1.16/acceptance.md), [plan](v1.16/plan.md)) : serveur, musique, Windows et macOS. T265 à T281 faites, CI verte. Avant elle, la `0.15.0-beta.1` n'a pas eu de `.dmg`.
-- **Suite** : les essais et les choix de Bastien ; un retour d'essai passe avant la version suivante.
-- **V1.16, attend Bastien** : les choix X220 à X257 à valider ([decisions.md](v1.16/decisions.md#choix-pris-pendant-le-développement)), d'abord X236, et les 64 essais à la main ([liste](v1.16/manual-tests.md)), aucun fait.
+- **Essais de la V1.16, commencés le 01/01/2027** sous Windows : onze faits et un en partie, sans défaut bloquant ; onze choix validés, aucun refusé.
+- **Suite** : corriger le nom du serveur coupé sans « … » ([retours](v1.16/manual-tests.md#retours-de-la-séance-du-01012027)), puis préparer la V1.17, avec le déplacement de quelqu'un en le glissant ([feuille de route](ROADMAP.md#117--invitations-et-suivi-du-serveur)), à ajouter à sa [spec](v1.17/spec.md).
+- **V1.16, attend Bastien**, sans rien bloquer : 52 essais à faire et un à finir ([liste](v1.16/manual-tests.md)) ; 27 choix ouverts ([decisions.md](v1.16/decisions.md#choix-pris-pendant-le-développement)).
 - L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 

@@ -12,7 +12,7 @@ Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md
 
 ## 1.16 — Rôles et droits
 
-Publiée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste les [essais à la main](v1.16/manual-tests.md).
+Publiée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste les [essais à la main](v1.16/manual-tests.md), commencés le même jour sans défaut bloquant.
 
 Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par rôle suffit.
 
@@ -22,6 +22,7 @@ Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par r
 | --- | --- | --- |
 | Invitations à usage limité | Liens limités en durée ou en nombre, qui peuvent donner un rôle ; lien du serveur désactivable ([spec](v1.17/spec.md)) | 1.17 |
 | Limite de places par canal | Les admins et ceux qui modèrent le vocal entrent quand même | 1.17 |
+| Déplacer quelqu'un en le glissant | D'un vocal à l'autre, dans la liste des canaux, avec « Modérer le vocal » ; important (retour de Bastien du 01/01/2027, en essayant la 1.16). Pas encore dans la spec | 1.17 |
 | Journal des admins         | Historique des actions d'administration et de modération, consultable dans le client | 1.17 |
 | État de la connexion | Ping, paquets perdus, durée de connexion, inactivité, données échangées, adresse IP, comme dans TeamSpeak ; chacun voit la sienne, les admins voient celle de tous | 1.17 |
 

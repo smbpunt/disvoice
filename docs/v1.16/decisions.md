@@ -216,31 +216,31 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 
 ## Choix pris pendant le développement
 
-À valider par Bastien à la fin. Numéros à la suite de X219.
+À valider par Bastien à la fin. Numéros à la suite de X219. Onze validés le 01/01/2027, aucun refusé ; les 27 autres restent ouverts, dont X247, présenté ce jour-là et laissé tel quel sans être tranché.
 
 - **X220** (T265) — `layout_changed` et `role_changed` partent dès l'écriture : pour une configuration, avant `config_applied` et `server_renamed`. Musique coupée : les lectures s'arrêtent avant `server_features_changed`. Canal vocal supprimé : la fin de sa file peut être annoncée avant `voice_left`.
 - **X221** (T265) — Un nettoyage par pages s'arrête si l'admin qui l'a demandé est rétrogradé en route ; ce qui est déjà parti reste effacé.
-- **X222** (T267) — Un modérateur invité dans un vocal réservé (F110) ne « voit » pas ce canal : il n'y modère pas et n'y fait venir personne.
+- **X222** (T267) — Un modérateur invité dans un vocal réservé (F110) ne « voit » pas ce canal : il n'y modère pas et n'y fait venir personne. **Validé par Bastien le 01/01/2027.**
 - **X223** (T267) — Cible inconnue : `not_found`, sauf déplacer ou sortir du vocal, qui répondent « pas en vocal ». Couper le micro d'un inconnu : `not_found` pour un admin, « pas en vocal » pour un modérateur.
 - **X224** (T267) — Un admin change ses propres rôles, sauf le dernier admin. Retirer sa propre accroche ou un lien par le geste de modération reste aux admins : chacun passe par son profil.
 - **X225** (T268) — « Oui » ferme la fenêtre de confirmation tout de suite ; un refus se lit sur la page, et la fenêtre se rouvre si le serveur redemande. L'ouvrir ferme la fiche et enregistre le nom en cours.
-- **X226** (T269) — Une liste ne peut pas exclure un admin : là où « Personne » le refusait, il passe désormais. Seul l'interrupteur du serveur (F542) l'arrête.
-- **X227** (T269) — Parcourir la banque de GIF demande de pouvoir envoyer un fichier quelque part, ou « Voir les membres et leur écrire », ou « Gérer les GIF ».
+- **X226** (T269) — Une liste ne peut pas exclure un admin : là où « Personne » le refusait, il passe désormais. Seul l'interrupteur du serveur (F542) l'arrête. **Validé par Bastien le 01/01/2027.**
+- **X227** (T269) — Parcourir la banque de GIF demande de pouvoir envoyer un fichier quelque part, ou « Voir les membres et leur écrire », ou « Gérer les GIF ». **Validé par Bastien le 01/01/2027.**
 - **X228** (T269) — Un nom de rôle inconnu dans le fichier n'empêche pas le serveur de démarrer : le fichier est laissé tel quel, signalé, et le serveur garde ses derniers réglages.
 - **X229** (T270) — À la création d'un rôle, la couleur se choisit par son nom dans un menu ; au départ, parent « Tout le monde » et couleur bleue. Un droit venu de plusieurs ancêtres cite le plus proche.
 - **X230** (T271) — L'accord vaut pour un effet précis : mêmes canaux, mêmes rôles, mêmes durées, même nombre de porteurs. Le nombre de messages et de fichiers, qui change à chaque seconde, n'en fait pas partie. Un accord devenu sans objet est accepté. 50 canaux listés au plus, avec le total.
-- **X231** (T271) — Supprimer un rôle ne demande rien si personne ne perd la vue d'un canal. Le filtre des membres par rôle prend les porteurs directs, pas ceux des rôles enfants.
+- **X231** (T271) — Supprimer un rôle ne demande rien si personne ne perd la vue d'un canal. Le filtre des membres par rôle prend les porteurs directs, pas ceux des rôles enfants. **Validé par Bastien le 01/01/2027.**
 - **X232** (T271) — « Voir comme » dit « ne voit pas le canal » avant « musique et vidéos désactivées ».
 - **X233** (T272) — Les nombres du filtre me comptent, avec connectés et absents, et suivent la recherche. « + » est masqué quand il n'y a rien à donner.
 - **X234** (T272) — « Gérer les membres » perdu pendant qu'on tape le pseudo d'un autre : il n'est pas envoyé, le bandeau le dit, et un bannissement en préparation se ferme. Un membre qui sort du filtre « Visiteurs » pendant la saisie : le pseudo tapé est enregistré.
-- **X235** (T273) — Un bannissement retire l'accès aux canaux. Levé, l'accès repart de ce moment ; temporaire et fini, du retour de la personne : ce qui s'est dit entre-temps reste illisible.
-- **X236** (T273) — Accès perdu et retrouvé dans une même transaction : jamais perdu. Après un vrai retour, ses propres anciens messages ne sont plus lisibles, donc ni modifiables ni supprimables.
-- **X237** (T273) — Un nouvel admin lit un canal « Depuis l'arrivée » qu'il ne voyait pas à partir de sa promotion, comme tout le monde.
+- **X235** (T273) — Un bannissement retire l'accès aux canaux. Levé, l'accès repart de ce moment ; temporaire et fini, du retour de la personne : ce qui s'est dit entre-temps reste illisible. **Validé par Bastien le 01/01/2027.**
+- **X236** (T273) — Accès perdu et retrouvé dans une même transaction : jamais perdu. Après un vrai retour, ses propres anciens messages ne sont plus lisibles, donc ni modifiables ni supprimables. **Validé par Bastien le 01/01/2027.**
+- **X237** (T273) — Un nouvel admin lit un canal « Depuis l'arrivée » qu'il ne voyait pas à partir de sa promotion, comme tout le monde. **Validé par Bastien le 01/01/2027.**
 - **X238** (T274) — « Voir comme » s'ouvre sur le premier canal pour un rôle ou un membre, sur « Tout le monde » pour un canal. Les membres proposés sont les connectés, plus l'absent ouvert par son œil.
 - **X239** (T274) — Un rôle que seuls des bannis portent affiche « Personne, hors membres bannis. »
-- **X240** (T275) — Un invité du vocal parle pendant tout son passage, même s'il vient à voir le canal sans avoir « Parler ». Ce qu'il y a lancé part avec lui. S'il modère ailleurs, il ne modère rien là où il est invité.
+- **X240** (T275) — Un invité du vocal parle pendant tout son passage, même s'il vient à voir le canal sans avoir « Parler ». Ce qu'il y a lancé part avec lui. S'il modère ailleurs, il ne modère rien là où il est invité. **Validé par Bastien le 01/01/2027.**
 - **X241** (T275) — Sans « Écrire », un fichier est refusé pour cette raison, avant « Envoyer des fichiers ». Un fichier déjà reçu en entier mais pas encore joint n'est pas effacé : son envoi dans le canal est refusé.
-- **X242** (T276) — Décocher « Comme la catégorie » garde les mêmes rôles en valeur propre. Choisir une valeur égale à celle qu'on suit la rend propre.
+- **X242** (T276) — Décocher « Comme la catégorie » garde les mêmes rôles en valeur propre. Choisir une valeur égale à celle qu'on suit la rend propre. **Validé par Bastien le 01/01/2027.**
 - **X243** (T276) — « Débit », « Historique » et « Mise en forme » perdent « du canal » : les textes servent aux trois niveaux.
 - **X244** (T277) — Quelqu'un que le visiteur ne croise qu'en vocal apparaît avec le seul rôle affiché à côté de son pseudo, « en ligne » quel que soit son statut.
 - **X245** (T277) — Gagner ou perdre « Voir les membres » renvoie toute la vue. Un modérateur nommé ou un vocal ouvert passe une personne à la fois.
@@ -252,10 +252,10 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X251** (T279) — Dans le fichier, un bloc sans `id` est le rôle d'office de ce `kind`, ou le rôle de ce nom s'il existe ; sinon il est créé. Un `id` inconnu est refusé, un rôle d'office mal placé aussi, avec la ligne.
 - **X252** (T279) — Supprimer un rôle par le fichier fait passer ses enfants à son parent, comme dans le client. Un rôle encore cité dans une liste est refusé à cette ligne.
 - **X253** (T279) — Dans un plan, un rôle créé compte comme celui dont il descend, et un canal créé n'est pas une ouverture. Au-delà de 50 canaux, une ligne dit combien d'autres s'ouvrent.
-- **X254** (T279) — En ligne de commande, l'accord se donne par le code affiché, pas par un « oui » : on n'accepte que ce qu'on a lu. Le bot n'exige un code que pour les suppressions ; pour une ouverture, il a la consigne de demander.
+- **X254** (T279) — En ligne de commande, l'accord se donne par le code affiché, pas par un « oui » : on n'accepte que ce qu'on a lu. Le bot n'exige un code que pour les suppressions ; pour une ouverture, il a la consigne de demander. **Validé par Bastien le 01/01/2027.**
 - **X255** (T280) — Si un admin a coupé mon micro et que je n'ai pas « Parler », c'est la coupure qui s'affiche. Sans « Parler », pas d'alerte « On ne vous entend pas ».
 - **X256** (T280) — Un canal qui se ferme affiche un bandeau qui le nomme, un seul si je quitte aussi son vocal. La fiche de quelqu'un croisé en vocal ou en privé reste ouverte, même si le serveur ne la donne plus.
-- **X257** (T281) — Ce qu'un rôle peut maintenant faire se dit « un modérateur », et non plus « un admin » : expulsé, banni, déplacé, sorti du vocal, micro coupé, partage ou webcam arrêté, profil changé, aperçu retiré. « Un admin » reste pour « nommé admin » et « retiré le rôle admin ». Une action refusée dit « Vous n'avez pas ce droit » au lieu de « Action réservée aux admins ».
+- **X257** (T281) — Ce qu'un rôle peut maintenant faire se dit « un modérateur », et non plus « un admin » : expulsé, banni, déplacé, sorti du vocal, micro coupé, partage ou webcam arrêté, profil changé, aperçu retiré. « Un admin » reste pour « nommé admin » et « retiré le rôle admin ». Une action refusée dit « Vous n'avez pas ce droit » au lieu de « Action réservée aux admins ». **Validé par Bastien le 01/01/2027.**
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

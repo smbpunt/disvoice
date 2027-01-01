@@ -457,21 +457,21 @@ Premiers essais de la `0.15.0-beta.1` par Bastien le 31/12/2026, sous Windows, s
 
 ## 11 undecies. Rôles et droits V1.16
 
-Aucun essai fait, rien vu à l'écran. Préparation et texte entier : [V1.16](v1.16/manual-tests.md). S'il faut choisir : les essais en gras.
+Onze essais faits le 01/01/2027 et un en partie, sous Windows, sans défaut bloquant ([retours](v1.16/manual-tests.md#retours-de-la-séance-du-01012027)). Préparation et texte entier : [V1.16](v1.16/manual-tests.md). S'il faut choisir : les essais en gras.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | **T267.1**, T269.1, T267.3, T267.4 | Mise à jour d'une copie d'un vrai serveur : messages gardés, visiteurs, ancien fichier mis de côté ; ancienne version refusée des deux côtés. | |
 | T270.1, T270.2 à T270.8 | Onglet « Rôles » : créer, glisser, droits venus du parent, refus clairs, 860 pixels. | |
-| **T272.1**, T272.2 à T272.5 | Donner et retirer des rôles, filtre « Visiteurs », page d'administration d'un non-admin. | |
-| **T276.1**, T276.2 à T276.5, T268.1 à T268.3 | « Qui peut ? » et réglages aux trois niveaux, clavier, deux admins à la fois ; glisser comme avant. | |
+| **T272.1**, T272.2 à T272.5 | Donner et retirer des rôles, filtre « Visiteurs », page d'administration d'un non-admin. | T272.1 fait le 01/01 (Windows) |
+| **T276.1**, T276.2 à T276.5, T268.1 à T268.3 | « Qui peut ? » et réglages aux trois niveaux, clavier, deux admins à la fois ; glisser comme avant. | T276.1 fait le 01/01 (Windows) |
 | **T274.1**, T274.2, T274.3, T271.1 | Fenêtre d'accord : ce qui s'ouvre, ce qui se ferme, ce qui est gardé moins longtemps. | |
 | **T274.4**, T274.5 | « Voir comme » : raisons lisibles, en anglais, fenêtre étroite. | |
-| **T269.2**, **T277.1**, T277.2 à T277.4, T280.5 | Visiteur : ce qu'il voit, ce qu'il apprend, messages privés. | |
-| **T275.1**, T275.2, T275.3, T265.1, T265.2, T269.3, T269.4, T266.1 | À deux : un droit retiré agit tout de suite, en vocal comme dans le chat. | |
-| T273.1 à T273.3 | Lire depuis l'accès au canal, et non depuis l'arrivée. | |
-| **T280.1**, T280.2 à T280.4, T281.1 | Ce que dit l'application quand on n'a pas un droit ; bandeau d'un modérateur. | |
-| **T278.1**, T278.2 à T278.6 | Couleur des pseudos : thèmes, image de fond, fluidité. | |
+| **T269.2**, **T277.1**, T277.2 à T277.4, T280.5 | Visiteur : ce qu'il voit, ce qu'il apprend, messages privés. | T269.2, T277.1, T277.3 faits le 01/01 (Windows) |
+| **T275.1**, T275.2, T275.3, T265.1, T265.2, T269.3, T269.4, T266.1 | À deux : un droit retiré agit tout de suite, en vocal comme dans le chat. | T275.1 fait le 01/01 (Windows) |
+| T273.1 à T273.3 | Lire depuis l'accès au canal, et non depuis l'arrivée. | T273.2 fait le 01/01 (Windows) |
+| **T280.1**, T280.2 à T280.4, T281.1 | Ce que dit l'application quand on n'a pas un droit ; bandeau d'un modérateur. | T280.1, T280.2, T280.3, T281.1 faits le 01/01 (Windows) |
+| **T278.1**, T278.2 à T278.6 | Couleur des pseudos : thèmes, image de fond, fluidité. | T278.1 en partie le 01/01 (Windows) : deux thèmes sombres ; restent les trois autres |
 | T269.6, T279.2 à T279.5 | Fichier, bot, MCP et ligne de commande. | |
 
 ## 12. Mesures chiffrées
@@ -515,7 +515,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.13 : 18 choix de cadrage (C1 à C18, présentés à Bastien le 24/12/2026 ; C9 et C12 changés par ses réponses) et X1 à X36 (pris en route), résumés des plus lourds aux plus techniques dans la [recette](v1.13/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.13/decisions.md](v1.13/decisions.md). À regarder en premier : X6, X8, X10, X18, X29, X30 et X31 ; le fond animé sous Windows attend T188.1.
 - V1.14 : 21 choix de cadrage (C1 à C21), X1 à X76 (pris en route pour les vidéos), X77 à X91 (acceptés le 28/12/2026, sauf X80 et X87, annulés) et X92 à X145 (pris en codant la `0.14.0-beta.2`), plus X146 à X163 (pris en préparant puis en codant la `0.14.0-beta.3` ; X154 est déjà tranché), résumés des plus visibles aux plus techniques dans la recette : [vidéos](v1.14/acceptance.md#choix-pris-en-route-à-valider), [musique, corrections et interface](v1.14/acceptance.md#choix-de-la-0140-beta2-à-valider), puis [retours d'essais](v1.14/acceptance.md#choix-de-la-0140-beta3-à-valider) ; détail dans [v1.14/decisions.md](v1.14/decisions.md). À regarder en premier : X146, X147, X162 et X150, puis X66, X73, X75, X70, X71 et X18, puis X135, X142, X99, X139, X134, X97 et X103.
 - V1.15 : 15 choix de cadrage (D46 à D60) et X167 à X172 sont déjà acceptés. Restent X173 à X192 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.15/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.15/decisions.md](v1.15/decisions.md#choix-pris-pendant-le-développement). À regarder en premier : X184, X181, X185, X178 et X189.
-- V1.16 : X193 à X219 sont acquis. Restent X220 à X257 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.16/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.16/decisions.md](v1.16/decisions.md). À regarder en premier : X236, X235, X237, X226 et X257.
+- V1.16 : X193 à X219 sont acquis, et onze autres validés le 01/01/2027 (X222, X226, X227, X231, X235, X236, X237, X240, X242, X254, X257). Restent les 27 autres de X220 à X256 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.16/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.16/decisions.md](v1.16/decisions.md).
 
 ## Annexe — essais retirés
 

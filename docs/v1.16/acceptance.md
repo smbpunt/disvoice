@@ -242,7 +242,7 @@ cargo build --release -p disvoice-server -p disvoice-client-cli
 
 ## Choix pris en route, à valider
 
-D61 à D83 et X193 à X219 sont déjà acquis. Restent X220 à X257 ; détail dans [decisions.md](decisions.md#choix-pris-pendant-le-développement).
+D61 à D83 et X193 à X219 sont déjà acquis. Sur X220 à X257, onze sont validés le 01/01/2027 : X222, X226, X227, X231, X235, X236, X237, X240, X242, X254 et X257 ; détail dans [decisions.md](decisions.md#choix-pris-pendant-le-développement).
 
 **À regarder en premier**
 
@@ -306,7 +306,7 @@ D61 à D83 et X193 à X219 sont déjà acquis. Restent X220 à X257 ; détail da
 
 ## Essais à la main
 
-Aucun n'est fait. Les 64 essais, de T265.1 à T281.1, sont triés dans [manual-tests.md](manual-tests.md). Quatre autres de la version sont remplacés ou fondus, et quatre plus anciens sont retirés : [liste et raisons](../MANUAL-TESTS.md#annexe--essais-retirés).
+Onze sont faits le 01/01/2027 sous Windows, et un en partie. Les 64 essais, de T265.1 à T281.1, sont triés dans [manual-tests.md](manual-tests.md). Quatre autres de la version sont remplacés ou fondus, et quatre plus anciens sont retirés : [liste et raisons](../MANUAL-TESTS.md#annexe--essais-retirés).
 
 ## Vérifié par la CI seulement
 
