@@ -131,7 +131,7 @@ fn tab_stays_on_the_administration_page(cx: &mut TestAppContext) {
     let (_, cx) = cx.add_window_view(|_, _| Administration { intents });
     cx.run_until_parked();
     let mut said = Vec::new();
-    for _ in 0..9 {
+    for _ in 0..10 {
         cx.update(|window, cx| {
             assert!(step_within(ADMIN_PAGE, Window::focus_next, window, cx));
         });
@@ -142,14 +142,15 @@ fn tab_stays_on_the_administration_page(cx: &mut TestAppContext) {
         said.push(intent);
     }
     let back = Intent::Admin(AdminIntent::Close);
-    assert_eq!((&said[0], &said[8]), (&back, &back));
-    let tabs = said[1..8].iter().map(|intent| match intent {
+    assert_eq!((&said[0], &said[9]), (&back, &back));
+    let tabs = said[1..9].iter().map(|intent| match intent {
         Intent::Admin(AdminIntent::ShowTab(tab)) => *tab,
         other => panic!("a tab expected, got {other:?}"),
     });
     let tabs: Vec<AdminTab> = tabs.collect();
     let in_order = [
         AdminTab::Channels,
+        AdminTab::Roles,
         AdminTab::Members,
         AdminTab::Server,
         AdminTab::Gifs,

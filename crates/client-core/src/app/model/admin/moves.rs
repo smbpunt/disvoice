@@ -153,7 +153,7 @@ impl ChannelOrder {
 
 /// Rank `to` once what is at `from` is taken out; `None`: it comes back to its
 /// place.
-fn without_moved(from: usize, to: usize) -> Option<usize> {
+pub(super) fn without_moved(from: usize, to: usize) -> Option<usize> {
     let rank = if from < to { to - 1 } else { to };
     (rank != from).then_some(rank)
 }

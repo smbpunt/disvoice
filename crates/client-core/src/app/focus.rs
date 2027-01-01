@@ -4,9 +4,9 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, CleanupChoice,
-    DirectIntent, DomainList, Field, Intent, LinkPreviewIntent, ProfileIntent, ReactIntent,
-    SearchIntent, StorageIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminServerIntent,
+    CleanupChoice, DirectIntent, DomainList, Field, Intent, LinkPreviewIntent, ProfileIntent,
+    ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -22,6 +22,8 @@ pub(crate) enum Form {
     Profile(ProfileEntry),
     /// Administration, "Channels" tab.
     AdminChannels(CategoryEntry),
+    /// Administration, "Roles" tab (F592).
+    AdminRoles,
     /// Administration, "Members" tab.
     AdminMembers(BanEntry),
     /// Administration, "Server" tab.
@@ -126,6 +128,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminChannels(CategoryEntry::Hidden) => &[Field::NewChannel],
         // The new category is under the list.
         Form::AdminChannels(CategoryEntry::Shown) => &[Field::NewChannel, Field::NewCategory],
+        Form::AdminRoles => &[Field::NewRole],
         Form::AdminMembers(BanEntry::Hidden) => &[Field::AdminMemberQuery],
         // Under the row of the member, below the search.
         Form::AdminMembers(BanEntry::Shown) => &[Field::AdminMemberQuery, Field::BanDuration],
@@ -177,6 +180,7 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminGifs
         | Form::AdminChannels(CategoryEntry::Hidden)
+        | Form::AdminRoles
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer
         | Form::AdminStorage(_)
@@ -226,6 +230,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::AdminToken => Some(Intent::RedeemToken),
         Field::NewCategory => admin(AdminIntent::Channels(AdminChannelIntent::CreateCategory)),
         Field::NewChannel => admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
+        Field::NewRole => admin(AdminIntent::Roles(AdminRoleIntent::Create)),
         // A name changed in place takes its Enter first (F568).
         Field::Rename => None,
         Field::ServerPassword => admin(AdminIntent::Server(AdminServerIntent::SetPassword)),

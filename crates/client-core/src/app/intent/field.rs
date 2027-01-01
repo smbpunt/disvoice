@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS,
-    MAX_PREVIEW_HOST_CHARS, MAX_SEARCH_CHARS, MAX_TAGLINE_CHARS,
+    MAX_PREVIEW_HOST_CHARS, MAX_ROLE_NAME_CHARS, MAX_SEARCH_CHARS, MAX_TAGLINE_CHARS,
 };
 
 use super::super::TextField;
@@ -30,6 +30,8 @@ pub enum Field {
     NewCategory,
     /// Administration: name of a new channel.
     NewChannel,
+    /// Administration: name of a new role (F592).
+    NewRole,
     /// Name changed in place by its pencil (F568); administration: new name
     /// of a category or a channel.
     Rename,
@@ -75,7 +77,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 29] = [
+    pub const ALL: [Field; 30] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -86,6 +88,7 @@ impl Field {
         Field::AdminToken,
         Field::NewCategory,
         Field::NewChannel,
+        Field::NewRole,
         Field::Rename,
         Field::ServerPassword,
         Field::BanDuration,
@@ -117,6 +120,7 @@ impl Field {
             Field::Composer => Some(MAX_MESSAGE_CHARS),
             Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
             Field::NewCategory | Field::NewChannel | Field::Rename => Some(MAX_NAME_CHARS),
+            Field::NewRole => Some(MAX_ROLE_NAME_CHARS),
             Field::BanDuration => Some(16),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
             Field::Search | Field::GifQuery => Some(MAX_SEARCH_CHARS),
@@ -152,6 +156,7 @@ impl Field {
             | Field::AdminToken
             | Field::NewCategory
             | Field::NewChannel
+            | Field::NewRole
             | Field::Rename
             | Field::ServerPassword
             | Field::BanDuration
@@ -201,6 +206,7 @@ impl Field {
             | Field::AdminToken
             | Field::NewCategory
             | Field::NewChannel
+            | Field::NewRole
             | Field::Rename
             | Field::BanDuration
             | Field::EmojiSearch

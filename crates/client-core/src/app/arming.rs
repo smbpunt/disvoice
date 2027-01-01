@@ -6,15 +6,15 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, GifId, MessageId, PlaybackMedia, PreviewDomain, ProfileLink, Tagline,
-    ThemeId, UserId,
+    AvatarId, ChannelId, GifId, MessageId, PlaybackMedia, PreviewDomain, ProfileLink, RoleId,
+    Tagline, ThemeId, UserId,
 };
 
 use super::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTarget, CardTarget,
-    DirectIntent, DomainList, GifIntent, Intent, LibraryIntent, LinkPreviewIntent,
-    MemberCardIntent, ParticipantIntent, PlaybackOrder, ProfileIntent, QueueOrder,
-    ServerPhotoIntent, ServerThemeIntent, ThemeIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminServerIntent,
+    AdminTarget, CardTarget, DirectIntent, DomainList, GifIntent, Intent, LibraryIntent,
+    LinkPreviewIntent, MemberCardIntent, ParticipantIntent, PlaybackOrder, ProfileIntent,
+    QueueOrder, ServerPhotoIntent, ServerThemeIntent, ThemeIntent,
 };
 use super::library::FolderId;
 use super::themes::library::ImportedId;
@@ -38,6 +38,9 @@ pub enum ArmTarget {
     /// A category, whose channels stay, or a channel with its history
     /// (F574, F580).
     Place(ServerId, AdminTarget),
+    /// A role created by the admins; what descends from it goes to its parent
+    /// (F596).
+    Role(ServerId, RoleId),
     /// A GIF of the library; the messages already sent keep it (F588).
     Gif(ServerId, GifId),
     /// The connection of a member, from their row of the administration (F585).
@@ -99,6 +102,9 @@ impl ArmTarget {
             }
             Self::Place(_, target) => {
                 Intent::Admin(AdminIntent::Channels(AdminChannelIntent::Delete(*target)))
+            }
+            Self::Role(_, role) => {
+                Intent::Admin(AdminIntent::Roles(AdminRoleIntent::Delete(*role)))
             }
             Self::Gif(_, gif) => Intent::Gifs(GifIntent::Remove(gif.clone())),
             Self::Kick(_, user) => {

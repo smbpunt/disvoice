@@ -55,6 +55,8 @@ pub(crate) fn placeholder(field: Field) -> Option<AdminLabel> {
         Some(AdminLabel::NewChannel)
     } else if field == Field::NewCategory {
         Some(AdminLabel::NewCategory)
+    } else if field == Field::NewRole {
+        Some(AdminLabel::NewRole)
     } else {
         None
     }

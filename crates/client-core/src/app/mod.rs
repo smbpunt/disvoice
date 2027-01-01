@@ -106,8 +106,8 @@ pub use disvoice_protocol::LinkSite;
 pub use disvoice_protocol::ServerMute;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, PublicKey, Status,
-    UserId,
+    CategoryId, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, PublicKey, RightState,
+    RoleId, ServerRight, Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
@@ -148,11 +148,11 @@ pub use intent::VideoIntent;
 /// Actions on one's own webcam (F456, F476).
 pub use intent::WebcamIntent;
 pub use intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminServerIntent, AdminTab, AdminTarget,
-    Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent, KeyPress,
-    LogLevelFilter, MemberList, Moderation, ModifierKey, Modifiers, ParticipantIntent, PlaceSpot,
-    SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
-    UnheardIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminServerIntent,
+    AdminTab, AdminTarget, Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent,
+    KeyPress, LogLevelFilter, MemberList, Moderation, ModifierKey, Modifiers, ParticipantIntent,
+    PlaceSpot, RoleSpot, SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine,
+    Slider, Step, TrackPoint, UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -280,8 +280,9 @@ pub use view::{
 };
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
-/// Parts of the administration page.
 pub use view::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
+/// Parts of the administration page.
+pub use view::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};
 /// The theme of a server, for its admins (F506).
 pub use view::{AdminThemeView, ThemePreviewView};
 /// Pictures of the thread and the image viewer (F240 to F242).

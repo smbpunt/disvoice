@@ -102,6 +102,7 @@ impl AppModel {
         let placeholder = match edit.target {
             EditTarget::Folder(_)
             | EditTarget::Place(..)
+            | EditTarget::Role(..)
             | EditTarget::Gif(..)
             | EditTarget::Nickname(..)
             | EditTarget::ServerName(_) => String::new(),

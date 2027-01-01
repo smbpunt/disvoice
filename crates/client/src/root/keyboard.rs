@@ -33,6 +33,9 @@ impl Root {
                 if root.list_moves.give_up(window, cx) {
                     return;
                 }
+                if root.role_moves.give_up(window, cx) {
+                    return;
+                }
                 if root.beside_the_field(window, cx) {
                     root.pending_focus = Some((root.view.focus, FocusArrival::Placed));
                     cx.notify();

@@ -248,8 +248,6 @@ pub(super) fn hsla(color: Color) -> Hsla {
 
 impl Colors {
     /// Color of a role (F592), among those a theme already has.
-    // Only the tests draw it until T270.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn named(&self, color: NamedColor) -> Hsla {
         match color {
             NamedColor::White => self.text,

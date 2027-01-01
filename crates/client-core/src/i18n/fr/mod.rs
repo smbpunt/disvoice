@@ -57,6 +57,8 @@ pub(super) mod reactions;
 #[cfg(feature = "share")]
 pub(super) mod replies;
 #[cfg(feature = "share")]
+pub(super) mod roles;
+#[cfg(feature = "share")]
 pub(super) mod search;
 #[cfg(feature = "share")]
 pub(super) mod servers;

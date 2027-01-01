@@ -11,17 +11,18 @@ use super::super::super::intent::{AdminTab, CardTarget, Field};
 use super::super::super::library::FolderName;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
+use super::super::admin::roles::refusal as role_refusal;
 use super::super::gifs::gif_name;
 use super::super::groups::{manager_only, parse_name};
 use super::super::nickname::nickname_taken;
 use super::super::transfers::sending::request_why;
 use crate::i18n::{
-    ConnectionText, GifText, GroupLabel, LibraryLabel, Notice, ProfileText, ServersLabel,
-    Translated,
+    AdminAction, ConnectionText, GifText, GroupLabel, LibraryLabel, Notice, ProfileText,
+    ServersLabel, Translated,
 };
 use crate::servers::{ConnectionStatus, RequestError, ServerId};
 
-use super::{Row, admin};
+use super::{Row, admin, roles};
 
 impl AppModel {
     /// The pencil: the field opens on the name, its text selected. The one
@@ -58,6 +59,7 @@ impl AppModel {
                 Some(group.name().map(ToString::to_string).unwrap_or_default())
             }
             EditTarget::Place(server, place) => self.place_to_rename(server, place, states),
+            EditTarget::Role(server, role) => self.role_to_rename(server, role, states),
             EditTarget::Gif(server, ref gif) => self.gif_to_change(server, gif),
             EditTarget::Nickname(server, user) => {
                 self.nickname_to_change(CardTarget::new(server, user), states)
@@ -83,6 +85,7 @@ impl AppModel {
                 })),
             },
             EditTarget::Place(_, place) => admin::judged(place, typed),
+            EditTarget::Role(..) => roles::judged(typed),
             EditTarget::Gif(..) => gif_name(typed),
             EditTarget::ServerName(_) => admin::judged_server(typed),
             EditTarget::Nickname(..) => match Nickname::new(typed.trim()) {
@@ -160,6 +163,7 @@ impl AppModel {
                 self.send_name((server, target), name, ClientMessage::Profile(request))
             }
             EditTarget::Place(server, place) => self.save_place(server, place, name),
+            EditTarget::Role(server, role) => self.save_role_name(server, role, name),
             EditTarget::Gif(server, gif) => self.save_gif_name(server, gif, name),
             EditTarget::ServerName(server) => self.save_server_name(server, name),
         }
@@ -223,6 +227,7 @@ impl AppModel {
             EditTarget::Folder(_)
             | EditTarget::Group(..)
             | EditTarget::Place(..)
+            | EditTarget::Role(..)
             | EditTarget::Nickname(..)
             | EditTarget::ServerName(_) => Vec::new(),
         }
@@ -238,6 +243,7 @@ impl AppModel {
             EditTarget::Nickname(..) if nickname_taken(error) => {
                 Translated::new(|lang| ProfileText::NicknameTaken.text(lang))
             }
+            EditTarget::Role(..) => role_refusal(AdminAction::RenameRole, error, zone),
             EditTarget::Gif(..) => {
                 let refused = GifText::RenameFailed(request_why(error));
                 Translated::new(|lang| refused.text(lang))
@@ -258,6 +264,7 @@ impl AppModel {
             EditTarget::Folder(_) => {}
             EditTarget::Group(..) => self.group_failed(error),
             EditTarget::Place(..) => self.place_name_failed(error),
+            EditTarget::Role(..) => self.role_name_failed(error),
             EditTarget::Gif(..) => {
                 let refused = GifText::RenameFailed(request_why(error));
                 self.tell(Notice::new(|_| &refused));
@@ -281,6 +288,7 @@ impl AppModel {
                     && self.chat_shown(states) == Some((server, channel)),
             ),
             EditTarget::Place(server, place) => self.place_row(server, place, states),
+            EditTarget::Role(server, role) => self.role_row(server, role, states),
             EditTarget::ServerName(server) => (
                 self.slot(server).is_some(),
                 self.admin_tab_in_front(server, AdminTab::Server),

@@ -123,6 +123,7 @@ impl AddServerForm {
             | Field::AdminToken
             | Field::NewCategory
             | Field::NewChannel
+            | Field::NewRole
             | Field::Rename
             | Field::ServerPassword
             | Field::BanDuration

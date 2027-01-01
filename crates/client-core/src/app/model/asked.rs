@@ -7,6 +7,7 @@ use disvoice_protocol::ServerMessage;
 use super::super::command::{Asked, Command, Purpose};
 use super::super::states::ServerStates;
 use super::AppModel;
+use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
@@ -85,6 +86,9 @@ impl AppModel {
             (Purpose::PlaybackOrder(ticket), result) => {
                 self.playback_order_answered(ticket, result);
                 Vec::new()
+            }
+            (Purpose::Admin(AdminAction::CreateRole), Err(error)) => {
+                self.role_not_created(server, &error, states)
             }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),

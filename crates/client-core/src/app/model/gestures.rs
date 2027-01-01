@@ -6,6 +6,7 @@
 mod admin;
 mod members;
 mod names;
+mod roles;
 mod waits;
 
 use std::ops::ControlFlow;

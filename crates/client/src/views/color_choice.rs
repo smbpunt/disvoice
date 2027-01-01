@@ -14,8 +14,6 @@ use crate::tooltip::Tooltip;
 /// The nine colours side by side, `chosen` with a ring; `pick` says what a
 /// press sends. `id`: a name of its own on the page. Tab goes from one to the
 /// next, Enter and Space choose it.
-// Only the tests draw it until T270.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(super) fn color_choice(
     id: &str,
     chosen: NamedColor,

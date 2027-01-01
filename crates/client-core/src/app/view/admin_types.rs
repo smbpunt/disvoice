@@ -1,7 +1,9 @@
 //! Administration page (F40, F575), as the interface draws it; what a tab shows is
 //! described by its module.
 
-use super::admin::{AdminChannelsView, AdminMembersView, AdminQuestionView, AdminServerView};
+use super::admin::{
+    AdminChannelsView, AdminMembersView, AdminQuestionView, AdminRolesView, AdminServerView,
+};
 use super::member_card::MemberCardView;
 use crate::app::intent::AdminTab;
 
@@ -25,6 +27,8 @@ pub struct AdminView {
     pub error: Option<String>,
     /// "Channels" tab.
     pub channels: AdminChannelsView,
+    /// "Roles" tab.
+    pub roles: AdminRolesView,
     /// "Members" tab.
     pub members: AdminMembersView,
     /// "Server" tab.

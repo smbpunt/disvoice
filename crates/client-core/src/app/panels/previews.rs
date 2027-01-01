@@ -113,6 +113,7 @@ pub(crate) fn list_of(field: Field) -> Option<DomainList> {
         | Field::AdminToken
         | Field::NewCategory
         | Field::NewChannel
+        | Field::NewRole
         | Field::Rename
         | Field::ServerPassword
         | Field::BanDuration

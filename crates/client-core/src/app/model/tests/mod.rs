@@ -13,6 +13,7 @@ mod admin_page;
 mod admin_page_away;
 mod admin_page_escape;
 mod admin_question;
+mod admin_roles;
 mod admin_server_name;
 mod admin_theme;
 mod admin_theme_leaving;

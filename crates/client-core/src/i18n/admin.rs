@@ -62,6 +62,20 @@ pub enum AdminAction {
     PlaybackSwitch,
     /// State of the music program, asked for (F546).
     PlaybackStatus,
+    /// Creation of a role (F592).
+    CreateRole,
+    /// Rename of a role.
+    RenameRole,
+    /// Colour of a role.
+    RoleColor,
+    /// Parent of a role.
+    RoleParent,
+    /// Right given to a role, or taken back.
+    RoleRight,
+    /// Move of a role (F595).
+    MoveRole,
+    /// Deletion of a role (F596).
+    DeleteRole,
 }
 
 /// Short label of the administration menu.
@@ -143,6 +157,8 @@ pub enum AdminLabel {
     VoiceKind,
     /// Placeholder of the name of a new channel (F582).
     NewChannel,
+    /// Placeholder of the name of a new role (F592).
+    NewRole,
     /// Opens the field of a new category, and its placeholder (F582).
     NewCategory,
     /// Tooltip of the pencil of a category or a channel.

@@ -117,6 +117,7 @@ impl AppModel {
         let kept = edit.filter(|edit| !edit.is_sent()).map(|edit| &edit.target);
         if let Some(
             EditTarget::Place(..)
+            | EditTarget::Role(..)
             | EditTarget::Gif(..)
             | EditTarget::ServerName(_)
             | EditTarget::Nickname(..),
@@ -150,7 +151,7 @@ impl AppModel {
     }
 
     /// The server as last told, where this tab of it may change it now.
-    fn tab_to_change<'a>(
+    pub(super) fn tab_to_change<'a>(
         &self,
         server: ServerId,
         tab: AdminTab,

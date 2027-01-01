@@ -6,12 +6,14 @@ mod channels;
 mod gifs;
 mod members;
 mod question;
+mod roles;
 mod server;
 
 pub(crate) use channels::ChannelsPanel;
 pub(crate) use gifs::GifsPanel;
 pub(crate) use members::{BanDraft, MembersPanel, ROLE_SELECT, ban_duration, role_select};
 pub(crate) use question::Question;
+pub(crate) use roles::RolesPanel;
 pub(crate) use server::ServerPanel;
 
 use disvoice_protocol::{ChannelId, UserId};
@@ -32,6 +34,8 @@ pub(crate) struct AdminPanel {
     pub(crate) tab: AdminTab,
     /// "Channels" tab.
     pub(crate) channels: ChannelsPanel,
+    /// "Roles" tab.
+    pub(crate) roles: RolesPanel,
     /// "Members" tab.
     pub(crate) members: MembersPanel,
     /// "Server" tab.
@@ -58,6 +62,7 @@ pub(crate) fn owns(field: Field) -> bool {
     match field {
         Field::NewCategory
         | Field::NewChannel
+        | Field::NewRole
         | Field::ServerPassword
         | Field::BanDuration
         | Field::GifQuery
@@ -95,6 +100,7 @@ impl AdminPanel {
             server,
             tab: AdminTab::Channels,
             channels: ChannelsPanel::new(revisions),
+            roles: RolesPanel::new(revisions),
             members: MembersPanel::new(revisions),
             server_tab: ServerPanel::new(revisions),
             gifs: GifsPanel::new(revisions),
@@ -111,6 +117,7 @@ impl AdminPanel {
     pub(crate) fn field_mut(&mut self, field: Field) -> Option<&mut FieldText> {
         match field {
             Field::NewCategory | Field::NewChannel => self.channels.field_mut(field),
+            Field::NewRole => Some(&mut self.roles.new_name),
             Field::ServerPassword => self.server_tab.field_mut(field),
             Field::BanDuration => self.members.ban.as_mut().map(|ban| &mut ban.custom),
             Field::GifQuery => Some(&mut self.gifs.search),
@@ -143,7 +150,8 @@ impl AdminPanel {
 
     /// Escape closes one thing at a time (F578): the question over the page,
     /// a field, what asks for a confirmation, the choice of a ban, the card,
-    /// the deletion shown, the list unfolded, the settings of a channel;
+    /// the deletion shown, the list unfolded, the settings of a channel or
+    /// of a role;
     /// `false` if there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
@@ -155,6 +163,7 @@ impl AdminPanel {
             || self.storage.drop_preview()
             || self.unfolded.take().is_some()
             || self.channels.settings.take().is_some()
+            || self.roles.settings.take().is_some()
     }
 
     /// Closes the field open on the page.
@@ -194,6 +203,7 @@ impl AdminPanel {
         }
         Some(match self.tab {
             AdminTab::Channels => self.channels.form(),
+            AdminTab::Roles => Form::AdminRoles,
             AdminTab::Members => self.members.form(),
             AdminTab::Server => Form::AdminServer,
             AdminTab::Gifs => Form::AdminGifs,

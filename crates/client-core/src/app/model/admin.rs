@@ -12,9 +12,7 @@ use super::super::panels::Panel;
 use super::super::panels::admin::AdminPanel;
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::i18n::{
-    AdminAction, AdminLabel, AdminText, ConnectionText, MembersLabel, Notice, Translated,
-};
+use crate::i18n::{AdminAction, AdminLabel, AdminText, MembersLabel, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 use crate::state::rights::ServerRight;
@@ -24,6 +22,7 @@ mod member_lists;
 mod members;
 pub(crate) mod moves;
 mod page;
+pub(crate) mod roles;
 mod server;
 
 /// Administration request and its name, to explain a refusal.
@@ -97,10 +96,16 @@ impl AppModel {
         {
             panel.channels.moving = None;
         }
+        if action == AdminAction::MoveRole
+            && let Some(Panel::Admin(panel)) = self.panel.as_mut()
+            && panel.server == server
+        {
+            panel.roles.moving = None;
+        }
         // Another admin deleted it first (F569).
         let deletes = matches!(
             action,
-            AdminAction::DeleteChannel | AdminAction::DeleteCategory
+            AdminAction::DeleteChannel | AdminAction::DeleteCategory | AdminAction::DeleteRole
         );
         if deletes && *error == RequestError::Rejected(ErrorCode::NotFound) {
             return;
@@ -108,13 +113,18 @@ impl AppModel {
         if self.member_action_failed(server, action, error) {
             return;
         }
-        let zone = self.zone;
-        let last_admin = members::keeps_last_admin(action, error);
+        let reason = match members::keeps_last_admin(action, error) {
+            true => Translated::new(|lang| MembersLabel::LastAdmin.text(lang).to_owned()),
+            false => roles::refusal(action, error, self.zone),
+        };
+        self.say_refusal(server, action, &reason);
+    }
+
+    /// Says why `server` refused: in its menu if it is open, otherwise in the
+    /// banner.
+    fn say_refusal(&mut self, server: ServerId, action: AdminAction, reason: &Translated) {
         let text = Notice::new(|lang| {
-            let reason = match last_admin {
-                true => MembersLabel::LastAdmin.text(lang).to_owned(),
-                false => ConnectionText::Request(error.clone(), zone).text(lang),
-            };
+            let reason = reason.text(lang).to_owned();
             AdminText::Failed { action, reason }
         });
         match self.panel.as_mut() {
@@ -156,6 +166,7 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Com
             None
         }
         AdminIntent::Channels(action) => return channels::act(form, action, state),
+        AdminIntent::Roles(action) => roles::act(form, action, state),
         AdminIntent::Members(action) => members::act(form, action, state),
         AdminIntent::Server(action) => server::act(form, action),
     };

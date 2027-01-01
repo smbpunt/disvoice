@@ -50,6 +50,8 @@ pub(crate) mod rights;
 pub(crate) mod role;
 pub use role::Role;
 #[cfg(feature = "share")]
+pub(crate) mod roles;
+#[cfg(feature = "share")]
 pub(crate) mod search;
 pub(crate) mod shown;
 mod theme;

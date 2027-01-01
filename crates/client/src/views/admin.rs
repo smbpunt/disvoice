@@ -13,8 +13,8 @@ use gpui::{
 use super::widgets::{caption, error_text, panel};
 use super::{
     Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_question,
-    admin_server, admin_settings, admin_storage, admin_theme, member_card, notice, top_bar,
-    window_controls,
+    admin_roles, admin_server, admin_settings, admin_storage, admin_theme, member_card, notice,
+    top_bar, window_controls,
 };
 use crate::keys::ADMIN_PAGE;
 use crate::theme::Theme;
@@ -32,17 +32,18 @@ pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> An
         .child(tab(admin, ctx, cx).flex_1().min_h_0());
     let (card, question) = (admin.card.as_ref(), admin.question.as_ref());
     let waiting = admin.waiting.is_some();
-    let settings = (admin.tab == AdminTab::Channels)
-        .then(|| {
-            admin_settings::column(
-                &admin.channels,
-                admin.error.as_ref(),
-                top(t),
-                |all| commands(all, waiting, t),
-                ctx,
-            )
-        })
-        .flatten();
+    let refused = admin.error.as_ref();
+    let dim = |all| commands(all, waiting, t);
+    let settings = match admin.tab {
+        AdminTab::Channels => admin_settings::column(&admin.channels, refused, top(t), dim, ctx),
+        AdminTab::Roles => admin_roles::settings::column(&admin.roles, refused, top(t), dim, ctx),
+        AdminTab::Members
+        | AdminTab::Server
+        | AdminTab::Gifs
+        | AdminTab::Storage
+        | AdminTab::LinkPreviews
+        | AdminTab::Theme => None,
+    };
     let nav = admin_nav::column(admin, &view.controls, ctx);
     columns(nav, centre, settings, t)
         .children(card.map(|card| member_card::render(card, ctx, cx)))
@@ -86,6 +87,7 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let body = match admin.tab {
         AdminTab::Channels => admin_lists::channels_tab(&admin.channels, ctx, cx),
+        AdminTab::Roles => admin_roles::roles_tab(&admin.roles, ctx, cx),
         AdminTab::Members => admin_members::members_tab(&admin.members, ctx, cx),
         AdminTab::Server => admin_server::server_tab(&admin.server, ctx, cx),
         AdminTab::Gifs => match &admin.gifs {
@@ -118,9 +120,13 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             removal.map(|removal| admin_storage::removal(removal, ctx).max_w(t.size.settings_page)),
         )
         .child(
-            scrolled(admin.tab, body, t).when(admin.tab == AdminTab::Channels, |list| {
-                ctx.list_moves.scrolls(list)
-            }),
+            scrolled(admin.tab, body, t)
+                .when(admin.tab == AdminTab::Channels, |list| {
+                    ctx.list_moves.scrolls(list)
+                })
+                .when(admin.tab == AdminTab::Roles, |list| {
+                    ctx.role_moves.scrolls(list)
+                }),
         );
     framed(t)
         .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
@@ -163,8 +169,10 @@ pub(super) fn scrolled(shown: AdminTab, body: Div, t: &Theme) -> Stateful<Div> {
             AdminTab::Gifs => body.flex_grow().flex_shrink_0().max_w(t.size.settings_page),
             // Forms: their fields are no wider than in a window.
             AdminTab::Server | AdminTab::LinkPreviews => body.flex_none().max_w(t.size.dialog),
-            AdminTab::Channels | AdminTab::Members | AdminTab::Storage | AdminTab::Theme => {
-                body.flex_none().max_w(t.size.settings_page)
-            }
+            AdminTab::Channels
+            | AdminTab::Roles
+            | AdminTab::Members
+            | AdminTab::Storage
+            | AdminTab::Theme => body.flex_none().max_w(t.size.settings_page),
         })
 }

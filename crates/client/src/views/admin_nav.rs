@@ -4,7 +4,8 @@
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, ControlsView, Intent};
 use disvoice_client_core::i18n::{
-    AdminLabel, AdminText, GifLabel, Lang, LinkPreviewLabel, ServerThemeLabel, StorageLabel,
+    AdminLabel, AdminText, GifLabel, Lang, LinkPreviewLabel, RolesLabel, ServerThemeLabel,
+    StorageLabel,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -19,8 +20,9 @@ use crate::intents::Intents;
 use crate::theme::Theme;
 
 /// The tabs, in the order of the column.
-const TABS: [AdminTab; 7] = [
+const TABS: [AdminTab; 8] = [
     AdminTab::Channels,
+    AdminTab::Roles,
     AdminTab::Members,
     AdminTab::Server,
     AdminTab::Gifs,
@@ -103,6 +105,7 @@ fn row(shown: AdminTab, open: bool, intents: &Intents, lang: Lang, t: &Theme) ->
 fn id(tab: AdminTab) -> &'static str {
     match tab {
         AdminTab::Channels => "tab-channels",
+        AdminTab::Roles => "tab-roles",
         AdminTab::Members => "tab-members",
         AdminTab::Server => "tab-server",
         AdminTab::Gifs => "tab-gifs",
@@ -115,6 +118,7 @@ fn id(tab: AdminTab) -> &'static str {
 fn label(tab: AdminTab, lang: Lang) -> &'static str {
     match tab {
         AdminTab::Channels => AdminLabel::ChannelsTab.text(lang),
+        AdminTab::Roles => RolesLabel::Tab.text(lang),
         AdminTab::Members => AdminLabel::MembersTab.text(lang),
         AdminTab::Server => AdminLabel::ServerTab.text(lang),
         AdminTab::Gifs => GifLabel::Tab.text(lang),

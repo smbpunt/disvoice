@@ -11,6 +11,7 @@ pub(crate) mod admin_nav;
 pub(crate) mod admin_panel;
 mod admin_previews;
 mod admin_question;
+pub(crate) mod admin_roles;
 mod admin_server;
 mod admin_settings;
 pub(crate) mod admin_storage;
@@ -176,6 +177,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) queue_scroll: &'a queue::QueueScroll,
     /// Moves in the list of the "Canaux" tab, owned by the root (F581).
     pub(crate) list_moves: &'a admin_moves::ListMoves,
+    /// Moves in the list of the "Rôles" tab, owned by the root (F595).
+    pub(crate) role_moves: &'a admin_roles::moves::RoleMoves,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).
     pub(crate) backdrop: &'a Entity<Backdrop>,
 }

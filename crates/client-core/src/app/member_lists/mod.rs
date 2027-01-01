@@ -18,7 +18,8 @@ mod tests;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AvatarId, BanExpiry, MemberEvent, MemberQuery, MemberRequest, Nickname, Timestamp, UserId,
+    AvatarId, BanExpiry, MemberEvent, MemberQuery, MemberRequest, Nickname, Standing, Timestamp,
+    UserId,
 };
 
 pub(crate) use reading::Lists;
@@ -263,6 +264,23 @@ impl MemberLists {
         self.corrected();
     }
 
+    /// A member has other roles, or is protected otherwise.
+    pub(crate) fn ranked(&mut self, user: UserId, standing: &Standing) {
+        for lists in self.lists_at_hand() {
+            let mut members = lists.offline.rows_mut().iter_mut();
+            if let Some(row) = members.find(|row| row.user_id == user) {
+                row.standing.clone_from(standing);
+            }
+        }
+        self.corrected();
+    }
+
+    /// Those shown, and those of a reading under way.
+    fn lists_at_hand(&mut self) -> impl Iterator<Item = &mut Lists> {
+        let reading = self.reading.as_mut().map(|reading| &mut reading.lists);
+        self.shown.as_mut().into_iter().chain(reading)
+    }
+
     /// A page on its way may have been read before the change.
     fn corrected(&mut self) {
         if self.sent.is_some() {
@@ -272,8 +290,7 @@ impl MemberLists {
 
     /// Changes the rows of `user`, those of a reading under way too.
     fn each_of(&mut self, user: UserId, change: impl Fn(&mut Nickname, &mut Option<AvatarId>)) {
-        let reading = self.reading.as_mut().map(|reading| &mut reading.lists);
-        for lists in self.shown.as_mut().into_iter().chain(reading) {
+        for lists in self.lists_at_hand() {
             let members = lists.offline.rows_mut().iter_mut();
             for row in members.filter(|row| row.user_id == user) {
                 change(&mut row.nickname, &mut row.avatar);

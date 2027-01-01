@@ -54,6 +54,7 @@ impl AppModel {
             ArmTarget::Gif(server, gif) => self.gif_to_change(*server, gif).is_some(),
             ArmTarget::Kick(server, user) => self.member_to_kick(*server, *user, states),
             ArmTarget::Place(server, target) => self.may_change_place(*server, *target, states),
+            ArmTarget::Role(server, role) => self.may_delete_role(*server, *role, states),
             ArmTarget::Password(server) => self.password_waits(*server, states),
             ArmTarget::Domain(server, list, domain) => {
                 self.domain_waits(*server, (*list, domain), states)

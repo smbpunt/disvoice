@@ -179,6 +179,10 @@ mod replies;
 #[cfg(feature = "share")]
 pub use replies::{ReplyLabel, ReplyText};
 #[cfg(feature = "share")]
+mod roles;
+#[cfg(feature = "share")]
+pub use roles::{RolesLabel, RolesText};
+#[cfg(feature = "share")]
 mod search;
 #[cfg(feature = "share")]
 pub use search::{SearchLabel, SearchText};

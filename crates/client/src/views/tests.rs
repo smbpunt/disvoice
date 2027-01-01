@@ -5,6 +5,7 @@ pub(crate) mod admin_channels;
 mod admin_gifs;
 mod admin_members;
 mod admin_parts;
+mod admin_roles;
 mod admin_theme;
 mod banners;
 mod bubbles;

@@ -3,7 +3,7 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 19] = [
+const FORMS: [Form; 20] = [
     Form::InlineEdit,
     Form::AddServer,
     Form::Password,
@@ -15,6 +15,7 @@ const FORMS: [Form; 19] = [
     Form::Profile(ProfileEntry::NicknameOnly),
     Form::AdminChannels(CategoryEntry::Hidden),
     Form::AdminChannels(CategoryEntry::Shown),
+    Form::AdminRoles,
     Form::AdminMembers(BanEntry::Hidden),
     Form::AdminMembers(BanEntry::Shown),
     Form::AdminServer,
@@ -150,6 +151,10 @@ fn enter_submits_each_form() {
         (
             Field::NewChannel,
             admin(AdminIntent::Channels(AdminChannelIntent::CreateChannel)),
+        ),
+        (
+            Field::NewRole,
+            admin(AdminIntent::Roles(AdminRoleIntent::Create)),
         ),
         (Field::Rename, None),
         (

@@ -91,6 +91,7 @@ impl AppModel {
             }
             Field::NewCategory
             | Field::NewChannel
+            | Field::NewRole
             | Field::Rename
             | Field::ServerPassword
             | Field::BanDuration

@@ -31,7 +31,19 @@ const EXCLUDED: &str = "client-core/src/app/runtime/measure";
 
 /// Lines allowed to read a role or a right, by file, and why. One more line,
 /// even in these files, makes the test fail.
-const SHOWN: [(&str, &str, &[&str]); 11] = [
+const SHOWN: [(&str, &str, &[&str]); 12] = [
+    (
+        "client-core/src/state/roles.rs",
+        "lists the roles and what an admin set on them, to show it",
+        &[
+            "Access::Admin { settings } => settings.as_slice(),",
+            "Access::Member { .. } => &[],",
+            "RoleKind::Admin => Nature::Admin,",
+            "RoleKind::Visitor => Nature::Visitor,",
+            "RoleKind::Custom => Nature::Created,",
+            "RoleKind::Everyone => Nature::Everyone,",
+        ],
+    ),
     (
         "client-core/src/state/role.rs",
         "says whether someone is an admin, to show it, until T272",

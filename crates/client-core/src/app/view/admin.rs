@@ -15,6 +15,7 @@ mod interface_tests;
 mod member_types;
 mod members;
 pub(crate) mod parts;
+mod roles;
 mod server;
 
 pub use channel_settings::ChannelSettingsView;
@@ -24,6 +25,7 @@ pub use member_types::{
     MemberGroupView, MemberSearchView,
 };
 pub use parts::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
+pub use roles::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};
 pub use server::AdminServerView;
 
 pub(super) fn view(
@@ -51,6 +53,7 @@ pub(super) fn view(
             .as_ref()
             .map(|error| error.text(lang).to_owned()),
         channels: channels::tab(model, panel, state),
+        roles: roles::tab(model, panel, state),
         members: members::tab(model, panel, state),
         server: server::tab(model, panel, state),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),

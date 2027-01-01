@@ -8,10 +8,12 @@ use super::SelectId;
 
 mod channels;
 mod members;
+mod roles;
 mod server;
 
 pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
 pub use members::{AdminMemberIntent, BanChoice, MemberList};
+pub use roles::{AdminRoleIntent, RoleSpot};
 pub use server::{AdminServerIntent, VideoLimit};
 
 /// Tab of the admin menu.
@@ -19,6 +21,8 @@ pub use server::{AdminServerIntent, VideoLimit};
 pub enum AdminTab {
     /// Categories and channels (F13, F26).
     Channels,
+    /// Roles: their order, their parents and their rights (F592 to F595).
+    Roles,
     /// Members: kick, ban, promote (F41).
     Members,
     /// Server name and password.
@@ -47,6 +51,8 @@ pub enum AdminIntent {
     Fold(SelectId),
     /// "Channels" tab.
     Channels(AdminChannelIntent),
+    /// "Roles" tab.
+    Roles(AdminRoleIntent),
     /// "Members" tab.
     Members(AdminMemberIntent),
     /// "Server" tab.

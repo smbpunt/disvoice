@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, MemberEvent, ProfileEvent, ServerMessage, UserId,
+    ClientMessage, ErrorCode, MemberEvent, ProfileEvent, RoleEvent, ServerMessage, UserId,
 };
 
 use super::super::super::command::{Asked, Command};
@@ -159,8 +159,8 @@ fn members_tab(panel: Option<&mut Panel>) -> Option<&mut AdminPanel> {
     }
 }
 
-/// What a message changes in the lists: a nickname and a picture where they
-/// are; arrivals, departures, bans and roles by reading them again.
+/// What a message changes in the lists: a nickname, a picture and roles where
+/// they are; arrivals, departures and bans by reading them again.
 fn follow(members: &mut MembersPanel, message: &ServerMessage) {
     let moved = matches!(
         message,
@@ -170,6 +170,11 @@ fn follow(members: &mut MembersPanel, message: &ServerMessage) {
     );
     if moved {
         members.lists.moved();
+    }
+    if let ServerMessage::Roles(RoleEvent::MemberRolesChanged { members: ranked }) = message {
+        for member in ranked.as_slice() {
+            members.lists.ranked(member.user_id, &member.standing);
+        }
     }
     let ServerMessage::Profile(event) = message else {
         return;

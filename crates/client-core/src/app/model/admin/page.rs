@@ -48,7 +48,7 @@ impl AppModel {
                 }
             }
             // From the state of the server, or by `settle_gifs`.
-            AdminTab::Channels | AdminTab::Gifs | AdminTab::Theme => Vec::new(),
+            AdminTab::Channels | AdminTab::Roles | AdminTab::Gifs | AdminTab::Theme => Vec::new(),
             // Sent by `settle_member_lists`.
             AdminTab::Members => {
                 if let Some(panel) = self.admin_page_mut() {
@@ -96,6 +96,9 @@ impl AppModel {
             && panel.channels.moving.as_ref() != Some(&ChannelOrder::of(state))
         {
             panel.channels.moving = None;
+        }
+        if let Some(state) = states.state(server) {
+            self.settle_roles(state);
         }
         // The settings of a channel that is gone empty (F583).
         let open = |panel: &AdminPanel| panel.channels.settings;

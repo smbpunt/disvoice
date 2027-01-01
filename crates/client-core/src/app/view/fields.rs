@@ -48,6 +48,7 @@ impl AppView {
                 | Field::AdminToken
                 | Field::NewCategory
                 | Field::NewChannel
+                | Field::NewRole
                 | Field::Rename
                 | Field::ServerPassword
                 | Field::BanDuration
@@ -96,6 +97,7 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::AdminToken
             | Field::NewCategory
             | Field::NewChannel
+            | Field::NewRole
             | Field::Rename
             | Field::ServerPassword
             | Field::BanDuration
@@ -124,6 +126,7 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
     match field {
         Field::NewCategory => admin.channels.new_category.as_ref(),
         Field::NewChannel => Some(&admin.channels.new_channel),
+        Field::NewRole => Some(&admin.roles.new_name),
         Field::ServerPassword => Some(&admin.server.password),
         Field::BanDuration => admin.members.ban().and_then(|ban| ban.custom.as_ref()),
         Field::AdminMemberQuery => Some(&admin.members.search.field),

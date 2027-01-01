@@ -23,6 +23,7 @@ use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme;
 use crate::views::admin_moves::ListMoves;
+use crate::views::admin_roles::moves::RoleMoves;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
 use crate::views::queue::QueueScroll;
@@ -64,6 +65,8 @@ pub(crate) struct Root {
     queue_scroll: QueueScroll,
     /// Moves in the list of the "Canaux" tab (F581).
     list_moves: ListMoves,
+    /// The same for the "Rôles" tab (F595).
+    role_moves: RoleMoves,
     /// Backdrop of the window, for the preview of the theme (F494).
     backdrop: Entity<Backdrop>,
     _engine: AppHandle,
@@ -132,6 +135,7 @@ impl Root {
             thumbnails: Thumbnails::default(),
             queue_scroll: QueueScroll::default(),
             list_moves: ListMoves::default(),
+            role_moves: RoleMoves::default(),
             backdrop,
             _engine: engine,
             _views: stream,
@@ -294,6 +298,7 @@ impl Render for Root {
         // the zones of the title bar.
         self.places.clear();
         self.list_moves.follow(&view);
+        self.role_moves.follow_roles(&view);
         self.open_list.window.set(window.viewport_size());
         let ctx = Ctx {
             theme: &theme,
@@ -311,6 +316,7 @@ impl Render for Root {
             thumbnails: &self.thumbnails,
             queue_scroll: &self.queue_scroll,
             list_moves: &self.list_moves,
+            role_moves: &self.role_moves,
             backdrop: &self.backdrop,
         };
         self.keys(&view, cx)

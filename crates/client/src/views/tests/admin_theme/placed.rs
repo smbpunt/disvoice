@@ -56,6 +56,7 @@ impl Render for Page {
             thumbnails: &Default::default(),
             queue_scroll: &Default::default(),
             list_moves: &Default::default(),
+            role_moves: &Default::default(),
             backdrop: &self.backdrop,
         };
         let nav = div().flex_none().w(t.size.settings_column).h_full();
