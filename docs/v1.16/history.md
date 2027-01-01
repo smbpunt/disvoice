@@ -109,3 +109,18 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **F617** : `the_roles_are_readable_on_the_themes_of_the_application`, `…_on_an_imported_theme`, `…_over_a_background_image`, `a_theme_nobody_can_read_gets_the_best_there_is`, `a_nickname_has_the_color_of_the_dot_of_its_role`, `model/tests/nickname_colors.rs` ; vrai serveur : `the_nickname_of_someone_gone_follows_their_roles`.
   - **Limite** : dans un groupe, un participant absent et pas vu depuis la connexion n'a pas de couleur.
   - **Revue** : `code-review medium`, deux remarques, corrigées.
+
+## Étape 158
+
+- [x] **T279** — Serveur : rôles dans le fichier, MCP, bot et ligne de commande (dev senior, sensible).
+  - **Fait le 01/01/2027** : blocs `[[roles]]` lus, comparés et réécrits avec leurs commentaires ; fichier incohérent refusé en entier, avec la ligne. Le plan a une ligne `expose` par canal que plus de rôles verraient (`provisioning/exposure.rs`), jugée par la même décision que l'accord. `disvoice-cli roles`, et `--confirm <code>` là où le serveur demande un accord. `PROTOCOL.md`, `MCP.md`, `BOT.md` et `README.md` à jour.
+  - **F618** : `each_field_of_a_role_is_read_planned_and_patched`, `every_setting_of_the_file_applies_and_stays`, `a_renamed_role_is_renamed_in_the_lists`, `inconsistent_roles_are_refused_with_their_line`, `a_built_in_role_missing_or_out_of_place_is_refused_with_a_line` ; vrai serveur : `the_roles_of_the_file_are_those_of_the_clients`, `what_a_client_does_to_the_roles_is_written_in_the_file`. **X212** : `a_plan_says_what_it_shows_*`, `a_plan_says_what_it_opens_and_deletes`. **F89** : `a_role_is_only_deleted_when_allowed_*`.
+  - **F597** : `a_newcomer_reads_and_writes_in_the_welcome_channel_and_nothing_else`, action par action, depuis le fichier fourni.
+  - **Accord** : `a_channel_that_opens_moves_once_agreed_to`, `a_category_whose_channels_open_is_deleted_once_agreed_to`, `a_role_is_managed_from_the_command_line`.
+  - **Limites** : une modification du fichier pendant les quelques millisecondes où le serveur le réécrit peut être perdue (déjà le cas avant) ; deux enregistrements rapides peuvent créer deux fois un canal sans `id` (lu dans le code, pas reproduit).
+  - **Revue** : `code-review medium`, quatre remarques, corrigées ; lecture du fichier, plan, écriture et ligne de commande lus par l'orchestrateur.
+- [x] **T280** — Client : l'application selon mes droits (dev senior, normale).
+  - **Fait le 01/01/2027** : saisie remplacée par sa raison, brouillon, réponse et modification retrouvés au retour du droit ; micro grisé et « Écoute seulement » ; conversation en lecture seule sans « Voir les membres et leur écrire » ; canal fermé pendant qu'on le lit ; aucun canal (X215). La limite de T275 (« Action réservée aux admins ») est levée.
+  - **F605, F607** : `lost_rights.rs` (`a_draft_waits_behind_the_reason_until_i_may_write_again`, `writing_and_reacting_are_two_rights`, `a_refusal_on_the_way_gives_the_true_reason`, `the_channel_i_read_closes`, `no_channel_is_open_to_me`), `listen_only.rs`. **F602, F603, F321, F375, F378** : `visitor.rs`. Vrai serveur : `the_rights_of_a_channel_follow_the_admin`, `a_visitor_reads_what_is_written_to_them`.
+  - **Limites** : la fiche d'un simple auteur s'ouvre chez un visiteur le temps de la réponse du serveur, puis se ferme ; les fichiers joints au brouillon d'un canal qui disparaît sont oubliés, le texte reste. Rendu non regardé.
+  - **Revue** : `code-review medium`, quatre remarques, corrigées.

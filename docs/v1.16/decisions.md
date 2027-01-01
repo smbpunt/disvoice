@@ -249,6 +249,12 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X248** (T277) — Bloquer quelqu'un dont on ne peut pas connaître le pseudo répond « introuvable ». Un bloqué garde son pseudo dans la liste, sans sa photo si on ne le connaît plus.
 - **X249** (T278) — Si aucune teinte n'est lisible sur un thème, le pseudo devient blanc ou noir, au plus lisible. Sur un thème clair, « Blanc » devient presque noir.
 - **X250** (T278) — La couleur du rôle vaut aussi en privé, dans les groupes et dans la colonne des participants. Un pseudo cité garde la sienne ; un rôle inconnu donne la couleur normale du texte.
+- **X251** (T279) — Dans le fichier, un bloc sans `id` est le rôle d'office de ce `kind`, ou le rôle de ce nom s'il existe ; sinon il est créé. Un `id` inconnu est refusé, un rôle d'office mal placé aussi, avec la ligne.
+- **X252** (T279) — Supprimer un rôle par le fichier fait passer ses enfants à son parent, comme dans le client. Un rôle encore cité dans une liste est refusé à cette ligne.
+- **X253** (T279) — Dans un plan, un rôle créé compte comme celui dont il descend, et un canal créé n'est pas une ouverture. Au-delà de 50 canaux, une ligne dit combien d'autres s'ouvrent.
+- **X254** (T279) — En ligne de commande, l'accord se donne par le code affiché, pas par un « oui » : on n'accepte que ce qu'on a lu. Le bot n'exige un code que pour les suppressions ; pour une ouverture, il a la consigne de demander.
+- **X255** (T280) — Si un admin a coupé mon micro et que je n'ai pas « Parler », c'est la coupure qui s'affiche. Sans « Parler », pas d'alerte « On ne vous entend pas ».
+- **X256** (T280) — Un canal qui se ferme affiche un bandeau qui le nomme, un seul si je quitte aussi son vocal. La fiche de quelqu'un croisé en vocal ou en privé reste ouverte, même si le serveur ne la donne plus.
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

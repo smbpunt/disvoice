@@ -79,3 +79,16 @@ Partie V1.16 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rien ici ne bloque une t�
 - **T278.4** — Le point du rôle, le choix de couleur et le pseudo ont la même teinte.
 - **T278.5** — Renommer mon rôle le plus haut : le nom change sous mon pseudo ; un nom long est coupé proprement.
 - **T278.6** — Défilement rapide d'une longue discussion : aussi fluide qu'avant.
+
+## Étape 158
+
+- **T279.1** — Démarrer un serveur neuf avec le fichier fourni et y entrer avec une nouvelle identité : seul « accueil » est visible, on peut y lire et y écrire.
+- **T279.2** — Ajouter au fichier un bloc `[[roles]]` « Modo » et le citer dans `view` d'un canal : le rôle apparaît dans le client sans redémarrage, le serveur écrit son `id`.
+- **T279.3** — Renommer un rôle dans le client : le fichier change partout (bloc, listes, `parent`), commentaires gardés.
+- **T279.4** — Demander au bot, ou à Claude par le MCP, d'ouvrir un canal à tout le monde : il montre la ligne `[ouverture]` et demande avant d'appliquer.
+- **T279.5** — `disvoice-cli channels … move-channel` vers une catégorie plus ouverte : rien ne change, un code s'affiche ; avec `--confirm <code>`, le canal est déplacé.
+- **T280.1** — Retirer « Écrire » à quelqu'un qui tape : une phrase remplace la saisie, « Réagir » ouvre les emojis au bon endroit. Rendre le droit : le texte est là.
+- **T280.2** — Retirer « Parler » à quelqu'un en vocal : son micro est grisé, pas rouge, la raison en infobulle ; les autres voient « Écoute seulement ».
+- **T280.3** — Sans « Voir les membres et leur écrire », ouvrir un message privé : lecture seule avec sa raison, pas de « + » ni d'« Amis en ligne ».
+- **T280.4** — Fermer le canal affiché, puis tous : d'abord le premier canal visible et un bandeau, puis « Aucun canal ne vous est ouvert pour l'instant. ».
+- **T280.5** — En visiteur, cliquer le nom d'un auteur ordinaire : la fiche se referme seule ; juger si l'éclair gêne.

@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 01/01/2027
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 à 157 faites, publiées sur `main` ; suite : étape 158 (T279, T280). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 à 158 faites, publiées sur `main` ; suite : étape 159 (T281, recette). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,10 +83,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T265 à T278 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265 à T280 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T279** — **Serveur : rôles dans le fichier, MCP, bot et ligne de commande** (F597, F618). Blocs `[[roles]]`, refus avec la ligne, lignes `expose` du plan, commandes de `disvoice-cli`, dont l'accord demandé par T271 (déplacer un canal, supprimer une catégorie) ; fichier fourni et ses commentaires ; serveur neuf. Tests : ceux de F618 ; serveur neuf vu par un nouveau venu ; suppression d'un rôle sans `allow_deletions`.
-- [ ] **T280** — **Client : l'application selon mes droits** (F321, F375, F378, F602, F603, F605, F607). Saisie remplacée par sa raison, micro grisé, « écoute seulement », réagir sans écrire, conversation en lecture seule, liste des admins et modérateurs, canal fermé pendant qu'on le lit, aucun canal. Tests : chaque droit retiré à chaud, brouillon gardé ; visiteur en vocal ; un droit rendu.
 - [ ] **T281** — **Recette et version `0.16.0-beta.1`.** Recette de F592 à F618 et des exigences modifiées dans `v1.16/acceptance.md`, tests complets, mesures, spec comparée au code, essais triés, index (`SPEC.md`, `DECISIONS.md`, `HISTORY.md`, `ROADMAP.md`), `PRIVACY.md`, `MCP.md`, `BOT.md`. Dans les notes de version : refermer les canaux réservés avant de donner Membre (X193). Le tag attend l'accord de Bastien.
 
 ### Refus à la relecture
