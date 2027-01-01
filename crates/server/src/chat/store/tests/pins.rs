@@ -102,7 +102,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     };
     let answer = send(
         &mut store,
-        member(alice).viewer,
+        (member(alice).viewer, &Company::default()),
         &draft,
         &MessageFiles::Nothing,
     )

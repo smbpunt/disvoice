@@ -132,7 +132,7 @@ pub struct ServerState {
     storage_alert: StorageAlert,
     profile_features: ProfileFeatures,
     /// Identities ever connected, bans included (F314).
-    member_count: MemberCount,
+    member_count: Option<MemberCount>,
     /// Picture of the server, as it last said (F363).
     photo: Option<AvatarId>,
     /// Theme of the server, as it last said (F506).

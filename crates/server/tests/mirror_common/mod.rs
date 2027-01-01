@@ -10,11 +10,11 @@ use std::time::Duration;
 
 use disvoice_client_core::Connection;
 use disvoice_protocol::{ChannelInfo, ServerMessage, ServerPassword};
-use disvoice_server::{RunningServer, ServerOptions, StartError, start};
+use disvoice_server::{RunningServer, ServerOptions, StartError};
 use tempfile::TempDir;
 
-use crate::common::Client;
 use crate::common::settings::OPEN_DEFAULTS;
+use crate::common::{Client, start};
 use crate::support::wait_for;
 
 /// Polling period in tests.

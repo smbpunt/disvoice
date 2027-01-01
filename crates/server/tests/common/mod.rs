@@ -6,6 +6,7 @@
 pub mod fake_net;
 pub mod fake_site;
 pub mod fake_tls;
+pub mod open;
 pub mod roles;
 pub mod settings;
 
@@ -17,7 +18,8 @@ use disvoice_client_core::{
     ConnectError, ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect,
 };
 use disvoice_protocol::{Nickname, ServerPassword};
-use disvoice_server::{Clock, Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Clock, Config, RunningServer, ServerOptions};
+pub use open::start;
 use settings::OPEN_DEFAULTS;
 use tempfile::TempDir;
 

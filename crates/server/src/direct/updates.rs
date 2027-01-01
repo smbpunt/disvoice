@@ -101,7 +101,8 @@ pub(super) fn allowed(
 ) -> Result<Head, DirectError> {
     super::participant(db, channel, caller)?;
     let head = db.head(channel)?.ok_or(DirectError::NotFound)?;
-    let decided = direct::authorize_group(caller, (head.kind, head.manager), action);
+    let powers = db.powers_now(caller)?;
+    let decided = direct::authorize_group((caller, powers), (head.kind, head.manager), action);
     // A direct message is no group to manage, whatever the switches.
     if decided == Err(GroupRefusal::NotFound) {
         return Err(DirectError::NotFound);

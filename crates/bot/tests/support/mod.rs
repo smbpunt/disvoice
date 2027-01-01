@@ -4,6 +4,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../server/tests/common/open.rs"]
+mod open_server;
+
 use std::io::Write;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -18,7 +21,8 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, FileRequest, MessageBody, Nickname, PublicKey,
     ServerMessage,
 };
-use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions};
+use open_server::start;
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;

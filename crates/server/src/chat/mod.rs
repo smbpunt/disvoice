@@ -178,8 +178,10 @@ async fn post(
         created_at: context.clock.now(),
         reply_to,
     };
+    let company = context.hub.company_of(caller.user_id).await;
+    let company = company.map_err(internal)?;
     let posted = run_as(context, caller, move |db, requester| {
-        store::send(db, requester.viewer, &draft, &files)
+        store::send(db, (requester.viewer, &company), &draft, &files)
     })
     .await?;
     // The conversation appears before the message that makes it appear
@@ -226,8 +228,16 @@ pub(crate) async fn edit(
         remove: remove.as_slice().to_vec(),
     };
     let removes_files = !change.remove.is_empty();
+    let company = context.hub.company_of(caller.user_id).await;
+    let company = company.map_err(internal)?;
     let edited = run_as(context, caller, move |db, requester| {
-        store::edit(db, requester, message_id, &change, requester.now)
+        store::edit(
+            db,
+            (requester, &company),
+            message_id,
+            &change,
+            requester.now,
+        )
     })
     .await?;
     if removes_files || edited.preview.pictures {

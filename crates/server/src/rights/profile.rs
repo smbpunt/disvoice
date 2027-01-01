@@ -1,14 +1,14 @@
 //! Rights on the profiles (F278, F283, F293 to F296, F302, F303, F312):
 //! everyone changes their own; that of another goes through
 //! [`Roles::act_on`]. Reading a
-//! profile is open to every session (F277); a part disabled by the server
+//! profile is open to whoever knows the member (F277, F602); a part disabled by the server
 //! reads empty, except for whoever manages the members, and no picture is served.
 
 use disvoice_protocol::{
     ErrorCode, FeatureState, ProfileFeatures, ProfileLinks, ServerRight, Tagline, UserId,
 };
 
-use super::{Denied, Gesture, Ownership, Powers, Roles};
+use super::{Denied, Gesture, Met, Ownership, Powers, Roles};
 
 /// The part of the profile is disabled by the server (F312).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -57,11 +57,11 @@ impl From<ProfileRefusal> for ErrorCode {
 pub(crate) fn authorize_avatar_removal(
     roles: &Roles,
     by: UserId,
-    target: UserId,
+    target: (UserId, Met),
     photos: FeatureState,
 ) -> Result<(), ProfileRefusal> {
     roles.act_on(by, target, Gesture::RemoveAvatar)?;
-    match Ownership::of(by, target) {
+    match Ownership::of(by, target.0) {
         Ownership::Own => Ok(require_part(photos)?),
         Ownership::Others => Ok(()),
     }
@@ -128,7 +128,12 @@ mod tests {
             (4, Rank::Member),
         ]);
         let remove = |by, target, photos| {
-            let removed = authorize_avatar_removal(&roles, user(by), user(target), photos);
+            let removed = authorize_avatar_removal(
+                &roles,
+                user(by),
+                (user(target), Met::in_voice(true)),
+                photos,
+            );
             removed.map_err(ErrorCode::from)
         };
         let (on, off) = (FeatureState::Enabled, FeatureState::Disabled);

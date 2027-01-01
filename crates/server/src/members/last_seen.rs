@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::auth::login::UserWriter;
-use crate::hub::{HubHandle, OfflineMembers, Passage, Sighting, Sightings};
+use crate::hub::{HubHandle, MembersNews, OfflineMembers, Passage, Sighting, Sightings};
 use crate::provisioning::Atomic;
 use crate::storage::{Database, StoreError};
 
@@ -96,7 +96,8 @@ impl Due {
         match std::mem::take(&mut self.offline) {
             OfflineMembers::Same => {}
             // Registry gone: nobody is there to be told.
-            OfflineMembers::Joined => drop(super::announce(hub).await),
+            OfflineMembers::Joined => drop(super::announce(hub, MembersNews::Strangers).await),
+            OfflineMembers::StaffJoined => drop(super::announce(hub, MembersNews::Any).await),
         }
     }
 }

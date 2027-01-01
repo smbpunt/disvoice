@@ -27,6 +27,13 @@ const GESTURES: [(Gesture, ServerRight); 11] = [
     (Gesture::Ban, ServerRight::ManageMembers),
 ];
 
+/// Met everywhere: whoever acts sees the target, with or without the right to
+/// see the members.
+const MET: Met = Met {
+    in_voice: true,
+    read: true,
+};
+
 fn ranks() -> impl Iterator<Item = Rank> {
     let first = [Rank::Visitor, Rank::Member, Rank::Admin];
     first.into_iter().chain(ServerRight::ALL.map(Rank::With))
@@ -35,7 +42,7 @@ fn ranks() -> impl Iterator<Item = Rank> {
 /// What a first user of this rank gets against a second one.
 fn outcome(by: Rank, target: Rank, gesture: Gesture) -> Result<(), WhyNot> {
     let roles = roles_of(&[(1, by), (2, target)]);
-    let done = roles.act_on(user(1), user(2), gesture);
+    let done = roles.act_on(user(1), (user(2), MET), gesture);
     done.map(|_| ()).map_err(|denied| denied.why)
 }
 
@@ -118,7 +125,7 @@ fn inherited_rights_count_when_a_role_is_given() {
     let gives = |held: &[u64], role| {
         let given = held.iter().map(|held| (user(1), Some(id(*held))));
         let roles = Roles::new(list.clone(), given.chain([(user(2), None)]));
-        let done = roles.act_on(user(1), user(2), Gesture::GiveRole(id(role)));
+        let done = roles.act_on(user(1), (user(2), MET), Gesture::GiveRole(id(role)));
         done.map(|_| ()).map_err(|denied| denied.why)
     };
     let stronger = Err(WhyNot::Stronger(ServerRight::ManageGifs));
@@ -155,7 +162,7 @@ fn every_gesture_against_oneself() {
     for (gesture, right) in GESTURES {
         for by in [Rank::Member, Rank::With(right), Rank::Admin] {
             let roles = roles_of(&[(1, by)]);
-            let done = roles.act_on(user(1), user(1), gesture);
+            let done = roles.act_on(user(1), (user(1), MET), gesture);
             let done = done.map_err(|denied| denied.why);
             let expected = match gesture {
                 Gesture::DeleteMessage
@@ -181,12 +188,12 @@ fn only_an_admin_changes_their_own_roles() {
     let roles = roles_of(&[(1, role), (2, Rank::Admin)]);
     let held = role.role().unwrap();
     for gesture in [Gesture::GiveRole(held), Gesture::TakeRole(held)] {
-        let done = roles.act_on(user(1), user(1), gesture);
+        let done = roles.act_on(user(1), (user(1), MET), gesture);
         assert_eq!(done.unwrap_err().why, WhyNot::Oneself);
-        assert!(roles.act_on(user(2), user(2), gesture).is_ok());
+        assert!(roles.act_on(user(2), (user(2), MET), gesture).is_ok());
     }
     let own = Gesture::GiveRole(id(MEMBER));
-    assert!(roles.act_on(user(2), user(2), own).is_ok());
+    assert!(roles.act_on(user(2), (user(2), MET), own).is_ok());
 }
 
 /// F600: the right is judged first, whether the target exists or not; then
@@ -197,7 +204,7 @@ fn an_unknown_target_is_only_told_to_whoever_has_the_right() {
         let ask = |by| {
             let roles = roles_of(&[(1, by), (2, Rank::Member)]);
             let code = |target| {
-                let done = roles.act_on(user(1), user(target), gesture);
+                let done = roles.act_on(user(1), (user(target), MET), gesture);
                 done.map(|_| ()).map_err(ErrorCode::from)
             };
             (code(2), code(9))
@@ -222,8 +229,37 @@ fn an_unknown_identity_does_nothing() {
     let roles = roles_of(&[(2, Rank::Member)]);
     for (gesture, _) in GESTURES {
         for target in [1, 2] {
-            let done = roles.act_on(user(1), user(target), gesture);
+            let done = roles.act_on(user(1), (user(target), MET), gesture);
             assert_eq!(done.unwrap_err().why, WhyNot::UnknownIdentity);
         }
     }
+}
+
+/// F602, X204: whoever has the right but sees neither the members nor this one
+/// gets the answer of an identity that does not exist, word for word. Reading
+/// someone is enough for their messages only; the staff is always seen.
+#[test]
+fn a_stranger_answers_like_nobody() {
+    for (gesture, right) in GESTURES {
+        let by = Rank::With(right);
+        let on = |target, met| {
+            let roles = roles_of(&[(1, by), (2, Rank::Member), (3, Rank::Admin)]);
+            let done = roles.act_on(user(1), (user(target), met), gesture);
+            done.map(|_| ()).map_err(|denied| denied.why)
+        };
+        let nobody = on(9, MET);
+        assert!(nobody.is_err(), "{gesture:?}");
+        assert_eq!(on(2, Met::NOWHERE), nobody, "{gesture:?}");
+        let reached = matches!(gesture, Gesture::DeleteMessage | Gesture::RemovePreview);
+        let read = if reached { Ok(()) } else { nobody };
+        assert_eq!(on(2, Met::READ), read, "{gesture:?}");
+        assert_eq!(on(2, Met::in_voice(true)), Ok(()), "{gesture:?}");
+        let admin = Err(WhyNot::Protected(Protection::Admin));
+        assert_eq!(on(3, Met::NOWHERE), admin, "{gesture:?}");
+    }
+    let gives = Rank::With(ServerRight::GiveRoles);
+    let roles = roles_of(&[(1, gives), (2, Rank::Member)]);
+    let role = Gesture::GiveRole(gives.role().unwrap());
+    let on = |target| roles.act_on(user(1), (user(target), Met::READ), role);
+    assert_eq!(on(2).unwrap_err().why, on(9).unwrap_err().why);
 }

@@ -148,6 +148,27 @@ fn nobody_opens_a_direct_message_with_themselves() {
     assert!(!can_create_group(user(1), &[user(2), user(1)]));
 }
 
+fn member(id: u64) -> (UserId, Powers) {
+    (user(id), Powers::member())
+}
+
+/// F603: whoever does not see the members no longer manages their own group,
+/// but leaves it.
+#[test]
+fn a_visitor_leaves_a_group_and_manages_none() {
+    let group = (ConversationKind::Group, Some(user(1)));
+    let visitor = (user(1), Powers::NONE);
+    for action in [
+        GroupAction::Add,
+        GroupAction::Remove(user(2)),
+        GroupAction::Rename,
+    ] {
+        let refused = authorize_group(visitor, group, action);
+        assert_eq!(refused, Err(GroupRefusal::Forbidden), "{action:?}");
+    }
+    assert_eq!(authorize_group(visitor, group, GroupAction::Leave), Ok(()));
+}
+
 /// F318, F319: only the manager adds, removes and renames; everyone
 /// leaves a group; a direct message is neither managed nor left.
 #[test]
@@ -159,21 +180,21 @@ fn only_the_manager_manages_a_group() {
         GroupAction::Rename,
     ];
     for action in actions {
-        assert_eq!(authorize_group(user(1), group, action), Ok(()));
-        let refused = authorize_group(user(2), group, action);
+        assert_eq!(authorize_group(member(1), group, action), Ok(()));
+        let refused = authorize_group(member(2), group, action);
         assert_eq!(refused, Err(GroupRefusal::Forbidden), "{action:?}");
     }
-    for caller in [user(1), user(2)] {
+    for caller in [member(1), member(2)] {
         assert_eq!(authorize_group(caller, group, GroupAction::Leave), Ok(()));
     }
-    let oneself = authorize_group(user(1), group, GroupAction::Remove(user(1)));
+    let oneself = authorize_group(member(1), group, GroupAction::Remove(user(1)));
     assert_eq!(oneself, Err(GroupRefusal::InvalidState));
     let direct = (ConversationKind::Direct, None);
     for action in actions {
-        let refused = authorize_group(user(1), direct, action);
+        let refused = authorize_group(member(1), direct, action);
         assert_eq!(refused, Err(GroupRefusal::NotFound), "{action:?}");
     }
-    let leave = authorize_group(user(1), direct, GroupAction::Leave);
+    let leave = authorize_group(member(1), direct, GroupAction::Leave);
     assert_eq!(leave, Err(GroupRefusal::InvalidState));
 }
 

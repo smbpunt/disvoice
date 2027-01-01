@@ -10,12 +10,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::common::start;
 use disvoice_protocol::{
     ClientMessage, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, LinkPreviewRequest,
     LinkPreviewSettings, MessageId, PreviewContent, PreviewDomain, PreviewDomains, ServerMessage,
     Timestamp,
 };
-use disvoice_server::{ManualClock, RunningServer, ServerOptions, start};
+use disvoice_server::{ManualClock, RunningServer, ServerOptions};
 use image::{ImageFormat, Rgb, RgbImage};
 use tempfile::TempDir;
 

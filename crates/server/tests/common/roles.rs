@@ -84,6 +84,16 @@ pub fn new_role(id: u64, rights: &[ServerRight]) -> Vec<ClientMessage> {
     requests.map(ClientMessage::Roles).collect()
 }
 
+/// Request after which whoever has no role is a visitor, as on a new server
+/// (F602): the tests start from one where everybody sees the members.
+pub fn hide_members() -> ClientMessage {
+    ClientMessage::Roles(RoleRequest::SetRoleRight {
+        role_id: role_id(EVERYONE),
+        right: ServerRight::SeeMembers,
+        state: RightState::NotGiven,
+    })
+}
+
 /// Request that gives this role.
 pub fn grant(user_id: UserId, role: u64) -> ClientMessage {
     let role_id = role_id(role);

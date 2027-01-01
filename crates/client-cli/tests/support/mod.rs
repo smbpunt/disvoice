@@ -4,6 +4,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../server/tests/common/open.rs"]
+mod open_server;
+
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
@@ -12,7 +15,8 @@ use std::time::Duration;
 
 use disvoice_client_core::{ConnectRequest, Connection, Identity, KnownServers, connect};
 use disvoice_protocol::{ClientMessage, Nickname, ProfileRequest, ServerMessage};
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, RunningServer, ServerOptions};
+use open_server::start;
 use tempfile::TempDir;
 
 /// Settings of a server open to everyone.

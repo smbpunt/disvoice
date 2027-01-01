@@ -32,7 +32,7 @@ async fn server(data: &TempDir) -> RunningServer {
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n"),
     )
     .unwrap();
-    disvoice_server::start(ServerOptions::new(config, data.path().to_path_buf()))
+    crate::open_server::start(ServerOptions::new(config, data.path().to_path_buf()))
         .await
         .unwrap()
 }

@@ -3,12 +3,12 @@
 use crate::rights::fixtures::Rank;
 use crate::rights::table_of;
 use crate::server_info::Layout;
-use disvoice_protocol::{DisconnectReason, OnlineUser, ServerMessage, Status, UserId};
+use disvoice_protocol::{ChannelId, DisconnectReason, OnlineUser, ServerMessage, Status, UserId};
 use tokio::sync::mpsc;
 
 use super::super::tests::{limit, roster, user};
 use super::super::{OnlineSession, Roster, ServerFull};
-use crate::hub::sightings::OfflineMembers::{self, Joined, Same};
+use crate::hub::sightings::OfflineMembers::{self, Joined, Same, StaffJoined};
 use crate::hub::sightings::Passage::{self, Arrival, Departure};
 use crate::rights::Powers;
 
@@ -16,7 +16,15 @@ const NOTED: [Status; 3] = [Status::Online, Status::Away, Status::DoNotDisturb];
 
 fn session(id: u64, status: Status) -> OnlineSession {
     let user = OnlineUser { status, ..user(id) };
-    OnlineSession::new(user)
+    OnlineSession {
+        powers: Powers::member(),
+        ..OnlineSession::new(user)
+    }
+}
+
+/// Where one sits in voice.
+fn seat() -> Option<ChannelId> {
+    ChannelId::new(1).ok()
 }
 
 fn id(id: u64) -> UserId {
@@ -64,15 +72,15 @@ fn a_shown_session_is_seen_coming_and_leaving() {
 fn an_invisible_session_is_never_seen() {
     let mut roster = roster();
     let (serial, _inbox) = join_with(&mut roster, 1, Status::Invisible, 16);
-    roster.set_in_voice(id(1), true);
+    roster.set_seat(id(1), seat());
     roster.set_status(id(1), serial, Status::Invisible);
-    roster.set_in_voice(id(1), false);
+    roster.set_seat(id(1), None);
     roster.follow(table_of(2, &[(1, Rank::Admin)], Layout::default()));
     let standing = roster.standing_of(id(1));
     assert_eq!(standing.map(|(powers, _)| powers), Some(Powers::admin()));
     assert!(roster.leave(id(1), serial));
     join(&mut roster, 1, Status::Invisible);
-    roster.set_in_voice(id(1), true);
+    roster.set_seat(id(1), seat());
     assert!(roster.disconnect(id(1), DisconnectReason::Kicked));
     join(&mut roster, 1, Status::Invisible);
     roster.clear();
@@ -86,7 +94,7 @@ fn turning_invisible_is_a_departure() {
     for in_voice in [false, true] {
         let mut roster = roster();
         let serial = join(&mut roster, 1, Status::Online);
-        roster.set_in_voice(id(1), in_voice);
+        roster.set_seat(id(1), seat().filter(|_| in_voice));
         seen(&mut roster);
         for (status, expected) in [
             (Status::Away, None),
@@ -172,11 +180,11 @@ fn someone_is_offline_once_the_others_no_longer_see_them() {
     assert_eq!(offline(&mut roster), Same);
     roster.set_status(id(1), serial, Status::Away);
     assert_eq!(offline(&mut roster), Same);
-    roster.set_in_voice(id(1), true);
+    roster.set_seat(id(1), seat());
     roster.set_status(id(1), serial, Status::Invisible);
     let (seen, became) = roster.take_sightings();
     assert_eq!((seen.len(), became), (1, Same), "dated, but still shown");
-    roster.set_in_voice(id(1), false);
+    roster.set_seat(id(1), None);
     let (seen, became) = roster.take_sightings();
     assert_eq!((seen.len(), became), (0, Joined));
     assert!(roster.leave(id(1), serial));
@@ -194,7 +202,7 @@ fn every_way_out_of_sight_makes_someone_offline() {
     ] {
         let enter = |roster: &mut Roster| {
             let serial = join(roster, 1, status);
-            roster.set_in_voice(id(1), in_voice);
+            roster.set_seat(id(1), seat().filter(|_| in_voice));
             assert_eq!(offline(roster), Same, "{status:?} enters");
             serial
         };
@@ -210,8 +218,25 @@ fn every_way_out_of_sight_makes_someone_offline() {
         // The seat of the replaced session shows them until it is freed.
         let shown = if in_voice { Same } else { expected };
         assert_eq!(offline(&mut roster), shown, "{status:?} replaced");
-        roster.set_in_voice(id(1), false);
+        roster.set_seat(id(1), None);
         let freed = if in_voice { Joined } else { Same };
         assert_eq!(offline(&mut roster), freed, "{status:?} seat freed");
     }
+}
+
+/// F602: whoever lists the staff alone hears of the staff alone, even when
+/// somebody else left just before.
+#[test]
+fn a_departure_of_the_staff_is_told_apart() {
+    let mut roster = roster();
+    let (member, _member_inbox) = join_with(&mut roster, 1, Status::Online, 16);
+    let (outbox, _inbox) = mpsc::channel(16);
+    let admin = OnlineSession {
+        powers: Powers::admin(),
+        ..session(2, Status::Online)
+    };
+    let admin = roster.join(admin, outbox, limit(5)).unwrap().serial;
+    assert!(roster.leave(id(2), admin));
+    assert!(roster.leave(id(1), member));
+    assert_eq!(offline(&mut roster), StaffJoined);
 }

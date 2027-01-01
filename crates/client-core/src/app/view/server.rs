@@ -2,7 +2,7 @@
 //! chat or call view (F181, F184), online members (F183), and my
 //! nickname at the bottom of the rooms.
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, MemberCount};
 
 use super::super::model::admin::page;
 use super::super::model::{AppModel, Slot};
@@ -139,11 +139,12 @@ impl AppModel {
 }
 
 /// « {n} en ligne · {m} membres » (F169, F314): the online members I see,
-/// an Invisible one not among them (F286), then every member.
+/// an Invisible one not among them (F286), then every member if the server
+/// tells me how many there are (F602).
 pub(super) fn online(state: &ServerState, lang: Lang) -> String {
     WelcomeText::Online {
         online: state.users().len(),
-        members: state.member_count().get(),
+        members: state.member_count().map(MemberCount::get),
     }
     .text(lang)
 }

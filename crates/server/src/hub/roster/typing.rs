@@ -6,7 +6,7 @@
 use disvoice_protocol::{ChannelId, TYPING_INTERVAL_SECS, Timestamp, UserId};
 
 use super::Roster;
-use super::visibility::{Presence, Watcher};
+use super::visibility::{EVERYONE, Presence};
 
 /// Milliseconds between two "typing" of a session in one conversation.
 const INTERVAL_MILLIS: i64 = TYPING_INTERVAL_SECS as i64 * 1000;
@@ -41,7 +41,7 @@ impl Roster {
     pub(crate) fn shows_activity(&self, user: UserId) -> bool {
         self.entries
             .get(user)
-            .is_some_and(|entry| entry.seen_by(Watcher::Other) != Presence::Hidden)
+            .is_some_and(|entry| entry.seen_by(EVERYONE) != Presence::Hidden)
     }
 
     /// Is a "typing" of `user` in `channel` at `at` relayed? Not when

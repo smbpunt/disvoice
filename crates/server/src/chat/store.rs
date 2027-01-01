@@ -9,7 +9,7 @@ use disvoice_protocol::{
 };
 
 use super::attachments::{AttachmentWriter, MessageFiles, attach_files, check_files};
-use super::mentions::{Mentionable, Resolution, resolve};
+use super::mentions::Resolution;
 use super::place::{
     ChannelLookup, ConversationActivity, require_message, require_policy, require_readable,
 };
@@ -19,11 +19,12 @@ use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
 use crate::gifs::GifIntake;
 use crate::gifs::LibraryRefusal;
 use crate::link_preview::store::PreviewLookup;
+use crate::members::{Reader, TraceReader};
 use crate::provisioning::Atomic;
 use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{
-    self, Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Place, Powers, Viewer,
-    authorize_in, authorize_on_message,
+    self, Action, ChannelPolicy, Company, Denied, Gesture, HistoryFloor, Place, Viewer,
+    authorize_on_message,
 };
 use crate::roles::RolesReader;
 use crate::server_info::SettingsStore;
@@ -179,44 +180,6 @@ pub(crate) struct Requester {
     pub(crate) now: Timestamp,
 }
 
-/// Mentions of `body`, message `id` of place `channel` set by `policy`,
-/// written by `author` with these powers: only those who can read it are
-/// kept (F112, F114, F116), the participants of a conversation only, where
-/// nobody mentions everyone (F316); and the spans of its `@nickname` (F281).
-fn mentions_of<S: MentionDirectory + ChannelLookup>(
-    store: &S,
-    (author, powers): (UserId, Powers),
-    body: Option<&MessageBody>,
-    (channel, policy): (ChannelId, ChannelPolicy),
-    id: MessageId,
-) -> Result<Resolution, StoreError> {
-    let Some(body) = body.filter(|body| body.as_str().contains('@')) else {
-        return Ok(Resolution::none());
-    };
-    let profiles = store.mention_profiles()?;
-    let seats = match policy.place {
-        Place::Layout => Vec::new(),
-        Place::Conversation(_) => store.seats(channel)?,
-    };
-    let known = profiles.iter().map(|profile| {
-        let reader = (profile.user_id, profile.viewer);
-        let policy = policy.reached(store.read_since(channel, profile.user_id)?);
-        Ok(Mentionable {
-            user_id: profile.user_id,
-            nickname: &profile.nickname,
-            can_read: rights::direct::can_read_in(policy, &seats, reader, id),
-        })
-    });
-    let known: Vec<Mentionable<'_>> = known.collect::<Result<_, StoreError>>()?;
-    let everyone = authorize_in(
-        powers,
-        policy,
-        policy.action(ChannelAction::MentionEveryone),
-    )
-    .is_ok();
-    Ok(resolve(body.as_str(), author, everyone, &known))
-}
-
 /// A stored message, and the participants of its conversation for whom
 /// it made the conversation appear again (F322, F325).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,10 +195,10 @@ pub(crate) struct Posted {
 /// (F249) and its mentions, in one transaction, and returns it as it is
 /// stored (quoted message included, to be filtered for each reader). In a
 /// conversation, its activity moves and it shows again for every
-/// participant (F325).
+/// participant (F325). The author, seen as `viewer`, sees `company` in voice.
 pub(crate) fn send<S>(
     store: &mut S,
-    viewer: Viewer,
+    (viewer, company): (Viewer, &Company),
     draft: &MessageDraft,
     files: &MessageFiles,
 ) -> Result<Posted, ChatError>
@@ -251,10 +214,16 @@ where
         + UsageReader
         + SettingsStore
         + GifIntake
+        + RolesReader
+        + TraceReader
         + Atomic,
 {
     let policy = require_post(store, viewer, draft)?;
-    let author = (draft.author_id, viewer.powers);
+    let author = Reader {
+        user: draft.author_id,
+        viewer,
+        company,
+    };
     let place = (draft.channel_id, policy);
     store.atomically(|store| {
         let sender = (draft.author_id, viewer);
@@ -357,8 +326,10 @@ where
     Ok(policy.place)
 }
 
+mod designation;
 mod edit;
 #[cfg(test)]
 mod tests;
 
+use designation::mentions_of;
 pub(crate) use edit::{PreviewChange, edit};

@@ -5,12 +5,14 @@ mod bans;
 pub(crate) mod last_seen;
 mod offline;
 mod page;
+mod traces;
 
 use disvoice_protocol::{ErrorCode, MemberEvent, MemberRequest, RequestId, ServerMessage};
 
 pub(crate) use offline::KnownMember;
+pub(crate) use traces::{Reader, TraceReader, acquaintance_now};
 
-use crate::hub::{HubClosed, HubHandle, Scope};
+use crate::hub::{HubClosed, HubHandle, MembersNews, Scope};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::members::{authorize_bans, authorize_members};
@@ -44,14 +46,14 @@ pub(crate) async fn handle(
     answered.map_err(internal)
 }
 
-/// `members_changed` to those who list them: a ban, its lifting or a role was just
-/// written. Whether the target is there or not, invisible or not, changes
+/// `members_changed` to those who list them, for whom this changed something:
+/// just written. Whether the member is there or not, invisible or not, changes
 /// nothing to it (F586).
-pub(crate) async fn changed(context: &Context) -> Result<(), ErrorCode> {
-    announce(&context.hub).await.map_err(internal)
+pub(crate) async fn changed(context: &Context, news: MembersNews) -> Result<(), ErrorCode> {
+    announce(&context.hub, news).await.map_err(internal)
 }
 
-async fn announce(hub: &HubHandle) -> Result<(), HubClosed> {
+async fn announce(hub: &HubHandle, news: MembersNews) -> Result<(), HubClosed> {
     let message = ServerMessage::Members(MemberEvent::MembersChanged);
-    hub.broadcast(Scope::Members, message).await
+    hub.broadcast(Scope::Members(news), message).await
 }

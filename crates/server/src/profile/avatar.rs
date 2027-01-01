@@ -1,8 +1,8 @@
 //! Profile pictures (F298 to F303): `set_avatar` makes a received upload
 //! one's picture, `remove_avatar` removes one's own or, for whoever
-//! manages the members, another's. A change goes to every session (`avatar_changed`), whether the
-//! member is connected, offline or invisible: it is not a presence (S12).
-//! The previous picture leaves the disk with its last reference.
+//! manages the members, another's. A change goes to every session that knows
+//! the member (`avatar_changed`, F602), whether they are connected, offline or
+//! invisible: it is not a presence (S12). The previous picture leaves the disk with its last reference.
 
 mod store;
 
@@ -10,9 +10,11 @@ use disvoice_protocol::{ErrorCode, UploadId, UserId};
 
 use crate::files;
 use crate::hub::{AvatarChange, AvatarUpdate};
+use crate::members::TraceReader;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::Ownership;
+use store::AvatarError;
 pub(crate) use store::{Attached, AvatarReader, AvatarWriter, readable_avatar};
 
 /// `set_avatar`: the upload of the session becomes its picture; a file
@@ -22,12 +24,18 @@ pub(crate) use store::{Attached, AvatarReader, AvatarWriter, readable_avatar};
 pub(super) async fn set(context: &Context, caller: Caller, id: UploadId) -> Result<(), ErrorCode> {
     let (session, now) = (caller.session(), context.clock.now());
     let revisions = context.hub.profile_revisions();
-    let (attached, revision) = context
+    let user = caller.user_id;
+    let (attached, revision, traces) = context
         .database
-        .call(move |db| (store::attach(db, (session, now), id), revisions.next()))
+        .call(move |db| {
+            // Read first: once written, the change is always told.
+            let traces = db.traces_of(user)?;
+            let attached = store::attach(db, (session, now), id)?;
+            Ok::<_, AvatarError>((attached, revisions.next(), traces))
+        })
         .await
-        .map_err(internal)?;
-    let update = match attached? {
+        .map_err(internal)??;
+    let update = match attached {
         Attached::NotAnImage => {
             files::collect(context).await;
             return Err(ErrorCode::NotAnImage);
@@ -36,9 +44,10 @@ pub(super) async fn set(context: &Context, caller: Caller, id: UploadId) -> Resu
     };
     tracing::info!("user {} changed their picture", caller.user_id);
     let change = AvatarChange {
-        user_id: caller.user_id,
+        user_id: user,
         update,
         revision,
+        traces,
     };
     context.hub.change_avatar(change).await.map_err(internal)?;
     files::collect(context).await;
@@ -55,8 +64,13 @@ pub(super) async fn remove(
 ) -> Result<(), ErrorCode> {
     let user = caller.user_id;
     let revisions = context.hub.profile_revisions();
-    let revision = context
-        .run(move |db| store::remove(db, user, target).map(|()| revisions.next()))
+    let met = context.met((user, target)).await?;
+    let (revision, traces) = context
+        .run(move |db| {
+            let traces = db.traces_of(target)?;
+            store::remove(db, user, (target, met))?;
+            Ok::<_, AvatarError>((revisions.next(), traces))
+        })
         .await?;
     tracing::info!(
         "picture of user {target} removed by user {}",
@@ -66,6 +80,7 @@ pub(super) async fn remove(
         user_id: target,
         update: AvatarUpdate::Removed(Ownership::of(caller.user_id, target)),
         revision,
+        traces,
     };
     context.hub.change_avatar(change).await.map_err(internal)?;
     files::collect(context).await;

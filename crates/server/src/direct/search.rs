@@ -44,7 +44,8 @@ fn matches(
         .collect()
 }
 
-/// `search_members`: direct messages disabled, `direct_messages_disabled`;
+/// `search_members`: someone who does not see the members, `forbidden`
+/// (F602); direct messages disabled, `direct_messages_disabled`;
 /// otherwise `members`, to the requester alone, after the `ack`.
 pub(super) async fn search(
     context: &Context,
@@ -55,8 +56,10 @@ pub(super) async fn search(
     let requester = caller.user_id;
     let now = context.clock.now();
     let (powers, rows) = run(context, move |db| {
+        let powers = db.powers_now(requester)?;
+        direct::may_converse(powers)?;
         direct::enabled(features(db)?, ConversationKind::Direct)?;
-        Ok((db.powers_now(requester)?, db.members_at(now)?))
+        Ok((powers, db.members_at(now)?))
     })
     .await?;
     let found = matches(rows, query.as_str(), (requester, powers));

@@ -10,6 +10,7 @@ mod lists;
 mod ranks;
 mod reading;
 mod together;
+mod visitors;
 
 use std::sync::{Arc, mpsc};
 use std::time::Duration;

@@ -18,9 +18,11 @@ use super::{
 use crate::link_preview::settings::PreviewSettingsReader;
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects, Subject};
 use crate::link_preview::stored::PreviewState;
+use crate::members::{Reader, TraceReader};
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
-use crate::rights::{Ownership, authorize_in, authorize_there};
+use crate::rights::{Company, Ownership, authorize_in, authorize_there};
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 /// What an edit did to the link preview of its message (F397).
@@ -45,11 +47,12 @@ pub(crate) struct Edited {
 
 /// Edits the text of a message of `requester` and removes files from it
 /// (F33, F238); its mentions are recomputed, and its preview follows its
-/// first link (F397), in the same transaction. A reply always replies to
+/// first link (F397), in the same transaction. The requester sees `company`
+/// in voice. A reply always replies to
 /// the same message (F211).
 pub(crate) fn edit<S>(
     store: &mut S,
-    requester: Requester,
+    (requester, company): (Requester, &Company),
     id: MessageId,
     change: &MessageChange,
     now: Timestamp,
@@ -64,6 +67,8 @@ where
         + PreviewLookup
         + PreviewRemover
         + PreviewSettingsReader
+        + RolesReader
+        + TraceReader
         + Atomic,
 {
     let (message, policy) =
@@ -73,7 +78,11 @@ where
     authorize_in(powers, policy, Action::EditMessage(ownership))?;
     let (viewer, channel) = (requester.viewer, message.channel_id);
     authorize_there(viewer, channel, policy, ChannelAction::Write)?;
-    let author = (requester.user_id, requester.viewer.powers);
+    let author = Reader {
+        user: requester.user_id,
+        viewer,
+        company,
+    };
     check_change(&message, change)?;
     let body = change.body.as_ref();
     let place = (message.channel_id, policy);

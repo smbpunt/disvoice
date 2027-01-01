@@ -72,7 +72,8 @@ pub enum MemberEvent {
         state: HistoryState,
     },
     /// The offline members or the bans may have changed, sent to those
-    /// who can list them: someone left, a ban, its lifting or a role changed. It says nothing
-    /// more: an invisible member would be told apart (F586).
+    /// who can list them, when what they list may have: someone left, a ban,
+    /// its lifting or a role changed. It says nothing more: an invisible member
+    /// would be told apart (F586).
     MembersChanged,
 }

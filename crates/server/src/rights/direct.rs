@@ -16,8 +16,8 @@ use super::{
 
 pub(crate) use access::{
     BlockRefusal, Blocks, Counterpart, DirectRefusal, Peer, Standing, Target, Use, admit,
-    availability, can_block, can_find, can_reach, enabled, seen_by, shares_activity, state,
-    within_block_limit,
+    availability, can_block, can_find, can_reach, enabled, may_converse, seen_by, shares_activity,
+    state, within_block_limit,
 };
 
 /// Is the conversation in the list of a participant (F322, F325)?
@@ -209,7 +209,7 @@ pub(crate) enum GroupAction {
 pub(crate) enum GroupRefusal {
     /// Not a group to manage: answered as an unknown identifier.
     NotFound,
-    /// Not its manager (F318).
+    /// Not its manager (F318), or someone who does not see the members (F603).
     Forbidden,
     /// Leaving a direct message (F319), or removing oneself.
     InvalidState,
@@ -217,11 +217,12 @@ pub(crate) enum GroupRefusal {
 
 /// May participant `caller` do `action` in a conversation of `kind`
 /// managed by `manager`? Only the manager adds, removes and renames, and
-/// never removes themselves (they leave); everyone leaves a group, nobody
+/// never removes themselves (they leave), as long as they see the members
+/// (F603); everyone leaves a group, nobody
 /// leaves a direct message (it is hidden instead, F325). The role gives
 /// nothing (F326).
 pub(crate) fn authorize_group(
-    caller: UserId,
+    (caller, powers): (UserId, Powers),
     (kind, manager): (ConversationKind, Option<UserId>),
     action: GroupAction,
 ) -> Result<(), GroupRefusal> {
@@ -234,7 +235,7 @@ pub(crate) fn authorize_group(
         (ConversationKind::Group, GroupAction::Add)
         | (ConversationKind::Group, GroupAction::Remove(_))
         | (ConversationKind::Group, GroupAction::Rename)
-            if manager != Some(caller) =>
+            if manager != Some(caller) || may_converse(powers).is_err() =>
         {
             Err(GroupRefusal::Forbidden)
         }

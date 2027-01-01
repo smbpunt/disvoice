@@ -28,6 +28,7 @@ use super::target::Refusal;
 use crate::files::{BlobHash, BlobStore, Part, readable_file};
 use crate::gifs::{library_state, pick, require_enabled};
 use crate::link_preview::readable_preview;
+use crate::members::Reader;
 use crate::net::Context;
 use crate::profile::readable_avatar;
 use crate::rights;
@@ -108,7 +109,8 @@ async fn browses_gifs(context: &Context, grant: &Grant) -> Result<bool, std::io:
 
 /// Serves picture `id`, of a member or of the server, to any connected
 /// session (F303, F365); `404` for an identifier unknown, replaced or
-/// removed, for the picture of a member while profile pictures are disabled
+/// removed, for the picture of a member whom the session has no way to know
+/// (F602), for the picture of a member while profile pictures are disabled
 /// (F312) and for that of the server while it is disabled (F366).
 pub(crate) async fn avatar(
     context: &Context,
@@ -116,9 +118,18 @@ pub(crate) async fn avatar(
     id: AvatarId,
     cut: Arc<Notify>,
 ) -> Result<Response<Body>, std::io::Error> {
+    let (user, guest) = (grant.session.key.user, grant.session.viewer.guest);
+    let company = grant.session.company.clone();
     let found = context
         .database
-        .call(move |store| readable_avatar(store, &id))
+        .call(move |store| {
+            let reader = Reader {
+                user,
+                viewer: store.viewer_now(user, guest)?,
+                company: &company,
+            };
+            readable_avatar(store, reader, &id)
+        })
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;

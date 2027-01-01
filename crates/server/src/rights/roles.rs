@@ -214,7 +214,7 @@ impl Roles {
     }
 
     /// Every known identity, in any order, with what it may do.
-    pub(super) fn everybody(&self) -> impl Iterator<Item = (UserId, Powers)> {
+    pub(crate) fn everybody(&self) -> impl Iterator<Item = (UserId, Powers)> {
         let holders = self.holders.iter();
         holders.map(|(user, held)| (*user, self.powers_with(*held)))
     }

@@ -17,6 +17,7 @@ use crate::files::{BlobIndex, Part, Signature, UploadDraft, UsageReader};
 use crate::layout::ChannelWriter;
 use crate::moderation::AdminKeys;
 use crate::profile::ProfileFeaturesWriter;
+use crate::rights::{Company, Viewer};
 use crate::roles::RolesReader;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -39,6 +40,8 @@ trait Store:
     + ChannelWriter
     + RolesReader
     + AdminKeys
+    + ChannelLookup
+    + TraceReader
 {
 }
 impl<S> Store for S where
@@ -59,6 +62,8 @@ impl<S> Store for S where
         + ChannelWriter
         + RolesReader
         + AdminKeys
+        + ChannelLookup
+        + TraceReader
 {
 }
 
@@ -96,6 +101,16 @@ fn session<S: Store>(store: &mut S, key: u8) -> SessionKey {
         user: user.id,
         serial: 1,
     }
+}
+
+/// Picture `id`, as `user` may read it with what their roles give them.
+fn seen_by<S: Store>(store: &S, user: UserId, id: &AvatarId) -> Option<BlobHash> {
+    let reader = Reader {
+        user,
+        viewer: Viewer::new(store.roles_now().unwrap().powers_of(user).unwrap()),
+        company: &Company::default(),
+    };
+    readable_avatar(store, reader, id).unwrap()
 }
 
 fn picture(size: u64) -> UploadSpec {
@@ -237,7 +252,7 @@ fn a_new_picture_replaces_the_old_one<S: Store>(mut store: S) {
     assert_eq!(store.avatar_content(&old).unwrap(), None);
     assert_eq!(
         store.avatar_content(&new).unwrap(),
-        Some(hash_of(b"\xff\xd8\xffdeux"))
+        Some((alice.user, hash_of(b"\xff\xd8\xffdeux")))
     );
     assert_eq!(
         store.take_unreferenced().unwrap(),
@@ -270,35 +285,35 @@ fn removal_checks_the_right_then_the_picture<S: Store>(mut store: S) {
     let member = alice.user;
     let unknown = disvoice_protocol::UserId::new(99).unwrap();
     assert_eq!(
-        refused(remove(&mut store, member, bob.user).unwrap_err()),
+        refused(remove(&mut store, member, (bob.user, Met::NOWHERE)).unwrap_err()),
         ErrorCode::Forbidden
     );
     assert_eq!(
-        refused(remove(&mut store, member, unknown).unwrap_err()),
+        refused(remove(&mut store, member, (unknown, Met::NOWHERE)).unwrap_err()),
         ErrorCode::Forbidden
     );
     assert_eq!(
-        refused(remove(&mut store, admin, unknown).unwrap_err()),
+        refused(remove(&mut store, admin, (unknown, Met::NOWHERE)).unwrap_err()),
         ErrorCode::NotFound
     );
     assert_eq!(
-        refused(remove(&mut store, member, alice.user).unwrap_err()),
+        refused(remove(&mut store, member, (alice.user, Met::NOWHERE)).unwrap_err()),
         ErrorCode::NotFound
     );
     photos(&mut store, FeatureState::Disabled);
     let own = bob.user;
     assert_eq!(
-        refused(remove(&mut store, own, bob.user).unwrap_err()),
+        refused(remove(&mut store, own, (bob.user, Met::NOWHERE)).unwrap_err()),
         ErrorCode::ProfilePartDisabled
     );
     // Disabled pictures are not served, but still counted.
     let id = store.avatar_of(bob.user).unwrap().unwrap();
-    assert_eq!(readable_avatar(&store, &id).unwrap(), None);
+    assert_eq!(seen_by(&store, admin, &id), None);
     assert_eq!(store.member_usage(bob.user).unwrap(), 8);
-    assert!(remove(&mut store, admin, bob.user).is_ok());
+    assert!(remove(&mut store, admin, (bob.user, Met::NOWHERE)).is_ok());
     assert_eq!(store.avatar_of(bob.user).unwrap(), None);
     assert_eq!(
-        refused(remove(&mut store, admin, bob.user).unwrap_err()),
+        refused(remove(&mut store, admin, (bob.user, Met::NOWHERE)).unwrap_err()),
         ErrorCode::NotFound
     );
     assert_eq!(
@@ -339,7 +354,7 @@ fn messages_carry_the_picture_of_their_author<S: Store>(mut store: S) {
         panic!("picture expected");
     };
     assert_eq!(read(&store), Some(avatar));
-    remove(&mut store, alice.user, alice.user).unwrap();
+    remove(&mut store, alice.user, (alice.user, Met::NOWHERE)).unwrap();
     assert_eq!(read(&store), None);
 }
 

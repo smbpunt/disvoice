@@ -42,11 +42,11 @@ impl AvatarReader for MemoryStore {
         Ok(self.avatars.get(&user).map(|avatar| avatar.id.clone()))
     }
 
-    fn avatar_content(&self, id: &AvatarId) -> Result<Option<BlobHash>, StoreError> {
-        let mut avatars = self.avatars.values();
+    fn avatar_content(&self, id: &AvatarId) -> Result<Option<(UserId, BlobHash)>, StoreError> {
+        let mut avatars = self.avatars.iter();
         Ok(avatars
-            .find(|avatar| avatar.id == *id)
-            .map(|avatar| avatar.content.clone()))
+            .find(|(_, avatar)| avatar.id == *id)
+            .map(|(owner, avatar)| (*owner, avatar.content.clone())))
     }
 }
 

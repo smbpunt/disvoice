@@ -8,7 +8,7 @@ use disvoice_protocol::{
     Participant, UserId,
 };
 
-use crate::rights::Powers;
+use crate::rights::{Powers, sees_everybody};
 use crate::server_info::DirectFeatures;
 
 /// What a request does in a conversation it names.
@@ -17,8 +17,10 @@ pub(crate) enum Use {
     /// Read: history, pins, search, reactors, downloads, reading mark.
     Read,
     /// Take back what one put there: delete one's message, remove one's
-    /// reaction, unpin.
+    /// reaction.
     Withdraw,
+    /// Unpin, by a requester with these powers.
+    Unpin(Powers),
     /// Write, by a requester with these powers: post a message, edit, react,
     /// pin, send a file.
     Write(Powers),
@@ -36,6 +38,8 @@ pub(crate) enum DirectRefusal {
     MessagesDisabled,
     /// Groups disabled by the server (F340).
     GroupsDisabled,
+    /// The requester does not see the members: they only read (F603).
+    Visitor,
 }
 
 impl From<DirectRefusal> for ErrorCode {
@@ -45,6 +49,7 @@ impl From<DirectRefusal> for ErrorCode {
             DirectRefusal::ReadOnly => ErrorCode::ConversationReadOnly,
             DirectRefusal::MessagesDisabled => ErrorCode::DirectMessagesDisabled,
             DirectRefusal::GroupsDisabled => ErrorCode::GroupsDisabled,
+            DirectRefusal::Visitor => ErrorCode::Forbidden,
         }
     }
 }
@@ -89,19 +94,35 @@ pub(crate) fn enabled(
     }
 }
 
-/// May a participant standing as `standing` do `what` there? A disabled
+/// May someone with these powers write privately, or start and manage
+/// conversations (F603)? Whoever does not see the members may not, whoever
+/// is there and whatever the server switched on.
+pub(crate) fn may_converse(powers: Powers) -> Result<(), DirectRefusal> {
+    if sees_everybody(powers) {
+        Ok(())
+    } else {
+        Err(DirectRefusal::Visitor)
+    }
+}
+
+/// May a participant standing as `standing` do `what` there? Someone who does
+/// not see the members only reads and takes back (F603); a disabled
 /// feature refuses everything; a direct message whose other member is
 /// banned is read only, and one where either blocked the other, or whose
 /// other member refuses direct messages, refuses writing, unless the writer
 /// is an admin for the refusal; all still let one take back what one put
 /// there (F332, F336, F339).
 pub(crate) fn admit(standing: Standing, what: Use) -> Result<(), DirectRefusal> {
+    match what {
+        Use::Read | Use::Withdraw => {}
+        Use::Write(powers) | Use::Unpin(powers) => may_converse(powers)?,
+    }
     enabled(standing.features, standing.kind)?;
     let Some(peer) = standing.peer else {
         return Ok(());
     };
     match what {
-        Use::Read | Use::Withdraw => Ok(()),
+        Use::Read | Use::Withdraw | Use::Unpin(_) => Ok(()),
         Use::Write(_) if peer.banned => Err(DirectRefusal::ReadOnly),
         Use::Write(_) if peer.blocked => Err(DirectRefusal::Unavailable),
         Use::Write(powers) if peer.refuses && !powers.is_admin() => Err(DirectRefusal::Unavailable),
@@ -167,10 +188,12 @@ pub(crate) fn can_reach(
 }
 
 /// What a requester with these powers can do from the profile of `target`
-/// (F339, F378): banned, refused (unless admin), or available. A block
-/// never shows there.
+/// (F339, F378, F603): refused to whoever writes to nobody, then banned,
+/// refused (unless admin), or available. A block never shows there.
 pub(crate) fn availability(target: Target, powers: Powers) -> DirectAvailability {
-    if target.banned {
+    if may_converse(powers).is_err() {
+        DirectAvailability::Refused
+    } else if target.banned {
         DirectAvailability::Banned
     } else if target.refuses && !powers.is_admin() {
         DirectAvailability::Refused

@@ -50,6 +50,9 @@ mod logs;
 pub mod media;
 #[cfg(feature = "share")]
 mod notify;
+#[cfg(test)]
+#[path = "../../server/tests/common/open.rs"]
+mod open_server;
 mod passwords;
 #[cfg(feature = "share")]
 pub mod player;

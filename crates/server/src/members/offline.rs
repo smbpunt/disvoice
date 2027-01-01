@@ -1,7 +1,8 @@
 //! `fetch_offline_members` (F584): every member but those the requester sees
 //! connected, themselves and the banned; the visitors alone, or those who have a
 //! role, if asked for (F615, F616). An invisible member needs no rule of their
-//! own: whoever is not seen connected is here.
+//! own: whoever is not seen connected is here. Whoever does not see the members
+//! lists the staff alone, and counts nobody else (X204).
 
 use std::collections::HashSet;
 
@@ -13,6 +14,7 @@ use disvoice_text::matches_nickname;
 
 use super::page::page;
 use crate::net::{Context, internal};
+use crate::rights::{Met, Powers, acquaintance};
 use crate::roles::RolesReader;
 
 /// Member of the server, as the database knows them.
@@ -36,6 +38,12 @@ pub(super) async fn fetch(
         .run(move |store| {
             let mut known = store.known_members()?;
             let roles = store.roles_now()?;
+            let reader = (requester, store.powers_now(requester)?);
+            known.retain(|known| {
+                let member = known.member.user_id;
+                let rank = roles.powers_of(member).unwrap_or(Powers::NONE);
+                acquaintance(reader, (member, rank), Met::NOWHERE).is_known()
+            });
             match filter {
                 MemberFilter::Everyone => {}
                 MemberFilter::Visitors => {

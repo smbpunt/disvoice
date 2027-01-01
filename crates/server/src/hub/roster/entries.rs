@@ -3,11 +3,13 @@
 
 use std::collections::{HashMap, hash_map};
 
-use disvoice_protocol::{ServerMessage, Status, UserId};
+use disvoice_protocol::{Status, UserId};
 
-use super::visibility::{self, Presence, Watcher};
-use super::{Entry, OnlineSession};
+use super::Entry;
+use super::stand::Stand;
+use super::visibility::{self, EVERYONE, Presence};
 use crate::hub::sightings::{OfflineMembers, Passage, Sighting};
+use crate::rights::{Powers, is_staff};
 
 /// Online sessions, one per identity.
 #[derive(Debug, Default)]
@@ -43,9 +45,9 @@ impl Entries {
         let user_id = entry.session.user.user_id;
         let now = entry.session.user.status;
         let old = self.online.get(&user_id);
-        let before = old.map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
+        let before = old.map_or(Presence::Hidden, |old| old.seen_by(EVERYONE));
         let old = old.map(|old| old.session.user.status);
-        self.compare(before, entry.seen_by(Watcher::Other));
+        self.compare(entry.session.powers, before, entry.seen_by(EVERYONE));
         if visibility::noted(now) {
             self.saw(&entry, Passage::Arrival);
         } else if old.is_some_and(visibility::noted) {
@@ -57,7 +59,8 @@ impl Entries {
     /// Takes the session of this user out.
     pub(super) fn remove(&mut self, user_id: UserId) -> Option<Entry> {
         let entry = self.online.remove(&user_id)?;
-        self.compare(entry.seen_by(Watcher::Other), Presence::Hidden);
+        let seen = entry.seen_by(EVERYONE);
+        self.compare(entry.session.powers, seen, Presence::Hidden);
         if visibility::noted(entry.session.user.status) {
             self.saw(&entry, Passage::Departure);
         }
@@ -73,23 +76,26 @@ impl Entries {
     }
 
     /// Applies `update` to the session of this user, if online; also returns
-    /// what the others saw of it before.
+    /// where the others could see it before.
     pub(super) fn change(
         &mut self,
         user_id: UserId,
         update: impl FnOnce(&mut Entry),
-    ) -> Option<(Presence, &Entry)> {
+    ) -> Option<(Stand, &Entry)> {
         let entry = self.online.get_mut(&user_id)?;
-        let before = entry.seen_by(Watcher::Other);
+        let stand = entry.stand();
+        let before = entry.seen_by(EVERYONE);
         let was = entry.session.user.status;
         update(entry);
         if let Some(passage) = passage(was, entry.session.user.status) {
             self.sightings.push(sighting(entry, passage));
         }
-        self.offline = self
-            .offline
-            .and(offline(before, entry.seen_by(Watcher::Other)));
-        Some((before, entry))
+        self.offline = self.offline.and(offline(
+            entry.session.powers,
+            before,
+            entry.seen_by(EVERYONE),
+        ));
+        Some((stand, entry))
     }
 
     /// Who was seen since the last call, in order, and what became of the
@@ -99,9 +105,9 @@ impl Entries {
         (seen, std::mem::take(&mut self.offline))
     }
 
-    /// The others saw `before` of a member, and now see `after`.
-    fn compare(&mut self, before: Presence, after: Presence) {
-        self.offline = self.offline.and(offline(before, after));
+    /// The others saw `before` of a member who may do this, and now see `after`.
+    fn compare(&mut self, powers: Powers, before: Presence, after: Presence) {
+        self.offline = self.offline.and(offline(powers, before, after));
     }
 
     fn saw(&mut self, entry: &Entry, passage: Passage) {
@@ -120,8 +126,9 @@ fn sighting(entry: &Entry, passage: Passage) -> Sighting {
 
 /// Is a member offline for the others, once what they see of them goes from
 /// `before` to `after`? Exactly when `user_disconnected` tells it.
-fn offline(before: Presence, after: Presence) -> OfflineMembers {
+fn offline(powers: Powers, before: Presence, after: Presence) -> OfflineMembers {
     match (before, after) {
+        (Presence::Shown(_), Presence::Hidden) if is_staff(powers) => OfflineMembers::StaffJoined,
         (Presence::Shown(_), Presence::Hidden) => OfflineMembers::Joined,
         (Presence::Hidden, Presence::Hidden | Presence::Shown(_))
         | (Presence::Shown(_), Presence::Shown(_)) => OfflineMembers::Same,
@@ -134,39 +141,6 @@ fn passage(was: Status, now: Status) -> Option<Passage> {
         (false, true) => Some(Passage::Arrival),
         (true, false) => Some(Passage::Departure),
         (true, true) | (false, false) => None,
-    }
-}
-
-/// Sends each session the message that `message_for` destines to it. A
-/// session whose queue is full or closed is removed, and its departure
-/// broadcast to all the others.
-pub(super) fn deliver<F>(entries: &mut Entries, message_for: F)
-where
-    F: Fn(UserId, &OnlineSession) -> Option<ServerMessage>,
-{
-    let mut failed: Vec<UserId> = entries
-        .iter()
-        .filter(|(id, entry)| {
-            message_for(**id, &entry.session)
-                .is_some_and(|message| entry.outbox.try_send(message).is_err())
-        })
-        .map(|(id, _)| *id)
-        .collect();
-    while let Some(user_id) = failed.pop() {
-        let Some(entry) = entries.remove(user_id) else {
-            continue;
-        };
-        let seen = entry.seen_by(Watcher::Other);
-        let user = &entry.session.user;
-        let Some(gone) = visibility::announcement(user, seen, Presence::Hidden) else {
-            continue;
-        };
-        failed.extend(
-            entries
-                .iter()
-                .filter(|(_, entry)| entry.outbox.try_send(gone.clone()).is_err())
-                .map(|(id, _)| *id),
-        );
     }
 }
 

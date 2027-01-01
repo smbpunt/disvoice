@@ -365,7 +365,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
             file_limits: FileLimits::default(),
             gif_library: GifLibraryState::default(),
             storage_alert: StorageAlert::None,
-            member_count: MemberCount::new(1).ok()?,
+            member_count: Some(MemberCount::new(1).ok()?),
             profile_features: ProfileFeatures::default(),
             photo: None,
             theme: None,

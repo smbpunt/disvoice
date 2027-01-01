@@ -16,9 +16,11 @@
 //! `playback`), the lists of members (`members`), who sees a channel before and
 //! after a change (F596, F609, `sight`), since when they read it (F608,
 //! `access`), what they do in a channel (F605, `there`), and what « See as »
-//! says (F610, `explain`).
+//! says (F610, `explain`), and what a reader learns of someone (F602,
+//! `acquaintance`).
 
 mod access;
+mod acquaintance;
 mod channels;
 mod denied;
 pub(crate) mod direct;
@@ -49,6 +51,9 @@ use disvoice_protocol::{
 };
 
 pub(crate) use access::Accesses;
+pub(crate) use acquaintance::{
+    Acquaintance, Company, Met, Traces, acquaintance, is_staff, sees_everybody,
+};
 #[cfg(test)]
 pub(crate) use channels::fixtures as channel_fixtures;
 pub(crate) use channels::{ChannelPolicy, ChannelRules, Channels, Listed, Place};
@@ -312,7 +317,10 @@ pub(crate) fn authorize_on_message(
 ) -> Result<(), Denied> {
     match policy.place {
         Place::Conversation(_) if by != author => Err(Denied::gesture(gesture, WhyNot::NotOwn)),
-        Place::Layout | Place::Conversation(_) => roles.act_on(by, author, gesture).map(|_| ()),
+        Place::Layout | Place::Conversation(_) => {
+            let author = (author, Met::READ);
+            roles.act_on(by, author, gesture).map(|_| ())
+        }
     }
 }
 

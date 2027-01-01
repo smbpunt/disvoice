@@ -1,9 +1,10 @@
 //! Tests of who may write to whom: each couple (blocked, blocker, refusal,
 //! admin, banned, disabled) for opening and for writing.
 
-use disvoice_protocol::{ConversationKind, ConversationState, Participant, UserId};
+use disvoice_protocol::{ConversationKind, ConversationState, Participant, ServerRight, UserId};
 
 use super::*;
+use crate::rights::fixtures::{Rank, powers};
 
 fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
@@ -281,4 +282,56 @@ fn activity_and_readings_stop_between_blocked_members() {
     let participants = seen_by(user(1), &blocks, vec![seen(2), seen(3)]);
     assert_eq!(participants[0].seen, None);
     assert!(participants[1].seen.is_some());
+}
+
+/// F603: whoever does not see the members reads and takes back, in a group as
+/// with one person, and nothing else, whatever their other rights; the refusal
+/// says nothing of the other member, not even that they are banned.
+#[test]
+fn a_visitor_only_reads_and_takes_back() {
+    let group = Standing {
+        kind: ConversationKind::Group,
+        features: DirectFeatures::default(),
+        peer: None,
+    };
+    let banned = direct(Peer {
+        banned: true,
+        ..NOBODY
+    });
+    let blind = ServerRight::ALL
+        .into_iter()
+        .filter(|right| *right != ServerRight::SeeMembers)
+        .map(|right| powers(Rank::With(right)));
+    for powers in blind.chain([Powers::NONE]) {
+        for standing in [direct(NOBODY), banned, group] {
+            for what in [Use::Write(powers), Use::Unpin(powers)] {
+                assert_eq!(admit(standing, what), Err(DirectRefusal::Visitor));
+            }
+            for what in [Use::Read, Use::Withdraw] {
+                assert_eq!(admit(standing, what), Ok(()));
+            }
+        }
+        assert_eq!(may_converse(powers), Err(DirectRefusal::Visitor));
+    }
+    let sees = powers(Rank::With(ServerRight::SeeMembers));
+    assert_eq!(admit(group, Use::Write(sees)), Ok(()));
+    assert_eq!(
+        ErrorCode::from(DirectRefusal::Visitor),
+        ErrorCode::Forbidden
+    );
+}
+
+/// F603: nothing opens from a profile for them, and it does not say that its
+/// owner is banned.
+#[test]
+fn a_visitor_writes_to_nobody_from_a_profile() {
+    for banned in [false, true] {
+        let target = Target {
+            banned,
+            blocks_requester: false,
+            refuses: false,
+        };
+        let shown = availability(target, Powers::NONE);
+        assert_eq!(shown, DirectAvailability::Refused);
+    }
 }

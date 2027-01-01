@@ -126,11 +126,17 @@ fn one_online_and_one_member_are_singular() {
         .users
         .retain(|online| online.user_id == user(ME));
     alone.server.voice_states.clear();
-    alone.server.member_count = MemberCount::new(1).unwrap();
+    alone.server.member_count = Some(MemberCount::new(1).unwrap());
     let state = ServerState::from_welcome(&alone);
     harness.states.servers.insert(ServerId(1), state);
     assert_eq!(harness.server_view().online, "1 en ligne · 1 membre");
+    // F602: a server that does not tell a visitor how many they are.
+    alone.server.member_count = None;
+    let state = ServerState::from_welcome(&alone);
+    harness.states.servers.insert(ServerId(1), state);
+    assert_eq!(harness.server_view().online, "1 en ligne");
     let english = |online, members| WelcomeText::Online { online, members }.text(Lang::En);
-    assert_eq!(english(1, 1), "1 online · 1 member");
-    assert_eq!(english(12, 41), "12 online · 41 members");
+    assert_eq!(english(1, Some(1)), "1 online · 1 member");
+    assert_eq!(english(1, None), "1 online");
+    assert_eq!(english(12, Some(41)), "12 online · 41 members");
 }

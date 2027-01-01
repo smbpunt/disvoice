@@ -8,13 +8,17 @@
 //! no follower ever waits for this thread. The registry waits for nobody, the
 //! voice for the registry only, and the queue of the playback has no bound.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+
+use disvoice_protocol::UserId;
 
 use super::SqliteStore;
 use super::sqlite::RightsTouch;
 use crate::files::UploadCuts;
-use crate::rights::{RightsRevision, RightsTable};
+use crate::members::TraceReader;
+use crate::rights::{Powers, RightsRevision, RightsTable, Roles, Traces, is_staff, sees_everybody};
 
 /// Someone who applies the rights: the registry, the voice, the playback.
 pub(crate) trait RightsFollower: Send {
@@ -45,6 +49,8 @@ pub(super) struct Publisher {
     cuts: Option<UploadCuts>,
     revision: RightsRevision,
     standing: Standing,
+    /// The roles of the last table.
+    roles: Arc<Roles>,
 }
 
 impl Publisher {
@@ -96,14 +102,21 @@ impl Publisher {
     }
 
     fn publish(&mut self, store: &mut SqliteStore) -> Result<(), super::StoreError> {
-        let stored = store.catch_up_access().and_then(|()| store.stored_rights());
-        let stored = stored.inspect_err(|error| {
+        let before = Arc::clone(&self.roles);
+        let stored = store.catch_up_access().and_then(|()| {
+            let stored = store.stored_rights()?;
+            let traces = traces_of_moved(store, (&before, &stored.roles))?;
+            Ok((stored, traces))
+        });
+        let (stored, traces) = stored.inspect_err(|error| {
             tracing::error!("rights not published: {error}");
             self.standing = Standing::Late;
         })?;
         self.standing = Standing::Published;
         self.revision = self.revision.next();
-        let table = Arc::new(RightsTable::new(self.revision, stored));
+        self.roles = Arc::clone(&stored.roles);
+        let table = RightsTable::new(self.revision, stored).with_traces(traces);
+        let table = Arc::new(table);
         for follower in &self.followers {
             follower.follow(Arc::clone(&table));
         }
@@ -115,6 +128,30 @@ impl Publisher {
                 self.standing = Standing::Late;
             })
     }
+}
+
+/// Where the members whose roles are not what they were can be read: those who
+/// do not see the members learn it from there, and from nothing else (F602). Not
+/// looked for when it tells nobody anything.
+fn traces_of_moved(
+    store: &SqliteStore,
+    (before, after): (&Roles, &Roles),
+) -> Result<HashMap<UserId, Traces>, super::StoreError> {
+    let everybody_sees =
+        |roles: &Roles| roles.everybody().all(|(_, powers)| sees_everybody(powers));
+    if everybody_sees(after) {
+        return Ok(HashMap::new());
+    }
+    let staff = |user| {
+        after
+            .powers_of(user)
+            .is_some_and(|powers: Powers| is_staff(powers))
+    };
+    let moved = after.moved_since(before).into_iter();
+    let moved = moved.filter(|user| !staff(*user));
+    moved
+        .map(|user| Ok((user, store.traces_of(user)?)))
+        .collect()
 }
 
 #[cfg(test)]

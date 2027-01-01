@@ -330,10 +330,10 @@ async fn pass(hub: &HubHandle, playback: &PlaybackHandle, notice: Notice) -> Res
             hub.broadcast(scope, message).await
         }
         Notice::To(user, message) => hub.send_to(user, message).await,
-        Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,
+        Notice::Seen(person, message) => hub.broadcast(Scope::Seen(person), message).await,
         Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
         Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
-        Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
+        Notice::InVoice(user, seat) => hub.set_seat(user, seat).await,
         Notice::Seat(event) => {
             playback.notify(event);
             Ok(())

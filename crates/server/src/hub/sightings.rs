@@ -33,22 +33,22 @@ pub(crate) struct Sighting {
 /// What became of the offline members, for the others. Not told by the
 /// passages: an invisible member seated in voice is still shown, and is
 /// offline once they leave it, long after their departure was noted.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum OfflineMembers {
     /// Nobody more among them.
     #[default]
     Same,
     /// Someone the others saw is now among them: `user_disconnected` told it.
     Joined,
+    /// The same, of someone whom even those who do not see the members know
+    /// (F602).
+    StaffJoined,
 }
 
 impl OfflineMembers {
     /// What became of them in two times.
     pub(crate) fn and(self, next: Self) -> Self {
-        match (self, next) {
-            (Self::Same, Self::Same) => Self::Same,
-            (Self::Joined, _) | (_, Self::Joined) => Self::Joined,
-        }
+        self.max(next)
     }
 }
 

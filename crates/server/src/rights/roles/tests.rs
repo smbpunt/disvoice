@@ -195,13 +195,15 @@ fn a_change_names_those_it_touches() {
     let gives = |rights: &[ServerRight]| with_built_in(vec![custom(5, EVERYONE, rights)]);
     let given = [(user(1), Some(id(5))), (user(2), None)];
     let before = Roles::new(gives(&[]), given);
-    assert_eq!(Roles::new(gives(&[]), given).changed_since(&before), []);
+    assert_eq!(Roles::new(gives(&[]), given).moved_since(&before), []);
     let silent = Roles::new(gives(&[ServerRight::ManageGifs]), given);
-    assert_eq!(silent.changed_since(&before), []);
+    assert_eq!(silent.moved_since(&before), []);
     let protects = Roles::new(gives(&[ServerRight::GiveRoles]), given);
-    let changed = protects.changed_since(&before);
-    assert_eq!(changed.len(), 1);
-    assert_eq!(changed[0].user_id, user(1));
+    assert_eq!(protects.moved_since(&before), [user(1)]);
+    // Nothing of their standing changes, but everyone now knows them (F602).
+    let moderates = Roles::new(gives(&[ServerRight::ModerateVoice]), given);
+    assert_eq!(moderates.standing_of(user(1)), before.standing_of(user(1)));
+    assert_eq!(moderates.moved_since(&before), [user(1)]);
     let newcomer = given.into_iter().chain([(user(3), None)]);
-    assert_eq!(Roles::new(gives(&[]), newcomer).changed_since(&before), []);
+    assert_eq!(Roles::new(gives(&[]), newcomer).moved_since(&before), []);
 }

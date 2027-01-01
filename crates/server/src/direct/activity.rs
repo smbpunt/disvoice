@@ -22,7 +22,8 @@ use crate::rights::direct::{self, Use};
 /// (the same for any identifier); otherwise a conversation the requester
 /// takes part in, anything else (channel included) answered like an
 /// unknown identifier (F74, F330); refused while the server switches it
-/// off (F340); where they may not write (blocked, refused, read only), an
+/// off (F340); where they may not write (a visitor, F603, blocked, refused,
+/// read only), an
 /// `ack` and nothing relayed; otherwise relayed to the other participants
 /// who show it, connected, but not to one with whom a block stands (F327,
 /// F336, F339).
@@ -49,7 +50,7 @@ pub(super) async fn typing(
         };
         direct::enabled(standing.features, standing.kind)?;
         let powers = db.powers_now(user)?;
-        // Blocked, refused or read only: nothing relayed, nor said.
+        // A visitor, blocked, refused or read only: nothing relayed, nor said.
         if direct::admit(standing, Use::Write(powers)).is_err() {
             return Ok(Vec::new());
         }

@@ -120,8 +120,9 @@ async fn hand(
 ) -> Result<(), ErrorCode> {
     let by = caller.user_id;
     let now = context.clock.now();
+    let met = context.met((by, target)).await?;
     let effect = context
-        .run(move |db| store::hand(db, by, (target, gesture), now))
+        .run(move |db| store::hand(db, by, (target, met, gesture), now))
         .await?;
     tracing::info!("{gesture:?} on {target} by {by}");
     crate::view::follow_role(context, target, effect).await

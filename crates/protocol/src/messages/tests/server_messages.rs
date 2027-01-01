@@ -64,7 +64,7 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         file_limits: FileLimits::default(),
         gif_library: GifLibraryState::Enabled,
         storage_alert: crate::StorageAlert::None,
-        member_count: MemberCount::new(41).unwrap(),
+        member_count: Some(MemberCount::new(41).unwrap()),
         profile_features: ProfileFeatures::default(),
         photo: Some(AvatarId::new("s1").unwrap()),
         theme: Some(ThemeId::from_bytes([7; 16])),

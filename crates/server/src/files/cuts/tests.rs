@@ -195,3 +195,24 @@ async fn a_reception_ends_with_its_upload() {
     let cut = tokio::time::timeout(Duration::from_secs(5), reception.cancelled());
     assert!(cut.await.is_ok());
 }
+
+/// F603: whoever no longer writes privately sends nothing to a conversation
+/// either, which is no channel of the layout.
+#[tokio::test]
+async fn a_visitor_sends_nothing_more_to_a_conversation() {
+    let mut store = MemoryStore::default();
+    let ([alice, bob], _) = people(&mut store);
+    let (cuts, mut freed) = UploadCuts::new(Transfers::default());
+    let conversation = Destination::Channel(ChannelId::new(50).unwrap());
+    let of_alice = begun(&mut store, alice, conversation);
+    let of_bob = begun(&mut store, bob, conversation);
+    let alice_is = |revision, rank| {
+        let ranks = [(1, rank), (2, Rank::Admin)];
+        table_of(revision, &ranks, open_layout(Vec::new()))
+    };
+    cuts.apply(&mut store, &alice_is(1, Rank::Member)).unwrap();
+    assert_eq!(pending(&store), [of_alice, of_bob]);
+    cuts.apply(&mut store, &alice_is(2, Rank::Visitor)).unwrap();
+    assert_eq!(pending(&store), [of_bob]);
+    assert!(freed.try_recv().is_ok());
+}

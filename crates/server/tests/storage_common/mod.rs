@@ -8,13 +8,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::common::start;
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, ChatMessage, CleanupAction, CleanupCount, CleanupTarget,
     ClientMessage, DeletionPolicy, ErrorCode, FileRequest, History, MaxFileSize, MessageId,
     QuotaBytes, Retention, ServerMessage, SettingValue, StorageLimits, StorageReport, Timestamp,
     UserId,
 };
-use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions};
 
 use crate::common::settings::{agreeing, set_in};
 use crate::files_common::Session;

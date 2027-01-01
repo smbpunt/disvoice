@@ -16,6 +16,7 @@ use crate::channel_settings::{DefaultSettings, OwnSettings};
 use crate::config::MaxUsers;
 use crate::music::Presence;
 use crate::playback::settings::PlaybackSettings;
+use crate::rights::members::sees_member_count;
 use crate::rights::{self, Channels, Viewer};
 use crate::storage::StoreError;
 
@@ -255,7 +256,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         },
         gif_library: view.settings.gif_library,
         storage_alert: rights::storage_alert_for(viewer.powers, view.alert),
-        member_count: view.member_count,
+        member_count: sees_member_count(viewer.powers).then_some(view.member_count),
         profile_features: view.settings.profile_features,
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
         theme: view.theme,

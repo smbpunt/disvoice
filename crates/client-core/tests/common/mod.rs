@@ -4,6 +4,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../server/tests/common/open.rs"]
+pub mod open_server;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,7 +22,8 @@ use disvoice_client_core::{
 use disvoice_protocol::{
     ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, Nickname, ServerMessage,
 };
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, RunningServer, ServerOptions};
+use open_server::start;
 use tokio::sync::watch;
 
 /// Settings of a server open to everyone.

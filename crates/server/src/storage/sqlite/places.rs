@@ -15,21 +15,21 @@ use crate::storage::StoreError;
 
 /// Columns of a seat and of its conversation, in the order read by
 /// `seat_row`; `cm` is the seat, `c` the conversation.
-const SEAT_COLUMNS: &str = "SELECT cm.user_id, cm.floor_message_id, cm.hidden,
+pub(super) const SEAT_COLUMNS: &str = "SELECT cm.user_id, cm.floor_message_id, cm.hidden,
             c.kind, c.written, c.manager_id
      FROM conversation_members cm JOIN conversations c ON c.channel_id = cm.channel_id";
 
 /// What a row of `SEAT_COLUMNS` holds.
-type SeatRow = ((i64, i64, bool), (String, bool, Option<i64>));
+pub(super) type SeatRow = ((i64, i64, bool), (String, bool, Option<i64>));
 
-fn seat_row(row: &Row<'_>) -> rusqlite::Result<SeatRow> {
+pub(super) fn seat_row(row: &Row<'_>) -> rusqlite::Result<SeatRow> {
     Ok((
         (row.get(0)?, row.get(1)?, row.get(2)?),
         (row.get(3)?, row.get(4)?, row.get(5)?),
     ))
 }
 
-fn seat_from_row(
+pub(super) fn seat_from_row(
     ((user, floor, hidden), (kind, written, manager)): SeatRow,
 ) -> Result<Seat, StoreError> {
     let user = id_from_sql(user)?;

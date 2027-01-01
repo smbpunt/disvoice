@@ -1,12 +1,12 @@
 //! Profile pictures in the list of online sessions (F298, F302): pure
-//! logic. A change is not a presence: it goes to every session, whether the
-//! member is connected, offline or invisible (S12).
+//! logic. A change is not a presence: it goes to every session that knows the
+//! member (F602), whether they are connected, offline or invisible (S12).
 
 use disvoice_protocol::{AvatarId, ProfileEvent, ProfileModeration, ServerMessage, UserId};
 
 use super::profile::ProfileRevision;
 use super::{OnlineSession, Roster};
-use crate::rights::Ownership;
+use crate::rights::{Ownership, Traces};
 
 /// What happened to a picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,11 +37,14 @@ pub(crate) struct AvatarChange {
     pub(crate) update: AvatarUpdate,
     /// Number of the write.
     pub(crate) revision: ProfileRevision,
+    /// Where they can be read.
+    pub(crate) traces: Traces,
 }
 
 impl Roster {
     /// New picture of a user, connected or not: their session takes it,
-    /// then every session receives `avatar_changed`; a target whose picture
+    /// then every session that knows them receives `avatar_changed`
+    /// (F602); a target whose picture
     /// another removed then receives `profile_moderated`, if connected
     /// (F302). A change older than the last one applied to this user
     /// neither applies nor broadcasts; its `profile_moderated` still goes.
@@ -50,6 +53,7 @@ impl Roster {
             user_id,
             update,
             revision,
+            traces,
         } = change;
         let avatar = update.avatar();
         let stale = self.avatars.get(&user_id);
@@ -59,7 +63,7 @@ impl Roster {
                 catch_up(&mut entry.session, revision, &avatar);
             }
             let changed = ProfileEvent::AvatarChanged { user_id, avatar };
-            self.broadcast(None, &ServerMessage::Profile(changed));
+            self.tell_acquainted((user_id, &traces), &ServerMessage::Profile(changed));
         }
         match update {
             AvatarUpdate::Set(_) | AvatarUpdate::Removed(Ownership::Own) => {}
@@ -96,6 +100,7 @@ mod tests {
 
     use super::*;
     use crate::config::MaxUsers;
+    use crate::rights::Powers;
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
@@ -121,7 +126,10 @@ mod tests {
             status,
             avatar: None,
         };
-        OnlineSession::new(user)
+        OnlineSession {
+            powers: Powers::member(),
+            ..OnlineSession::new(user)
+        }
     }
 
     /// A roster with sessions 1 (invisible) and 2, and their queues.
@@ -146,6 +154,7 @@ mod tests {
             user_id: user(id),
             update,
             revision: revision(number),
+            traces: Traces::default(),
         }
     }
 

@@ -9,7 +9,7 @@ mod gifs_common;
 mod raw_common;
 mod storage_common;
 
-use common::roles::{grant, new_role};
+use common::roles::{grant, hide_members, new_role};
 use common::settings::{Whom, allow, set};
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
@@ -63,7 +63,8 @@ async fn the_gif_routes_serve_the_library() {
 }
 
 /// F250, F604: whoever may send a file nowhere does not browse the library,
-/// unless they manage the GIFs; the list and the role count at once.
+/// unless they see the members, whom they may write to, or manage the GIFs; the
+/// list and the roles count at once.
 #[tokio::test]
 async fn whoever_sends_no_file_does_not_browse() {
     let data = tempfile::tempdir().unwrap();
@@ -82,6 +83,8 @@ async fn whoever_sends_no_file_does_not_browse() {
     let closed = allow(ChannelAction::SendFiles, Whom::Admins);
     let closed = set(SettingsScope::Server, closed);
     admin.ask(closed).await.0.unwrap();
+    assert_eq!(names(&mut alice).await, ["chat"]);
+    admin.ask(hide_members()).await.0.unwrap();
     let refused = fetch_page(&mut alice, None, None).await.map(|_| ());
     assert_eq!(refused, Err(ErrorCode::Forbidden));
     assert_eq!(get(address, Some(&token), &path).await.status, 404);

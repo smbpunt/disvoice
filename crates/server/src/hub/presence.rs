@@ -9,7 +9,7 @@ use tokio::sync::oneshot;
 
 use super::roster::Roster;
 use super::{Command, HubClosed, HubHandle};
-use crate::rights::SessionKey;
+use crate::rights::{Company, SessionKey};
 
 /// Presence command of the registry.
 pub(super) enum PresenceCommand {
@@ -20,7 +20,12 @@ pub(super) enum PresenceCommand {
     },
     Voice {
         user_id: UserId,
-        in_voice: bool,
+        seat: Option<ChannelId>,
+    },
+    /// Whom this user sees in voice.
+    Company {
+        user_id: UserId,
+        reply: oneshot::Sender<Company>,
     },
     /// Who speaks in this channel, to these sessions seated there.
     TellPresent {
@@ -46,7 +51,11 @@ pub(super) fn handle(roster: &mut Roster, command: PresenceCommand) {
             serial,
             status,
         } => roster.set_status(user_id, serial, status),
-        PresenceCommand::Voice { user_id, in_voice } => roster.set_in_voice(user_id, in_voice),
+        PresenceCommand::Voice { user_id, seat } => roster.set_seat(user_id, seat),
+        PresenceCommand::Company { user_id, reply } => {
+            // The requester may have given up.
+            let _ = reply.send(roster.company_of(user_id));
+        }
         PresenceCommand::TellPresent {
             channel,
             sessions,
@@ -86,15 +95,24 @@ impl HubHandle {
         self.send(Command::Presence(command)).await
     }
 
-    /// `user_id` was seated in voice, or left it (F286); sent by the voice
-    /// task before `voice_joined` and after `voice_left`.
-    pub(crate) async fn set_in_voice(
+    /// `user_id` was seated in this voice channel, or left the voice (F286);
+    /// sent by the voice task before `voice_joined` and after `voice_left`.
+    pub(crate) async fn set_seat(
         &self,
         user_id: UserId,
-        in_voice: bool,
+        seat: Option<ChannelId>,
     ) -> Result<(), HubClosed> {
-        let command = PresenceCommand::Voice { user_id, in_voice };
+        let command = PresenceCommand::Voice { user_id, seat };
         self.send(Command::Presence(command)).await
+    }
+
+    /// Whom `user_id` sees in voice, for the jobs of the database that ask how
+    /// well they know someone (F602).
+    pub(crate) async fn company_of(&self, user_id: UserId) -> Result<Company, HubClosed> {
+        let (reply, response) = oneshot::channel();
+        let command = PresenceCommand::Company { user_id, reply };
+        self.send(Command::Presence(command)).await?;
+        response.await.map_err(|_| HubClosed)
     }
 
     /// Tells `message` to these very sessions, seated in this voice channel,

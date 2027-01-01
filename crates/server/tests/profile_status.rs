@@ -13,7 +13,7 @@ use common::{Client, config};
 use disvoice_protocol::{ServerMessage, Status};
 use files_common::Session;
 use profile_common::{
-    GENERAL, disconnected, fence, fetch_profile, is_connected, member_count_in, presences,
+    GENERAL, disconnected, fence, fetch_profile, is_connected, known, member_count_in, presences,
     set_status, status_changed,
 };
 use storage_common::start_server;
@@ -82,7 +82,7 @@ async fn a_session_opened_invisible_is_announced_to_nobody() {
     let bob_id = bob.user_id;
     let own = bob.server.users.iter().find(|user| user.user_id == bob_id);
     assert_eq!(own.map(|user| user.status), Some(Status::Invisible));
-    assert_eq!(bob.server.member_count.get(), 3);
+    assert_eq!(known(bob.server.member_count), 3);
 
     let seen = fence(&mut bob, &mut [&mut carol, &mut admin]).await;
     for messages in &seen {

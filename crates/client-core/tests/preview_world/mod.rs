@@ -18,12 +18,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use crate::common::open_server::start;
 use disvoice_client_core::app::{
     AppHandle, AppView, Field, Intent, LinkPreviewView, MessageView, PictureId, PreviewCardView,
 };
 use disvoice_client_core::{Connection, Identity};
 use disvoice_protocol::{LinkPreviewEvent, MessageId, ServerMessage};
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, RunningServer, ServerOptions};
 use image::{ImageFormat, Rgb, RgbImage};
 use tempfile::TempDir;
 use tokio::net::{TcpListener, TcpStream};

@@ -9,7 +9,8 @@ use rusqlite::{OptionalExtension, params};
 use super::super::{SqliteStore, decode, id_from_sql, id_to_sql, size_from_sql};
 use super::{Founding, insert_conversation, kind_from_sql};
 use crate::direct::{Candidate, Head};
-use crate::rights::direct::{self, Listing, Shelf};
+use crate::rights::direct::{self, Listing, Shelf, may_converse};
+use crate::roles::RolesReader;
 use crate::storage::StoreError;
 
 impl SqliteStore {
@@ -155,7 +156,7 @@ impl SqliteStore {
     }
 
     /// Participants of group `id` who could manage it, banned or not at
-    /// `now` (F319).
+    /// `now`, and by the roles of this instant (F319, F603).
     pub(crate) fn candidates(
         &self,
         id: ChannelId,
@@ -166,6 +167,7 @@ impl SqliteStore {
              FROM conversation_members cm WHERE cm.channel_id = ?1",
             super::banned_sql("cm.user_id", "?2"),
         );
+        let roles = self.roles_now()?;
         let mut statement = self.connection.prepare_cached(&sql)?;
         let rows = statement.query_map(params![id_to_sql(id)?, now.0], |row| {
             Ok((
@@ -176,10 +178,13 @@ impl SqliteStore {
         })?;
         rows.map(|row| {
             let (user, joined_at, banned) = row?;
+            let user = id_from_sql(user)?;
+            let powers = roles.powers_of(user);
             Ok(Candidate {
-                user: id_from_sql(user)?,
+                user,
                 joined_at: Timestamp(joined_at),
                 banned,
+                converses: powers.is_some_and(|powers| may_converse(powers).is_ok()),
             })
         })
         .collect()

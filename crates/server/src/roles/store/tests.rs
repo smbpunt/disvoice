@@ -56,7 +56,13 @@ fn give(
     to: UserId,
     role: RoleId,
 ) -> Result<Effect, ErrorCode> {
-    hand(store, by, (to, Gesture::GiveRole(role)), Timestamp(5)).map_err(ErrorCode::from)
+    hand(
+        store,
+        by,
+        (to, Met::in_voice(true), Gesture::GiveRole(role)),
+        Timestamp(5),
+    )
+    .map_err(ErrorCode::from)
 }
 
 fn take(
@@ -65,7 +71,13 @@ fn take(
     to: UserId,
     role: RoleId,
 ) -> Result<Effect, ErrorCode> {
-    hand(store, by, (to, Gesture::TakeRole(role)), Timestamp(5)).map_err(ErrorCode::from)
+    hand(
+        store,
+        by,
+        (to, Met::in_voice(true), Gesture::TakeRole(role)),
+        Timestamp(5),
+    )
+    .map_err(ErrorCode::from)
 }
 
 /// Those who receive a full state after this change, among the users created by

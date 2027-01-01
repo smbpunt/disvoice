@@ -74,7 +74,8 @@ use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use crate::open_server::start;
+use disvoice_server::{Config, RunningServer, ServerOptions};
 use tempfile::TempDir;
 use tokio::sync::watch;
 

@@ -39,8 +39,18 @@ pub(crate) fn text(text: &WelcomeText) -> String {
         WelcomeText::CalmReading(0) => "Tout est lu.".to_owned(),
         WelcomeText::CalmReading(1) => "1 message non lu, aucune mention.".to_owned(),
         WelcomeText::CalmReading(count) => format!("{count} messages non lus, aucune mention."),
-        WelcomeText::Online { online, members: 1 } => format!("{online} en ligne · 1 membre"),
-        WelcomeText::Online { online, members } => {
+        WelcomeText::Online {
+            online,
+            members: None,
+        } => format!("{online} en ligne"),
+        WelcomeText::Online {
+            online,
+            members: Some(1),
+        } => format!("{online} en ligne · 1 membre"),
+        WelcomeText::Online {
+            online,
+            members: Some(members),
+        } => {
             format!("{online} en ligne · {members} membres")
         }
         WelcomeText::Unread(1) => "1 non lu".to_owned(),

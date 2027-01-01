@@ -7,8 +7,10 @@ use disvoice_protocol::{
     MemberCount, Nickname, ProfileEvent, ProfileModeration, ServerMessage, UserId,
 };
 
-use super::{OnlineSession, Roster};
-use crate::rights::Ownership;
+use super::{OnlineSession, Roster, deliver};
+use crate::hub::scope::Person;
+use crate::rights::members::sees_member_count;
+use crate::rights::{Ownership, Traces};
 
 /// Number of a nickname or a profile picture read or written, increasing in
 /// the order of the database: two renames of one user, or a rename during
@@ -40,11 +42,13 @@ pub(crate) struct Rename {
     pub(crate) by: Ownership,
     /// Number of the write.
     pub(crate) revision: ProfileRevision,
+    /// Where they can be read.
+    pub(crate) traces: Traces,
 }
 
 impl Roster {
     /// New nickname of a user, connected or not: their session takes it,
-    /// then every session receives `nickname_changed`; a target renamed by
+    /// then every session that knows them receives `nickname_changed` (F602); a target renamed by
     /// another then receives `profile_moderated`, if connected (F283). A
     /// rename older than the last one applied to this user neither applies
     /// nor broadcasts its nickname; its `profile_moderated` still goes.
@@ -54,6 +58,7 @@ impl Roster {
             nickname,
             by,
             revision,
+            traces,
         } = rename;
         let stale = self.renames.get(&user_id);
         if !stale.is_some_and(|(known, _)| *known >= revision) {
@@ -62,7 +67,7 @@ impl Roster {
                 catch_up(&mut entry.session, revision, &nickname);
             }
             let changed = ProfileEvent::NicknameChanged { user_id, nickname };
-            self.broadcast(None, &ServerMessage::Profile(changed));
+            self.tell_acquainted((user_id, &traces), &ServerMessage::Profile(changed));
         }
         // Even late, an admin did touch the nickname of the target.
         match by {
@@ -75,6 +80,26 @@ impl Roster {
         }
     }
 
+    /// Sends `message`, about the name or the picture of this user, to those who
+    /// know them: whoever sees them, reads them where `traces` say, or has them in
+    /// a conversation. The same whether they are connected, away or invisible.
+    pub(super) fn tell_acquainted(
+        &mut self,
+        (user, traces): (UserId, &Traces),
+        message: &ServerMessage,
+    ) {
+        let policies = &self.policies;
+        let person = Person {
+            user,
+            seat: self.entries.get(user).and_then(|entry| entry.seat),
+        };
+        deliver(&mut self.entries, policies, |reader, session| {
+            let reader = (reader, session.viewer());
+            let known = policies.acquaintance(reader, person, Some(traces));
+            known.is_named().then(|| message.clone())
+        });
+    }
+
     /// Gives a joining session the nickname of a rename written after its
     /// login read the database.
     pub(crate) fn catch_up_nickname(&self, session: &mut OnlineSession) {
@@ -85,7 +110,7 @@ impl Roster {
 
     /// Number of members read by the login of `joined`, once joined
     /// (F314). Larger than the last one known, it goes to the other
-    /// sessions; the newcomer read it, or a larger one, in its `welcome`.
+    /// sessions that see the members; the newcomer read it, or a larger one, in its `welcome`.
     /// The first one only sets the number: no session was there before.
     pub(crate) fn announce_members(&mut self, count: MemberCount, joined: UserId) {
         let known = self.members;
@@ -95,7 +120,10 @@ impl Roster {
         self.members = Some(count);
         if known.is_some() {
             let changed = ProfileEvent::MemberCountChanged { count };
-            self.broadcast(Some(joined), &ServerMessage::Profile(changed));
+            let message = ServerMessage::Profile(changed);
+            deliver(&mut self.entries, &self.policies, |user, session| {
+                (user != joined && sees_member_count(session.powers)).then(|| message.clone())
+            });
         }
     }
 }
@@ -117,6 +145,7 @@ mod tests {
     use super::*;
     use crate::config::MaxUsers;
     use crate::hub::OnlineSession;
+    use crate::rights::Powers;
 
     fn user(id: u64) -> UserId {
         UserId::new(id).unwrap()
@@ -130,7 +159,10 @@ mod tests {
             status: Status::Online,
             avatar: None,
         };
-        OnlineSession::new(user)
+        OnlineSession {
+            powers: Powers::member(),
+            ..OnlineSession::new(user)
+        }
     }
 
     /// A roster with sessions 1 and 2, and their queues.
@@ -156,6 +188,7 @@ mod tests {
             nickname: Nickname::new(nickname).unwrap(),
             by,
             revision: ProfileRevision(revision),
+            traces: Traces::default(),
         }
     }
 

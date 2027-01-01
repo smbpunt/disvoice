@@ -6,7 +6,7 @@ use disvoice_protocol::{AvatarId, AvatarSize, UserId};
 use rusqlite::{OptionalExtension, params};
 
 use super::files::{count_to_sql, hash_from_sql};
-use super::{SqliteStore, decode, id_to_sql};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::files::BlobHash;
 use crate::profile::{AvatarReader, AvatarWriter};
 use crate::storage::StoreError;
@@ -28,16 +28,19 @@ impl AvatarReader for SqliteStore {
         decode(id.flatten().map(AvatarId::new).transpose())
     }
 
-    fn avatar_content(&self, id: &AvatarId) -> Result<Option<BlobHash>, StoreError> {
-        let hash: Option<String> = self
+    fn avatar_content(&self, id: &AvatarId) -> Result<Option<(UserId, BlobHash)>, StoreError> {
+        let found: Option<(i64, String)> = self
             .connection
             .query_row(
-                "SELECT avatar FROM users WHERE avatar_id = ?1",
+                "SELECT id, avatar FROM users WHERE avatar_id = ?1",
                 [id.as_str()],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
-        hash.as_deref().map(hash_from_sql).transpose()
+        let Some((owner, hash)) = found else {
+            return Ok(None);
+        };
+        Ok(Some((id_from_sql(owner)?, hash_from_sql(&hash)?)))
     }
 }
 

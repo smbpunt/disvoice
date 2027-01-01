@@ -3,15 +3,16 @@
 
 use disvoice_protocol::{ErrorCode, Nickname, UserId};
 
-use super::store::{self, Renamed};
+use super::store::{self, ProfileError, Renamed};
 use crate::hub::Rename;
+use crate::members::TraceReader;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Gesture, Ownership};
 
 /// Judges the right first, then the target and the uniqueness, in the job
-/// that writes; a changed nickname goes to every session
-/// (`nickname_changed`), and to the target renamed by another
+/// that writes; a changed nickname goes to every session that knows the target
+/// (`nickname_changed`, F602), and to the target renamed by another
 /// (`profile_moderated`). The very same nickname changes nothing.
 pub(super) async fn set(
     context: &Context,
@@ -21,9 +22,12 @@ pub(super) async fn set(
 ) -> Result<(), ErrorCode> {
     let wanted = nickname.clone();
     let revisions = context.hub.profile_revisions();
-    let (renamed, revision) = context
+    let (renamed, revision, traces) = context
         .run_against((caller.user_id, target), Gesture::Rename, move |db| {
-            store::rename(db, target, &wanted).map(|renamed| (renamed, revisions.next()))
+            // Read first: once written, the change is always told.
+            let traces = db.traces_of(target)?;
+            let renamed = store::rename(db, target, &wanted)?;
+            Ok::<_, ProfileError>((renamed, revisions.next(), traces))
         })
         .await?;
     match renamed {
@@ -38,6 +42,7 @@ pub(super) async fn set(
                 nickname,
                 by: Ownership::of(caller.user_id, target),
                 revision,
+                traces,
             };
             // First what plays: whoever arrives in between reads the new
             // nickname there, or is told of it by the hub.

@@ -1,6 +1,6 @@
 //! Tagline and links (F293 to F296): a member changes their own, whoever
 //! manages the members removes those of another. A change goes to every session
-//! (`profile_changed`), whether the member is connected, offline or
+//! that may read the profile (`profile_changed`, F602), whether the member is connected, offline or
 //! invisible: it is not a presence (S12).
 
 use disvoice_protocol::{
@@ -96,13 +96,14 @@ pub(super) async fn remove_link(
     moderated(context, caller, target, Outcome::Changed, action).await
 }
 
-/// `profile_changed` to every session, if the profile changed.
+/// `profile_changed` to every session that may read the profile, if it
+/// changed.
 async fn announce(context: &Context, user_id: UserId, outcome: Outcome) -> Result<(), ErrorCode> {
     match outcome {
         Outcome::Unchanged => Ok(()),
         Outcome::Changed => {
             let message = ServerMessage::Profile(ProfileEvent::ProfileChanged { user_id });
-            let sent = context.hub.broadcast(Scope::Everyone, message).await;
+            let sent = context.hub.broadcast(Scope::Card(user_id), message).await;
             sent.map_err(internal)
         }
     }

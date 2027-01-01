@@ -17,14 +17,17 @@ mod follow;
 mod playback;
 mod presence;
 mod profile;
+mod stand;
+mod surroundings;
 mod typing;
 mod visibility;
 
 pub(crate) use avatar::{AvatarChange, AvatarUpdate};
-use entries::{Entries, deliver};
+use entries::Entries;
 use files::FileAccess;
 pub(crate) use files::FileSession;
 pub(crate) use profile::{ProfileRevision, ProfileRevisions, Rename};
+use stand::{Stand, deliver, told};
 use typing::TypingSlots;
 use visibility::{Presence, Watcher};
 
@@ -97,8 +100,8 @@ pub(crate) struct Joined {
     pub(crate) serial: u64,
     /// Queue of the replaced session, to warn it.
     pub(crate) replaced: Option<Outbox>,
-    /// What the other sessions saw of this user before.
-    pub(crate) was: Presence,
+    /// Where the other sessions could see this user before.
+    pub(crate) was: Option<Stand>,
 }
 
 #[derive(Debug)]
@@ -108,8 +111,8 @@ struct Entry {
     outbox: Outbox,
     /// File token, once given (F231).
     files: Option<FileAccess>,
-    /// Seated in a voice channel, as the voice task announced (F286).
-    in_voice: bool,
+    /// Voice channel where they sit, as the voice task announced (F286).
+    seat: Option<ChannelId>,
     /// Its last "typing" relayed (F327).
     typing: TypingSlots,
 }
@@ -118,7 +121,7 @@ impl Entry {
     /// What `watcher` sees of this user.
     fn seen_by(&self, watcher: Watcher) -> Presence {
         let status = self.session.user.status;
-        visibility::presence(status, self.in_voice, watcher)
+        visibility::presence(status, self.seat.is_some(), watcher)
     }
 }
 
@@ -155,15 +158,15 @@ impl Roster {
         }
         self.last_serial += 1;
         let serial = self.last_serial;
-        let was = old.map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
+        let was = old.map(Entry::stand);
         // The seat of the replaced session is left later, by its own end.
-        let in_voice = old.is_some_and(|old| old.in_voice);
+        let seat = old.and_then(|old| old.seat);
         let entry = Entry {
             serial,
             session,
             outbox,
             files: None,
-            in_voice,
+            seat,
             typing: TypingSlots::default(),
         };
         let replaced = self.entries.insert(entry).map(|old| old.outbox);
@@ -192,7 +195,7 @@ impl Roster {
     /// channel receives the layout without it (`layout_changed`), like a
     /// member whose channel becomes reserved.
     pub(crate) fn set_guest(&mut self, user_id: UserId, change: GuestChange) {
-        let Some(entry) = self.entries.get_mut(user_id) else {
+        let Some(entry) = self.entries.get(user_id) else {
             return;
         };
         let guest = match change {
@@ -201,15 +204,19 @@ impl Roster {
             GuestChange::Leave(_) => return,
         };
         let lost = entry.session.guest.is_some_and(|old| Some(old) != guest);
-        entry.session.guest = guest;
+        let around = self.surroundings(user_id);
+        if let Some(entry) = self.entries.get_mut(user_id) {
+            entry.session.guest = guest;
+        }
         if lost {
-            let visible = rights::visible_layout(entry.session.viewer(), self.rights.channels());
+            let visible = rights::visible_layout(self.viewer_of(user_id), self.rights.channels());
             let message = ServerMessage::LayoutChanged {
                 categories: visible.categories,
                 channels: visible.channels,
             };
             self.send_to(user_id, message);
         }
+        self.tell_surroundings(user_id, &around);
     }
 
     /// Online session of this user.
@@ -228,15 +235,25 @@ impl Roster {
         sessions
     }
 
-    /// Online users that `watcher` sees, with the status shown to them, by
-    /// ascending identifier (F286).
+    /// What `user` sees: their session, otherwise what their roles show them.
+    fn viewer_of(&self, user: UserId) -> Viewer {
+        let entry = self.entries.get(user);
+        entry.map_or_else(
+            || Viewer::new(self.policies.powers_of(user)),
+            |entry| entry.session.viewer(),
+        )
+    }
+
+    /// Online users that `watcher` sees, with what is shown to them, by
+    /// ascending identifier (F286, F602).
     pub(crate) fn users_for(&self, watcher: UserId) -> Vec<OnlineUser> {
+        let reader = (watcher, self.viewer_of(watcher));
         let mut users: Vec<OnlineUser> = self
             .entries
             .iter()
-            .filter_map(|(user_id, entry)| {
-                let seen = entry.seen_by(Watcher::of(watcher, *user_id));
-                visibility::shown_user(&entry.session.user, seen)
+            .filter_map(|(_, entry)| {
+                let (watcher, seen) = entry.stand().seen_by(&self.policies, reader);
+                visibility::shown_user(&entry.session.user, watcher, seen)
             })
             .collect();
         users.sort_by_key(|user| user.user_id);
@@ -245,7 +262,7 @@ impl Roster {
 
     /// Sends `message` to the session of `user_id` alone.
     pub(crate) fn send_to(&mut self, user_id: UserId, message: ServerMessage) {
-        deliver(&mut self.entries, |id, _| {
+        deliver(&mut self.entries, &self.policies, |id, _| {
             (id == user_id).then(|| message.clone())
         });
     }
@@ -273,12 +290,19 @@ impl Roster {
 
     /// `user_disconnected` to the others, if they saw this removed entry.
     fn announce_departure(&mut self, entry: &Entry) {
-        let user = &entry.session.user;
-        let after = Presence::Hidden;
-        if let Some(message) = visibility::announcement(user, entry.seen_by(Watcher::Other), after)
-        {
-            self.broadcast(Some(user.user_id), &message);
-        }
+        self.tell_change(&entry.session.user, (Some(entry.stand()), None));
+    }
+
+    /// Tells each of the others what changes for them of `user`, who stood
+    /// before and now stands so.
+    fn tell_change(&mut self, user: &OnlineUser, stands: (Option<Stand>, Option<Stand>)) {
+        let policies = &self.policies;
+        deliver(&mut self.entries, policies, |reader, session| {
+            let reader = (reader, session.viewer());
+            (reader.0 != user.user_id)
+                .then(|| told(policies, reader, user, stands))
+                .flatten()
+        });
     }
 
     /// Removes all sessions; their queues close.
@@ -294,7 +318,7 @@ impl Roster {
 
     /// Sends `message` to all sessions except `except`.
     pub(crate) fn broadcast(&mut self, except: Option<UserId>, message: &ServerMessage) {
-        deliver(&mut self.entries, |id, _| {
+        deliver(&mut self.entries, &self.policies, |id, _| {
             (Some(id) != except).then(|| message.clone())
         });
     }
@@ -302,7 +326,7 @@ impl Roster {
     /// Sends `message` to the sessions admitted by `scope` only.
     pub(crate) fn broadcast_to(&mut self, scope: Scope, message: &ServerMessage) {
         let policies = &self.policies;
-        deliver(&mut self.entries, |user_id, session| {
+        deliver(&mut self.entries, &self.policies, |user_id, session| {
             policies
                 .admits(user_id, session.viewer(), scope)
                 .then(|| message.clone())
@@ -315,7 +339,7 @@ impl Roster {
         let (channel, id) = (message.channel_id, message.id);
         let scope = Scope::Message { channel, id };
         let policies = &self.policies;
-        deliver(&mut self.entries, |user_id, session| {
+        deliver(&mut self.entries, &self.policies, |user_id, session| {
             let viewer = session.viewer();
             let policy = policies.policy(channel, user_id)?;
             policies
@@ -327,7 +351,7 @@ impl Roster {
     /// Sends an event of a conversation to those of `readers` who are
     /// online.
     pub(crate) fn deliver_to(&mut self, readers: &[Reader], delivery: &Delivery) {
-        deliver(&mut self.entries, |user_id, session| {
+        deliver(&mut self.entries, &self.policies, |user_id, session| {
             let reader = readers.iter().find(|reader| reader.user == user_id)?;
             Some(delivery.message_for(*reader, session.viewer()))
         });

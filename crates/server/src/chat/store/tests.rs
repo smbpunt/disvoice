@@ -29,6 +29,7 @@ use crate::layout::{ChannelWriter, DefaultsWriter};
 use crate::link_preview::settings::{PreviewSettingsReader, PreviewSettingsWriter};
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects};
 use crate::moderation::AdminKeys;
+use crate::rights::Powers;
 use crate::roles::RolesReader;
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
@@ -60,6 +61,7 @@ trait Store:
     + PreviewSettingsReader
     + PreviewSettingsWriter
     + RolesReader
+    + TraceReader
     + AdminKeys
 {
 }
@@ -89,6 +91,7 @@ impl<S> Store for S where
         + PreviewSettingsReader
         + PreviewSettingsWriter
         + RolesReader
+        + TraceReader
         + AdminKeys
 {
 }
@@ -102,7 +105,8 @@ fn edit<S: Store>(
     change: &MessageChange,
     now: Timestamp,
 ) -> Result<ChatMessage, ChatError> {
-    super::edit(store, requester, id, change, now).map(|edited| edited.message)
+    super::edit(store, (requester, &Company::default()), id, change, now)
+        .map(|edited| edited.message)
 }
 
 trait Setup: Store + UserWriter + ChannelWriter + DefaultsWriter {}
@@ -185,9 +189,14 @@ fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &s
         created_at: Timestamp(1_000),
         reply_to: None,
     };
-    send(store, author.viewer, &draft, &MessageFiles::Nothing)
-        .unwrap()
-        .message
+    send(
+        store,
+        (author.viewer, &Company::default()),
+        &draft,
+        &MessageFiles::Nothing,
+    )
+    .unwrap()
+    .message
 }
 
 fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
@@ -225,7 +234,7 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
     };
     let unknown = send(
         &mut store,
-        member(alice).viewer,
+        (member(alice).viewer, &Company::default()),
         &draft,
         &MessageFiles::Nothing,
     );

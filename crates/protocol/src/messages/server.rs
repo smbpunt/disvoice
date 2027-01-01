@@ -203,7 +203,7 @@ pub enum ServerMessage {
 
     // --- Voice moderation (F108 to F111) ---
     /// A user's microphone was muted or restored by an admin, sent to
-    /// everyone (target included).
+    /// those who see them, in voice or not (target included).
     ServerMuteChanged {
         /// User concerned.
         user_id: UserId,
@@ -234,17 +234,17 @@ pub enum ServerMessage {
     },
 
     // --- Chat ---
-    /// New message (F35), sent to everyone, author included.
+    /// New message (F35), sent to those who read the place, author included.
     MessageCreated {
         /// Created message.
         message: ChatMessage,
     },
-    /// Message edited (F33), sent to everyone.
+    /// Message edited (F33), sent to those who can read it.
     MessageEdited {
         /// Message in its new version.
         message: ChatMessage,
     },
-    /// Message deleted (F33, F34), sent to everyone.
+    /// Message deleted (F33, F34), sent to those who could read it.
     MessageDeleted {
         /// Channel of the message.
         channel_id: ChannelId,

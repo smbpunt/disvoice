@@ -106,7 +106,9 @@ pub enum RoleEvent {
         roles: RolesView,
     },
     /// Members have other roles, or their highest one changed, or what
-    /// protects them. The same whether they are connected, away or invisible.
+    /// protects them, sent to those who know them: whoever only reads them has
+    /// the role shown with their name, alone (F602). The same whether they are
+    /// connected, away or invisible.
     MemberRolesChanged {
         /// The members, 40 at most.
         members: ChangedMembers,

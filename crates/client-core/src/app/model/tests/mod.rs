@@ -306,7 +306,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
             storage_alert: disvoice_protocol::StorageAlert::None,
-            member_count: disvoice_protocol::MemberCount::new(12).unwrap(),
+            member_count: Some(disvoice_protocol::MemberCount::new(12).unwrap()),
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             photo: None,
             theme: None,

@@ -12,6 +12,7 @@ pub(crate) use store::{
 };
 
 use crate::auth::login::UserLookup;
+use crate::hub::MembersNews;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::Gesture;
@@ -39,6 +40,8 @@ pub(crate) async fn kick(
 ) -> Result<(), ErrorCode> {
     // The rank before the presence: an invisible admin answers like the others.
     let people = (caller.user_id, target);
+    // Met before they leave the voice, where some only see them.
+    let met = context.met(people).await?;
     context
         .run_against(people, Gesture::Kick, |_| Ok::<_, StoreError>(()))
         .await?;
@@ -53,7 +56,12 @@ pub(crate) async fn kick(
     if let Err(code) = context.voice.moderate(order).await {
         tracing::warn!(?target, ?code, "kick without leaving the voice");
     }
-    if context.hub.kick(by, target).await.map_err(internal)?? {
+    if context
+        .hub
+        .kick(by, (target, met))
+        .await
+        .map_err(internal)??
+    {
         Ok(())
     } else {
         Err(ErrorCode::NotFound)
@@ -123,7 +131,7 @@ pub(crate) async fn ban(
     // An offline target will be refused at their next connection.
     expel(context, target, reason).await?;
     crate::direct::banned(context, target).await;
-    crate::members::changed(context).await
+    crate::members::changed(context, MembersNews::Ban(Some(target))).await
 }
 
 /// `unban`: lifts the ban of this identity (F90); they can
@@ -144,7 +152,7 @@ pub(crate) async fn unban(
     if let Some(user) = user {
         crate::direct::unbanned(context, user).await;
     }
-    crate::members::changed(context).await
+    crate::members::changed(context, MembersNews::Ban(user)).await
 }
 
 /// `server_mute` (F108, F109): mutes or unmutes the mic of a user,

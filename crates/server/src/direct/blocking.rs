@@ -12,13 +12,15 @@ use super::store::DirectError;
 use super::updates::{announce_all, shown};
 use super::{run, send_to};
 use crate::hub::Scope;
+use crate::members::{Reader, acquaintance_now};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
-use crate::rights::direct;
+use crate::rights::{Viewer, direct};
 
-/// `block_user`: in this order, oneself (`invalid_state`), unknown member
-/// (`not_found`), already blocked (`ack`), 100 blocked
+/// `block_user`: in this order, oneself (`invalid_state`), already blocked
+/// (`ack`), unknown member, or whose name the requester has no way to know
+/// (`not_found`, F602), 100 blocked
 /// (`block_limit_reached`), checked and written in one transaction.
 pub(super) async fn block(
     context: &Context,
@@ -28,13 +30,20 @@ pub(super) async fn block(
     let user = caller.user_id;
     direct::can_block(user, target)?;
     let now = context.clock.now();
+    let company = context.hub.company_of(user).await.map_err(internal)?;
     run(context, move |db| {
         db.atomically(|db| {
-            if !db.member_exists(target)? {
-                return Err(DirectError::NotFound);
-            }
             if db.has_blocked(user, target)? {
                 return Ok(());
+            }
+            let viewer = Viewer::new(db.powers_now(user)?);
+            let reader = Reader {
+                user,
+                viewer,
+                company: &company,
+            };
+            if !acquaintance_now(db, reader, target)?.is_named() {
+                return Err(DirectError::NotFound);
             }
             direct::within_block_limit(db.block_count(user)?)?;
             Ok(db.block(user, target, now)?)
@@ -54,14 +63,30 @@ pub(super) async fn unblock(
 }
 
 /// `fetch_blocked`: `blocked_users`, by nickname, to the requester alone,
-/// after the `ack`.
+/// after the `ack`. Their names stay, to unblock them; their pictures go
+/// only to whoever still knows them (F602).
 pub(super) async fn fetch(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
 ) -> Result<(), ErrorCode> {
     let user = caller.user_id;
-    let users = run(context, move |db| Ok(db.blocked_users(user)?)).await?;
+    let company = context.hub.company_of(user).await.map_err(internal)?;
+    let users = run(context, move |db| {
+        let reader = Reader {
+            user,
+            viewer: Viewer::new(db.powers_now(user)?),
+            company: &company,
+        };
+        let mut users = db.blocked_users(user)?;
+        for blocked in &mut users {
+            if !acquaintance_now(db, reader, blocked.user_id)?.is_named() {
+                blocked.avatar = None;
+            }
+        }
+        Ok(users)
+    })
+    .await?;
     let users = BlockedUsers::new(users).map_err(internal)?;
     send_to(
         context,
@@ -72,8 +97,8 @@ pub(super) async fn fetch(
 }
 
 /// `set_direct_policy`: the same policy is an `ack`; otherwise
-/// `profile_changed` to every session, so that the open profiles read
-/// `direct` again, and `conversation_updated` (`state_changed`) to the
+/// `profile_changed` to every session that may read the profile, so
+/// that the open ones read `direct` again, and `conversation_updated` (`state_changed`) to the
 /// other member of each of their direct messages, refused or open again
 /// for them (F339). Their groups stay as they are.
 pub(super) async fn set_policy(
@@ -89,7 +114,7 @@ pub(super) async fn set_policy(
     let message = ServerMessage::Profile(ProfileEvent::ProfileChanged { user_id: user });
     let broadcast = context
         .hub
-        .broadcast(Scope::Everyone, message)
+        .broadcast(Scope::Card(user), message)
         .await
         .map_err(internal);
     refusal_changed(context, user).await;

@@ -4,13 +4,17 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../server/tests/common/open.rs"]
+mod open_server;
+
 use std::path::Path;
 use std::process::{Output, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::PublicKey;
-use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions};
+use open_server::start;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};

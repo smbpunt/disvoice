@@ -10,7 +10,7 @@ mod role_common;
 mod storage_common;
 
 use common::Client;
-use common::roles::{ADMIN, EVERYONE, MEMBER, VISITOR, grant, new_role, role_id};
+use common::roles::{ADMIN, EVERYONE, MEMBER, VISITOR, grant, hide_members, new_role, role_id};
 use disvoice_protocol::{
     Access, ClientMessage, ErrorCode, Position, RightState, RoleColor, RoleEvent, RoleName,
     RoleRequest, RolesView, ServerMessage, ServerRight, Status,
@@ -211,6 +211,7 @@ async fn only_the_admins_change_the_roles() {
 #[tokio::test]
 async fn a_deleted_role_leaves_its_children_to_its_parent() {
     let mut world = World::open().await;
+    world.does(hide_members()).await;
     let (top, middle, low) = (FIRST_CREATED, FIRST_CREATED + 1, FIRST_CREATED + 2);
     let mut requests = new_role(top, &[ServerRight::ManageGifs]);
     requests.extend(new_role(middle, &[ServerRight::ModerateVoice]));

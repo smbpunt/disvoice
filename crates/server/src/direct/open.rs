@@ -11,7 +11,8 @@ use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
 use crate::rights::direct;
 
-/// `open_direct`: in this order, direct messages disabled
+/// `open_direct`: in this order, someone who does not see the members
+/// (`forbidden`, before anything is read of the target, F603), direct messages disabled
 /// (`direct_messages_disabled`), oneself (`invalid_state`), unknown member
 /// (`not_found`); then the direct message of the pair once written to,
 /// given as it is (read only if the other is banned) whatever a block or a
@@ -32,6 +33,8 @@ pub(super) async fn open_direct(
     let now = context.clock.now();
     let row = run(context, move |db| {
         db.atomically(|db| {
+            let powers = db.powers_now(requester)?;
+            direct::may_converse(powers)?;
             direct::enabled(features(db)?, ConversationKind::Direct)?;
             if !direct::can_open_direct(requester, target) {
                 return Err(DirectError::InvalidState);
@@ -41,7 +44,6 @@ pub(super) async fn open_direct(
                 return Err(DirectError::NotFound);
             }
             let written = db.direct_of(pair)?.is_some_and(|(_, written)| written);
-            let powers = db.powers_now(requester)?;
             check_reach(db, (requester, powers), (target, written), now)?;
             let id = db.open_direct(pair, requester, now)?;
             db.conversation(id, requester, now)?

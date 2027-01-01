@@ -231,8 +231,10 @@ pub struct ServerSnapshot {
     pub gif_library: GifLibraryState,
     /// Storage alert (F260); always `none` for a member.
     pub storage_alert: StorageAlert,
-    /// Identities that connected at least once, banned included (F314).
-    pub member_count: MemberCount,
+    /// Identities that connected at least once, banned included (F314);
+    /// `null` for whoever does not see the members (F602).
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub member_count: Option<MemberCount>,
     /// Parts of the profile enabled by the server (F312).
     pub profile_features: ProfileFeatures,
     /// Picture of the server (F363); `null`: none, or disabled.

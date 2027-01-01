@@ -11,7 +11,9 @@ mod role_common;
 mod storage_common;
 
 use common::Client;
-use common::roles::{ADMIN, EVERYONE, MEMBER, VISITOR, changes_roles, grant, new_role, role_id};
+use common::roles::{
+    ADMIN, EVERYONE, MEMBER, VISITOR, changes_roles, grant, hide_members, new_role, role_id,
+};
 use disvoice_protocol::{
     Access, ClientMessage, ErrorCode, MemberEvent, MemberFilter, MemberQuery, MemberRequest,
     MemberStanding, Protection, RightState, RoleEvent, RoleId, RoleRequest, ServerMessage,
@@ -47,6 +49,7 @@ async fn next_access(session: &mut Session) -> Access {
 #[tokio::test]
 async fn a_newcomer_is_a_visitor_until_their_first_role() {
     let mut world = World::open().await;
+    world.does(hide_members()).await;
     let mut bob = world.enter(&Client::new(), "bob", Status::Online).await;
     let user = bob.user_id;
     let Access::Member { rights, may_give } = &bob.server.roles.access else {

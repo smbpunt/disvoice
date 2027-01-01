@@ -54,8 +54,9 @@ impl ServerState {
     }
 
     /// Number of members, ever connected, bans included (F314): that of
-    /// `welcome`, then of `member_count_changed`.
-    pub fn member_count(&self) -> MemberCount {
+    /// `welcome`, then of `member_count_changed`; `None` while I do not see the
+    /// members (F602).
+    pub fn member_count(&self) -> Option<MemberCount> {
         self.member_count
     }
 
@@ -81,7 +82,7 @@ impl ServerState {
             ProfileEvent::ProfileFeaturesChanged { features } => {
                 self.profile_features = *features;
             }
-            ProfileEvent::MemberCountChanged { count } => self.member_count = *count,
+            ProfileEvent::MemberCountChanged { count } => self.member_count = Some(*count),
             ProfileEvent::AvatarChanged { user_id, avatar } => {
                 self.avatar_changed(*user_id, avatar.as_ref());
             }

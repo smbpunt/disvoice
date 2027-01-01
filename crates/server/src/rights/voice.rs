@@ -70,7 +70,8 @@ impl RightsTable {
         id: ChannelId,
     ) -> Result<bool, ErrorCode> {
         // The right and the rank first, then both channels.
-        self.roles().act_on(by.0, target.0, Gesture::Move)?;
+        let met = self.met_in_voice(by, target.1);
+        self.roles().act_on(by.0, (target.0, met), Gesture::Move)?;
         if !self.sees_channel(by.0, id) {
             return Err(ErrorCode::NotFound);
         }

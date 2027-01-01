@@ -2,13 +2,12 @@
 //! each member has, and the members whose roles changed.
 
 use disvoice_protocol::{
-    Access, HeldRoles, MemberStanding, Protection, Protections, RoleId, RoleIds, RoleInfo,
-    RoleList, RoleSettings, RoleSettingsList, RolesView, ServerRight, ServerRights, Standing,
-    UserId, ValidationError,
+    Access, HeldRoles, Protection, Protections, RoleId, RoleIds, RoleInfo, RoleList, RoleSettings,
+    RoleSettingsList, RolesView, ServerRight, ServerRights, Standing, UserId, ValidationError,
 };
 
 use super::Roles;
-use crate::rights::Gesture;
+use crate::rights::{Gesture, is_staff};
 
 impl Roles {
     /// Roles of this identity as everyone reads them, the highest first, and
@@ -83,23 +82,24 @@ impl Roles {
         })
     }
 
-    /// Members whose standing is not what it was in `before`, by identifier.
-    /// Newcomers are not among them: nobody knew them.
-    pub(crate) fn changed_since(&self, before: &Self) -> Vec<MemberStanding> {
+    /// Members whose standing, or whether everyone knows them, is not what it
+    /// was in `before`, by identifier. Newcomers are not among them: nobody knew
+    /// them.
+    pub(crate) fn moved_since(&self, before: &Self) -> Vec<UserId> {
         let same_list = self.list == before.list;
         let moved = self.holders.iter().filter(|(user, held)| {
             let held_before = before.holders.get(*user);
             held_before.is_some_and(|before| !same_list || before != *held)
         });
-        let changed = moved.filter_map(|(user, _)| {
-            let standing = self.standing_of(*user)?;
-            (before.standing_of(*user).as_ref() != Some(&standing)).then_some(MemberStanding {
-                user_id: *user,
-                standing,
-            })
-        });
-        let mut changed: Vec<MemberStanding> = changed.collect();
-        changed.sort_by_key(|member| member.user_id);
-        changed
+        let read = |roles: &Self, user| {
+            let staff = roles.powers_of(user).is_some_and(is_staff);
+            (roles.standing_of(user), staff)
+        };
+        let moved = moved.map(|(user, _)| *user);
+        let mut moved: Vec<UserId> = moved
+            .filter(|user| read(self, *user) != read(before, *user))
+            .collect();
+        moved.sort();
+        moved
     }
 }

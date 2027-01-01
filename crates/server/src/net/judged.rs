@@ -6,7 +6,7 @@ use disvoice_protocol::{ErrorCode, UserId};
 
 use super::dispatch::Caller;
 use super::{Context, internal};
-use crate::rights::{Denied, Gesture, Powers, Viewer};
+use crate::rights::{Denied, Gesture, Met, Powers, Viewer};
 use crate::roles::RolesReader;
 use crate::storage::{SqliteStore, StoreError};
 
@@ -62,11 +62,19 @@ impl Context {
         R: Send + 'static,
         E: Into<ErrorCode>,
     {
+        let met = self.met((by, target)).await?;
         self.run(move |db| {
-            db.roles_now()?.act_on(by, target, gesture)?;
+            db.roles_now()?.act_on(by, (target, met), gesture)?;
             job(db).map_err(E::into)
         })
         .await
+    }
+
+    /// How `by` meets `target` in voice, which the registry alone knows: what
+    /// decides whether someone who does not see the members sees them (F602).
+    pub(crate) async fn met(&self, (by, target): (UserId, UserId)) -> Result<Met, ErrorCode> {
+        let company = self.hub.company_of(by).await.map_err(internal)?;
+        Ok(company.meets(target))
     }
 
     /// Refuses what `judge` does not accept of what `user` may do now.

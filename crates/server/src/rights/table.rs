@@ -8,11 +8,14 @@
 //! voice and in the playback is asked to it, in `voice`, `video` and
 //! `playback`; an identity or a channel it does not know has no right.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use disvoice_protocol::{ChannelId, ErrorCode, FeatureState, UserId};
 
-use super::{Accesses, Action, ChannelRules, Channels, Denied, Powers, Roles, WhyNot, authorize};
+use super::{
+    Accesses, Action, ChannelRules, Channels, Denied, Powers, Roles, Traces, WhyNot, authorize,
+};
 
 /// Number of a table, increasing in the order of the writes in the database;
 /// 0 is the empty table that everyone starts with.
@@ -44,12 +47,30 @@ pub(crate) struct StoredRights {
 pub(crate) struct RightsTable {
     revision: RightsRevision,
     stored: StoredRights,
+    /// Where those whose roles changed since the table before can be read
+    /// (F602).
+    traces: HashMap<UserId, Traces>,
 }
 
 impl RightsTable {
     /// Table of this number.
     pub(crate) fn new(revision: RightsRevision, stored: StoredRights) -> Self {
-        Self { revision, stored }
+        Self {
+            revision,
+            stored,
+            traces: HashMap::new(),
+        }
+    }
+
+    /// The same, with where each member moved since the table before
+    /// ([`Roles::moved_since`]) can be read.
+    pub(crate) fn with_traces(self, traces: HashMap<UserId, Traces>) -> Self {
+        Self { traces, ..self }
+    }
+
+    /// Where this member can be read, if their roles just changed.
+    pub(crate) fn traces_of(&self, user: UserId) -> Option<&Traces> {
+        self.traces.get(&user)
     }
 
     /// Its number.
@@ -65,6 +86,11 @@ impl RightsTable {
     /// The roles, and who has them.
     pub(crate) fn roles(&self) -> &Roles {
         &self.stored.roles
+    }
+
+    /// The same, to be kept.
+    pub(crate) fn shared_roles(&self) -> Arc<Roles> {
+        Arc::clone(&self.stored.roles)
     }
 
     /// Since when everyone reads each channel.

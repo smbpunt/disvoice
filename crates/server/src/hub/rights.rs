@@ -9,7 +9,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::roster::Roster;
 use super::{Command, HubClosed, HubHandle};
-use crate::rights::{Denied, RightsRevision, RightsTable};
+use crate::rights::{Denied, Met, RightsRevision, RightsTable};
 use crate::storage::RightsFollower;
 
 /// What the registry is asked about the rights.
@@ -21,7 +21,7 @@ pub(super) enum RightsCommand {
     },
     Kick {
         by: UserId,
-        user_id: UserId,
+        user: (UserId, Met),
         reply: oneshot::Sender<Result<bool, Denied>>,
     },
     SendState {
@@ -60,9 +60,9 @@ pub(super) fn handle(roster: &mut Roster, command: RightsCommand) {
             // The requester may have given up.
             let _ = reply.send(roster.rights_revision());
         }
-        RightsCommand::Kick { by, user_id, reply } => {
+        RightsCommand::Kick { by, user, reply } => {
             // The requester may have given up: the kick takes place anyway.
-            let _ = reply.send(roster.kick(by, user_id));
+            let _ = reply.send(roster.kick(by, user));
         }
         RightsCommand::SendState {
             user_id,
@@ -72,7 +72,7 @@ pub(super) fn handle(roster: &mut Roster, command: RightsCommand) {
         } => {
             let sent = if roster.rights_revision() == since {
                 if let Some(message) = message {
-                    roster.send_to(user_id, *message);
+                    roster.send_state(user_id, *message);
                 }
                 StateSent::Current
             } else {
@@ -100,15 +100,15 @@ impl HubHandle {
         self.send(Command::Rights(command)).await
     }
 
-    /// Disconnects a user for `by`, if they may at that very moment; `false`
+    /// Disconnects a user, met so, for `by`, if they may at that very moment; `false`
     /// if the user was offline.
     pub(crate) async fn kick(
         &self,
         by: UserId,
-        user_id: UserId,
+        user: (UserId, Met),
     ) -> Result<Result<bool, Denied>, HubClosed> {
         let (reply, response) = oneshot::channel();
-        let command = RightsCommand::Kick { by, user_id, reply };
+        let command = RightsCommand::Kick { by, user, reply };
         self.send(Command::Rights(command)).await?;
         response.await.map_err(|_| HubClosed)
     }

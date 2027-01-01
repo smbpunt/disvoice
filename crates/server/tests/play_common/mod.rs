@@ -14,13 +14,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::common::start;
 use disvoice_protocol::{
     ChannelId, ClientMessage, CurrentPlayback, ErrorCode, MessageBody, MessageId, OutgoingContent,
     PlaybackAction, PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackEvent, PlaybackMedia,
     PlaybackPosition, PlaybackQueue, PlaybackQueueChange, PlaybackReport, PlaybackRequest,
     PlaybackState, PlaybackTarget, SelfVoice, ServerMessage, Timestamp,
 };
-use disvoice_server::{ManualClock, ManualTimer, RunningServer, ServerOptions, start};
+use disvoice_server::{ManualClock, ManualTimer, RunningServer, ServerOptions};
 use tempfile::TempDir;
 
 use crate::common::{Client, config_with_admin, options};

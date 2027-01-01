@@ -7,13 +7,15 @@
 
 use disvoice_protocol::{AvatarId, AvatarSize, ErrorCode, Timestamp, UploadId, UserId};
 
+use crate::chat::ChannelLookup;
 use crate::files::{
     BlobHash, Destination, UploadFilter, UploadReader, UploadUse, UploadWriter, ready_upload,
 };
+use crate::members::{Reader, TraceReader, acquaintance_now};
 use crate::moderation::UserDirectory;
 use crate::provisioning::Atomic;
 use crate::rights::{
-    PartDisabled, ProfileRefusal, SessionKey, authorize_avatar_removal, can_read_avatars,
+    Met, PartDisabled, ProfileRefusal, SessionKey, authorize_avatar_removal, can_read_avatars,
     require_part,
 };
 use crate::roles::RolesReader;
@@ -25,9 +27,9 @@ use crate::storage::StoreError;
 pub(crate) trait AvatarReader {
     /// Identifier of the picture of this user; `None`: none.
     fn avatar_of(&self, user: UserId) -> Result<Option<AvatarId>, StoreError>;
-    /// Content of the current picture of this identifier; `None` for an
-    /// identifier unknown, replaced or removed.
-    fn avatar_content(&self, id: &AvatarId) -> Result<Option<BlobHash>, StoreError>;
+    /// Content of the current picture of this identifier, and whose it is;
+    /// `None` for an identifier unknown, replaced or removed.
+    fn avatar_content(&self, id: &AvatarId) -> Result<Option<(UserId, BlobHash)>, StoreError>;
 }
 
 /// Writing of the pictures.
@@ -132,13 +134,17 @@ where
 /// `remove_avatar` of `target` by `caller` (F302), in one transaction: the
 /// right first (own picture while pictures are enabled, another's by managing
 /// the members), then the target, then its picture.
-pub(crate) fn remove<S>(store: &mut S, caller: UserId, target: UserId) -> Result<(), AvatarError>
+pub(crate) fn remove<S>(
+    store: &mut S,
+    caller: UserId,
+    (target, met): (UserId, Met),
+) -> Result<(), AvatarError>
 where
     S: SettingsStore + RolesReader + UserDirectory + AvatarWriter + Atomic,
 {
     store.atomically(|store| {
         let photos = store.server_settings()?.profile_features.photos;
-        authorize_avatar_removal(&*store.roles_now()?, caller, target, photos)?;
+        authorize_avatar_removal(&*store.roles_now()?, caller, (target, met), photos)?;
         store.user_by_id(target)?.ok_or(AvatarError::NotFound)?;
         if !store.clear_avatar(target)? {
             return Err(AvatarError::NotFound);
@@ -149,16 +155,22 @@ where
 
 /// Content of picture `id`, for `GET /avatars/<id>` (F303, F365); `None`
 /// for an identifier unknown, replaced or removed, as for the picture of a
-/// member while profile pictures are disabled (F312) and for that of the
-/// server while it is disabled (F366): each state leaves the other picture
-/// alone.
-pub(crate) fn readable_avatar<S>(store: &S, id: &AvatarId) -> Result<Option<BlobHash>, StoreError>
+/// member while profile pictures are disabled (F312), or whom `reader` has no
+/// way to know (F602), and for that of the server while it is disabled (F366):
+/// each state leaves the other picture alone.
+pub(crate) fn readable_avatar<S>(
+    store: &S,
+    reader: Reader<'_>,
+    id: &AvatarId,
+) -> Result<Option<BlobHash>, StoreError>
 where
-    S: SettingsStore + AvatarReader + ServerPhotoReader,
+    S: SettingsStore + AvatarReader + ServerPhotoReader + RolesReader + ChannelLookup + TraceReader,
 {
-    if let Some(content) = store.avatar_content(id)? {
+    if let Some((owner, content)) = store.avatar_content(id)? {
         let photos = store.server_settings()?.profile_features.photos;
-        return Ok(can_read_avatars(photos).then_some(content));
+        let readable =
+            can_read_avatars(photos) && acquaintance_now(store, reader, owner)?.is_named();
+        return Ok(readable.then_some(content));
     }
     readable_server_photo(store, id)
 }

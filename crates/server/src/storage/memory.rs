@@ -14,6 +14,7 @@ mod reactions;
 mod server_photo;
 mod server_theme;
 mod storage;
+mod traces;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::{Deref, DerefMut};

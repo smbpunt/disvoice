@@ -1,6 +1,6 @@
 //! What one does against someone (F594, F598, F600). A single function decides
 //! it, [`Roles::act_on`], in one order: the right of whoever acts, oneself, the
-//! target if one sees it, its rank, then where it is. In another order, an
+//! target if one sees it (F602), its rank, then where it is. In another order, an
 //! invisible admin would answer otherwise than a connected one.
 //!
 //! The target is judged on its roles, which it has as well away as here: only
@@ -9,7 +9,10 @@
 
 use disvoice_protocol::{ChannelId, Protection, RoleId, RoleKind, ServerRight, UserId};
 
-use super::{Denied, Powers, RightsTable, Roles, Why, WhyNot, can_see_channel};
+use super::{
+    Acquaintance, Denied, Met, Powers, RightsTable, Roles, Why, WhyNot, acquaintance,
+    can_see_channel,
+};
 
 /// What is done against someone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +122,27 @@ impl Gesture {
         }
     }
 
-    /// Answer about someone unknown: that of someone away.
+    /// Does one reach someone one knows so well? The author of a message by the
+    /// message that one reads, anyone else if one sees them (X204).
+    fn reaches(self, known: Acquaintance) -> bool {
+        match self {
+            Self::DeleteMessage | Self::RemovePreview => known.is_named(),
+            Self::Mute
+            | Self::Move
+            | Self::RemoveFromVoice
+            | Self::StopVideo
+            | Self::Rename
+            | Self::ClearProfile
+            | Self::RemoveAvatar
+            | Self::Kick
+            | Self::Ban
+            | Self::GiveRole(_)
+            | Self::TakeRole(_) => known.is_seen(),
+        }
+    }
+
+    /// Answer about someone unknown, or whom one does not see: that of someone
+    /// away.
     fn unknown_target(self, by: Powers) -> WhyNot {
         match self {
             Self::Move | Self::RemoveFromVoice => WhyNot::NotInVoice,
@@ -140,12 +163,13 @@ impl Gesture {
 }
 
 impl Roles {
-    /// May `by` do this to `target`? Where the target is, connected, in voice
-    /// or invisible, is looked at after it, and never before.
+    /// May `by` do this to `target`, met so? Where the target is, connected, in
+    /// voice or invisible, is looked at after it, and never before. Someone that
+    /// `by` does not see answers like someone unknown (F602, X204).
     pub(crate) fn act_on(
         &self,
         by: UserId,
-        target: UserId,
+        (target, met): (UserId, Met),
         gesture: Gesture,
     ) -> Result<Why, Denied> {
         let refused = |why| Denied::gesture(gesture, why);
@@ -163,6 +187,10 @@ impl Roles {
             return Err(refused(why));
         }
         let rank = self.powers_of(target);
+        let rank = rank.filter(|rank| {
+            let known = acquaintance((by, powers), (target, *rank), met);
+            gesture.reaches(known)
+        });
         let rank = rank.ok_or(refused(gesture.unknown_target(powers)))?;
         if powers.is_admin() {
             return Ok(why);
@@ -215,13 +243,19 @@ impl RightsTable {
         (target, seat): Seated,
         gesture: Gesture,
     ) -> Result<Why, Denied> {
-        let why = self.roles().act_on(by.0, target, gesture)?;
+        let met = self.met_in_voice(by, seat);
+        let why = self.roles().act_on(by.0, (target, met), gesture)?;
         let everywhere = by.0 == target || self.powers_of(by.0).is_some_and(Powers::is_admin);
         if everywhere || seat.is_some_and(|channel| self.sees_channel(by.0, channel)) {
             Ok(why)
         } else {
             Err(Denied::gesture(gesture, WhyNot::NotInVoice))
         }
+    }
+
+    /// How `by` meets whoever has this seat.
+    pub(crate) fn met_in_voice(&self, by: Seated, seat: Option<ChannelId>) -> Met {
+        Met::in_voice(seat.is_some_and(|channel| self.sees_voice(by, channel)))
     }
 
     /// Does this person see the voice of this channel? Where they are, always,

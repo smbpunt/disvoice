@@ -14,24 +14,25 @@ use crate::types::values::RequestId;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ProfileEvent {
-    /// A member's nickname changed, sent to every session, whether the
-    /// member is connected, offline or invisible (F278, F280).
+    /// A member's nickname changed, sent to those who know them
+    /// (F602), whether the member is connected, offline or invisible (F278,
+    /// F280).
     NicknameChanged {
         /// Member.
         user_id: UserId,
         /// New nickname.
         nickname: Nickname,
     },
-    /// The status shown of a visible member changed, sent to the other
-    /// sessions; never `invisible` (F285).
+    /// The status shown of a visible member changed, sent to the others who
+    /// see their presence (F602); never `invisible` (F285).
     StatusChanged {
         /// Member.
         user_id: UserId,
         /// New status shown.
         status: Status,
     },
-    /// The tagline or the links of a member changed, sent to every session
-    /// (F293, F294).
+    /// The tagline or the links of a member changed, sent to those who
+    /// may read them (F293, F294, F602).
     ProfileChanged {
         /// Member.
         user_id: UserId,
@@ -42,8 +43,8 @@ pub enum ProfileEvent {
         /// What the admin did.
         action: ProfileModeration,
     },
-    /// A member's profile picture changed, sent to every session (F298,
-    /// F302).
+    /// A member's profile picture changed, sent to those who see it
+    /// (F298, F302, F602).
     AvatarChanged {
         /// Member.
         user_id: UserId,
@@ -65,7 +66,8 @@ pub enum ProfileEvent {
         /// New parts.
         features: ProfileFeatures,
     },
-    /// The number of members changed, sent to everyone (F314).
+    /// The number of members changed, sent to those who see the members
+    /// (F314, F602).
     MemberCountChanged {
         /// New number.
         count: MemberCount,

@@ -2,7 +2,7 @@
 //! activity, their unread apart from those of the channels (T117).
 
 use disvoice_protocol::{
-    ConversationKind, MessageBody, MessageId, Nickname, PublicKey, Timestamp, UserId,
+    ConversationKind, MessageBody, MessageId, Nickname, PublicKey, RoleId, Timestamp, UserId,
 };
 
 use super::*;
@@ -214,4 +214,55 @@ fn a_reading_is_published_when_it_moves() {
         .map(|participant| participant.seen)
         .collect();
     assert!(seen.contains(&Some(first)) && seen.contains(&None));
+}
+
+/// F602: whoever shares a conversation knows its people, once it appeared to
+/// them; whoever left stays known to those who read a message of theirs, and to
+/// nobody who came after it.
+#[test]
+fn the_people_of_a_conversation_know_each_other() {
+    use crate::members::TraceReader;
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let (carol, dave) = (user(&mut store, 3, "carol"), user(&mut store, 4, "dave"));
+    let known_to = |store: &SqliteStore, who: UserId| {
+        let traces = store.traces_of(who).unwrap();
+        traces.correspondents.into_iter().collect::<Vec<_>>()
+    };
+    // Opened, never written to: bob has nothing of it.
+    let pair = Pair::of(alice, bob).unwrap();
+    let two = store.open_direct(pair, alice, Timestamp(1)).unwrap();
+    assert_eq!(known_to(&store, alice), []);
+    assert_eq!(known_to(&store, bob), [alice]);
+    say(&mut store, two, alice, 2);
+    assert_eq!(known_to(&store, alice), [bob]);
+
+    let group = store.insert_group(carol, &[alice], None, Timestamp(3));
+    let group = group.unwrap();
+    assert_eq!(known_to(&store, carol), [], "no message yet");
+    let last = say(&mut store, group, carol, 4);
+    assert_eq!(known_to(&store, carol), [alice]);
+    store.add_member(group, dave, Timestamp(5)).unwrap();
+    assert_eq!(known_to(&store, carol), [alice, dave], "both take part");
+    store.remove_member(group, carol).unwrap();
+    assert_eq!(known_to(&store, carol), [alice], "dave reads none of it");
+    let traces = store.traces_of(carol).unwrap();
+    assert_eq!(traces.messages, [(group, last)]);
+}
+
+/// F319, F603: who could manage a group, by the roles of this instant.
+#[test]
+fn a_candidate_writes_privately_or_not() {
+    use crate::rights::fixtures::MEMBER;
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let group = store.insert_group(alice, &[bob], None, Timestamp(1));
+    let group = group.unwrap();
+    let key = PublicKey::from_bytes([2; 32]);
+    let role = RoleId::new(MEMBER).unwrap();
+    store.add_holder(&key, role, Timestamp(2)).unwrap();
+    let mut who: Vec<_> = store.candidates(group, Timestamp(3)).unwrap();
+    who.sort_by_key(|candidate| candidate.user);
+    let who: Vec<_> = who.iter().map(|one| (one.user, one.converses)).collect();
+    assert_eq!(who, [(alice, false), (bob, true)]);
 }

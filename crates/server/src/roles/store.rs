@@ -8,7 +8,7 @@ use super::plan::{Asks, Plan, RoleEdit, RoleRefused, plan};
 use crate::agreement::{Consequences, Unconfirmed, deletion_of, opened_by};
 use crate::moderation::{AdminKeys, UserDirectory, removes_last_admin};
 use crate::provisioning::Atomic;
-use crate::rights::{Action, Denied, Gesture, OwnRights, Role, authorize};
+use crate::rights::{Action, Denied, Gesture, Met, OwnRights, Role, authorize};
 use crate::storage::{SqliteStore, StoreError};
 use crate::view::{Access, Change, Effect};
 
@@ -85,17 +85,18 @@ pub(super) fn edit(
     })
 }
 
-/// Gives a role to `target`, or takes it back, for `by`: judged on what the
-/// role gives, and on who has what, at the instant of the write.
+/// Gives a role to `target`, met so by whoever asks, or takes it back, for
+/// `by`: judged on what the role gives, and on who has what, at the instant of
+/// the write.
 pub(super) fn hand(
     store: &mut SqliteStore,
     by: UserId,
-    (target, gesture): (UserId, Gesture),
+    (target, met, gesture): (UserId, Met, Gesture),
     now: Timestamp,
 ) -> Result<Effect, RoleError> {
     store.atomically(|store| {
         let roles = store.roles_now()?;
-        roles.act_on(by, target, gesture)?;
+        roles.act_on(by, (target, met), gesture)?;
         let user = store.user_by_id(target)?;
         let key = user.ok_or(RoleError::UnknownTarget)?.public_key;
         let held = |role| roles.holds(target, role);

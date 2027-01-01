@@ -35,7 +35,7 @@ pub(crate) use roster::{
     AvatarChange, AvatarUpdate, FileSession, OnlineSession, Outbox, ProfileRevision,
     ProfileRevisions, Rename, ServerFull,
 };
-pub(crate) use scope::Scope;
+pub(crate) use scope::{MembersNews, Person, Scope};
 use sightings::SightingOutlet;
 pub(crate) use sightings::{OfflineMembers, Passage, Sighting, Sightings};
 

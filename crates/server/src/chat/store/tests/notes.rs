@@ -61,7 +61,12 @@ fn reply<S: Store>(store: &mut S, author: UserId, channel: ChannelId, to: Messag
         created_at: Timestamp(2_000),
         reply_to: Some(to),
     };
-    let sent = send(store, member(author).viewer, &draft, &MessageFiles::Nothing);
+    let sent = send(
+        store,
+        (member(author).viewer, &Company::default()),
+        &draft,
+        &MessageFiles::Nothing,
+    );
     sent.unwrap().message.id
 }
 

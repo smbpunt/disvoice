@@ -311,7 +311,10 @@ fn welcome_carries_nickname_and_server_counters() {
         panic!("not a welcome: {read:?}");
     };
     assert_eq!(parsed.nickname.as_str(), "alice");
-    assert_eq!(parsed.server.member_count.get(), 41);
+    assert_eq!(
+        parsed.server.member_count.map(|count| count.get()),
+        Some(41)
+    );
     assert_eq!(parsed.server.profile_features.links, FeatureState::Disabled);
     assert_eq!(parsed.server.users[0].status, Status::Invisible);
     assert_eq!(
@@ -319,6 +322,11 @@ fn welcome_carries_nickname_and_server_counters() {
         Some("b2")
     );
     assert_eq!(serde_json::to_value(&read).unwrap(), welcome);
+    // Whoever does not see the members is not told how many there are (F602).
+    let mut uncounted = welcome.clone();
+    uncounted["server"]["member_count"] = json!(null);
+    let read: ServerMessage = serde_json::from_value(uncounted.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), uncounted);
     let mut without = welcome.clone();
     without.as_object_mut().unwrap().remove("nickname");
     assert!(serde_json::from_value::<ServerMessage>(without).is_err());

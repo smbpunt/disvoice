@@ -5,24 +5,19 @@
 use disvoice_protocol::{ChannelId, ServerMessage, Status, UserId};
 
 use super::super::scope::Scope;
-use super::visibility::{self, Presence, Watcher};
-use super::{Entry, Roster, deliver};
+use super::stand::{Stand, deliver};
+use super::visibility::Presence;
+use super::{Entry, Roster};
 use crate::rights::SessionKey;
 
 impl Roster {
-    /// Announces a session just joined to the others, from what they saw
-    /// of the session it replaced (`Hidden` when it replaced none): a
+    /// Announces a session just joined to the others, from where they could see
+    /// the session it replaced (`None` when it replaced none): a
     /// member who appears is `user_connected`, one who disappears
     /// `user_disconnected`, a status shown that changes `status_changed`,
     /// and nothing when the others see the same as before.
-    pub(crate) fn announce_join(&mut self, user_id: UserId, was: Presence) {
-        let Some(entry) = self.entries.get(user_id) else {
-            return;
-        };
-        let now = entry.seen_by(Watcher::Other);
-        if let Some(message) = visibility::announcement(&entry.session.user, was, now) {
-            self.broadcast(Some(user_id), &message);
-        }
+    pub(crate) fn announce_join(&mut self, user_id: UserId, was: Option<Stand>) {
+        self.tell_others(user_id, was);
     }
 
     /// Status chosen by session `serial` of `user_id` (F284); ignored if
@@ -36,11 +31,12 @@ impl Roster {
         });
     }
 
-    /// The voice task seated `user_id` in a voice channel, or freed their
-    /// seat (F286): an invisible user appears before their `voice_joined`
-    /// and disappears after their `voice_left`.
-    pub(crate) fn set_in_voice(&mut self, user_id: UserId, in_voice: bool) {
-        self.change(user_id, |entry| entry.in_voice = in_voice);
+    /// The voice task seated `user_id` in this voice channel, or freed their
+    /// seat (F286): an invisible user, or anyone for a visitor who sees this
+    /// voice (F602), appears before their `voice_joined` and disappears after
+    /// their `voice_left`.
+    pub(crate) fn set_seat(&mut self, user_id: UserId, seat: Option<ChannelId>) {
+        self.change(user_id, |entry| entry.seat = seat);
     }
 
     /// Tells `message` to these sessions, seated in `channel`, as long as they
@@ -62,7 +58,7 @@ impl Roster {
             .map(|key| key.user)
             .collect();
         let policies = &self.policies;
-        deliver(&mut self.entries, |user, session| {
+        deliver(&mut self.entries, &self.policies, |user, session| {
             let scope = Scope::Present { channel, user };
             (present.contains(&user) && policies.admits(user, session.viewer(), scope))
                 .then(|| message.clone())
@@ -73,7 +69,8 @@ impl Roster {
     /// offline or hidden from `watcher` (F286).
     pub(crate) fn status_seen(&self, target: UserId, watcher: UserId) -> Option<Status> {
         let entry = self.entries.get(target)?;
-        match entry.seen_by(Watcher::of(watcher, target)) {
+        let reader = (watcher, self.viewer_of(watcher));
+        match entry.stand().seen_by(&self.policies, reader).1 {
             Presence::Hidden => None,
             Presence::Shown(status) => Some(status),
         }
@@ -82,14 +79,20 @@ impl Roster {
     /// Applies `update` to the entry of `user_id`, if online, then tells
     /// the other sessions what changed for them.
     fn change(&mut self, user_id: UserId, update: impl FnOnce(&mut Entry)) {
-        let Some((before, entry)) = self.entries.change(user_id, update) else {
+        let was = self.entries.change(user_id, update);
+        if let Some((was, _)) = was {
+            self.tell_others(user_id, Some(was));
+        }
+    }
+
+    /// Tells the others what changed for them of `user_id`, if online, who
+    /// stood so before.
+    fn tell_others(&mut self, user_id: UserId, was: Option<Stand>) {
+        let Some(entry) = self.entries.get(user_id) else {
             return;
         };
-        let after = entry.seen_by(Watcher::Other);
-        let message = visibility::announcement(&entry.session.user, before, after);
-        if let Some(message) = message {
-            self.broadcast(Some(user_id), &message);
-        }
+        let (user, now) = (entry.session.user.clone(), entry.stand());
+        self.tell_change(&user, (was, Some(now)));
     }
 }
 

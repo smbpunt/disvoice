@@ -106,6 +106,11 @@ pub fn is_moderated(message: &ServerMessage) -> bool {
     )
 }
 
+/// The number of members told to someone who sees them (F314, X207).
+pub fn known(count: Option<MemberCount>) -> u64 {
+    count.expect("told to whoever sees the members").get()
+}
+
 /// The number carried by `member_count_changed`, if it is one.
 pub fn member_count_in(message: &ServerMessage) -> Option<MemberCount> {
     match message {

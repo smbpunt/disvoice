@@ -90,7 +90,8 @@ where
     S: ChannelLookup + MessageReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
+        let (message, policy) =
+            require_readable(store, requester, id, Use::Unpin(requester.viewer.powers))?;
         authorize_in(requester.viewer.powers, policy, Action::Pin)?;
         Ok(store.delete_pin(id)?.then_some(message.channel_id))
     })

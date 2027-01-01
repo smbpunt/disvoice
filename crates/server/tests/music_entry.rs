@@ -13,10 +13,11 @@ use std::time::Duration;
 
 use common::Client;
 use common::settings::OPEN_DEFAULTS;
+use common::start;
 use disvoice_client_core::{ConnectError, Connection};
 use disvoice_protocol::companion::{CompanionAuth, CompanionRefusal, FromCompanion, ToCompanion};
 use disvoice_protocol::{ErrorCode, FeatureState, PROTOCOL_VERSION, Signature};
-use disvoice_server::{Config, start};
+use disvoice_server::Config;
 use files_common::Session;
 use music_common::{KEY, Program, connected, declared, key, other_key, ready};
 use play_common::{Bench, CHANNELS};

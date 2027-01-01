@@ -11,7 +11,7 @@ use disvoice_protocol::{
 };
 
 use crate::auth::login::UserLookup;
-use crate::hub::Scope;
+use crate::hub::{MembersNews, Scope};
 use crate::moderation::BanRecord;
 use crate::net::{Context, internal};
 use crate::playback::Switch;
@@ -66,7 +66,7 @@ pub(crate) async fn publish(context: &Context, effects: Effects) -> Result<(), E
     let roles_moved = !effects.admins.is_empty();
     let told = tell(context, effects).await;
     if bans_moved || (roles_moved && told.is_err()) {
-        crate::members::changed(context).await?;
+        crate::members::changed(context, MembersNews::Any).await?;
     }
     told
 }

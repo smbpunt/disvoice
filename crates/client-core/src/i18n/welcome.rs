@@ -61,8 +61,9 @@ pub(crate) enum WelcomeText {
     Online {
         /// Visible connected people.
         online: usize,
-        /// Identities ever connected, banned ones included.
-        members: u64,
+        /// Identities ever connected, banned ones included; `None` if the
+        /// server does not tell me (F602).
+        members: Option<u64>,
     },
     /// Non-lus d'un serveur (F169).
     Unread(u64),

@@ -8,7 +8,7 @@ use disvoice_protocol::{FileToken, UserId};
 use tokio::sync::{Semaphore, watch};
 
 use super::Roster;
-use crate::rights::{SessionKey, Viewer};
+use crate::rights::{Company, SessionKey, Viewer};
 
 /// Transfers at the same time for one session (T76).
 pub(crate) const TRANSFERS_PER_SESSION: usize = 4;
@@ -29,6 +29,8 @@ pub(crate) struct FileSession {
     pub(crate) key: SessionKey,
     /// What it sees now.
     pub(crate) viewer: Viewer,
+    /// Whom it sees in voice now.
+    pub(crate) company: Company,
     /// Changes to closed when the session leaves.
     pub(crate) closed: watch::Receiver<()>,
     /// Transfers allowed at the same time.
@@ -77,6 +79,7 @@ impl Roster {
                         serial: entry.serial,
                     },
                     viewer: entry.session.viewer(),
+                    company: self.company_of(*user_id),
                     closed: files.closed.subscribe(),
                     slots: Arc::clone(&files.slots),
                 });

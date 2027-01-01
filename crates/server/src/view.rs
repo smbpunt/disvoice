@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, ErrorCode, OnlineUser, ServerMessage, ServerS
 
 use std::sync::Arc;
 
-use crate::hub::{Repeated, StateSent};
+use crate::hub::{MembersNews, Repeated, StateSent};
 use crate::net::{Context, internal};
 use crate::playback::Deck;
 use crate::profile::MemberCounter;
@@ -160,7 +160,7 @@ pub(crate) async fn follow_role(
         told.map_err(internal)?;
     }
     let refreshed = refresh(context, user).await;
-    crate::members::changed(context).await?;
+    crate::members::changed(context, MembersNews::Roles(user)).await?;
     refreshed
 }
 
@@ -243,7 +243,7 @@ impl Change {
 /// who list the members receive `members_changed`.
 pub(crate) async fn follow_roles(context: &Context, change: Change) -> Result<(), ErrorCode> {
     let followed = follow(context, &change, &[]).await;
-    crate::members::changed(context).await?;
+    crate::members::changed(context, MembersNews::Any).await?;
     followed
 }
 

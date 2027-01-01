@@ -21,7 +21,7 @@ impl Roster {
         let scope = Scope::Channel(*channel);
         let policies = &self.policies;
         for message in messages {
-            deliver(&mut self.entries, |user, session| {
+            deliver(&mut self.entries, &self.policies, |user, session| {
                 let seated = present.contains(&user);
                 (sees_queue(session.powers, seated)
                     && policies.admits(user, session.viewer(), scope))

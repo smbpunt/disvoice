@@ -9,13 +9,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::open_server::start;
 use disvoice_protocol::{
     AvatarFormat, AvatarPixels, BeginUpload, ChannelId, ClientMessage, ConversationName,
     DirectEvent, DirectRequest, FileName, FileRequest, FileSize, GroupInvitees, MessageBody,
     Nickname, OutgoingContent, RequestId, ServerMessage, Timestamp, UploadContent, UploadId,
     UploadIds, UploadSpec, UploadTarget, UserId,
 };
-use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 

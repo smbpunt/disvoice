@@ -2,10 +2,11 @@
 //! and counted in the unread counts: same scenarios in memory and in SQLite
 //! (F112, F114, F116).
 
-use disvoice_protocol::MentionedUsers;
+use disvoice_protocol::{MentionedUsers, MessageContent};
 
 use super::*;
 use crate::moderation::AdminKeys;
+use crate::rights::fixtures::{Rank, powers};
 
 fn users(ids: &[UserId]) -> MentionSet {
     MentionSet::Users {
@@ -101,6 +102,51 @@ fn only_readers_are_mentioned<S: Setup + AdminKeys>(mut store: S) {
     assert_eq!(edited.mentions, MentionSet::none());
     let recent = post(&mut store, member(bob), public, "@carol et maintenant ?");
     assert_eq!(recent.mentions, users(&[carol.id]));
+}
+
+/// F112, X206: whoever does not see the members designates only those they
+/// know: an admin, an author they read, someone they see in voice. The name of
+/// the others stays text, as a name that nobody has; an edit follows the same
+/// rule.
+fn a_visitor_designates_only_whom_they_know<S: Setup + AdminKeys>(mut store: S) {
+    let (alice, bob, channel, _) = prepare(&mut store);
+    let carol = create_user(&mut store, 3, "carol");
+    let dave = create_user(&mut store, 4, "dave");
+    store
+        .add_admin_key(&PublicKey::from_bytes([4; 32]), Timestamp(0))
+        .unwrap();
+    post(&mut store, member(bob), channel, "bonjour");
+    let visitor = Requester {
+        viewer: Viewer::new(powers(Rank::Visitor)),
+        ..member(alice)
+    };
+    let text = "@bob @carol @dave @personne";
+    let sent = post(&mut store, visitor, channel, text);
+    assert_eq!(sent.mentions, users(&[bob, dave.id]));
+    let MessageContent::Text(content) = &sent.content else {
+        panic!("a text");
+    };
+    let spans = content.mention_spans().as_slice();
+    let spans: Vec<UserId> = spans.iter().map(|span| span.user_id).collect();
+    assert_eq!(spans, [bob, dave.id], "no trace of carol");
+    let change = MessageChange::text(MessageBody::new("@carol").unwrap());
+    let now = Timestamp(5);
+    let edited = edit(&mut store, visitor, sent.id, &change, now).unwrap();
+    assert_eq!(edited.mentions, MentionSet::none());
+    let company = Company::of([carol.id]);
+    let seen = (visitor, &company);
+    let edited = super::super::edit(&mut store, seen, sent.id, &change, now).unwrap();
+    assert_eq!(edited.message.mentions, users(&[carol.id]));
+}
+
+#[test]
+fn a_visitor_designates_only_whom_they_know_in_memory() {
+    a_visitor_designates_only_whom_they_know(MemoryStore::default());
+}
+
+#[test]
+fn a_visitor_designates_only_whom_they_know_in_sqlite() {
+    a_visitor_designates_only_whom_they_know(sqlite());
 }
 
 #[test]

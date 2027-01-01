@@ -6,7 +6,11 @@ use std::sync::Arc;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use crate::rights::{self, Accesses, ChannelPolicy, Ownership, RightsTable, Viewer};
+use crate::rights::members::{ListChange, hears};
+use crate::rights::{
+    self, Accesses, Acquaintance, ChannelPolicy, Met, Ownership, Powers, RightsTable, Roles,
+    Traces, Viewer, acquaintance,
+};
 
 /// To whom a broadcast is addressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,9 +66,58 @@ pub(crate) enum Scope {
     /// The sessions that manage the music and videos: admins
     /// (`playback_status`, F546).
     PlaybackStatus,
-    /// The sessions that list the offline members and the bans
-    /// (`members_changed`, F584).
-    Members,
+    /// The sessions that list the offline members and the bans, for which this
+    /// changed something (`members_changed`, F584).
+    Members(MembersNews),
+    /// The sessions that may read the card of this member (`profile_changed`,
+    /// F602).
+    Card(UserId),
+    /// The sessions that see this member, in the list or in voice
+    /// (`server_mute_changed`, F602).
+    Seen(Person),
+}
+
+/// Someone, connected or not, as the others may see them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Person {
+    /// Who.
+    pub(crate) user: UserId,
+    /// Their voice channel.
+    pub(crate) seat: Option<ChannelId>,
+}
+
+impl Person {
+    /// This user, wherever they are.
+    fn away(user: UserId) -> Self {
+        Self { user, seat: None }
+    }
+}
+
+/// What changed in the lists of the members.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MembersNews {
+    /// A role, or someone of the staff.
+    Any,
+    /// Some members, none of the staff.
+    Strangers,
+    /// Who is of the staff.
+    Staff,
+    /// The roles of this member.
+    Roles(UserId),
+    /// The ban of this member, or of an identity that never came.
+    Ban(Option<UserId>),
+}
+
+impl MembersNews {
+    fn for_whoever(self, knows: impl Fn(UserId) -> Acquaintance) -> ListChange {
+        match self {
+            Self::Any => ListChange::Any,
+            Self::Strangers => ListChange::Strangers,
+            Self::Staff => ListChange::Staff,
+            Self::Roles(member) => ListChange::Member(knows(member)),
+            Self::Ban(member) => ListChange::Ban(member.map_or(Acquaintance::Stranger, knows)),
+        }
+    }
 }
 
 /// Policy of each channel, kept up to date at each new layout.
@@ -78,6 +131,8 @@ pub(crate) struct Policies {
     /// Since when everyone reads each channel, of the same table: nobody reads
     /// what is left of a deleted channel (F608).
     access: Arc<Accesses>,
+    /// Who has which roles, of the same table.
+    roles: Arc<Roles>,
 }
 
 impl Policies {
@@ -90,6 +145,41 @@ impl Policies {
         let current = current.map(|(channel, rules)| (channel.id, rules.policy));
         self.channels.extend(current);
         self.access = Arc::clone(rights.access());
+        self.roles = rights.shared_roles();
+    }
+
+    /// What this identity may do, connected or not; nothing if it is unknown.
+    pub(crate) fn powers_of(&self, user: UserId) -> Powers {
+        self.roles.powers_of(user).unwrap_or(Powers::NONE)
+    }
+
+    /// What the session of `reader` learns of `person` (F602), who can be read
+    /// where `traces` say: every message that names someone goes through here.
+    pub(crate) fn acquaintance(
+        &self,
+        (reader, viewer): (UserId, Viewer),
+        person: Person,
+        traces: Option<&Traces>,
+    ) -> Acquaintance {
+        let rank = self.powers_of(person.user);
+        self.acquaintance_of((reader, viewer), (person, rank), traces)
+    }
+
+    /// The same, of someone who may or might do this.
+    pub(crate) fn acquaintance_of(
+        &self,
+        (reader, viewer): (UserId, Viewer),
+        (person, rank): (Person, Powers),
+        traces: Option<&Traces>,
+    ) -> Acquaintance {
+        let seat = person.seat;
+        let met = Met {
+            in_voice: seat.is_some_and(|channel| self.sees_voice(viewer, channel)),
+            read: traces.is_some_and(|traces| {
+                traces.are_read_by((reader, viewer), |channel| self.policy(channel, reader))
+            }),
+        };
+        acquaintance((reader, viewer.powers), (person.user, rank), met)
     }
 
     /// Known policy of this channel, as `user` reaches it.
@@ -133,11 +223,20 @@ impl Policies {
             Scope::Storage => rights::sees_storage(viewer.powers),
             Scope::PreviewSettings => rights::sees_preview_settings(viewer.powers),
             Scope::PlaybackStatus => rights::playback::sees_playback_status(viewer.powers),
-            Scope::Members => rights::members::sees_members(viewer.powers),
+            Scope::Members(news) => {
+                let knows =
+                    |target: UserId| self.acquaintance((user, viewer), Person::away(target), None);
+                hears(viewer.powers, news.for_whoever(knows))
+            }
+            Scope::Card(target) => self
+                .acquaintance((user, viewer), Person::away(target), None)
+                .is_known(),
+            Scope::Seen(person) => self.acquaintance((user, viewer), person, None).is_seen(),
         }
     }
 
-    fn sees_voice(&self, viewer: Viewer, channel: ChannelId) -> bool {
+    /// Does this session see the voice of this channel?
+    pub(crate) fn sees_voice(&self, viewer: Viewer, channel: ChannelId) -> bool {
         self.channels
             .get(&channel)
             .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy))
@@ -145,170 +244,4 @@ impl Policies {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use super::*;
-    use crate::channel_settings::OwnSettings;
-    use crate::channel_settings::fixtures::{channel, open_layout, reserved, with_history};
-    use crate::rights::Powers;
-    use crate::rights::fixtures::Rank;
-    use crate::rights::table_since;
-    use crate::server_info::Layout;
-    use disvoice_protocol::{ChannelType, HistoryMode};
-
-    fn viewer(powers: Powers) -> Viewer {
-        Viewer::new(powers)
-    }
-
-    /// The policies after each of these layouts, one replacing the other; a
-    /// member and an admin whose floor is 5 in the channels they see.
-    fn policies(layouts: &[Layout]) -> Policies {
-        let ranks = [(99, Rank::Member), (98, Rank::Admin)];
-        let mut policies = Policies::default();
-        let mut before = Arc::new(RightsTable::default());
-        for (number, layout) in (1..).zip(layouts) {
-            let after = table_since(number, &ranks, layout.clone(), &[(99, 5), (98, 5)]);
-            policies.update(&before, &after);
-            before = after;
-        }
-        policies
-    }
-
-    fn other() -> UserId {
-        UserId::new(99).unwrap()
-    }
-
-    /// An admin.
-    fn chief() -> UserId {
-        UserId::new(98).unwrap()
-    }
-
-    /// Channel 1 open to everyone, and channel 2 with these settings, whose
-    /// history is read whole.
-    fn layout(own: OwnSettings) -> Layout {
-        let full = with_history(own, HistoryMode::Full);
-        open_layout(vec![
-            channel(1, ChannelType::Text, OwnSettings::default()),
-            channel(2, ChannelType::Text, full),
-        ])
-    }
-
-    #[test]
-    fn scopes_follow_the_rights_of_each_viewer() {
-        let policies = policies(&[layout(reserved())]);
-        let (member, admin) = (viewer(Powers::member()), viewer(Powers::admin()));
-        let public = ChannelId::new(1).unwrap();
-        let reserved = ChannelId::new(2).unwrap();
-        let message = |channel, id| Scope::Message {
-            channel,
-            id: MessageId::new(id).unwrap(),
-        };
-        assert!(policies.admits(other(), member, Scope::Everyone));
-        assert!(policies.admits(other(), member, Scope::Channel(public)));
-        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
-        assert!(policies.admits(chief(), admin, Scope::Channel(reserved)));
-        // Floor: since arrival in channel 1, full in channel 2.
-        assert!(!policies.admits(other(), member, message(public, 5)));
-        assert!(policies.admits(other(), member, message(public, 6)));
-        assert!(!policies.admits(other(), member, message(reserved, 1)));
-        assert!(policies.admits(chief(), admin, message(reserved, 1)));
-        // Guest of the reserved channel: its voice, not its chat (F110).
-        let guest = Viewer {
-            guest: Some(reserved),
-            ..member
-        };
-        assert!(policies.admits(other(), guest, Scope::Channel(reserved)));
-        assert!(!policies.admits(other(), guest, message(reserved, 9)));
-        // Chat of a channel, whatever the floor; storage: admins only.
-        assert!(policies.admits(other(), member, Scope::Chat(public)));
-        assert!(!policies.admits(other(), member, Scope::Chat(reserved)));
-        assert!(!policies.admits(other(), guest, Scope::Chat(reserved)));
-        assert!(policies.admits(chief(), admin, Scope::Chat(reserved)));
-        assert!(!policies.admits(other(), member, Scope::Storage));
-        assert!(policies.admits(chief(), admin, Scope::Storage));
-        assert!(!policies.admits(other(), member, Scope::PreviewSettings));
-        assert!(policies.admits(chief(), admin, Scope::PreviewSettings));
-        assert!(!policies.admits(other(), member, Scope::PlaybackStatus));
-        assert!(policies.admits(chief(), admin, Scope::PlaybackStatus));
-        assert!(!policies.admits(other(), member, Scope::Members));
-        assert!(policies.admits(chief(), admin, Scope::Members));
-    }
-
-    #[test]
-    fn unknown_channels_reach_nobody_and_deleted_ones_keep_their_policy() {
-        let member = viewer(Powers::member());
-        let unknown = ChannelId::new(9).unwrap();
-        let hidden = ChannelId::new(2).unwrap();
-        let (closed, opened) = (layout(reserved()), layout(OwnSettings::default()));
-        let none = open_layout(Vec::new());
-        let gone = policies(&[closed.clone(), none.clone()]);
-        assert!(!gone.admits(other(), member, Scope::Channel(unknown)));
-        assert!(!gone.admits(other(), member, Scope::Channel(hidden)));
-        let gone = policies(&[closed, opened, none]);
-        assert!(gone.admits(other(), member, Scope::Channel(hidden)));
-    }
-
-    /// Whoever loses access to the channel learns their own departure, and only
-    /// once if they still see it (layout not yet received, race).
-    #[test]
-    fn departures_reach_the_leaving_user_exactly_once() {
-        let policies = policies(&[layout(reserved())]);
-        let reserved = ChannelId::new(2).unwrap();
-        let (leaving, member) = (UserId::new(7).unwrap(), viewer(Powers::member()));
-        let departure = Scope::Departure {
-            channel: reserved,
-            user: leaving,
-        };
-        assert!(policies.admits(leaving, member, departure));
-        assert!(!policies.admits(other(), member, departure));
-        assert!(policies.admits(other(), viewer(Powers::admin()), departure));
-        assert!(policies.admits(leaving, viewer(Powers::admin()), departure));
-    }
-
-    /// F440: only the present user receives it, and no longer once the
-    /// channel is hidden from them.
-    #[test]
-    fn present_scope_reaches_that_user_only_while_they_see_the_channel() {
-        let policies = policies(&[layout(reserved())]);
-        let (present, member) = (UserId::new(7).unwrap(), viewer(Powers::member()));
-        let scope = |channel| Scope::Present {
-            channel: ChannelId::new(channel).unwrap(),
-            user: present,
-        };
-        assert!(policies.admits(present, member, scope(1)));
-        assert!(!policies.admits(other(), member, scope(1)));
-        assert!(!policies.admits(other(), viewer(Powers::admin()), scope(1)));
-        assert!(!policies.admits(present, member, scope(2)));
-        let guest = Viewer {
-            guest: ChannelId::new(2).ok(),
-            ..member
-        };
-        assert!(policies.admits(present, guest, scope(2)));
-    }
-
-    /// F460: the sharer and the admins, or the only one of them it is for.
-    #[test]
-    fn watchers_reach_the_sharer_and_the_admins_only() {
-        let policies = policies(&[layout(reserved())]);
-        let [sharer, admin] = [7, 8].map(|id| UserId::new(id).unwrap());
-        let scope = |channel, reader| Scope::Watchers {
-            channel: ChannelId::new(channel).unwrap(),
-            sharer,
-            reader,
-        };
-        let reached = |scope| {
-            [
-                (sharer, Powers::member()),
-                (admin, Powers::admin()),
-                (other(), Powers::member()),
-            ]
-            .map(|(user, powers)| policies.admits(user, viewer(powers), scope))
-        };
-        assert_eq!(reached(scope(1, None)), [true, true, false]);
-        assert_eq!(reached(scope(2, None)), [false, true, false]);
-        assert_eq!(reached(scope(9, None)), [false, false, false], "unknown");
-        assert_eq!(reached(scope(1, Some(admin))), [false, true, false]);
-        assert_eq!(reached(scope(1, Some(other()))), [false, false, false]);
-    }
-}
+mod tests;

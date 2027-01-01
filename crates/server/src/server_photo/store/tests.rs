@@ -9,10 +9,13 @@ use sha2::{Digest, Sha256};
 use super::*;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::chat::ChannelLookup;
 use crate::cleanup::StorageReader;
 use crate::files::{BlobIndex, Part, Signature, UploadDraft, UsageReader};
+use crate::members::{Reader, TraceReader};
 use crate::profile::{AvatarReader, AvatarWriter, ProfileFeaturesWriter, readable_avatar};
-use crate::rights::Powers;
+use crate::rights::{Company, Powers, Viewer};
+use crate::roles::RolesReader;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -30,6 +33,9 @@ trait Store:
     + UsageReader
     + StorageReader
     + BlobIndex
+    + RolesReader
+    + ChannelLookup
+    + TraceReader
     + Atomic
 {
 }
@@ -47,6 +53,9 @@ impl<S> Store for S where
         + UsageReader
         + StorageReader
         + BlobIndex
+        + RolesReader
+        + ChannelLookup
+        + TraceReader
         + Atomic
 {
 }
@@ -67,6 +76,16 @@ fn initialized<S: BootstrapStore>(mut store: S) -> S {
 fn on_both(scenario_memory: fn(MemoryStore), scenario_sqlite: fn(SqliteStore)) {
     scenario_memory(initialized(MemoryStore::default()));
     scenario_sqlite(initialized(SqliteStore::open_in_memory().unwrap()));
+}
+
+/// Picture `id`, as somebody without any right reads it (F365).
+fn read<S: Store>(store: &S, id: &AvatarId) -> Option<BlobHash> {
+    let reader = Reader {
+        user: disvoice_protocol::UserId::new(99).unwrap(),
+        viewer: Viewer::new(Powers::NONE),
+        company: &Company::default(),
+    };
+    readable_avatar(store, reader, id).unwrap()
 }
 
 fn hash_of(bytes: &[u8]) -> BlobHash {
@@ -204,18 +223,18 @@ fn replace_disable_and_remove<S: Store>(mut store: S) {
     };
     assert_ne!(old, new);
     assert_eq!(store.take_unreferenced().unwrap(), [hash_of(PNG)]);
-    assert_eq!(readable_avatar(&store, &old).unwrap(), None);
+    assert_eq!(read(&store, &old), None);
     let photos_off = disvoice_protocol::ProfileFeatures {
         photos: FeatureState::Disabled,
         ..Default::default()
     };
     store.set_profile_features(photos_off).unwrap();
-    assert_eq!(readable_avatar(&store, &new).unwrap(), Some(hash_of(webp)));
+    assert_eq!(read(&store, &new), Some(hash_of(webp)));
     store
         .set_server_photo_state(FeatureState::Disabled)
         .unwrap();
     assert_eq!(shown(&store).unwrap(), None);
-    assert_eq!(readable_avatar(&store, &new).unwrap(), None);
+    assert_eq!(read(&store, &new), None);
     let refusal = remove(&mut store, Powers::admin()).unwrap_err();
     assert_eq!(refused(refusal), ErrorCode::ServerPhotoDisabled);
     assert_eq!(store.storage_usage().unwrap().server_photo_bytes, 16);

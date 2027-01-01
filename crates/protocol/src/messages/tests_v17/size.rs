@@ -167,7 +167,7 @@ fn welcome(character: &str) -> ServerMessage {
         file_limits: FileLimits::default(),
         gif_library: GifLibraryState::Enabled,
         storage_alert: StorageAlert::None,
-        member_count: MemberCount::new(1_000).unwrap(),
+        member_count: Some(MemberCount::new(1_000).unwrap()),
         profile_features: ProfileFeatures::default(),
         photo: Some(AvatarId::new("s".repeat(32)).unwrap()),
         theme: Some(ThemeId::from_bytes([7; 16])),

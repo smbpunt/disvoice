@@ -104,7 +104,7 @@ async fn welcome_carries_the_defaults() {
     let server = start_server(config(GENERAL), data.path()).await;
     let alice = Session::open(server.local_addr(), &Client::new(), "alice").await;
     let bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
-    assert_eq!(bob.server.member_count.get(), 2);
+    assert_eq!(bob.server.member_count.map(|count| count.get()), Some(2));
     assert_eq!(bob.server.profile_features, ProfileFeatures::default());
     assert_eq!(bob.server.profile_features.photos, FeatureState::Enabled);
     assert_eq!(bob.server.users.len(), 2);

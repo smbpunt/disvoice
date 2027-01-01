@@ -12,6 +12,7 @@ use disvoice_protocol::{
 };
 
 use super::{Notice, Relay, voice_key};
+use crate::hub::Person;
 use crate::rights::{Gesture, Seated};
 use crate::voice::MuteRevision;
 use crate::voice::demux::RouteChange;
@@ -116,7 +117,9 @@ impl Relay {
         (by, user): (UserId, UserId),
         now: Instant,
     ) -> Result<(), ErrorCode> {
-        self.rights.roles().act_on(by, user, Gesture::Kick)?;
+        let seat = self.seated(user).1;
+        let met = self.rights.met_in_voice(self.seated(by), seat);
+        self.rights.roles().act_on(by, (user, met), Gesture::Kick)?;
         self.leave(user, VoiceLeaveReason::Kicked, now);
         Ok(())
     }
@@ -175,7 +178,7 @@ impl Relay {
 
     /// Mutes or unmutes the mic of `user` (F108) through the numbered write
     /// `revision`; an order older than the last one applied is ignored.
-    /// Applied, it is announced to everyone (`server_mute_changed`); muted
+    /// Applied, it is announced to those who see them (`server_mute_changed`, F602); muted
     /// while they speak, the user is announced silent to those present, and
     /// they lose their priority (F441).
     pub(crate) fn set_mute(&mut self, user: UserId, state: ServerMute, revision: MuteRevision) {
@@ -186,7 +189,9 @@ impl Relay {
             user_id: user,
             state,
         };
-        self.notices.push(Notice::Everyone(changed));
+        let seat = self.seated(user).1;
+        self.notices
+            .push(Notice::Seen(Person { user, seat }, changed));
         let muted = state == ServerMute::Muted;
         if muted {
             self.end_priority(user);
@@ -229,7 +234,7 @@ impl Relay {
         }
         // Seen by the others before their arrival, even when invisible
         // (F286); a move keeps them seated.
-        self.notices.push(Notice::InVoice(user, true));
+        self.notices.push(Notice::InVoice(user, Some(seat.channel)));
         let joined = ServerMessage::VoiceJoined {
             user_id: user,
             channel_id: seat.channel,
@@ -248,7 +253,7 @@ impl Relay {
     /// longer seated, which hides an invisible user again (F286).
     fn vacate(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason, now: Instant) {
         self.depart(user, seat, reason, now);
-        self.notices.push(Notice::InVoice(user, false));
+        self.notices.push(Notice::InVoice(user, None));
     }
 
     /// Closes the session of `user`, ends their priority, stops their videos, removes their voice from the

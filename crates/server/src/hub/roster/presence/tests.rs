@@ -8,12 +8,16 @@ use disvoice_protocol::{
 };
 use tokio::sync::mpsc;
 
-use super::super::visibility::Presence;
 use super::super::{OnlineSession, Roster, ServerFull};
 use crate::config::MaxUsers;
 use crate::rights::SessionKey;
 
 type Inbox = mpsc::Receiver<ServerMessage>;
+
+/// Where one sits in voice.
+fn seat() -> Option<ChannelId> {
+    ChannelId::new(1).ok()
+}
 
 fn id(value: u64) -> UserId {
     UserId::new(value).unwrap()
@@ -150,9 +154,9 @@ fn an_invisible_user_is_seen_online_in_voice() {
     let mut roster = Roster::default();
     let (_, mut watcher) = join(&mut roster, 1, Status::Online);
     let (serial, mut own) = join(&mut roster, 2, Status::Invisible);
-    roster.set_in_voice(id(2), true);
+    roster.set_seat(id(2), seat());
     assert_eq!(drain(&mut watcher), [connected(2, Status::Online)]);
-    roster.set_in_voice(id(2), true);
+    roster.set_seat(id(2), seat());
     let steps = [
         (Status::Away, Some(changed(2, Status::Away))),
         (Status::DoNotDisturb, Some(changed(2, Status::DoNotDisturb))),
@@ -165,7 +169,7 @@ fn an_invisible_user_is_seen_online_in_voice() {
         let expected: Vec<ServerMessage> = expected.into_iter().collect();
         assert_eq!(drain(&mut watcher), expected, "{status:?}");
     }
-    roster.set_in_voice(id(2), false);
+    roster.set_seat(id(2), None);
     assert_eq!(drain(&mut watcher), [disconnected(2)]);
     assert!(
         drain(&mut own).is_empty(),
@@ -209,7 +213,7 @@ fn a_replacing_session_is_announced_from_what_was_seen() {
     assert_eq!(drain(&mut watcher), [connected(2, Status::Away)]);
     join(&mut roster, 2, Status::Invisible);
     assert_eq!(drain(&mut watcher), [disconnected(2)]);
-    roster.set_in_voice(id(2), true);
+    roster.set_seat(id(2), seat());
     drain(&mut watcher);
     let (outbox, _inbox) = mpsc::channel(16);
     let joined = roster
@@ -219,10 +223,10 @@ fn a_replacing_session_is_announced_from_what_was_seen() {
             MaxUsers::new(10).unwrap(),
         )
         .unwrap();
-    assert_eq!(joined.was, Presence::Shown(Status::Online));
+    assert!(joined.was.is_some());
     roster.announce_join(id(2), joined.was);
     assert!(drain(&mut watcher).is_empty(), "seen the same: nothing");
-    roster.set_in_voice(id(2), false);
+    roster.set_seat(id(2), None);
     assert_eq!(drain(&mut watcher), [disconnected(2)]);
     join(&mut roster, 2, Status::Away);
     assert_eq!(drain(&mut watcher), [connected(2, Status::Away)]);

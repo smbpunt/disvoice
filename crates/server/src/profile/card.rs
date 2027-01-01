@@ -6,10 +6,12 @@ use disvoice_protocol::{ErrorCode, Profile, ProfileEvent, RequestId, ServerMessa
 use super::{AvatarReader, parts, store};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::parts_for;
+use crate::rights::{Met, Powers, acquaintance, parts_for};
+use crate::roles::RolesReader;
 
 /// Reads the profile of `target` and sends it in `profile`; an unknown
-/// user is `not_found`. A banned member keeps their profile. The status is
+/// user is `not_found`, and so is, before anything is read of them, whoever the
+/// caller does not know enough (F602). A banned member keeps their profile. The status is
 /// the one the registry shows the caller: `null` for an offline member, and
 /// for an invisible one outside voice, whoever asks but themselves (F286).
 /// A disabled part reads empty, except for whoever manages the members (F312); the picture is
@@ -26,6 +28,10 @@ pub(super) async fn fetch(
     let (powers, stored, details, avatar, direct) = context
         .run(move |db| {
             let powers = db.powers_now(reader)?;
+            let rank = db.roles_now()?.powers_of(target).unwrap_or(Powers::NONE);
+            if !acquaintance((reader, powers), (target, rank), Met::NOWHERE).is_known() {
+                return Err(store::ProfileError::NotFound);
+            }
             let stored = store::read_profile(db, target)?;
             let details = parts::read_parts(db, target)?;
             let avatar = db.avatar_of(target)?;

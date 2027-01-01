@@ -12,7 +12,7 @@ use common::settings::OPEN_DEFAULTS;
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{BanDuration, ClientMessage, ErrorCode, ServerMessage};
 use files_common::Session;
-use profile_common::{GENERAL, fence, member_count_in, refused_login};
+use profile_common::{GENERAL, fence, known, member_count_in, refused_login};
 
 /// The numbers of `member_count_changed` among these messages.
 fn counts(messages: &[ServerMessage]) -> Vec<u64> {
@@ -30,13 +30,13 @@ async fn the_member_count_follows_first_connections_only() {
     let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
     let address = server.local_addr();
     let mut alice = Session::open(address, &admin, "alice").await;
-    assert_eq!(alice.server.member_count.get(), 1);
+    assert_eq!(known(alice.server.member_count), 1);
 
     // First connection of an identity: everyone is told, the newcomer reads
     // the number in its `welcome`.
     let bob_client = Client::new();
     let bob = Session::open(address, &bob_client, "bob").await;
-    assert_eq!(bob.server.member_count.get(), 2);
+    assert_eq!(known(bob.server.member_count), 2);
     let message = alice.wait_for(|m| member_count_in(m).is_some()).await;
     assert_eq!(counts(&[message]), [2]);
 
@@ -44,7 +44,7 @@ async fn the_member_count_follows_first_connections_only() {
     let bob_id = bob.user_id;
     drop(bob);
     let mut bob = Session::open(address, &bob_client, "bob").await;
-    assert_eq!(bob.server.member_count.get(), 2);
+    assert_eq!(known(bob.server.member_count), 2);
     let seen = fence(&mut bob, &mut [&mut alice]).await;
     assert!(counts(&seen[0]).is_empty(), "{:?}", seen[0]);
 
@@ -58,9 +58,9 @@ async fn the_member_count_follows_first_connections_only() {
     assert!(counts(&before).is_empty());
     drop(alice);
     let mut alice = Session::open(address, &admin, "alice").await;
-    assert_eq!(alice.server.member_count.get(), 2);
+    assert_eq!(known(alice.server.member_count), 2);
     let carol = Session::open(address, &Client::new(), "carol").await;
-    assert_eq!(carol.server.member_count.get(), 3);
+    assert_eq!(known(carol.server.member_count), 3);
     let message = alice.wait_for(|m| member_count_in(m).is_some()).await;
     assert_eq!(counts(&[message]), [3]);
     server.shutdown().await;
@@ -94,7 +94,7 @@ async fn a_refused_newcomer_is_counted_at_its_admission() {
         .wait_for(|m| matches!(m, ServerMessage::UserDisconnected { .. }))
         .await;
     let mut carol = Session::open(address, &carol, "carol").await;
-    assert_eq!(carol.server.member_count.get(), 3);
+    assert_eq!(known(carol.server.member_count), 3);
     let seen = fence(&mut carol, &mut [&mut alice]).await;
     assert_eq!(counts(&seen[0]), [3]);
     server.shutdown().await;

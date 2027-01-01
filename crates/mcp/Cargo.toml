@@ -26,5 +26,8 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# A right given in the database of a test server (F602). Already in the tree
+# through the server.
+rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["process"] }

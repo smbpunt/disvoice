@@ -6,8 +6,9 @@
 
 use std::path::Path;
 
+use crate::open_server::start;
 use disvoice_protocol::{ChannelId, ServerMute};
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, RunningServer, ServerOptions};
 
 use super::admin::{member_id, redeem};
 use super::alerts::played_alone;

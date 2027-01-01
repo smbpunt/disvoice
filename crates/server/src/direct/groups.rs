@@ -20,7 +20,8 @@ use crate::rights::direct::{self, GroupAction};
 use crate::storage::SqliteStore;
 
 /// `create_group`: in this order, the requester among the invitees (an
-/// invalid frame, which the protocol cannot check), direct messages then
+/// invalid frame, which the protocol cannot check), someone who does not see
+/// the members (`forbidden`, F603), direct messages then
 /// groups disabled (F340), an unknown member (`not_found`), an invitee who
 /// cannot be reached (`direct_unavailable`, without saying which, F337,
 /// F339), then the limit of 100 groups of the requester or of an invitee
@@ -42,8 +43,9 @@ pub(super) async fn create(
     let now = context.clock.now();
     let row = run(context, move |db| {
         db.atomically(|db| {
-            direct::enabled(features(db)?, ConversationKind::Group)?;
             let powers = db.powers_now(creator)?;
+            direct::may_converse(powers)?;
+            direct::enabled(features(db)?, ConversationKind::Group)?;
             check_members(db, (creator, powers), &invitees, now)?;
             let channel = db.insert_group(creator, &invitees, name.as_ref(), now)?;
             db.conversation(channel, creator, now)?

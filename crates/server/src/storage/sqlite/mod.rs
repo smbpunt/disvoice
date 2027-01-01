@@ -27,6 +27,7 @@ mod server_photo;
 mod server_theme;
 mod settings;
 mod storage;
+mod traces;
 mod uploads;
 mod users;
 mod video_limits;

@@ -79,20 +79,20 @@ pub(crate) struct Candidate {
     pub(crate) joined_at: Timestamp,
     /// Banned from the server now.
     pub(crate) banned: bool,
+    /// May they write privately, and so manage a group (F603)?
+    pub(crate) converses: bool,
 }
 
 /// Next manager of a group among the remaining participants (F319): the
-/// oldest who is not banned, by arrival then identifier; if only banned
+/// oldest who is not banned and may manage it (F603), by arrival then
+/// identifier; failing that, the oldest who is not banned; if only banned
 /// members remain, the oldest of them; `None` if nobody remains.
 pub(crate) fn next_manager(remaining: &[Candidate]) -> Option<UserId> {
-    let oldest = |banned: bool| {
-        remaining
-            .iter()
-            .filter(|candidate| candidate.banned == banned)
-            .min_by_key(|candidate| (candidate.joined_at, candidate.user))
-            .map(|candidate| candidate.user)
-    };
-    oldest(false).or_else(|| oldest(true))
+    let best = remaining.iter().min_by_key(|candidate| {
+        let arrival = (candidate.joined_at, candidate.user);
+        (candidate.banned, !candidate.converses, arrival)
+    });
+    best.map(|candidate| candidate.user)
 }
 
 /// Who takes over group `written` to or not from a manager who leaves or
@@ -167,6 +167,7 @@ mod tests {
             user: user(2),
             joined_at: Timestamp(0),
             banned: false,
+            converses: true,
         }];
         assert_eq!(successor(&one, true), Some(user(2)));
         assert_eq!(successor(&one, false), None);
@@ -180,6 +181,7 @@ mod tests {
             user: user(id),
             joined_at: Timestamp(at),
             banned,
+            converses: true,
         };
         assert_eq!(next_manager(&[]), None);
         let group = [
@@ -191,5 +193,23 @@ mod tests {
         assert_eq!(next_manager(&group), Some(user(3)));
         let banned = [candidate(5, 20, true), candidate(4, 30, true)];
         assert_eq!(next_manager(&banned), Some(user(5)));
+    }
+
+    /// F603: a visitor manages nothing; one takes over only from nobody else.
+    #[test]
+    fn a_visitor_takes_over_last() {
+        let candidate = |id, at, converses| Candidate {
+            user: user(id),
+            joined_at: Timestamp(at),
+            banned: false,
+            converses,
+        };
+        let group = [candidate(2, 10, false), candidate(3, 20, true)];
+        assert_eq!(next_manager(&group), Some(user(3)));
+        let banned = Candidate {
+            banned: true,
+            ..group[1]
+        };
+        assert_eq!(next_manager(&[group[0], banned]), Some(user(2)));
     }
 }

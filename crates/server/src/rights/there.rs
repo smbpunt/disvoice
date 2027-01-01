@@ -141,12 +141,17 @@ impl RightsTable {
     }
 
     /// Would `user` still be let send a file to this channel (F236, F607)?
-    /// What is not a channel of the layout is not judged here.
+    /// What is not a channel of the layout is a conversation, where whoever
+    /// writes to nobody any more sends nothing (F603); the rest of it is not
+    /// judged here.
     pub(crate) fn still_sends_files(&self, user: UserId, id: ChannelId) -> bool {
-        self.channel(id).is_none_or(|channel| {
-            let viewer = self.powers_of(user).map(Viewer::new);
-            viewer.is_some_and(|viewer| super::authorize_files(viewer, id, channel.policy).is_ok())
-        })
+        self.powers_of(user)
+            .is_some_and(|powers| match self.channel(id) {
+                Some(channel) => {
+                    super::authorize_files(Viewer::new(powers), id, channel.policy).is_ok()
+                }
+                None => super::direct::may_converse(powers).is_ok(),
+            })
     }
 }
 

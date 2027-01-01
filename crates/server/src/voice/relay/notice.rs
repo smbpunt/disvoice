@@ -3,6 +3,7 @@
 use disvoice_protocol::{ChannelId, ServerMessage, UserId};
 
 use super::Relay;
+use crate::hub::Person;
 use crate::music::sound::Supply;
 use crate::rights::SessionKey;
 use crate::voice::music::SoundReport;
@@ -33,17 +34,18 @@ pub(crate) enum Notice {
     },
     /// To a single user.
     To(UserId, ServerMessage),
-    /// To all connected users.
-    Everyone(ServerMessage),
+    /// About this user and where they sit: to those who see them (F602).
+    Seen(Person, ServerMessage),
     /// This user was just moved into a reserved channel, where they
     /// are invited (F110): before the messages of this channel.
     GuestEntered(UserId, ChannelId),
     /// This user left the reserved channel where they were invited (F110).
     GuestLeft(UserId, ChannelId),
-    /// This user is now seated in voice (`true`, before their
-    /// `voice_joined`) or no longer (`false`, after their `voice_left`): an
-    /// invisible user is seen by the others only there (F286).
-    InVoice(UserId, bool),
+    /// This user is now seated in this channel (before their `voice_joined`) or
+    /// no longer in voice (`None`, after their `voice_left`): an invisible user,
+    /// or a stranger for a visitor, is seen by the others only there (F286,
+    /// F602).
+    InVoice(UserId, Option<ChannelId>),
     /// Seat taken or left, for the playback task: it comes after the messages
     /// that tell the registry what this user sees from there (F110), for its
     /// own to be filtered accordingly.

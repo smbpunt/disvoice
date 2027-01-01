@@ -6,6 +6,9 @@
 
 #![cfg(feature = "files")]
 
+#[path = "../../server/tests/common/open.rs"]
+mod open_server;
+
 use std::collections::HashMap;
 use std::io::{self, Cursor};
 use std::net::IpAddr;
@@ -25,8 +28,9 @@ use disvoice_server::outbound::{
     Authorities, Connect, ConnectFuture, Outbound, ResolveFuture, ResolveName, Socket,
     VerifiedAddress,
 };
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, RunningServer, ServerOptions};
 use image::{ImageFormat, Rgb, RgbImage};
+use open_server::start;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 

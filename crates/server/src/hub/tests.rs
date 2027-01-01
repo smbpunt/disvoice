@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::rights::fixtures::{Rank, roles_told, standing_of, standings_told};
-use crate::rights::{Powers, table_of};
+use crate::rights::{Met, Powers, table_of};
 use crate::server_info::Layout;
 use disvoice_protocol::Nickname;
 
@@ -183,9 +183,20 @@ async fn a_demoted_admin_kicks_nobody() {
         |revision, rank| table_of(revision, &[(1, Rank::Member), (2, rank)], Layout::default());
     hub.follow(table(2, Rank::Admin)).await;
     hub.follow(table(3, Rank::Member)).await;
-    assert!(hub.kick(admin, target).await.unwrap().is_err());
+    assert!(
+        hub.kick(admin, (target, Met::NOWHERE))
+            .await
+            .unwrap()
+            .is_err()
+    );
     assert_eq!(hub.sessions().await.unwrap().len(), 1);
     hub.follow(table(4, Rank::Admin)).await;
-    assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(true));
-    assert_eq!(hub.kick(admin, target).await.unwrap().ok(), Some(false));
+    assert_eq!(
+        hub.kick(admin, (target, Met::NOWHERE)).await.unwrap().ok(),
+        Some(true)
+    );
+    assert_eq!(
+        hub.kick(admin, (target, Met::NOWHERE)).await.unwrap().ok(),
+        Some(false)
+    );
 }
