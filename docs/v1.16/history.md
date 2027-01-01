@@ -31,3 +31,21 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **Tests**, clavier, Échap et 860 pixels : `views/tests/admin_parts.rs`, `model/tests/admin_question.rs`, `views/moves/tests.rs`, `the_question_is_over_the_page`, `tab_stays_in_the_question`. Gestes de T260 inchangés.
   - **Limites** : couleurs provisoires jusqu'à T278 ; `Question::confirm` est un `AdminIntent`.
   - **Revue** : `code-review medium`, quatre remarques, corrigées.
+
+## Étape 153
+
+- [x] **T269** — Serveur : « Qui peut ? » et réglages hérités (dev senior, sensible).
+  - **Fait le 01/01/2027** : migration `0030` sans reconstruire `channels` ; dix listes et cinq réglages à trois niveaux (`channel_settings/`), résolus à un seul endroit (`rights/channels.rs`) ; `fetch_settings`, `set_setting`, `reset_setting`, `reset_settings`, `settings_changed` ; `can` par canal ; fichier en version 3, celui de la `0.15` copié en `.v2` puis réécrit ; le bot vérifie que son canal est « Admin seulement ».
+  - **Arrêt prévu** : survenu, tranché par D83. `MAX_STATE_FRAME_BYTES` (128 Kio) pour l'état reçu par le client ; 64 Kio pour tout le reste. Testé sur un vrai serveur : `a_client_receives_a_state_above_an_ordinary_frame`.
+  - **F597** : `a_newcomer_only_has_the_welcome_channel`, `a_new_server_starts_with_its_settings`. **F599** : `whoever_manages_the_channels_opens_none`, `a_manager_opens_no_channel`, `a_manager_reaches_nothing_hidden`, `a_manager_changes_what_opens_nothing`.
+  - **F604, F606** : `each_action_is_for_the_roles_of_its_list`, `a_list_holds_the_descendants`, `the_admins_do_everything`, `a_list_names_only_the_roles_that_it_may`, `the_settings_are_for_the_admins_alone`, `the_list_of_the_channel_lets_its_roles_control`.
+  - **F611, F613** : `each_setting_is_read_back_at_each_level`, `a_list_is_set_at_each_level_then_given_back`, `an_empty_list_does_not_follow`, `a_moved_channel_follows_its_new_place`.
+  - **Migration et fichier** : `no_message_is_lost_and_everything_follows_the_server`, `the_file_of_the_previous_version_is_replaced`, `the_synchronized_version_of_the_previous_version_still_serves`, `a_list_with_an_unknown_role_does_not_stop_the_startup`.
+  - **Mesures** : état de connexion 98 978 octets au pire (limite 131 072) ; réglages d'une portée 24 037 (limite 32 768) ; table des droits 1,39 ms en médiane, 1,50 au pire (release, limite 10).
+  - **Limites** : écrire, réagir et parler gardés mais pas appliqués (T275) ; un déplacement ou une suppression de catégorie qui raccourcit la garde efface sans confirmation jusqu'à T271 ; l'accès ne se règle que par le fichier, le MCP ou le bot jusqu'à T276.
+  - **Revue** : `code-review medium`, quatre remarques, trois corrigées, la quatrième est la confirmation de T271 ; droits, migration, réglages, rangement et démarrage lus par l'orchestrateur.
+- [x] **T270** — Client : onglet « Rôles » (dev senior, normale).
+  - **Fait le 01/01/2027** : création, liste, ordre au glisser et aux flèches, crayon, corbeille, réglages à droite, porteurs.
+  - **Tests** : `model/tests/admin_roles*.rs`, `views/tests/admin_roles.rs`, `client-core/tests/admin_roles.rs`.
+  - **Limites** : porteurs hors ligne seulement si « Membres » a été ouvert, jusqu'à T274 ; deux glissers très rapprochés peuvent poser un rôle une place à côté, comme dans « Canaux ».
+  - **Revue** : `code-review medium`, cinq remarques, trois corrigées, deux écartées.

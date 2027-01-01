@@ -224,6 +224,10 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X223** (T267) — Cible inconnue : `not_found`, sauf déplacer ou sortir du vocal, qui répondent « pas en vocal ». Couper le micro d'un inconnu : `not_found` pour un admin, « pas en vocal » pour un modérateur.
 - **X224** (T267) — Un admin change ses propres rôles, sauf le dernier admin. Retirer sa propre accroche ou un lien par le geste de modération reste aux admins : chacun passe par son profil.
 - **X225** (T268) — « Oui » ferme la fenêtre de confirmation tout de suite ; un refus se lit sur la page, et la fenêtre se rouvre si le serveur redemande. L'ouvrir ferme la fiche et enregistre le nom en cours.
+- **X226** (T269) — Une liste ne peut pas exclure un admin : là où « Personne » le refusait, il passe désormais. Seul l'interrupteur du serveur (F542) l'arrête.
+- **X227** (T269) — Parcourir la banque de GIF demande de pouvoir envoyer un fichier quelque part, ou « Voir les membres et leur écrire », ou « Gérer les GIF ».
+- **X228** (T269) — Un nom de rôle inconnu dans le fichier n'empêche pas le serveur de démarrer : le fichier est laissé tel quel, signalé, et le serveur garde ses derniers réglages.
+- **X229** (T270) — À la création d'un rôle, la couleur se choisit par son nom dans un menu ; au départ, parent « Tout le monde » et couleur bleue. Un droit venu de plusieurs ancêtres cite le plus proche.
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

@@ -11,10 +11,10 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 | Ce qui reste à essayer à la main | [MANUAL-TESTS.md](MANUAL-TESTS.md) |
 | Ce qui est fini | [HISTORY.md](HISTORY.md), et `plan.md` du dossier de chaque version |
 
-## Reprise — état au 31/12/2026
+## Reprise — état au 01/01/2027
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 et 152 faites, publiées sur `main`. T269 est repartie après la décision de Bastien sur la taille de l'état de connexion ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)) ; T270 est faite, pas encore fusionnée. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 à 153 faites, publiées sur `main` ; suite : étape 154 (T271, T272). L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Avant T271, ne pas essayer `main` sur un serveur aux messages utiles : déplacer un canal peut raccourcir sa garde sans confirmation. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -83,14 +83,8 @@ Croisements :
 
 ### Tâches
 
-Faites : T265 à T268 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
+Faites : T265 à T270 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
 
-- [ ] **T269** — **Serveur : « Qui peut ? » et réglages hérités** (F597, F599, F604, F606, F611, F613).
-  - Migration `0030`, **sans reconstruire `channels`** ; dix listes, autres réglages, valeur et origine ; `fetch_settings`, `set_setting`, `reset_*` ; `can` par canal ; banque de GIF (F249, F250).
-  - Voir, fichiers, `@tous`, partage, webcam, lancer et contrôler suivent leur liste. Écrire, réagir et parler sont gardés et affichés, mais appliqués par T275.
-  - Le fichier passe en version 3 pour `[defaults]`, les catégories et les canaux ; celui de la `0.15` est mis de côté et réécrit ([piège](v1.16/decisions.md#configuration-version-3)) ; « accueil » ouvert dans le fichier fourni ; le bot vérifie que son canal est « Admin seulement ». Les blocs `[[roles]]` viennent avec T279.
-  - Tests : ceux de ces exigences ; migration avec des messages, aucun perdu, puis vocal créé ; démarrage avec le fichier de la `0.15` ; **non-admin dont le déplacement ouvrirait un canal, refusé** ; tailles et temps de [requirements.md](v1.16/requirements.md#exigences-non-fonctionnelles).
-- [ ] **T270** — **Client : onglet « Rôles »** (F592, F593, F595, F615). Création, liste, ordre, crayon, corbeille, réglages à droite, porteurs. La fenêtre de F596 vient avec T274. Tests : droits du parent grisés ; parents proposés sans cycle ; rôle disparu pendant ses réglages ; rôles d'office.
 - [ ] **T271** — **Serveur : accord, durées de garde, « Voir comme »** (F596, F609, F610, F614).
   - `confirmation_required` pour chaque cas, calculé dans la transaction ; garde additionnée canal par canal ; nettoyage lancé après tout changement qui raccourcit, déplacement compris ; `explain_access`.
   - Tests : chaque cas de F609 et F614 ; accord périmé, deux admins en même temps ; accord d'un non-admin, sans aucun rôle dans la réponse ; canal à durée propre exclu ; filtre des membres hors ligne par rôle (il manque à T270 pour lister tous les porteurs) ; raisons de « Voir comme », comparées à de vraies demandes pour les actions déjà appliquées.
