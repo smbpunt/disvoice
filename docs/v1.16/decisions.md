@@ -233,6 +233,11 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X232** (T271) — « Voir comme » dit « ne voit pas le canal » avant « musique et vidéos désactivées ».
 - **X233** (T272) — Les nombres du filtre me comptent, avec connectés et absents, et suivent la recherche. « + » est masqué quand il n'y a rien à donner.
 - **X234** (T272) — « Gérer les membres » perdu pendant qu'on tape le pseudo d'un autre : il n'est pas envoyé, le bandeau le dit, et un bannissement en préparation se ferme. Un membre qui sort du filtre « Visiteurs » pendant la saisie : le pseudo tapé est enregistré.
+- **X235** (T273) — Un bannissement retire l'accès aux canaux. Levé, l'accès repart de ce moment ; temporaire et fini, du retour de la personne : ce qui s'est dit entre-temps reste illisible.
+- **X236** (T273) — Accès perdu et retrouvé dans une même transaction : jamais perdu. Après un vrai retour, ses propres anciens messages ne sont plus lisibles, donc ni modifiables ni supprimables.
+- **X237** (T273) — Un nouvel admin lit un canal « Depuis l'arrivée » qu'il ne voyait pas à partir de sa promotion, comme tout le monde.
+- **X238** (T274) — « Voir comme » s'ouvre sur le premier canal pour un rôle ou un membre, sur « Tout le monde » pour un canal. Les membres proposés sont les connectés, plus l'absent ouvert par son œil.
+- **X239** (T274) — Un rôle que seuls des bannis portent affiche « Personne, hors membres bannis. »
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

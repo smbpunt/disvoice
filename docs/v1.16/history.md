@@ -64,3 +64,19 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **F594** : `roles_come_and_go_by_their_pill`, `what_i_may_not_give_is_not_offered`, `a_role_gains_a_right_while_it_is_given`, `the_roles_that_i_hand`, `roles_are_given_by_whoever_may`, `an_invisible_member_is_given_a_role`.
   - **F601** : `each_right_opens_its_own_tabs`, `the_tabs_add_up`, `a_tab_lost_while_typing`, `the_settings_of_a_channel_are_for_the_admins`, `a_row_without_any_command`. **F616** : `the_visitors_alone`, `the_number_follows_a_role_at_once`, `the_filter_with_a_search_and_see_more`.
   - **Revue** : `code-review medium`, trois remarques, corrigées.
+
+## Étape 155
+
+- [x] **T273** — Serveur : lire depuis l'accès (dev senior, sensible).
+  - **Fait le 01/01/2027** : migration `0031` (`channel_access`, `bans.ended`, fin de `users.history_floor`) ; plancher décidé par `rights::readable_floor` seul ; sans date d'accès, rien n'est lisible, même en historique complet et même pour un admin ; `reconcile_access` avant le `COMMIT` de chaque transaction qui touche aux droits, planchers publiés avec eux.
+  - **F608, une cause par test** (`tests/access_causes.rs`, vrai serveur, personne absente) : `a_role_given_then_taken_back`, `the_parent_of_a_role_changed`, `a_role_deleted`, `the_list_of_the_server_changed`, `the_list_of_a_category_changed`, `the_list_of_a_channel_changed`, `a_channel_moved`, `a_category_deleted`, `a_channel_created`, `the_configuration_applied`, `a_first_connection`, `a_ban`, `a_ban_ends_with_the_return_of_the_person`, `a_full_history_becomes_since_arrival`, `a_change_of_role_that_keeps_the_access`, `the_guest_of_a_voice_channel_has_no_access`.
+  - **F608, un chemin par test** (`tests/access_paths.rs`) : `the_pages`, `the_pins_the_search_and_the_unread_counts`, `the_downloads`, `the_quotes`, `the_requests_that_name_a_message`, `the_live_events`. Mentions à l'envoi : `chat/store/tests/mentions.rs`. Messages de lecture : même filtre, sans scénario propre.
+  - **Transaction et courses** : `the_floors_change_with_their_transaction_or_not_at_all`, `the_floors_are_published_with_the_rights`, `the_floors_stay_across_a_restart`, `everyone_keeps_their_date_where_they_see` ; `server/races/reading.rs`.
+  - **Mesures** (release, base sur disque) : « Voir et rejoindre » du serveur, 1 000 identités, 100 canaux et 100 000 messages, en 50 à 62 ms (cible 500) ; droits reconstruits, accès compris, en 3,5 ms (cible 10) ; recherche en 40 à 50 ms, 39 avant.
+  - **Limite** : l'exemple `search_bench` ne démarre pas (son retour en arrière ignore les migrations depuis la 0009), défaut antérieur, non réparé.
+  - **Revue** : `code-review medium`, deux remarques, corrigées ; migration, accès, recherche, non-lus, bannissements et téléchargements lus par l'orchestrateur, avec les deux changements faits après la revue.
+- [x] **T274** — Client : demander d'abord et « Voir comme » (dev senior, normale).
+  - **Fait le 01/01/2027** : une seule fenêtre pour les sept demandes, garde comprise ; un œil sur chaque rôle, membre et canal, page et raisons du serveur ; porteurs absents lus par le filtre par rôle.
+  - **F596, F609, F614** : `model/tests/admin_agreement/` (`every_change_asks_in_the_same_window`, `a_state_that_changed_is_asked_again`, `a_move_given_up_leaves_the_row_in_place`, `a_deleted_role_asks_too`…). **F610** : `admin_see_as.rs`, `admin_see_as/words.rs`. **F592** : `admin_roles/holders.rs`. Vrai serveur : `a_role_is_followed_by_see_as`.
+  - **Limites** : les porteurs bannis ne sont pas listés, alors que la suppression d'un rôle les compte ; les listes déroulantes ne s'atteignent pas par Tab, comme le reste de l'administration.
+  - **Revue** : `code-review medium`, sept remarques, cinq corrigées, deux écartées (X225 et X230).

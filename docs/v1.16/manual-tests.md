@@ -43,3 +43,15 @@ Partie V1.16 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rien ici ne bloque une t�
 - **T272.3** — Avec un second compte qui n'a que « Donner des rôles » : un seul onglet, pas de crayon, d'expulsion ni de bannissement, aucune icône sur la ligne d'un admin.
 - **T272.4** — Ce compte a aussi « Gérer les canaux » et « Gérer les membres » ; lui retirer ceux de « Membres » pendant qu'il y tape un pseudo : « Canaux » s'ouvre, le bandeau le dit, rien n'est enregistré.
 - **T272.5** — Fiche d'un membre : rôles en pastilles sans croix, ni « Promouvoir » ni « Rétrograder ».
+
+## Étape 155
+
+- **T273.1** — Donner Membre à quelqu'un d'absent, écrire un message, puis le faire se connecter : il ne voit que ce message, avec un non-lu.
+- **T273.2** — Lui retirer puis lui rendre le rôle pendant qu'il est connecté : le canal disparaît, puis revient vide, sans non-lu.
+- **T273.3** — Passer un canal d'historique complet à « Depuis l'arrivée », puis revenir : ses anciens messages disparaissent pour lui, puis reviennent.
+- **T274.1** — Glisser un canal vers une catégorie plus ouverte : la fenêtre s'ouvre, « Annuler » laisse la ligne, « Déplacer » la déplace.
+- **T274.2** — Supprimer un rôle qui ouvre un canal : la fenêtre donne le nombre de membres et les canaux perdus.
+- **T274.3** — Raccourcir « Messages gardés » : la liste garde l'ancienne valeur jusqu'à « Confirmer ».
+- **T274.4** — Presser l'œil d'un rôle, d'un membre absent et d'un canal, changer les deux choix : raisons lisibles, Échap revient à la liste.
+- **T274.5** — La même page en anglais et en fenêtre étroite : rien n'est coupé.
+- **T274.6** — Ouvrir un rôle porté par des absents, sans passer par « Membres » : tous sont listés.
