@@ -21,7 +21,10 @@ pub(crate) fn text(text: &ChatText) -> String {
         }
         ChatText::EditPlaceholder => "Modifier le message (Échap pour annuler)".to_owned(),
         ChatText::WritePlaceholder(channel) => format!("Écrire dans #{channel}"),
-        ChatText::NoChannel => "Aucun canal sur ce serveur".to_owned(),
+        ChatText::NoChannel => "Aucun canal ne vous est ouvert pour l'instant.".to_owned(),
+        ChatText::ReadOnlyChannel => "Vous ne pouvez pas écrire dans ce canal.".to_owned(),
+        ChatText::CannotWrite => "Vous ne pouvez pas écrire ici".to_owned(),
+        ChatText::CannotReact => "Vous ne pouvez pas réagir ici".to_owned(),
         ChatText::VoiceChannelChat => "Chat du canal vocal".to_owned(),
         ChatText::ChatLink => "chat".to_owned(),
         ChatText::LoadOlder => "Charger les messages précédents".to_owned(),

@@ -60,6 +60,7 @@ mod video;
 
 pub use video::WantedOfMine;
 mod voice;
+pub use voice::MicLock;
 mod window;
 
 use std::collections::HashMap;
@@ -270,18 +271,19 @@ impl ServerState {
                 channel_id,
                 server_mute,
                 self_voice,
+                speech,
                 ..
             } => {
-                self.voice
-                    .joined(*user_id, *channel_id, *server_mute, *self_voice);
+                let told = (*server_mute, *self_voice, *speech);
+                self.voice.joined(*user_id, *channel_id, told);
                 self.follow_queues_told(*user_id);
             }
             ServerMessage::SelfVoiceChanged { user_id, state, .. } => {
                 self.voice.self_voice_changed(*user_id, *state);
             }
-            // Who only listens is not shown yet (T280); `speaking_changed` and
-            // `priority_speaker_changed` say what ended with the right.
-            ServerMessage::SpeechRightChanged { .. } => {}
+            ServerMessage::SpeechRightChanged { user_id, state, .. } => {
+                self.voice.speech_right_changed(*user_id, *state);
+            }
             ServerMessage::ServerMuteChanged { user_id, state } => {
                 self.voice.mute_changed(*user_id, *state);
             }

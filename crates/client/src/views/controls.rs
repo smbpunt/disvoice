@@ -3,6 +3,7 @@
 //! draw what the model computed and pass the clicks along; the
 //! style comes from the theme. Sliders are in [`super::slider`].
 
+use disvoice_client_core::MicLock;
 use disvoice_client_core::app::{ControlsView, Intent, SettingToggleView, VoiceIcon};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
@@ -234,23 +235,29 @@ fn switch(id: ElementId, label: &str, on: bool, t: &Theme) -> Stateful<Div> {
 /// Microphone and headset buttons (F21, F139), side by side; `place` tells
 /// their identifiers apart from one panel to another. While nobody hears
 /// me, the microphone button blinks between the red of a muted microphone
-/// and its colour at rest, with the text just above it (F445).
+/// and its colour at rest, with the text just above it (F445); where I only
+/// listen, it is greyed (F605).
 pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let alert = controls.unheard.as_ref();
+    let listens = controls.mic_lock == Some(MicLock::ListenOnly);
+    let red = alert.map_or(controls.mic_muted && !listens, |alert| alert.lit);
     div()
         .relative()
         .flex()
         .gap(t.space.xs)
         .children(alert.map(|alert| unheard_text(&alert.text, t)))
-        .child(mute_button(
-            SharedString::from(format!("{place}-mic")),
-            controls.mic_icon,
-            alert.map_or(controls.mic_muted, |alert| alert.lit),
-            &controls.mic_hint,
-            (!controls.server_muted).then_some(Intent::ToggleMic),
-            ctx,
-        ))
+        .child(
+            mute_button(
+                SharedString::from(format!("{place}-mic")),
+                controls.mic_icon,
+                red,
+                &controls.mic_hint,
+                controls.mic_lock.is_none().then_some(Intent::ToggleMic),
+                ctx,
+            )
+            .when(listens, |mic| mic.opacity(t.opacity.disabled)),
+        )
         .child(mute_button(
             SharedString::from(format!("{place}-deafen")),
             controls.deafen_icon,
@@ -280,7 +287,8 @@ fn unheard_text(text: &str, t: &Theme) -> Div {
 }
 
 /// Microphone or headset button (F139): an icon without text, on a red ground
-/// if `red`; inactive without `intent` (microphone muted by an admin).
+/// if `red`; inactive without `intent` (microphone muted by an admin, or where
+/// I only listen).
 fn mute_button(
     id: SharedString,
     icon: VoiceIcon,
@@ -288,7 +296,7 @@ fn mute_button(
     hint: &str,
     intent: Option<Intent>,
     ctx: &Ctx,
-) -> impl IntoElement {
+) -> Stateful<Div> {
     let on_click = intent.map(|intent| ctx.intents.on_click(intent));
     icon_button(id, icons::path(icon), red, on_click, ctx.theme)
         .tooltip(Tooltip::text(hint.to_owned()))

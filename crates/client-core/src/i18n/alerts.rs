@@ -22,7 +22,14 @@ pub enum AlertText {
     },
     /// Sorti du canal vocal (F111).
     Removed(String),
-    /// Le canal vocal où j'étais est devenu réservé aux admins (F73).
+    /// The displayed channel closed to me: another one is shown (F607).
+    ChannelClosed {
+        /// Server name.
+        server: String,
+        /// Name of the channel that closed.
+        channel: String,
+    },
+    /// The voice channel where I was closed to me (F73, F607).
     Restricted {
         /// Nom du serveur.
         server: String,

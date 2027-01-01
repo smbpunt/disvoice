@@ -49,7 +49,8 @@ impl AppModel {
     }
 
     /// Would `intent` add to the displayed place what I may not add there?
-    /// Nothing leaves then: not where its composer is replaced (F332, F336).
+    /// Nothing leaves then: not where its composer is replaced (F332, F336,
+    /// F603, F605).
     pub(super) fn adds_nothing(&self, intent: &Intent, states: &dyn ServerStates) -> bool {
         let Some(((server, channel), needed)) = self.current().zip(needed(intent)) else {
             return false;
@@ -72,9 +73,10 @@ impl AppModel {
         });
         if in_channel {
             let refused = RequestError::Rejected(ErrorCode::Forbidden);
-            match intent {
-                Intent::SendDraft => self.chat_failed(ChatText::SendFailed, &refused),
-                _ => {
+            match (intent, needed(intent).and_then(missing)) {
+                (Intent::SendDraft, _) => self.writing_failed(ChatText::SendFailed, &refused),
+                (_, Some(why)) => self.say(|_| &why),
+                (_, None) => {
                     let zone = self.zone;
                     self.say(|_| ConnectionText::Request(refused.clone(), zone));
                 }
@@ -103,7 +105,17 @@ impl AppModel {
         if *error == RequestError::Rejected(ErrorCode::DirectUnavailable) {
             self.direct_failed(error);
         } else {
-            self.chat_failed(ChatText::SendFailed, error);
+            self.writing_failed(ChatText::SendFailed, error);
+        }
+    }
+
+    /// A message or an edit refused. `forbidden` there is the right to write,
+    /// gone while it was on its way (F605), and not a rule of the admins.
+    pub(super) fn writing_failed(&mut self, failed: fn(String) -> ChatText, error: &RequestError) {
+        if is_forbidden(error) {
+            self.say(|lang| failed(ChatText::CannotWrite.text(lang)));
+        } else {
+            self.chat_failed(failed, error);
         }
     }
 
@@ -290,6 +302,28 @@ fn needed(intent: &Intent) -> Option<ChannelAction> {
         Intent::Pins(PinIntent::Pin(_)) => Some(ChannelAction::Pin),
         _ => None,
     }
+}
+
+/// Why what needs `right` does not leave, in words of its own.
+fn missing(right: ChannelAction) -> Option<ChatText> {
+    match right {
+        ChannelAction::Write => Some(ChatText::CannotWrite),
+        ChannelAction::React => Some(ChatText::CannotReact),
+        ChannelAction::SendFiles
+        | ChannelAction::MentionEveryone
+        | ChannelAction::ShareScreen
+        | ChannelAction::TurnWebcamOn
+        | ChannelAction::LaunchPlayback
+        | ChannelAction::ControlPlayback
+        | ChannelAction::Pin
+        | ChannelAction::Unpin
+        | ChannelAction::ClearReaction => None,
+    }
+}
+
+/// Did the server refuse for want of a right?
+pub(super) fn is_forbidden(error: &RequestError) -> bool {
+    *error == RequestError::Rejected(ErrorCode::Forbidden)
 }
 
 /// The request of a choice, whose `ack` comes back to the model.

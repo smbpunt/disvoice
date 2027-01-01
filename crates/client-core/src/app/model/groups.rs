@@ -89,11 +89,7 @@ impl AppModel {
         let server = self.selected()?;
         let online = self.slot(server).is_some_and(super::Slot::is_online);
         let state = states.state(server)?;
-        let manages = state
-            .conversations()
-            .get(channel)
-            .is_some_and(|group| group.managed_by(state.user_id()));
-        (online && manages).then_some(server)
+        (online && state.manages(channel)).then_some(server)
     }
 
     /// "Leave the group": the question first (F319).

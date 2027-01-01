@@ -17,6 +17,7 @@ use crate::app::view::{AudioView, ModalView, SettingsView};
 use crate::audio::{
     Activation, Company, CueCategory, CueKind, MicTestPhase, Toggle, UnheardSettings,
 };
+use crate::state::MicLock;
 
 /// Me in the voice channel of a server where Bob already is, clock stopped.
 fn with_bob() -> Harness {
@@ -117,7 +118,7 @@ fn the_three_cases_alert_alike() {
         let view = controls.unheard.expect("alert shown");
         assert_eq!(view.text, "On ne vous entend pas", "{case}");
         assert!(view.lit, "{case}");
-        assert_eq!(controls.server_muted, case == "admin");
+        assert_eq!(controls.mic_lock == Some(MicLock::Admin), case == "admin");
     }
 }
 

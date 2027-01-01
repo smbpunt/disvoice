@@ -9,6 +9,9 @@ pub enum GestureLabel {
     NameGone,
     /// I may no longer change the nickname being typed: banner (F601).
     NameRefused,
+    /// The same for the name of a group I manage, without seeing the members
+    /// any more: banner (F603).
+    GroupNameRefused,
     /// Its server was away when the field was left (F568, F579).
     NameUnsaved,
     /// Beside a trash, or in place of a text, after the first press (F569).

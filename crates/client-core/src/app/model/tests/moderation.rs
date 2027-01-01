@@ -2,6 +2,7 @@
 //! only and on a member in voice (F108, F110, F111, F310), cut visible to all and suffered by the
 //! target (F109), right to share of a channel (F119).
 
+use crate::state::MicLock;
 use crate::state::Role;
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, ChannelName, ClientMessage, Position,
@@ -134,7 +135,7 @@ fn an_admin_moderates_a_participant_from_his_card() {
     let menu = moderation_menu(&harness).expect("microphone out of voice");
     assert_eq!(menu.mute.label, "Rétablir son micro");
     assert_eq!((menu.moves.len(), menu.remove), (0, None));
-    assert!(card(&harness).server_muted.is_some());
+    assert!(card(&harness).mic_lock.is_some());
     let restore = harness.intent(menu.mute.intent);
     assert_eq!(
         request(&restore).map(|(message, _)| message),
@@ -197,7 +198,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
             .flat_map(|group| group.channels)
             .flat_map(|channel| channel.participants)
             .find(|participant| participant.name == nickname)
-            .map(|participant| participant.server_muted)
+            .map(|participant| participant.mic_lock == Some(MicLock::Admin))
     };
     harness.message(
         SERVER,
@@ -226,7 +227,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
     );
     assert_eq!(muted(&harness, "bob"), Some(true));
     assert_eq!(harness.view().notice, None);
-    assert!(!harness.view().controls.server_muted);
+    assert!(harness.view().controls.mic_lock.is_none());
     harness.message(
         SERVER,
         ServerMessage::ServerMuteChanged {
@@ -236,7 +237,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
     );
     let view = harness.view();
     assert_eq!(muted(&harness, "alice"), Some(true));
-    assert!(view.controls.server_muted && view.controls.mic_muted);
+    assert!(view.controls.mic_lock == Some(MicLock::Admin) && view.controls.mic_muted);
     assert_eq!(view.controls.mic_hint, "Micro coupé par un admin");
     assert_eq!(
         view.said(),

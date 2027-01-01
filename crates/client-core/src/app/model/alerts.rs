@@ -62,6 +62,9 @@ impl Alert {
 pub(crate) struct AlertMemory {
     /// Last voice channel I was in, and its name.
     pub(crate) room: Option<(ServerId, ChannelId, String)>,
+    /// Channel displayed after the last event or action, and its name, which
+    /// leaves the state with the channel (F607).
+    pub(crate) shown: Option<(ServerId, ChannelId, String)>,
     /// Server where my admin token is sent, no answer yet.
     pub(crate) redeeming: Option<ServerId>,
     /// Moved to a channel whose name I do not yet know (member

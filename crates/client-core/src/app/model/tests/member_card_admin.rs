@@ -167,7 +167,7 @@ fn an_admin_who_is_away_is_protected_too() {
     const GONE: u64 = 9;
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
-    let roles = roles_with(&[ServerRight::ManageMembers]);
+    let roles = roles_with(&[ServerRight::SeeMembers, ServerRight::ManageMembers]);
     harness.message(
         SERVER,
         ServerMessage::Roles(RoleEvent::RolesChanged { roles }),

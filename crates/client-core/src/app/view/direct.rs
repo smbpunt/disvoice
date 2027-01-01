@@ -15,9 +15,10 @@ use super::super::monogram::Monogram;
 use super::super::palette::NamedColor;
 use super::excerpt::{ExcerptLook, ExcerptPart, message_parts};
 use super::{ActionView, MemberView, MembersView, badge, call, groups};
-use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
+use crate::i18n::{ChatText, DirectLabel, DirectText, GroupLabel, GroupText};
 use crate::notify;
 use crate::state::conversations::ListedConversation;
+use crate::state::rights::ServerRight;
 use crate::state::{Entry, ServerState};
 
 /// "Direct messages" section of the displayed server (F323).
@@ -32,7 +33,8 @@ pub struct DirectSectionView {
     /// « Voir plus » while older conversations are left; a click sends
     /// [`DirectIntent::More`].
     pub more: Option<(String, Intent)>,
-    /// "+": the member picker (F321), while connected; its tooltip.
+    /// "+": the member picker (F321), while connected, for whoever sees the
+    /// members (F603); its tooltip.
     pub new: Option<(String, Intent)>,
 }
 
@@ -68,11 +70,11 @@ pub struct DirectRowView {
     pub level_menu: Intent,
 }
 
-/// In place of the composer of a direct message (F332, F336).
+/// In place of the composer where I may not write (F332, F336, F603, F605).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryClosedView {
-    /// « Vous avez bloqué {pseudo}. » or « Vous ne pouvez plus écrire à
-    /// {pseudo}. ».
+    /// Why: « Vous ne pouvez pas écrire dans ce canal. », « Vous avez bloqué
+    /// {pseudo}. »…
     pub text: String,
     /// « Débloquer », after a block of mine.
     pub unblock: Option<ActionView>,
@@ -95,6 +97,14 @@ pub(super) fn entry_closed(
     };
     match state.entry(channel) {
         Entry::Open => None,
+        Entry::ListedOut => Some(EntryClosedView {
+            text: ChatText::ReadOnlyChannel.text(lang),
+            unblock: None,
+        }),
+        Entry::NoPrivate => Some(EntryClosedView {
+            text: DirectLabel::ReadOnly.text(lang).to_owned(),
+            unblock: None,
+        }),
         Entry::Blocked(user) => Some(EntryClosedView {
             text: DirectText::YouBlocked(nickname(user)).text(lang),
             unblock: Some(ActionView {
@@ -146,7 +156,7 @@ pub(super) fn section(
                 Intent::Direct(DirectIntent::More),
             )
         }),
-        new: slot.is_online().then(|| {
+        new: (slot.is_online() && state.may(ServerRight::SeeMembers)).then(|| {
             (
                 GroupLabel::NewConversation.text(lang).to_owned(),
                 Intent::Direct(DirectIntent::NewConversation),

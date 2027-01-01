@@ -7,6 +7,7 @@ use super::super::admin::PillView;
 use super::super::gestures::{ConfirmView, NameView};
 use super::super::moderation::ModerationView;
 use super::super::panel_types::SliderView;
+use super::super::voice_types::IconTone;
 use super::place::CardPlacement;
 use crate::app::intent::Intent;
 use crate::app::model::photos::PhotoKey;
@@ -45,8 +46,9 @@ pub struct MemberCardView {
     pub facts: Vec<String>,
     /// Profile being read, or why it is not.
     pub loading: Option<String>,
-    /// "Microphone cut by an admin", visible to all (F109).
-    pub server_muted: Option<String>,
+    /// "Microphone cut by an admin" (F109) or "Listening only" (F605), visible
+    /// to all, with the color of their icon.
+    pub mic_lock: Option<(String, IconTone)>,
     /// Local volume, on another member's card (F24, F310).
     pub volume: Option<SliderView>,
     /// "Edit my profile", on my own card (F310).

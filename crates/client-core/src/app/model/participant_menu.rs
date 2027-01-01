@@ -21,10 +21,9 @@ pub(crate) fn may_remove(
     conversation: &ListedConversation,
     user: UserId,
 ) -> bool {
-    let me = state.user_id();
     conversation.kind() == ConversationKind::Group
-        && conversation.managed_by(me)
-        && user != me
+        && state.manages(conversation.id())
+        && user != state.user_id()
         && conversation.participant(user).is_some()
 }
 

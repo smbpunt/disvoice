@@ -296,7 +296,7 @@ fn each_right_opens_its_own() {
             Some(ServerRight::ManageChannels),
         ),
         (GivenRight::GiveRoles, Some(ServerRight::GiveRoles)),
-        (GivenRight::SeeMembers, None),
+        (GivenRight::SeeMembers, Some(ServerRight::SeeMembers)),
     ];
     for (given, opened) in own {
         let mut state = open(Role::Member);
@@ -308,6 +308,7 @@ fn each_right_opens_its_own() {
             ServerRight::ManageGifs,
             ServerRight::ManageChannels,
             ServerRight::GiveRoles,
+            ServerRight::SeeMembers,
             ServerRight::Administer,
         ] {
             assert_eq!(

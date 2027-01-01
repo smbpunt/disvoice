@@ -16,7 +16,7 @@ use super::{
 };
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::ServerId;
-use crate::state::ServerState;
+use crate::state::{MicLock, ServerState};
 
 /// What is known of a participant to choose their state (F181).
 #[derive(Debug, Clone, Copy, Default)]
@@ -27,19 +27,21 @@ pub(super) struct Presence {
     pub(super) speaking: SpeakingView,
     /// Microphone and headset they announce (F140), unknown before the announcement.
     pub(super) self_voice: Option<SelfVoice>,
-    /// Microphone cut by an admin (F108).
-    pub(super) server_muted: bool,
+    /// Microphone cut by an admin (F108), or listening only (F605).
+    pub(super) mic_lock: Option<MicLock>,
     /// They share their screen in this room (F117).
     pub(super) sharing: bool,
 }
 
-/// A single state under the name, by priority: cut by an admin, headset
-/// muted, microphone muted, share, speaking, you, otherwise listening. A cut
+/// A single state under the name, by priority: cut by an admin, listening
+/// only, headset muted, microphone muted, share, speaking, you, otherwise listening. A cut
 /// comes before everything because it says why they cannot be heard; the
 /// share comes before speech, which the ring already shows.
 pub(super) fn status(presence: Presence) -> CallStatus {
-    if presence.server_muted {
-        return CallStatus::AdminMuted;
+    match presence.mic_lock {
+        Some(MicLock::Admin) => return CallStatus::AdminMuted,
+        Some(MicLock::ListenOnly) => return CallStatus::ListenOnly,
+        None => {}
     }
     match presence.self_voice {
         Some(SelfVoice::Deafened) => return CallStatus::Deafened,
@@ -145,7 +147,7 @@ mod tests {
     type Step = (fn(&mut Presence), CallStatus);
 
     /// From weakest to strongest.
-    const STEPS: [Step; 6] = [
+    const STEPS: [Step; 7] = [
         (|p| p.me = true, CallStatus::You),
         (
             |p| p.speaking = SpeakingView::Speaking,
@@ -157,7 +159,14 @@ mod tests {
             |p| p.self_voice = Some(SelfVoice::Deafened),
             CallStatus::Deafened,
         ),
-        (|p| p.server_muted = true, CallStatus::AdminMuted),
+        (
+            |p| p.mic_lock = Some(MicLock::ListenOnly),
+            CallStatus::ListenOnly,
+        ),
+        (
+            |p| p.mic_lock = Some(MicLock::Admin),
+            CallStatus::AdminMuted,
+        ),
     ];
 
     /// F181: each state alone gives its text; "Listening" with nothing, or
@@ -225,6 +234,7 @@ mod tests {
                 StatusTone::Muted,
                 StatusTone::Muted,
                 StatusTone::Muted,
+                StatusTone::Muted,
                 StatusTone::Alert,
             ]
         );
@@ -251,7 +261,7 @@ mod tests {
             me: true,
             speaking: SpeakingView::Speaking,
             self_voice: Some(SelfVoice::Deafened),
-            server_muted: true,
+            mic_lock: Some(MicLock::Admin),
             sharing: true,
         };
         assert_eq!(status(presence), CallStatus::AdminMuted);

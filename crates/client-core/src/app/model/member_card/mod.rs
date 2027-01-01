@@ -64,6 +64,9 @@ pub(crate) enum Fetched {
     Shown(Box<Profile>),
     /// Refused or lost before a first answer.
     Failed(Translated),
+    /// Not for me: the server tells me their name and their picture only
+    /// (F602).
+    Withheld,
 }
 
 impl Fetched {
@@ -71,7 +74,7 @@ impl Fetched {
     pub(crate) fn profile(&self) -> Option<&Profile> {
         match self {
             Self::Shown(profile) => Some(profile),
-            Self::Waiting | Self::Failed(_) => None,
+            Self::Waiting | Self::Failed(_) | Self::Withheld => None,
         }
     }
 }

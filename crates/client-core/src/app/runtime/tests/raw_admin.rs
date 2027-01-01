@@ -2,8 +2,9 @@
 //! what another admin does.
 
 use disvoice_protocol::{
-    ChannelAction, ChannelId, ClientMessage, RoleId, RoleIds, ServerMessage, SettingValue,
-    SettingsRequest, SettingsScope,
+    ChannelAction, ChannelId, ClientMessage, DirectEvent, DirectRequest, MessageBody,
+    OutgoingContent, RightState, RoleId, RoleIds, RoleRequest, ServerMessage, ServerRight,
+    SettingValue, SettingsRequest, SettingsScope, UserId,
 };
 use disvoice_server::RunningServer;
 
@@ -26,6 +27,15 @@ pub(super) fn listing(channel_id: ChannelId, action: ChannelAction, open: bool) 
         scope: SettingsScope::Channel { channel_id },
         value: SettingValue::Allowed { action, roles },
         confirmed: None,
+    })
+}
+
+/// Does everyone see the members and write to them?
+pub(super) fn members_seen(state: RightState) -> ClientMessage {
+    ClientMessage::Roles(RoleRequest::SetRoleRight {
+        role_id: RoleId::new(EVERYONE).expect("role"),
+        right: ServerRight::SeeMembers,
+        state,
     })
 }
 
@@ -64,6 +74,30 @@ impl RawAdmin {
         let token = server.admin_token().expect("first-start token");
         named.asks(ClientMessage::RedeemAdminToken { token }).await;
         named
+    }
+
+    /// Writes this in private to someone.
+    pub(super) async fn writes_to(&mut self, user_id: UserId, text: &str) {
+        let open = DirectRequest::OpenDirect { user_id };
+        let sent = self.connection.send(ClientMessage::Direct(open)).await;
+        let id = sent.expect("sent");
+        let channel_id = loop {
+            let message = self.connection.next_message().await.expect("message");
+            if let ServerMessage::Direct(DirectEvent::Conversation {
+                request_id,
+                conversation,
+            }) = message
+                && request_id == id
+            {
+                break conversation.parts().channel_id;
+            }
+        };
+        self.asks(ClientMessage::SendMessage {
+            channel_id,
+            content: OutgoingContent::text(MessageBody::new(text).expect("text")),
+            reply_to: None,
+        })
+        .await;
     }
 
     /// Sends a request, and waits for the server to accept it.

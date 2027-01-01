@@ -21,6 +21,7 @@ use crate::i18n::{
     ServersLabel, Translated,
 };
 use crate::servers::{ConnectionStatus, RequestError, ServerId};
+use crate::state::rights::ServerRight;
 
 use super::{Row, admin, roles};
 
@@ -280,6 +281,14 @@ impl AppModel {
                 self.shelf.library.folder(folder).is_some(),
                 self.servers_page_in_front(),
             ),
+            // The manager no longer sees the members (F603).
+            EditTarget::Group(server, _)
+                if states
+                    .state(server)
+                    .is_some_and(|state| !state.may(ServerRight::SeeMembers)) =>
+            {
+                return Row::Refused;
+            }
             EditTarget::Group(server, channel) => (
                 self.knows_group(server, channel, states),
                 self.nothing_over_the_chat()

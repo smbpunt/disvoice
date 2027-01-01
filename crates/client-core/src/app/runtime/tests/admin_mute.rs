@@ -28,6 +28,7 @@ use crate::audio::{
     UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
+use crate::state::MicLock;
 use crate::voice::OutgoingFrame;
 
 const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
@@ -45,7 +46,7 @@ pub(super) async fn server_mute(
     alice.send(Intent::Cancel);
     let muted = mute == ServerMute::Muted;
     bob.wait("cut received by Bob", |view| {
-        view.controls.server_muted == muted
+        (view.controls.mic_lock == Some(MicLock::Admin)) == muted
     })
     .await;
 }

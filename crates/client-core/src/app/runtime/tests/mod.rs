@@ -31,6 +31,7 @@ mod members;
 mod mentions;
 mod moderation;
 mod music;
+mod my_rights;
 mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;

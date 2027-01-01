@@ -2,6 +2,7 @@
 //! state (F140), the label without volume (F141), and the state announced to the
 //! server from my buttons.
 
+use crate::state::MicLock;
 use crate::state::Role;
 use disvoice_protocol::{SelfVoice, ServerMessage, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
@@ -186,7 +187,7 @@ fn my_microphone_is_crossed_when_an_admin_mutes_it() {
     arrives(&mut harness, ME, SelfVoice::Open, ServerMute::Unmuted);
     server_mute(&mut harness, ME, ServerMute::Muted);
     assert_eq!(buttons(&harness), (MicOff, Headphones, true, false));
-    assert!(harness.view().controls.server_muted);
+    assert_eq!(harness.view().controls.mic_lock, Some(MicLock::Admin));
     harness.intent(Intent::ToggleDeafen);
     assert_eq!(buttons(&harness), (MicOff, HeadphoneOff, true, true));
     // The inactive microphone button does not change the announced state.

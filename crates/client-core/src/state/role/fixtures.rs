@@ -40,7 +40,8 @@ pub(crate) fn standing(role: Role) -> Standing {
     }
 }
 
-/// The roles as the server tells them to someone of this role.
+/// The roles as the server tells them to someone of this role; whoever is not
+/// an admin sees the members, as the starting role « Membre » lets them.
 pub(crate) fn roles(role: Role) -> RolesView {
     let settings = BUILT_IN.map(|(id, ..)| RoleSettings {
         role_id: RoleId::new(id).unwrap(),
@@ -51,7 +52,7 @@ pub(crate) fn roles(role: Role) -> RolesView {
         Role::Admin => view(Access::Admin {
             settings: RoleSettingsList::new(settings.to_vec()).unwrap(),
         }),
-        Role::Member => roles_with(&[]),
+        Role::Member => roles_with(&[ServerRight::SeeMembers]),
     }
 }
 

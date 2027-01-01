@@ -326,7 +326,7 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     heard_once(&mut alice_sound, CueKind::Left).await;
     notice_is(
         &mut bob,
-        "Le canal « salon » de « Chez nous » est maintenant réservé aux admins : vous avez quitté son vocal",
+        "Vous ne voyez plus le canal « salon » de « Chez nous » : vous avez quitté son vocal",
     )
     .await;
     assert_eq!(heard_alone(&bob).await, Some(CueKind::Removed));

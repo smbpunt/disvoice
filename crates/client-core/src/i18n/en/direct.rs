@@ -15,6 +15,7 @@ pub(crate) fn label(label: DirectLabel) -> &'static str {
         DirectLabel::BlockedTitle => "Blocked members",
         DirectLabel::NoneBlocked => "No blocked members.",
         DirectLabel::RefuseDirect => "Refuse direct messages",
+        DirectLabel::ReadOnly => "You cannot send direct messages on this server.",
     }
 }
 

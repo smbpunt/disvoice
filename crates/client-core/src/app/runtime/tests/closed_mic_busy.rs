@@ -17,6 +17,7 @@ use crate::app::view::AppView;
 use crate::audio::fake_device::FakeStream;
 use crate::audio::{DeviceChoice, FakeInput, InputEvent};
 use crate::input::{ShortcutAction, ShortcutLine};
+use crate::state::MicLock;
 
 const MIC: ShortcutLine = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
 
@@ -122,7 +123,7 @@ fn muted(view: &AppView) -> bool {
 }
 
 fn server_muted(view: &AppView) -> bool {
-    view.controls.server_muted
+    view.controls.mic_lock == Some(MicLock::Admin)
 }
 
 /// Click, then shortcut.

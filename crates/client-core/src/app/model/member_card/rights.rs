@@ -1,7 +1,7 @@
 //! What a card offers (F310, F378), decided in one place from what the
 //! client sees, with the server's rules: my own card offers "Edit my
 //! profile" only; another's offers "Send a direct message" (unless the
-//! server disables direct messages, F340), « Bloquer » or « Débloquer »
+//! server disables direct messages, F340, or I do not see the members, F603), « Bloquer » or « Débloquer »
 //! and the local volume, and what my rights let me do to them. Moving and removing from
 //! voice need the member in voice; the microphone cut and the kick need
 //! them seen connected: an Invisible
@@ -12,7 +12,7 @@ use disvoice_protocol::{DirectAvailability, FeatureState, Profile, UserId};
 
 use super::MemberCard;
 use crate::state::ServerState;
-use crate::state::rights::MemberGesture;
+use crate::state::rights::{MemberGesture, ServerRight};
 
 /// Action a card can offer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,7 +93,11 @@ pub(crate) fn card_actions(card: &MemberCard, state: &ServerState) -> Vec<CardAc
     let whose = Whose::of(state, card.user);
     let seen = Seen::of(state, card.user);
     let profile = card.profile.profile();
-    let direct = state.features().direct_messages;
+    // Without seeing the members, one writes to nobody in private (F378, F603).
+    let direct = match state.may(ServerRight::SeeMembers) {
+        true => state.features().direct_messages,
+        false => FeatureState::Disabled,
+    };
     let told = profile.map(|profile| &profile.standing);
     let may = |gesture| state.may_on_known(card.user, told, gesture);
     offered(may, (whose, seen), profile, direct)
@@ -110,7 +114,7 @@ pub(crate) fn direct_availability(card: &MemberCard) -> DirectAvailability {
 
 /// Actions offered, in the order of the card, from what I may do to the
 /// member, whose card it is and what is seen of the member; `profile` is the one read by `fetch_profile`, if it has come;
-/// `direct`, whether the server enables direct messages.
+/// `direct`, whether I may write to someone in private there.
 fn offered(
     may: impl Fn(MemberGesture) -> bool,
     (whose, seen): (Whose, Seen),

@@ -81,9 +81,12 @@ pub(super) fn view(
             .map(|profile| facts(profile, model, lang))
             .unwrap_or_default(),
         loading: loading(card, lang),
-        server_muted: state
-            .is_server_muted(card.user)
-            .then(|| VoiceLabel::MicMutedByAdmin.text(lang).to_owned()),
+        mic_lock: state.mic_lock(card.user).map(|lock| {
+            (
+                VoiceLabel::of_member(lock).text(lang).to_owned(),
+                lock.tone(),
+            )
+        }),
         volume,
         edit_mine: actions.contains(&CardAction::EditMine).then(|| {
             let label = MemberCardLabel::EditMine.text(lang);
@@ -253,12 +256,12 @@ fn facts(profile: &Profile, model: &AppModel, lang: Lang) -> Vec<String> {
     ]
 }
 
-/// Profile awaited or refused.
+/// Profile awaited or refused; nothing when it is not for me.
 fn loading(card: &MemberCard, lang: Lang) -> Option<String> {
     match &card.profile {
         Fetched::Waiting => Some(MemberCardLabel::Loading.text(lang).to_owned()),
         Fetched::Failed(reason) => Some(reason.text(lang).to_owned()),
-        Fetched::Shown(_) => None,
+        Fetched::Shown(_) | Fetched::Withheld => None,
     }
 }
 

@@ -21,8 +21,11 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::Removed(server) => {
             format!("An admin on “{server}” removed you from the voice channel")
         }
+        AlertText::ChannelClosed { server, channel } => {
+            format!("You no longer see the channel “{channel}” of “{server}”")
+        }
         AlertText::Restricted { server, channel } => format!(
-            "The channel “{channel}” of “{server}” is now reserved for admins: you were removed from voice"
+            "You no longer see the channel “{channel}” of “{server}”: you were removed from voice"
         ),
         AlertText::Muted(server) => {
             format!("An admin on “{server}” muted your mic: only an admin can unmute it")

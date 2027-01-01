@@ -3,6 +3,7 @@
 use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
 use crate::i18n::voice::{VoiceLabel, VoiceText};
+use crate::state::MicLock;
 
 pub(crate) fn label(label: VoiceLabel) -> &'static str {
     match label {
@@ -18,7 +19,10 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::MicHint(MuteState::Deafened) => "Unmute mic and headphones",
         VoiceLabel::DeafenHint(MuteState::Open | MuteState::MicMuted) => "Mute headphones",
         VoiceLabel::DeafenHint(MuteState::Deafened) => "Unmute headphones",
-        VoiceLabel::MicMutedByAdmin => "Mic muted by an admin",
+        VoiceLabel::MicLocked(MicLock::Admin) => "Mic muted by an admin",
+        VoiceLabel::MicLocked(MicLock::ListenOnly) => {
+            "You are not allowed to speak in this channel"
+        }
         VoiceLabel::Unheard => "Nobody can hear you",
         VoiceLabel::ServerUnmute => "Unmute their mic",
         VoiceLabel::ServerMute => "Mute their mic",
@@ -29,6 +33,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::VoiceVolume => "Voice volume",
         VoiceLabel::BackToCall => "Back to the call",
         VoiceLabel::Status(CallStatus::AdminMuted) => "Muted by an admin",
+        VoiceLabel::Status(CallStatus::ListenOnly) => "Listening only",
         VoiceLabel::Status(CallStatus::Deafened) => "Headphones muted",
         VoiceLabel::Status(CallStatus::Muted) => "Mic muted",
         VoiceLabel::Status(CallStatus::Sharing) => "Sharing their screen",

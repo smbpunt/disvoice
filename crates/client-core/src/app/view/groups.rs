@@ -195,8 +195,7 @@ pub(super) fn name(
     (title, conversation): (String, &ListedConversation),
     online: bool,
 ) -> NameView {
-    let mine =
-        conversation.kind() == ConversationKind::Group && conversation.managed_by(state.user_id());
+    let mine = conversation.kind() == ConversationKind::Group && state.manages(conversation.id());
     let hint = (online && mine).then(|| GroupLabel::Rename.text(model.lang()).to_owned());
     let target = EditTarget::Group(server, conversation.id());
     model.name_view(title, target, hint)
@@ -215,7 +214,7 @@ pub(super) fn actions(
         return None;
     }
     let id = conversation.id();
-    let manages = conversation.managed_by(state.user_id());
+    let manages = state.manages(id);
     let room = conversation.participants().len() < disvoice_protocol::MAX_CONVERSATION_PARTICIPANTS;
     Some(GroupActionsView {
         add: (manages && room).then(|| {

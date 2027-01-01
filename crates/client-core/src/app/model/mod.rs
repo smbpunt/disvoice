@@ -39,6 +39,7 @@ mod launcher_actions;
 mod launcher_events;
 mod library;
 mod link_previews;
+mod lost_rights;
 pub(crate) mod member_card;
 pub(crate) mod member_picker;
 mod mentions;
@@ -130,7 +131,7 @@ pub use share::OwnShare;
 pub(crate) use share::{Outgoing, SentSound, ShareEvent, ShareModel};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use slot::Slot;
-pub(crate) use voice::{AudioPlan, server_muted};
+pub(crate) use voice::{AudioPlan, mic_lock};
 pub(crate) use webcam_events::WebcamEvent;
 
 /// Interface state.

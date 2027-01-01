@@ -5,7 +5,7 @@
 use disvoice_client_core::app::{IconTone, ParticipantIcon, ParticipantView};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
@@ -64,17 +64,22 @@ fn ringed_avatar(participant: &ParticipantView, ctx: &Ctx) -> Div {
 }
 
 /// State icon of a participant (F140): coral if they muted
-/// themselves (R5), red if muted by an admin, accent for the megaphone of a
-/// priority speaker (F439).
+/// themselves (R5), red if muted by an admin, muted if they only listen (F605),
+/// accent for the megaphone of a priority speaker (F439).
 pub(crate) fn icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
-    let color = match icon.tone {
-        IconTone::SelfMuted => t.color.self_muted,
-        IconTone::Alert => t.color.alert_text,
-        IconTone::Accent => t.color.accent_text,
-    };
     svg()
         .path(icons::path(icon.icon))
         .size(t.size.icon_sm)
         .flex_none()
-        .text_color(color)
+        .text_color(tint(icon.tone, t))
+}
+
+/// Color of a state icon, and of the text that says the same.
+pub(super) fn tint(tone: IconTone, t: &Theme) -> Hsla {
+    match tone {
+        IconTone::SelfMuted => t.color.self_muted,
+        IconTone::Alert => t.color.alert_text,
+        IconTone::Muted => t.color.muted,
+        IconTone::Accent => t.color.accent_text,
+    }
 }

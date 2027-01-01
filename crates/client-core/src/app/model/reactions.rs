@@ -16,8 +16,9 @@ use super::super::composer::Arrow;
 use super::super::intent::{HoverSpot, PointerMove, ReactIntent};
 use super::super::reactions::{Picker, PickerTarget, Reactors, TipKey};
 use super::super::states::ServerStates;
+use super::blocking::is_forbidden;
 use super::{AppModel, Slot};
-use crate::i18n::{ConnectionText, ReactionText};
+use crate::i18n::{ChatText, ConnectionText, ReactionText};
 use crate::servers::{RequestError, ServerId};
 use crate::state::rights::ChannelAction;
 use crate::state::{Chip, ServerState};
@@ -258,6 +259,8 @@ impl AppModel {
         let reason = ConnectionText::Request(error.clone(), zone);
         if *error == RequestError::Rejected(ErrorCode::ReactionLimitReached) {
             self.say(|_| &reason);
+        } else if is_forbidden(error) {
+            self.say(|lang| ReactionText::Failed(ChatText::CannotReact.text(lang)));
         } else {
             self.say(|lang| ReactionText::Failed(reason.text(lang)));
         }

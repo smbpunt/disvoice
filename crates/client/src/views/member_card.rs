@@ -15,6 +15,7 @@ use gpui::{
 };
 
 use super::controls::{chip, danger_chip};
+use super::participants::tint;
 use super::role_pill::role_pill;
 use super::slider::slider;
 use super::widgets::{
@@ -99,10 +100,10 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
         .children((!card.roles.is_empty()).then(|| roles(&card.roles, ctx)))
         .children((!card.facts.is_empty()).then(|| facts(&card.facts, t)))
         .children(card.loading.as_ref().map(|text| caption(text.clone(), t)))
-        .children(card.server_muted.as_ref().map(|text| {
+        .children(card.mic_lock.as_ref().map(|(text, tone)| {
             div()
                 .text_size(t.text.sm)
-                .text_color(t.color.alert_text)
+                .text_color(tint(*tone, t))
                 .child(SharedString::from(text.clone()))
         }))
         .children(direct_actions(card, ctx))

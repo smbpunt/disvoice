@@ -20,7 +20,7 @@ use crate::audio::{
 };
 use crate::i18n::{ConnectionText, ErrorText, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
-use crate::state::ServerState;
+use crate::state::{MicLock, ServerState};
 
 /// What the audio chain must do when it must run.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,7 +29,8 @@ pub(crate) struct AudioPlan {
     pub(crate) settings: AudioSettings,
     /// Bitrate of the active voice channel (F26), or default.
     pub(crate) bitrate: Bitrate,
-    /// Microphone cut by an admin on the active voice's server (F108);
+    /// Microphone cut by an admin on the active voice's server (F108), or I only
+    /// listen there (F605);
     /// `None` until the server confirms that I am in voice there: what it
     /// said last still holds (F109).
     pub(crate) admin_mute: Option<AdminMute>,
@@ -105,11 +106,11 @@ impl AppModel {
     }
 
     /// Microphone muted or open; with the headset muted, reopens everything (F21).
-    /// No effect or sound as long as an admin has cut the microphone (F109): the
-    /// local setting would change without anything showing. Plays "Microphone
+    /// No effect or sound as long as an admin has cut the microphone (F109) or I
+    /// only listen (F605): the local setting would change without anything showing. Plays "Microphone
     /// muted" or "Microphone restored", on click as on shortcut (F137).
     pub(super) fn toggle_mic(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if server_muted(states) {
+        if mic_lock(states).is_some() {
             return Vec::new();
         }
         let (mute, cue) = match self.prefs.audio.mute {
@@ -304,7 +305,8 @@ impl AppModel {
     }
 }
 
-/// What the active voice's server says of my microphone. A reconnection
+/// What the active voice's server says of my microphone; where I only listen,
+/// nothing leaves it either. A reconnection
 /// first gives a state where I am not in voice yet: taken for a lifted cut,
 /// it would open the microphone of someone still muted (F447) and count as
 /// another cut (F444).
@@ -313,19 +315,18 @@ fn admin_mute(states: &dyn ServerStates) -> Option<AdminMute> {
         return Some(AdminMute::Free);
     };
     let state = states.state(server)?;
-    if state.is_server_muted(state.user_id()) {
+    if state.mic_lock(state.user_id()).is_some() {
         return Some(AdminMute::Muted);
     }
     state.self_voice(state.user_id()).map(|_| AdminMute::Free)
 }
 
-/// Is my microphone cut by an admin on the active voice's server
-/// (F108)?
-pub(crate) fn server_muted(states: &dyn ServerStates) -> bool {
-    states
-        .active_voice()
-        .and_then(|(server, _)| states.state(server))
-        .is_some_and(|state| state.is_server_muted(state.user_id()))
+/// What keeps my microphone closed in the active voice: an admin (F108), or a
+/// channel where I only listen (F605).
+pub(crate) fn mic_lock(states: &dyn ServerStates) -> Option<MicLock> {
+    let (server, _) = states.active_voice()?;
+    let state = states.state(server)?;
+    state.mic_lock(state.user_id())
 }
 
 /// Users whom the voices volume must set (F182): those online

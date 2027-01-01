@@ -14,6 +14,7 @@ use disvoice_protocol::{
 
 use super::ServerState;
 use super::places::PlaceInfo;
+use super::rights::{ChannelAction, ServerRight};
 
 /// My controls on a server, as the server last said them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -68,11 +69,15 @@ impl DirectChoice {
     }
 }
 
-/// The composer of a place (F332, F336).
+/// The composer of a place (F332, F336, F603, F605).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entry {
     /// I can write.
     Open,
+    /// The server does not let me write in this channel (F605).
+    ListedOut,
+    /// I only read my private messages on this server (F603).
+    NoPrivate,
     /// I blocked the other member of this direct message: « Vous avez
     /// bloqué {pseudo}. » and « Débloquer ».
     Blocked(UserId),
@@ -128,13 +133,22 @@ impl ServerState {
         }
     }
 
-    /// The composer of `place`: replaced in a direct message whose other
-    /// member is banned (the server's state, first), blocked by me, or
-    /// refuses direct messages (the server's state, F339).
+    /// The composer of `place`: replaced in a channel where I may not write
+    /// (F605), in every conversation if I may not write in private (F603),
+    /// then in a direct message whose other member is banned (the server's
+    /// state, first), blocked by me, or refuses direct messages (the server's
+    /// state, F339).
     pub(crate) fn entry(&self, place: ChannelId) -> Entry {
-        let Some(PlaceInfo::Conversation(conversation)) = self.place(place) else {
-            return Entry::Open;
+        let conversation = match self.place(place) {
+            Some(PlaceInfo::Conversation(conversation)) => conversation,
+            Some(PlaceInfo::Channel(_)) if !self.may_in(place, ChannelAction::Write) => {
+                return Entry::ListedOut;
+            }
+            Some(PlaceInfo::Channel(_)) | None => return Entry::Open,
         };
+        if !self.may(ServerRight::SeeMembers) {
+            return Entry::NoPrivate;
+        }
         if conversation.kind() != ConversationKind::Direct {
             return Entry::Open;
         }

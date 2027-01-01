@@ -13,6 +13,7 @@ mod banners;
 mod bubbles;
 mod gestures;
 mod launcher;
+mod my_rights;
 mod notices;
 mod outbound;
 mod own_share;

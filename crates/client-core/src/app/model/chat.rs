@@ -42,24 +42,28 @@ impl AppModel {
     }
 
     /// Gives a displayed place to the server if it has none (or no longer): the
-    /// first text channel, otherwise the first channel.
+    /// first text channel, otherwise the first channel. The banner says it when
+    /// the one on screen closed (F607).
     pub(super) fn ensure_channel(&mut self, server: ServerId, states: &dyn ServerStates) {
         let Some(state) = states.state(server) else {
             return;
         };
         // A conversation displayed before a reconnection waits for the
-        // first page of my conversations (F323).
-        let waits = self.awaits_conversations(server);
+        // first page of my conversations (F323); a channel waits for nothing.
+        let shown = self.alerts.shown.as_ref();
+        let was_channel = shown.map(|(at, channel, _)| (*at, *channel));
+        let listing = self.awaits_conversations(server);
         let Some(slot) = self.slot_mut(server) else {
             return;
         };
         let channels = state.channels();
-        if slot
-            .channel
-            .is_some_and(|current| waits || state.has_place(current))
-        {
+        if slot.channel.is_some_and(|current| {
+            let waits = listing && was_channel != Some((server, current));
+            waits || state.has_place(current)
+        }) {
             return;
         }
+        let closed = slot.channel;
         slot.channel = channels
             .iter()
             .find(|channel| channel.kind == ChannelKind::Text)
@@ -67,6 +71,9 @@ impl AppModel {
             .map(|channel| channel.id);
         slot.pane = Pane::Chat;
         slot.fetched.clear();
+        if let Some(closed) = closed {
+            self.say_closed((server, closed), state);
+        }
     }
 
     /// Displayed channel: first history page if it has not been
@@ -286,7 +293,7 @@ impl AppModel {
             Purpose::Send(channel, body) => {
                 return self.send_failed((server, channel), &body, error);
             }
-            Purpose::Edit => ChatText::EditFailed,
+            Purpose::Edit => return self.writing_failed(ChatText::EditFailed, error),
             files @ (Purpose::RemoveFiles { .. }
             | Purpose::SendFiles(_)
             | Purpose::CancelUpload) => return self.files_request_failed(&files, error),

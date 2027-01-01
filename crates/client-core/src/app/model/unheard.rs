@@ -12,11 +12,12 @@ use super::super::command::Command;
 use super::super::intent::UnheardIntent;
 use super::super::states::ServerStates;
 use super::settings::flip;
-use super::{AppModel, server_muted};
+use super::{AppModel, mic_lock};
 use crate::audio::{
     Activation, Company, CueKind, MicTestPhase, MuteState, Toggle, UnheardSettings,
 };
 use crate::servers::ServerId;
+use crate::state::MicLock;
 
 /// How long the button blinks (F445).
 const SHOWN_FOR: Duration = Duration::from_secs(5);
@@ -132,7 +133,8 @@ impl AppModel {
     /// Voice channel where a voice would be lost right now without my having
     /// chosen it knowingly, and why (F442); `None` if I am heard, alone, out
     /// of voice, deafened or testing my microphone, or if I do not want to
-    /// know.
+    /// know. Nor where I only listen (F605): no gesture of mine would make me
+    /// heard.
     fn voice_lost(&self, states: &dyn ServerStates) -> Option<((ServerId, ChannelId), Cut)> {
         let place = states.active_voice()?;
         let watched =
@@ -140,11 +142,11 @@ impl AppModel {
         if !watched || self.mic_test != MicTestPhase::Idle {
             return None;
         }
-        let cut = match self.prefs.audio.mute {
-            MuteState::Deafened => None,
-            MuteState::MicMuted => Some(Cut::Muted),
-            MuteState::Open if server_muted(states) => Some(Cut::Muted),
-            MuteState::Open => self.key_up().then_some(Cut::KeyUp),
+        let cut = match (mic_lock(states), self.prefs.audio.mute) {
+            (Some(MicLock::ListenOnly), _) | (_, MuteState::Deafened) => None,
+            (Some(MicLock::Admin), MuteState::MicMuted | MuteState::Open)
+            | (None, MuteState::MicMuted) => Some(Cut::Muted),
+            (None, MuteState::Open) => self.key_up().then_some(Cut::KeyUp),
         };
         cut.map(|cut| (place, cut))
     }

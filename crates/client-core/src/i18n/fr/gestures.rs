@@ -8,6 +8,9 @@ pub(crate) fn label(label: GestureLabel) -> &'static str {
         GestureLabel::NameRefused => {
             "Vous ne pouvez plus changer ce pseudo : rien n'a été enregistré."
         }
+        GestureLabel::GroupNameRefused => {
+            "Vous ne pouvez plus changer le nom de ce groupe : rien n'a été enregistré."
+        }
         GestureLabel::NameUnsaved => "Serveur injoignable : le nouveau nom n'a pas été enregistré.",
         GestureLabel::DeleteQuestion => "Supprimer ?",
         GestureLabel::RemoveQuestion => "Retirer ?",

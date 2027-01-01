@@ -32,6 +32,9 @@ pub enum DirectLabel {
     NoneBlocked,
     /// Box of the "Profile" tab (F339).
     RefuseDirect,
+    /// In place of the composer of every conversation, for whoever does not
+    /// see the members (F603).
+    ReadOnly,
 }
 
 impl DirectLabel {
@@ -116,6 +119,11 @@ mod tests {
                 DirectLabel::RefuseDirect,
                 "Refuser les messages privés",
                 "Refuse direct messages",
+            ),
+            (
+                DirectLabel::ReadOnly,
+                "Vous ne pouvez pas écrire en privé sur ce serveur.",
+                "You cannot send direct messages on this server.",
             ),
         ];
         for (label, fr, en) in labels {

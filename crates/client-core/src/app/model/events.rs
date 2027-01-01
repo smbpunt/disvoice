@@ -33,6 +33,7 @@ impl AppModel {
         self.read_once_uncovered(hidden, &mut commands, states);
         self.settle_menus(states);
         self.settle_removal(states);
+        self.settle_lost_rights(states);
         commands.extend(self.pins_event(event, states));
         commands.extend(self.search_event(event, states));
         commands.extend(self.nickname_event(event, states));

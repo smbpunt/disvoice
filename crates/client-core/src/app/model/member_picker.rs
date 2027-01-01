@@ -20,6 +20,7 @@ use super::super::states::ServerStates;
 use super::AppModel;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// What the picker is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,16 +206,13 @@ impl AppModel {
         if !states.state(server).is_some_and(|state| state.serves(kind)) {
             return;
         }
-        if let PickFor::Add(channel) = purpose {
-            let manages = states.state(server).is_some_and(|state| {
-                state
-                    .conversations()
-                    .get(channel)
-                    .is_some_and(|group| group.managed_by(state.user_id()))
-            });
-            if !manages {
-                return;
-            }
+        // Nor for whoever does not see the members (F603).
+        let allowed = states.state(server).is_some_and(|state| match purpose {
+            PickFor::New => state.may(ServerRight::SeeMembers),
+            PickFor::Add(channel) => state.manages(channel),
+        });
+        if !allowed {
+            return;
         }
         self.panel = Some(Panel::Group(Box::new(MemberPicker {
             server,

@@ -371,9 +371,7 @@ fn row_channel_became_reserved() {
     assert_eq!(cues(&commands), [CueKind::Removed]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some(
-            "Le canal « salon » de « Un » est maintenant réservé aux admins : vous avez quitté son vocal"
-        )
+        Some("Vous ne voyez plus le canal « salon » de « Un » : vous avez quitté son vocal")
     );
 }
 

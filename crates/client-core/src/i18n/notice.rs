@@ -78,7 +78,9 @@ impl NoticeText for AlertText {
     fn kind(&self) -> NoticeKind {
         match self {
             Self::Unmuted(_) | Self::Promoted(_) => NoticeKind::Success,
-            Self::Moved { .. } | Self::NicknameChanged(_) => NoticeKind::Information,
+            Self::Moved { .. } | Self::NicknameChanged(_) | Self::ChannelClosed { .. } => {
+                NoticeKind::Information
+            }
             Self::Kicked(_)
             | Self::Banned(..)
             | Self::Removed(_)

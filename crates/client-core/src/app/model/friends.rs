@@ -16,6 +16,7 @@ use super::super::states::ServerStates;
 use super::{AppModel, Screen};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
+use crate::state::rights::ServerRight;
 
 /// Members shown per server before « Voir tout ({n}) » (F375).
 pub(crate) const SHOWN_FRIENDS: usize = 10;
@@ -59,8 +60,12 @@ fn listed(status: Status) -> bool {
     }
 }
 
-/// The other members I see online on `state`, in the order of F373.
+/// The other members I see online on `state`, in the order of F373; nobody
+/// without the right to see them and to write to them (F375, F603).
 fn friends_of(state: &ServerState) -> Vec<Friend<'_>> {
+    if !state.may(ServerRight::SeeMembers) {
+        return Vec::new();
+    }
     let me = state.user_id();
     let friends = state
         .users()
@@ -116,7 +121,8 @@ impl AppModel {
         let Some(state) = states.state(target.server) else {
             return Vec::new();
         };
-        if !self.connected(states).contains(&target.server) {
+        let writes = state.may(ServerRight::SeeMembers);
+        if !writes || !self.connected(states).contains(&target.server) {
             return Vec::new();
         }
         if !state.serves(ConversationKind::Direct) {

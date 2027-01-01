@@ -22,6 +22,7 @@ use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::{Lang, NoticeKind};
 use crate::servers::ServerId;
+use crate::state::MicLock;
 
 /// Complete screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,11 +134,12 @@ pub struct VoiceBarView {
 /// Microphone and headset (F21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ControlsView {
-    /// Microphone cut (by the headset or by an admin included).
+    /// Microphone cut (by the headset, by an admin or where I only listen
+    /// included).
     pub mic_muted: bool,
-    /// Microphone cut by an admin in the active voice (F109): nothing goes out,
-    /// whichever the button.
-    pub server_muted: bool,
+    /// Why the microphone button is inactive in the active voice: cut by an
+    /// admin (F109), or I only listen (F605). Nothing goes out then.
+    pub mic_lock: Option<MicLock>,
     /// Headset cut.
     pub deafened: bool,
     /// Microphone button tooltip.
@@ -168,8 +170,9 @@ pub struct ParticipantView {
     pub photo: Option<PhotoKey>,
     /// Speaking right now (F25), with priority or not (F439).
     pub speaking: SpeakingView,
-    /// Microphone cut by an admin (F109), visible to all.
-    pub server_muted: bool,
+    /// Why they cannot speak, visible to all: microphone cut by an admin
+    /// (F109), or listening only (F605).
+    pub mic_lock: Option<MicLock>,
     /// The user themselves.
     pub me: bool,
     /// Displayed text: nickname, followed by "(you)" for oneself (F141: never
@@ -238,7 +241,8 @@ pub struct ChatView {
     pub pins: PinsButton,
     /// Composer.
     pub composer: ComposerView,
-    /// What replaces the composer of a direct message with a member I
+    /// What replaces the composer where I may not write: a channel (F605), my
+    /// private messages as a visitor (F603), a direct message with a member I
     /// blocked, or who is banned (F332, F336).
     pub closed: Option<super::EntryClosedView>,
     /// Emoji picker open (F203, F206).

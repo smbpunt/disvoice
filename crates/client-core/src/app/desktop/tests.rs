@@ -3,7 +3,7 @@ use super::*;
 const OPEN: MenuVoice = MenuVoice {
     mic_muted: false,
     deafened: false,
-    server_muted: false,
+    mic_locked: false,
 };
 
 /// Labels of the menu, separators as "-".
@@ -139,7 +139,7 @@ fn the_menu_words_each_voice_state() {
             MenuVoice {
                 mic_muted: true,
                 deafened: true,
-                server_muted: false,
+                mic_locked: false,
             },
             ("Rétablir le micro", "Rétablir le son"),
             ("Unmute microphone", "Unmute sound"),
@@ -156,7 +156,7 @@ fn the_menu_words_each_voice_state() {
     let admin = MenuVoice {
         mic_muted: true,
         deafened: false,
-        server_muted: true,
+        mic_locked: true,
     };
     for lang in [Lang::Fr, Lang::En] {
         let menu = tray_menu(lang, admin, Status::Online);

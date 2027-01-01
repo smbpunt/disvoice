@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use crate::open_server::start;
+use crate::state::MicLock;
 use disvoice_protocol::{ChannelId, ServerMute};
 use disvoice_server::{Config, RunningServer, ServerOptions};
 
@@ -183,7 +184,7 @@ async fn voice_moderation_is_done_from_the_app() {
         ServerMute::Muted,
     )));
     bob.wait("Bob cut and notified", |view| {
-        view.controls.server_muted
+        view.controls.mic_lock == Some(MicLock::Admin)
             && view
                 .said()
                 .is_some_and(|notice| notice.contains("de « Chez nous » a coupé votre micro"))
@@ -192,9 +193,9 @@ async fn voice_moderation_is_done_from_the_app() {
     alice
         .wait("coupure visible", |view| {
             channel(view, "salon").is_some_and(|item| {
-                item.participants
-                    .iter()
-                    .any(|participant| participant.user == bob_id && participant.server_muted)
+                item.participants.iter().any(|participant| {
+                    participant.user == bob_id && participant.mic_lock == Some(MicLock::Admin)
+                })
             })
         })
         .await;

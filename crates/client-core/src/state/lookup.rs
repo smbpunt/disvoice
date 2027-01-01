@@ -6,6 +6,7 @@ use disvoice_protocol::{
 };
 
 use super::ServerState;
+use super::voice::MicLock;
 
 impl ServerState {
     /// Public or password-protected.
@@ -16,6 +17,12 @@ impl ServerState {
     /// Is this user's microphone muted by an admin (F109)?
     pub fn is_server_muted(&self, user_id: UserId) -> bool {
         self.voice.is_muted(user_id)
+    }
+
+    /// What keeps this user's microphone closed: an admin (F109), or a channel
+    /// where they only listen (F605).
+    pub fn mic_lock(&self, user_id: UserId) -> Option<MicLock> {
+        self.voice.mic_lock(user_id)
     }
 
     /// Microphone and headset chosen in voice (F140); `None` outside voice.
@@ -77,5 +84,17 @@ impl ServerState {
     /// another channel: the server does not tell it (F171).
     pub fn is_speaking(&self, user_id: UserId) -> bool {
         self.voice.is_speaking(user_id)
+    }
+
+    /// Is this user online or in voice for me, or in one of my conversations?
+    /// Otherwise a visitor knows only the name of an author (X207).
+    #[cfg_attr(
+        not(feature = "share"),
+        allow(dead_code, reason = "read by `app` (`share`)")
+    )]
+    pub(crate) fn meets(&self, user_id: UserId) -> bool {
+        let mut mine = self.conversations().list().iter();
+        self.users().iter().any(|known| known.user_id == user_id)
+            || mine.any(|conversation| conversation.participant(user_id).is_some())
     }
 }

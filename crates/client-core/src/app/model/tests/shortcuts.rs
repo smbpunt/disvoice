@@ -3,6 +3,7 @@
 //! "Clear", refusal of an already taken shortcut, what the listening follows, and
 //! the press of a shortcut, which does what the button does.
 
+use crate::state::MicLock;
 use crate::state::Role;
 use disvoice_protocol::{ServerMessage, ServerMute};
 
@@ -322,7 +323,7 @@ fn the_mic_shortcut_does_nothing_while_muted_by_an_admin() {
             reason: disvoice_protocol::VoiceJoinReason::Joined,
         },
     );
-    assert!(harness.view().controls.server_muted);
+    assert_eq!(harness.view().controls.mic_lock, Some(MicLock::Admin));
     let mic = harness
         .model
         .shortcut_pressed(ShortcutAction::ToggleMic, &harness.states);

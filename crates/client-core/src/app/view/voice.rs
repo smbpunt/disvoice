@@ -6,7 +6,7 @@
 use disvoice_protocol::{ChannelId, SelfVoice, UserId};
 
 use super::super::intent::CardTarget;
-use super::super::model::{AppModel, server_muted};
+use super::super::model::{AppModel, mic_lock};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::call::{Presence, status};
@@ -17,7 +17,7 @@ use super::{
 use crate::audio::MuteState;
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
-use crate::state::ServerState;
+use crate::state::{MicLock, ServerState};
 
 /// Active voice channel and the state of its link.
 pub(super) fn bar(model: &AppModel, states: &dyn ServerStates) -> Option<VoiceBarView> {
@@ -83,20 +83,17 @@ fn link(status: Option<&VoiceStatus>, channel: ChannelId) -> VoiceLinkView {
 }
 
 /// Microphone and headset buttons (F21, F139); as long as an admin has cut the
-/// microphone in the active voice, the microphone button is inactive and says so (F109).
+/// microphone in the active voice, or I may only listen there, the microphone
+/// button is inactive and says why (F109, F605).
 pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsView {
     let mute = model.prefs.audio.mute;
-    let server_muted = server_muted(states);
+    let mic_lock = mic_lock(states);
     let lang = model.lang();
-    let mic_hint = if server_muted {
-        VoiceLabel::MicMutedByAdmin
-    } else {
-        VoiceLabel::MicHint(mute)
-    };
-    let (mic_icon, deafen_icon) = control_icons(mute, server_muted);
+    let mic_hint = mic_lock.map_or(VoiceLabel::MicHint(mute), VoiceLabel::MicLocked);
+    let (mic_icon, deafen_icon) = control_icons(mute, mic_lock.is_some());
     ControlsView {
-        mic_muted: !mute.transmits() || server_muted,
-        server_muted,
+        mic_muted: !mute.transmits() || mic_lock.is_some(),
+        mic_lock,
         deafened: !mute.plays(),
         mic_hint: mic_hint.text(lang).to_owned(),
         deafen_hint: VoiceLabel::DeafenHint(mute).text(lang).to_owned(),
@@ -107,9 +104,9 @@ pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsV
 }
 
 /// Icons of my microphone and headset buttons (F139): the microphone is crossed out as soon
-/// as it is cut, by me, by the headset or by an admin.
-pub(super) fn control_icons(mute: MuteState, server_muted: bool) -> (VoiceIcon, VoiceIcon) {
-    let mic = if mute.transmits() && !server_muted {
+/// as it is cut, by me, by the headset, by an admin or by the channel (`locked`).
+pub(super) fn control_icons(mute: MuteState, locked: bool) -> (VoiceIcon, VoiceIcon) {
+    let mic = if mute.transmits() && !locked {
         VoiceIcon::Mic
     } else {
         VoiceIcon::MicOff
@@ -125,11 +122,12 @@ pub(super) fn control_icons(mute: MuteState, server_muted: bool) -> (VoiceIcon, 
 /// Icons to the right of a participant's name (F140): coral crossed-out headset
 /// if they cut their headset, otherwise coral crossed-out microphone if they cut their
 /// microphone; red crossed-out microphone if cut by an admin, which replaces the
-/// coral microphone and adds to the coral headset. Unknown state: nothing
+/// coral microphone and adds to the coral headset; muted crossed-out microphone,
+/// in the same place, for whoever only listens (F605). Unknown state: nothing
 /// chosen by them.
 pub(super) fn participant_icons(
     self_voice: Option<SelfVoice>,
-    server_muted: bool,
+    mic_lock: Option<MicLock>,
 ) -> Vec<ParticipantIcon> {
     let muted = |icon| ParticipantIcon {
         icon,
@@ -137,14 +135,14 @@ pub(super) fn participant_icons(
     };
     let own = match self_voice {
         Some(SelfVoice::Deafened) => Some(muted(VoiceIcon::HeadphoneOff)),
-        Some(SelfVoice::Muted) if !server_muted => Some(muted(VoiceIcon::MicOff)),
+        Some(SelfVoice::Muted) if mic_lock.is_none() => Some(muted(VoiceIcon::MicOff)),
         Some(SelfVoice::Muted | SelfVoice::Open) | None => None,
     };
-    let admin = server_muted.then_some(ParticipantIcon {
+    let locked = mic_lock.map(|lock| ParticipantIcon {
         icon: VoiceIcon::MicOff,
-        tone: IconTone::Alert,
+        tone: lock.tone(),
     });
-    own.into_iter().chain(admin).collect()
+    own.into_iter().chain(locked).collect()
 }
 
 /// Does the place that draws the participants mark a priority speaker?
@@ -202,7 +200,7 @@ pub(super) fn participants(
                 me: user == state.user_id(),
                 speaking: speaking(state, user, mark),
                 self_voice: state.self_voice(user),
-                server_muted: state.is_server_muted(user),
+                mic_lock: state.mic_lock(user),
                 sharing: state
                     .shares()
                     .iter()
@@ -220,14 +218,11 @@ pub(super) fn participants(
                 photo: model.photo_key(state, (server, user), None),
                 name,
                 speaking: presence.speaking,
-                server_muted: presence.server_muted,
+                mic_lock: presence.mic_lock,
                 me: presence.me,
                 icons: priority_icon(presence.speaking)
                     .into_iter()
-                    .chain(participant_icons(
-                        presence.self_voice,
-                        presence.server_muted,
-                    ))
+                    .chain(participant_icons(presence.self_voice, presence.mic_lock))
                     .collect(),
                 status: status(presence),
             }
@@ -260,30 +255,44 @@ mod tests {
         icon: VoiceIcon::MicOff,
         tone: IconTone::Alert,
     };
+    const MIC_MUTED: ParticipantIcon = ParticipantIcon {
+        icon: VoiceIcon::MicOff,
+        tone: IconTone::Muted,
+    };
 
     /// F140, R5: none, coral microphone, coral headset, red microphone, coral headset
-    /// and red microphone; the red microphone replaces the coral microphone.
+    /// and red microphone; the red microphone replaces the coral microphone, and
+    /// the muted one of whoever only listens does too (F605).
     #[test]
     fn participant_icons_for_every_combination() {
+        use MicLock::{Admin, ListenOnly};
         let cases = [
-            (None, false, vec![]),
-            (Some(SelfVoice::Open), false, vec![]),
-            (Some(SelfVoice::Muted), false, vec![MIC_CORAL]),
-            (Some(SelfVoice::Deafened), false, vec![HEADPHONE_CORAL]),
-            (None, true, vec![MIC_RED]),
-            (Some(SelfVoice::Open), true, vec![MIC_RED]),
-            (Some(SelfVoice::Muted), true, vec![MIC_RED]),
+            (None, None, vec![]),
+            (Some(SelfVoice::Open), None, vec![]),
+            (Some(SelfVoice::Muted), None, vec![MIC_CORAL]),
+            (Some(SelfVoice::Deafened), None, vec![HEADPHONE_CORAL]),
+            (None, Some(Admin), vec![MIC_RED]),
+            (Some(SelfVoice::Open), Some(Admin), vec![MIC_RED]),
+            (Some(SelfVoice::Muted), Some(Admin), vec![MIC_RED]),
             (
                 Some(SelfVoice::Deafened),
-                true,
+                Some(Admin),
                 vec![HEADPHONE_CORAL, MIC_RED],
             ),
+            (None, Some(ListenOnly), vec![MIC_MUTED]),
+            (Some(SelfVoice::Open), Some(ListenOnly), vec![MIC_MUTED]),
+            (Some(SelfVoice::Muted), Some(ListenOnly), vec![MIC_MUTED]),
+            (
+                Some(SelfVoice::Deafened),
+                Some(ListenOnly),
+                vec![HEADPHONE_CORAL, MIC_MUTED],
+            ),
         ];
-        for (self_voice, server_muted, expected) in cases {
+        for (self_voice, mic_lock, expected) in cases {
             assert_eq!(
-                participant_icons(self_voice, server_muted),
+                participant_icons(self_voice, mic_lock),
                 expected,
-                "{self_voice:?}, cut by an admin: {server_muted}"
+                "{self_voice:?}, {mic_lock:?}"
             );
         }
     }
@@ -301,8 +310,8 @@ mod tests {
             (MuteState::MicMuted, true, (MicOff, Headphones)),
             (MuteState::Deafened, true, (MicOff, HeadphoneOff)),
         ];
-        for (mute, server_muted, expected) in cases {
-            assert_eq!(control_icons(mute, server_muted), expected, "{mute:?}");
+        for (mute, locked, expected) in cases {
+            assert_eq!(control_icons(mute, locked), expected, "{mute:?}");
         }
     }
 }

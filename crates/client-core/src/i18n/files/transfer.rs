@@ -151,6 +151,11 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
             Lang::Fr => "trop d'envois en attente, réessayez dans un instant".to_owned(),
             Lang::En => "too many uploads pending, try again in a moment".to_owned(),
         },
+        // A right taken away on the way (F607).
+        ErrorCode::Forbidden => match lang {
+            Lang::Fr => "vous n'en avez pas le droit".to_owned(),
+            Lang::En => "you are not allowed to".to_owned(),
+        },
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
@@ -163,7 +168,6 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::ServerFull
         | ErrorCode::TooManyAttempts { .. }
         | ErrorCode::HandshakeTimeout
-        | ErrorCode::Forbidden
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle

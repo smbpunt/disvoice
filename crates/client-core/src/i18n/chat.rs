@@ -28,8 +28,14 @@ pub enum ChatText {
     EditPlaceholder,
     /// Indication de la zone d'écriture, avec le nom du canal.
     WritePlaceholder(String),
-    /// Serveur sans canal.
+    /// No channel that I see on this server.
     NoChannel,
+    /// In place of the composer of a channel where I may not write (F605).
+    ReadOnlyChannel,
+    /// Why a message, a file or an edit did not leave: the right is gone.
+    CannotWrite,
+    /// The same for a reaction.
+    CannotReact,
     /// En-tête du chat d'un canal vocal (F11).
     VoiceChannelChat,
     /// Lien vers le chat d'un canal vocal, dans la liste des canaux.

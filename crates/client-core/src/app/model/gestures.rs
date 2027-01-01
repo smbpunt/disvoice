@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use super::super::arming::{ArmTarget, Arming, Press};
 use super::super::command::Command;
+use super::super::inline_edit::EditTarget;
 use super::super::inline_edit::InlineEdit;
 use super::super::intent::{Field, GestureIntent, Intent};
 use super::super::states::ServerStates;
@@ -171,7 +172,9 @@ impl AppModel {
             row @ (Row::Gone | Row::Refused) => {
                 // Its request answers for itself.
                 if !edit.is_sent() {
+                    let group = matches!(edit.target, EditTarget::Group(..));
                     self.say(|_| match row {
+                        Row::Refused if group => GestureLabel::GroupNameRefused,
                         Row::Refused => GestureLabel::NameRefused,
                         Row::Gone | Row::Shown | Row::Hidden => GestureLabel::NameGone,
                     });

@@ -23,24 +23,35 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Composer under the messages; replaced in a direct message with a
-/// member I blocked or who is banned (F332, F336).
+/// Composer under the messages, replaced by its reason where I may not write
+/// (F332, F336, F603, F605). Reacting may stay possible there: the picker opened
+/// on a message is drawn all the same.
 pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> gpui::AnyElement {
     match &chat.closed {
-        Some(closed) => closed_entry(closed, ctx).into_any_element(),
+        Some(closed) => div()
+            .relative()
+            .flex_shrink_0()
+            .child(closed_entry(closed, ctx))
+            .children(picker(chat, ctx, cx))
+            .into_any_element(),
         None => open_entry(chat, ctx, cx).into_any_element(),
     }
 }
 
-/// « Vous avez bloqué {pseudo}. » and « Débloquer », or « Vous ne pouvez
-/// plus écrire à {pseudo}. », where the field was.
+/// The emoji picker, above the composer or what replaces it.
+fn picker(chat: &ChatView, ctx: &Ctx, cx: &App) -> Option<impl IntoElement> {
+    let open = chat.picker.as_ref()?;
+    Some(emoji_picker::render(open, ctx, cx))
+}
+
+/// Why I may not write, where the field was: « Vous ne pouvez pas écrire dans
+/// ce canal. », or « Vous avez bloqué {pseudo}. » and « Débloquer »…
 fn closed_entry(closed: &EntryClosedView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .flex()
         .items_center()
         .gap(t.space.lg)
-        .flex_shrink_0()
         .mx(t.space.x2l)
         .mb(t.space.x2l)
         .px(t.space.xl)
@@ -98,11 +109,7 @@ fn open_entry(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .children(tools(composer, ctx, cx))
         .child(field)
         .child(footer(composer, ctx))
-        .children(
-            chat.picker
-                .as_ref()
-                .map(|picker| emoji_picker::render(picker, ctx, cx)),
-        )
+        .children(picker(chat, ctx, cx))
 }
 
 /// Reminder of edit mode (F33).

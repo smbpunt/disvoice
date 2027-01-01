@@ -1,17 +1,27 @@
 //! Voice presence of a server: who is in which channel (F12), who
 //! is speaking in my channel (F25, F171), with priority or not (F440), who
-//! is muted by an admin (F109) and the microphone/headset state chosen by
-//! each one (F140). Pure logic, kept by [`super::ServerState`] which
+//! is muted by an admin (F109), who may only listen (F605) and the
+//! microphone/headset state chosen by each one (F140). Pure logic, kept by [`super::ServerState`] which
 //! already holds the channels.
 
 use std::collections::{HashMap, HashSet};
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, PriorityState, SelfVoice, ServerMute, SpeakingState, UserId, VoiceState,
+    ChannelId, ChannelInfo, PriorityState, SelfVoice, ServerMute, SpeakingState, SpeechRight,
+    UserId, VoiceState,
 };
 
+/// Why someone's microphone stays closed whatever they do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MicLock {
+    /// An admin muted it (F109).
+    Admin,
+    /// Without « Parler » in this channel, one only listens (F605).
+    ListenOnly,
+}
+
 /// Voice channel of each user, current and priority speakers, muted
-/// microphones and microphone/headset state.
+/// microphones, those who only listen and microphone/headset state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct VoicePresence {
     me: UserId,
@@ -22,6 +32,8 @@ pub(crate) struct VoicePresence {
     /// Priority speakers of my voice channel, told in the same way.
     priority: HashSet<UserId>,
     muted: HashSet<UserId>,
+    /// Those who may only listen where they are (F605).
+    listeners: HashSet<UserId>,
     /// Microphone/headset state of those present; forgotten on leaving voice.
     self_voice: HashMap<UserId, SelfVoice>,
 }
@@ -42,6 +54,11 @@ impl VoicePresence {
                 .filter(|state| state.server_mute == ServerMute::Muted)
                 .map(|state| state.user_id)
                 .collect(),
+            listeners: states
+                .iter()
+                .filter(|state| state.speech == SpeechRight::ListenOnly)
+                .map(|state| state.user_id)
+                .collect(),
             self_voice: states
                 .iter()
                 .map(|state| (state.user_id, state.self_voice))
@@ -55,13 +72,40 @@ impl VoicePresence {
         &mut self,
         user: UserId,
         channel: ChannelId,
-        mute: ServerMute,
-        self_voice: SelfVoice,
+        (mute, self_voice, speech): (ServerMute, SelfVoice, SpeechRight),
     ) {
         self.channels.insert(user, channel);
         self.silenced(user);
         self.self_voice.insert(user, self_voice);
         self.mute_changed(user, mute);
+        self.speech_right_changed(user, speech);
+    }
+
+    /// `speech_right_changed`: ignored for a user outside voice. Whoever only
+    /// listens no longer speaks (F605).
+    pub(crate) fn speech_right_changed(&mut self, user: UserId, right: SpeechRight) {
+        match right {
+            SpeechRight::ListenOnly if self.channels.contains_key(&user) => {
+                self.listeners.insert(user);
+                self.speaking.remove(&user);
+                self.priority.remove(&user);
+            }
+            SpeechRight::ListenOnly | SpeechRight::Allowed => {
+                self.listeners.remove(&user);
+            }
+        }
+    }
+
+    /// What keeps this user's microphone closed. A cut by an admin comes first:
+    /// it outlives the right to speak.
+    pub(crate) fn mic_lock(&self, user: UserId) -> Option<MicLock> {
+        if self.is_muted(user) {
+            Some(MicLock::Admin)
+        } else {
+            self.listeners
+                .contains(&user)
+                .then_some(MicLock::ListenOnly)
+        }
     }
 
     /// `self_voice_changed`: ignored for a user outside voice.
@@ -99,6 +143,7 @@ impl VoicePresence {
     pub(crate) fn left(&mut self, user: UserId) {
         self.channels.remove(&user);
         self.silenced(user);
+        self.listeners.remove(&user);
         self.self_voice.remove(&user);
     }
 
@@ -156,7 +201,8 @@ impl VoicePresence {
             .priority
             .iter()
             .copied()
-            .filter(|user| self.channel_of(*user) == mine && !self.is_muted(*user))
+            .filter(|user| self.channel_of(*user) == mine)
+            .filter(|user| self.mic_lock(*user).is_none())
             .collect();
     }
 
@@ -190,6 +236,7 @@ impl VoicePresence {
         self.channels.retain(|_, channel| known.contains(channel));
         let present = &self.channels;
         self.speaking.retain(|user| present.contains_key(user));
+        self.listeners.retain(|user| present.contains_key(user));
         self.self_voice.retain(|user, _| present.contains_key(user));
         // My channel deleted, all its speakers go with it.
         if !present.contains_key(&self.me) {

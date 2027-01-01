@@ -92,9 +92,11 @@ impl NoticeBoard {
         self.forget_pointer();
     }
 
-    /// Takes off an important text that is no longer true.
+    /// Takes off a text that is no longer true, or that another one says
+    /// better.
     pub(crate) fn withdraw(&mut self, notice: &Notice) {
         self.important.retain(|(_, known)| known != notice);
+        self.short.take_if(|short| short.notice == *notice);
         self.forget_pointer();
     }
 

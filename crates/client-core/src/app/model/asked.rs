@@ -23,7 +23,7 @@ impl AppModel {
         let mut commands = match asked {
             Asked::Gifs(ticket) => self.gifs_answered(server, ticket, result),
             Asked::Storage(ask) => self.storage_reply(server, ask, result),
-            Asked::Profile(ticket) => self.card_answered(server, ticket, result),
+            Asked::Profile(ticket) => self.card_answered(server, ticket, result, states),
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
             Asked::Conversations => self.conversations_answered(server, result, states),
             Asked::OpenDirect | Asked::CreateGroup => self.direct_opened(server, result, states),

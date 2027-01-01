@@ -12,7 +12,7 @@ use super::super::home::{self, Reach};
 use super::super::intent::{DesktopIntent, SettingsTab};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
-use super::{AppModel, server_muted};
+use super::{AppModel, mic_lock};
 use crate::desktop::{
     AutostartError, Badge, LaunchOrigin, MotionPreference, TrayAction, TrayMenu, TrayVoice,
 };
@@ -197,13 +197,14 @@ impl AppModel {
     /// connected server (F351, F352, F354).
     pub(crate) fn desktop_shown(&self, states: &dyn ServerStates) -> DesktopShown {
         let mute = self.prefs.audio.mute;
-        let admin = server_muted(states);
-        // The entry says my own choice, inactive under an admin's (F352);
+        let locked = mic_lock(states).is_some();
+        // The entry says my own choice, inactive under an admin's or where I
+        // only listen (F352, F605);
         // the image shows the microphone muted either way (F351).
         let voice = MenuVoice {
             mic_muted: !mute.transmits(),
             deafened: !mute.plays(),
-            server_muted: admin,
+            mic_locked: locked,
         };
         let reaches: Vec<Reach> = self
             .slots
@@ -218,7 +219,7 @@ impl AppModel {
             })
             .collect();
         DesktopShown {
-            voice: TrayVoice::of(my_speech(states), voice.mic_muted || admin, voice.deafened),
+            voice: TrayVoice::of(my_speech(states), voice.mic_muted || locked, voice.deafened),
             menu: rules::tray_menu(self.lang(), voice, self.status_now(states)),
             badge: rules::badge(home::summary(&reaches).total),
         }

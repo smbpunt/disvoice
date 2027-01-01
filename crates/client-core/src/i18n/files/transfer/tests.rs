@@ -29,6 +29,9 @@ fn a_refusal_says_its_reason() {
         other.text(Lang::Fr),
         "refusé par le serveur (invalid_state)"
     );
+    // F605: the right taken away on the way.
+    let forbidden = TransferWhy::Refused(ErrorCode::Forbidden);
+    assert_eq!(forbidden.text(Lang::Fr), "vous n'en avez pas le droit");
 }
 
 /// F259: the two refusals of a quota, in the words of the specification.

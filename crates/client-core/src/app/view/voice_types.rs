@@ -1,6 +1,8 @@
 //! Microphone and headset icons on screen: my buttons (F139) and the state
 //! of each participant (F140), who speaks and who has the priority (F25, F439).
 
+use crate::state::MicLock;
+
 /// Lucide icon set icon for the microphone and the headset (F139, F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceIcon {
@@ -47,8 +49,20 @@ pub enum IconTone {
     SelfMuted,
     /// Alert: cut by an admin.
     Alert,
+    /// Muted: may only listen (F605).
+    Muted,
     /// Accent: priority speaker (F439), whose ring has its own color.
     Accent,
+}
+
+impl MicLock {
+    /// Color of the crossed-out microphone: red for the cut by an admin.
+    pub(super) fn tone(self) -> IconTone {
+        match self {
+            Self::Admin => IconTone::Alert,
+            Self::ListenOnly => IconTone::Muted,
+        }
+    }
 }
 
 /// Icon displayed to the right of a participant's name (F140).
@@ -66,6 +80,8 @@ pub struct ParticipantIcon {
 pub enum CallStatus {
     /// "Cut by an admin" (F108, F109).
     AdminMuted,
+    /// "Listening only", without the right to speak (F605).
+    ListenOnly,
     /// "Headset muted".
     Deafened,
     /// "Microphone muted".
@@ -98,7 +114,8 @@ impl CallStatus {
         match self {
             CallStatus::Speaking => StatusTone::Accent,
             CallStatus::AdminMuted => StatusTone::Alert,
-            CallStatus::Deafened
+            CallStatus::ListenOnly
+            | CallStatus::Deafened
             | CallStatus::Muted
             | CallStatus::Sharing
             | CallStatus::You

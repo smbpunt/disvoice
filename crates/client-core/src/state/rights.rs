@@ -45,6 +45,8 @@ pub(crate) enum ServerRight {
     /// Give some of the roles and take them away; which ones, and whose:
     /// [`MemberGesture::GiveRole`].
     GiveRoles,
+    /// See the members and write to them in private (F602, F603).
+    SeeMembers,
     /// What stays with the admins: the roles themselves, the settings of the
     /// channels and of the server, its storage, its theme, its picture.
     Administer,
@@ -122,6 +124,7 @@ impl ServerRight {
             Self::ManageGifs => GivenRight::ManageGifs,
             Self::ManageChannels => GivenRight::ManageChannels,
             Self::GiveRoles => GivenRight::GiveRoles,
+            Self::SeeMembers => GivenRight::SeeMembers,
             Self::Administer => return is_admin(roles),
         };
         match &roles.access {
@@ -148,11 +151,17 @@ impl ServerState {
     pub(crate) fn may_in(&self, place: ChannelId, action: ChannelAction) -> bool {
         match action {
             // In a direct message, as long as it is not closed.
-            ChannelAction::Write => self.is_open_to(place, Listed::Write, self.takes_more(place)),
-            ChannelAction::React => self.is_open_to(place, Listed::React, self.takes_more(place)),
-            // Every participant of a conversation, whatever the channels say
-            // (F317).
-            ChannelAction::SendFiles => self.is_open_to(place, Listed::SendFiles, true),
+            ChannelAction::Write => {
+                self.is_open_to(place, Listed::Write, || self.takes_more(place))
+            }
+            ChannelAction::React => {
+                self.is_open_to(place, Listed::React, || self.takes_more(place))
+            }
+            // Every participant who writes in private (F317, F603), whatever the
+            // channels say.
+            ChannelAction::SendFiles => self.is_open_to(place, Listed::SendFiles, || {
+                self.may(ServerRight::SeeMembers)
+            }),
             ChannelAction::MentionEveryone => self.is_listed(place, Listed::MentionEveryone),
             ChannelAction::ShareScreen => self.is_listed(place, Listed::Share),
             ChannelAction::TurnWebcamOn => self.is_listed(place, Listed::Webcam),
@@ -171,8 +180,14 @@ impl ServerState {
                     self.may(ServerRight::ModerateMessages)
                 }
             }
+            // Even in a closed direct message, but not for a visitor (F603).
             ChannelAction::Unpin => {
-                self.in_conversation(place) || self.may(ServerRight::ModerateMessages)
+                let needed = if self.in_conversation(place) {
+                    ServerRight::SeeMembers
+                } else {
+                    ServerRight::ModerateMessages
+                };
+                self.may(needed)
             }
             ChannelAction::ClearReaction => self.moderates_messages(place),
         }
@@ -295,11 +310,20 @@ impl ServerState {
         is_admin(&self.roles)
     }
 
+    /// Do I manage this group? Without the right to see the members, its manager
+    /// keeps the title and can only leave it (F603).
+    pub(crate) fn manages(&self, group: ChannelId) -> bool {
+        let group = self.conversations().get(group);
+        group.is_some_and(|group| group.managed_by(self.user_id()))
+            && self.may(ServerRight::SeeMembers)
+    }
+
     fn in_conversation(&self, place: ChannelId) -> bool {
         matches!(self.place(place), Some(PlaceInfo::Conversation(_)))
     }
 
-    /// Is the composer of `place` there, and not replaced (F332, F336)?
+    /// Is the composer of `place` there, and not replaced (F332, F336, F603,
+    /// F605)?
     fn takes_more(&self, place: ChannelId) -> bool {
         self.entry(place) == Entry::Open
     }
@@ -311,10 +335,10 @@ impl ServerState {
 
     /// Does the server say that I do it in this channel or, `place` being one of
     /// my conversations, is it `taken` there?
-    fn is_open_to(&self, place: ChannelId, action: Listed, taken: bool) -> bool {
+    fn is_open_to(&self, place: ChannelId, action: Listed, taken: impl Fn() -> bool) -> bool {
         match self.place(place) {
             Some(PlaceInfo::Channel(_)) => self.is_listed(place, action),
-            Some(PlaceInfo::Conversation(_)) => taken,
+            Some(PlaceInfo::Conversation(_)) => taken(),
             None => false,
         }
     }

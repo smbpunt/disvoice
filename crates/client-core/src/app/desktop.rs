@@ -46,13 +46,14 @@ pub(crate) fn shows_at_launch(origin: LaunchOrigin, setting: StartMinimized, tra
 /// What the menu needs to know of my microphone and sound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MenuVoice {
-    /// The microphone transmits nothing (by me, by the sound muted, or by
-    /// an admin).
+    /// The microphone transmits nothing (by me, by the sound muted, by
+    /// an admin, or where I only listen).
     pub(crate) mic_muted: bool,
     /// The sound is muted.
     pub(crate) deafened: bool,
-    /// An admin muted my microphone: its entry cannot be chosen.
-    pub(crate) server_muted: bool,
+    /// An admin muted my microphone, or I only listen: its entry cannot be
+    /// chosen.
+    pub(crate) mic_locked: bool,
 }
 
 /// The icon's menu (F352): "Open Disvoice"; the microphone and the sound,
@@ -88,7 +89,7 @@ pub(crate) fn tray_menu(lang: Lang, voice: MenuVoice, status: Status) -> TrayMen
             vec![entry(DesktopLabel::Open, TrayAction::Open)],
             vec![
                 TrayEntry {
-                    enabled: !voice.server_muted,
+                    enabled: !voice.mic_locked,
                     ..entry(mic, TrayAction::ToggleMic)
                 },
                 entry(sound, TrayAction::ToggleDeafen),

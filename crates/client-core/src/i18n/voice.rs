@@ -5,6 +5,7 @@
 use super::{Lang, en, fr};
 use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
+use crate::state::MicLock;
 
 /// Short label of the voice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,8 +18,8 @@ pub enum VoiceLabel {
     MicHint(MuteState),
     /// Tooltip of the headset button, by state.
     DeafenHint(MuteState),
-    /// Tooltip of the microphone button when an admin muted it (F109).
-    MicMutedByAdmin,
+    /// Tooltip of the inactive microphone button: why (F109, F605).
+    MicLocked(MicLock),
     /// Next to the blinking microphone button: I speak and nobody hears me
     /// (F445).
     Unheard,
@@ -46,6 +47,14 @@ pub enum VoiceLabel {
 }
 
 impl VoiceLabel {
+    /// Why this member cannot speak, on their card.
+    pub(crate) fn of_member(lock: MicLock) -> Self {
+        match lock {
+            MicLock::Admin => Self::MicLocked(lock),
+            MicLock::ListenOnly => Self::Status(CallStatus::ListenOnly),
+        }
+    }
+
     /// Text in the requested language.
     pub fn text(self, lang: Lang) -> &'static str {
         match lang {
