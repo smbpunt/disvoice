@@ -12,7 +12,7 @@ Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md
 
 ## 1.16 — Rôles et droits
 
-Codée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste la publication et les [essais à la main](v1.16/manual-tests.md).
+Publiée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste les [essais à la main](v1.16/manual-tests.md).
 
 Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par rôle suffit.
 

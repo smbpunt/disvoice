@@ -5,7 +5,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 | Pour savoir | Lire |
 | --- | --- |
 | Ce qui arrive, version par version | [ROADMAP.md](ROADMAP.md) |
-| Ce que fera la version en cours | [v1.16/spec.md](v1.16/spec.md) |
+| Ce que fait la dernière version | [v1.16/spec.md](v1.16/spec.md) |
 | Ses exigences, ses choix techniques | [requirements.md](v1.16/requirements.md), [decisions.md](v1.16/decisions.md) |
 | Comment on travaille | [WORKFLOW.md](WORKFLOW.md) |
 | Ce qui reste à essayer à la main | [MANUAL-TESTS.md](MANUAL-TESTS.md) |
@@ -13,18 +13,18 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 ## Reprise — état au 01/01/2027
 
-- **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 codée** : étapes 151 à 159 faites (T265 à T281), sur `main`, version `0.16.0-beta.1` ([recette](v1.16/acceptance.md), [notes de version](v1.16/release-notes.md)). **Suite : le tag `v0.16.0-beta.1`, qui attend l'accord de Bastien** ; il lance la release. Coller ensuite les notes en haut de sa page, puis ranger cette partie du plan dans `v1.16/plan.md`.
+- **Publiée** : `0.16.0-beta.1`, le 01/01/2027 ([page](https://github.com/smbpunt/disvoice/releases/tag/v0.16.0-beta.1), [recette](v1.16/acceptance.md), [plan](v1.16/plan.md)) : serveur, musique, Windows et macOS. T265 à T281 faites, CI verte. Avant elle, la `0.15.0-beta.1` n'a pas eu de `.dmg`.
+- **Suite** : les essais et les choix de Bastien ; un retour d'essai passe avant la version suivante.
 - **V1.16, attend Bastien** : les choix X220 à X257 à valider ([decisions.md](v1.16/decisions.md#choix-pris-pendant-le-développement)), d'abord X236, et les 64 essais à la main ([liste](v1.16/manual-tests.md)), aucun fait.
 - L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
 
-**V1.15, attend Bastien** ; rien ne bloque la V1.16
+**V1.15, attend Bastien** ; rien ne bloque
 
 - les choix X173 à X192 à valider ([decisions.md](v1.15/decisions.md#choix-pris-pendant-le-développement)) ;
-- le reste des 55 essais à la main ([liste](v1.15/manual-tests.md)) : cinq faits et un en partie le 31/12/2026, sans défaut. Un retour d'essai passe avant la V1.16.
+- le reste des 55 essais à la main ([liste](v1.15/manual-tests.md)) : cinq faits et un en partie le 31/12/2026, sans défaut.
 
 **V1.14** : essais à la main de la `0.14.0-beta.3` par Bastien ([liste](v1.14/manual-tests.md#nouveautés-de-la-0140-beta3)). L'issue [#29](https://github.com/smbpunt/disvoice/issues/29) reste ouverte jusque-là. Ils ne bloquent rien.
 
@@ -36,70 +36,9 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 **Reste à Bastien** : les essais à la main et les choix à valider ([MANUAL-TESTS.md](MANUAL-TESTS.md)). Liste plus ancienne, non retriée : [V1.10](v1.10/history.md#état-gardé-dans-le-plan-jusquau-29122026).
 
-## V1.16 — rôles, droits et réglages par catégorie
+## En cours
 
-Livraison `0.16.0-beta.1`. Exigences F592 à F618 et celles qu'elles modifient ; choix techniques et cas tranchés : [decisions.md](v1.16/decisions.md). F594, F598, F602, F605, F607 et F608 sont exigées avec leurs tests.
-
-**Règles** : la spec l'emporte sur les maquettes, où « Places », « Invitations » et « Journal » sont pour la 1.17. Aucune règle à part : les rôles et les droits décident. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
-
-**Arrêts prévus**, qui demandent Bastien :
-
-- T265, si une seule publication ordonnée, depuis le fil de la base, ne tient pas ;
-- T269, si l'état de connexion ne tient pas dans 128 Kio à 100 canaux et 50 connectés (D83) ;
-- T281, avant de poser le tag.
-
-### Étapes
-
-| Étape | Agent 1 (serveur) | Agent 2 (client) |
-| --- | --- | --- |
-| 151 | T265 — un seul chemin pour les droits | T266 — les droits lus à un seul endroit |
-| 152 | T267 — protocole 17, rôles et droits du serveur | T268 — composants de la page |
-| 153 | T269 — « Qui peut ? » et réglages hérités | T270 — onglet « Rôles » |
-| 154 | T271 — accord, durées de garde, « Voir comme » | T272 — onglet « Membres » et page d'un non-admin |
-| 155 | T273 — lire depuis l'accès | T274 — demander d'abord, « Voir comme » |
-| 156 | T275 — écrire, réagir, parler et effet immédiat | T276 — panneau des réglages |
-| 157 | T277 — visiteur et messages privés | T278 — couleur des pseudos |
-| 158 | T279 — rôles dans le fichier, MCP, bot, ligne de commande | T280 — l'application selon mes droits |
-| 159 | T281 — recette et version `0.16.0-beta.1` | — |
-
-Croisements :
-
-- Étape 151 : ni T265 ni T266 ne changent ce que fait l'application.
-- Quand une tâche serveur change le protocole (T267, T269, T271, T275, T277), elle adapte le client au plus court : `state/rights.rs` et les `match`. Elle ne touche pas aux fichiers de l'agent 2.
-- T267 garde un menu Membre ou Admin qui marche dans « Membres », jusqu'à T272. T269 retire du panneau les menus d'accès, sans rien à la place jusqu'à T276 ; les autres réglages y restent. Entre T271 et T274, la confirmation de garde actuelle envoie l'accord ; les autres demandes d'accord s'affichent comme un refus.
-- T270 a les nouveaux modules `roles` ; T272, `admin/members`, `admin_nav` et `admin/page` ; T276, `admin/channels`, `admin_settings` et `storage`. Dans `panels/admin` et `views/admin`, chacune n'ajoute que ses lignes.
-- Les catalogues i18n et `icons.rs` sont partagés : chaque tâche y ajoute les siens, sans rien ranger.
-
-**Niveaux** ([définitions](WORKFLOW.md#boucle-de-travail)) :
-
-| Niveau | Tâches | Raison |
-| --- | --- | --- |
-| Sensible | T265, T267, T269, T271 | droits, base, protocole ; des messages effacés |
-| Sensible | T273 | un message lu par qui ne le doit pas |
-| Sensible | T275 | voix relayée ou coupée à tort |
-| Sensible | T277 | vie privée, présence d'un Invisible |
-| Sensible | T279 | un fichier peut ouvrir un canal ou supprimer un rôle |
-| Normale | T266, T268, T270, T272, T274, T276, T278, T280, T281 | mécanismes nouveaux côté client, où le serveur décide des droits ; recette |
-
-**Fichiers proches de 400 lignes** : dans `client-core`, `state/mod.rs`, `view/mod.rs`, `model/mod.rs`, `member_picker.rs`, `intent.rs`, `composer.rs` ; dans `client`, `widgets.rs`, `controls.rs`, `root.rs`, `main.rs`, `metrics.rs`. Le nouveau code va dans de nouveaux modules.
-
-### Tâches
-
-Toutes faites : T265 à T281 ([history.md](v1.16/history.md)). Chaque tâche écrit ses essais Tnnn.k dans `v1.16/manual-tests.md` ; ils ne bloquent rien.
-
-### Refus à la relecture
-
-Ceux de [WORKFLOW.md](WORKFLOW.md#refus-à-la-relecture) et du [plan de la V1.15](v1.15/plan.md#refus-à-la-relecture), avec `v1.16/spec.md` comme périmètre : leurs « hors périmètre » sur les rôles, les droits et les réglages par catégorie ne valent plus. S'ajoutent :
-
-- Un droit décidé hors de `rights`, ou recalculé par le client ; une raison calculée à part de la décision.
-- Une exception pour un rôle, Visiteur et Membre compris ; un droit gardé par défaut pour un inconnu.
-- Un geste contre quelqu'un qui ne passe pas par `act_on` ; un refus qui dit si la cible existe, est absente ou Invisible.
-- Un membre envoyé à un visiteur puis masqué par le client.
-- Une table des droits publiée hors du fil de la base ; un droit jugé avant l'écriture plutôt qu'avec elle.
-- Un canal ouvert à plus de monde, ou une garde raccourcie, sans l'accord vérifié par le serveur, sauf par le fichier (X212).
-- Un `DROP TABLE channels` ; une liste vide prise pour « suit la catégorie » ; les listes de rôles envoyées à un non-admin.
-- « Hérite de » à l'écran.
-- Hors périmètre : invitations, places, journal ; interdire une action ; droit donné à une seule personne ; rôle temporaire ; mention d'un rôle ; mot de passe par canal.
+Rien : la prochaine version se prépare d'après la [feuille de route](ROADMAP.md).
 
 ## Architecture
 
@@ -130,4 +69,4 @@ Architecture de la musique et des vidéos : [v1.14/plan.md](v1.14/plan.md#archit
 
 ## Versions
 
-Choix fonctionnels arrêtés avec Bastien, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; faite, T202 à T251), [V1.15](v1.15/spec.md) (écran d'administration ; faite, T252 à T264), [V1.16](v1.16/spec.md) (rôles et droits ; T265 à T281), [V1.17](v1.17/spec.md) (invitations et suivi). La V1.11 n'existe pas.
+Choix fonctionnels arrêtés avec Bastien, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; faite, T164 à T187), [V1.13](v1.13/spec.md) (thèmes ; faite, T188 à T201), [V1.14](v1.14/spec.md) (musique et vidéos YouTube ; faite, T202 à T251), [V1.15](v1.15/spec.md) (écran d'administration ; faite, T252 à T264), [V1.16](v1.16/spec.md) (rôles et droits ; faite, T265 à T281), [V1.17](v1.17/spec.md) (invitations et suivi). La V1.11 n'existe pas.

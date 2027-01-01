@@ -21,7 +21,7 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026). La 1.15 est publiée le 31/12/2026 (`0.15.0-beta.1`). La 1.16 est codée le 01/01/2027 (`0.16.0-beta.1`, à publier).
+Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026). La 1.15 est publiée le 31/12/2026 (`0.15.0-beta.1`). La 1.16 est publiée le 01/01/2027 (`0.16.0-beta.1`).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
