@@ -235,4 +235,6 @@ Mesuré le 31/12/2026, en octets, pour une limite de 65 536 (`MAX_FRAME_BYTES`) 
 | `can` en liste de noms | 61 059 | 69 923 | 87 651 |
 | `can` en nombre | 51 459 | 60 323 | 78 051 |
 
-Le dépassement existait donc déjà avec des noms accentués ou en emoji de longueur maximale. Choix possibles : relever la limite pour les seules trames du serveur vers le client (128 Kio), avec `can` en nombre (recommandé) ; garder 64 Kio avec `can` en nombre, sans couvrir les noms tout en emoji ; envoyer l'état en plusieurs messages, une tâche à part.
+Le dépassement existait donc déjà avec des noms accentués ou en emoji de longueur maximale. Écartés : garder 64 Kio avec `can` en nombre, sans couvrir les noms tout en emoji ; envoyer l'état en plusieurs messages, une tâche à part.
+
+- **D83** — L'état de connexion peut faire **128 Kio**, du serveur vers le client seulement ; `can` s'écrit en nombre. Ce que le client envoie reste à 64 Kio (décidé par Bastien le 31/12/2026).

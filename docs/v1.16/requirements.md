@@ -90,7 +90,7 @@ Celles de la V1.15 ne changent pas. S'ajoutent :
 | --- | --- |
 | Reconstruire tous les droits : 50 rôles, 200 canaux, 1 000 identités | moins de 10 ms |
 | Dates d'accès, « Voir et rejoindre » du serveur changé : 1 000 identités, 100 canaux | moins de 500 ms, base sur disque |
-| État reçu à la connexion : 100 canaux, 50 connectés, noms les plus longs | sous 64 Kio |
+| État reçu à la connexion : 100 canaux, 50 connectés, noms les plus longs, emoji compris | sous 128 Kio (D83) |
 | Réglages d'une portée avec 50 rôles | sous 32 Kio |
 | Coût de « Parler » par paquet audio | aucun calcul de droit |
 | Contraste d'un pseudo sur son fond | 4,5 au moins |

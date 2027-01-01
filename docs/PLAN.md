@@ -14,7 +14,7 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 ## Reprise — état au 31/12/2026
 
 - **Publiée** : `0.15.0-beta.1`, le 31/12/2026 ([recette](v1.15/acceptance.md), [plan](v1.15/plan.md)) : serveur, musique et Windows. Le `.dmg` manque : les tâches macOS de la release ont été annulées, à relancer.
-- **V1.16 en cours** : étapes 151 et 152 faites, publiées sur `main`. **T269 arrêtée le 31/12/2026 par l'arrêt prévu** : l'état de connexion dépasse 64 Kio ([mesures et choix à faire](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Bastien doit choisir ; le protocole des réglages est écrit sur la branche `v1.16/t269` (ne compile pas encore), le reste de T269 est à faire. T270 continue. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
+- **V1.16 en cours** : étapes 151 et 152 faites, publiées sur `main`. T269 est repartie après la décision de Bastien sur la taille de l'état de connexion ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)) ; T270 est faite, pas encore fusionnée. Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
 - **CI macOS** : elle manque parfois de machine chez GitHub (« not acquired by Runner ») ; la relancer suffit.
 
 ## En attente
@@ -43,7 +43,7 @@ Livraison `0.16.0-beta.1`. Exigences F592 à F618 et celles qu'elles modifient ;
 **Arrêts prévus**, qui demandent Bastien :
 
 - T265, si une seule publication ordonnée, depuis le fil de la base, ne tient pas ;
-- T269, si l'état de connexion ne tient pas dans 64 Kio à 100 canaux et 50 connectés ;
+- T269, si l'état de connexion ne tient pas dans 128 Kio à 100 canaux et 50 connectés (D83) ;
 - T281, avant de poser le tag.
 
 ### Étapes
@@ -93,10 +93,10 @@ Faites : T265 à T268 ([history.md](v1.16/history.md)). Chaque tâche écrit ses
 - [ ] **T270** — **Client : onglet « Rôles »** (F592, F593, F595, F615). Création, liste, ordre, crayon, corbeille, réglages à droite, porteurs. La fenêtre de F596 vient avec T274. Tests : droits du parent grisés ; parents proposés sans cycle ; rôle disparu pendant ses réglages ; rôles d'office.
 - [ ] **T271** — **Serveur : accord, durées de garde, « Voir comme »** (F596, F609, F610, F614).
   - `confirmation_required` pour chaque cas, calculé dans la transaction ; garde additionnée canal par canal ; nettoyage lancé après tout changement qui raccourcit, déplacement compris ; `explain_access`.
-  - Tests : chaque cas de F609 et F614 ; accord périmé, deux admins en même temps ; accord d'un non-admin, sans aucun rôle dans la réponse ; canal à durée propre exclu ; raisons de « Voir comme », comparées à de vraies demandes pour les actions déjà appliquées.
+  - Tests : chaque cas de F609 et F614 ; accord périmé, deux admins en même temps ; accord d'un non-admin, sans aucun rôle dans la réponse ; canal à durée propre exclu ; filtre des membres hors ligne par rôle (il manque à T270 pour lister tous les porteurs) ; raisons de « Voir comme », comparées à de vraies demandes pour les actions déjà appliquées.
 - [ ] **T272** — **Client : onglet « Membres » et page d'un non-admin** (F594, F601, F616). Pastilles, croix et « + » selon les rôles que je peux donner, filtre et nombre, fiche en lecture (F310) ; onglets selon les droits, repli quand un droit se perd. Tests : chaque droit seul ; filtre avec recherche et « Voir plus » ; ligne sur laquelle je ne peux rien ; droit perdu pendant une saisie.
 - [ ] **T273** — **Serveur : lire depuis l'accès** (F54 à F56, F608). Migration `0031`, `channel_access`, `reconcile_access` à chaque changement et à la première connexion ; un plancher par canal dans les pages, la recherche, les épinglés, les citations, les fichiers, les aperçus, les mentions et les non-lus ; `history_floor` disparaît. Tests : ceux de F608 pour chaque cause ; invité du vocal ; membre absent, banni, jamais venu ; mesure à 1 000 identités et 100 canaux.
-- [ ] **T274** — **Client : demander d'abord et « Voir comme »** (F596, F609, F610, F614). La fenêtre pour chaque cas, mise à jour si l'état a changé ; l'œil sur les rôles, les membres et les canaux, la page et ses raisons. Tests : chaque cas de F609 ; annuler remet la ligne à sa place ; Échap ; chaque raison en français et en anglais.
+- [ ] **T274** — **Client : demander d'abord et « Voir comme »** (F596, F609, F610, F614). La fenêtre pour chaque cas, mise à jour si l'état a changé ; l'œil sur les rôles, les membres et les canaux, la page et ses raisons. Porteurs absents d'un rôle, lus par le filtre de T271. Tests : chaque cas de F609 ; annuler remet la ligne à sa place ; Échap ; chaque raison en français et en anglais.
 - [ ] **T275** — **Serveur : écrire, réagir, parler et effet immédiat** (F110, F429, F543, F600, F605, F607).
   - Les cinq chemins d'écriture (envoi, modification, fichier, lancement depuis le chat, message de lecture) ; « Parler » par le booléen de la session, distinct de la coupure ; droits d'un invité ; modérer selon les canaux vus ; envois coupés ; éléments de la file retirés.
   - Tests : chaque droit × chaque cause de perte ; aucune trame relayée sans « Parler », puis de nouveau après l'avoir reçu ; déplacé sans « Parler », entendu pendant le passage, plus après (D80) ; perte pendant qu'on écrit, partage et lance ; « Voir comme » comparé à de vraies demandes pour les dix actions (F610).
