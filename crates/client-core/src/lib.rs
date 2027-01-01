@@ -41,6 +41,7 @@ mod files;
 mod fingerprint;
 pub mod i18n;
 mod identity;
+mod inbox;
 mod input;
 #[cfg(feature = "share")]
 mod invite;

@@ -270,3 +270,24 @@ async fn an_answer_without_an_offer_is_refused() {
     client.transport.accept_answer(&answer).unwrap();
     assert!(client.transport.accept_answer(&answer).is_err());
 }
+
+/// The slot taken stands for a request on its way while the session ends by
+/// itself: the connection waits for its answer.
+#[tokio::test]
+async fn a_request_made_as_the_session_ends_is_let_go() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let crypto = Arc::new(str0m::crypto::from_feature_flags());
+    let (frames, _heard) = mpsc::channel(1);
+    let (mut transport, _offer) =
+        Transport::new(crypto, socket, frames, watch::Sender::new(false)).unwrap();
+    transport.rtc.disconnect();
+    let (commands, receiver) = mpsc::channel(1);
+    let on_its_way = commands.reserve().await.unwrap();
+    let session = tokio::spawn(transport.run(receiver));
+    commands.closed().await;
+    let (reply, answer) = oneshot::channel();
+    on_its_way.send(Command::Offer(String::new(), reply));
+    let answered = tokio::time::timeout(WAIT, answer).await;
+    assert!(answered.expect("let go").is_err());
+    session.await.unwrap();
+}

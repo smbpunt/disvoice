@@ -25,6 +25,7 @@ use crate::connection::{ConnectError, ConnectRequest, Connection, Welcome, conne
 use crate::cut::{CutRequests, CutTicket};
 use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
+use crate::inbox::let_go;
 use crate::voice::OutgoingFrame;
 use announced::Announced;
 #[cfg(test)]
@@ -202,22 +203,29 @@ struct Link {
 
 impl Link {
     async fn run(mut self) {
+        let reason = self.keep_connected().await;
+        self.emit(LinkEvent::Status(ConnectionStatus::Stopped(reason)));
+        let_go(self.commands).await;
+    }
+
+    /// Connects, again after each cut, until it must stop.
+    async fn keep_connected(&mut self) -> StopReason {
         self.emit(LinkEvent::Status(ConnectionStatus::Connecting));
         let mut attempt = 0;
         loop {
             let interruption = match self.connect().await {
-                None => break,
+                None => return StopReason::Removed,
                 Some(Ok(connection)) => {
                     attempt = 0;
-                    match online::run(&mut self, connection).await {
+                    match online::run(self, connection).await {
                         Some(interruption) => interruption,
-                        None => break,
+                        None => return StopReason::Removed,
                     }
                 }
                 Some(Err(error)) => Interruption::from(&error),
             };
             match decide(&interruption) {
-                Decision::Stop(reason) => return self.stopped(reason),
+                Decision::Stop(reason) => return reason,
                 Decision::Retry { at_least, cause } => {
                     attempt += 1;
                     let jitter = self.shared.jitter.sample();
@@ -229,12 +237,11 @@ impl Link {
                     };
                     self.emit(LinkEvent::Status(status));
                     if !self.wait(retry_in).await {
-                        break;
+                        return StopReason::Removed;
                     }
                 }
             }
         }
-        self.stopped(StopReason::Removed);
     }
 
     /// One connection attempt; `None` if stopping is requested meanwhile.
@@ -303,10 +310,6 @@ impl Link {
             }
         }
         Flow::Continue
-    }
-
-    fn stopped(&mut self, reason: StopReason) {
-        self.emit(LinkEvent::Status(ConnectionStatus::Stopped(reason)));
     }
 
     fn emit(&self, event: LinkEvent) {

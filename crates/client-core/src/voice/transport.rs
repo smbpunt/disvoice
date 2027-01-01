@@ -18,6 +18,7 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::{IncomingFrame, MusicFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceFrame};
+use crate::inbox::let_go;
 
 /// UDP receive buffer size.
 const DATAGRAM_BUFFER: usize = 2048;
@@ -119,6 +120,7 @@ impl Transport {
         }
         // Signals the end of the session to those waiting for the connection.
         let _ = self.connected.send(false);
+        let_go(commands).await;
     }
 
     fn receive(&mut self, source: SocketAddr, data: &[u8]) {

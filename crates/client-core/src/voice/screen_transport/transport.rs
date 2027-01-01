@@ -19,6 +19,7 @@ use super::reception::Receptions;
 use super::tracks::Negotiation;
 use super::uplink::Uplink;
 use super::{Media, Order};
+use crate::inbox::let_go;
 use crate::media::Demand;
 use crate::voice::VoiceError;
 
@@ -136,6 +137,7 @@ impl Transport {
             }
         }
         self.set_connected(false);
+        let_go(orders).await;
     }
 
     fn execute(&mut self, order: Order) {

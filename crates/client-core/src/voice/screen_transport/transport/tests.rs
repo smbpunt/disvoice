@@ -229,3 +229,21 @@ async fn a_share_and_a_webcam_share_the_session_without_mixing() {
     client.send(picture(&webcam, FULL));
     assert!(!webcam.version(FULL).take_keyframe());
 }
+
+/// The slot taken stands for an order on its way while the session ends by
+/// itself: the engine waits for its answer.
+#[tokio::test]
+async fn an_order_given_as_the_session_ends_is_let_go() {
+    let mut client = client().await;
+    client.rtc.disconnect();
+    let (orders, received) = mpsc::channel(1);
+    let (_media, queued) = mpsc::channel(1);
+    let on_its_way = orders.reserve().await.unwrap();
+    let session = tokio::spawn(client.run(received, queued));
+    orders.closed().await;
+    let (reply, answer) = tokio::sync::oneshot::channel();
+    on_its_way.send(Order::Refused(reply));
+    let answered = tokio::time::timeout(Duration::from_secs(30), answer).await;
+    assert!(answered.expect("let go").is_err());
+    session.await.unwrap();
+}
