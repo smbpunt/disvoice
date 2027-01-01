@@ -3,6 +3,7 @@
 use disvoice_protocol::{CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, Position};
 
 use super::plan::{LayoutEdit, LayoutError, Step, plan};
+use crate::agreement::Unconfirmed;
 use crate::channel_settings::{DefaultSettings, OwnSettings};
 use crate::provisioning::Atomic;
 use crate::server_info::{Layout, LayoutStore, StoredCategory, StoredChannel};
@@ -59,6 +60,9 @@ pub(crate) enum EditError {
     /// Refused by the rules.
     #[error(transparent)]
     Refused(#[from] LayoutError),
+    /// It does what nobody agreed to (F609, F614).
+    #[error(transparent)]
+    Unconfirmed(#[from] Unconfirmed),
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -79,7 +83,7 @@ pub(crate) struct Applied {
 pub(crate) fn apply<S>(
     store: &mut S,
     edit: LayoutEdit,
-    accepts: impl FnOnce(&Applied) -> Result<(), LayoutError>,
+    accepts: impl FnOnce(&Applied) -> Result<(), EditError>,
 ) -> Result<Applied, EditError>
 where
     S: LayoutStore + CategoryWriter + ChannelWriter + DefaultsWriter + Atomic,
@@ -133,7 +137,7 @@ mod tests {
     use super::*;
     use crate::storage::memory::MemoryStore;
 
-    fn any(_: &Applied) -> Result<(), LayoutError> {
+    fn any(_: &Applied) -> Result<(), EditError> {
         Ok(())
     }
 

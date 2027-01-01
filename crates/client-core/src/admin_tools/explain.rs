@@ -47,6 +47,9 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         ErrorCode::RoleCycle => {
             "ce rôle a déjà les droits de celui-ci : il ne peut pas les lui donner.".to_owned()
         }
+        ErrorCode::ConfirmationRequired { .. } => {
+            "ce changement doit d'abord être confirmé. Rien n'a été modifié.".to_owned()
+        }
         ErrorCode::ChannelWouldOpen => {
             "des rôles qui ne voient pas ce canal le verraient : seul un admin peut le faire."
                 .to_owned()
@@ -234,6 +237,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken

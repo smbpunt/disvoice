@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 mod administration;
+mod agreement;
 mod announce;
 mod announcements;
 mod attenuation;

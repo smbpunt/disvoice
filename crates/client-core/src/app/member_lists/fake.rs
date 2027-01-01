@@ -46,6 +46,7 @@ fn in_filter(filter: MemberFilter, row: &OfflineMember) -> bool {
     match filter {
         MemberFilter::Everyone => true,
         MemberFilter::Visitors => Role::of(&row.standing) == Role::Member,
+        MemberFilter::Role { role_id } => row.standing.roles.as_slice().contains(&role_id),
     }
 }
 

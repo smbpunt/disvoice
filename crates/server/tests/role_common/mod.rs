@@ -58,6 +58,7 @@ pub fn set_parent(role: RoleId, parent: RoleId) -> ClientMessage {
     ClientMessage::Roles(RoleRequest::SetRoleParent {
         role_id: role,
         parent_id: parent,
+        confirmed: None,
     })
 }
 

@@ -19,12 +19,12 @@ fn channel_scope() -> SettingsScope {
     }
 }
 
-fn role_ids(ids: &[u64]) -> RoleIds {
+pub(super) fn role_ids(ids: &[u64]) -> RoleIds {
     RoleIds::new(ids.iter().copied().map(role).collect()).unwrap()
 }
 
 /// Checks the JSON of a request, whose every field is required.
-fn assert_settings_request(request: SettingsRequest, mut expected: Value) {
+pub(super) fn assert_settings_request(request: SettingsRequest, mut expected: Value) {
     let message = ClientMessage::Settings(request);
     let fields: Vec<String> = expected.as_object().unwrap().keys().cloned().collect();
     expected["request_id"] = json!(1);
@@ -90,8 +90,10 @@ fn the_requests_on_the_settings_have_this_shape() {
     assert_settings_request(
         SettingsRequest::ResetSettings {
             scope: category_scope(),
+            confirmed: None,
         },
-        json!({"type": "reset_settings", "scope": {"kind": "category", "category_id": 2}}),
+        json!({"type": "reset_settings", "scope": {"kind": "category", "category_id": 2},
+               "confirmed": null}),
     );
     let channel = json!({"kind": "channel", "channel_id": 5});
     assert_settings_request(
@@ -100,16 +102,18 @@ fn the_requests_on_the_settings_have_this_shape() {
             key: SettingKey::Allowed {
                 action: ChannelAction::SendFiles,
             },
+            confirmed: None,
         },
         json!({"type": "reset_setting", "scope": channel, "setting": "allowed",
-               "action": "send_files"}),
+               "action": "send_files", "confirmed": null}),
     );
     assert_settings_request(
         SettingsRequest::ResetSetting {
             scope: channel_scope(),
             key: SettingKey::Bitrate,
+            confirmed: None,
         },
-        json!({"type": "reset_setting", "scope": channel, "setting": "bitrate"}),
+        json!({"type": "reset_setting", "scope": channel, "setting": "bitrate", "confirmed": null}),
     );
 }
 
@@ -163,8 +167,13 @@ fn every_setting_is_set_with_its_value() {
     for (value, mut expected) in cases {
         expected["type"] = json!("set_setting");
         expected["scope"] = json!({"kind": "server"});
-        let scope = server_scope();
-        assert_settings_request(SettingsRequest::SetSetting { scope, value }, expected);
+        expected["confirmed"] = json!(null);
+        let request = SettingsRequest::SetSetting {
+            scope: server_scope(),
+            value,
+            confirmed: None,
+        };
+        assert_settings_request(request, expected);
     }
 }
 

@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::binary::ImpactId;
 use crate::types::ids::{RoleId, UserId};
 use crate::types::roles::{
     ChangedMembers, RightState, RoleColor, RoleName, RolesView, ServerRight,
@@ -53,6 +54,10 @@ pub enum RoleRequest {
         role_id: RoleId,
         /// New parent.
         parent_id: RoleId,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Gives a right to a role, or takes it back.
     SetRoleRight {
@@ -68,6 +73,10 @@ pub enum RoleRequest {
     DeleteRole {
         /// Role.
         role_id: RoleId,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Gives a role to a member, connected or not (F594).
     GrantRole {

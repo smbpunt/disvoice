@@ -8,6 +8,8 @@ use crate::types::tests_v14::{assert_json, without};
 use crate::types::tests_v17::{admin, member, role, roles_json, roles_view, standing};
 use crate::*;
 
+mod explain;
+mod impact;
 mod settings;
 mod size;
 
@@ -80,12 +82,19 @@ fn the_requests_on_a_role_have_this_shape() {
         json!({"type": "move_role", "role_id": 5, "position": 2}),
     );
     assert_request(
-        RoleRequest::SetRoleParent { role_id, parent_id },
-        json!({"type": "set_role_parent", "role_id": 5, "parent_id": 4}),
+        RoleRequest::SetRoleParent {
+            role_id,
+            parent_id,
+            confirmed: None,
+        },
+        json!({"type": "set_role_parent", "role_id": 5, "parent_id": 4, "confirmed": null}),
     );
     assert_request(
-        RoleRequest::DeleteRole { role_id },
-        json!({"type": "delete_role", "role_id": 5}),
+        RoleRequest::DeleteRole {
+            role_id,
+            confirmed: None,
+        },
+        json!({"type": "delete_role", "role_id": 5, "confirmed": null}),
     );
 }
 

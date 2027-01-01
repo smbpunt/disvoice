@@ -7,7 +7,9 @@
 
 use disvoice_protocol::{ChannelAction, ChannelId, ChannelType, ErrorCode, FeatureState, UserId};
 
-use super::{Action, ChannelRules, Denied, Powers, RightsTable, authorize, decide};
+use super::{
+    Action, ChannelRules, Decision, Denied, Powers, RightsTable, WhyNot, authorize, decide,
+};
 
 /// Why a user cannot launch music or a video.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -37,14 +39,23 @@ pub(crate) fn may_launch(
     state: FeatureState,
     channel: &ChannelRules,
 ) -> Result<(), LaunchRefusal> {
-    match state {
-        FeatureState::Enabled => {}
-        FeatureState::Disabled => return Err(LaunchRefusal::Disabled),
+    let launching = match channel.channel_type {
+        ChannelType::Voice => decide(powers, channel.policy.action(ChannelAction::Launch)),
+        ChannelType::Text => Decision::Denied(WhyNot::Nobody),
+    };
+    match while_switched(state, launching) {
+        Decision::Allowed(_) => Ok(()),
+        Decision::Denied(WhyNot::SwitchedOff) => Err(LaunchRefusal::Disabled),
+        Decision::Denied(_) => Err(LaunchRefusal::Forbidden),
     }
-    let launching = channel.policy.action(ChannelAction::Launch);
-    match channel.channel_type {
-        ChannelType::Voice if decide(powers, launching).is_allowed() => Ok(()),
-        ChannelType::Voice | ChannelType::Text => Err(LaunchRefusal::Forbidden),
+}
+
+/// What becomes of `decision`, on what plays, while music and videos are in
+/// `state`: nobody does it once they are switched off, admins included (F542).
+pub(super) fn while_switched(state: FeatureState, decision: Decision) -> Decision {
+    match state {
+        FeatureState::Enabled => decision,
+        FeatureState::Disabled => Decision::Denied(WhyNot::SwitchedOff),
     }
 }
 

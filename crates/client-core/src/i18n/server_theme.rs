@@ -288,6 +288,7 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken

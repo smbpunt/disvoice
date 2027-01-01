@@ -289,6 +289,6 @@ fn settings_in(event: &ServerEvent, scope: SettingsScope) -> Option<Box<ScopeSet
             scope: told,
             settings,
         } => (*told == scope).then(|| settings.clone()),
-        SettingsEvent::SettingsChanged => None,
+        SettingsEvent::SettingsChanged | SettingsEvent::AccessExplained { .. } => None,
     }
 }

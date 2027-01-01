@@ -1,10 +1,11 @@
 //! Writing of the roles, on the database thread: each job reads the rights,
 //! judges by them and writes in a single transaction.
 
-use disvoice_protocol::{RoleKind, Timestamp, UserId};
+use disvoice_protocol::{ImpactId, RoleKind, Timestamp, UserId};
 
 use super::RolesReader;
-use super::plan::{Plan, RoleEdit, RoleRefused, plan};
+use super::plan::{Asks, Plan, RoleEdit, RoleRefused, plan};
+use crate::agreement::{Consequences, Unconfirmed, deletion_of, opened_by};
 use crate::moderation::{AdminKeys, UserDirectory, removes_last_admin};
 use crate::provisioning::Atomic;
 use crate::rights::{Action, Denied, Gesture, OwnRights, Role, authorize};
@@ -23,6 +24,9 @@ pub(super) enum RoleError {
     /// Nobody has this identifier.
     #[error("unknown member")]
     UnknownTarget,
+    /// It does what nobody agreed to (F596, F609).
+    #[error(transparent)]
+    Unconfirmed(#[from] Unconfirmed),
     /// The server would have no admin left (F594).
     #[error("last admin")]
     LastAdmin,
@@ -32,16 +36,19 @@ pub(super) enum RoleError {
 }
 
 /// Changes the list of the roles for `by`, an admin; returns the rights before
-/// and after. A deleted role leaves the lists of the channels (X196).
+/// and after. A deleted role leaves the lists of the channels (X196). What it
+/// does to who sees them is written only if it is `confirmed`.
 pub(super) fn edit(
     store: &mut SqliteStore,
     by: UserId,
     edit: RoleEdit,
+    confirmed: Option<ImpactId>,
 ) -> Result<Change, RoleError> {
     store.atomically(|store| {
         authorize(store.powers_now(by)?, Action::ManageRoles)?;
         let before = Access::now(store)?;
         let known = before.roles.list();
+        let asks = edit.asks();
         match plan(known, edit)? {
             Plan::Create(role, rank) => {
                 let id = store.insert_role(&role)?;
@@ -65,6 +72,15 @@ pub(super) fn edit(
             }
         }
         let after = Access::now(store)?;
+        match asks {
+            Asks::Nothing => {}
+            Asks::Opened => Consequences::Channels {
+                opened: opened_by(&before, &after)?,
+                shortened: Vec::new(),
+            }
+            .agreed(confirmed)?,
+            Asks::Deleted(role) => deletion_of(role, &before, &after)?.agreed(confirmed)?,
+        }
         Ok(Change { before, after })
     })
 }

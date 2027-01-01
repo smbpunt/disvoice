@@ -26,6 +26,7 @@ impl AppModel {
         // there or lost.
         if matches!(event.kind, ServerEventKind::Synchronized) {
             tab.retention_sent.clear();
+            tab.retention_confirmed = None;
         }
         if let Some(state) = states.state(event.server) {
             tab.follow_retention(|channel| state.channel(channel));

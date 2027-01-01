@@ -57,7 +57,11 @@ fn admin_request(commands: &[Command], action: AdminAction) -> ClientMessage {
 fn set_to(id: u64, value: SettingValue) -> ClientMessage {
     let channel_id = channel(id);
     let scope = SettingsScope::Channel { channel_id };
-    ClientMessage::Settings(SettingsRequest::SetSetting { scope, value })
+    ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope,
+        value,
+        confirmed: None,
+    })
 }
 
 /// F485, F57: the history.

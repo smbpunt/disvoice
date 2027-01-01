@@ -9,10 +9,15 @@ use crate::moderation::AdminKeys;
 use crate::rights::fixtures::{EVERYONE, MEMBER, id};
 
 /// The first role an admin creates.
-const CREATED: u64 = MEMBER + 1;
+pub(super) const CREATED: u64 = MEMBER + 1;
 
 /// Creates the next role, which gives these rights, and gives it to `user`.
-async fn give_new(root: &mut Connection, role: u64, user: Option<UserId>, rights: &[ServerRight]) {
+pub(super) async fn give_new(
+    root: &mut Connection,
+    role: u64,
+    user: Option<UserId>,
+    rights: &[ServerRight],
+) {
     let create = RoleRequest::CreateRole {
         name: disvoice_protocol::RoleName::new(format!("r{role}")).unwrap(),
         color: disvoice_protocol::RoleColor::Pink,
@@ -36,7 +41,7 @@ fn set_right(role: u64, right: ServerRight, state: RightState) -> ClientMessage 
     })
 }
 
-fn grant(user_id: UserId, role: u64) -> ClientMessage {
+pub(super) fn grant(user_id: UserId, role: u64) -> ClientMessage {
     let role_id = id(role);
     ClientMessage::Roles(RoleRequest::GrantRole { user_id, role_id })
 }
@@ -165,7 +170,11 @@ async fn two_crossed_parents_make_no_loop() {
     give_new(&mut first, CREATED, None, &[]).await;
     give_new(&mut first, CREATED + 1, None, &[]).await;
     let under = |role_id, parent_id| {
-        ClientMessage::Roles(RoleRequest::SetRoleParent { role_id, parent_id })
+        ClientMessage::Roles(RoleRequest::SetRoleParent {
+            role_id,
+            parent_id,
+            confirmed: None,
+        })
     };
     let held = world.hold(|_| ()).await;
     let one = first.send(under(a, b)).await.unwrap();

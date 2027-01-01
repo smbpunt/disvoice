@@ -129,6 +129,7 @@ async fn a_change_without_effect_is_told_once() {
             action: ChannelAction::View,
             roles: RoleIds::new(vec![fixtures::id(fixtures::EVERYONE)]).unwrap(),
         },
+        confirmed: None,
     });
     assert_eq!(ask(&mut chief, same).await, Ok(()));
     let role = Role::Member;

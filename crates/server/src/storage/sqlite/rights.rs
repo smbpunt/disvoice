@@ -50,7 +50,7 @@ impl SqliteStore {
     }
 
     /// The rights of everyone.
-    pub(in crate::storage) fn stored_rights(&self) -> Result<StoredRights, StoreError> {
+    pub(crate) fn stored_rights(&self) -> Result<StoredRights, StoreError> {
         Ok(StoredRights {
             roles: self.roles_now()?,
             channels: self.channels_now()?,

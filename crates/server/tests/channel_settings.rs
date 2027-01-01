@@ -11,7 +11,7 @@ mod role_common;
 mod storage_common;
 
 use common::roles::{EVERYONE, MEMBER, grant, role_id};
-use common::settings::{Whom, allow, allow_roles, may, reset, set, set_in};
+use common::settings::{Whom, agreeing, allow, allow_roles, may, reset, reset_all, set, set_in};
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
     CategoryId, ChannelAction, ChannelId, ChannelInfo, ClientMessage, ErrorCode, Followed,
@@ -159,8 +159,7 @@ async fn a_list_is_set_at_each_level_then_given_back() {
     admin.ask(reset(in_channel(jeu), key)).await.0.unwrap();
     let seen = layout(&mut member).await;
     assert!(seen.iter().all(|channel| channel.name.as_str() != "jeu"));
-    let all = SettingsRequest::ResetSettings { scope: category };
-    admin.ask(ClientMessage::Settings(all)).await.0.unwrap();
+    admin.agree(reset_all(category)).await;
     let seen = layout(&mut member).await;
     assert!(may(&seen, "jeu", ChannelAction::View));
     let refused = admin.ask(reset(server, key)).await.0;
@@ -196,12 +195,11 @@ async fn the_value_that_applies_is_told_to_everyone() {
 /// Every request on the settings.
 fn requests(scope: SettingsScope) -> Vec<ClientMessage> {
     let open = allow(ChannelAction::View, Whom::Everyone);
-    let everything = SettingsRequest::ResetSettings { scope };
     vec![
         fetch(scope),
         set(scope, open),
         reset(scope, SettingKey::History),
-        ClientMessage::Settings(everything),
+        reset_all(scope),
     ]
 }
 
@@ -291,8 +289,15 @@ async fn a_deleted_role_leaves_the_lists() {
     assert!(may(&seen, "fermé", ChannelAction::View));
     admin.wait_for(|message| *message == CHANGED).await;
     let role_id = role_id(FIRST_CREATED);
-    let delete = ClientMessage::Roles(RoleRequest::DeleteRole { role_id });
-    let (answer, mut told) = admin.ask(delete).await;
+    let delete = ClientMessage::Roles(RoleRequest::DeleteRole {
+        role_id,
+        confirmed: None,
+    });
+    let asked = admin.ask(delete.clone()).await.0;
+    let Err(ErrorCode::ConfirmationRequired { impact }) = asked else {
+        panic!("{asked:?}");
+    };
+    let (answer, mut told) = admin.ask(agreeing(delete, impact.id)).await;
     answer.unwrap();
     if !told.contains(&CHANGED) {
         told.push(admin.wait_for(|message| *message == CHANGED).await);
@@ -335,6 +340,7 @@ async fn a_moved_channel_follows_its_new_place() {
         channel_id: seul,
         category_id,
         position: Position(0),
+        confirmed: None,
     };
     admin.ask(move_to(Some(category_id))).await.0.unwrap();
     assert_eq!(can(&layout(&mut member).await), [false, false]);

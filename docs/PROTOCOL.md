@@ -58,7 +58,6 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ServerRight` | chaîne | `"manage_channels"`, `"moderate_messages"`, `"moderate_voice"`, `"manage_members"`, `"give_roles"`, `"manage_gifs"` ou `"see_members"` (F598) |
 | `RightState` | chaîne | `"given"` ou `"not_given"` : le rôle donne ce droit par lui-même, ou non |
 | `Protection` | chaîne | `"admin"`, `"manage_members"` ou `"give_roles"` : ce qui protège un membre de qui n'est pas admin (F594, F598) |
-| `MemberFilter` | chaîne | `"everyone"` ou `"visitors"` (qui n'a reçu aucun rôle) |
 | `ServerAccess` | chaîne | `"public"` ou `"password_protected"` |
 | `ChannelType` | chaîne | `"voice"` ou `"text"` (F11) |
 | `SpeakingState` | chaîne | `"speaking"` ou `"silent"` (F25) |
@@ -69,6 +68,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `OwnSettings` | entier | 0 à 15 : nombre de réglages qui ont une valeur propre (F611) |
 | `RoleIds` | liste | numéros de rôles sans doublon, 50 au plus |
 | `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre que saut de ligne, retour chariot et tabulation (elle tient dans une trame, échappement JSON compris) |
+| `ImpactId` | chaîne | SHA-256 de ce qu'une demande ferait, 64 caractères hexadécimaux (F596, F609, F614) |
 | `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux |
 | `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) |
 | `DeletionPolicy` | chaîne | `"refuse"` ou `"allow"` (F89) |
@@ -273,6 +273,8 @@ Un champ de la version 15 qui peut valoir `null` doit être présent : `note` et
 
 Un champ de la version 16 qui peut valoir `null` doit être présent : `query` et `after` de `fetch_offline_members` et de `fetch_bans`, `last_seen` d'`OfflineMember` et d'`OfflineCursor`, `avatar`, `member` de `Ban`. Listes bornées de la version 16, strictement dans l'ordre de la liste : `members` de `offline_members` et `bans` de `bans` (0 à 50).
 
+Un champ de la version 17 qui peut valoir `null` doit être présent, `confirmed` compris. Listes bornées de la version 17 : `channels` de `opened`, `shortened` et `closed` (0 à 50, sans doublon de `channel_id`), `actions` de `access_explained` (0 à 10, sans doublon d'`action`).
+
 Listes bornées de la version 12 : `views` de `set_video_views` (0 à 19) et `tracks` de `sdp_offer` (0 à 27), dont le serveur juge le reste (`invalid_state`, voir « Partage d'écran » et « Vidéos ») ; `views` de `video_views_served` (0 à 19, un état par emplacement, seulement les vues baissées) ; `versions` de `video_versions_wanted` (0 à 2, sans doublon).
 
 ## Connexion et authentification
@@ -423,9 +425,9 @@ Un rôle a un nom, une couleur et un parent, et tous les droits de son parent en
 | C → S | `rename_role` | `role_id`, `name` | admins ; rôles d'office compris |
 | C → S | `set_role_color` | `role_id`, `color` | admins ; rôles d'office compris |
 | C → S | `move_role` | `role_id`, `position` | admins : rang parmi les rôles créés, 0 = le plus haut ; au-delà du dernier, il devient le dernier |
-| C → S | `set_role_parent` | `role_id`, `parent_id` | admins : change le parent, sans déplacer le rôle |
+| C → S | `set_role_parent` | `role_id`, `parent_id`, `confirmed` | admins : change le parent, sans déplacer le rôle ; se confirme s'il ouvre des canaux (« Changements à confirmer ») |
 | C → S | `set_role_right` | `role_id`, `right: <ServerRight>`, `state: <RightState>` | admins : donne un droit au rôle, ou le lui retire |
-| C → S | `delete_role` | `role_id` | admins : supprime le rôle ; ses enfants passent à son parent, ses porteurs le perdent, il quitte les listes des canaux (une liste vidée reste une liste propre, « Admin seulement ») (F596) |
+| C → S | `delete_role` | `role_id`, `confirmed` | admins : supprime le rôle, après confirmation si quelqu'un y perd un canal (« Changements à confirmer ») ; ses enfants passent à son parent, ses porteurs le perdent, il quitte les listes des canaux (une liste vidée reste une liste propre, « Admin seulement ») (F596) |
 | C → S | `grant_role` | `user_id`, `role_id` | donne un rôle à un membre, connecté ou non (F594) |
 | C → S | `revoke_role` | `user_id`, `role_id` | retire un rôle à un membre, connecté ou non (F594) |
 | S → C | `roles_changed` | `roles: <RolesView>` | à chaque session pour qui les rôles ou ses propres droits ont changé : remplace `roles` du `welcome` |
@@ -757,10 +759,10 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `create_category` | `name` | catégorie ajoutée en dernière position |
 | `rename_category` | `category_id`, `name` | |
 | `move_category` | `category_id`, `position` | position bornée au nombre de catégories ; les autres se décalent |
-| `delete_category` | `category_id` | ses canaux passent hors catégorie ; ce qu'ils suivaient vient alors du serveur (F613) |
+| `delete_category` | `category_id`, `confirmed` | ses canaux passent hors catégorie ; ce qu'ils suivaient vient alors du serveur (F613) |
 | `create_channel` | `category_id` (null = hors catégorie), `name`, `channel_type` | canal ajouté en dernière position ; il suit tous les réglages de sa catégorie, ou du serveur (F611) |
 | `rename_channel` | `channel_id`, `name` | |
-| `move_channel` | `channel_id`, `category_id`, `position` | déplacement éventuel vers une autre catégorie : le canal garde ses valeurs propres et prend, pour le reste, celles du nouvel endroit (F613) |
+| `move_channel` | `channel_id`, `category_id`, `position`, `confirmed` | déplacement éventuel vers une autre catégorie : le canal garde ses valeurs propres et prend, pour le reste, celles du nouvel endroit (F613) |
 | `delete_channel` | `channel_id` | supprime aussi son historique et ses fichiers ; les présents dans un canal vocal supprimé le quittent (`voice_left`, `deleted`) |
 
 Après un changement, le serveur envoie la disposition complète, sans les canaux qu'elle ne voit pas, à chaque session pour qui quelque chose y change :
@@ -769,7 +771,7 @@ Après un changement, le serveur envoie la disposition complète, sans les canau
 {"type": "layout_changed", "categories": [<CategoryInfo>…], "channels": [<ChannelInfo>…]}
 ```
 
-Identifiant inconnu : `not_found`.
+Identifiant inconnu : `not_found`. `delete_category` et `move_channel` se confirment s'ils ouvrent un canal ou raccourcissent une garde (« Changements à confirmer »).
 
 ### Réglages des canaux (F604, F611 à F613)
 
@@ -779,14 +781,14 @@ Quinze réglages : dix listes de rôles (« Qui peut ? », une par `ChannelActio
 | --- | --- | --- | --- |
 | C → S | `fetch_settings` | `scope: <SettingsScope>` | demande tous les réglages de cet endroit |
 | S → C | `settings` | `scope`, `settings: <ScopeSettings>` | réponse, au seul demandeur |
-| C → S | `set_setting` | `scope`, puis les champs d'un `SettingValue` | donne une valeur propre |
-| C → S | `reset_setting` | `scope`, puis les champs d'un `SettingKey` | suit de nouveau ce qui est au-dessus |
-| C → S | `reset_settings` | `scope` | de même pour tous les réglages de l'endroit |
+| C → S | `set_setting` | `scope`, les champs d'un `SettingValue`, `confirmed` | donne une valeur propre |
+| C → S | `reset_setting` | `scope`, les champs d'un `SettingKey`, `confirmed` | suit de nouveau ce qui est au-dessus |
+| C → S | `reset_settings` | `scope`, `confirmed` | de même pour tous les réglages de l'endroit |
 | S → C | `settings_changed` | | aux admins, quand un réglage a changé, même par le fichier ou par la suppression d'un rôle ; sans contenu : le client relit ce qu'il montre |
 
 ```json
 {"type": "set_setting", "request_id": 12, "scope": {"kind": "channel", "channel_id": 5},
- "setting": "allowed", "action": "view", "roles": [4]}
+ "setting": "allowed", "action": "view", "roles": [4], "confirmed": null}
 ```
 
 - **Une liste** donne l'action aux rôles cités et à leurs descendants ; un admin fait tout, qu'il y soit ou non. Vide, elle veut dire « Admin seulement » : c'est une valeur propre, pas « suit ». Elle ne cite ni Admin ni Visiteur (`invalid_state`), ni un rôle inconnu (`not_found`).
@@ -796,6 +798,60 @@ Quinze réglages : dix listes de rôles (« Qui peut ? », une par `ChannelActio
 - **Sans effet pour l'instant** : `write`, `react` et `speak` sont gardés, calculés et donnés dans `can`, mais le serveur ne refuse encore rien d'après eux.
 - **Au départ** : Membre pour huit listes, « Admin seulement » pour `mention_everyone` et `control`, historique depuis l'arrivée, mise en forme activée, tout est gardé, 64 kbit/s. Le canal « accueil » du fichier fourni est ouvert à Tout le monde pour `view` et `write` (F597).
 - **Mise en forme** (F199) : le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme (F200).
+
+### Changements à confirmer (F596, F609, F614)
+
+Une demande qui ouvrirait des canaux à plus de rôles, garderait un canal moins longtemps ou retirerait un canal à quelqu'un en supprimant un rôle est refusée une première fois, sans rien écrire : `confirmation_required`, avec ce qu'elle ferait (`impact`). La même demande, renvoyée avec `confirmed: <impact.id>`, s'applique.
+
+```json
+{"type": "error", "request_id": 12, "error": {"code": "confirmation_required", "impact": {
+  "id": <ImpactId>, "kind": "channels",
+  "opened": {"channels": [{"channel_id": 5, "before": [4], "after": [4, 7]}], "total": 1},
+  "shortened": {"channels": [{"channel_id": 6,
+    "before": {"keep_files": "forever", "keep_messages": "forever"},
+    "after": {"keep_files": "days_7", "keep_messages": "forever"}}], "total": 1},
+  "leaving": {"messages": 0, "files": 2, "bytes": 1000}}}}
+
+{"id": <ImpactId>, "kind": "role_deleted", "role_id": 7, "holders": 3,
+ "closed": {"channels": [{"channel_id": 5, "before": [7], "after": []}], "total": 1}}
+```
+
+| Demande | Se confirme si |
+| --- | --- |
+| `move_channel`, `delete_category`, `reset_setting`, `reset_settings`, `set_setting` sur une catégorie ou le serveur | un canal s'ouvre à un rôle qui ne le voyait pas, porté ou non, ou est gardé moins longtemps |
+| `set_setting` sur un canal | le canal est gardé moins longtemps ; choisir qui le voit ne demande rien (X212) |
+| `set_role_parent` | un canal s'ouvre à un rôle qui ne le voyait pas |
+| `delete_role` | un membre, connecté ou non, perd un canal |
+
+- **`confirmed`** : `null` ou un `ImpactId`, toujours présent. Il n'est accepté que si la demande ferait encore exactement ce qu'il désigne, ce qui se vérifie dans la transaction qui écrit. Si l'état a changé entre-temps, rien n'est écrit et `confirmation_required` revient avec les valeurs du moment. S'il n'y a plus rien à confirmer, la demande s'applique.
+- **`before`, `after`** : pour une liste, les rôles qui voient le canal, descendants compris, du plus haut au plus bas et sans Admin ; vide, les admins seuls. Pour une garde, les deux durées du canal. Un canal qui a sa propre valeur n'est pas concerné.
+- **Listes** : 50 canaux au plus dans chacune (`MAX_IMPACT_CHANNELS`), `total` les compte tous, et l'identifiant les couvre tous.
+- **`leaving`** : ce que le premier nettoyage effacerait, additionné sur tous les canaux raccourcis. Il change à chaque seconde : il n'est pas dans l'identifiant.
+- **`holders`** : combien de membres ont reçu le rôle ; `closed`, les canaux qu'au moins un membre ne verrait plus.
+- **Sans être admin** : ce qui ouvre un canal répond `channel_would_open`, avec ou sans `confirmed` (F599). Ce qui raccourcit seulement se confirme comme pour un admin, avec les durées et les nombres, sans aucun rôle.
+- **Le fichier de configuration** ne demande rien ici : il a son plan (X212).
+
+### Voir comme (F610)
+
+Ce qu'un rôle ou un membre peut faire dans un canal, et pourquoi. Réservé aux admins (`forbidden` sinon) ; canal, rôle ou membre inconnu, `not_found`. Rien n'est changé ni annoncé.
+
+| Sens | Message | Champs | Effet |
+| --- | --- | --- | --- |
+| C → S | `explain_access` | `channel_id`, `subject` | `subject` : `{"kind": "role", "role_id"}`, comme si c'était son seul rôle, ou `{"kind": "member", "user_id"}`, connecté ou non |
+| S → C | `access_explained` | `channel_id`, `subject`, `actions` | réponse, au seul demandeur : une entrée par action qui existe dans ce canal |
+
+```json
+{"type": "access_explained", "channel_id": 5, "subject": {"kind": "member", "user_id": 7},
+ "actions": [
+  {"action": "view", "answer": "yes",
+   "why": {"kind": "role", "role_id": 4, "from": {"kind": "category", "category_id": 2}}},
+  {"action": "share", "answer": "no",
+   "why": {"kind": "roles", "roles": [7], "from": {"kind": "server"}}}]}
+```
+
+- **Oui** (`why.kind`) : `admin` ; `role`, grâce à ce rôle, le plus haut de ceux qui le permettent, par la liste réglée à `from` ; `moved`, parle parce qu'un modérateur l'y a déplacé (F110).
+- **Non** : `roles`, il faut un de ces rôles, ceux que cite la liste réglée à `from` (vide, « Admin seulement ») ; `hidden`, il ne voit pas le canal, avec la liste de `view` ; `switched_off`, la musique et les vidéos sont désactivées (F542), pour `launch` et `control`.
+- La réponse et sa raison viennent de la décision que rencontrent les vraies demandes. `write`, `react` et `speak` suivent leur liste, que le serveur n'applique pas encore.
 
 ## Vocal
 
@@ -1138,7 +1194,7 @@ Précisions :
 - un message retiré par un nettoyage (rétention comprise) envoie `view_refreshed` à toute session qui lit le canal, même si son compte de non-lus ne change pas ;
 - `storage_alert` part aux admins connectés à chaque changement de sa valeur (une part qui passe de 80 à 81 % compte ; la ligne des journaux, elle, n'est écrite que quand le seuil est franchi, dans un sens ou dans l'autre), et dans `welcome` (`none` pour un membre). La part est arrondie à l'entier inférieur et plafonnée à 100. Sur un système où la place du disque ne se lit pas, `disk_free_bytes` et `disk_total_bytes` valent `0` et `disk` est absent de l'alerte ;
 - `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. `avatars_bytes` compte une fois chaque contenu tenu par une photo de profil ; un contenu partagé avec une pièce jointe compte aussi dans `files_bytes`. Un contenu partagé par la banque, des messages ou des photos ne quitte le disque qu'avec sa dernière référence ;
-- les passes de rétention tournent une à la fois dans une seule tâche ; `set_setting`, `reset_setting`, `reset_settings`, un déplacement et une configuration qui changent une garde demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 100 messages, une transaction chacune, avec une courte pause entre deux ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
+- les passes de rétention tournent une à la fois dans une seule tâche ; `set_setting`, `reset_setting`, `reset_settings`, un déplacement, une suppression de catégorie et une configuration qui changent une garde demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 100 messages, une transaction chacune, avec une courte pause entre deux ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
 - une diffusion qui échoue après le nettoyage est journalisée, les autres partent, et `cleanup_applied` dit ce qui est parti.
 
 ## Modération vocale (F108–F111)
@@ -1463,10 +1519,10 @@ Les membres hors ligne demandent `manage_members` ou `give_roles`, les bannissem
 | S → C | `members_changed` | aucun | à qui peut lire les membres hors ligne : ces listes ont pu changer, à redemander si elles sont affichées |
 
 ```json
-{"type": "fetch_offline_members", "request_id": 8, "query": null, "filter": "everyone", "after": {"last_seen": 1767100000000, "user_id": 12}}
+{"type": "fetch_offline_members", "request_id": 8, "query": null, "filter": {"kind": "everyone"}, "after": {"last_seen": 1767100000000, "user_id": 12}}
 ```
 
-- **Membres hors ligne** : tous les membres connus du serveur, sauf ceux que le demandeur voit connectés, lui-même et les bannis. Du dernier parti au plus ancien, ceux sans date à la fin, puis par `user_id`. Avec `filter: "visitors"`, seulement ceux qui n'ont reçu aucun rôle ; il se combine avec la recherche.
+- **Membres hors ligne** : tous les membres connus du serveur, sauf ceux que le demandeur voit connectés, lui-même et les bannis. Du dernier parti au plus ancien, ceux sans date à la fin, puis par `user_id`. `filter` (`MemberFilter`) : `{"kind": "everyone"}`, tous ; `{"kind": "visitors"}`, seulement ceux qui n'ont reçu aucun rôle ; `{"kind": "role", "role_id"}`, ceux qui ont reçu ce rôle (`not_found` s'il n'existe pas). Il se combine avec la recherche.
 - **Bannissements** : ceux en cours, identités jamais venues comprises, du plus récent au plus ancien, puis par clé. Un bannissement expiré n'y est plus, et son membre redevient hors ligne ; rien ne l'annonce.
 - **Recherche** : sur le pseudo, par la règle de `search_members` (F321). Le bannissement d'une identité jamais venue se trouve par le début de sa clé publique en hexadécimal.
 - **Pages** : `after` est la dernière ligne reçue, et la page donne ce qui la suit dans l'ordre, qu'elle soit encore dans la liste ou non : une liste qui bouge entre deux pages ne fait ni trou ni doublon. `state` dit s'il en reste (`more`), `total` compte toute la liste, ou tous les résultats de la recherche. La pire page fait 25 Kio, sous `MAX_PAGE_BYTES`.
@@ -1533,6 +1589,7 @@ Règles :
 | `channel_would_open` | | sans être admin, ce changement montrerait un canal à des rôles qui ne le voient pas (F599) |
 | `holds_hidden_channel` | | la catégorie à supprimer contient un canal que l'appelant ne voit pas (F599) |
 | `channel_would_be_hidden` | | l'appelant ne verrait pas ce qu'il crée à cet endroit (F599) |
+| `confirmation_required` | `impact` | rien n'est changé : ce que ferait la demande, à confirmer (« Changements à confirmer ») |
 | `role_cycle` | | parent d'un rôle qui est ce rôle ou en descend (F592) |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
 | `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair |
@@ -1577,7 +1634,7 @@ Version 15 : aucun code de plus. `forbidden` vaut aussi pour `move_playback_entr
 
 Version 16 : aucun code de plus. `forbidden` vaut aussi pour `fetch_offline_members` et `fetch_bans` sans le droit de les lire.
 
-Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channel_would_be_hidden`.
+Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channel_would_be_hidden`, `confirmation_required`.
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
@@ -1680,6 +1737,7 @@ Historique des versions :
 - **V1.15, T262** : l'onglet « Membres » du client demande ces listes, et les relit à chaque `members_changed`. Aucun message ne change.
 - **V1.16, T267** : version 17 ; les messages de « Rôles », `standing` à la place de `role`, `author_role`, `ServerSnapshot.roles`, `filter` de `fetch_offline_members` et `role_cycle`. `set_role` et `role_changed` sont retirés. Migration `0029` (rôles, droits, porteurs ; `admin_keys` y est recopiée).
 - **V1.16, T269** : toujours version 17 ; les messages de « Réglages des canaux », `can` et `own_settings` des canaux, les trois refus de F599 et la limite de 128 Kio de l'état complet. `set_channel_bitrate`, `set_channel_history`, `set_channel_audience`, `set_channel_share`, `set_channel_webcam`, `set_channel_playback`, `set_channel_formatting`, `set_channel_files`, `set_channel_retention`, `default_bitrate_changed` et `default_bitrate` sont retirés. Configuration version 3. Migration `0030` : tous les canaux suivent le serveur, qui prend les valeurs de départ ; `write`, `react` et `speak` ne sont pas encore appliqués.
+- **V1.16, T271** : toujours version 17 ; `confirmation_required` et `confirmed` sur les sept demandes de « Changements à confirmer », `explain_access` et `access_explained`, `filter` de `fetch_offline_members` par rôle. Le client confirme la garde d'un canal ; les autres demandes s'affichent comme un refus jusqu'à T274. Pas de migration.
 
 Limites connues de la V1 :
 

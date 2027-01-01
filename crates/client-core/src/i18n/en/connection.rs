@@ -88,6 +88,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::NotFound => "Not found (deleted in the meantime?)",
         ErrorCode::InvalidState => "Not possible right now",
         ErrorCode::RoleCycle => "Not possible: that role already has the rights of this one",
+        ErrorCode::ConfirmationRequired { .. } => {
+            "Nothing changed: this change must be confirmed first"
+        }
         ErrorCode::ChannelWouldOpen => {
             "Not possible: roles that do not see this channel would see it. Only an admin can do that."
         }

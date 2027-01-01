@@ -2,8 +2,8 @@
 //! read, deletion shown then confirmed, retention, limits (F255 to F260).
 
 use disvoice_protocol::{
-    ApplyCleanup, ChannelId, CleanupAction, ClientMessage, DeletionPolicy, FileRequest,
-    SettingsRequest, SettingsScope,
+    ApplyCleanup, ChannelId, CleanupAction, ClientMessage, DeletionPolicy, ErrorCode, FileRequest,
+    ImpactId, ImpactKind, Kept, SettingValue, SettingsRequest, SettingsScope,
 };
 
 use super::super::super::command::{Asked, Command, Purpose};
@@ -11,12 +11,13 @@ use super::super::super::intent::{AdminIntent, AdminTab, CleanupChoice, StorageI
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::panels::storage::{
-    Removal, Removing, RetentionDraft, Stage, parse_days, rule,
+    Removal, Removing, RetentionDraft, RetentionStep, Stage, parse_days, rule,
 };
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::{PendingCleanup, StorageAsk, StorageState, admin_panel, preview, read};
 use crate::i18n::{StorageAction, StorageLabel};
+use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
     pub(in super::super) fn storage_intent(
@@ -146,7 +147,9 @@ fn confirm(
         }
         Removal::Retention(draft) => {
             panel.storage.removing = None;
-            set_retention(panel, states, draft)
+            let sent = set_retention(panel, states, (draft, RetentionStep::Confirmed));
+            panel.storage.retention_confirmed = (!sent.is_empty()).then_some(draft);
+            sent
         }
     }
 }
@@ -171,6 +174,10 @@ fn keep(
     if chosen == current {
         return Vec::new();
     }
+    if panel.storage.is_shortening(channel) {
+        panel.error = Some(rule(StorageLabel::CleanupRunning));
+        return Vec::new();
+    }
     if current.is_shortened_by(chosen) {
         if panel.storage.applying() {
             panel.error = Some(rule(StorageLabel::CleanupRunning));
@@ -178,7 +185,7 @@ fn keep(
         }
         return preview(panel, storage, Removal::Retention(chosen), None);
     }
-    set_retention(panel, states, chosen)
+    set_retention(panel, states, (chosen, RetentionStep::Chosen))
 }
 
 /// `set_setting` for the duration that changes; the choice is kept until the
@@ -186,7 +193,7 @@ fn keep(
 fn set_retention(
     panel: &mut AdminPanel,
     states: &dyn ServerStates,
-    draft: RetentionDraft,
+    (draft, step): (RetentionDraft, RetentionStep),
 ) -> Vec<Command> {
     let server = panel.server;
     let state = states.state(server);
@@ -195,15 +202,95 @@ fn set_retention(
     };
     let values = panel.storage.durations(info).changed_to(draft);
     panel.storage.await_retention(draft);
+    let sent = values.map(|value| duration(server, (draft, step), value, None));
+    sent.collect()
+}
+
+fn duration(
+    server: ServerId,
+    (draft, step): (RetentionDraft, RetentionStep),
+    value: SettingValue,
+    confirmed: Option<ImpactId>,
+) -> Command {
     let scope = SettingsScope::Channel {
         channel_id: draft.channel,
     };
-    let sent = values.map(|value| Command::Request {
+    let request = SettingsRequest::SetSetting {
+        scope,
+        value,
+        confirmed,
+    };
+    Command::Request {
         server,
-        message: ClientMessage::Settings(SettingsRequest::SetSetting { scope, value }),
-        purpose: Purpose::Retention(draft),
-    });
-    sent.collect()
+        message: ClientMessage::Settings(request),
+        purpose: Purpose::Retention(draft, step),
+    }
+}
+
+impl AppModel {
+    /// The durations sent are applied, agreed to, or refused (F258, F614).
+    pub(in crate::app::model) fn retention_answered(
+        &mut self,
+        server: ServerId,
+        (sent, step): (RetentionDraft, RetentionStep),
+        result: Result<(), RequestError>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let panel = admin_panel(&mut self.panel).filter(|panel| panel.server == server);
+        let mut tab = panel.map(|panel| &mut panel.storage);
+        let replaced = tab.as_ref().is_some_and(|tab| tab.has_replaced(sent));
+        if let Err(error) = &result
+            && !replaced
+            && let Some(agreed) = retention_agreed(server, (sent, step), error)
+        {
+            return vec![agreed];
+        }
+        if let Some(tab) = tab.as_mut() {
+            tab.retention_settled(sent);
+        }
+        match result {
+            Ok(()) => Vec::new(),
+            Err(error) => {
+                let refused = Purpose::Retention(sent, step);
+                self.request_refused(server, refused, &error, states)
+            }
+        }
+    }
+}
+
+/// The durations that were shown and confirmed, sent again with the agreement
+/// that the server asks for (F614). `None` if it would do anything else than
+/// what was shown, or if it asks a second time: that is a refusal.
+fn retention_agreed(
+    server: ServerId,
+    (draft, step): (RetentionDraft, RetentionStep),
+    error: &RequestError,
+) -> Option<Command> {
+    let RequestError::Rejected(ErrorCode::ConfirmationRequired { impact }) = error else {
+        return None;
+    };
+    let ImpactKind::Channels {
+        opened, shortened, ..
+    } = &impact.kind
+    else {
+        return None;
+    };
+    let [change] = shortened.channels.as_slice() else {
+        return None;
+    };
+    let durations = |kept: Kept| RetentionDraft {
+        channel: change.channel_id,
+        keep_files: kept.keep_files,
+        keep_messages: kept.keep_messages,
+    };
+    let shown = opened.total == 0 && shortened.total == 1 && durations(change.after) == draft;
+    if step != RetentionStep::Confirmed || !shown {
+        return None;
+    }
+    // One of the two at a time: the other is that of the server.
+    let value = durations(change.before).changed_to(draft).next()?;
+    let agreed = (draft, RetentionStep::Agreed);
+    Some(duration(server, agreed, value, Some(impact.id)))
 }
 
 /// `set_storage_limits` with the sizes and the alert threshold typed, then

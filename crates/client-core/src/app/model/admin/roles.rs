@@ -107,7 +107,10 @@ pub(super) fn act(
 }
 
 fn delete(role_id: RoleId) -> Asked {
-    let request = RoleRequest::DeleteRole { role_id };
+    let request = RoleRequest::DeleteRole {
+        role_id,
+        confirmed: None,
+    };
     (request, AdminAction::DeleteRole)
 }
 
@@ -118,7 +121,11 @@ fn set_color(role_id: RoleId, color: NamedColor) -> Asked {
 }
 
 fn set_parent(role_id: RoleId, parent_id: RoleId) -> Asked {
-    let request = RoleRequest::SetRoleParent { role_id, parent_id };
+    let request = RoleRequest::SetRoleParent {
+        role_id,
+        parent_id,
+        confirmed: None,
+    };
     (request, AdminAction::RoleParent)
 }
 

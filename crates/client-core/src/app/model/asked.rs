@@ -90,6 +90,9 @@ impl AppModel {
             (Purpose::Admin(AdminAction::CreateRole), Err(error)) => {
                 self.role_not_created(server, &error, states)
             }
+            (Purpose::Retention(sent, step), result) => {
+                self.retention_answered(server, (sent, step), result, states)
+            }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };

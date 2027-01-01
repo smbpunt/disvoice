@@ -3,6 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::binary::ImpactId;
+use crate::types::explain::{AccessSubject, ExplainedActions};
+use crate::types::ids::ChannelId;
 use crate::types::settings::{ScopeSettings, SettingKey, SettingValue, SettingsScope};
 
 /// Request on the settings of the channels, tagged by the `type` field;
@@ -23,6 +26,10 @@ pub enum SettingsRequest {
         /// and `roles`, or the field named like the setting.
         #[serde(flatten)]
         value: SettingValue,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Gives a setting back to what is above: the category or the server.
     ResetSetting {
@@ -31,11 +38,27 @@ pub enum SettingsRequest {
         /// Setting: in JSON, the fields `setting`, and `action` for a list.
         #[serde(flatten)]
         key: SettingKey,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Gives every setting of a scope back to what is above.
     ResetSettings {
         /// Category or channel.
         scope: SettingsScope,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
+    },
+    /// « See as »: asks what a role or a member may do in a channel, and why
+    /// (F610); answer `access_explained`. Nothing changes, and nobody is told.
+    ExplainAccess {
+        /// Channel.
+        channel_id: ChannelId,
+        /// Role or member.
+        subject: AccessSubject,
     },
 }
 
@@ -50,6 +73,15 @@ pub enum SettingsEvent {
         scope: SettingsScope,
         /// Its settings.
         settings: Box<ScopeSettings>,
+    },
+    /// Answer to `explain_access`.
+    AccessExplained {
+        /// Channel.
+        channel_id: ChannelId,
+        /// Role or member.
+        subject: AccessSubject,
+        /// Each action that exists there: yes or no, and why.
+        actions: ExplainedActions,
     },
     /// Something changed in the settings of a scope, or in what it follows:
     /// what is open is to be read again.

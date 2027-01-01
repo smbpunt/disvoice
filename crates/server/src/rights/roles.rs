@@ -10,9 +10,11 @@
 
 mod view;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use disvoice_protocol::{RoleColor, RoleId, RoleKind, RoleName, ServerRight, UserId};
+use disvoice_protocol::{
+    RoleColor, RoleId, RoleIds, RoleKind, RoleName, ServerRight, UserId, ValidationError,
+};
 
 use super::Powers;
 use crate::channel_settings::RoleList;
@@ -76,7 +78,7 @@ pub(crate) fn descends_from(list: &[Role], id: RoleId, ancestor: RoleId) -> bool
 }
 
 /// Set of roles: the bit `n` is the role of rank `n`, 0 being the highest.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(super) struct RoleSet(u64);
 
 impl RoleSet {
@@ -208,20 +210,67 @@ impl Roles {
 
     /// What this identity may do on the server; `None` if it is unknown.
     pub(crate) fn powers_of(&self, user: UserId) -> Option<Powers> {
-        let held = *self.holders.get(&user)?;
+        self.holders.get(&user).map(|held| self.powers_with(*held))
+    }
+
+    /// What someone may do whose only role is this one, with that of everybody
+    /// (F610); `None` if it does not exist.
+    pub(crate) fn powers_of_role(&self, role: RoleId) -> Option<Powers> {
+        let rank = self.list.iter().position(|known| known.id == role)?;
+        Some(self.powers_with(RoleSet::single(rank).with(self.everyone)))
+    }
+
+    fn powers_with(&self, held: RoleSet) -> Powers {
         let highest = |set: RoleSet| Some(self.list.get(held.highest_in(set)?)?.id);
-        Some(Powers {
+        Powers {
             held,
             admin: highest(self.admin),
             everyone: highest(self.everyone),
             rights: self.giving.map(highest),
-        })
+        }
     }
 
     /// Everyone that a list of roles allows: those roles and their descendants,
     /// and the admins, whom no list stops (F604).
     pub(super) fn covered(&self, list: &RoleList) -> RoleSet {
         union(&self.families, list.ids().iter().copied()).with(self.admin)
+    }
+
+    /// The roles of a list that exist, alone.
+    pub(super) fn named(&self, list: &RoleList) -> RoleSet {
+        let ranked = self.list.iter().enumerate();
+        let named = ranked.filter(|(_, role)| list.ids().contains(&role.id));
+        named.fold(RoleSet::EMPTY, |set, (rank, _)| {
+            set.with(RoleSet::single(rank))
+        })
+    }
+
+    /// The role of this rank.
+    pub(super) fn ranked(&self, rank: usize) -> Option<&Role> {
+        self.list.get(rank)
+    }
+
+    /// The roles of this set, from the highest, without that of the admins: no
+    /// list stops them, and none names them.
+    pub(super) fn ids_in(&self, set: RoleSet) -> Result<RoleIds, ValidationError> {
+        let ranks = set.without(self.admin).ranks();
+        let roles = ranks.filter_map(|rank| self.list.get(rank));
+        RoleIds::new(roles.map(|role| role.id).collect())
+    }
+
+    /// How many known identities were given this role (F596).
+    pub(crate) fn holders_of(&self, role: RoleId) -> usize {
+        let users = self.holders.keys();
+        users.filter(|user| self.holds(**user, role)).count()
+    }
+
+    /// One identity for each set of roles that some have, in `self` and in
+    /// `after`: whoever has the same ones may do the same things.
+    pub(super) fn kinds_of_holders(&self, after: &Self) -> Vec<UserId> {
+        let mut seen = HashSet::new();
+        let holders = self.holders.iter();
+        let kinds = holders.filter(|(user, held)| seen.insert((**held, after.holders.get(*user))));
+        kinds.map(|(user, _)| *user).collect()
     }
 
     /// Is the role of everybody in this set?

@@ -3,6 +3,7 @@
 //! applies to a channel, and to whom, is computed from them in one place,
 //! `rights::channels`.
 
+mod explain;
 mod request;
 mod view;
 

@@ -22,6 +22,8 @@ pub(crate) enum Why {
         /// Where the list is set.
         level: Level,
     },
+    /// One was moved into this voice without seeing it, and speaks there (F110).
+    Moved,
     /// It is one's own message, video or profile.
     Own,
     /// One takes part in the conversation, where no role counts.
@@ -44,6 +46,8 @@ pub(crate) enum WhyNot {
         /// Where the list is set.
         level: Level,
     },
+    /// Music and videos are switched off for the server (F542).
+    SwitchedOff,
     /// For the admins only.
     AdminsOnly,
     /// Nobody may, admins included.

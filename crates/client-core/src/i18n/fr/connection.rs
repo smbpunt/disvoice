@@ -89,6 +89,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::NotFound => "Introuvable (supprimé entre-temps ?)",
         ErrorCode::InvalidState => "Action impossible pour l'instant",
         ErrorCode::RoleCycle => "Impossible : ce rôle a déjà les droits de celui-ci",
+        ErrorCode::ConfirmationRequired { .. } => {
+            "Rien n'est changé : ce changement doit d'abord être confirmé"
+        }
         ErrorCode::ChannelWouldOpen => {
             "Impossible : des rôles qui ne voient pas ce canal le verraient. Seul un admin peut le faire."
         }

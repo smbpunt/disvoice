@@ -94,6 +94,7 @@ fn all_client_messages() -> Vec<ClientMessage> {
         },
         DeleteCategory {
             category_id: category(1),
+            confirmed: None,
         },
         CreateChannel {
             category_id: None,
@@ -108,6 +109,7 @@ fn all_client_messages() -> Vec<ClientMessage> {
             channel_id: channel(2),
             category_id: Some(category(1)),
             position: Position(0),
+            confirmed: None,
         },
         DeleteChannel {
             channel_id: channel(2),

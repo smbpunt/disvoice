@@ -25,6 +25,7 @@ pub(super) fn listing(channel_id: ChannelId, action: ChannelAction, open: bool) 
     ClientMessage::Settings(SettingsRequest::SetSetting {
         scope: SettingsScope::Channel { channel_id },
         value: SettingValue::Allowed { action, roles },
+        confirmed: None,
     })
 }
 

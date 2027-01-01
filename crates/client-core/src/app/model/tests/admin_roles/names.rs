@@ -100,6 +100,7 @@ fn a_role_is_deleted_in_two_presses() {
     advance(&mut harness, Duration::from_secs(1));
     let deleted = RoleRequest::DeleteRole {
         role_id: role(HELPER),
+        confirmed: None,
     };
     assert_eq!(press(&mut harness, HELPER), Some(deleted));
     let gone = refuse(&mut harness, AdminAction::DeleteRole, ErrorCode::NotFound);

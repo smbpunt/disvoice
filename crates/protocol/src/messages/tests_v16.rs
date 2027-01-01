@@ -58,7 +58,7 @@ fn a_page_is_asked_from_the_last_row_received() {
     };
     assert_request(
         first,
-        json!({"type": kind, "query": null, "filter": "everyone", "after": null}),
+        json!({"type": kind, "query": null, "filter": {"kind": "everyone"}, "after": null}),
     );
     for last_seen in [Some(Timestamp(9)), None] {
         let next = MemberRequest::FetchOfflineMembers {
@@ -72,7 +72,7 @@ fn a_page_is_asked_from_the_last_row_received() {
         let after = json!({"last_seen": last_seen, "user_id": 4});
         assert_request(
             next,
-            json!({"type": kind, "query": "bo", "filter": "visitors", "after": after}),
+            json!({"type": kind, "query": "bo", "filter": {"kind": "visitors"}, "after": after}),
         );
         assert!(!accepts::<OfflineCursor>(without(&after, "last_seen")));
     }

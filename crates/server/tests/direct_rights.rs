@@ -11,7 +11,7 @@ mod files_common;
 mod gifs_common;
 mod raw_common;
 
-use common::settings::{Whom, allow, reset, set_in};
+use common::settings::{Whom, allow, reset, reset_all, set_in};
 use common::{Client, config_with_admin, start_server};
 use direct_common::{chat_events, direct_with, received};
 use disvoice_protocol::{
@@ -153,9 +153,7 @@ fn channel_requests(place: ChannelId, user: UserId) -> Vec<ClientMessage> {
             SettingsScope::Channel { channel_id: place },
             SettingKey::Bitrate,
         ),
-        ClientMessage::Settings(SettingsRequest::ResetSettings {
-            scope: SettingsScope::Channel { channel_id: place },
-        }),
+        reset_all(SettingsScope::Channel { channel_id: place }),
         ClientMessage::Settings(SettingsRequest::FetchSettings {
             scope: SettingsScope::Channel { channel_id: place },
         }),

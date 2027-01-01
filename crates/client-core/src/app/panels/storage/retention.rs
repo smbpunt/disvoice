@@ -22,6 +22,18 @@ pub(crate) struct RetentionDraft {
     pub(crate) keep_messages: Retention,
 }
 
+/// Where a change of the durations stands. The server asks for an agreement to
+/// shorter ones, whose identifier it gives (F614).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RetentionStep {
+    /// Sent as soon as chosen: nothing was to be shown.
+    Chosen,
+    /// Sent once what it removes was shown, and confirmed.
+    Confirmed,
+    /// Sent again with the agreement to the same durations.
+    Agreed,
+}
+
 impl RetentionDraft {
     /// The durations a channel has.
     pub(crate) fn of(channel: &ChannelInfo) -> Self {
@@ -84,6 +96,26 @@ impl StoragePanel {
         self.retention_sent
             .retain(|other| other.channel != sent.channel);
         self.retention_sent.push(sent);
+    }
+
+    /// Does the server still have to answer to shorter durations confirmed for
+    /// this channel?
+    pub(crate) fn is_shortening(&self, channel: ChannelId) -> bool {
+        let confirmed = self.retention_confirmed;
+        confirmed.is_some_and(|confirmed| confirmed.channel == channel)
+    }
+
+    /// The server answered for good about these durations.
+    pub(crate) fn retention_settled(&mut self, sent: RetentionDraft) {
+        if self.retention_confirmed == Some(sent) {
+            self.retention_confirmed = None;
+        }
+    }
+
+    /// Have other durations been sent for the same channel since these?
+    pub(crate) fn has_replaced(&self, sent: RetentionDraft) -> bool {
+        let mut since = self.retention_sent.iter();
+        since.any(|other| other.channel == sent.channel && *other != sent)
     }
 
     /// The server refused these; others sent since are still awaited. What

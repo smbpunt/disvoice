@@ -125,7 +125,7 @@ fn places() -> String {
 
 /// F599: whoever manages the channels opens none of them: each move, each
 /// deletion that would is refused with its reason, and does nothing. An admin
-/// does it.
+/// does it, once they agreed to what opens.
 #[tokio::test]
 async fn whoever_manages_the_channels_opens_none() {
     let mut world = world(&places()).await;
@@ -144,18 +144,22 @@ async fn whoever_manages_the_channels_opens_none() {
         category_id: offices,
     };
     let managers = allow_roles(ChannelAction::View, &[FIRST_CREATED]);
-    admin.ask(set(scope, managers)).await.0.unwrap();
+    admin.agree(set(scope, managers)).await;
     let move_to = |channel_id, category_id| ClientMessage::MoveChannel {
         channel_id,
         category_id,
         position: Position(0),
+        confirmed: None,
     };
     let create = |category_id| ClientMessage::CreateChannel {
         category_id,
         name: ChannelName::new("nouveau").unwrap(),
         channel_type: ChannelType::Text,
     };
-    let delete = |category_id| ClientMessage::DeleteCategory { category_id };
+    let delete = |category_id| ClientMessage::DeleteCategory {
+        category_id,
+        confirmed: None,
+    };
     let refusals = [
         (move_to(members, Some(all)), ErrorCode::ChannelWouldOpen),
         (move_to(office, Some(mixed)), ErrorCode::ChannelWouldOpen),
@@ -173,9 +177,15 @@ async fn whoever_manages_the_channels_opens_none() {
     // Closing one is theirs, as long as they still see it.
     manager.ask(move_to(open, Some(mixed))).await.0.unwrap();
     manager.ask(create(Some(mixed))).await.0.unwrap();
-    for (request, _) in refusals {
-        let answer = admin.ask(request.clone()).await.0;
-        assert_eq!(answer, Ok(()), "{request:?}");
+    for (rank, (request, _)) in refusals.into_iter().enumerate() {
+        // The third and the fourth find the office already shown; the last one
+        // holds the channel just created there.
+        if [0, 1, 6].contains(&rank) {
+            admin.agree(request).await;
+        } else {
+            let answer = admin.ask(request.clone()).await.0;
+            assert_eq!(answer, Ok(()), "{request:?}");
+        }
     }
     world.server.shutdown().await;
 }

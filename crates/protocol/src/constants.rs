@@ -368,6 +368,9 @@ pub const MAX_THEME_BACKGROUND_AREA: u64 = 3_686_400;
 
 /// Most roles of a server, built-in ones included (F592).
 pub const MAX_ROLES: usize = 50;
+
+/// Most channels listed by an impact, the total being told beside them (F609).
+pub const MAX_IMPACT_CHANNELS: usize = 50;
 /// Maximum length of the name of a role, in characters (F592).
 pub const MAX_ROLE_NAME_CHARS: usize = 32;
 /// Most members told by one `member_roles_changed`: more go in several.

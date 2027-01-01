@@ -201,6 +201,7 @@ fn request(landing: Landing) -> Option<Request> {
                 channel_id,
                 category_id,
                 position: position(rank)?,
+                confirmed: None,
             },
             AdminAction::MoveChannel,
         ),

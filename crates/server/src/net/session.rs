@@ -178,7 +178,9 @@ fn touches_config(message: &ClientMessage) -> bool {
         )
         // The theme of the server is not in the file (F512).
         | ClientMessage::Theme(_)
-        | ClientMessage::Settings(SettingsRequest::FetchSettings { .. })
+        | ClientMessage::Settings(
+            SettingsRequest::FetchSettings { .. } | SettingsRequest::ExplainAccess { .. },
+        )
         | ClientMessage::Members(_) => false,
     }
 }
@@ -326,6 +328,7 @@ mod tests {
                     action: ChannelAction::Share,
                     roles: RoleIds::default(),
                 },
+                confirmed: None,
             }),
         ];
         assert!(touching.iter().all(touches_config));

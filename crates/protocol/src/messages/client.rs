@@ -15,7 +15,7 @@ use crate::messages::roles::RoleRequest;
 use crate::messages::settings::SettingsRequest;
 use crate::messages::theme::ThemeRequest;
 use crate::messages::video::VideoRequest;
-use crate::types::binary::{AdminToken, PublicKey};
+use crate::types::binary::{AdminToken, ImpactId, PublicKey};
 use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
@@ -69,6 +69,10 @@ pub enum ClientMessage {
     DeleteCategory {
         /// Targeted category.
         category_id: CategoryId,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Creates a channel in last position of its category.
     CreateChannel {
@@ -94,6 +98,10 @@ pub enum ClientMessage {
         category_id: Option<CategoryId>,
         /// Position in the destination category.
         position: Position,
+        /// Identifier of the `impact` agreed to, told by
+        /// `confirmation_required`; `null`: none. The field is required.
+        #[serde(deserialize_with = "Option::deserialize")]
+        confirmed: Option<ImpactId>,
     },
     /// Deletes a channel and its history.
     DeleteChannel {

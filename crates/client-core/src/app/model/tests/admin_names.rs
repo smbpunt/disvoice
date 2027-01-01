@@ -225,7 +225,13 @@ fn the_second_press_deletes() {
     let category_id = CategoryId::new(1).unwrap();
     let channel_id = channel(DISCUSSION);
     for (place, expected) in [
-        (JEUX(), ClientMessage::DeleteCategory { category_id }),
+        (
+            JEUX(),
+            ClientMessage::DeleteCategory {
+                category_id,
+                confirmed: None,
+            },
+        ),
         (TALK(), ClientMessage::DeleteChannel { channel_id }),
     ] {
         let mut harness = tab();

@@ -10,13 +10,14 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     BeginUpload, BlockedIds, ChannelId, ChatMessage, ClientMessage, DirectPolicy, ErrorCode,
-    FileId, FileIds, FileName, FileRequest, FileSize, FileToken, ImageFormat, MessageBody,
+    FileId, FileIds, FileName, FileRequest, FileSize, FileToken, ImageFormat, Impact, MessageBody,
     MessageId, Nickname, OutgoingContent, PixelSize, ServerMessage, ServerSnapshot, Status,
     ThumbnailSize, UploadContent, UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::common::Client;
+use crate::common::settings::agreeing;
 use crate::raw_common::{Raw, Received, tls};
 
 /// Wait for a whole HTTP response; beyond the 30 s of a silent body.
@@ -125,6 +126,19 @@ impl Session {
                 other => before.push(other),
             }
         }
+    }
+
+    /// Asks for something that the server first says the effect of, then agrees
+    /// to exactly that; what it was (F596, F609, F614).
+    pub async fn agree(&mut self, request: ClientMessage) -> Impact {
+        let asked = self.ask(request.clone()).await.0;
+        let Err(ErrorCode::ConfirmationRequired { impact }) = asked else {
+            panic!("{request:?}: {asked:?}");
+        };
+        let agreed = agreeing(request, impact.id);
+        let answer = self.ask(agreed.clone()).await.0;
+        assert_eq!(answer, Ok(()), "{agreed:?}");
+        *impact
     }
 
     /// Next message of the server.

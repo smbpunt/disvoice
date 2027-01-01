@@ -1,6 +1,7 @@
 //! `fetch_offline_members` (F584): every member but those the requester sees
-//! connected, themselves and the banned; the visitors alone if asked for. An invisible member needs no rule
-//! of their own: whoever is not seen connected is here.
+//! connected, themselves and the banned; the visitors alone, or those who have a
+//! role, if asked for (F615, F616). An invisible member needs no rule of their
+//! own: whoever is not seen connected is here.
 
 use std::collections::HashSet;
 
@@ -13,7 +14,6 @@ use disvoice_text::matches_nickname;
 use super::page::page;
 use crate::net::{Context, internal};
 use crate::roles::RolesReader;
-use crate::storage::StoreError;
 
 /// Member of the server, as the database knows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,11 +35,18 @@ pub(super) async fn fetch(
     let known = context
         .run(move |store| {
             let mut known = store.known_members()?;
-            if filter == MemberFilter::Visitors {
-                let roles = store.roles_now()?;
-                known.retain(|known| roles.is_visitor(known.member.user_id));
+            let roles = store.roles_now()?;
+            match filter {
+                MemberFilter::Everyone => {}
+                MemberFilter::Visitors => {
+                    known.retain(|known| roles.is_visitor(known.member.user_id));
+                }
+                MemberFilter::Role { role_id } => {
+                    roles.role(role_id).ok_or(ErrorCode::NotFound)?;
+                    known.retain(|known| roles.holds(known.member.user_id, role_id));
+                }
             }
-            Ok::<_, StoreError>(known)
+            Ok::<_, ErrorCode>(known)
         })
         .await?;
     // After the database: someone who connects meanwhile is not listed.

@@ -31,6 +31,33 @@ pub(super) enum RoleEdit {
     Delete(RoleId),
 }
 
+/// What a change of the roles may do to who sees the channels, for which an
+/// agreement is asked first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Asks {
+    /// Nothing: no role that there was sees more, nor less.
+    Nothing,
+    /// Another parent opens what it sees (F609).
+    Opened,
+    /// This role is deleted, which closes what its list alone showed (F596).
+    Deleted(RoleId),
+}
+
+impl RoleEdit {
+    /// What must be looked at before it is written.
+    pub(super) fn asks(&self) -> Asks {
+        match self {
+            Self::Create(_)
+            | Self::Rename(..)
+            | Self::SetColor(..)
+            | Self::Move(..)
+            | Self::SetRight(..) => Asks::Nothing,
+            Self::SetParent(..) => Asks::Opened,
+            Self::Delete(id) => Asks::Deleted(*id),
+        }
+    }
+}
+
 /// Why a change is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum RoleRefused {

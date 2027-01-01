@@ -113,6 +113,7 @@ impl Online<'_> {
             | ErrorCode::InvalidState
             | ErrorCode::RoleCycle
             | ErrorCode::ChannelWouldOpen
+            | ErrorCode::ConfirmationRequired { .. }
             | ErrorCode::HoldsHiddenChannel
             | ErrorCode::ChannelWouldBeHidden
             | ErrorCode::Forbidden

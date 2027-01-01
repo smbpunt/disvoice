@@ -3,9 +3,11 @@
 
 use disvoice_protocol::{
     AdminToken, Bitrate, CategoryId, CategoryName, ChannelAction, ChannelId, ChannelName,
-    ChannelType, HistoryMode, Nickname, Position, PublicKey, RoleId, RoleIds, ServerName,
-    ServerRight, SettingKey, SettingsScope, Timestamp,
+    ChannelType, HistoryMode, ImpactKind, Nickname, Position, PublicKey, RoleId, RoleIds,
+    ServerName, ServerRight, SettingKey, SettingsScope, Timestamp,
 };
+
+mod agreement;
 
 use super::*;
 use crate::auth::login::UserWriter;
@@ -114,19 +116,46 @@ impl Server {
     }
 
     fn ask(&mut self, by: UserId, edit: LayoutEdit) -> Result<(), ErrorCode> {
-        run(&mut self.store, by, edit)
-            .map(|_| ())
-            .map_err(ErrorCode::from)
+        self.ask_with(by, edit, None)
+    }
+
+    fn ask_with(
+        &mut self,
+        by: UserId,
+        edit: LayoutEdit,
+        confirmed: Option<ImpactId>,
+    ) -> Result<(), ErrorCode> {
+        let done = run(&mut self.store, by, edit, confirmed);
+        done.map(|_| ()).map_err(ErrorCode::from)
+    }
+
+    /// Refused first with what it would do, without any trace; then the same
+    /// change goes through with this agreement.
+    fn agrees(&mut self, by: UserId, edit: LayoutEdit) -> ImpactKind {
+        let before = self.store.layout().unwrap();
+        let asked = self.ask(by, edit.clone());
+        let Err(ErrorCode::ConfirmationRequired { impact }) = asked else {
+            panic!("{edit:?}: {asked:?}");
+        };
+        assert_eq!(self.store.layout().unwrap(), before, "{edit:?}");
+        let agreed = self.ask_with(by, edit.clone(), Some(impact.id));
+        assert_eq!(agreed, Ok(()), "{edit:?}");
+        impact.kind
     }
 
     /// Refused to whoever manages the channels, without any trace, and allowed
-    /// to an admin (F599: their agreement comes with T271).
+    /// to an admin, who agrees first to what opens a channel (F599, F609).
     fn is_for_admins(&mut self, edit: LayoutEdit, expected: &ErrorCode) {
         let before = self.store.layout().unwrap();
         let refused = self.ask(self.manager, edit.clone());
         assert_eq!(refused.as_ref(), Err(expected), "{edit:?}");
         assert_eq!(self.store.layout().unwrap(), before, "{edit:?}");
-        assert_eq!(self.ask(self.admin, edit.clone()), Ok(()), "{edit:?}");
+        let opens = [ErrorCode::ChannelWouldOpen, ErrorCode::HoldsHiddenChannel];
+        if opens.contains(expected) {
+            self.agrees(self.admin, edit);
+        } else {
+            assert_eq!(self.ask(self.admin, edit.clone()), Ok(()), "{edit:?}");
+        }
     }
 }
 
@@ -330,6 +359,9 @@ fn a_moved_channel_takes_what_it_follows_from_its_new_place() {
     };
     assert_eq!(applied(&server), (96, HistoryMode::SinceJoin));
     let admin = server.admin;
+    // Only the first one shows it to more people.
+    let opening = moved(2, Some(2));
+    server.agrees(admin, opening);
     for (place, bitrate) in [(Some(2), 128), (None, 64), (Some(1), 96)] {
         server.ask(admin, moved(2, place)).unwrap();
         assert_eq!(applied(&server), (bitrate, HistoryMode::SinceJoin));

@@ -159,6 +159,7 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken

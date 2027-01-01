@@ -75,6 +75,9 @@ pub(crate) struct ChannelRules {
     pub(crate) channel_type: ChannelType,
     /// Who sees it and does what there.
     pub(crate) policy: ChannelPolicy,
+    /// Roles that each list names, without their descendants nor the admins:
+    /// what « See as » says is missing (F610). They decide nothing.
+    pub(super) named: PerAction<RoleSet>,
     /// Formatting of its chat.
     pub(crate) formatting: ChannelFormatting,
     /// How long its files are kept.
@@ -188,12 +191,15 @@ fn rules_of(
 ) -> ChannelRules {
     let defaults = &layout.defaults;
     let own = &channel.own;
-    let allowed = PerAction::new(|action| {
-        let (list, level) = resolve(
+    let lists = PerAction::new(|action| {
+        resolve(
             defaults.allowed.get(action),
             category.map(|own| own.allowed.get(action)),
             Some(own.allowed.get(action)),
-        );
+        )
+    });
+    let allowed = PerAction::new(|action| {
+        let (list, level) = *lists.get(action);
         Listed {
             roles: roles.covered(list),
             level,
@@ -202,6 +208,7 @@ fn rules_of(
     let own = (category, own);
     ChannelRules {
         channel_type: channel.channel_type,
+        named: PerAction::new(|action| roles.named(lists.get(action).0)),
         policy: ChannelPolicy {
             allowed,
             history: applied(defaults.history, own, |own| &own.history),

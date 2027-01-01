@@ -11,9 +11,11 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{ChannelId, CleanupCount, CleanupTarget, ErrorCode, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelId, CleanupCount, CleanupTarget, ErrorCode, KeepChange, ServerMessage, UserId,
+};
 
-use super::plan::{BATCH_PAUSE, batch_size};
+use super::plan::{self, BATCH_PAUSE, batch_size};
 use super::store::{self, CleanError, Job, Notice, Progress, Removed};
 use crate::chat::{self, About};
 use crate::hub::ChatEvent;
@@ -72,6 +74,29 @@ pub(crate) async fn preview(
         .await
         .map_err(internal)??;
     Ok(selection.count)
+}
+
+/// What would leave now the channels kept for less time, all together (F614):
+/// one call to the database for each, so that a change of the whole server does
+/// not hold it. A channel deleted meanwhile counts for nothing.
+pub(crate) async fn leaving(
+    context: &Context,
+    shortened: &[KeepChange],
+) -> Result<CleanupCount, ErrorCode> {
+    let mut total = CleanupCount::default();
+    for change in shortened {
+        let target = CleanupTarget::Retention {
+            channel_id: change.channel_id,
+            keep_files: change.after.keep_files,
+            keep_messages: change.after.keep_messages,
+        };
+        match preview(context, target).await {
+            Ok(count) => plan::add(&mut total, count),
+            Err(ErrorCode::NotFound) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(total)
 }
 
 /// Removes what `target` selects now for `cleaner` and spreads it; returns

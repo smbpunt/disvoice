@@ -195,6 +195,7 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken

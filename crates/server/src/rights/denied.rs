@@ -79,7 +79,10 @@ impl From<WhyNot> for ErrorCode {
             | WhyNot::Protected(_)
             | WhyNot::Stronger(_) => Self::Forbidden,
             WhyNot::UnknownTarget | WhyNot::UnknownRole => Self::NotFound,
-            WhyNot::LosingOneself | WhyNot::NotInVoice | WhyNot::NeverGiven => Self::InvalidState,
+            WhyNot::LosingOneself
+            | WhyNot::NotInVoice
+            | WhyNot::NeverGiven
+            | WhyNot::SwitchedOff => Self::InvalidState,
         }
     }
 }

@@ -35,12 +35,12 @@ fn role(store: &mut SqliteStore, name: &str, parent: RoleId, rights: &[ServerRig
         color: RoleColor::Blue,
         parent,
     };
-    edit(store, admin, RoleEdit::Create(new)).unwrap();
+    edit(store, admin, RoleEdit::Create(new), None).unwrap();
     let roles = store.roles_now().unwrap();
     let created = roles.list().iter().map(|role| role.id).max().unwrap();
     for right in rights {
         let given = RoleEdit::SetRight(created, *right, RightState::Given);
-        edit(store, admin, given).unwrap();
+        edit(store, admin, given, None).unwrap();
     }
     created
 }
@@ -71,7 +71,7 @@ fn take(
 /// Those who receive a full state after this change, among the users created by
 /// these tests.
 fn change(store: &mut SqliteStore, by: UserId, change: RoleEdit) -> Result<Vec<UserId>, ErrorCode> {
-    let change = edit(store, by, change).map_err(ErrorCode::from)?;
+    let change = edit(store, by, change, None).map_err(ErrorCode::from)?;
     let users = (1..10).map(|id| UserId::new(id).unwrap());
     Ok(users.filter(|user| change.calls_for_state(*user)).collect())
 }

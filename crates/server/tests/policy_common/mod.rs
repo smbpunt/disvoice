@@ -165,6 +165,9 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::ServerMuteChanged { .. }
         // Protocol 8: profiles name no channel.
         | ServerMessage::Profile(_) => false,
+        ServerMessage::Settings(SettingsEvent::AccessExplained { channel_id, .. }) => {
+            *channel_id == channel
+        }
         ServerMessage::Settings(SettingsEvent::Settings { scope, .. }) => {
             *scope == SettingsScope::Channel { channel_id: channel }
         }

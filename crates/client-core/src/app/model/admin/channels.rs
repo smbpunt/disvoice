@@ -80,7 +80,11 @@ pub(super) fn act(
 /// One setting of a channel, at its new value, its own from now on.
 fn setting(channel_id: ChannelId, value: SettingValue, action: AdminAction) -> Request {
     let scope = SettingsScope::Channel { channel_id };
-    let request = SettingsRequest::SetSetting { scope, value };
+    let request = SettingsRequest::SetSetting {
+        scope,
+        value,
+        confirmed: None,
+    };
     (ClientMessage::Settings(request), action)
 }
 
@@ -88,7 +92,10 @@ fn setting(channel_id: ChannelId, value: SettingValue, action: AdminAction) -> R
 fn deletion(target: AdminTarget) -> Request {
     match target {
         AdminTarget::Category(category_id) => (
-            ClientMessage::DeleteCategory { category_id },
+            ClientMessage::DeleteCategory {
+                category_id,
+                confirmed: None,
+            },
             AdminAction::DeleteCategory,
         ),
         AdminTarget::Channel(channel_id) => (

@@ -21,7 +21,7 @@ pub enum MemberRequest {
         /// everyone. The field is required.
         #[serde(deserialize_with = "Option::deserialize")]
         query: Option<MemberQuery>,
-        /// All of them, or the visitors only; it combines with `query`.
+        /// All of them, the visitors, or those who have a role; it combines with `query`.
         filter: MemberFilter,
         /// Members after this place; `null`: the first ones. The field is
         /// required.

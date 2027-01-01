@@ -3,8 +3,8 @@
 //! each test sets otherwise.
 
 use disvoice_protocol::{
-    ChannelAction, ChannelId, ChannelInfo, ClientMessage, RoleIds, SettingKey, SettingValue,
-    SettingsRequest, SettingsScope,
+    ChannelAction, ChannelId, ChannelInfo, ClientMessage, ImpactId, RoleIds, RoleRequest,
+    SettingKey, SettingValue, SettingsRequest, SettingsScope,
 };
 
 use disvoice_server::RunningServer;
@@ -59,7 +59,11 @@ pub fn allow(action: ChannelAction, whom: Whom) -> SettingValue {
 
 /// Request that gives a scope this value of its own.
 pub fn set(scope: SettingsScope, value: SettingValue) -> ClientMessage {
-    ClientMessage::Settings(SettingsRequest::SetSetting { scope, value })
+    ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope,
+        value,
+        confirmed: None,
+    })
 }
 
 /// The same, for a channel.
@@ -69,7 +73,38 @@ pub fn set_in(channel_id: ChannelId, value: SettingValue) -> ClientMessage {
 
 /// Request that makes a scope follow what is above again.
 pub fn reset(scope: SettingsScope, key: SettingKey) -> ClientMessage {
-    ClientMessage::Settings(SettingsRequest::ResetSetting { scope, key })
+    ClientMessage::Settings(SettingsRequest::ResetSetting {
+        scope,
+        key,
+        confirmed: None,
+    })
+}
+
+/// Request that makes a scope follow what is above again, for everything.
+pub fn reset_all(scope: SettingsScope) -> ClientMessage {
+    ClientMessage::Settings(SettingsRequest::ResetSettings {
+        scope,
+        confirmed: None,
+    })
+}
+
+/// The same request, which agrees to this impact (F596, F609, F614).
+pub fn agreeing(mut request: ClientMessage, impact: ImpactId) -> ClientMessage {
+    match &mut request {
+        ClientMessage::MoveChannel { confirmed, .. }
+        | ClientMessage::DeleteCategory { confirmed, .. }
+        | ClientMessage::Settings(
+            SettingsRequest::SetSetting { confirmed, .. }
+            | SettingsRequest::ResetSetting { confirmed, .. }
+            | SettingsRequest::ResetSettings { confirmed, .. },
+        )
+        | ClientMessage::Roles(
+            RoleRequest::SetRoleParent { confirmed, .. }
+            | RoleRequest::DeleteRole { confirmed, .. },
+        ) => *confirmed = Some(impact),
+        other => panic!("nothing to agree to in {other:?}"),
+    }
+    request
 }
 
 /// May whoever is told these channels do this in the one of this name?

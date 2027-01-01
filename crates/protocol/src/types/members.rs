@@ -10,7 +10,7 @@ use crate::constants::MEMBER_PAGE_SIZE;
 use crate::error::ValidationError;
 use crate::types::avatar::AvatarId;
 use crate::types::binary::PublicKey;
-use crate::types::ids::UserId;
+use crate::types::ids::{RoleId, UserId};
 use crate::types::lists::{BoundedList, ListRule, ordered_by};
 use crate::types::roles::Standing;
 use crate::types::text::Nickname;
@@ -44,16 +44,22 @@ impl OfflineMember {
     }
 }
 
-/// Which members a list of the offline members holds (F616). In JSON:
-/// `"everyone"` or `"visitors"`.
+/// Which members a list of the offline members holds (F615, F616). In JSON:
+/// `{"kind":"everyone"}`, `{"kind":"visitors"}` or
+/// `{"kind":"role","role_id":4}`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MemberFilter {
     /// All of them.
     #[default]
     Everyone,
     /// Those whom nobody gave a role.
     Visitors,
+    /// Those who have this role.
+    Role {
+        /// Role.
+        role_id: RoleId,
+    },
 }
 
 /// Place in the list of the offline members. Their order is that of the

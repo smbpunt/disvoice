@@ -46,7 +46,9 @@ pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
     AvatarSizeRule,
 };
-pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature, ThemeId};
+pub use types::binary::{
+    AdminToken, Challenge, ConfigRevision, ImpactId, PublicKey, Signature, ThemeId,
+};
 pub use types::bounded::{BoundedInt, RangeRule};
 pub use types::chat::{
     HistoryAnchor, MessageReaction, OwnReaction, PinState, PinnedMessages, PinnedMessagesRule,
@@ -69,6 +71,10 @@ pub use types::direct_members::{
     PeerMessages, PeerMessagesRule, ServerFeatures,
 };
 pub use types::emoji::Emoji;
+pub use types::explain::{
+    AccessAnswer, AccessGrant, AccessLack, AccessSubject, ExplainedAction, ExplainedActions,
+    ExplainedActionsRule,
+};
 pub use types::files::{
     Attachment, FileKind, FileLimits, FileName, FileNameRule, FileSize, FileSizeRule, ImageFormat,
     MaxFileSize, MaxFileSizeRule, PixelSize, PixelSizeRule, ThumbnailSize, ThumbnailSizeRule,
@@ -79,6 +85,10 @@ pub use types::gifs::{
 pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, FileId, FileMarker, Id, MessageId,
     MessageMarker, RoleId, RoleMarker, UploadId, UploadMarker, UserId, UserMarker,
+};
+pub use types::impact::{
+    Impact, ImpactKind, KeepChange, KeepChanges, KeepChangesRule, Kept, ViewChange, ViewChanges,
+    ViewChangesRule,
 };
 pub use types::link_preview::{
     LinkPreview, PreviewContent, PreviewPicture, PreviewPictureId, PreviewPictureIdRule,

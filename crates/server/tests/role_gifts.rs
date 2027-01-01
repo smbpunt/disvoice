@@ -13,13 +13,13 @@ mod storage_common;
 use common::Client;
 use common::roles::{ADMIN, EVERYONE, MEMBER, VISITOR, changes_roles, grant, new_role, role_id};
 use disvoice_protocol::{
-    Access, ClientMessage, ErrorCode, MemberEvent, MemberFilter, MemberRequest, MemberStanding,
-    Protection, RightState, RoleEvent, RoleId, RoleRequest, ServerMessage, ServerRight, Status,
-    UserId,
+    Access, ClientMessage, ErrorCode, MemberEvent, MemberFilter, MemberQuery, MemberRequest,
+    MemberStanding, Protection, RightState, RoleEvent, RoleId, RoleRequest, ServerMessage,
+    ServerRight, Status, UserId,
 };
 use files_common::Session;
 use last_seen_common::World;
-use role_common::{FIRST_CREATED, answers, revoke, told_of_roles};
+use role_common::{FIRST_CREATED, answers, revoke, set_parent, told_of_roles};
 
 /// Roles of a member and what protects them, as this message tells them.
 fn told(message: &ServerMessage, user: UserId) -> Option<(Vec<RoleId>, Vec<Protection>)> {
@@ -236,14 +236,59 @@ async fn the_visitors_alone_are_listed() {
     world.server.shutdown().await;
 }
 
+/// F616: every offline member who was given a role, whatever others they have,
+/// with the search and the total; those of its children were not given it, and
+/// a role that does not exist is refused.
+#[tokio::test]
+async fn those_who_have_a_role_are_listed() {
+    let mut world = World::open().await;
+    let mut users = Vec::new();
+    for name in ["alice", "bob", "alix"] {
+        let session = world.enter(&Client::new(), name, Status::Online).await;
+        users.push(session.user_id);
+        world.close(session).await;
+    }
+    for request in new_role(FIRST_CREATED, &[]) {
+        world.does(request).await;
+    }
+    let under = set_parent(role_id(FIRST_CREATED), role_id(MEMBER));
+    world.does(under).await;
+    for (user, role) in [(0, MEMBER), (2, MEMBER), (2, FIRST_CREATED)] {
+        world.does(grant(users[user], role)).await;
+    }
+    world.does(grant(users[1], FIRST_CREATED)).await;
+    let of = |role| MemberFilter::Role {
+        role_id: role_id(role),
+    };
+    let members = listed(&mut world, of(MEMBER), None).await;
+    assert_eq!(members, (vec![users[0], users[2]], 2));
+    let created = listed(&mut world, of(FIRST_CREATED), None).await;
+    assert_eq!(created, (vec![users[1], users[2]], 2));
+    let found = listed(&mut world, of(FIRST_CREATED), Some("ali")).await;
+    assert_eq!(found, (vec![users[2]], 1));
+    // Connected, the admin is not among the offline ones.
+    assert_eq!(listed(&mut world, of(ADMIN), None).await, (vec![], 0));
+    let unknown = world.admin.ask(offline(of(99), None)).await.0;
+    assert_eq!(unknown, Err(ErrorCode::NotFound));
+    world.server.shutdown().await;
+}
+
+fn offline(filter: MemberFilter, text: Option<&str>) -> ClientMessage {
+    ClientMessage::Members(MemberRequest::FetchOfflineMembers {
+        query: text.map(|text| MemberQuery::new(text).unwrap()),
+        filter,
+        after: None,
+    })
+}
+
 /// Identifiers of the visitors gone, in order, and the total announced.
 async fn visitors(world: &mut World) -> (Vec<UserId>, u64) {
-    let request = ClientMessage::Members(MemberRequest::FetchOfflineMembers {
-        query: None,
-        filter: MemberFilter::Visitors,
-        after: None,
-    });
-    world.does(request).await;
+    listed(world, MemberFilter::Visitors, None).await
+}
+
+/// The same, for this filter and this search.
+async fn listed(world: &mut World, filter: MemberFilter, text: Option<&str>) -> (Vec<UserId>, u64) {
+    world.does(offline(filter, text)).await;
     let page = |m: &ServerMessage| {
         matches!(
             m,

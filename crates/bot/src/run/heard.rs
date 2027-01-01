@@ -63,7 +63,9 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         // Read by `Session::channel_settings`, which asked for them.
-        | ServerMessage::Settings(SettingsEvent::Settings { .. })
+        | ServerMessage::Settings(
+            SettingsEvent::Settings { .. } | SettingsEvent::AccessExplained { .. },
+        )
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }

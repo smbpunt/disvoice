@@ -16,7 +16,7 @@ use disvoice_protocol::{
 };
 use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 
-use crate::common::settings::set_in;
+use crate::common::settings::{agreeing, set_in};
 use crate::files_common::Session;
 
 /// Start of the test clock.
@@ -69,7 +69,8 @@ pub async fn set_limits(session: &mut Session, limits: StorageLimits) -> Result<
     ask(session, FileRequest::SetStorageLimits(limits)).await
 }
 
-/// How long this channel keeps its files and its messages.
+/// How long this channel keeps its files and its messages, agreed to where it
+/// is shorter (F614).
 pub async fn set_retention(
     session: &mut Session,
     channel_id: ChannelId,
@@ -79,7 +80,13 @@ pub async fn set_retention(
         SettingValue::KeepFiles { keep_files },
         SettingValue::KeepMessages { keep_messages },
     ] {
-        session.ask(set_in(channel_id, value)).await.0?;
+        let request = set_in(channel_id, value);
+        match session.ask(request.clone()).await.0 {
+            Err(ErrorCode::ConfirmationRequired { impact }) => {
+                session.ask(agreeing(request, impact.id)).await.0?;
+            }
+            answer => answer?,
+        }
     }
     Ok(())
 }

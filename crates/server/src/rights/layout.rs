@@ -9,7 +9,7 @@ use disvoice_protocol::{
     OwnSettings,
 };
 
-use super::{ChannelRules, Channels, Viewer, can_see_channel, can_see_voice, decide};
+use super::{ChannelRules, Channels, Decision, Viewer, Why, can_see_voice, decide};
 use crate::channel_settings;
 use crate::server_info::{Layout, StoredCategory, StoredChannel};
 
@@ -97,28 +97,49 @@ pub(crate) fn visible_layout(viewer: Viewer, channels: &Channels) -> VisibleLayo
     }
 }
 
-/// What `viewer` may do in this channel (F604). Invited to a voice that they do
-/// not see, they speak there, and share, send a webcam, launch and control as
-/// their roles say; they have nothing of its chat (X198).
+/// What `viewer` may do in this channel (F604).
 pub(crate) fn actions_of(viewer: Viewer, id: ChannelId, rules: &ChannelRules) -> ChannelActions {
-    let listed = |action| decide(viewer.powers, rules.policy.action(action)).is_allowed();
-    let sees = can_see_channel(viewer.powers, &rules.policy);
-    let invited = !sees && viewer.guest == Some(id);
-    let may = |action: &ChannelAction| match action {
+    let may = |action: &ChannelAction| decide_there(viewer, id, rules, *action).is_allowed();
+    existing_in(rules).filter(may).collect()
+}
+
+/// The actions that exist in a channel of this kind.
+pub(super) fn existing_in(rules: &ChannelRules) -> impl Iterator<Item = ChannelAction> {
+    let channel_type = rules.channel_type;
+    let all = ChannelAction::ALL.into_iter();
+    all.filter(move |action| action.exists_in(channel_type))
+}
+
+/// May `viewer` do this in this channel, and why (F604)? Nothing is done where
+/// one does not see, for the reason that one does not see (F605). Invited to a
+/// voice that they do not see, they speak there, and share, send a webcam,
+/// launch and control as their roles say; they have nothing of its chat (X198).
+pub(super) fn decide_there(
+    viewer: Viewer,
+    id: ChannelId,
+    rules: &ChannelRules,
+    action: ChannelAction,
+) -> Decision {
+    let listed = |action| decide(viewer.powers, rules.policy.action(action));
+    let view = listed(ChannelAction::View);
+    if view.is_allowed() {
+        return listed(action);
+    }
+    if viewer.guest != Some(id) {
+        return view;
+    }
+    match action {
         ChannelAction::View
         | ChannelAction::Write
         | ChannelAction::React
         | ChannelAction::SendFiles
-        | ChannelAction::MentionEveryone => sees && listed(*action),
-        ChannelAction::Speak => invited || (sees && listed(*action)),
+        | ChannelAction::MentionEveryone => view,
+        ChannelAction::Speak => Decision::Allowed(Why::Moved),
         ChannelAction::Share
         | ChannelAction::Webcam
         | ChannelAction::Launch
-        | ChannelAction::Control => (sees || invited) && listed(*action),
-    };
-    let existing = ChannelAction::ALL.into_iter();
-    let existing = existing.filter(|action| action.exists_in(rules.channel_type));
-    existing.filter(may).collect()
+        | ChannelAction::Control => listed(action),
+    }
 }
 
 #[cfg(test)]

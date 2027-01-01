@@ -13,11 +13,14 @@
 //! F330, `direct`), the picture of the server (F361, F362, F366,
 //! `server_photo`), its theme (F506, F507, `server_theme`), the link previews
 //! (F395, F398, F428, `previews`), the music and videos (F522, F541, F542,
-//! `playback`), the lists of members (`members`).
+//! `playback`), the lists of members (`members`), who sees a channel before and
+//! after a change (F596, F609, `sight`), and what « See as » says (F610,
+//! `explain`).
 
 mod channels;
 mod denied;
 pub(crate) mod direct;
+mod explain;
 mod files;
 mod floor;
 mod gestures;
@@ -32,6 +35,7 @@ mod roles;
 mod search;
 mod server_photo;
 mod server_theme;
+mod sight;
 mod storage;
 mod table;
 mod video;
@@ -45,6 +49,7 @@ use disvoice_protocol::{
 pub(crate) use channels::fixtures as channel_fixtures;
 pub(crate) use channels::{ChannelPolicy, ChannelRules, Channels, Listed, Place};
 pub(crate) use denied::Denied;
+pub(crate) use explain::{NotExplained, explain};
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gestures::{Gesture, Seated};
@@ -66,6 +71,7 @@ pub(crate) use server_photo::{
     ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
 };
 pub(crate) use server_theme::authorize_server_theme;
+pub(crate) use sight::{Sight, closed, opened};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 #[cfg(test)]
 pub(crate) use table::tests::table_of;

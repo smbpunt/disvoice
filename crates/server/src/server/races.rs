@@ -3,6 +3,7 @@
 //! arrive behind it, then it goes on. No delay proves anything: each request
 //! is known to wait before the change is written.
 
+mod agreed;
 mod closed;
 mod demoted;
 mod ranks;

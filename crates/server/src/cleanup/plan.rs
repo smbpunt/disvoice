@@ -104,6 +104,12 @@ pub(crate) fn retention_days(retention: Retention) -> Option<i64> {
     }
 }
 
+/// Is something kept for less time by `now` than by `before` (F614)?
+pub(crate) fn is_shorter(now: Retention, before: Retention) -> bool {
+    let days = |retention| retention_days(retention).unwrap_or(i64::MAX);
+    days(now) < days(before)
+}
+
 /// Instant before which a message is older than `days` days at `now`.
 fn cutoff(now: Timestamp, days: i64) -> Timestamp {
     Timestamp(now.0.saturating_sub(days.saturating_mul(DAY_MS)))

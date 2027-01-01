@@ -55,6 +55,7 @@ fn rejected(code: &ErrorCode) -> String {
         ErrorCode::NotFound => "élément introuvable (déjà supprimé, ou utilisateur parti)",
         ErrorCode::InvalidState => "action impossible dans l'état actuel du serveur",
         ErrorCode::RoleCycle => "ce rôle hérite déjà des droits de celui-ci",
+        ErrorCode::ConfirmationRequired { .. } => "ce changement demande une confirmation",
         ErrorCode::ChannelWouldOpen => "des rôles qui ne voient pas ce canal le verraient",
         ErrorCode::HoldsHiddenChannel => "la catégorie contient un canal que le bot ne voit pas",
         ErrorCode::ChannelWouldBeHidden => "le bot ne verrait pas ce canal",

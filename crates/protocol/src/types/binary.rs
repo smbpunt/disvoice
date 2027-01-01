@@ -28,6 +28,12 @@ pub struct AdminToken(#[serde(with = "hex_array")] [u8; ADMIN_TOKEN_BYTES]);
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ConfigRevision(#[serde(with = "hex_array")] [u8; 32]);
 
+/// Identifier of what a change would do (F596, F609, F614): SHA-256 of the
+/// channels it touches, of who sees them and of how long they are kept, before
+/// and after (32 bytes, 64 hex characters). Another effect has another one.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ImpactId(#[serde(with = "hex_array")] [u8; 32]);
+
 /// Identifier of a server theme (16 random bytes, 32 hex characters): new at
 /// every import, even of the same file, so a copy kept under it never goes
 /// stale.
@@ -65,6 +71,19 @@ impl fmt::Debug for ThemeId {
 impl fmt::Display for ThemeId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.to_hex())
+    }
+}
+
+impl ImpactId {
+    /// Builds the identifier from its raw bytes.
+    pub fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+}
+
+impl fmt::Debug for ImpactId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ImpactId({})", hex::encode(self.0))
     }
 }
 

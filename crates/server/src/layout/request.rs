@@ -1,13 +1,14 @@
 //! Translation of protocol messages into layout changes.
 
-use disvoice_protocol::{ClientMessage, ConfigRequest};
+use disvoice_protocol::{ClientMessage, ConfigRequest, ImpactId};
 
 use super::plan::LayoutEdit;
 
 impl LayoutEdit {
-    /// Change carried by a layout message; `None` for any
-    /// other message.
-    pub(crate) fn from_message(message: ClientMessage) -> Option<LayoutEdit> {
+    /// Change carried by a layout message, with the agreement that comes with
+    /// it if its kind may need one; `None` for any other message.
+    pub(crate) fn from_message(message: ClientMessage) -> Option<(LayoutEdit, Option<ImpactId>)> {
+        let mut agreement = None;
         let edit = match message {
             ClientMessage::CreateCategory { name } => LayoutEdit::CreateCategory { name },
             ClientMessage::RenameCategory { category_id, name } => {
@@ -20,7 +21,11 @@ impl LayoutEdit {
                 category_id,
                 position,
             },
-            ClientMessage::DeleteCategory { category_id } => {
+            ClientMessage::DeleteCategory {
+                category_id,
+                confirmed,
+            } => {
+                agreement = confirmed;
                 LayoutEdit::DeleteCategory { category_id }
             }
             ClientMessage::CreateChannel {
@@ -39,11 +44,15 @@ impl LayoutEdit {
                 channel_id,
                 category_id,
                 position,
-            } => LayoutEdit::MoveChannel {
-                channel_id,
-                category_id,
-                position,
-            },
+                confirmed,
+            } => {
+                agreement = confirmed;
+                LayoutEdit::MoveChannel {
+                    channel_id,
+                    category_id,
+                    position,
+                }
+            }
             ClientMessage::DeleteChannel { channel_id } => LayoutEdit::DeleteChannel { channel_id },
             ClientMessage::Auth(_)
             | ClientMessage::RedeemAdminToken { .. }
@@ -92,7 +101,7 @@ impl LayoutEdit {
             | ClientMessage::Playback(_)
             | ClientMessage::Members(_) => return None,
         };
-        Some(edit)
+        Some((edit, agreement))
     }
 }
 
@@ -104,19 +113,19 @@ mod tests {
     #[test]
     fn only_layout_messages_become_edits() {
         let channel_id = ChannelId::new(3).unwrap();
+        let confirmed = Some(ImpactId::from_bytes([7; 32]));
         let message = ClientMessage::MoveChannel {
             channel_id,
             category_id: None,
             position: Position(1),
+            confirmed,
         };
-        assert_eq!(
-            LayoutEdit::from_message(message),
-            Some(LayoutEdit::MoveChannel {
-                channel_id,
-                category_id: None,
-                position: Position(1)
-            })
-        );
+        let edit = LayoutEdit::MoveChannel {
+            channel_id,
+            category_id: None,
+            position: Position(1),
+        };
+        assert_eq!(LayoutEdit::from_message(message), Some((edit, confirmed)));
         assert_eq!(LayoutEdit::from_message(ClientMessage::LeaveVoice), None);
     }
 }

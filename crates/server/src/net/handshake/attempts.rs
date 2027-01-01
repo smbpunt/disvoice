@@ -69,6 +69,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::PinLimitReached
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::FilesNotAllowed

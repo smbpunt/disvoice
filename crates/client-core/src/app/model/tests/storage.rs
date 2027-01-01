@@ -105,7 +105,7 @@ pub(super) fn sent(commands: &[Command]) -> Option<ClientMessage> {
     commands.iter().find_map(|command| match command {
         Command::Request {
             message,
-            purpose: Purpose::Storage(_) | Purpose::Retention(_),
+            purpose: Purpose::Storage(_) | Purpose::Retention(..),
             ..
         } => Some(message.clone()),
         _ => None,

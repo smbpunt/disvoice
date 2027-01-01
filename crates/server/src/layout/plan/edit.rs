@@ -1,8 +1,8 @@
 //! The changes of the layout that one can ask for, and by which right.
 
 use disvoice_protocol::{
-    CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, Position, SettingKey,
-    SettingValue, SettingsScope,
+    CategoryId, CategoryName, ChannelAction, ChannelId, ChannelName, ChannelType, Position,
+    SettingKey, SettingValue, SettingsScope,
 };
 
 use crate::rights::Action;
@@ -75,6 +75,22 @@ impl LayoutEdit {
                 Action::SetChannels
             }
         }
+    }
+
+    /// Does it choose the roles that see one channel? They are on the screen of
+    /// whoever does: it is the one way to open a channel without being asked
+    /// (F609).
+    pub(in crate::layout) fn chooses_who_sees(&self) -> bool {
+        matches!(
+            self,
+            Self::SetSetting {
+                scope: SettingsScope::Channel { .. },
+                value: SettingValue::Allowed {
+                    action: ChannelAction::View,
+                    ..
+                },
+            }
+        )
     }
 
     /// Are the channel and the category that it names in `seen`, what the

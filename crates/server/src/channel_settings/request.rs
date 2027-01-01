@@ -2,6 +2,7 @@
 
 use disvoice_protocol::{ErrorCode, ServerMessage, SettingsEvent, SettingsRequest, SettingsScope};
 
+use super::explain;
 use super::view::{UnknownScope, settings_of};
 use crate::layout::{self, LayoutEdit};
 use crate::net::dispatch::Caller;
@@ -26,13 +27,27 @@ pub(crate) async fn handle(
     caller: Caller,
     request: SettingsRequest,
 ) -> Result<(), ErrorCode> {
-    let edit = match request {
+    let (edit, confirmed) = match request {
         SettingsRequest::FetchSettings { scope } => return fetch(context, caller, scope).await,
-        SettingsRequest::SetSetting { scope, value } => LayoutEdit::SetSetting { scope, value },
-        SettingsRequest::ResetSetting { scope, key } => LayoutEdit::ResetSetting { scope, key },
-        SettingsRequest::ResetSettings { scope } => LayoutEdit::ResetSettings { scope },
+        SettingsRequest::ExplainAccess {
+            channel_id,
+            subject,
+        } => return explain::answer(context, caller, channel_id, subject).await,
+        SettingsRequest::SetSetting {
+            scope,
+            value,
+            confirmed,
+        } => (LayoutEdit::SetSetting { scope, value }, confirmed),
+        SettingsRequest::ResetSetting {
+            scope,
+            key,
+            confirmed,
+        } => (LayoutEdit::ResetSetting { scope, key }, confirmed),
+        SettingsRequest::ResetSettings { scope, confirmed } => {
+            (LayoutEdit::ResetSettings { scope }, confirmed)
+        }
     };
-    layout::edit(context, caller, edit).await
+    layout::edit(context, caller, edit, confirmed).await
 }
 
 /// `fetch_settings`: judged by what the caller may do now; the answer goes to

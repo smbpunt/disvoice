@@ -168,6 +168,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
         | ErrorCode::ChannelWouldOpen
+        | ErrorCode::ConfirmationRequired { .. }
         | ErrorCode::HoldsHiddenChannel
         | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken

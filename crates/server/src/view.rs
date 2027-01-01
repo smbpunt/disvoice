@@ -12,7 +12,7 @@ use crate::hub::{Repeated, StateSent};
 use crate::net::{Context, internal};
 use crate::playback::Deck;
 use crate::profile::MemberCounter;
-use crate::rights::{Channels, RightsRevision, Roles, can_see_channel};
+use crate::rights::{Channels, RightsRevision, Roles, Sight, can_see_channel};
 use crate::roles::RolesReader;
 use crate::server_info::{self, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
@@ -181,6 +181,14 @@ impl Access {
             roles: store.roles_now()?,
             channels: store.channels_now()?,
         })
+    }
+
+    /// Who sees what, to compare it with another.
+    pub(crate) fn sight(&self) -> Sight<'_> {
+        Sight {
+            roles: &self.roles,
+            channels: &self.channels,
+        }
     }
 }
 

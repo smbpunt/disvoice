@@ -222,6 +222,7 @@ fn an_admin_switches_the_channel_formatting() {
                     value: SettingValue::Formatting {
                         formatting: ChannelFormatting::Disabled,
                     },
+                    confirmed: None,
                 }),
                 ..
             } if *channel_id == channel(ANNONCES)

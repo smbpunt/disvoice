@@ -41,6 +41,7 @@ fn to(id: u64, category: Option<u64>, position: u32) -> Option<ClientMessage> {
         channel_id: channel(id),
         category_id: category.map(|id| CategoryId::new(id).unwrap()),
         position: Position(position),
+        confirmed: None,
     })
 }
 

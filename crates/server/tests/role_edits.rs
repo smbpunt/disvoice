@@ -47,7 +47,10 @@ fn move_role(role: u64, position: u32) -> ClientMessage {
 
 fn delete(role: u64) -> ClientMessage {
     let role_id = role_id(role);
-    ClientMessage::Roles(RoleRequest::DeleteRole { role_id })
+    ClientMessage::Roles(RoleRequest::DeleteRole {
+        role_id,
+        confirmed: None,
+    })
 }
 
 fn right(role: u64, right: ServerRight) -> ClientMessage {

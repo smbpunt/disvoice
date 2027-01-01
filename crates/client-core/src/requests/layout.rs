@@ -38,13 +38,17 @@ impl Connection {
         .await
     }
 
-    /// Deletes a category; its channels become uncategorised.
+    /// Deletes a category; its channels become uncategorised. Refused with
+    /// `confirmation_required` if one opens or is kept for less time.
     pub async fn delete_category(
         &mut self,
         category_id: CategoryId,
     ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::DeleteCategory { category_id })
-            .await
+        self.request(ClientMessage::DeleteCategory {
+            category_id,
+            confirmed: None,
+        })
+        .await
     }
 
     /// Creates a voice or text channel (F11) in last position of its category.
@@ -72,7 +76,8 @@ impl Connection {
             .await
     }
 
-    /// Moves a channel, possibly to another category.
+    /// Moves a channel, possibly to another category. Refused with
+    /// `confirmation_required` if it opens or is kept for less time.
     pub async fn move_channel(
         &mut self,
         channel_id: ChannelId,
@@ -83,6 +88,7 @@ impl Connection {
             channel_id,
             category_id,
             position,
+            confirmed: None,
         })
         .await
     }
@@ -93,14 +99,19 @@ impl Connection {
             .await
     }
 
-    /// Gives a channel its own value of a setting (F611).
+    /// Gives a channel its own value of a setting (F611). Refused with
+    /// `confirmation_required` if it is kept for less time.
     pub async fn set_channel_setting(
         &mut self,
         channel_id: ChannelId,
         value: SettingValue,
     ) -> Result<(), ConnectionError> {
         let scope = SettingsScope::Channel { channel_id };
-        let request = SettingsRequest::SetSetting { scope, value };
+        let request = SettingsRequest::SetSetting {
+            scope,
+            value,
+            confirmed: None,
+        };
         self.request(ClientMessage::Settings(request)).await
     }
 }

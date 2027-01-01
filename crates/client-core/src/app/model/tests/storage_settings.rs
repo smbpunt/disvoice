@@ -8,6 +8,8 @@ use disvoice_protocol::{
     ServerMessage, SettingValue, SettingsRequest, SettingsScope,
 };
 
+mod agreement;
+
 use super::admin_channels::{act, layout, open_settings, settings};
 use super::admin_page_escape::{page, to_another_tab_and_back};
 use super::storage::{A, asked, panel, plan, read_tab, reply, sent, show_files, storage};
@@ -15,7 +17,7 @@ use super::{ANNONCES, DISCUSSION, Harness, channel, welcome};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminTab, Intent, StorageIntent};
 use crate::app::model::storage::StorageAsk;
-use crate::app::panels::storage::RetentionDraft;
+use crate::app::panels::storage::{RetentionDraft, RetentionStep};
 use crate::i18n::StorageAction;
 use crate::servers::{RequestError, ServerEventKind};
 use crate::state::ServerState;
@@ -77,16 +79,22 @@ fn request(value: SettingValue) -> Option<ClientMessage> {
     Some(ClientMessage::Settings(SettingsRequest::SetSetting {
         scope,
         value,
+        confirmed: None,
     }))
+}
+
+fn draft(keep_files: Retention, keep_messages: Retention) -> RetentionDraft {
+    RetentionDraft {
+        channel: channel(DISCUSSION),
+        keep_files,
+        keep_messages,
+    }
 }
 
 /// The server refuses these durations of "discussion".
 fn refuse(harness: &mut Harness, (keep_files, keep_messages): (Retention, Retention)) {
-    let purpose = Purpose::Retention(RetentionDraft {
-        channel: channel(DISCUSSION),
-        keep_files,
-        keep_messages,
-    });
+    let draft = draft(keep_files, keep_messages);
+    let purpose = Purpose::Retention(draft, RetentionStep::Chosen);
     let refusal = RequestError::Rejected(ErrorCode::Forbidden);
     harness.model.request_failed(A, purpose, &refusal);
 }

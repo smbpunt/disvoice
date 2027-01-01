@@ -11,7 +11,7 @@ mod storage_common;
 
 use std::time::Duration;
 
-use common::settings::set_in;
+use common::settings::{agreeing, set_in};
 use common::{Client, config_with_admin};
 use config_common::backups;
 use disvoice_protocol::{
@@ -97,7 +97,11 @@ async fn history_reset_only_to_readers() {
     for channel_id in [general, reserved] {
         let keep_messages = Retention::Days7;
         let request = set_in(channel_id, SettingValue::KeepMessages { keep_messages });
-        let (result, before) = admin.ask(request).await;
+        let asked = admin.ask(request.clone()).await.0;
+        let Err(ErrorCode::ConfirmationRequired { impact }) = asked else {
+            panic!("shorter, it is agreed to first: {asked:?}");
+        };
+        let (result, before) = admin.ask(agreeing(request, impact.id)).await;
         result.unwrap();
         seen.extend(before);
     }

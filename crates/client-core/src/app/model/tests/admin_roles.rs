@@ -270,6 +270,7 @@ fn the_parents_offered_never_loop() {
         Some(RoleRequest::SetRoleParent {
             role_id: role(HELPER),
             parent_id: role(MEMBER),
+            confirmed: None,
         })
     );
 }

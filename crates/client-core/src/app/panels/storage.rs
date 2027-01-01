@@ -17,7 +17,7 @@ use crate::i18n::{Lang, StorageLabel, Translated, typed_size};
 
 mod retention;
 
-pub(crate) use retention::{RETENTIONS, RetentionDraft};
+pub(crate) use retention::{RETENTIONS, RetentionDraft, RetentionStep};
 
 /// Age beyond which a preview is asked again rather than confirmed: the
 /// protocol has no guard against a stale plan, files and messages age.
@@ -129,6 +129,9 @@ pub(crate) struct StoragePanel {
     /// line per channel: the
     /// next choice starts from them, not from the ones they replace.
     pub(crate) retention_sent: Vec<RetentionDraft>,
+    /// Shorter durations confirmed, until the server answered for good: no
+    /// other choice for their channel meanwhile (F614).
+    pub(crate) retention_confirmed: Option<RetentionDraft>,
     pub(crate) max_file: FieldText,
     pub(crate) total_quota: FieldText,
     pub(crate) member_quota: FieldText,
@@ -146,6 +149,7 @@ impl StoragePanel {
             outcome: None,
             removing: None,
             retention_sent: Vec::new(),
+            retention_confirmed: None,
             max_file: FieldText::written("", revisions),
             total_quota: FieldText::written("", revisions),
             member_quota: FieldText::written("", revisions),

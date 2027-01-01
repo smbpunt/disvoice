@@ -52,6 +52,8 @@ impl From<RoleError> for ErrorCode {
             RoleError::Denied(denied) => denied.into(),
             RoleError::Refused(refused) => refused.into(),
             RoleError::UnknownTarget => Self::NotFound,
+            // No role changes how long a channel is kept: nothing to count.
+            RoleError::Unconfirmed(unconfirmed) => unconfirmed.into(),
             RoleError::LastAdmin => Self::InvalidState,
             RoleError::Store(error) => error.into(),
         }
@@ -64,6 +66,7 @@ pub(crate) async fn handle(
     caller: Caller,
     request: RoleRequest,
 ) -> Result<(), ErrorCode> {
+    let mut agreement = None;
     let edit = match request {
         RoleRequest::GrantRole { user_id, role_id } => {
             return hand(context, caller, (user_id, Gesture::GiveRole(role_id))).await;
@@ -83,7 +86,12 @@ pub(crate) async fn handle(
         RoleRequest::RenameRole { role_id, name } => RoleEdit::Rename(role_id, name),
         RoleRequest::SetRoleColor { role_id, color } => RoleEdit::SetColor(role_id, color),
         RoleRequest::MoveRole { role_id, position } => RoleEdit::Move(role_id, position),
-        RoleRequest::SetRoleParent { role_id, parent_id } => {
+        RoleRequest::SetRoleParent {
+            role_id,
+            parent_id,
+            confirmed,
+        } => {
+            agreement = confirmed;
             RoleEdit::SetParent(role_id, parent_id)
         }
         RoleRequest::SetRoleRight {
@@ -91,10 +99,15 @@ pub(crate) async fn handle(
             right,
             state,
         } => RoleEdit::SetRight(role_id, right, state),
-        RoleRequest::DeleteRole { role_id } => RoleEdit::Delete(role_id),
+        RoleRequest::DeleteRole { role_id, confirmed } => {
+            agreement = confirmed;
+            RoleEdit::Delete(role_id)
+        }
     };
     let by = caller.user_id;
-    let change = context.run(move |db| store::edit(db, by, edit)).await?;
+    let change = context
+        .run(move |db| store::edit(db, by, edit, agreement))
+        .await?;
     crate::view::follow_roles(context, change).await
 }
 

@@ -214,12 +214,13 @@ fn settings_shapes() {
         value: SettingValue::KeepFiles {
             keep_files: Retention::Days7,
         },
+        confirmed: None,
     });
     assert_frame(
         retention,
         json!({"request_id": 1, "type": "set_setting",
                "scope": {"kind": "channel", "channel_id": 2},
-               "setting": "keep_files", "keep_files": "days_7"}),
+               "setting": "keep_files", "keep_files": "days_7", "confirmed": null}),
     );
     let limits = ClientMessage::Files(FileRequest::SetStorageLimits(limits()));
     assert_frame(

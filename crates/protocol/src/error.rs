@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::types::avatar::AvatarSize;
 use crate::types::binary::ConfigRevision;
 use crate::types::files::MaxFileSize;
+use crate::types::impact::Impact;
 use crate::types::storage::QuotaScope;
 use crate::types::values::BanExpiry;
 
@@ -280,6 +281,15 @@ pub enum ErrorCode {
     HoldsHiddenChannel,
     /// The caller would not see the channel they create there (F599).
     ChannelWouldBeHidden,
+    /// Nothing is written: the change opens channels to more roles, keeps some
+    /// for less time, or deletes a role whose members lose sight of channels
+    /// (F596, F609, F614). The same request with the identifier of this impact
+    /// as `confirmed` agrees to it; if it would do something else by then, it
+    /// answers this again.
+    ConfirmationRequired {
+        /// What the change would do.
+        impact: Box<Impact>,
+    },
     /// Internal server error.
     Internal,
 }
