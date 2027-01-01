@@ -139,6 +139,8 @@ La V1.13 fait entrer dans le périmètre trois thèmes de plus, les thèmes impo
 
 La V1.14 fait entrer dans le périmètre la musique et les vidéos YouTube dans un canal vocal. Restent dehors : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube, et tout ce que la feuille de route place après la 1.14.
 
-La V1.15 fait entrer dans le périmètre la page d'administration en plein écran, les membres hors ligne et les bannis pour les admins, et les gestes communs (crayon, corbeille, croix). Restent dehors : rôles et droits (V1.16), invitations, places et journal des admins (V1.17), et les membres hors ligne dans la liste d'un canal.
+La V1.15 fait entrer dans le périmètre la page d'administration en plein écran, les membres hors ligne et les bannis pour les admins, et les gestes communs (crayon, corbeille, croix). Restent dehors : rôles et droits (V1.16), invitations, places et journal des admins (V1.18), et les membres hors ligne dans la liste d'un canal.
 
 La V1.16 fait entrer dans le périmètre les rôles créés par les admins, les droits par rôle et par canal (écartés en V1 au-delà de « réservé aux admins »), les réglages par catégorie et pour tout le serveur, et « Voir comme ». Restent dehors : interdire une action à un rôle ou à une personne, donner un droit à une seule personne, rôle pour un temps limité, mention d'un rôle, mot de passe par canal, et tout ce que la feuille de route place après la 1.16.
+
+La V1.17 fait entrer dans le périmètre la branche stable, les tags mobiles, la compatibilité entre versions stables et la mise à jour du fichier de configuration sans perte. Reste dehors : la mise à jour automatique du client.

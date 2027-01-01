@@ -119,7 +119,7 @@ Pour essayer un plugin : un serveur local, et les refus visibles dans le journal
 - **Lire les messages, trois niveaux** : rien ; ce qui lui est adressé (mention, réponse, canal choisi) ; tout, dans ses canaux. Jamais les messages privés. **Les membres voient quels plugins lisent un canal.**
 - **Administration** : lire et modifier sont deux permissions. Dans les deux cas, le plugin cite la demande ou le message d'origine, de moins de 15 minutes, et le serveur en déduit la personne et ses droits. **Chaque changement attend le clic d'un admin**, sur un plan affiché par le serveur.
 - **Un plugin ne peut ni ajouter un plugin, ni changer des permissions** : le serveur refuse toute configuration venue d'un plugin qui touche à `[[plugins]]`.
-- Les actions d'un plugin entrent dans le journal de la [1.17](v1.17/spec.md).
+- Les actions d'un plugin entrent dans le journal de la [1.18](v1.18/spec.md).
 
 ### Interface
 
@@ -203,4 +203,4 @@ La vidéo sort avant la musique, car elle se sert du programme de musique, et pa
 5. **Faut-il confirmer chaque changement fait par le bot LLM ?** Aujourd'hui, seuls l'expulsion, le bannissement et ce qui supprime demandent un code. *Recommandation : oui*, un clic par plan, avec les admins et les bannis mis en évidence.
 6. **La note « Tom a lancé… » peut-elle être signée du plugin ?** *Recommandation : oui.*
 
-**Quand** : après la 1.17. La 1.16 apporte « Qui peut ? », la 1.17 les codes à usage unique et le journal. [SPEC.md](SPEC.md) exclut encore « API publique » et « bots non admins » : à changer à ce moment-là.
+**Quand** : après la 1.18. La 1.16 apporte « Qui peut ? », la 1.18 les codes à usage unique et le journal. [SPEC.md](SPEC.md) exclut encore « API publique » et « bots non admins » : à changer à ce moment-là.

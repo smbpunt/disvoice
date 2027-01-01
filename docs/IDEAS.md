@@ -49,5 +49,5 @@ Points à trancher :
 
 - **Canal AFK** : déplacement automatique après N minutes d'inactivité.
 - **Bouton des épinglés masqué sans épinglé** (retour RS2, [v1.5/manual-tests.md](v1.5/manual-tests.md)) : le client ne connaît le nombre d'épinglés d'un canal qu'en ouvrant la liste ; il faut le donner dans le protocole et le tenir à jour à l'épinglage. **Fait** dans la `0.14.0-beta.2` (F218, T232).
-- **Écran d'administration à revoir** : specs écrites le 29/12/2026, voir [v1.15](v1.15/spec.md), [v1.16](v1.16/spec.md) (rôles) et [v1.17](v1.17/spec.md) (invitations, journal).
+- **Écran d'administration à revoir** : specs écrites le 29/12/2026, voir [v1.15](v1.15/spec.md), [v1.16](v1.16/spec.md) (rôles) et [v1.18](v1.18/spec.md) (invitations, journal).
 - **Erreurs affichées hors des catalogues** (relevé par T74, V1.6) : les textes de `MediaError`, `ShareError`, `AudioError`, `VoiceError`, `ConnectionError`, des erreurs de validation du protocole et de l'analyse du fichier de configuration sont écrits en français dans le code et insérés tels quels dans un texte affiché ou dans `invalid_config`. Les faire passer par les catalogues `i18n` (et choisir la langue des textes du serveur, du bot, du MCP et de la ligne de commande) est un travail à part.

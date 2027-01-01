@@ -6,7 +6,7 @@ Partie V1.16 de [PLAN.md](../PLAN.md), sortie du plan le 01/01/2027, textes d'or
 
 Livraison `0.16.0-beta.1`. Exigences F592 à F618 et celles qu'elles modifient ; choix techniques et cas tranchés : [decisions.md](decisions.md). F594, F598, F602, F605, F607 et F608 sont exigées avec leurs tests.
 
-**Règles** : la spec l'emporte sur les maquettes, où « Places », « Invitations » et « Journal » sont pour la 1.17. Aucune règle à part : les rôles et les droits décident. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
+**Règles** : la spec l'emporte sur les maquettes, où « Places », « Invitations » et « Journal » sont pour la 1.18. Aucune règle à part : les rôles et les droits décident. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
 
 **Arrêts prévus**, qui demandent Bastien :
 

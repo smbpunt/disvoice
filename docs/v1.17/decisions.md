@@ -1,0 +1,28 @@
+# Disvoice V1.17 — Décisions
+
+## Analyse du 01/01/2027
+
+Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et 0.16 en local.
+
+- **Releases** : 24 publiées, toutes en préversion ; ni `latest` ni `stable` sur Docker Hub ; `releases/latest` ne mène à rien. Le `.dmg` manque à deux versions.
+- **Protocole** : 16 mises à jour sur 24 ont bloqué les anciens clients ; 10 de ces 16 changements auraient pu être compatibles (jugement d'après les diffs).
+- **Fichier** : option facultative absente, le serveur démarre et ne l'écrit pas ; ligne de `[defaults]` absente aussi de la version synchronisée, il ne démarre pas ; passage de 2 à 3, fichier copié en `.v2` puis régénéré, commentaires perdus.
+- **Base** : aucune copie avant migration ; une base plus récente est ouverte sans un mot.
+- **Défaut** : dossier de configuration en lecture seule et bloc sans `id`, un canal de plus à chaque démarrage.
+- **Signature** : un membre ne signe que le défi ; un serveur malveillant pourrait relayer celui d'un autre (lu dans le code, attaque non essayée).
+
+## Choix de Bastien, le 01/01/2027
+
+- **D84** — `main` reste la branche de développement, `stable` s'ajoute. Écarté : `main` stable et `develop`, qui demandait de changer tout l'outillage.
+- **D85** — Versions de développement en `-beta.N`, tags mobiles `beta` et `stable` (plus `latest`).
+- **D86** — Lien « dernière version » de GitHub pour la stable, préversion mobile `beta` pour le développement. Les tags mobiles attendent le `.dmg`.
+- **D87** — La `0.17.0` ne contient que ce chantier ; les invitations passent en 1.18, les versions suivantes se décalent d'un numéro.
+- **D88** — Compatibilité garantie avec la stable précédente ; rupture annoncée une stable à l'avance. Écarté : capacités négociées, versions majeure et mineure.
+- **D89** — Signature corrigée dans le protocole 18, pour ne pas faire une rupture de plus.
+- **D90** — Le serveur complète le fichier TOML tout seul. Écarté : valeurs en mémoire seulement, régénération depuis le modèle. Trois copies de la base gardées.
+- **D91** — Passage en stable après les essais essentiels et quelques jours d'usage sans défaut bloquant.
+- **D92** — Rien à préserver des bêtas d'avant la `0.17.0` : la garantie commence avec elle.
+
+## Choix pris pendant le développement
+
+Aucun pour l'instant.

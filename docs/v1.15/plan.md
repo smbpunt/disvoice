@@ -6,7 +6,7 @@ Partie V1.15 de [PLAN.md](../PLAN.md), sortie du plan le 31/12/2026, textes d'or
 
 Livraison `0.15.0-beta.1`. Exigences F568 à F591 et celles qu'elles modifient ; choix techniques et X167 à X172, acceptés : [decisions.md](decisions.md). F569 (second clic), F586 (Invisible) et F591 (voix) sont exigées avec leurs tests.
 
-**Règles** : la spec l'emporte sur les maquettes, qui montrent surtout la 1.17. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
+**Règles** : la spec l'emporte sur les maquettes, qui montrent surtout la 1.18. Un cas fonctionnel non prévu se tranche au plus logique, se note dans `decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
 
 **Arrêts prévus**, qui demandent Bastien :
 

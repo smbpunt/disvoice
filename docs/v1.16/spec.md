@@ -1,6 +1,6 @@
 # V1.16 — Rôles, droits et réglages par catégorie
 
-Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.17](../v1.17/spec.md) : invitations, places et journal. Décisions au § 8. Les rôles Modérateur et Raid des maquettes, avec leurs droits, sont des exemples : la spec l'emporte. Codé dans la `0.16.0-beta.1` : voir la [recette](acceptance.md).
+Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.18](../v1.18/spec.md) : invitations, places et journal. Décisions au § 8. Les rôles Modérateur et Raid des maquettes, avec leurs droits, sont des exemples : la spec l'emporte. Codé dans la `0.16.0-beta.1` : voir la [recette](acceptance.md).
 
 ## 1. Principe
 
@@ -18,7 +18,7 @@ Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](htt
 | Admin | donné à la main | peut tout ; ne se supprime pas |
 | Tout le monde | tous, d'office | la base commune ; ne se supprime pas |
 | Visiteur | qui n'a aucun autre rôle, d'office | retiré au premier rôle reçu ; ni donné ni retiré à la main |
-| Membre | donné à la main, ou par un lien à partir de la [1.17](../v1.17/spec.md) | existe au départ ; se renomme, se règle et se supprime comme un rôle créé |
+| Membre | donné à la main, ou par un lien à partir de la [1.18](../v1.18/spec.md) | existe au départ ; se renomme, se règle et se supprime comme un rôle créé |
 | Modérateur, Raid… (exemples) | comme Membre | créés, renommés et supprimés librement par les admins |
 
 - Un rôle a un **nom**, une **couleur** et un **parent**. Il a tous les droits de son parent, en plus des siens. Un rôle ne peut pas hériter de lui-même, même par un détour, ni d'Admin.

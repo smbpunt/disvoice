@@ -1,63 +1,45 @@
-# V1.17 — Invitations, places, journal et état de la connexion
+# V1.17 — Versions stables et compatibilité
 
-Choix fonctionnels vus avec Bastien le 29/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md). S'appuie sur les [rôles](../v1.16/spec.md) de la 1.16. Décisions au § 6. Rien n'est codé.
+Arrêté avec Bastien le 01/01/2027, après l'analyse de l'existant ([decisions.md](decisions.md)). Aucune fonction nouvelle à l'écran : la `0.17.0` est la première version stable. Exigences : [requirements.md](requirements.md).
 
-## 1. Limite de places
+## 1. Deux branches, deux canaux
 
-- Un réglage « Places » pour les canaux vocaux : sans limite (au départ), 2, 4, 5, 8, 10, 15 ou 20. Il s'hérite comme les autres.
-- La liste des canaux affiche « 4 / 5 ». Un canal plein le dit et refuse d'entrer.
-- **Les admins et ceux qui modèrent le vocal entrent quand même**, et peuvent y déplacer quelqu'un.
-- Baisser la limite ne sort personne. Une place n'est pas gardée après une déconnexion.
+| | Stable | Développement |
+| --- | --- | --- |
+| Branche | `stable` | `main` |
+| Versions | `0.17.0`, `0.17.1`, `0.18.0` | `0.17.0-beta.1`, `0.17.0-beta.2` |
+| Tag mobile Docker | `stable`, et `latest`, identique | `beta` |
+| Téléchargement du client | lien « dernière version » de GitHub | préversion `beta`, toujours à jour |
 
-## 2. Onglet « Invitations »
+- Les tags mobiles avancent seuls à chaque version publiée, pour le serveur, la musique et le client en même temps. Ils ne reculent jamais.
+- `beta` suit la version la plus haute, stable comprise : qui suit `beta` ne reste pas derrière.
+- Ils attendent le `.zip` Windows **et** le `.dmg` macOS, pour ne jamais mélanger deux versions. La version numérotée, elle, sort sans attendre.
+- Une bêta devient stable quand les essais essentiels de Bastien sont faits, après quelques jours d'usage sans défaut bloquant.
 
-### Le lien du serveur
+## 2. Compatibilité entre client et serveur
 
-- C'est le lien d'aujourd'hui (F104), avec un interrupteur. **Activé** au départ : qui l'utilise arrive visiteur.
-- **Désactivé** : une identité inconnue ne peut entrer qu'avec un lien temporaire, même en tapant l'adresse à la main. Ceux qui sont déjà venus se reconnectent normalement. « Copier le lien d'invitation » disparaît du menu du serveur.
+- Un client de la stable précédente marche avec un serveur plus récent. Ce qu'il ne connaît pas n'apparaît pas, ou s'affiche « Message non pris en charge ».
+- Un client plus récent que le serveur marche aussi : il masque ce que le serveur ne sait pas faire.
+- Même règle pour le programme de musique, le bot et le MCP.
+- Quand ce n'est plus possible, le message dit quel côté mettre à jour.
+- Une rupture demande l'accord de Bastien, et s'annonce dans les notes de la stable d'avant.
+- La `0.17.0` est la dernière rupture : les bêtas d'avant n'acceptent que leur propre version.
 
-### Les liens temporaires
+## 3. Fichier de configuration du serveur
 
-- On choisit une **durée** (heures ou jours), un **nombre d'utilisations**, ou les deux. Il faut au moins une limite ; le lien s'arrête à la première atteinte.
-- Il peut **donner un rôle** à l'arrivée, jamais Admin. Sans rôle, on arrive visiteur.
-- La liste montre le lien, le rôle, les utilisations, ce qui reste et qui l'a créé. Copier en un clic, supprimer en deux clics. Un lien terminé quitte la liste ; le journal en garde la trace.
-- Une utilisation compte quand une identité **nouvelle** entre. Pour quelqu'un de déjà venu, le lien ouvre le serveur, sans donner de rôle ni compter.
-- **Serveur avec mot de passe** : un lien temporaire suffit pour entrer, sans le mot de passe. Le lien du serveur, lui, le demande toujours.
-- Un banni reste banni, quel que soit le lien. Un lien expiré ou supprimé le dit clairement.
-- Supprimer un lien n'enlève rien à ceux qui sont entrés avec.
-- Si le rôle qu'il donnait est supprimé, un lien ne donne plus de rôle.
+- À la mise à jour, le serveur **ajoute lui-même les options nouvelles**, avec leur commentaire et la valeur qui ne change rien à l'installation. Il ne touche à rien d'autre : valeurs, commentaires et ordre restent.
+- Quand une option change de nom, disparaît ou change de sens, le fichier est d'abord copié, puis converti.
+- Un fichier que le serveur ne peut pas modifier ne l'empêche pas de démarrer : il l'écrit dans le journal.
 
-## 3. Onglet « Journal »
+## 4. Base de données
 
-- Une ligne par action : l'heure, qui, quoi, et le type (Canaux, Rôles, Membres, Invitations, Messages, Vocal, GIF, Serveur). Les jours les plus récents en premier.
-- Un champ de recherche, un filtre par auteur et un par type.
-- **Ce qui y entre** : toute action permise par un [droit sur le serveur](../v1.16/spec.md) ou réservée aux admins, y compris par le fichier de configuration, le MCP ou le bot, et les arrivées par un lien temporaire.
-- **Ce qui n'y entre pas** : ce que chacun fait de ses propres messages, les entrées et sorties du vocal, et rien des messages privés.
-- Un message supprimé y laisse son auteur et son canal, **pas son texte**.
-- Personne ne peut modifier ni vider le journal, pas même un admin. Une ligne s'efface seule au bout d'**un an**, sans réglage.
+- Copie de la base avant toute migration ; les trois dernières sont gardées.
+- Un serveur refuse une base plus récente que lui, sans y toucher, et dit quelle copie remettre.
 
-## 4. État de la connexion
+## 5. Connexion plus sûre
 
-À cadrer : demandé par Bastien le 30/12/2026, sans spec ni maquette. Ping, paquets perdus, durée de connexion, inactivité, données échangées et adresse IP, comme dans TeamSpeak. Chacun voit la sienne, les admins voient celle de tous.
+La réponse d'un membre au défi d'un serveur ne vaut plus que pour ce serveur : un serveur malveillant ne peut plus s'en servir pour se connecter ailleurs à sa place.
 
-## 5. Ce que ça demande techniquement
+## 6. Hors de cette livraison
 
-- Places et invitations : protocole, base, fichier de configuration et MCP. « Places » s'ajoute aux « Autres réglages » d'un vocal.
-- Le code d'un lien temporaire est un secret : tiré au hasard, assez long pour ne pas se deviner, avec les essais limités par adresse. Le lien garde l'empreinte du serveur (F107). Les liens des maquettes sont raccourcis.
-- Les utilisations sont comptées sans dépassement, même si deux personnes entrent en même temps.
-- Les heures du journal et les durées des liens sont celles du serveur, affichées à l'heure de chacun.
-
-## 6. Décisions
-
-Décidé par Bastien le 29/12/2026 :
-
-- un onglet « Invitations » : lien du serveur activable, liens temporaires limités en durée ou en nombre, avec un rôle ;
-- un canal plein laisse entrer les admins et ceux qui modèrent le vocal ;
-- un lien temporaire remplace le mot de passe du serveur (§ 2) ;
-- le journal se garde un an (§ 3).
-
-Décidé en écrivant, à corriger si besoin : un lien sans effet pour qui est déjà venu (§ 2), le texte des messages absent du journal (§ 3).
-
-## 7. Hors de cette livraison
-
-Invitations créées par un non-admin, export du journal.
+Mise à jour automatique du client, annonce d'une nouvelle version dans le client, client Linux, retour à une version plus ancienne sans remettre une copie.

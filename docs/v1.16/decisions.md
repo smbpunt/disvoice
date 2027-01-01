@@ -22,7 +22,7 @@ Les choix fonctionnels de Bastien sont au § 8 de [spec.md](spec.md). Repris ici
 - **D76** — Un admin écrit en privé à tout le monde, visiteurs compris.
 - **D77** — L'admin range les rôles à la main ; le pseudo a la couleur du plus haut.
 - **D78** — L'écran dit « A aussi les droits de », jamais « hérite de ».
-- **D79** — « Places », « Invitations » et « Journal » des maquettes sont pour la 1.17.
+- **D79** — « Places », « Invitations » et « Journal » des maquettes sont pour la 1.18.
 - **D80** — Une personne déplacée dans un vocal qu'elle ne voit pas y parle le temps du passage, comme avant (F110), même si ses rôles ne le permettent pas (ancien X198, décidé le 31/12/2026).
 - **D81** — « Donner des rôles » est un droit qui se coche sur un rôle. Seul un admin donne ou retire Admin (décidé le 31/12/2026).
 - **D82** — Expulser et bannir restent ensemble dans « Gérer les membres », sans droit à part (décidé le 31/12/2026).

@@ -21,6 +21,15 @@ Chaque vérification ne se fait qu'une fois : la revue du dev (`code-review`, la
 
 Étapes à deux agents : un worktree par agent, branche `v1.x/tNNN`. Aucune tâche ne dépend d'une tâche de sa propre étape.
 
+## Publier
+
+Deux branches : `main` (développement, versions `-beta.N`, tag mobile `beta`) et `stable` (versions sans suffixe, tags mobiles `stable` et `latest`). Chaque tag `vX.Y.Z…` poussé publie ; les tags mobiles suivent seuls. Bastien donne son accord avant chaque tag.
+
+- **Bêta** : commit « Version 0.17.0-beta.N » sur `main`, tag.
+- **Passage en stable** : essais essentiels de Bastien faits sur la dernière bêta, et quelques jours d'usage sans défaut bloquant. Commit « Version 0.17.0 » sur `main`, `git push origin main:stable` (avance simple), tag. Si `main` a déjà avancé, partir du tag de cette bêta, puis fusionner `stable` dans `main`.
+- **Correctif urgent** : branche depuis `origin/stable`, version `0.17.1`, poussée sur `stable`, tag ; puis **fusion** de `stable` dans `main`, jamais de cherry-pick, en gardant la version de `main`.
+- **Notes de version** : ce qui change, ce que l'admin doit faire, et toute rupture prévue dans la stable suivante.
+
 ## Ranger les documents
 
 - [PLAN.md](PLAN.md) ne contient que la livraison en cours, l'architecture et ce qui attend.
@@ -61,7 +70,9 @@ Ceux des versions précédentes s'appliquent (« Refus à la relecture » de leu
 - Une opération sur la source de capture Windows hors de son fil ; un type de bandeau fixé par l'endroit du code plutôt que par le texte.
 - Un morceau du texte reçu de YouTube ou de `yt-dlp` écrit dans la ligne d'un refus ; un moyen d'effacer l'attente proposé avant de changer le réseau.
 - Le niveau de la musique changé ailleurs que dans `heard_level`, ou qui touche la vidéo ; un dessin répété sans titre qui défile.
-- Un champ ou un chemin gardé pour un ancien client.
+- À partir de la `0.17.0` : un champ, un type ou une option retiré, renommé ou changé de sens sans l'accord de Bastien ; un champ ajouté sans valeur par défaut ; un changement de protocole sans nouveau numéro de version ; une migration publiée modifiée, même sortie seulement en bêta.
+- Une variante `Unknown` avalée en silence, ou acceptée dans une requête d'un client.
+- Une option ajoutée au fichier sans son commentaire dans le modèle, ou avec une valeur qui change l'installation.
 - Hors périmètre : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources, égalisation du niveau, droits par rôle (V1.16).
 
 ## À savoir

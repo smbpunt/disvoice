@@ -16,39 +16,49 @@ Publiée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.
 
 Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par rôle suffit.
 
-## 1.17 — Invitations et suivi du serveur
+## 1.17 — Versions stables et compatibilité
+
+Première version stable, `0.17.0`, après une ou plusieurs bêtas ([spec](v1.17/spec.md)). Ajoutée le 01/01/2027, avant les invitations : les versions suivantes se décalent d'un numéro.
 
 | Fonctionnalité | En bref | Version |
 | --- | --- | --- |
-| Invitations à usage limité | Liens limités en durée ou en nombre, qui peuvent donner un rôle ; lien du serveur désactivable ([spec](v1.17/spec.md)) | 1.17 |
-| Limite de places par canal | Les admins et ceux qui modèrent le vocal entrent quand même | 1.17 |
-| Déplacer quelqu'un en le glissant | D'un vocal à l'autre, dans la liste des canaux, avec « Modérer le vocal » ; important (retour de Bastien du 01/01/2027, en essayant la 1.16). Pas encore dans la spec | 1.17 |
-| Journal des admins         | Historique des actions d'administration et de modération, consultable dans le client | 1.17 |
-| État de la connexion | Ping, paquets perdus, durée de connexion, inactivité, données échangées, adresse IP, comme dans TeamSpeak ; chacun voit la sienne, les admins voient celle de tous | 1.17 |
+| Version stable et bêta | Une branche et un tag mobile pour chacune, pour les images Docker et les téléchargements | 1.17 |
+| Compatibilité | Un client de la stable précédente marche avec un serveur plus récent | 1.17 |
+| Mise à jour du serveur | Le fichier de configuration se complète seul, commentaires gardés ; copie de la base avant toute migration | 1.17 |
 
-## 1.18 — Apparence et confort
+## 1.18 — Invitations et suivi du serveur
+
+| Fonctionnalité | En bref | Version |
+| --- | --- | --- |
+| Invitations à usage limité | Liens limités en durée ou en nombre, qui peuvent donner un rôle ; lien du serveur désactivable ([spec](v1.18/spec.md)) | 1.18 |
+| Limite de places par canal | Les admins et ceux qui modèrent le vocal entrent quand même | 1.18 |
+| Déplacer quelqu'un en le glissant | D'un vocal à l'autre, dans la liste des canaux, avec « Modérer le vocal » ; important (retour de Bastien du 01/01/2027, en essayant la 1.16). Pas encore dans la spec | 1.18 |
+| Journal des admins         | Historique des actions d'administration et de modération, consultable dans le client | 1.18 |
+| État de la connexion | Ping, paquets perdus, durée de connexion, inactivité, données échangées, adresse IP, comme dans TeamSpeak ; chacun voit la sienne, les admins voient celle de tous | 1.18 |
+
+## 1.19 — Apparence et confort
 
 Des petites améliorations de l'usage de tous les jours. La liste reste ouverte : une idée de ce genre s'ajoute ici.
 
 | Fonctionnalité | En bref | Version |
 | --- | --- | --- |
-| Réglages réorganisés | Ils se sont ajoutés au fil des versions et se mélangent : les ranger de façon logique ; spec et maquettes à faire | 1.18 |
-| Taille du texte | Un réglage dans « Apparence », par exemple 90, 100, 115 ou 130 % | 1.18 |
-| Thèmes plus réglables | Une opacité pour le chat et une autre pour les menus de côté (aujourd'hui, `panel` règle tout) ; flou du fond derrière les panneaux, si gpui le permet | 1.18 |
-| Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | 1.18 |
-| Raccourci vers la vidéo ou la musique | Dans le menu de gauche, quand une vidéo ou une musique est lancée, un bouton pour y aller directement | 1.18 |
-| Icônes à la place des textes | Les boutons dont l'action se comprend sans texte deviennent des icônes, avec leur nom au survol, comme en 1.15 dans l'administration | 1.18 |
-| Loupe dans le champ de recherche | Mettre la loupe à l'intérieur du champ, dans la barre du haut, pour alléger l'interface (retour de Bastien du 31/12/2026, en essayant la 1.15) | 1.18 |
-| Enregistrer partout pareil | Aujourd'hui, certains champs s'enregistrent quand on les quitte et d'autres attendent un bouton (les limites de l'onglet « Stockage », par exemple) : une seule règle dans toute l'application, pour ne pas perdre une saisie ; relevé des endroits et choix de la règle à faire (retour de Bastien du 31/12/2026) | 1.18 |
-| GIF récents et favoris | Retrouver les GIF qu'on a utilisés, et en mettre en favori (retour de Bastien du 31/12/2026) | 1.18 |
-| Appuyer pour couper le micro | Un raccourci qui coupe le micro tant que la touche est enfoncée, l'inverse d'« appuyer pour parler » (retour de Bastien du 31/12/2026) | 1.18 |
+| Réglages réorganisés | Ils se sont ajoutés au fil des versions et se mélangent : les ranger de façon logique ; spec et maquettes à faire | 1.19 |
+| Taille du texte | Un réglage dans « Apparence », par exemple 90, 100, 115 ou 130 % | 1.19 |
+| Thèmes plus réglables | Une opacité pour le chat et une autre pour les menus de côté (aujourd'hui, `panel` règle tout) ; flou du fond derrière les panneaux, si gpui le permet | 1.19 |
+| Thèmes gaming              | Thèmes plus agressifs et plus proches des maquettes que ceux de la 1.13 ; fond animé qui se remarque ; halo de parole dans tous les thèmes (retour de Bastien du 26/12/2026) | 1.19 |
+| Raccourci vers la vidéo ou la musique | Dans le menu de gauche, quand une vidéo ou une musique est lancée, un bouton pour y aller directement | 1.19 |
+| Icônes à la place des textes | Les boutons dont l'action se comprend sans texte deviennent des icônes, avec leur nom au survol, comme en 1.15 dans l'administration | 1.19 |
+| Loupe dans le champ de recherche | Mettre la loupe à l'intérieur du champ, dans la barre du haut, pour alléger l'interface (retour de Bastien du 31/12/2026, en essayant la 1.15) | 1.19 |
+| Enregistrer partout pareil | Aujourd'hui, certains champs s'enregistrent quand on les quitte et d'autres attendent un bouton (les limites de l'onglet « Stockage », par exemple) : une seule règle dans toute l'application, pour ne pas perdre une saisie ; relevé des endroits et choix de la règle à faire (retour de Bastien du 31/12/2026) | 1.19 |
+| GIF récents et favoris | Retrouver les GIF qu'on a utilisés, et en mettre en favori (retour de Bastien du 31/12/2026) | 1.19 |
+| Appuyer pour couper le micro | Un raccourci qui coupe le micro tant que la touche est enfoncée, l'inverse d'« appuyer pour parler » (retour de Bastien du 31/12/2026) | 1.19 |
 
-## 1.19 — Diffusion
+## 1.20 — Diffusion
 
 | Fonctionnalité | En bref | Version |
 | --- | --- | --- |
-| Mise à jour automatique | Le client se met à jour tout seul | 1.19 |
-| Client Linux            |                                   | 1.19 |
+| Mise à jour automatique | Le client se met à jour tout seul | 1.20 |
+| Client Linux            |                                   | 1.20 |
 
 ## Plus tard (non prioritaire)
 
