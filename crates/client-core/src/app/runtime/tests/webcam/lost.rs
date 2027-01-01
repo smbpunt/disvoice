@@ -84,7 +84,7 @@ async fn a_video_link_lost_with_its_server_is_not_said() {
             tokio::time::sleep(std::time::Duration::from_micros(500)).await;
         }
         stage.off(1).await;
-        let banner = "Un admin de « Chez nous » vous a expulsé du serveur";
+        let banner = "Un modérateur de « Chez nous » vous a expulsé du serveur";
         assert_eq!(banners.all().await, [banner]);
         stage.end().await;
     }
@@ -97,18 +97,18 @@ async fn an_order_of_an_admin_is_all_that_is_said() {
     let orders = [
         (
             (|user_id| ClientMessage::RemoveFromVoice { user_id }) as fn(_) -> _,
-            "Un admin de « Chez nous » vous a sorti du canal vocal",
+            "Un modérateur de « Chez nous » vous a sorti du canal vocal",
         ),
         (
             |user_id| ClientMessage::Kick { user_id },
-            "Un admin de « Chez nous » vous a expulsé du serveur",
+            "Un modérateur de « Chez nous » vous a expulsé du serveur",
         ),
         (
             |user_id| ClientMessage::Ban {
                 user_id,
                 duration: BanDuration::Permanent,
             },
-            "Un admin de « Chez nous » vous a banni définitivement",
+            "Un modérateur de « Chez nous » vous a banni définitivement",
         ),
     ];
     for (order, banner) in orders {

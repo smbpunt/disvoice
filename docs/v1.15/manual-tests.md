@@ -1,10 +1,10 @@
 # Disvoice V1.15 — Essais à la main
 
-Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, triée le 31/12/2026 par la recette T264 ([acceptance.md](acceptance.md)) : 55 essais. Bastien en a fait cinq le 31/12/2026, et un en partie, sans défaut, sous Windows seulement. Elle remplace 15 essais plus anciens, [listés ici](../MANUAL-TESTS.md#annexe--essais-retirés).
+Partie V1.15 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Écrite le 30/12/2026, triée le 31/12/2026 par la recette T264 ([acceptance.md](acceptance.md)) : 55 essais, 53 depuis la V1.16 : T262.5 est remplacé par T272.2 et T264.2 par T267.4 de la [V1.16](../v1.16/manual-tests.md). Bastien en a fait cinq le 31/12/2026, et un en partie, sans défaut, sous Windows seulement. Elle remplace 15 essais plus anciens, [listés ici](../MANUAL-TESTS.md#annexe--essais-retirés).
 
 ## Préparation
 
-- Client et serveur en `0.15.0-beta.1`. Protocole 16 : une version plus ancienne est refusée.
+- Client et serveur dans la même version, `0.15.0-beta.1` ou plus récente : la `0.16.0-beta.1` change le protocole (17) et refuse les autres.
 - Trois comptes : deux admins et un membre. Une copie d'une vraie base, pour voir d'anciens membres hors ligne.
 - Sous Windows et sous macOS, avec une fenêtre qu'on peut réduire à 860 pixels.
 
@@ -83,9 +83,8 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 - **T262.2** — Bannir un membre hors ligne pour `2h`, le retrouver dans « Bannis », lever le bannissement : il peut revenir.
 - **T262.3** — Un membre passe en Invisible, entre en vocal, en sort, se déconnecte, revient en Invisible : chez l'admin, rien d'autre que ce que dit la spec.
 - **T262.4** — Deux admins, liste ouverte chez les deux : rôle, pseudo, bannissement et expulsion de l'un se voient chez l'autre en deux secondes au plus.
-- **T262.5** — Changer le rôle d'un membre hors ligne ; il se connecte avec le nouveau.
 - **T262.6** — Ma ligne et ma fiche : rien à changer. Un membre resté connecté longtemps s'en va : « à l'instant ».
-- **T262.7** — À 860 pixels, puis en grand : lignes lisibles, rôle et icônes alignés à droite. Avec Tab, cadre visible sur chaque commande ; Échap ferme d'abord le menu du rôle.
+- **T262.7** — À 860 pixels, puis en grand : lignes lisibles, rôle et icônes alignés à droite. Avec Tab, cadre visible sur chaque commande ; Échap ferme d'abord le menu « + » des rôles.
 
 ## Serveur, Aperçus de liens, Thème
 
@@ -95,4 +94,3 @@ S'il faut choisir, s'arrêter là : T252.1, T253.1, T253.2, T254.1, T256.1, T260
 ## Mise à jour et arrêt net
 
 - **T264.1** — Un membre connecté depuis un moment, tuer le serveur net (`docker kill`), le relancer sans que ce membre revienne : sa dernière connexion est celle de son arrivée, pas de l'arrêt.
-- **T264.2** — Un client `0.14.0-beta.3` devant un serveur `0.15.0-beta.1`, puis l'inverse : le refus dit de mettre à jour.

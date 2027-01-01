@@ -39,8 +39,8 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 - **F30** — Messages en texte brut, 2 000 caractères maximum. *Modifiée en V1.5.* *Étendue en V1.6.*
 - **F31** — Chaque message affiche auteur, date et heure.
 - **F32** — Historique persistant et illimité, chargé par pages de 50 en remontant. *Étendue en V1.5.*
-- **F33** — L'auteur modifie ou supprime ses messages. Un message modifié affiche « modifié ». *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.8.*
-- **F34** — Un admin supprime n'importe quel message. *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.8.*
+- **F33** — L'auteur modifie ou supprime ses messages. Un message modifié affiche « modifié ». *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.8.* *Modifiée en V1.16.*
+- **F34** — Un admin supprime n'importe quel message. *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.8.* *Modifiée en V1.16.*
 - **F35** — Les messages arrivent en temps réel. Compteur de non-lus par canal et par serveur. *Précisée en V1.5.* *Étendue en V1.8.*
 
 ### Rôles
@@ -57,8 +57,8 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 
 ### Administration
 
-- **F40** — Toute l'administration se fait dans le client, via un menu réservé aux admins.
-- **F41** — Le bannissement vise l'identité de l'utilisateur (pas l'IP). Définitif ou d'une durée choisie.
+- **F40** — Toute l'administration se fait dans le client, via un menu réservé aux admins. *Modifiée en V1.16.*
+- **F41** — Le bannissement vise l'identité de l'utilisateur (pas l'IP). Définitif ou d'une durée choisie. *Modifiée en V1.16.*
 - **F42** — Au premier démarrage, le serveur affiche dans ses logs un jeton à usage unique. Le premier qui le saisit devient admin.
 
 ### Fichier de configuration

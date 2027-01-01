@@ -30,7 +30,7 @@ Le programme de musique (`disvoice-music`) est facultatif et à part du serveur.
      # … le service disvoice, inchangé …
 
      music:
-       image: smbpunt/disvoice-music:0.15.0-beta.1
+       image: smbpunt/disvoice-music:0.16.0-beta.1
        restart: unless-stopped
        environment:
          DISVOICE_MUSIC_SERVER: disvoice:7443

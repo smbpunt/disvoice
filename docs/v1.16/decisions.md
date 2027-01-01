@@ -255,6 +255,7 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X254** (T279) — En ligne de commande, l'accord se donne par le code affiché, pas par un « oui » : on n'accepte que ce qu'on a lu. Le bot n'exige un code que pour les suppressions ; pour une ouverture, il a la consigne de demander.
 - **X255** (T280) — Si un admin a coupé mon micro et que je n'ai pas « Parler », c'est la coupure qui s'affiche. Sans « Parler », pas d'alerte « On ne vous entend pas ».
 - **X256** (T280) — Un canal qui se ferme affiche un bandeau qui le nomme, un seul si je quitte aussi son vocal. La fiche de quelqu'un croisé en vocal ou en privé reste ouverte, même si le serveur ne la donne plus.
+- **X257** (T281) — Ce qu'un rôle peut maintenant faire se dit « un modérateur », et non plus « un admin » : expulsé, banni, déplacé, sorti du vocal, micro coupé, partage ou webcam arrêté, profil changé, aperçu retiré. « Un admin » reste pour « nommé admin » et « retiré le rôle admin ». Une action refusée dit « Vous n'avez pas ce droit » au lieu de « Action réservée aux admins ».
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

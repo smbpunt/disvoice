@@ -191,7 +191,8 @@ fn the_right_is_that_of_the_one_named() {
     rig.changed(Some(current(item(7, MUSIC, ME), playing, 60)));
     rig.changed(Some(current(item(8, VIDEO, BOB), playing, 60)));
     acts(&mut rig, "!skip musique", MUSIC);
-    let no_control = "Seuls un admin et la personne qui l'a demandé peuvent agir dessus";
+    let no_control =
+        "Seuls la personne qui l'a demandé et ceux qui en ont le droit peuvent agir dessus";
     refused(&mut rig, "!skip vidéo", no_control);
-    refused(&mut rig, "!stop", "Action réservée aux admins");
+    refused(&mut rig, "!stop", "Vous n'avez pas ce droit");
 }

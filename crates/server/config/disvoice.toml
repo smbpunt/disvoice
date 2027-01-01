@@ -77,7 +77,7 @@ webcam_max_definition = "1080p"
 webcam_max_bitrate_kbps = 3000
 
 # Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de
-# 10. Quand un admin prend la parole prioritaire, les autres voix et le son des
+# 10. Quand quelqu'un prend la parole prioritaire, les autres voix et le son des
 # partages sont baissés d'autant chez ceux qui l'écoutent. 0 : aucun effet ;
 # 100 : les autres sont coupés.
 priority_attenuation_percent = 70

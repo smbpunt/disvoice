@@ -24,7 +24,7 @@ Une installation = un serveur. Le client ouvre plusieurs serveurs comme des comm
 - **Hébergement** : une seule image Docker, aucune dépendance externe. À partir de la V1.14, la musique demande un programme à part, facultatif, avec sa propre image (F545).
 - **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400). À partir de la V1.14, le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée ; un admin peut couper la fonction (F542).
 - **Accès** : serveur public ou protégé par mot de passe.
-- **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement).
+- **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement). Depuis la V1.16, ils peuvent confier ces droits à des rôles (F598).
 - **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Seule exception, à partir de la V1.14 : le composant web du système, chargé pendant une vidéo YouTube regardée, puis libéré (F530). Client et serveur compilés en natif.
 - **Open source** : licence AGPL-3.0-or-later.
 
@@ -66,12 +66,13 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/re
 - [V1.13](v1.13/requirements.md)
 - [V1.14](v1.14/requirements.md)
 - [V1.15](v1.15/requirements.md)
+- [V1.16](v1.16/requirements.md)
 
 ## Musique et vidéos YouTube (V1.14)
 
 Pour regarder une vidéo ensemble, dans un canal vocal. Chaque canal a une musique et une vidéo, séparées, chacune avec sa file (200 éléments, 100 par personne). Chaque client affiche le lecteur officiel de YouTube ; le serveur ne transporte pas la vidéo, il tient la file et l'horloge commune. Détail des choix : [v1.14/spec.md](v1.14/spec.md) ; ce que YouTube voit : [PRIVACY.md](PRIVACY.md).
 
-- **Droit par canal vocal** : `playback` vaut `"everyone"` (par défaut), `"admins"` ou `"nobody"` (personne, admins compris).
+- **Droit par canal vocal** : deux listes de rôles depuis la V1.16, « Lancer une musique ou une vidéo » et « Contrôler celle des autres » (F604, F606).
 - **Interrupteur** : un admin coupe la fonction pour tout le serveur.
 - **Configuration** : section `[playback]` avec `enabled` (`true` par défaut) et `companion_key`, la clé publique du programme de musique (facultative).
 
@@ -139,3 +140,5 @@ La V1.13 fait entrer dans le périmètre trois thèmes de plus, les thèmes impo
 La V1.14 fait entrer dans le périmètre la musique et les vidéos YouTube dans un canal vocal. Restent dehors : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube, et tout ce que la feuille de route place après la 1.14.
 
 La V1.15 fait entrer dans le périmètre la page d'administration en plein écran, les membres hors ligne et les bannis pour les admins, et les gestes communs (crayon, corbeille, croix). Restent dehors : rôles et droits (V1.16), invitations, places et journal des admins (V1.17), et les membres hors ligne dans la liste d'un canal.
+
+La V1.16 fait entrer dans le périmètre les rôles créés par les admins, les droits par rôle et par canal (écartés en V1 au-delà de « réservé aux admins »), les réglages par catégorie et pour tout le serveur, et « Voir comme ». Restent dehors : interdire une action à un rôle ou à une personne, donner un droit à une seule personne, rôle pour un temps limité, mention d'un rôle, mot de passe par canal, et tout ce que la feuille de route place après la 1.16.

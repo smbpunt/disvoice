@@ -244,7 +244,7 @@ fn a_removal_by_the_author_is_silent() {
 }
 
 /// F395, R2: `link_preview_moderated` gives the banner of F134 and the
-/// sound "Profile changed by an admin", in French and in English.
+/// sound "Profile changed by a moderator", in French and in English.
 #[test]
 fn the_author_is_told_when_an_admin_removes_the_preview() {
     let mut harness = written_by(ME, Role::Member);
@@ -252,12 +252,12 @@ fn the_author_is_told_when_an_admin_removes_the_preview() {
     assert_eq!(cues(&commands), [CueKind::ProfileModerated]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin a retiré l'aperçu d'un de vos messages.")
+        Some("Un modérateur a retiré l'aperçu d'un de vos messages.")
     );
     harness.intent(Intent::SetLanguage(LanguageChoice::En));
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("An admin removed the preview of one of your messages.")
+        Some("A moderator removed the preview of one of your messages.")
     );
 }
 

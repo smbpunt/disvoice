@@ -183,7 +183,8 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     alice
         .wait("Alice notified", |view| {
             view.share.sending.is_none()
-                && view.said() == Some("Un admin de « Chez nous » a arrêté votre partage d'écran")
+                && view.said()
+                    == Some("Un modérateur de « Chez nous » a arrêté votre partage d'écran")
         })
         .await;
     // Witness: he sees it, without a banner (F136).

@@ -142,7 +142,7 @@ async fn a_webcam_releases_its_camera_however_it_ends() {
     stage.bob_asks(ClientMessage::Video(stop)).await;
     stage.off(1).await;
     let notice = stage.alice.views.borrow().notice.clone().expect("said");
-    assert_eq!(notice.text, "Un admin a éteint votre webcam");
+    assert_eq!(notice.text, "Un modérateur a éteint votre webcam");
     // It stays before the next important text until it is closed (F559).
     stage.alice.send(notice.dismiss);
 

@@ -192,7 +192,7 @@ fn retry_cause(cause: RetryCause) -> &'static str {
 fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
     match reason {
         StopReason::Removed => "connexion fermée.".to_owned(),
-        StopReason::Kicked => "cette session a été expulsée par un admin.".to_owned(),
+        StopReason::Kicked => "cette session a été expulsée par un modérateur.".to_owned(),
         StopReason::Banned(_) => format!("l'identité {public_key} est bannie du serveur."),
         StopReason::SessionReplaced => {
             "une autre connexion avec la même identité a pris la place (deux instances ?)."

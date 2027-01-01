@@ -30,7 +30,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 - **F196** — Raccourcis dans la saisie : Ctrl+B (⌘B sous macOS) pour le gras, Ctrl+I (⌘I) pour l'italique. Ils font ce que font les boutons.
 - **F197** — La saisie accepte plusieurs lignes : Maj+Entrée insère un retour à la ligne, Entrée envoie. Un texte collé garde ses retours à la ligne ; ceux de Windows (`\r\n`, `\r`) deviennent `\n` et les autres caractères de contrôle, tabulation exceptée, sont retirés à l'insertion dans le brouillon. La saisie grandit avec le texte jusqu'à 8 lignes, puis défile.
 - **F198** — `@pseudo` et `@tous` écrits dans du code (en ligne ou en bloc) ne mentionnent personne : ni mise en évidence, ni pastille, ni son. La règle ne dépend que du texte du message, pas du réglage du canal (F199).
-- **F199** — Chaque canal, texte ou vocal, a un réglage « Mise en forme : activée / désactivée », activée par défaut, pour les nouveaux canaux comme pour les canaux existants. Un admin le change dans le client et dans le fichier de configuration ; un membre est refusé. Le changement s'applique à chaud chez tous ceux qui voient le canal.
+- **F199** — Chaque canal, texte ou vocal, a un réglage « Mise en forme : activée / désactivée », activée par défaut, pour les nouveaux canaux comme pour les canaux existants. Un admin le change dans le client et dans le fichier de configuration ; un membre est refusé. Le changement s'applique à chaud chez tous ceux qui voient le canal. *Modifiée en V1.16.*
 - **F200** — Mise en forme désactivée : la barre d'outils disparaît, les raccourcis de F196 ne font rien, et tous les messages du canal, anciens compris, s'affichent en texte brut, signes compris. Leurs extraits (F193) aussi : il n'y a alors ni signe retiré ni spoiler masqué. Les liens (dans tout le texte, puisqu'il n'y a plus de code), les emojis, les réactions, les mentions (toujours selon F198), les réponses, les épingles et la recherche restent actifs. Réactivée, tous les messages retrouvent leur mise en forme, sans rechargement. *Étendue en V1.6.*
 
 ### Liens (§ 2)
@@ -47,7 +47,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 - **F207** — Un clic sur une pastille ajoute ma réaction ou la retire. Une personne réagit une fois au plus par emoji. Une pastille sans plus personne disparaît. Réagir demande de pouvoir lire le message ; les réactions sont vues en direct par ceux qui peuvent le lire. Une réaction n'est ni un non-lu ni une mention. Supprimer un message supprime ses réactions.
 - **F208** — Survoler une pastille montre qui a réagi : les pseudos, 50 au plus, puis « et {n} autres ».
 - **F209** — Un message porte 5 emojis différents au plus, vérifié par le serveur ; deux teintes de peau d'un même emoji sont deux emojis différents. À 5, le sélecteur ouvert par « Réagir » dit « Ce message a déjà 5 réactions différentes. » à la place de la grille, y compris s'il était déjà ouvert quand le cinquième est arrivé, et il retrouve la grille si une pastille disparaît ; cliquer une pastille existante reste possible. Un choix que le serveur refuse pour cette limite affiche le même texte.
-- **F210** — Un admin retire n'importe quelle réaction : l'action « Retirer » d'une pastille l'enlève pour tout le monde. Un membre ne retire que la sienne.
+- **F210** — Un admin retire n'importe quelle réaction : l'action « Retirer » d'une pastille l'enlève pour tout le monde. Un membre ne retire que la sienne. *Modifiée en V1.16.*
 
 ### Répondre à un message (§ 4)
 
@@ -60,7 +60,7 @@ La V1.5 s'ajoute à la V1.4 et porte sur le chat texte : mise en forme, liens, e
 
 ### Messages épinglés (§ 5)
 
-- **F217** — Un admin épingle et désépingle un message par les actions « Épingler » et « Désépingler ». Un canal porte 50 messages épinglés au plus, vérifié par le serveur : au-delà, l'action est refusée avec « Ce canal a déjà 50 messages épinglés. ». Un membre est refusé. *Étendue en V1.8.*
+- **F217** — Un admin épingle et désépingle un message par les actions « Épingler » et « Désépingler ». Un canal porte 50 messages épinglés au plus, vérifié par le serveur : au-delà, l'action est refusée avec « Ce canal a déjà 50 messages épinglés. ». Un membre est refusé. *Étendue en V1.8.* *Modifiée en V1.16.*
 - **F218** — Un bouton dans l'en-tête du canal ouvre la liste de ses messages épinglés, visible de tous ceux qui lisent le canal : auteur, date et début du texte (F193), le message le plus récent en premier. Cliquer sur l'un saute à son message (F214). Sans épinglé : « Aucun message épinglé. ». Le même bouton, ou un changement de canal, ferme la liste et rend la colonne aux membres. Un lecteur n'y voit pas un message qu'il ne peut pas lire (F55). *Étendue en V1.8.*
 - **F219** — Un message épinglé porte une marque dans le fil. Quand un admin épingle, une ligne discrète, « Un message a été épinglé. », s'affiche dans le fil de ceux qui ont le canal ouvert ; elle n'est pas gardée dans l'historique et ne compte pas comme non-lu. Supprimer un message épinglé retire son épingle.
 

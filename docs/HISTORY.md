@@ -17,11 +17,11 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 - [V1.13](v1.13/history.md)
 - [V1.14](v1.14/history.md)
 - [V1.15](v1.15/history.md)
-- [V1.16](v1.16/history.md) (en cours)
+- [V1.16](v1.16/history.md)
 
 ## Fonctionnalités livrées
 
-Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026). La 1.15 est codée le 31/12/2026 (`0.15.0-beta.1`, à publier).
+Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `spec.md` du dossier de chaque version. Le numéro 1.11 n'est pas utilisé. La 1.14 tient en trois versions : les vidéos (`0.14.0-beta.1`), la musique, les corrections et l'interface (`0.14.0-beta.2`, publiée le 29/12/2026), puis les retours d'essais (`0.14.0-beta.3`, publiée le 29/12/2026). La 1.15 est publiée le 31/12/2026 (`0.15.0-beta.1`). La 1.16 est codée le 01/01/2027 (`0.16.0-beta.1`, à publier).
 
 | Version | Fonctionnalité | En bref |
 | --- | --- | --- |
@@ -67,3 +67,12 @@ Retirées de la [feuille de route](ROADMAP.md) le 28/12/2026. Avant la 1.9 : `sp
 | 1.15 | Banque de GIF | Grille avec recherche, crayon et corbeille |
 | 1.15 | En-tête du serveur | Une maison à gauche de la loupe, à la place de « ← Accueil » ; bandeaux alignés |
 | 1.15 | Voix perdue | Après environ 60 arrivées, ceux qui restent dans un canal entendent encore les nouveaux venus |
+| 1.16 | Rôles personnalisés | Nom, couleur, parent et droits, en plus d'Admin, Tout le monde et Visiteur ; plusieurs par membre |
+| 1.16 | Droits par rôle et par canal | « Qui peut ? » : dix actions, une liste de rôles pour chacune ; effet immédiat |
+| 1.16 | Visiteurs | Un nouveau venu ne voit que ce qui est ouvert à tous, et personne d'autre que l'équipe |
+| 1.16 | Modération sans être admin | Sept droits à donner à un rôle ; on n'agit pas sur plus haut que soi |
+| 1.16 | Réglages par catégorie | Un canal suit sa catégorie, qui suit le serveur, sauf valeur propre |
+| 1.16 | Contrôle de la lecture par tous | Une liste de rôles par canal vocal (#22) |
+| 1.16 | « Voir comme » | Un œil dit ce qu'un rôle ou un membre peut faire, et pourquoi |
+| 1.16 | Lire depuis l'accès | « Depuis l'arrivée » part du jour où l'on a accès au canal |
+| 1.16 | Couleur des pseudos | Celle du rôle le plus haut, lisible dans chaque thème |

@@ -180,9 +180,9 @@ fn refused(refusal: PlaybackRefusal) -> String {
             );
         }
         PlaybackRefusal::NoControl => {
-            "Seuls un admin et la personne qui l'a demandé peuvent agir dessus"
+            "Seuls la personne qui l'a demandé et ceux qui en ont le droit peuvent agir dessus"
         }
-        PlaybackRefusal::AdminOnly => "Action réservée aux admins",
+        PlaybackRefusal::AdminOnly => "Vous n'avez pas ce droit",
         PlaybackRefusal::NothingToClear => "Rien à retirer de la file",
         PlaybackRefusal::NoSuchNumber(number) => {
             return format!("Pas de numéro {number} dans la file");

@@ -15,9 +15,9 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 ### Historique des canaux et non-lus
 
 - **F53** — Chaque canal a un réglage d'historique : « complet » ou « depuis l'arrivée ». Valeur par défaut : « depuis l'arrivée », pour les nouveaux canaux comme pour les canaux existants (migration).
-- **F54** — En « depuis l'arrivée », un utilisateur ne reçoit que les messages postés après sa première connexion au serveur. Le serveur applique la règle sur toutes les pages de l'historique.
-- **F55** — En « depuis l'arrivée », un message antérieur à l'arrivée n'atteint jamais l'utilisateur : ni sa modification, ni sa suppression ne lui sont envoyées, et il ne peut pas le marquer comme lu.
-- **F56** — Quel que soit le réglage, les messages antérieurs à l'arrivée d'un utilisateur ne comptent jamais comme non-lus.
+- **F54** — En « depuis l'arrivée », un utilisateur ne reçoit que les messages postés après sa première connexion au serveur. Le serveur applique la règle sur toutes les pages de l'historique. *Modifiée en V1.16.*
+- **F55** — En « depuis l'arrivée », un message antérieur à l'arrivée n'atteint jamais l'utilisateur : ni sa modification, ni sa suppression ne lui sont envoyées, et il ne peut pas le marquer comme lu. *Modifiée en V1.16.*
+- **F56** — Quel que soit le réglage, les messages antérieurs à l'arrivée d'un utilisateur ne comptent jamais comme non-lus. *Modifiée en V1.16.*
 - **F57** — Un admin change le réglage d'historique d'un canal depuis le client. Un membre est refusé.
 
 ### Sons du canal vocal
@@ -49,13 +49,13 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 ### Canal réservé aux admins
 
-- **F73** — Un canal, texte ou vocal, peut être « réservé aux admins ». Le réglage se fait dans le client et dans le fichier de configuration. Un membre est refusé.
-- **F74** — Un canal réservé est invisible et inaccessible aux membres : liste des canaux, historique, non-lus, présence vocale, « qui parle », envoi de messages et entrée en vocal. Pour un membre, ce canal n'existe pas.
+- **F73** — Un canal, texte ou vocal, peut être « réservé aux admins ». Le réglage se fait dans le client et dans le fichier de configuration. Un membre est refusé. *Remplacée en V1.16 par F604.*
+- **F74** — Un canal réservé est invisible et inaccessible aux membres : liste des canaux, historique, non-lus, présence vocale, « qui parle », envoi de messages et entrée en vocal. Pour un membre, ce canal n'existe pas. *Remplacée en V1.16 par F604.*
 - **F75** — Les changements à chaud sont suivis : un membre promu voit aussitôt les canaux réservés, un admin rétrogradé les perd et quitte leur vocal, un canal qui devient réservé fait sortir les membres de son vocal.
 
 ### Fichier de configuration miroir
 
-- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.7.* *Étendue en V1.8.*
+- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.7.* *Étendue en V1.8.* *Modifiée en V1.16.*
 - **F77** — Un élément qui garde son identifiant et change de nom est renommé, sans perte d'historique. Un élément sans identifiant est créé, et le serveur écrit son identifiant dans le fichier. Un identifiant inconnu ou en double rend le fichier invalide.
 - **F78** — Le mot de passe du serveur n'est jamais dans le fichier : il se change dans le client. Pour un serveur neuf, il vient de la variable d'environnement `DISVOICE_INITIAL_PASSWORD`, lue seulement quand la base est vide.
 - **F79** — Les réglages réseau (ports, adresses) restent dans le fichier mais ne s'appliquent qu'au redémarrage. Le fichier le dit, et un changement à chaud est signalé dans les logs.
@@ -69,10 +69,10 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 - **F85** — Nouveau binaire `disvoice-mcp` (stdio), lancé chez l'admin. Il se connecte au serveur par le WebSocket, comme un client. Les droits sont vérifiés par le serveur : avec une identité non admin, chaque outil d'administration est refusé.
 - **F86** — `disvoice-mcp init` crée une identité dédiée et affiche sa clé publique, à ajouter aux admins.
-- **F87** — Outil « lire la configuration » : rend le même TOML que le fichier.
-- **F88** — Outil « plan » : dit en clair ce qui va changer, par exemple « supprime #général et ses 340 messages », sans rien modifier.
-- **F89** — Outil « appliquer » : refuse toute suppression sans l'option explicite `allow_deletions`, et refuse si l'état du serveur a changé depuis la lecture.
-- **F90** — Outils : lister les connectés, expulser, bannir et débannir. *Étendue en V1.7.* *Étendue en V1.8.*
+- **F87** — Outil « lire la configuration » : rend le même TOML que le fichier. *Modifiée en V1.16.*
+- **F88** — Outil « plan » : dit en clair ce qui va changer, par exemple « supprime #général et ses 340 messages », sans rien modifier. *Modifiée en V1.16.*
+- **F89** — Outil « appliquer » : refuse toute suppression sans l'option explicite `allow_deletions`, et refuse si l'état du serveur a changé depuis la lecture. *Modifiée en V1.16.*
+- **F90** — Outils : lister les connectés, expulser, bannir et débannir. *Étendue en V1.7.* *Étendue en V1.8.* *Modifiée en V1.16.*
 
 ### Bot LLM administrateur
 

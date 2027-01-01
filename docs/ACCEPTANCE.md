@@ -17,6 +17,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.13](v1.13/acceptance.md)
 - [V1.14](v1.14/acceptance.md)
 - [V1.15](v1.15/acceptance.md)
+- [V1.16](v1.16/acceptance.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -167,5 +168,14 @@ V1.15, à tester à la main (essais de [v1.15/manual-tests.md](v1.15/manual-test
 - Ranger les canaux à la souris et au clavier, régler un canal (T259.1 à T259.5, T260.1 à T260.6).
 - La grille de GIF animés, fluide ou non sous Windows (T261.1 à T261.4).
 - Les membres d'une vraie base, et ce qu'un admin voit d'un Invisible (T262.1 à T262.7, T264.1).
-- L'ancienne version refusée des deux côtés (T264.2).
+- Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.
+
+V1.16, à tester à la main (essais de [v1.16/manual-tests.md](v1.16/manual-tests.md) entre parenthèses ; recette T281 dans [v1.16/acceptance.md](v1.16/acceptance.md)) :
+
+- La mise à jour d'une copie d'un vrai serveur `0.15`, en suivant les notes de version (T267.1, T269.1, T267.4).
+- Tous les nouveaux écrans, jamais regardés par personne : « Rôles », « Qui peut ? », la fenêtre d'accord, « Voir comme » (T270.1 à T270.8, T276.1 à T276.5, T274.1 à T274.5).
+- Un droit retiré pendant qu'on parle, qu'on écrit ou qu'on envoie un fichier (T275.1 à T275.3, T280.1 à T280.4).
+- Ce que voit un visiteur, et l'éclair de la fiche qui se referme (T277.1 à T277.4, T280.5).
+- La couleur des pseudos dans les cinq thèmes et sur une image de fond (T278.1 à T278.6).
+- Un vrai LLM qui change des droits, par le bot ou le MCP (T279.4).
 - Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.

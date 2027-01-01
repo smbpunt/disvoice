@@ -331,9 +331,10 @@ fn a_command_that_is_not_allowed_says_why() {
         "Rien n'est lancé dans votre canal vocal",
     );
     rig.play(7);
-    let no_control = "Seuls un admin et la personne qui l'a demandé peuvent agir dessus";
+    let no_control =
+        "Seuls la personne qui l'a demandé et ceux qui en ont le droit peuvent agir dessus";
     refused(&mut rig, "!pause", no_control);
-    refused(&mut rig, "!stop", "Action réservée aux admins");
+    refused(&mut rig, "!stop", "Vous n'avez pas ce droit");
     refused(&mut rig, "!clear", "Rien à retirer de la file");
     queued(
         &mut rig,

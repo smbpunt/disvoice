@@ -50,7 +50,7 @@ fn at_full_level(kind: CueKind) -> Box<[f32]> {
 /// F138, F360: each of the 24 events has its own sound, of the same
 /// length, bounded, without click; no two sounds ever resemble each other
 /// (clearly audible gap on the generated samples, at the same level).
-/// V1.7: "Profile changed by an admin"; V1.8: "Direct message" and
+/// V1.7: "Profile changed by a moderator"; V1.8: "Direct message" and
 /// "Message"; V1.10: "Nobody hears you" (F445);
 /// V1.12: "Webcam turned on" (F483).
 #[test]

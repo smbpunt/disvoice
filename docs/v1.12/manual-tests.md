@@ -211,8 +211,9 @@ Un Mac et un PC, en réseau local puis par Internet.
 ### Droits
 
 - **T179.17** — Un admin éteint une webcam : la personne est prévenue et peut la rallumer.
-- **T172.1** — Webcam allumée, mettre `webcam = "nobody"` sur le canal dans le fichier : elle s'éteint aussitôt, un partage en cours continue.
-- **T180.4** — Webcam allumée, choisir « Personne » pour le canal : elle s'éteint, un partage en cours continue.
+
+T172.1 et T180.4 sont retirés par T281 : le droit du canal est une liste de rôles. Voir T269.4 et T276.1 de la [V1.16](../v1.16/manual-tests.md).
+
 
 ### Connexion lente
 

@@ -125,14 +125,14 @@ fn row_mic_muted_and_restored_by_an_admin() {
     assert_eq!(cues(&commands), [CueKind::AdminMuted]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » a coupé votre micro : seul un admin peut le rétablir")
+        Some("Un modérateur de « Un » a coupé votre micro : seul un modérateur peut le rétablir")
     );
     // On "Deux", where I am not in voice and which is not displayed.
     let commands = harness.message(B, muted(ServerMute::Unmuted));
     assert_eq!(cues(&commands), [CueKind::AdminUnmuted]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Deux » a rétabli votre micro")
+        Some("Un modérateur de « Deux » a rétabli votre micro")
     );
 }
 
@@ -152,7 +152,7 @@ fn row_moved_by_an_admin() {
     assert_eq!(cues(&commands), [CueKind::MovedIn]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a déplacé dans « jeux »")
+        Some("Un modérateur de « Un » vous a déplacé dans « jeux »")
     );
     let left = harness.message(A, voice_left(ME, SALON, VoiceLeaveReason::Moved));
     let joined = harness.message(A, voice_joined(ME, JEUX, VoiceJoinReason::Moved));
@@ -176,7 +176,7 @@ fn moved_into_a_reserved_channel_names_it_once_seen() {
     harness.message(A, ServerMessage::ViewRefreshed { server: snapshot });
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a déplacé dans « jeux »")
+        Some("Un modérateur de « Un » vous a déplacé dans « jeux »")
     );
 }
 
@@ -189,7 +189,7 @@ fn row_removed_from_voice() {
     assert_eq!(cues(&commands), [CueKind::Removed]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a sorti du canal vocal")
+        Some("Un modérateur de « Un » vous a sorti du canal vocal")
     );
 }
 
@@ -214,7 +214,7 @@ fn row_share_stopped_by_an_admin() {
     assert_eq!(cues(&commands), [CueKind::ShareInterrupted]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » a arrêté votre partage d'écran")
+        Some("Un modérateur de « Un » a arrêté votre partage d'écran")
     );
 }
 
@@ -237,10 +237,10 @@ fn offline_status(harness: &Harness) -> String {
 fn row_kicked() {
     let mut harness = in_salon(Role::Member);
     assert_eq!(stopped(&mut harness, StopReason::Kicked), [CueKind::Kicked]);
-    assert_eq!(offline_status(&harness), "Expulsé par un admin");
+    assert_eq!(offline_status(&harness), "Expulsé par un modérateur");
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a expulsé du serveur")
+        Some("Un modérateur de « Un » vous a expulsé du serveur")
     );
 }
 
@@ -255,7 +255,7 @@ fn row_banned_permanently_or_until_a_date() {
     );
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a banni définitivement")
+        Some("Un modérateur de « Un » vous a banni définitivement")
     );
 
     let mut harness = in_salon(Role::Member);
@@ -269,7 +269,7 @@ fn row_banned_permanently_or_until_a_date() {
     assert_eq!(offline_status(&harness), "Banni jusqu'au 27/11/2026 13:05");
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin de « Un » vous a banni jusqu'au 27/11/2026 13:05")
+        Some("Un modérateur de « Un » vous a banni jusqu'au 27/11/2026 13:05")
     );
 }
 

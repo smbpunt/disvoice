@@ -54,7 +54,7 @@ fn retry_cause(cause: RetryCause) -> &'static str {
 fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
     match reason {
         StopReason::Removed => "Disconnected".to_owned(),
-        StopReason::Kicked => "Kicked by an admin".to_owned(),
+        StopReason::Kicked => "Kicked by a moderator".to_owned(),
         StopReason::Banned(expiry) => banned(*expiry, zone),
         StopReason::SessionReplaced => {
             "Disconnected: your identity signed in somewhere else".to_owned()
@@ -84,7 +84,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
             return format!("Incompatible server version ({server_version})");
         }
         ErrorCode::AuthenticationFailed => "Identity refused by the server",
-        ErrorCode::Forbidden => "Admins only",
+        ErrorCode::Forbidden => "You do not have this right",
         ErrorCode::NotFound => "Not found (deleted in the meantime?)",
         ErrorCode::InvalidState => "Not possible right now",
         ErrorCode::RoleCycle => "Not possible: that role already has the rights of this one",

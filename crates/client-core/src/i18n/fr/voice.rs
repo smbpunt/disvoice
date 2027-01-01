@@ -19,7 +19,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::MicHint(MuteState::Deafened) => "Rouvrir le micro et le casque",
         VoiceLabel::DeafenHint(MuteState::Open | MuteState::MicMuted) => "Couper le casque",
         VoiceLabel::DeafenHint(MuteState::Deafened) => "Rouvrir le casque",
-        VoiceLabel::MicLocked(MicLock::Admin) => "Micro coupé par un admin",
+        VoiceLabel::MicLocked(MicLock::Admin) => "Micro coupé par un modérateur",
         VoiceLabel::MicLocked(MicLock::ListenOnly) => {
             "Vous n'avez pas le droit de parler dans ce canal"
         }
@@ -32,7 +32,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::Leave => "Quitter",
         VoiceLabel::VoiceVolume => "Volume des voix",
         VoiceLabel::BackToCall => "Revenir à l'appel",
-        VoiceLabel::Status(CallStatus::AdminMuted) => "Coupé par un admin",
+        VoiceLabel::Status(CallStatus::AdminMuted) => "Coupé par un modérateur",
         VoiceLabel::Status(CallStatus::ListenOnly) => "Écoute seulement",
         VoiceLabel::Status(CallStatus::Deafened) => "Casque coupé",
         VoiceLabel::Status(CallStatus::Muted) => "Micro coupé",

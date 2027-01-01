@@ -134,7 +134,7 @@ Dans cet ordre. S'il faut choisir, s'arrêter là.
 - **T243.8** — Messages d'une vidéo et d'une playlist, en français et en anglais : comme la maquette 5, sans débordement.
 - **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File de la musique » ou « File des vidéos » : les commandes sont en haut de cette file, « Retirer » est actif.
 - **T212.7** — Tout faire au clavier depuis la saisie (Tab, Entrée, flèches, Échap) : cadre de focus visible, retour à la saisie.
-- **T214.6** — En admin, régler « Musique et vidéos » d'un canal sur « Personne », puis couper la fonction dans l'onglet « Serveur » : la musique et la vidéo s'arrêtent chaque fois ; après la coupure, le bouton et les commandes disparaissent.
+- **T214.6** — En admin, couper la fonction dans l'onglet « Serveur » : la musique et la vidéo s'arrêtent ; le bouton et les commandes disparaissent.
 - **T205.1** — `[playback] enabled = false` dans le fichier d'un serveur lancé, puis `plan_config` : « désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé) ».
 
 ### Appel, bandeaux et partage

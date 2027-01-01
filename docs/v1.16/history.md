@@ -124,3 +124,11 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **F605, F607** : `lost_rights.rs` (`a_draft_waits_behind_the_reason_until_i_may_write_again`, `writing_and_reacting_are_two_rights`, `a_refusal_on_the_way_gives_the_true_reason`, `the_channel_i_read_closes`, `no_channel_is_open_to_me`), `listen_only.rs`. **F602, F603, F321, F375, F378** : `visitor.rs`. Vrai serveur : `the_rights_of_a_channel_follow_the_admin`, `a_visitor_reads_what_is_written_to_them`.
   - **Limites** : la fiche d'un simple auteur s'ouvre chez un visiteur le temps de la réponse du serveur, puis se ferme ; les fichiers joints au brouillon d'un canal qui disparaît sont oubliés, le texte reste. Rendu non regardé.
   - **Revue** : `code-review medium`, quatre remarques, corrigées.
+
+## Étape 159
+
+- [x] **T281** — Recette et version `0.16.0-beta.1` (dev senior, normale).
+  - **Fait le 01/01/2027** : [recette](acceptance.md) de F592 à F618 et des exigences modifiées, mesures refaites, essais triés, index, [notes de version](release-notes.md). `PROTOCOL.md`, `MCP.md`, `BOT.md` et `README.md` relus contre le code.
+  - **Écart corrigé** : les bandeaux et les refus disaient encore « un admin » alors qu'un rôle peut agir (X257). Textes du client seulement.
+  - **Défaut corrigé, vu en CI** : une demande envoyée à l'instant où une connexion se termine pouvait rester sans réponse ; l'application se figeait, webcam allumée (F476). Plus ancien que la V1.16. `inbox.rs` : `a_request_on_its_way_when_the_queue_closes_is_dropped` ; `an_order_given_as_the_session_ends_is_let_go`, `a_request_made_as_the_session_ends_is_let_go`. Non reproduit tel quel, prouvé en élargissant l'instant ([recette](acceptance.md#défaut-trouvé-dans-le-client)).
+  - **F598** : `a_target_promoted_meanwhile_is_left_alone` couvre aussi un micro coupé, que son commentaire annonçait sans le vérifier. Aucun code du serveur changé, hors un commentaire du fichier de configuration.

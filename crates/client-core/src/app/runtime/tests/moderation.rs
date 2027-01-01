@@ -71,7 +71,7 @@ async fn kick_bob(alice: &mut Client, bob: &mut Client) {
         AdminMemberIntent::Kick(bob_id),
     )));
     bob.wait("Bob kicked", |view| {
-        offline_status(view) == Some("Expulsé par un admin")
+        offline_status(view) == Some("Expulsé par un modérateur")
     })
     .await;
 }

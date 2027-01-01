@@ -19,7 +19,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::MicHint(MuteState::Deafened) => "Unmute mic and headphones",
         VoiceLabel::DeafenHint(MuteState::Open | MuteState::MicMuted) => "Mute headphones",
         VoiceLabel::DeafenHint(MuteState::Deafened) => "Unmute headphones",
-        VoiceLabel::MicLocked(MicLock::Admin) => "Mic muted by an admin",
+        VoiceLabel::MicLocked(MicLock::Admin) => "Mic muted by a moderator",
         VoiceLabel::MicLocked(MicLock::ListenOnly) => {
             "You are not allowed to speak in this channel"
         }
@@ -32,7 +32,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::Leave => "Leave",
         VoiceLabel::VoiceVolume => "Voice volume",
         VoiceLabel::BackToCall => "Back to the call",
-        VoiceLabel::Status(CallStatus::AdminMuted) => "Muted by an admin",
+        VoiceLabel::Status(CallStatus::AdminMuted) => "Muted by a moderator",
         VoiceLabel::Status(CallStatus::ListenOnly) => "Listening only",
         VoiceLabel::Status(CallStatus::Deafened) => "Headphones muted",
         VoiceLabel::Status(CallStatus::Muted) => "Mic muted",

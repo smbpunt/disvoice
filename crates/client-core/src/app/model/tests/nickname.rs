@@ -143,7 +143,7 @@ fn renamed_online_then_reconnected_shows_no_line() {
 }
 
 /// F283, F134, F135: a nickname changed by an admin shows the banner
-/// with the new nickname and plays "Profile changed by an admin".
+/// with the new nickname and plays "Profile changed by a moderator".
 #[test]
 fn a_nickname_changed_by_an_admin_is_shown_and_heard() {
     let mut harness = Harness::new();
@@ -155,7 +155,7 @@ fn a_nickname_changed_by_an_admin_is_shown_and_heard() {
     assert_eq!(cues(&commands), [CueKind::ProfileModerated]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin a changé votre pseudo en Alicia.")
+        Some("Un modérateur a changé votre pseudo en Alicia.")
     );
 }
 
@@ -169,7 +169,7 @@ fn the_banner_does_not_wait_for_a_rename() {
     assert_eq!(cues(&commands), [CueKind::ProfileModerated]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin a changé votre pseudo en alice.")
+        Some("Un modérateur a changé votre pseudo en alice.")
     );
 }
 

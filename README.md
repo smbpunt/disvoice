@@ -9,31 +9,33 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 
 - Canaux vocaux (Opus, WebRTC chiffré DTLS-SRTP) et canaux texte avec historique persistant.
 - Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris) ; raccourcis globaux pour couper ou rétablir le micro et le son.
-- Parole prioritaire : un admin qui maintient sa touche dédiée (onglet « Raccourcis », vide par défaut) fait baisser les autres voix et le son des partages chez les auditeurs de son canal vocal.
-- Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un admin, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
+- Parole prioritaire : qui a le droit « Modérer le vocal » et maintient sa touche dédiée (onglet « Raccourcis », vide par défaut) fait baisser les autres voix et le son des partages chez les auditeurs de son canal vocal.
+- Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un modérateur, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
 - Interface en français ou en anglais, et cinq thèmes au choix dans Réglages › Apparence : Clair, Sombre (ou celui du système), Néon, Noir et rouge, Lignes de lumière. Le fond des trois derniers bouge lentement ; « Fond fixe » l'arrête.
 - Thèmes personnalisés : un fichier texte à écrire soi-même, avec une image de fond si on veut, puis « Importer un thème » ; voir [Créer un thème](docs/THEMES.md).
 - Thème de serveur : un admin donne un thème à son serveur (Administration › Thème) ; il s'applique chez tous tant que ce serveur est affiché. L'accueil et les réglages gardent votre thème, et « Ignorer les thèmes des serveurs » (Réglages › Apparence) le garde partout.
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
-- Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
+- Un son et un bandeau quand un modérateur agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
 - Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264). Un seul lanceur, avec un aperçu, pour l'écran, une application ou la webcam ; rien ne part avant « Partager ».
-- Jusqu'à trois partages regardés à la fois, en grille ou un en grand, chacun avec son volume, sa fenêtre à part et son plein écran ; le partageur et les admins voient qui regarde.
+- Jusqu'à trois partages regardés à la fois, en grille ou un en grand, chacun avec son volume, sa fenêtre à part et son plein écran ; le partageur et les modérateurs du vocal voient qui regarde.
 - Webcam dans les canaux vocaux (8 par canal par défaut, 16 au plus), à la place de la photo, en grand, dans une fenêtre à part ou en plein écran.
 - Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
 - Pas de compte central : une identité locale par utilisateur (clés Ed25519), des membres et des admins par serveur.
 - Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
-- Mentions (`@pseudo`, `@tous` pour les admins), modération vocale (couper, déplacer, sortir du vocal).
-- Canaux réservés aux admins, historique complet ou visible depuis l'arrivée, messages non lus.
+- Rôles à créer soi-même : nom, couleur, parent et droits. Pour chaque action (voir, écrire, réagir, parler, partager, lancer une musique…), une liste de rôles, réglée pour tout le serveur, une catégorie ou un canal. « Voir comme » dit qui peut quoi, et pourquoi.
+- Un nouveau venu est visiteur : il ne voit que ce qui est ouvert à « Tout le monde », et ni la liste des membres, ni leurs fiches.
+- Mentions (`@pseudo`, et `@tous` pour les rôles choisis), modération vocale (couper, déplacer, sortir du vocal).
+- Historique complet, ou lisible à partir du jour où l'on a accès au canal ; messages non lus.
 - Messages mis en forme (gras, italique, barré, code, citation, liste, spoiler), avec une barre d'outils et une saisie sur plusieurs lignes ; liens cliquables ; mise en forme activable par canal.
 - Emojis (sélecteur, complétion `:nom`) et réactions sous les messages, 5 emojis différents au plus par message.
 - Réponses à un message, avec le message cité ; son auteur est prévenu.
-- Messages épinglés par les admins (50 par canal), recherche dans un canal ou dans tout le serveur, saut à un message ancien.
+- Messages épinglés (50 par canal), recherche dans un canal ou dans tout le serveur, saut à un message ancien.
 - Fichiers et images dans le chat : 5 par message, 10 Mo chacun par défaut ; images en miniature, visionneuse, métadonnées (EXIF, GPS) retirées avant l'envoi ; fichiers transmis sur le port du serveur, lisibles seulement par ceux qui lisent le message.
 - Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ou déposés dans le dossier `data/gifs/` ; onglet « GIF » du sélecteur d'emojis. La banque ne contacte aucun site extérieur.
 - Stockage vu et nettoyé par les admins (par canal, plus gros fichiers), rétention automatique par canal, quotas (taille d'un fichier, total, par membre) et alerte à un seuil réglable (80 % par défaut).
 - Messages privés à deux et en groupe (10 membres au plus), « écrit… » et « Vu », blocage d'un membre ou refus de tous les messages privés ; désactivables par le serveur, avec une rétention à part. Les messages privés ne sont pas chiffrés de bout en bout : la personne qui héberge le serveur peut les lire sur son disque.
-- Profil par serveur : pseudo changeable à tout moment (les anciens messages et mentions suivent), photo, accroche courte, 5 liens vers des sites connus (GitHub, Twitch, YouTube…), statut (En ligne, Absent, Ne pas déranger, Invisible), absence automatique quand l'ordinateur ne sert plus ; fiche d'un membre ouverte d'un clic sur son nom ou son avatar, avec les actions d'admin.
+- Profil par serveur : pseudo changeable à tout moment (les anciens messages et mentions suivent), photo, accroche courte, 5 liens vers des sites connus (GitHub, Twitch, YouTube…), statut (En ligne, Absent, Ne pas déranger, Invisible), absence automatique quand l'ordinateur ne sert plus ; fiche d'un membre ouverte d'un clic sur son nom ou son avatar, avec les actions que vos droits permettent.
 - Notifications du système (messages privés, mentions, réponses), muettes, réglables par serveur, canal et conversation ; sons rangés par catégorie, chacun coupable.
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
@@ -61,7 +63,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.15.0-beta.1
+    image: smbpunt/disvoice-server:0.16.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -82,7 +84,12 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.15.0-beta.1. Cette version change le protocole (version 16) : un client 0.14.0-beta.3 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.16.0-beta.1. Cette version change le protocole (version 17) : un client 0.15.0-beta.1 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour.
+
+> [!IMPORTANT]
+> **En venant de la 0.15** : les admins le restent, tous les autres deviennent visiteurs et ne voient plus aucun canal. Les réglages de chaque canal ne sont pas repris. Le rôle « Membre » voit tous les canaux, même ceux qui étaient réservés aux admins : refermez-les **avant** de donner « Membre » à qui que ce soit. Messages et fichiers sont gardés. Étapes : [notes de version](docs/v1.16/release-notes.md).
+
+Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -121,7 +128,7 @@ Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/M
 
 ### Configuration
 
-`data/disvoice.toml` décrit tout le serveur : nom, nombre maximum d'utilisateurs, admins, bannissements, réglages des canaux, catégories, canaux, réseau. Il est créé au premier démarrage, entièrement commenté ([modèle](crates/server/config/disvoice.toml)).
+`data/disvoice.toml` décrit tout le serveur : nom, nombre maximum d'utilisateurs, admins, rôles, bannissements, réglages des canaux, catégories, canaux, réseau. Il est créé au premier démarrage, entièrement commenté ([modèle](crates/server/config/disvoice.toml)).
 
 - Une modification du fichier est appliquée à chaud. Seule la section `[network]` attend un redémarrage.
 - Un changement fait depuis un client est réécrit dans le fichier.
@@ -139,7 +146,7 @@ Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/M
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
 - La section `[playback]` porte `enabled` (`true` par défaut ; `false` coupe la musique et les vidéos pour tout le serveur, admins compris, sans effacer les listes des canaux) et `companion_key`, la clé publique du programme de musique, facultative ([installer la musique](docs/MUSIC.md)). Retirer un droit ou couper la fonction arrête aussitôt ce qui n'est plus permis.
-- `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
+- `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant une parole prioritaire : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
 ### Consommation des webcams et des partages
@@ -196,16 +203,17 @@ cargo run --release -p disvoice-client
 - **Réglages** : engrenage de la barre du haut, ou en bas de la liste des canaux dans un serveur (audio, raccourcis, apparence, profil, à propos). Exportez votre identité (onglet « Profil ») pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
 - **Vos serveurs** : l'étoile met un serveur en favori ; « Nouveau dossier » et le glisser-déposer rangent les cartes. Ce rangement reste sur votre poste (`library.json`), aucun serveur ne le reçoit.
 - **Raccourcis** par défaut : « ⌘⇧M » (micro) et « ⌘⇧D » (son) sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows. Ils ne marchent que pendant qu'on est en vocal.
-- **Écrire** : `**gras**`, `*italique*`, `~~barré~~`, `` `code` ``, ` ``` ` pour un bloc de code, `> ` pour une citation, `- ` ou `1. ` pour une liste, `||spoiler||` ; ou la barre au-dessus de la zone d'écriture. « ⌘B » et « ⌘I » (« Ctrl+B » et « Ctrl+I » sous Windows) mettent la sélection en gras ou en italique. Entrée envoie, Maj+Entrée passe à la ligne. Un admin peut couper la mise en forme d'un canal (Administration › canal).
+- **Écrire** : `**gras**`, `*italique*`, `~~barré~~`, `` `code` ``, ` ``` ` pour un bloc de code, `> ` pour une citation, `- ` ou `1. ` pour une liste, `||spoiler||` ; ou la barre au-dessus de la zone d'écriture. « ⌘B » et « ⌘I » (« Ctrl+B » et « Ctrl+I » sous Windows) mettent la sélection en gras ou en italique. Entrée envoie, Maj+Entrée passe à la ligne. Un admin peut couper la mise en forme, partout ou dans un canal (Administration › Canaux).
 - **Emojis** : bouton de la zone d'écriture, ou `:` suivi d'au moins deux lettres du nom anglais (`:smi`), puis Entrée ou Tab.
-- **Au survol d'un message** : « Réagir » (5 emojis différents au plus par message ; un clic sur une pastille ajoute ou retire la sienne), « Répondre » (Échap annule), et « Épingler » pour un admin.
+- **Au survol d'un message** : « Réagir » (5 emojis différents au plus par message ; un clic sur une pastille ajoute ou retire la sienne), « Répondre » (Échap annule), et « Épingler » avec le droit « Modérer les messages ».
 - **Épinglés** : bouton de l'en-tête du chat ; la liste remplace les membres, un clic saute au message.
 - **Recherche** : barre de l'en-tête du chat, « Ce canal » ou « Tout le serveur », Entrée lance ; un clic sur un résultat saute au message, « Revenir aux derniers messages » ramène en bas.
 - **Fichiers** : bouton « + » à côté des emojis, glisser-déposer sur le chat, ou coller une capture d'écran ; 5 fichiers au plus par message. Un clic sur une miniature ouvre la visionneuse (flèches, « Enregistrer sous », Échap). « Télécharger » écrit dans le dossier Téléchargements, ou celui choisi dans Réglages › Apparence ; une fois téléchargé, la flèche de la carte montre le fichier dans le Finder ou l'Explorateur. Le client n'ouvre jamais un fichier lui-même. Les GIF s'animent dans le fil ; décocher « Animer les GIF automatiquement » (Réglages › Apparence) pour ne les animer qu'au survol.
-- **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Un admin importe, cherche, renomme ou supprime des GIF dans Administration › GIF.
-- **Stockage** (admins) : Administration › Stockage pour les chiffres, les nettoyages (chaque suppression est montrée puis confirmée), les quotas et le seuil de l'alerte ; rétention d'un canal dans Administration › Canaux. Le bandeau d'alerte se ferme pour 7 jours, ou jusqu'à un changement de seuil.
+- **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Avec le droit « Gérer les GIF », on importe, cherche, renomme ou supprime des GIF dans Administration › GIF.
+- **Rôles et droits** (admins) : Administration › Rôles pour créer un rôle, sa couleur, son parent et ses droits ; Administration › Membres pour le donner ; l'engrenage de « Tous les canaux », d'une catégorie ou d'un canal pour dire qui peut voir, écrire, parler… ; l'œil (« Voir comme ») pour savoir qui peut quoi, et pourquoi. Un nouveau venu est visiteur : sur un serveur neuf, il ne voit que le canal « accueil » tant qu'on ne lui donne pas un rôle.
+- **Stockage** (admins) : Administration › Stockage pour les chiffres, les nettoyages (chaque suppression est montrée puis confirmée), les quotas et le seuil de l'alerte ; durées de garde de tous les canaux, d'une catégorie ou d'un canal dans Administration › Canaux. Le bandeau d'alerte se ferme pour 7 jours, ou jusqu'à un changement de seuil.
 - **Profil** : Réglages › Profil, pour le serveur choisi : photo (PNG, JPEG ou WebP, recadrée et réduite par le client, sans ses métadonnées), pseudo, accroche, liens ; puis, pour tous les serveurs, le statut et l'absence automatique (15 minutes par défaut). Le statut se change aussi d'un clic sur son avatar, en bas à gauche. « Masquer les photos de profil » (Réglages › Apparence) affiche les initiales partout.
-- **Fiche d'un membre** : clic sur son nom ou son avatar (liste des membres, fil, mention, vocal, accueil) : profil, volume local, et pour un admin les actions (couper, déplacer, expulser, bannir, rôle, pseudo, retirer l'accroche, un lien ou la photo). Un lien demande confirmation avant d'ouvrir le navigateur.
+- **Fiche d'un membre** : clic sur son nom ou son avatar (liste des membres, fil, mention, vocal, accueil) : profil, rôles, volume local, et les actions que vos droits permettent (couper, déplacer, expulser, bannir, pseudo, retirer l'accroche, un lien ou la photo). Un lien demande confirmation avant d'ouvrir le navigateur.
 - **Réponses** : on est prévenu quand quelqu'un répond à un de ses messages ; décocher « Me prévenir quand on répond à mes messages » dans Réglages › Apparence pour ne plus l'être.
 
 ### Systèmes
@@ -266,9 +274,9 @@ $CLI admin $SERVER --nickname alice ban 3 --seconds 3600
 
 Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`. La ligne de commande n'affiche aucun aperçu de lien.
 
-Un changement qui montre un canal à plus de rôles, le garde moins longtemps ou le ferme à certains (`channels move-channel`, `delete-category`, `set-audience`, `roles set-parent`, `delete`) n'est pas fait tout de suite : la commande dit ce qu'il ferait et donne un code. La relancer avec `--confirm <code>` l'accepte.
+Un changement qui montre un canal à plus de rôles, le garde moins longtemps ou le ferme à certains (`channels move-channel`, `delete-category`, `roles set-parent`, `delete`) n'est pas fait tout de suite : la commande dit ce qu'il ferait et donne un code. La relancer avec `--confirm <code>` l'accepte.
 
-`playback` lance une vidéo par son lien (`play`) et contrôle la musique et la vidéo d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>` (vidéo seulement), `stop` (admins) et `clear`, chacune avec `--channel`. Si une musique et une vidéo sont en cours, `--media music` ou `--media video` dit laquelle ; `queue` montre les deux. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin n'y entre que pour `play`. La ligne de commande prend par défaut l'identité du client de bureau et le déconnecte du serveur, donc du vocal ; `--data-dir` en utilise une autre.
+`playback` lance une vidéo par son lien (`play`) et contrôle la musique et la vidéo d'un canal vocal : `queue`, `pause`, `resume`, `seek <secondes>`, `skip`, `remove <numéro>`, `speed <1, 1.25, 1.5 ou 2>` (vidéo seulement), `stop` (droit « Modérer le vocal ») et `clear`, chacune avec `--channel`. Si une musique et une vidéo sont en cours, `--media music` ou `--media video` dit laquelle ; `queue` montre les deux. Elle n'affiche aucune vidéo : la vidéo attend que quelqu'un la regarde dans le client. La lecture s'arrête 30 s après le départ de la dernière personne du canal ; `--seconds` garde la ligne de commande dans le canal après un lancement. Un membre entre dans le canal le temps de chaque commande ; un admin n'y entre que pour `play`. La ligne de commande prend par défaut l'identité du client de bureau et le déconnecte du serveur, donc du vocal ; `--data-dir` en utilise une autre.
 
 Test de charge (50 clients, 5 canaux, 30 s) :
 
@@ -336,7 +344,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - La cible est de 50 personnes par canal vocal. Au-delà, avec 71 personnes et un partage ou 99 en voix seule, tout le monde n'entendait pas tout le monde dans nos tests.
 - Après un gros à-coup de la machine, le son reçu peut garder jusqu'à 200 ms de retard jusqu'à la réouverture de la sortie audio.
-- Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
+- Un client qui se connecte ne voit qu'un utilisateur est coupé par un modérateur que lorsque celui-ci rejoint un canal vocal.
 - Aucune notification du système n'a encore été affichée par le client, sous macOS comme sous Windows ; leur délai d'affichage n'est pas mesuré. Le client n'étant pas signé, macOS peut ne pas les autoriser.
 - Les aperçus de liens n'ont jamais chargé un vrai site depuis le serveur livré : seulement des faux sites dans les tests (le prototype a lu 23 vraies adresses).
 - La parole prioritaire et l'alerte micro coupé n'ont été ni entendues ni vues à l'écran, et la coupure du micro n'a pas été essayée avec un vrai micro Bluetooth : seulement des périphériques simulés dans les tests.
@@ -344,7 +352,8 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- Version 0.15.0-beta.1 : rien de ce qu'elle ajoute (page d'administration, crayon et corbeille, en-tête du serveur) n'a encore été vu à l'écran ni essayé sous Windows. La correction des voix perdues après de nombreuses arrivées est prouvée sur un serveur local, pas sur un NAS ni à l'oreille.
+- Version 0.16.0-beta.1 : rien de ce qu'elle ajoute (rôles, « Qui peut ? », « Voir comme », visiteurs, couleur des pseudos) n'a encore été vu à l'écran, ni sous macOS ni sous Windows.
+- Version 0.15.0-beta.1 : seulement quelques essais sous Windows (page d'administration, crayon, corbeille, en-tête du serveur), sans défaut ; rien sous macOS. La correction des voix perdues après de nombreuses arrivées est prouvée sur un serveur local, pas sur un NAS ni à l'oreille.
 - Version 0.14.0-beta.3 : rien de ce qu'elle change (niveau de la musique, lignes des files, icône près de l'horloge, guide quand YouTube refuse) n'a encore été écouté, vu à l'écran ni essayé sur un NAS. La 0.14.0-beta.2 n'a eu qu'une première séance d'essais, surtout sous Windows 11. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
 - Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30. Si presque tout est refusé, le guide dit [quoi changer](docs/MUSIC.md#quand-youtube-refuse), sans garantie.
 - Avec l'annulation d'écho et de la musique sur haut-parleurs, votre voix peut partir un peu plus tard au début d'une phrase.

@@ -86,7 +86,7 @@ pub(crate) const WEBCAM_MAX_DEFINITION: &str = "Définition maximale d'une webca
 pub(crate) const WEBCAM_MAX_BITRATE: &str = "Débit maximal d'une webcam, en kbit/s, de 500 à 6000 ; au-delà, le serveur\n\
      ignore le surplus. Appliqué à chaud.";
 pub(crate) const PRIORITY_ATTENUATION: &str = "Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de\n\
-     10. Baisse des autres voix et du son des partages quand un admin prend la\n\
+     10. Baisse des autres voix et du son des partages quand quelqu'un prend la\n\
      parole prioritaire. 0 : aucun effet ; 100 : les autres sont coupés.\n\
      Appliqué à chaud.";
 pub(crate) const ADMINS: &str = "Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées\n\

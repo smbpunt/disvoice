@@ -301,22 +301,22 @@ fn a_part_switched_off_reads_again() {
 }
 
 /// F134, F135, F296, F302: each removal by an admin shows its banner and
-/// plays "Profile changed by an admin"; someone else's card opens no
+/// plays "Profile changed by a moderator"; someone else's card opens no
 /// banner.
 #[test]
 fn each_removal_is_shown_and_heard_by_its_target() {
     let cases = [
         (
             ProfileModeration::TaglineCleared,
-            "Un admin a supprimé votre accroche.",
+            "Un modérateur a supprimé votre accroche.",
         ),
         (
             ProfileModeration::LinkRemoved,
-            "Un admin a retiré un lien de votre profil.",
+            "Un modérateur a retiré un lien de votre profil.",
         ),
         (
             ProfileModeration::AvatarRemoved,
-            "Un admin a retiré votre photo de profil.",
+            "Un modérateur a retiré votre photo de profil.",
         ),
     ];
     for (action, banner) in cases {

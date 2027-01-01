@@ -4,6 +4,7 @@
 
 use disvoice_protocol::{BanDuration, RightState, RoleId, RoleRequest, ServerMute, ServerRight};
 
+use super::closed::enter_voice;
 use super::*;
 use crate::moderation::AdminKeys;
 use crate::rights::fixtures::{EVERYONE, MEMBER, id};
@@ -46,8 +47,8 @@ pub(super) fn grant(user_id: UserId, role: u64) -> ClientMessage {
     ClientMessage::Roles(RoleRequest::GrantRole { user_id, role_id })
 }
 
-/// F598: the target becomes an admin while someone who moderates bans, kicks,
-/// mutes them or deletes their message: refused, and nothing changed.
+/// F598: the target becomes an admin while others ban, kick or mute them, delete
+/// their message or give them a role: refused, and nothing changed.
 #[tokio::test]
 async fn a_target_promoted_meanwhile_is_left_alone() {
     let root = Person::new("root");
@@ -57,6 +58,8 @@ async fn a_target_promoted_meanwhile_is_left_alone() {
     let mut target = bob.enter(&world.server).await;
     let user_id = me(&target);
     let message_id = say(&mut target, "bonjour").await;
+    // In a voice channel that everyone sees: a moderator may mute them (F600).
+    assert_eq!(ask(&mut target, enter_voice()).await, Ok(()));
     let requests = [
         ClientMessage::Ban {
             user_id,
@@ -65,13 +68,18 @@ async fn a_target_promoted_meanwhile_is_left_alone() {
         ClientMessage::Kick { user_id },
         ClientMessage::DeleteMessage { message_id },
         grant(user_id, MEMBER),
+        ClientMessage::ServerMute {
+            user_id,
+            state: ServerMute::Muted,
+        },
     ];
     let mut sessions = Vec::new();
-    for (role, name) in (CREATED..).zip(["m1", "m2", "m3", "m4"]) {
+    for (role, name) in (CREATED..).zip(["m1", "m2", "m3", "m4", "m5"]) {
         let session = Person::new(name).enter(&world.server).await;
         let rights = [
             ServerRight::ManageMembers,
             ServerRight::ModerateMessages,
+            ServerRight::ModerateVoice,
             ServerRight::GiveRoles,
             ServerRight::SeeMembers,
         ];

@@ -21,6 +21,8 @@ Lis d'abord `CLAUDE.md`, `docs/SPEC.md` (section V1.3), `docs/PLAN.md` (section 
 
 Chaque action d'un admin sur moi s'affiche dans le bandeau rouge actuel (un seul message, le dernier remplace le précédent, « Fermer » pour le retirer), quel que soit le serveur affiché, et joue le son de l'événement (§ 3).
 
+Depuis la V1.16, ces textes disent « un modérateur », car un rôle peut donner ces droits (F598) ; « un admin » reste pour les deux derniers, « nommé admin » et « retiré le rôle admin ».
+
 | Action | Texte du bandeau |
 | --- | --- |
 | Micro coupé | « Un admin de « {serveur} » a coupé votre micro : seul un admin peut le rétablir » (existant) |

@@ -204,7 +204,7 @@ fn mine_is_apart_and_can_be_turned_on_again() {
     assert_eq!(super::webcam::effects(&commands), [WebcamCommand::Stop]);
     assert_eq!(
         notice(&harness).as_deref(),
-        Some("Un admin a éteint votre webcam")
+        Some("Un modérateur a éteint votre webcam")
     );
     assert!(!harness.model.webcam.is_live(), "never by itself");
     filming(&mut harness);

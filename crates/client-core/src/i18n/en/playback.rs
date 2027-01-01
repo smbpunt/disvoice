@@ -174,8 +174,10 @@ fn refused(refusal: PlaybackRefusal) -> String {
             let word = word.written();
             return format!("Music and a video are playing: write {word} music or {word} video");
         }
-        PlaybackRefusal::NoControl => "Only an admin and the person who requested it can do this",
-        PlaybackRefusal::AdminOnly => "Action reserved for admins",
+        PlaybackRefusal::NoControl => {
+            "Only the person who requested it and those with the right can do this"
+        }
+        PlaybackRefusal::AdminOnly => "You do not have this right",
         PlaybackRefusal::NothingToClear => "Nothing to remove from the queue",
         PlaybackRefusal::NoSuchNumber(number) => {
             return format!("No number {number} in the queue");

@@ -162,7 +162,7 @@ fn card(view: &AppView) -> Option<&MemberCardView> {
     }
 }
 
-/// Bob reads `banner` and hears "Profile changed by an admin"; Alice's
+/// Bob reads `banner` and hears "Profile changed by a moderator"; Alice's
 /// card satisfies `followed`. Bob then closes the banner: an important text
 /// stays before the next one (F559).
 async fn told(
@@ -220,13 +220,13 @@ async fn an_admin_moderates_a_profile_from_the_card() {
     alice.send(Intent::Gesture(GestureIntent::EditName(pencil)));
     alice.send(Intent::Edit(Field::Rename, "Robert".into()));
     alice.send(Intent::Submit(Field::Rename));
-    let renamed = "Un admin a changé votre pseudo en Robert.";
+    let renamed = "Un modérateur a changé votre pseudo en Robert.";
     told((&mut alice, &mut bob), renamed, |card| {
         card.nickname.text == "Robert"
     })
     .await;
     alice.send(Intent::MemberCard(MemberCardIntent::ClearTagline));
-    let cleared = "Un admin a supprimé votre accroche.";
+    let cleared = "Un modérateur a supprimé votre accroche.";
     told((&mut alice, &mut bob), cleared, |card| {
         card.tagline.is_none()
     })
@@ -236,13 +236,13 @@ async fn an_admin_moderates_a_profile_from_the_card() {
         handle: LinkHandle::new("bob.dev").expect("handle"),
     };
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveLink(github)));
-    let unlinked = "Un admin a retiré un lien de votre profil.";
+    let unlinked = "Un modérateur a retiré un lien de votre profil.";
     told((&mut alice, &mut bob), unlinked, |card| {
         card.links.len() == 1 && card.links[0].site == LinkSite::Steam
     })
     .await;
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveAvatar));
-    let unpictured = "Un admin a retiré votre photo de profil.";
+    let unpictured = "Un modérateur a retiré votre photo de profil.";
     told((&mut alice, &mut bob), unpictured, |card| {
         card.remove_photo.is_none()
     })

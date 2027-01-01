@@ -144,7 +144,7 @@ fn a_refusal_is_displayed() {
         text.starts_with("Atténuation de la parole prioritaire : "),
         "{text}"
     );
-    assert!(text.contains("Action réservée aux admins"), "{text}");
+    assert!(text.contains("Vous n'avez pas ce droit"), "{text}");
     assert_eq!(shown(&harness), "70 %");
     set(&mut harness, 80);
     assert_eq!(error(&harness), None);

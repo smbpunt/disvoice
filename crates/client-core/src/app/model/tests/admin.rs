@@ -173,7 +173,7 @@ fn server_password() {
 fn refusals_are_readable() {
     let mut harness = admin_harness();
     for (code, text) in [
-        (ErrorCode::Forbidden, "Action réservée aux admins"),
+        (ErrorCode::Forbidden, "Vous n'avez pas ce droit"),
         (ErrorCode::NotFound, "Introuvable"),
         (ErrorCode::InvalidState, "Action impossible"),
     ] {

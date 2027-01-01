@@ -98,7 +98,7 @@ fn the_server_turns_the_webcam_off() {
     for (reason, notice) in [
         (
             ShareStopReason::StoppedByAdmin,
-            "Un admin a éteint votre webcam",
+            "Un modérateur a éteint votre webcam",
         ),
         (
             ShareStopReason::NotAllowed,

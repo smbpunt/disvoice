@@ -87,7 +87,7 @@ async fn a_share_ended_by_an_admin_says_only_that() {
     moderate(&mut bob, Moderation::Move(alice_id, games), alice_id).await;
     only_says(
         &mut alice,
-        "Un admin de « Chez nous » vous a déplacé dans « jeux »",
+        "Un modérateur de « Chez nous » vous a déplacé dans « jeux »",
     )
     .await;
 
@@ -95,7 +95,7 @@ async fn a_share_ended_by_an_admin_says_only_that() {
     bob.send(Intent::Moderate(Moderation::RemoveFromVoice(alice_id)));
     only_says(
         &mut alice,
-        "Un admin de « Chez nous » vous a sorti du canal vocal",
+        "Un modérateur de « Chez nous » vous a sorti du canal vocal",
     )
     .await;
 

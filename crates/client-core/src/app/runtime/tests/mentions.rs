@@ -204,7 +204,7 @@ async fn voice_moderation_is_done_from_the_app() {
     alice.send(Intent::Moderate(Moderation::Move(bob_id, jeux)));
     bob.wait("Bob moved", |view| {
         bob_voice(view) == Some(jeux)
-            && view.said() == Some("Un admin de « Chez nous » vous a déplacé dans « jeux »")
+            && view.said() == Some("Un modérateur de « Chez nous » vous a déplacé dans « jeux »")
     })
     .await;
 
@@ -220,7 +220,7 @@ async fn voice_moderation_is_done_from_the_app() {
         ServerMute::Unmuted,
     )));
     bob.wait("Bob restored", |view| {
-        view.said() == Some("Un admin de « Chez nous » a rétabli votre micro")
+        view.said() == Some("Un modérateur de « Chez nous » a rétabli votre micro")
     })
     .await;
 

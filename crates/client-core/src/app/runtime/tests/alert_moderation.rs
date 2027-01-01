@@ -38,7 +38,7 @@ async fn admin_mute_is_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::AdminMuted).await;
     notice_is(
         &mut carol,
-        "Un admin de « Chez nous » a coupé votre micro : seul un admin peut le rétablir",
+        "Un modérateur de « Chez nous » a coupé votre micro : seul un modérateur peut le rétablir",
     )
     .await;
 
@@ -48,7 +48,7 @@ async fn admin_mute_is_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::AdminUnmuted).await;
     notice_is(
         &mut carol,
-        "Un admin de « Chez nous » a rétabli votre micro",
+        "Un modérateur de « Chez nous » a rétabli votre micro",
     )
     .await;
 
@@ -89,7 +89,7 @@ async fn share_stopped_by_an_admin_is_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::ShareInterrupted).await;
     notice_is(
         &mut alice,
-        "Un admin de « Chez nous » a arrêté votre partage d'écran",
+        "Un modérateur de « Chez nous » a arrêté votre partage d'écran",
     )
     .await;
 

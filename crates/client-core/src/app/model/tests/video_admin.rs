@@ -256,7 +256,7 @@ fn a_refused_limit_is_said() {
     assert_eq!(next.webcams_per_channel.get(), 4);
     let text = error(&harness).expect("refusal shown");
     assert!(text.starts_with("Limites des vidéos : "), "{text}");
-    assert!(text.contains("Action réservée aux admins"), "{text}");
+    assert!(text.contains("Vous n'avez pas ce droit"), "{text}");
     assert_eq!(values(&harness), before);
     pick(&mut harness, WEBCAMS, "2");
     assert_eq!(error(&harness), None);

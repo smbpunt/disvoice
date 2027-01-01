@@ -12,12 +12,7 @@ Codée le 31/12/2026 en `0.15.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md
 
 ## 1.16 — Rôles et droits
 
-| Fonctionnalité | En bref | Version |
-| --- | --- | --- |
-| Rôles personnalisés        | Nom, couleur, parent et droits, en plus d'Admin, Tout le monde et Visiteur ([spec](v1.16/spec.md)) | 1.16 |
-| Droits par rôle et par canal | « Qui peut ? » : voir, écrire, parler, partager, lancer une musique ou une vidéo… ; un nouveau venu n'a que le minimum | 1.16 |
-| Réglages par catégorie | Un canal suit sa catégorie, qui suit le serveur, sauf valeur propre ([spec, § 5](v1.16/spec.md)) | 1.16 |
-| Contrôle de la lecture par tous | Avec les droits par canal ; aujourd'hui, le demandeur et les admins ([#22](https://github.com/smbpunt/disvoice/issues/22)) | 1.16 |
+Codée le 01/01/2027 en `0.16.0-beta.1`, et rangée dans [HISTORY.md](HISTORY.md#fonctionnalités-livrées). Il reste la publication et les [essais à la main](v1.16/manual-tests.md).
 
 Mot de passe par canal : abandonné le 29/12/2026, « Voir et rejoindre » par rôle suffit.
 

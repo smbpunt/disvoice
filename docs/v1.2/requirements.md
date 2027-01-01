@@ -29,16 +29,16 @@ La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `docs/v1.2/spec.
 
 ### Modération vocale
 
-- **F108** — Un admin coupe ou rétablit le micro d'un utilisateur, admin compris. Le serveur cesse de relayer sa voix. La cible ne peut pas lever la coupure. Un membre est refusé.
-- **F109** — La coupure est visible de tous par une icône, et la cible en est prévenue. Elle survit à une reconnexion et à un redémarrage du serveur, jusqu'à ce qu'un admin la lève.
-- **F110** — Un admin déplace un utilisateur en vocal vers n'importe quel autre canal vocal, canal réservé aux admins compris. Un membre déplacé dans un canal réservé le voit et y parle tant qu'il y est, sans accès à son chat ; il le perd en le quittant.
-- **F111** — Un admin sort un utilisateur du vocal. L'utilisateur reste connecté au serveur.
+- **F108** — Un admin coupe ou rétablit le micro d'un utilisateur, admin compris. Le serveur cesse de relayer sa voix. La cible ne peut pas lever la coupure. Un membre est refusé. *Modifiée en V1.16.*
+- **F109** — La coupure est visible de tous par une icône, et la cible en est prévenue. Elle survit à une reconnexion et à un redémarrage du serveur, jusqu'à ce qu'un admin la lève. *Modifiée en V1.16.*
+- **F110** — Un admin déplace un utilisateur en vocal vers n'importe quel autre canal vocal, canal réservé aux admins compris. Un membre déplacé dans un canal réservé le voit et y parle tant qu'il y est, sans accès à son chat ; il le perd en le quittant. *Modifiée en V1.16.*
+- **F111** — Un admin sort un utilisateur du vocal. L'utilisateur reste connecté au serveur. *Modifiée en V1.16.*
 
 ### Mentions
 
 - **F112** — `@pseudo` dans un message mentionne cet utilisateur. Le serveur résout les mentions, et le client les met en évidence dans le message. *Étendue en V1.7.*
 - **F113** — Taper `@` dans la saisie propose les pseudos, filtrés à la frappe. Les flèches choisissent, Entrée ou Tab valide, Échap ferme la liste.
-- **F114** — `@tous` mentionne tous ceux qui peuvent lire le canal. Il est réservé aux admins : écrit par un membre, c'est du texte ordinaire. *Étendue en V1.8.*
+- **F114** — `@tous` mentionne tous ceux qui peuvent lire le canal. Il est réservé aux admins : écrit par un membre, c'est du texte ordinaire. *Étendue en V1.8.* *Modifiée en V1.16.*
 - **F115** — Un message qui me mentionne est surligné, ajoute une pastille de mention distincte du compteur de non-lus (sur le canal et sur le serveur) et joue un son court, soumis au réglage « Sons d'interface ». *Étendue en V1.7.* *Étendue en V1.8.*
 - **F116** — Une mention compte pour un utilisateur hors ligne, qui la retrouve à son retour. Seul un utilisateur qui peut lire le message est mentionné (canal réservé, historique « depuis l'arrivée »). On ne se mentionne pas soi-même. *Étendue en V1.7.* *Étendue en V1.8.*
 
@@ -46,12 +46,12 @@ La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `docs/v1.2/spec.
 
 - **F117** — Dans un canal vocal, un participant partage un écran entier ou une fenêtre, choisi dans un sélecteur. Le partage est relayé par le serveur.
 - **F118** — Un canal porte au plus 3 partages en même temps, un seul par utilisateur. Le suivant est refusé avec un message clair.
-- **F119** — Chaque canal vocal a un droit de partager : « tout le monde » (par défaut), « admins seulement » ou « personne ». Un admin le règle dans le client et dans le fichier de configuration. Un changement à chaud arrête les partages qui ne sont plus autorisés.
+- **F119** — Chaque canal vocal a un droit de partager : « tout le monde » (par défaut), « admins seulement » ou « personne ». Un admin le règle dans le client et dans le fichier de configuration. Un changement à chaud arrête les partages qui ne sont plus autorisés. *Modifiée en V1.16.*
 - **F120** — Les partages en cours sont signalés dans le canal, à ceux qui le voient. Un participant du canal clique sur « Regarder » : le serveur n'envoie un partage qu'à ceux qui le regardent. On regarde un seul partage à la fois.
 - **F121** — Qualité : 1080p à 30 images par seconde par défaut, réglage « Source » jusqu'à 1440p, mode « Fluide » à 60 images par seconde (sous réserve du prototype, avec un encodeur matériel). Si le réseau faiblit, les images par seconde baissent ; la résolution ne descend pas sous 1080p, sauf source plus petite. Le curseur est visible.
 - **F122** — Le partage porte le son : celui du système sans la voix de Disvoice pour un écran, celui de la seule application pour une fenêtre. Si le système ne sait pas le capturer, le partage part sans son, et le partageur comme les spectateurs le voient.
 - **F123** — Le spectateur règle le volume du partage à part de celui des voix. « Casque coupé » le coupe aussi. Le partage s'affiche en plein écran sur demande.
-- **F124** — Le partageur voit en permanence qu'il partage, et arrête quand il veut. Quitter le vocal, être déplacé, sorti ou déconnecté arrête le partage. Un admin arrête le partage d'un autre.
+- **F124** — Le partageur voit en permanence qu'il partage, et arrête quand il veut. Quitter le vocal, être déplacé, sorti ou déconnecté arrête le partage. Un admin arrête le partage d'un autre. *Modifiée en V1.16.*
 - **F125** — Le partage est chiffré comme la voix. Le serveur ne décode rien, et plafonne le débit de chaque partage (réglage du serveur, dans le fichier de configuration).
 
 ### Réduction de bruit

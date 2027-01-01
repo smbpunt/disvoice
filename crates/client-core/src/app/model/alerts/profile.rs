@@ -1,5 +1,5 @@
 //! An admin touched my profile (F134, F135, F283): banner and the sound
-//! "Profile changed by an admin", to the target only (the server sends
+//! "Profile changed by a moderator", to the target only (the server sends
 //! `profile_moderated` to nobody else).
 
 use disvoice_protocol::{ProfileEvent, ProfileModeration};

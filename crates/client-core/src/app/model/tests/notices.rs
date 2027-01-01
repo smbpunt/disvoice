@@ -15,7 +15,8 @@ use crate::i18n::{Notice, NoticeKind};
 use crate::servers::ServerId;
 
 const A: ServerId = ServerId(1);
-const MUTED: &str = "Un admin de « Un » a coupé votre micro : seul un admin peut le rétablir";
+const MUTED: &str =
+    "Un modérateur de « Un » a coupé votre micro : seul un modérateur peut le rétablir";
 const COPIED: &str = "Lien d'invitation copié. Il ne contient ni mot de passe ni pseudo.";
 const MOMENT: Duration = Duration::from_millis(1);
 

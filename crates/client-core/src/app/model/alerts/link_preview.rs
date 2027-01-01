@@ -1,5 +1,5 @@
 //! An admin removed the preview of one of my messages (F395): banner and
-//! the sound "Profile changed by an admin" (R2), to its author only (the
+//! the sound "Profile changed by a moderator" (R2), to its author only (the
 //! server sends `link_preview_moderated` to nobody else). A removal by the
 //! author gives nothing.
 

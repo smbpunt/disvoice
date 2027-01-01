@@ -202,10 +202,10 @@ async fn kick_and_ban_are_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::Kicked).await;
     let view = notice_is(
         &mut carol,
-        "Un admin de « Chez nous » vous a expulsé du serveur",
+        "Un modérateur de « Chez nous » vous a expulsé du serveur",
     )
     .await;
-    assert_eq!(offline_status(&view), Some("Expulsé par un admin"));
+    assert_eq!(offline_status(&view), Some("Expulsé par un modérateur"));
     assert_eq!(heard_alone(&carol).await, Some(CueKind::Kicked));
 
     let dave_id = member_id(&mut alice, "dave").await;
@@ -221,7 +221,7 @@ async fn kick_and_ban_are_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::Banned).await;
     let view = notice_is(
         &mut dave,
-        "Un admin de « Chez nous » vous a banni définitivement",
+        "Un modérateur de « Chez nous » vous a banni définitivement",
     )
     .await;
     assert_eq!(
@@ -265,7 +265,7 @@ async fn moves_and_removal_are_heard_and_shown() {
     heard_once(&mut carol_sound, CueKind::MovedIn).await;
     notice_is(
         &mut carol,
-        "Un admin de « Chez nous » vous a déplacé dans « jeux »",
+        "Un modérateur de « Chez nous » vous a déplacé dans « jeux »",
     )
     .await;
 
@@ -274,7 +274,7 @@ async fn moves_and_removal_are_heard_and_shown() {
     heard_once(&mut carol_sound, CueKind::MovedIn).await;
     notice_is(
         &mut carol,
-        "Un admin de « Chez nous » vous a déplacé dans « salon »",
+        "Un modérateur de « Chez nous » vous a déplacé dans « salon »",
     )
     .await;
 
@@ -282,7 +282,7 @@ async fn moves_and_removal_are_heard_and_shown() {
     heard_once(&mut bob_sound, CueKind::Removed).await;
     let view = notice_is(
         &mut carol,
-        "Un admin de « Chez nous » vous a sorti du canal vocal",
+        "Un modérateur de « Chez nous » vous a sorti du canal vocal",
     )
     .await;
     assert!(view.voice.is_none());

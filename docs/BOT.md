@@ -47,9 +47,9 @@ disvoice-bot init
 
 - Crée l'identité du bot dans son propre dossier (`~/Library/Application Support/disvoice-bot` sous macOS, `~/.local/share/disvoice-bot` sous Linux ; `--data-dir` ou `DISVOICE_BOT_DIR` en choisit un autre).
 - Se connecte une fois pour épingler le certificat du serveur. Comparer l'empreinte affichée avec celle des logs du serveur.
-- Affiche la clé publique à ajouter à `admins` dans `disvoice.toml`, ou promouvoir le bot admin depuis le client pendant qu'il est connecté.
+- Affiche la clé publique à ajouter à `admins` dans `disvoice.toml`, ou donner le rôle Admin au bot depuis le client (Administration › Membres, « + »).
 
-Réserver ensuite son canal aux admins : `view = []` dans `disvoice.toml`, ou depuis le client (Administration). Sur un canal ouvert à tous, le bot refuse de servir et le dit dans le canal.
+Réserver ensuite son canal aux admins : `view = []` dans `disvoice.toml`, ou depuis le client (Administration › Canaux, « Voir et rejoindre » sans aucun rôle). Sur un canal qu'un autre rôle peut voir, le bot refuse de servir et le dit dans le canal.
 
 ## Lancer
 

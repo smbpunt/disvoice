@@ -76,7 +76,7 @@ Un client admin, l'autre membre.
 
 - [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
 - [ ] **T105.1** — Renommé par un admin pendant que je suis hors ligne : à la reconnexion, une ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » au-dessus du contenu, avec « Fermer » ; une ligne par serveur concerné.
-- [ ] **T111.6** — Admin, depuis la fiche : chaque action (expulser, bannir, rôle, pseudo, accroche, lien, photo) ; **la cible** lit chaque bandeau et entend le son. Les gestes de l'admin : T258.5 et T258.6 de la V1.15.
+- [ ] **T111.6** — Admin, depuis la fiche : chaque action (expulser, bannir, pseudo, accroche, lien, photo) ; **la cible** lit chaque bandeau et entend le son. Les gestes de l'admin : T258.5 et T258.6 de la V1.15.
 - [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
 - [ ] **T108.2** — Un admin retire la photo d'un membre connecté : bandeau chez le membre, photo par défaut chez tous.
 - [ ] **T108.3** — Photos désactivées dans la configuration : elles disparaissent chez tous, puis reviennent à la réactivation.

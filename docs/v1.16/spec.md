@@ -1,6 +1,6 @@
 # V1.16 — Rôles, droits et réglages par catégorie
 
-Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.17](../v1.17/spec.md) : invitations, places et journal. Décisions au § 8. Les rôles Modérateur et Raid des maquettes, avec leurs droits, sont des exemples : la spec l'emporte. Rien n'est codé.
+Choix fonctionnels vus avec Bastien du 29 au 31/12/2026, sur les [maquettes](https://claude.ai/artifact/36X3apjRpfVjVFNqJfYhvP) (lien privé) de l'[écran d'administration](../v1.15/spec.md), dont les gestes et la page servent ici. La suite est en [1.17](../v1.17/spec.md) : invitations, places et journal. Décisions au § 8. Les rôles Modérateur et Raid des maquettes, avec leurs droits, sont des exemples : la spec l'emporte. Codé dans la `0.16.0-beta.1` : voir la [recette](acceptance.md).
 
 ## 1. Principe
 

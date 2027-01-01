@@ -47,7 +47,7 @@ async fn a_webcam_is_heard_once_and_turned_off_by_an_admin() {
     };
     carole.wait("the webcam in the list", listed).await;
     carole.send(Intent::Webcam(WebcamIntent::StopOther(alice)));
-    notice_is(&mut stage.alice, "Un admin a éteint votre webcam").await;
+    notice_is(&mut stage.alice, "Un modérateur a éteint votre webcam").await;
     stage.off(1).await;
     carole
         .wait("not listed any more", |view| !listed(view))

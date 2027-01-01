@@ -238,10 +238,10 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
     let view = harness.view();
     assert_eq!(muted(&harness, "alice"), Some(true));
     assert!(view.controls.mic_lock == Some(MicLock::Admin) && view.controls.mic_muted);
-    assert_eq!(view.controls.mic_hint, "Micro coupé par un admin");
+    assert_eq!(view.controls.mic_hint, "Micro coupé par un modérateur");
     assert_eq!(
         view.said(),
-        Some("Un admin de « Un » a coupé votre micro : seul un admin peut le rétablir")
+        Some("Un modérateur de « Un » a coupé votre micro : seul un modérateur peut le rétablir")
     );
     assert_eq!(plan(&harness), Some(AdminMute::Muted));
     // The microphone button has no effect during the cut: the local setting
@@ -259,7 +259,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
     assert_eq!(plan(&harness), Some(AdminMute::Free));
     assert_eq!(
         harness.view().said(),
-        Some("Un admin de « Un » a rétabli votre micro")
+        Some("Un modérateur de « Un » a rétabli votre micro")
     );
 }
 
@@ -309,6 +309,6 @@ fn a_moved_user_is_told_where() {
     );
     assert_eq!(
         harness.view().said(),
-        Some("Un admin de « Un » vous a déplacé dans « jeux »")
+        Some("Un modérateur de « Un » vous a déplacé dans « jeux »")
     );
 }

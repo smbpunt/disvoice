@@ -41,8 +41,8 @@ mod rendered {
     fn a_server_code_is_translated() {
         let zone = TimeZoneChoice::Fixed(0);
         let forbidden = ConnectionText::Refusal(ErrorCode::Forbidden, zone);
-        assert_eq!(forbidden.text(Lang::Fr), "Action réservée aux admins");
-        assert_eq!(forbidden.text(Lang::En), "Admins only");
+        assert_eq!(forbidden.text(Lang::Fr), "Vous n'avez pas ce droit");
+        assert_eq!(forbidden.text(Lang::En), "You do not have this right");
         let full = ConnectionText::Retry(RetryCause::ServerFull);
         assert_eq!(full.text(Lang::Fr), "serveur plein");
         assert_eq!(full.text(Lang::En), "server full");
@@ -205,16 +205,19 @@ mod named {
     fn a_refused_admin_request_is_named() {
         let failed = AdminText::Failed {
             action: AdminAction::ServerMute,
-            reason: "Admins only".into(),
+            reason: "You do not have this right".into(),
         };
-        assert_eq!(failed.text(Lang::En), "Mute mic: Admins only");
+        assert_eq!(
+            failed.text(Lang::En),
+            "Mute mic: You do not have this right"
+        );
         let failed = AdminText::Failed {
             action: AdminAction::ServerMute,
-            reason: "Action réservée aux admins".into(),
+            reason: "Vous n'avez pas ce droit".into(),
         };
         assert_eq!(
             failed.text(Lang::Fr),
-            "Coupure du micro : Action réservée aux admins"
+            "Coupure du micro : Vous n'avez pas ce droit"
         );
     }
 

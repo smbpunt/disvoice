@@ -307,7 +307,7 @@ fn an_admin_stop_is_announced_to_the_sharer() {
     assert!(view.share.sending.is_none());
     assert_eq!(
         view.said(),
-        Some("Un admin de « Alpha » a arrêté votre partage d'écran")
+        Some("Un modérateur de « Alpha » a arrêté votre partage d'écran")
     );
 }
 
