@@ -119,7 +119,7 @@ esac
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 APP="$OUT/Disvoice.app"
-DMG="$OUT/Disvoice-$VERSION-macos-$ARCH_LABEL.dmg"
+DMG="$OUT/Disvoice-macos-$ARCH_LABEL.dmg"
 
 assemble_app "$APP"
 sign_app "$APP"

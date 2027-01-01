@@ -1,29 +1,34 @@
 # Publishing a version.
 #
-# - Tag `vX.Y.Z` or `vX.Y.Z-beta.N` pushed: everything is built, the CI runs
-#   again, then the images of the server and of the music program go to
-#   Docker Hub and the GitHub release is created with the Windows .zip. The
-#   macOS .dmg is added when it is ready.
+# - Tag `vX.Y.Z` (commit of `stable`) or `vX.Y.Z-beta.N` (commit of `main`)
+#   pushed: everything is built, the CI runs again, then the images of the
+#   server and of the music program go to Docker Hub and the GitHub release is
+#   created with the Windows .zip. The macOS .dmg is added when it is ready.
+#   Last, `promote` moves the channels.
 # - Manual run (workflow_dispatch): everything is built and stored as
-#   workflow artifacts, nothing is published. Only this run also builds the
-#   `deepfilter_bench` bench for Windows.
+#   workflow artifacts, nothing is published, and `promote-dry-run` says where
+#   the channels would go. Only this run also builds the `deepfilter_bench`
+#   bench for Windows.
 #
 # The tag must be exactly `v` + the workspace version (Cargo.toml).
-# A version with a suffix (`-beta.1`, `-rc.1`) is a pre-release: image
-# without `latest`, GitHub release marked "pre-release".
 #
-# The two images have the same version and are published together: the music
-# program and the server must have the same protocol. They go to Docker Hub as
-# soon as the CI and their builds have succeeded, without waiting for the
-# clients: they do not depend on them, and a client of a previous version
-# stays compatible as long as `PROTOCOL_VERSION` does not change. The GitHub
-# release waits for the end of the Windows client, which stays optional (see
-# the `windows` job). If one of the two images could not be published,
-# "Re-run failed jobs" publishes it, then the release.
+# The channels are the moving tags: `stable`, `latest` and `beta` on Docker
+# Hub, the "latest" release and the `beta` pre-release on GitHub. Only
+# `promote` moves them, all together, once both images, the .zip and the .dmg
+# are published. The rules are in `scripts/release/channels.py`, tested by the
+# CI. Until then a stable version is a GitHub pre-release too.
 #
-# Nothing waits for macOS: GitHub sometimes has no macOS runner for hours.
-# `macos-release` adds the .dmg to the existing release. If a macOS job
-# failed for lack of a runner, "Re-run failed jobs" is enough.
+# The two images have the same version and are published together. They go to
+# Docker Hub as soon as the CI and their builds have succeeded, without waiting
+# for the clients. The GitHub release waits for the end of the Windows client,
+# which stays optional (see the `windows` job). If one of the two images could
+# not be published, "Re-run failed jobs" publishes it, then the release.
+#
+# The numbered version never waits for macOS: GitHub sometimes has no macOS
+# runner for hours. `macos-release` adds the .dmg to the existing release. If a
+# client job failed, "Re-run failed jobs" adds its file, then moves the
+# channels. Without it the channels stay where they are, and the next complete
+# version moves them.
 #
 # No Rust cache here: one written under a tag is read by no other run, and
 # it evicts those of `main` (10 GB quota for the repository).
@@ -58,15 +63,15 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.check.outputs.version }}
-      prerelease: ${{ steps.check.outputs.prerelease }}
       publish: ${{ steps.check.outputs.publish }}
-      images: ${{ steps.check.outputs.images }}
     steps:
+      # Whole history: the commit is looked for in `stable` or `main`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
-      - name: Check the tag and the Cargo.toml version
+      - name: Check the tag, its branch and the Cargo.toml version
         id: check
         env:
           EVENT: ${{ github.event_name }}
@@ -74,38 +79,31 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::version de Cargo.toml invalide : $version"
-            exit 1
-          fi
+          # Refuses anything but X.Y.Z and X.Y.Z-beta.N.
+          branch=$(scripts/release/channels.py branch "$version")
           if [[ "$EVENT" == "push" && "$REF_TYPE" == "tag" ]]; then
             if [[ "$REF_NAME" != "v$version" ]]; then
-              echo "::error::le tag $REF_NAME ne correspond pas à la version de Cargo.toml ($version) : attendu v$version"
+              echo "::error::tag $REF_NAME does not match the Cargo.toml version ($version): expected v$version"
+              exit 1
+            fi
+            if ! scripts/release/check-origin.sh "$version" HEAD; then
+              echo "::error::v$version refused: its commit is not in the branch $branch"
               exit 1
             fi
             publish=true
           else
             publish=false
           fi
-          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
-          # 0.14.0-beta.1 brings the videos alone: its server plays no music
-          # yet, so it comes without the music program.
-          if [[ "$version" == "0.14.0-beta.1" ]]; then
-            images='["server"]'
-          else
-            images='["server", "music"]'
-          fi
           {
-            echo "images=$images"
             echo "version=$version"
-            echo "prerelease=$prerelease"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
-          echo "Version $version (pre-release: $prerelease, publish: $publish, images: $images)"
+          echo "Version $version (branch: $branch, publish: $publish)"
 
   # --- Tests -----------------------------------------------------------------
   ci:
     name: CI
+    needs: version
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -113,6 +111,7 @@ jobs:
   # Apart: only the .dmg waits for it.
   ci-macos:
     name: CI macOS
+    needs: version
     uses: ./.github/workflows/ci-macos.yml
     permissions:
       contents: read
@@ -120,7 +119,7 @@ jobs:
   # --- Images of the server and of the music program ------------------------
   # One architecture per native runner (no QEMU emulation, too slow to
   # compile Rust with LTO); each image is pushed by its digest alone, then
-  # `docker-merge` joins the two of an image under the version's tags.
+  # `docker-merge` joins the two of an image under the version's tag.
   docker-build:
     name: Docker image (${{ matrix.image }}, ${{ matrix.platform }})
     needs: version
@@ -131,7 +130,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        image: ${{ fromJSON(needs.version.outputs.images) }}
+        image: [server, music]
         platform: [linux/amd64, linux/arm64]
         include:
           - platform: linux/amd64
@@ -452,7 +451,7 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP "disvoice"
           New-Item -ItemType Directory -Force -Path $staging, dist | Out-Null
           Copy-Item target\release\disvoice.exe, LICENSE -Destination $staging
-          $zip = "dist\Disvoice-$env:VERSION-windows-x86_64.zip"
+          $zip = "dist\Disvoice-windows-x86_64.zip"
           Compress-Archive -Path "$staging\*" -DestinationPath $zip -Force
           "zip=$zip" >> $env:GITHUB_OUTPUT
 
@@ -512,11 +511,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ${{ fromJSON(needs.version.outputs.images) }}
+        image: [server, music]
     env:
       IMAGE: docker.io/smbpunt/disvoice-${{ matrix.image }}
       VERSION: ${{ needs.version.outputs.version }}
-      PRERELEASE: ${{ needs.version.outputs.prerelease }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -531,19 +529,15 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # `latest` only follows stable versions.
+      # The tag of the version alone: `promote` moves the others.
       - name: Multi-architecture manifest
         working-directory: ${{ runner.temp }}/digests
         run: |
-          tags=(-t "$IMAGE:$VERSION")
-          if [[ "$PRERELEASE" != "true" ]]; then
-            tags+=(-t "$IMAGE:latest")
-          fi
           sources=()
           for digest in *; do
             sources+=("$IMAGE@sha256:$digest")
           done
-          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "${sources[@]}"
 
       - name: Verification
         run: docker buildx imagetools inspect "$IMAGE:$VERSION"
@@ -561,29 +555,27 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      PRERELEASE: ${{ needs.version.outputs.prerelease }}
       WINDOWS: ${{ needs.windows.result }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - if: env.WINDOWS == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-windows
           path: dist
 
+      # Run again after a failed Windows job, it adds the .zip.
       - name: Create the release
         run: |
-          flags=(--verify-tag --title "Disvoice $VERSION" --generate-notes)
-          if [[ "$PRERELEASE" == "true" ]]; then
-            flags+=(--prerelease)
-          fi
           files=()
           if [[ "$WINDOWS" == "success" ]]; then
-            files=(dist/*)
-          else
-            flags+=(--notes "Client Windows non disponible pour cette version.")
+            files=(dist/Disvoice-windows-x86_64.zip)
           fi
-          gh release create "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          scripts/release/github-release.sh create "$VERSION" "${files[@]}"
 
   # `!cancelled()` and explicit results: without them, a failed Windows job,
   # upstream of `github-release`, would skip this one.
@@ -603,10 +595,75 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-macos
           path: dist
 
       - name: Add the .dmg
-        run: gh release upload "v$VERSION" dist/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: scripts/release/github-release.sh add "$VERSION" dist/Disvoice-macos-universal.dmg
+
+  # --- Channels ----------------------------------------------------------------
+  # The only job that moves a moving tag (F619). It takes the files from the
+  # numbered release, not from the artifacts of the run: it can be run again
+  # long after. Same explicit results as `macos-release`.
+  promote:
+    name: Channels (stable, latest, beta)
+    needs: [version, docker-merge, windows, github-release, macos-release]
+    if: >-
+      !cancelled()
+      && needs.version.outputs.publish == 'true'
+      && needs.docker-merge.result == 'success'
+      && needs.windows.result == 'success'
+      && needs.github-release.result == 'success'
+      && needs.macos-release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # One at a time, all versions together, and none dropped while waiting.
+    concurrency:
+      group: release-promote
+      queue: max
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Move the channels
+        run: scripts/release/promote.sh "$VERSION"
+
+  # Manual run: the same decision, as if this version were published. Nothing
+  # can be written: read-only token, no Docker Hub login.
+  promote-dry-run:
+    name: Channels (dry run)
+    needs: version
+    if: needs.version.outputs.publish != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decision
+        run: scripts/release/promote.sh --dry-run "$VERSION"

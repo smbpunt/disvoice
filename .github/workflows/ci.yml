@@ -1,5 +1,6 @@
 # Continuous integration: formatting, clippy and tests on every push to `main`
-# that changes something other than documentation, and on every pull request.
+# or `stable` that changes something other than documentation, and on every pull
+# request.
 # Also called by `release.yml` before any publication (`workflow_call`), so
 # that a tag never publishes a commit that fails the tests.
 # The macOS job lives in `ci-macos.yml`: GitHub sometimes has no macOS runner
@@ -8,7 +9,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, stable]
     # A push of documentation alone builds nothing: no run. The tests read
     # docs/THEMES.md, so it does; the last pattern that matches wins.
     paths:
@@ -23,7 +24,7 @@ on:
 permissions: {}
 
 # A new push to a pull request cancels the previous check;
-# on `main`, every commit is checked to the end.
+# on `main` and `stable`, every commit is checked to the end.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -87,7 +88,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          # Pull requests reuse the `main` cache without overwriting it.
+          # Only `main` writes the caches: `stable` and the pull requests
+          # read them.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
@@ -121,6 +123,23 @@ jobs:
         run: |
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
           cargo nextest run -p disvoice-platform --features share --locked -- share:: camera:: player::
+
+  # Which version each channel points to, and what an interrupted or repeated
+  # publication leaves behind (F619 to F621): fake `gh` and `docker`, nothing
+  # is contacted.
+  release-scripts:
+    name: release scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tests
+        run: python3 -m unittest discover --start-directory scripts/release --verbose
 
   # `disvoice-mcp` and `disvoice-bot` build without the audio chain (`audio`
   # feature of `client-core` disabled), and `disvoice-music` without
@@ -442,7 +461,8 @@ jobs:
 
   # Are the image builds concerned by this push or pull request? Never when
   # called by `release.yml` (tag or manual run): it builds the published images
-  # itself, and the commit already went through here on `main`.
+  # itself, and the commit already went through here on `main` or
+  # `stable`.
   image-changes:
     name: Changes to the Docker images
     if: >-

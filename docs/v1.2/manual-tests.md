@@ -12,8 +12,8 @@ Chaque essai donne la commande, ce qu'il faut relever (chiffre et unité), le cr
 
 **Binaires du produit** (commit de `main` à essayer) :
 
-- macOS : `scripts/bundle-macos.sh` (Xcode, `cmake`, `meson`, `ninja` et `jq` installés) : `dist/Disvoice.app` et `dist/Disvoice-<version>-macos-arm64.dmg`, signés ad hoc. Ouvrir l'app depuis `dist/` ou la copier dans `/Applications`.
-- Windows : sur GitHub, lancer le workflow « Release » à la main (`workflow_dispatch` : il construit tout et ne publie rien), puis télécharger les artefacts `client-windows` (`Disvoice-<version>-windows-x86_64.zip` : `disvoice.exe` et `LICENSE`) et `deepfilter_bench-windows` (`deepfilter_bench.exe`).
+- macOS : `scripts/bundle-macos.sh` (Xcode, `cmake`, `meson`, `ninja` et `jq` installés) : `dist/Disvoice.app` et `dist/Disvoice-macos-arm64.dmg`, signés ad hoc. Ouvrir l'app depuis `dist/` ou la copier dans `/Applications`.
+- Windows : sur GitHub, lancer le workflow « Release » à la main (`workflow_dispatch` : il construit tout et ne publie rien), puis télécharger les artefacts `client-windows` (`Disvoice-windows-x86_64.zip` : `disvoice.exe` et `LICENSE`) et `deepfilter_bench-windows` (`deepfilter_bench.exe`).
 - Serveur, sur le Mac : `cargo build --release -p disvoice-server -p disvoice-client-cli`, puis `./target/release/disvoice-server --config essais.toml --data-dir essais-data`. Au premier démarrage le fichier est écrit : y mettre `public_audio_address` à l'IP du Mac sur le réseau local, garder `bind_address = "0.0.0.0"`, relancer, ouvrir les ports 7443/tcp et 7444/udp dans le pare-feu du Mac. Le jeton admin et l'empreinte sont dans les logs.
 
 **Prototypes** (code jetable de la branche `proto/v1.2`, commit `75ce2ec`, jamais fusionnée) :
