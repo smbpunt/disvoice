@@ -32,6 +32,7 @@ impl AppModel {
             }
             Asked::Members(ticket) => self.members_found(ticket, result),
             Asked::AdminMembers(ticket) => self.member_page_arrived(server, ticket, result, states),
+            Asked::RoleHolders(ticket) => self.role_holders_arrived(server, ticket, result, states),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
             Asked::ServerTheme(ticket) => self.server_theme_answered(server, ticket, result),
             Asked::Launch(ticket) => {
@@ -90,8 +91,9 @@ impl AppModel {
             (Purpose::Admin(AdminAction::CreateRole), Err(error)) => {
                 self.role_not_created(server, &error, states)
             }
-            (Purpose::Retention(sent, step), result) => {
-                self.retention_answered(server, (sent, step), result, states)
+            (Purpose::SeeAs(ticket), Err(error)) => self.access_refused(server, ticket, error),
+            (Purpose::Change(change), Err(error)) => {
+                self.change_refused(server, *change, error, states)
             }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),

@@ -8,6 +8,8 @@ pub(super) mod admin;
 #[cfg(feature = "share")]
 pub(super) mod admin_members;
 #[cfg(feature = "share")]
+pub(super) mod agreement;
+#[cfg(feature = "share")]
 pub(super) mod alerts;
 #[cfg(feature = "audio")]
 pub(super) mod audio;
@@ -60,6 +62,8 @@ pub(super) mod replies;
 pub(super) mod roles;
 #[cfg(feature = "share")]
 pub(super) mod search;
+#[cfg(feature = "share")]
+pub(super) mod see_as;
 #[cfg(feature = "share")]
 pub(super) mod servers;
 #[cfg(feature = "share")]

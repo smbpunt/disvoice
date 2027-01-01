@@ -84,6 +84,8 @@ pub struct AdminMemberView {
     pub roles: Vec<PillView>,
     /// « + »: the roles that I may give them; absent without any.
     pub add: Option<SelectView>,
+    /// « Voir comme » this member, for the admins (F610).
+    pub see_as: Option<ActionView>,
     /// « Expulser », in two presses, when they are connected and I may.
     pub kick: Option<ConfirmView>,
     /// « Bannir », if I may: opens the choice under the row.

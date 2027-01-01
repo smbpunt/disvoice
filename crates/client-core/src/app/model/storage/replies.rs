@@ -14,7 +14,7 @@ use super::super::super::command::Command;
 use super::super::super::field_text::Revisions;
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
-use super::super::super::panels::storage::{Preview, Removing, RetentionDraft, Stage};
+use super::super::super::panels::storage::{Preview, Removing, Stage};
 use super::super::super::time::TimeZoneChoice;
 use super::super::AppModel;
 use super::{StorageAsk, admin_panel, read};
@@ -68,21 +68,6 @@ impl AppModel {
             }
             Some(_) | None => self.tell(text),
         }
-    }
-
-    /// Refused durations (F258): those of the server are shown again.
-    pub(crate) fn retention_failed(
-        &mut self,
-        server: ServerId,
-        sent: RetentionDraft,
-        error: &RequestError,
-    ) {
-        if let Some(panel) = admin_panel(&mut self.panel)
-            && panel.server == server
-        {
-            panel.storage.retention_refused(sent);
-        }
-        self.storage_failed(server, StorageAction::Retention, error);
     }
 
     /// `cleanup_applied`, a refusal or a cut: what happened is said, in
@@ -148,7 +133,7 @@ fn previewed(
 ) -> Option<Notice> {
     let storage = &mut panel.storage;
     let Some(Removing {
-        removal,
+        cleanup,
         stage: Stage::Planning {
             asked: awaited,
             previous,
@@ -162,9 +147,9 @@ fn previewed(
     }
     storage.removing = None;
     match result {
-        Ok(ServerMessage::CleanupPlan(plan)) if plan.target == removal.target() => {
+        Ok(ServerMessage::CleanupPlan(plan)) if plan.target == CleanupTarget::from(cleanup) => {
             storage.removing = Some(Removing {
-                removal,
+                cleanup,
                 stage: Stage::Shown(Preview::new(plan.count, now, previous)),
             });
             None

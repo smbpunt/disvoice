@@ -20,6 +20,7 @@ use crate::servers::ServerId;
 use crate::state::Role;
 
 mod roles;
+mod see_as;
 
 /// Alice, admin, and Bob, on the same server with `gone` members that nobody
 /// has seen since the first of January 2024.
@@ -50,6 +51,10 @@ impl World {
     async fn new(gone: u32) -> Self {
         let data = tempfile::tempdir().expect("temporary folder");
         let server = server(data.path()).await;
+        Self::on(server, data, gone).await
+    }
+
+    async fn on(server: RunningServer, data: TempDir, gone: u32) -> Self {
         seed(data.path(), gone);
         let mut alice = Client::launch().await;
         alice.add_server(&server, "alice").await;

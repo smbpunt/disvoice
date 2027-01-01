@@ -279,7 +279,7 @@ impl AppModel {
             | Purpose::Search(_)
             | Purpose::Admin(_)
             | Purpose::Storage(_)
-            | Purpose::Retention(..)
+            | Purpose::Change(_)
             | Purpose::Token
             | Purpose::Nickname
             | Purpose::Card(_)
@@ -292,6 +292,7 @@ impl AppModel {
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
+            | Purpose::SeeAs(_)
             | Purpose::ServerTheme(_)
             | Purpose::PlaybackOrder(_)
             | Purpose::React

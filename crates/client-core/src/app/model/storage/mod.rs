@@ -1,6 +1,5 @@
 //! Storage of a server, seen and cleaned by an admin (F255 to F260): the
-//! tab's figures, cleanups and shorter retentions shown before they are
-//! confirmed, quotas. Every deletion is shown first; a cleanup sent is
+//! tab's figures, cleanups shown before they are confirmed, quotas. Every deletion is shown first; a cleanup sent is
 //! never cancelled and its result is always said. The server remains the
 //! sole judge of rights, quotas and what really leaves.
 
@@ -11,13 +10,13 @@ mod replies;
 
 use std::sync::Arc;
 
-use disvoice_protocol::{CleanupCount, CleanupTarget, ClientMessage, FileRequest};
+use disvoice_protocol::{CleanupAction, CleanupCount, CleanupTarget, ClientMessage, FileRequest};
 
 use super::super::clock::{Clock, SystemClock};
 use super::super::command::{Asked, Command};
 use super::super::panels::Panel;
 use super::super::panels::admin::AdminPanel;
-use super::super::panels::storage::{Removal, Removing, Stage};
+use super::super::panels::storage::{Removing, Stage};
 use crate::servers::ServerId;
 
 /// What a storage request is for, under the number the model gave it: an
@@ -92,7 +91,7 @@ pub(super) fn read(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Co
 fn preview(
     panel: &mut AdminPanel,
     storage: &mut StorageState,
-    removal: Removal,
+    cleanup: CleanupAction,
     previous: Option<CleanupCount>,
 ) -> Vec<Command> {
     if panel.storage.applying() {
@@ -101,10 +100,10 @@ fn preview(
     let asked = storage.next_ask();
     panel.storage.outcome = None;
     panel.storage.removing = Some(Removing {
-        removal,
+        cleanup,
         stage: Stage::Planning { asked, previous },
     });
-    let target = removal.target();
+    let target = cleanup.into();
     vec![Command::Ask {
         server: panel.server,
         message: ClientMessage::Files(FileRequest::PlanCleanup { target }),

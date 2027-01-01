@@ -1,23 +1,18 @@
-//! "Storage" tab of the admin menu and retention of a channel (F255 to
-//! F259): state of the tab, of the deletion being shown and confirmed,
-//! and pure rules (sizes typed, retention shortened, preview grown old).
+//! "Storage" tab of the admin menu (F255 to F257, F259): state of the tab, of the deletion being shown and confirmed,
+//! and pure rules (sizes typed, preview grown old).
 //! The requests are built by the model; the server remains the sole judge
 //! of rights, quotas and what leaves.
 
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AlertPercent, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize, QuotaBytes,
-    QuotaSource, StorageLimits, StorageReport,
+    AlertPercent, CleanupAction, CleanupCount, Days, MaxFileSize, QuotaBytes, QuotaSource,
+    StorageLimits, StorageReport,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::TotalQuotaEntry;
 use crate::i18n::{Lang, StorageLabel, Translated, typed_size};
-
-mod retention;
-
-pub(crate) use retention::{RETENTIONS, RetentionDraft, RetentionStep};
 
 /// Age beyond which a preview is asked again rather than confirmed: the
 /// protocol has no guard against a stale plan, files and messages age.
@@ -29,29 +24,6 @@ pub(crate) const READ_HOLD: Duration = Duration::from_secs(1);
 
 /// Largest quota the server stores (2^63 − 1 bytes).
 const MAX_QUOTA_BYTES: u64 = i64::MAX as u64;
-
-/// Deletion shown, then confirmed (F256, F258).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Removal {
-    /// A cleanup of the tab.
-    Cleanup(CleanupAction),
-    /// A shorter retention for a channel: what it removes at once.
-    Retention(RetentionDraft),
-}
-
-impl Removal {
-    /// Target of its `plan_cleanup`.
-    pub(crate) fn target(self) -> CleanupTarget {
-        match self {
-            Self::Cleanup(action) => action.into(),
-            Self::Retention(draft) => CleanupTarget::Retention {
-                channel_id: draft.channel,
-                keep_files: draft.keep_files,
-                keep_messages: draft.keep_messages,
-            },
-        }
-    }
-}
 
 /// Where a deletion is, from its preview to its request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,7 +82,7 @@ impl Preview {
 /// Deletion being shown or confirmed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Removing {
-    pub(crate) removal: Removal,
+    pub(crate) cleanup: CleanupAction,
     pub(crate) stage: Stage,
 }
 
@@ -125,13 +97,6 @@ pub(crate) struct StoragePanel {
     /// that its result is unknown or refused.
     pub(crate) outcome: Option<Translated>,
     pub(crate) removing: Option<Removing>,
-    /// Durations sent that the layout of the server does not show yet, one
-    /// line per channel: the
-    /// next choice starts from them, not from the ones they replace.
-    pub(crate) retention_sent: Vec<RetentionDraft>,
-    /// Shorter durations confirmed, until the server answered for good: no
-    /// other choice for their channel meanwhile (F614).
-    pub(crate) retention_confirmed: Option<RetentionDraft>,
     pub(crate) max_file: FieldText,
     pub(crate) total_quota: FieldText,
     pub(crate) member_quota: FieldText,
@@ -148,8 +113,6 @@ impl StoragePanel {
             reading: None,
             outcome: None,
             removing: None,
-            retention_sent: Vec::new(),
-            retention_confirmed: None,
             max_file: FieldText::written("", revisions),
             total_quota: FieldText::written("", revisions),
             member_quota: FieldText::written("", revisions),

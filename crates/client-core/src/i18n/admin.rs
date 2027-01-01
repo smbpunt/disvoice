@@ -16,6 +16,8 @@ pub enum AdminAction {
     History,
     /// Formatting of a channel (F199).
     Formatting,
+    /// How long files or messages are kept (F258).
+    Retention,
     /// Role given or taken away.
     SetRole,
     /// Removal of the server password.

@@ -34,7 +34,7 @@ pub(super) fn request(commands: &[Command]) -> Option<ClientMessage> {
     commands.iter().find_map(|command| match command {
         Command::Request {
             message,
-            purpose: Purpose::Admin(_),
+            purpose: Purpose::Admin(_) | Purpose::Change(_),
             ..
         } => Some(message.clone()),
         _ => None,

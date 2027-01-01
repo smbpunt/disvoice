@@ -128,6 +128,34 @@ impl ChannelOrder {
         }
     }
 
+    /// What `rank` in this category, from the order `asked`, has become: still
+    /// after the same channel. The same rank if that one left.
+    fn place_again(
+        &self,
+        asked: &Self,
+        (moved, category): (ChannelId, Option<CategoryId>),
+        rank: Position,
+    ) -> Position {
+        let before = usize::try_from(rank.0)
+            .ok()
+            .and_then(|rank| rank.checked_sub(1));
+        let after = before.and_then(|before| asked.others(category, moved).nth(before));
+        let place = after.and_then(|after| self.others(category, moved).position(|id| id == after));
+        let place = place.and_then(|place| u32::try_from(place + 1).ok());
+        place.map_or(rank, Position)
+    }
+
+    /// The channels of a category, but for the one that moves.
+    fn others(
+        &self,
+        category: Option<CategoryId>,
+        moved: ChannelId,
+    ) -> impl Iterator<Item = ChannelId> {
+        let group = self.0.iter().find(move |(of, _)| *of == category);
+        let channels = group.into_iter().flat_map(|(_, channels)| channels);
+        channels.copied().filter(move |channel| *channel != moved)
+    }
+
     /// Rank of the group that a row belongs to.
     fn group_of(&self, target: AdminTarget) -> Option<usize> {
         match target {
@@ -184,6 +212,27 @@ pub(super) fn push(
     let landing = order.pushed(moved, arrow)?;
     panel.moving = Some(order);
     request(landing)
+}
+
+/// The move of a channel sent again, once agreed to: beside the same channel as
+/// when it was `asked` about, wherever that one is by now. The arrows wait for
+/// its answer.
+pub(super) fn leaves_again(
+    panel: &mut ChannelsPanel,
+    (asked, state): (&ChannelOrder, &ServerState),
+    request: &mut ClientMessage,
+) {
+    if let ClientMessage::MoveChannel {
+        channel_id,
+        category_id,
+        position,
+        ..
+    } = request
+    {
+        let now = ChannelOrder::of(state);
+        *position = now.place_again(asked, (*channel_id, *category_id), *position);
+        panel.moving = Some(now);
+    }
 }
 
 fn request(landing: Landing) -> Option<Request> {

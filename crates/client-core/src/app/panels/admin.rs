@@ -7,6 +7,7 @@ mod gifs;
 mod members;
 mod question;
 mod roles;
+mod see_as;
 mod server;
 
 pub(crate) use channels::ChannelsPanel;
@@ -16,6 +17,7 @@ pub(crate) use members::{
 };
 pub(crate) use question::Question;
 pub(crate) use roles::RolesPanel;
+pub(crate) use see_as::SeeAs;
 pub(crate) use server::ServerPanel;
 
 use disvoice_protocol::{ChannelId, UserId};
@@ -48,12 +50,16 @@ pub(crate) struct AdminPanel {
     pub(crate) card: Option<Box<MemberCard>>,
     /// Question over the page.
     pub(crate) question: Option<Box<Question>>,
+    /// Those to ask after it, about other changes.
+    pub(crate) later: Vec<Question>,
+    /// « Voir comme », in place of the tab shown (F610).
+    pub(crate) see_as: Option<SeeAs>,
     /// List of boxes unfolded in the settings shown.
     pub(crate) unfolded: Option<SelectId>,
     /// Last server refusal or input error, rendered in the displayed
     /// language.
     pub(crate) error: Option<Translated>,
-    /// "Storage" tab, cleanups and retention (F255 to F259).
+    /// "Storage" tab and cleanups (F255 to F259).
     pub(crate) storage: StoragePanel,
     /// "Link previews" tab (F398, F399).
     pub(crate) previews: PreviewsPanel,
@@ -109,6 +115,8 @@ impl AdminPanel {
             gifs: GifsPanel::new(revisions),
             card: None,
             question: None,
+            later: Vec::new(),
+            see_as: None,
             unfolded: None,
             error: None,
             storage: StoragePanel::new(revisions),
@@ -152,13 +160,14 @@ impl AdminPanel {
     }
 
     /// Escape closes one thing at a time (F578): the question over the page,
-    /// a field, what asks for a confirmation, the choice of a ban, the card,
+    /// « Voir comme », a field, what asks for a confirmation, the choice of a ban, the card,
     /// the deletion shown, the list unfolded, the settings of a channel or
     /// of a role;
     /// `false` if there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
-        self.question.take().is_some()
+        self.end_question().is_some()
+            || self.see_as.take().is_some()
             || self.cancel_field()
             || self.cancel_pending()
             || self.cancel_ban()
@@ -199,9 +208,9 @@ impl AdminPanel {
     }
 
     /// Form in front, for the keyboard (F71): that of the tab, none under what
-    /// is over the page.
+    /// is over the page nor while « Voir comme » is in its place.
     pub(crate) fn form(&self) -> Option<Form> {
-        if self.covered() {
+        if !self.tab_in_sight() {
             return None;
         }
         Some(match self.tab {
@@ -216,12 +225,10 @@ impl AdminPanel {
         })
     }
 
-    /// Opens the settings of a channel, or closes them: what a shorter
-    /// duration of another one would remove is no longer shown, nor is its
-    /// unfolded list.
+    /// Opens the settings of a channel, or closes them: the list unfolded in
+    /// those of another one folds.
     pub(crate) fn show_settings(&mut self, channel: Option<ChannelId>) {
         if self.channels.settings != channel {
-            self.storage.drop_retention_preview();
             self.unfolded = None;
         }
         self.channels.settings = channel;

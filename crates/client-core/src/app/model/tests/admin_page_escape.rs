@@ -4,17 +4,18 @@
 //! open: `admin_names`.
 
 use crate::state::Role;
-use disvoice_protocol::{LinkSite, Retention};
+use disvoice_protocol::{CleanupCount, LinkSite, Retention};
 
-use super::admin_channels::open_settings;
+use super::admin_agreement::{asks, shortening};
+use super::admin_channels::{act, open_settings};
 use super::member_card::{link, open_with, profile};
-use super::storage::{A, panel, read_tab, show_files, storage};
+use super::storage::{A, panel, read_tab, show_files};
 use super::{BOB, DISCUSSION, Harness, channel, open_card, user};
 use crate::app::arming::ArmTarget;
 use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
-    AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent, Intent, MemberCardIntent,
-    StorageIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminTab, AdminTarget, GestureIntent,
+    Intent, MemberCardIntent,
 };
 use crate::app::view::AdminView;
 
@@ -138,15 +139,22 @@ fn the_card_before_the_shown_deletion() {
     closes(harness);
 }
 
-/// What a shorter duration erases, then the settings of the channel, then the
+/// What a shorter duration would do, then the settings of the channel, then the
 /// page.
 #[test]
 fn the_shown_deletion_before_the_settings() {
     let mut harness = page(AdminTab::Channels);
     open_settings(&mut harness, DISCUSSION);
-    let shorter = StorageIntent::KeepFiles(channel(DISCUSSION), Retention::Days7);
-    harness.intent(storage(shorter));
-    let shown = |view: AdminView| view.channels.settings.map(|open| open.removal.is_some());
+    let shorter = AdminChannelIntent::KeepChannelFiles(channel(DISCUSSION), Retention::Days7);
+    let sent = harness.intent(act(shorter));
+    let forever = (Retention::Forever, Retention::Forever);
+    let change = (DISCUSSION, forever, (Retention::Days7, Retention::Forever));
+    let impact = shortening(1, &[change], CleanupCount::default());
+    asks(&mut harness, &sent, impact);
+    let shown = |view: AdminView| {
+        let asked = view.question.is_some();
+        view.channels.settings.map(|_| asked)
+    };
     assert_eq!(shown(panel(&harness)), Some(true));
     assert_eq!(shown(escape(&mut harness)), Some(false));
     assert_eq!(shown(escape(&mut harness)), None);

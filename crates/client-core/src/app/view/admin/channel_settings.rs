@@ -5,19 +5,27 @@ use std::collections::BTreeSet;
 
 use disvoice_protocol::{
     Bitrate, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind, HistoryMode, MAX_BITRATE_KBPS,
-    MIN_BITRATE_KBPS,
+    MIN_BITRATE_KBPS, Retention,
 };
 
 use super::super::super::intent::{AdminChannelIntent, AdminIntent, Intent, SelectId};
 use super::super::super::model::AppModel;
-use super::super::super::panels::admin::AdminPanel;
-use super::super::{RemovalView, SelectView, storage};
+use super::super::SelectView;
 use super::channels;
 use crate::i18n::{AdminLabel, FormattingLabel, StorageLabel};
 use crate::state::ServerState;
 
 /// Step between the bitrates offered for a voice channel, in kbit/s (F26).
 const BITRATE_STEP: usize = 16;
+
+/// The durations offered (F258), in display order.
+const RETENTIONS: [Retention; 5] = [
+    Retention::Forever,
+    Retention::Days7,
+    Retention::Days30,
+    Retention::Days90,
+    Retention::Days365,
+];
 
 /// The values `steps`, and `current` at its place when it is none of them: a
 /// value set elsewhere stays shown and ticked.
@@ -45,15 +53,12 @@ pub struct ChannelSettingsView {
     pub keep_messages: SelectView,
     /// "Forever" for both means no automatic cleanup (F270).
     pub keep_hint: String,
-    /// What a shorter duration would remove, before it is applied (F258).
-    pub removal: Option<RemovalView>,
     /// Bitrate (F26), which only a voice channel has.
     pub bitrate: Option<SelectView>,
 }
 
 pub(super) fn view(
     model: &AppModel,
-    panel: &AdminPanel,
     state: &ServerState,
     channel: &ChannelInfo,
 ) -> ChannelSettingsView {
@@ -66,17 +71,25 @@ pub(super) fn view(
         ChannelKind::Text => (AdminLabel::TextChannel, None),
     };
     let category = channels::category_name(state, channel.category_id, lang);
-    let (keep_files, keep_messages) = storage::durations(model, panel, channel);
     ChannelSettingsView {
         id: channel.id,
         name: channel.name.to_string(),
         place: format!("{} · {category}", kind.text(lang)),
         history: history(model, channel),
         formatting: formatting(model, channel),
-        keep_files,
-        keep_messages,
+        keep_files: keep(
+            model,
+            (channel.id, "files", StorageLabel::KeepFiles),
+            channel.keep_files,
+            AdminChannelIntent::KeepChannelFiles,
+        ),
+        keep_messages: keep(
+            model,
+            (channel.id, "messages", StorageLabel::KeepMessages),
+            channel.keep_messages,
+            AdminChannelIntent::KeepChannelMessages,
+        ),
         keep_hint: StorageLabel::NoCleanupHint.text(lang).to_owned(),
-        removal: storage::retention_removal(panel, state, channel.id, lang),
         bitrate,
     }
 }
@@ -131,5 +144,24 @@ fn formatting(model: &AppModel, channel: &ChannelInfo) -> SelectView {
                 AdminChannelIntent::SetChannelFormatting(id, value),
             ))
         },
+    )
+}
+
+/// How long a channel keeps its files, or its messages (F258), as the server
+/// has it: a choice that waits for an agreement is not shown as done.
+fn keep(
+    model: &AppModel,
+    (id, what, title): (ChannelId, &str, StorageLabel),
+    current: Retention,
+    choose: fn(ChannelId, Retention) -> AdminChannelIntent,
+) -> SelectView {
+    let lang = model.lang();
+    model.select(
+        SelectId::new(format!("channel-keep-{what}-{id}")),
+        title.text(lang),
+        &current,
+        RETENTIONS,
+        |value| StorageLabel::Retention(*value).text(lang).to_owned(),
+        |value| Intent::Admin(AdminIntent::Channels(choose(id, value))),
     )
 }

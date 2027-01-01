@@ -3,7 +3,7 @@
 //! refuses, what asks for a confirmation and the information banner. The
 //! content of each tab is in its own module.
 
-use disvoice_client_core::app::{AdminTab, AdminView, AppView};
+use disvoice_client_core::app::{AdminTab, AdminView, AppView, SeeAsView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
@@ -13,8 +13,8 @@ use gpui::{
 use super::widgets::{caption, error_text, panel};
 use super::{
     Ctx, admin_gifs, admin_lists, admin_members, admin_nav, admin_previews, admin_question,
-    admin_roles, admin_server, admin_settings, admin_storage, admin_theme, member_card, notice,
-    top_bar, window_controls,
+    admin_roles, admin_see_as, admin_server, admin_settings, admin_storage, admin_theme,
+    member_card, notice, top_bar, window_controls,
 };
 use crate::keys::ADMIN_PAGE;
 use crate::theme::Theme;
@@ -35,6 +35,7 @@ pub(crate) fn page(admin: &AdminView, view: &AppView, ctx: &Ctx, cx: &App) -> An
     let refused = admin.error.as_ref();
     let dim = |all| commands(all, waiting, t);
     let settings = match admin.tab {
+        _ if admin.see_as.is_some() => None,
         AdminTab::Channels => admin_settings::column(&admin.channels, refused, top(t), dim, ctx),
         AdminTab::Roles => admin_roles::settings::column(&admin.roles, refused, top(t), dim, ctx),
         AdminTab::Members
@@ -82,8 +83,56 @@ pub(super) fn columns(nav: Div, centre: Div, settings: Option<Div>, t: &Theme) -
         .children(settings)
 }
 
-/// The tab shown, which scrolls under what must stay in sight.
+/// The tab shown, or « Voir comme » in its place, which scrolls under what must
+/// stay in sight.
 fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    let see_as = admin.see_as.as_ref();
+    let list = match see_as {
+        Some(see_as) => see_as_page(see_as, ctx),
+        None => tab_list(admin, ctx, cx),
+    };
+    let removal = admin.removal.as_ref().filter(|_| see_as.is_none());
+    let waiting = admin.waiting.is_some();
+    let content = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .gap(t.space.xl)
+        .children(
+            error_text(admin.error.as_ref(), t)
+                .map(|text| text.whitespace_normal().max_w(t.size.settings_page)),
+        )
+        .children(
+            removal.map(|removal| admin_storage::removal(removal, ctx).max_w(t.size.settings_page)),
+        )
+        .child(list);
+    framed(t)
+        .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
+        .children(see_as.map(|see_as| admin_see_as::top(see_as, ctx)))
+        .child(commands(content, waiting, t))
+}
+
+/// « Voir comme », from its top each time it opens.
+pub(super) fn see_as_page(view: &SeeAsView, ctx: &Ctx) -> Stateful<Div> {
+    let t = ctx.theme;
+    div()
+        .id("admin-see-as")
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(
+            admin_see_as::body(view, ctx)
+                .flex_none()
+                .max_w(t.size.settings_page),
+        )
+}
+
+/// The content of the tab shown, which scrolls.
+fn tab_list(admin: &AdminView, ctx: &Ctx, cx: &App) -> Stateful<Div> {
     let t = ctx.theme;
     let body = match admin.tab {
         AdminTab::Channels => admin_lists::channels_tab(&admin.channels, ctx, cx),
@@ -104,33 +153,13 @@ fn tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             None => div(),
         },
     };
-    let removal = admin.removal.as_ref();
-    let waiting = admin.waiting.is_some();
-    let content = div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .gap(t.space.xl)
-        .children(
-            error_text(admin.error.as_ref(), t)
-                .map(|text| text.whitespace_normal().max_w(t.size.settings_page)),
-        )
-        .children(
-            removal.map(|removal| admin_storage::removal(removal, ctx).max_w(t.size.settings_page)),
-        )
-        .child(
-            scrolled(admin.tab, body, t)
-                .when(admin.tab == AdminTab::Channels, |list| {
-                    ctx.list_moves.scrolls(list)
-                })
-                .when(admin.tab == AdminTab::Roles, |list| {
-                    ctx.role_moves.scrolls(list)
-                }),
-        );
-    framed(t)
-        .children(admin.waiting.as_ref().map(|text| caption(text.clone(), t)))
-        .child(commands(content, waiting, t))
+    scrolled(admin.tab, body, t)
+        .when(admin.tab == AdminTab::Channels, |list| {
+            ctx.list_moves.scrolls(list)
+        })
+        .when(admin.tab == AdminTab::Roles, |list| {
+            ctx.role_moves.scrolls(list)
+        })
 }
 
 /// The panel of the content.

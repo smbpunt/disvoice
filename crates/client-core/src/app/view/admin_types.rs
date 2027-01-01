@@ -3,6 +3,7 @@
 
 use super::admin::{
     AdminChannelsView, AdminMembersView, AdminQuestionView, AdminRolesView, AdminServerView,
+    SeeAsView,
 };
 use super::member_card::MemberCardView;
 use crate::app::intent::AdminTab;
@@ -21,6 +22,8 @@ pub struct AdminView {
     pub card: Option<Box<MemberCardView>>,
     /// Question asked over the page before a change; never with the card.
     pub question: Option<AdminQuestionView>,
+    /// « Voir comme », in place of the tab shown (F610).
+    pub see_as: Option<SeeAsView>,
     /// The tabs open to me, in the order of the column (F601).
     pub tabs: Vec<AdminTab>,
     /// Displayed tab.

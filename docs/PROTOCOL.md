@@ -1743,7 +1743,8 @@ Historique des versions :
 - **V1.15, T262** : l'onglet « Membres » du client demande ces listes, et les relit à chaque `members_changed`. Aucun message ne change.
 - **V1.16, T267** : version 17 ; les messages de « Rôles », `standing` à la place de `role`, `author_role`, `ServerSnapshot.roles`, `filter` de `fetch_offline_members` et `role_cycle`. `set_role` et `role_changed` sont retirés. Migration `0029` (rôles, droits, porteurs ; `admin_keys` y est recopiée).
 - **V1.16, T269** : toujours version 17 ; les messages de « Réglages des canaux », `can` et `own_settings` des canaux, les trois refus de F599 et la limite de 128 Kio de l'état complet. `set_channel_bitrate`, `set_channel_history`, `set_channel_audience`, `set_channel_share`, `set_channel_webcam`, `set_channel_playback`, `set_channel_formatting`, `set_channel_files`, `set_channel_retention`, `default_bitrate_changed` et `default_bitrate` sont retirés. Configuration version 3. Migration `0030` : tous les canaux suivent le serveur, qui prend les valeurs de départ ; `write`, `react` et `speak` ne sont pas encore appliqués.
-- **V1.16, T271** : toujours version 17 ; `confirmation_required` et `confirmed` sur les sept demandes de « Changements à confirmer », `explain_access` et `access_explained`, `filter` de `fetch_offline_members` par rôle. Le client confirme la garde d'un canal ; les autres demandes s'affichent comme un refus jusqu'à T274. Pas de migration.
+- **V1.16, T271** : toujours version 17 ; `confirmation_required` et `confirmed` sur les sept demandes de « Changements à confirmer », `explain_access` et `access_explained`, `filter` de `fetch_offline_members` par rôle. Pas de migration.
+- **V1.16, T274** : le client demande d'abord pour les sept demandes, dans une même fenêtre, affiche `access_explained` et le redemande à chaque changement, et lit par rôle les porteurs hors ligne. Aucun message ne change.
 
 Limites connues de la V1 :
 

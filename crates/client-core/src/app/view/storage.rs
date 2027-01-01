@@ -1,23 +1,20 @@
 //! Storage on screen (F255 to F260), computed from the admin menu and the
-//! server state: figures of the tab, deletion shown, retention of a
-//! channel, alert banner shown to admins only.
+//! server state: figures of the tab, deletion shown, alert banner
+//! shown to admins only.
 
-use disvoice_protocol::{
-    ChannelId, ChannelInfo, CleanupAction, Retention, StorageReport, Timestamp,
-};
+use disvoice_protocol::{ChannelId, CleanupAction, StorageReport, Timestamp};
 
 use super::super::focus::TotalQuotaEntry;
-use super::super::intent::{CleanupChoice, Intent, SelectId, StorageIntent};
-use super::super::model::AppModel;
+use super::super::intent::{CleanupChoice, Intent, StorageIntent};
 use super::super::panels::admin::AdminPanel;
-use super::super::panels::storage::{RETENTIONS, Removal, Removing, Stage, StoragePanel};
+use super::super::panels::storage::{Removing, Stage, StoragePanel};
 use super::super::storage_alert::{AlertClosed, banner_shown};
 use super::super::time::TimeZoneChoice;
+use super::field_view;
 use super::storage_types::{
     RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView, StorageLimitsView,
     StorageLineView, StorageView, StoredFileView, TotalQuotaView,
 };
-use super::{SelectView, field_view};
 use crate::i18n::{Lang, Removed, StorageLabel, StorageText, file_size};
 use crate::state::ServerState;
 use crate::state::rights::ServerRight;
@@ -239,25 +236,7 @@ pub(super) fn cleanup_removal(
     state: &ServerState,
     lang: Lang,
 ) -> Option<RemovalView> {
-    let cleanup = panel.storage.retention_shown().is_none();
-    cleanup.then(|| removal(panel, state, lang)).flatten()
-}
-
-/// What shorter durations of this channel would remove (F258).
-pub(super) fn retention_removal(
-    panel: &AdminPanel,
-    state: &ServerState,
-    channel: ChannelId,
-    lang: Lang,
-) -> Option<RemovalView> {
-    let shown = panel.storage.retention_shown()?;
-    (shown.channel == channel)
-        .then(|| removal(panel, state, lang))
-        .flatten()
-}
-
-fn removal(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Option<RemovalView> {
-    let Removing { removal, stage } = panel.storage.removing?;
+    let Removing { cleanup, stage } = panel.storage.removing?;
     let view = match stage {
         Stage::Planning { .. } => RemovalView {
             text: StorageLabel::Planning.text(lang).to_owned(),
@@ -271,7 +250,7 @@ fn removal(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Option<Remova
         },
         Stage::Shown(preview) => RemovalView {
             text: StorageText::Preview {
-                removed: removed(removal, panel, state),
+                removed: removed(cleanup, panel, state),
                 count: preview.count,
                 renewed: preview.renewed,
             }
@@ -284,19 +263,17 @@ fn removal(panel: &AdminPanel, state: &ServerState, lang: Lang) -> Option<Remova
 }
 
 /// What a deletion removes, named.
-fn removed(removal: Removal, panel: &AdminPanel, state: &ServerState) -> Removed {
-    match removal {
-        Removal::Cleanup(CleanupAction::ChannelMessages { channel_id }) => {
+fn removed(cleanup: CleanupAction, panel: &AdminPanel, state: &ServerState) -> Removed {
+    match cleanup {
+        CleanupAction::ChannelMessages { channel_id } => {
             Removed::ChannelMessages(channel_name(state, channel_id))
         }
-        Removal::Cleanup(CleanupAction::ChannelFiles { channel_id }) => {
+        CleanupAction::ChannelFiles { channel_id } => {
             Removed::ChannelFiles(channel_name(state, channel_id))
         }
-        Removal::Cleanup(CleanupAction::FilesOlderThan { days }) => Removed::OlderThan(days.get()),
-        Removal::Cleanup(CleanupAction::DirectMessagesOlderThan { days }) => {
-            Removed::DirectOlderThan(days.get())
-        }
-        Removal::Cleanup(CleanupAction::File { file_id }) => Removed::File(
+        CleanupAction::FilesOlderThan { days } => Removed::OlderThan(days.get()),
+        CleanupAction::DirectMessagesOlderThan { days } => Removed::DirectOlderThan(days.get()),
+        CleanupAction::File { file_id } => Removed::File(
             panel
                 .storage
                 .report
@@ -304,50 +281,8 @@ fn removed(removal: Removal, panel: &AdminPanel, state: &ServerState) -> Removed
                 .and_then(|report| report.largest.iter().find(|file| file.file_id == file_id))
                 .map_or_else(|| "?".to_owned(), |file| file.name.to_string()),
         ),
-        Removal::Retention(draft) => Removed::Retention {
-            channel: channel_name(state, draft.channel),
-            files: draft.keep_files,
-            messages: draft.keep_messages,
-        },
     }
 }
-
-/// How long a channel keeps its files, then its messages (F258).
-pub(super) fn durations(
-    model: &AppModel,
-    panel: &AdminPanel,
-    channel: &ChannelInfo,
-) -> (SelectView, SelectView) {
-    let (id, lang) = (channel.id, model.lang());
-    let kept = panel.storage.durations(channel);
-    let choice = |what: &str, title: StorageLabel, current: Retention, keep: Keep| {
-        model.select(
-            SelectId::new(format!("channel-keep-{what}-{id}")),
-            title.text(lang),
-            &current,
-            RETENTIONS,
-            |value| StorageLabel::Retention(*value).text(lang).to_owned(),
-            |value| storage(keep(id, value)),
-        )
-    };
-    (
-        choice(
-            "files",
-            StorageLabel::KeepFiles,
-            kept.keep_files,
-            StorageIntent::KeepFiles,
-        ),
-        choice(
-            "messages",
-            StorageLabel::KeepMessages,
-            kept.keep_messages,
-            StorageIntent::KeepMessages,
-        ),
-    )
-}
-
-/// The duration chosen for a channel, as an action.
-type Keep = fn(ChannelId, Retention) -> StorageIntent;
 
 /// Alert banner (F260): only to an admin of the displayed server, while
 /// the server says the storage is near its limit and the admin did not

@@ -47,9 +47,9 @@ pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::media::VideoId;
 use crate::servers::ServerId;
 pub use admin::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminServerIntent,
-    AdminTab, AdminTarget, Arrow, BanChoice, MemberList, Moderation, PlaceSpot, RoleSpot,
-    ShownMembers, VideoLimit,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminSeeAsIntent,
+    AdminServerIntent, AdminTab, AdminTarget, Arrow, BanChoice, MemberList, Moderation, PlaceSpot,
+    RoleSpot, ShownMembers, VideoLimit,
 };
 pub use desktop::DesktopIntent;
 pub use direct::{DirectIntent, ParticipantIntent};
@@ -361,7 +361,7 @@ pub enum Intent {
     Files(FilesIntent),
     /// GIF library: picker tab and admin menu (F250 to F252).
     Gifs(GifIntent),
-    /// Storage of the server, its cleanups and retention (F255 to F260).
+    /// Storage of the server, and its cleanups (F255 to F260).
     Storage(StorageIntent),
     /// Picture of the server, for an admin (F361, F362).
     ServerPhoto(ServerPhotoIntent),

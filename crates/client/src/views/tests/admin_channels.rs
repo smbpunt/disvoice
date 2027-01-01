@@ -7,10 +7,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
-    AdminIntent, AdminQuestionView, AdminTab, AppView, ArmTarget, CategoryId, ChannelId,
-    ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field, GearView, Intent,
-    LinkHandle, LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView,
+    ActionView, AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView,
+    AdminGroupView, AdminIntent, AdminQuestionView, AdminSeeAsIntent, AdminTab, AppView, ArmTarget,
+    CategoryId, ChannelId, ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field,
+    GearView, Intent, LinkHandle, LinkSite, NameView, PencilView, ProfileLink, SelectId,
+    SelectView,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
@@ -138,7 +139,16 @@ pub(in super::super) fn channel(id: u64, kind: ChannelKindView, open: bool) -> A
             true => GearView::Open,
             false => GearView::Closed,
         }),
+        see_as: Some(eye()),
         delete: delete(),
+    }
+}
+
+/// The eye of a row.
+pub(super) fn eye() -> ActionView {
+    ActionView {
+        label: "Voir comme".into(),
+        intent: Intent::Admin(AdminIntent::SeeAs(AdminSeeAsIntent::Close)),
     }
 }
 
@@ -162,7 +172,6 @@ fn settings() -> ChannelSettingsView {
         keep_files: select("Fichiers gardés"),
         keep_messages: select("Messages gardés"),
         keep_hint: LONG.into(),
-        removal: None,
         bitrate: Some(select("Qualité")),
     }
 }
@@ -283,6 +292,9 @@ fn nothing_is_cut_at_any_width(cx: &mut TestAppContext) {
         let commands = bounds(cx, "commands");
         within(commands, row, "commands");
         within(bounds(cx, "gear"), commands, "gear");
+        let eye = bounds(cx, "see-as-channel-2");
+        within(eye, commands, "eye");
+        assert!(eye.right() <= bounds(cx, "gear").left(), "{width}");
         assert!(row.right() - commands.right() < px(1.), "at the right end");
         within(bounds(cx, "setting"), settings, "setting");
         within(bounds(cx, "close-settings"), settings, "cross");
@@ -336,6 +348,7 @@ fn the_gear_and_the_cross(cx: &mut TestAppContext) {
         (false, "gear", of(AdminChannelIntent::OpenSettings(last))),
         (true, "gear", close.clone()),
         (true, "close-settings", close),
+        (false, "see-as-channel-2", eye().intent),
     ];
     for (shown, pressed, expected) in cases {
         let mut cx = cx.clone();
@@ -362,11 +375,12 @@ fn a_channel_without_a_gear(cx: &mut TestAppContext) {
             .iter_mut()
             .flat_map(|group| &mut group.channels)
         {
-            channel.gear = None;
+            (channel.gear, channel.see_as) = (None, None);
         }
         shown.settings_hint = None;
         let (_, cx) = page(&mut cx, width, shown);
         assert!(cx.debug_bounds("gear").is_none(), "{width}");
+        assert!(cx.debug_bounds("see-as-channel-2").is_none(), "{width}");
         assert!(cx.debug_bounds("settings").is_none(), "{width}");
         within(bounds(cx, "commands"), bounds(cx, "place"), "commands");
     }

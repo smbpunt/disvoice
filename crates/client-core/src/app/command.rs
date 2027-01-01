@@ -72,6 +72,12 @@ pub(crate) enum Purpose {
     PlaybackOrder(Option<u64>),
     /// Admin action, named in the explanation of a refusal.
     Admin(AdminAction),
+    /// Admin action that the server may ask an agreement for (F596, F609,
+    /// F614): itself, to be sent again with it.
+    Change(Box<super::model::admin::agreement::Change>),
+    /// What « Voir comme » shows (F610), by its ticket: the answer comes as an
+    /// event, a refusal is said on the page.
+    SeeAs(u64),
     /// First-start admin token (F42).
     Token,
     /// Screen share (F117–F124): the response counts, `ack` included.
@@ -100,12 +106,6 @@ pub(crate) enum Purpose {
     Gif(GifRequest),
     /// Storage setting (limits, F259): a refusal is said in the admin menu.
     Storage(crate::i18n::StorageAction),
-    /// Durations of a channel (F258): refused, they go back to those of the
-    /// server, unless they only wait for what was just confirmed (F614).
-    Retention(
-        super::panels::storage::RetentionDraft,
-        super::panels::storage::RetentionStep,
-    ),
     /// `set_nickname` (F278, F283): a refusal is said in the banner.
     Nickname,
     /// Request of a member's card (F283, F296, F302, F310): its `ack`

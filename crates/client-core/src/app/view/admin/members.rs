@@ -1,12 +1,15 @@
 //! "Members" tab of the administration menu on screen (F584 to F586, F616): the
 //! filter, the three groups, their rows and the ban being prepared.
 
-use disvoice_protocol::{AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, Standing, UserId};
+use disvoice_protocol::{
+    AccessSubject, AvatarId, Ban, BanExpiry, OfflineMember, OnlineUser, Standing, UserId,
+};
 
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
 use super::super::super::intent::{
-    AdminIntent, AdminMemberIntent, BanChoice, CardTarget, Intent, MemberList, ShownMembers,
+    AdminIntent, AdminMemberIntent, AdminSeeAsIntent, BanChoice, CardTarget, Intent, MemberList,
+    ShownMembers,
 };
 use super::super::super::last_seen::ago;
 use super::super::super::model::AppModel;
@@ -19,6 +22,7 @@ use super::member_types::{
     MemberGroupView, MemberSearchView,
 };
 use super::parts::{PillView, pills};
+use super::see_as::eye;
 use crate::i18n::{
     AdminLabel, ConnectionText, GestureLabel, Lang, MemberCardLabel, MemberGroup, MembersLabel,
     MembersText,
@@ -249,6 +253,11 @@ impl Tab<'_> {
             me: me.then(|| MembersLabel::You.text(self.lang).to_owned()),
             roles: self.roles(&known),
             add: self.add(&known),
+            see_as: eye(
+                self.state,
+                AdminSeeAsIntent::Subject(AccessSubject::Member { user_id: user }),
+                self.lang,
+            ),
             kick: None,
             start_ban: self
                 .may(&known, MemberGesture::Ban)

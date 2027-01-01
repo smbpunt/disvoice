@@ -70,6 +70,8 @@ const CODE: &str = "icons/code.svg";
 const QUOTE: &str = "icons/quote.svg";
 const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
+/// « Voir comme », on a row of the administration (F610).
+pub(crate) const SEE_AS: &str = "icons/eye.svg";
 
 /// Sound of a watched share, on and off (F463).
 const VOLUME: &str = "icons/volume-2.svg";
@@ -115,7 +117,7 @@ pub(crate) const LAYERS: &str = "icons/layers.svg";
 pub(crate) const GRIP: &str = "icons/grip-vertical.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 53] = [
+const EMBEDDED: [(&str, &[u8]); 54] = [
     (LAYERS, include_bytes!("../assets/icons/layers.svg")),
     (GRIP, include_bytes!("../assets/icons/grip-vertical.svg")),
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
@@ -171,6 +173,7 @@ const EMBEDDED: [(&str, &[u8]); 53] = [
     (QUOTE, include_bytes!("../assets/icons/quote.svg")),
     (LIST, include_bytes!("../assets/icons/list.svg")),
     (EYE_OFF, include_bytes!("../assets/icons/eye-off.svg")),
+    (SEE_AS, include_bytes!("../assets/icons/eye.svg")),
     (PIN, include_bytes!("../assets/icons/pin.svg")),
     (SEARCH, include_bytes!("../assets/icons/search.svg")),
     (WINDOW_MINIMIZE, include_bytes!("../assets/icons/minus.svg")),

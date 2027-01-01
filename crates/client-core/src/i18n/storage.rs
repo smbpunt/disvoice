@@ -1,8 +1,8 @@
-//! "Storage" tab of the admin menu, cleanups, retention, quotas and alert
+//! "Storage" tab of the admin menu, cleanups, durations, quotas and alert
 //! (F255 to F260), in French and in English. Both languages live here so
 //! that the tasks of the V1.6 only meet on `i18n/mod.rs`.
 
-use disvoice_protocol::{CleanupCount, Retention};
+use disvoice_protocol::CleanupCount;
 
 use super::Lang;
 use super::files::size;
@@ -17,12 +17,10 @@ mod previews;
 pub enum StorageAction {
     /// Reading the figures (F255).
     Read,
-    /// Preview of a cleanup or of a retention (F256, F258).
+    /// Preview of a cleanup (F256).
     Preview,
     /// Cleanup (F256).
     Cleanup,
-    /// Retention of a channel (F258).
-    Retention,
     /// Maximum size and quotas (F259).
     Limits,
 }
@@ -40,15 +38,6 @@ pub enum Removed {
     DirectOlderThan(u64),
     /// This file (F256).
     File(String),
-    /// What this retention of this channel removes at once (F258).
-    Retention {
-        /// Channel.
-        channel: String,
-        /// Files kept.
-        files: Retention,
-        /// Messages kept.
-        messages: Retention,
-    },
 }
 
 /// Sentence of the storage, with its parameters.
@@ -231,7 +220,6 @@ fn french_action(action: StorageAction) -> &'static str {
         StorageAction::Read => "Lecture du stockage",
         StorageAction::Preview => "Aperçu",
         StorageAction::Cleanup => "Nettoyage",
-        StorageAction::Retention => "Rétention",
         StorageAction::Limits => "Réglage des limites",
     }
 }
@@ -241,7 +229,6 @@ fn english_action(action: StorageAction) -> &'static str {
         StorageAction::Read => "Reading the storage",
         StorageAction::Preview => "Preview",
         StorageAction::Cleanup => "Cleanup",
-        StorageAction::Retention => "Retention",
         StorageAction::Limits => "Setting the limits",
     }
 }
@@ -301,7 +288,7 @@ pub fn amount(count: CleanupCount, lang: Lang) -> String {
 
 /// « 1 fichier », « 1 240 fichiers » (narrow no-break space in French,
 /// comma in English).
-fn counted(count: u64, (one, many): (&str, &str), lang: Lang) -> String {
+pub(super) fn counted(count: u64, (one, many): (&str, &str), lang: Lang) -> String {
     let word = if count == 1 { one } else { many };
     format!("{} {word}", grouped(count, lang))
 }

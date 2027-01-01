@@ -20,7 +20,7 @@ use gpui::{
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
 
-use super::admin_channels::{LONG, bounds, delete, name, select, within};
+use super::admin_channels::{LONG, bounds, delete, eye, name, select, within};
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
@@ -50,6 +50,7 @@ fn row(id: u64, created: bool) -> AdminRoleView {
         color: NamedColor::Pink,
         under: format!("A aussi les droits de : {LONG}"),
         open: false,
+        see_as: Some(eye()),
         delete: created.then(delete),
     }
 }
@@ -226,14 +227,17 @@ fn nothing_is_cut_in_the_narrowest_window(cx: &mut TestAppContext) {
     // Room for « Nom du rôle ».
     let field = bounds(rig.cx, "new-role").size.width;
     assert!(field >= px(110.), "{field:?}");
-    for (id, gear) in [
-        ("role-1", "role-settings-1"),
-        ("role-10", "role-settings-10"),
-        ("role-3", "role-settings-3"),
+    for (id, gear, see_as) in [
+        ("role-1", "role-settings-1", "see-as-role-1"),
+        ("role-10", "role-settings-10", "see-as-role-10"),
+        ("role-3", "role-settings-3", "see-as-role-3"),
     ] {
         let row = bounds(rig.cx, id);
         assert_eq!(row.size.width, creation.size.width, "{id}");
         within(bounds(rig.cx, gear), row, gear);
+        let eye = bounds(rig.cx, see_as);
+        within(eye, row, see_as);
+        assert!(eye.right() <= bounds(rig.cx, gear).left(), "{id}");
     }
     let settings = bounds(rig.cx, "settings");
     for part in ["role-parent", "role-holders", "close-settings"] {
@@ -251,6 +255,21 @@ fn the_gear_opens_the_settings(cx: &mut TestAppContext) {
         let open = act(AdminRoleIntent::OpenSettings(role(id)));
         assert_eq!(rig.sent(), [open]);
     }
+}
+
+/// F610: so has every role an eye, a built-in one included; without a right to
+/// it, none.
+#[gpui::test]
+fn the_eye_of_a_role(cx: &mut TestAppContext) {
+    let mut shown = view(&[10]);
+    shown.bottom[0].see_as = None;
+    let mut rig = Rig::new(cx, NARROW, shown);
+    for id in [1, 10, 3] {
+        let at = rig.middle(format!("see-as-role-{id}"));
+        rig.cx.simulate_click(at, Modifiers::none());
+        assert_eq!(rig.sent(), [eye().intent]);
+    }
+    assert!(rig.cx.debug_bounds("see-as-role-2").is_none());
 }
 
 /// F595: a role goes on the side of the row where the pointer is; over Admin it

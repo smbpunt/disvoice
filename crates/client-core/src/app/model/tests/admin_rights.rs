@@ -49,7 +49,7 @@ fn requests(commands: &[Command]) -> Vec<&ClientMessage> {
     let sent = commands.iter().filter_map(|command| match command {
         Command::Request {
             message,
-            purpose: Purpose::Admin(_) | Purpose::Gif(_) | Purpose::Rename(..),
+            purpose: Purpose::Admin(_) | Purpose::Change(_) | Purpose::Gif(_) | Purpose::Rename(..),
             ..
         } => Some(message),
         _ => None,

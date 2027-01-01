@@ -17,6 +17,7 @@ use gpui::{
 
 use super::Ctx;
 use super::admin_moves::{Drops, Rank, handle};
+use super::admin_see_as::eye;
 use super::controls::{by_tab, chip, tool_button};
 use super::select::select_in_row;
 use super::widgets::{Ground, Look, channel_sign, clickable, confirm, inline_name};
@@ -230,7 +231,7 @@ fn category_row(view: &AdminCategoryView, rank: Rank, ctx: &Ctx, cx: &App) -> Di
         .border_color(t.color.divider)
 }
 
-/// A channel: its sign, its name, and its gear before its trash.
+/// A channel: its sign, its name, its eye, its gear, then its trash.
 fn channel_row(view: &AdminChannelView, rank: Rank, ctx: &Ctx, cx: &App) -> Div {
     let place = Row {
         target: AdminTarget::Channel(view.id),
@@ -239,8 +240,16 @@ fn channel_row(view: &AdminChannelView, rank: Rank, ctx: &Ctx, cx: &App) -> Div 
         delete: &view.delete,
     };
     let sign = channel_sign(view.kind).into_any_element();
+    let see_as = view.see_as.as_ref();
+    let see_as = see_as.map(|see_as| eye(&format!("channel-{}", view.id), see_as, ctx));
     let gear = view.gear.map(|shown| gear(view.id, shown, ctx));
-    place_row(place, sign, div(), gear, ctx, cx)
+    let own = div()
+        .flex()
+        .items_center()
+        .gap(ctx.theme.space.xs)
+        .children(see_as)
+        .children(gear);
+    place_row(place, sign, div(), Some(own), ctx, cx)
 }
 
 /// What a category and a channel share on their row.
@@ -251,13 +260,13 @@ struct Row<'a> {
     delete: &'a ConfirmView,
 }
 
-/// Handle, sign, name and pencil, then the commands at the right
-/// end. A long name ends with an ellipsis (F272).
+/// Handle, sign, name and pencil, then the commands at the right end: its
+/// `own` before the trash. A long name ends with an ellipsis (F272).
 fn place_row(
     view: Row,
     sign: gpui::AnyElement,
     name: Div,
-    gear: Option<Stateful<Div>>,
+    own: Option<Div>,
     ctx: &Ctx,
     cx: &App,
 ) -> Div {
@@ -280,7 +289,7 @@ fn place_row(
         .flex_none()
         .items_center()
         .gap(t.space.xs)
-        .children(gear)
+        .children(own)
         .child(confirm(view.delete, Look::Trash, ctx.intents, t));
     let row = line(ctx)
         .debug_selector(|| "place".into())

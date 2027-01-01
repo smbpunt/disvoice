@@ -47,9 +47,17 @@ impl AppModel {
         }
     }
 
-    /// After an action, an event, an answer or a wait: what the tab shown has
-    /// to ask for, one request at a time.
+    /// After an action, an event, an answer or a wait: what the "Members" tab,
+    /// the settings of a role or « Voir comme » have to ask for.
     pub(crate) fn settle_member_lists(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = self.settle_members_tab(states);
+        commands.extend(self.settle_role_holders(states));
+        commands.extend(self.settle_see_as());
+        commands
+    }
+
+    /// What the tab shown has to ask for, one request at a time.
+    fn settle_members_tab(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.close_roles_changed(states);
         let at = (self.storage.clock.now(), self.storage.clock.date());
         let waits = self.admin_page_waits();
@@ -114,10 +122,19 @@ impl AppModel {
     /// Time left before the tab shown has something to ask for, or to draw
     /// again.
     pub(crate) fn members_due_in(&self) -> Option<Duration> {
-        let (_, members) = self.members_tab_shown()?;
         if self.admin_page_waits() {
             return None;
         }
+        let waits = [
+            self.members_tab_due_in(),
+            self.role_holders_due_in(),
+            self.see_as_due_in(),
+        ];
+        waits.into_iter().flatten().min()
+    }
+
+    fn members_tab_due_in(&self) -> Option<Duration> {
+        let (_, members) = self.members_tab_shown()?;
         let clock = &self.storage.clock;
         let due = members.lists.due_in(clock.now(), clock.date());
         Some(due.map_or(AGES_EVERY, |due| due.min(AGES_EVERY)))

@@ -2,17 +2,21 @@
 //! creation line, the roles in the order the admins chose, and the settings of
 //! the one whose gear was pressed.
 
-use disvoice_protocol::{OfflineMember, RightState, RoleId, RoleInfo, ServerRight};
+use disvoice_protocol::{AccessSubject, OfflineMember, RightState, RoleId, RoleInfo, ServerRight};
 
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
-use super::super::super::intent::{AdminIntent, AdminRoleIntent, Intent, RoleSpot, SelectId};
+use super::super::super::intent::{
+    AdminIntent, AdminRoleIntent, AdminSeeAsIntent, Intent, RoleSpot, SelectId,
+};
+use super::super::super::member_lists::holders::{Reading, RoleHolders};
 use super::super::super::model::AppModel;
 use super::super::super::model::admin::roles::{RoleOrder, new_parent};
 use super::super::super::palette::NamedColor;
 use super::super::super::panels::admin::AdminPanel;
-use super::super::{ConfirmView, FieldView, NameView, SelectView, field_view};
+use super::super::{ActionView, ConfirmView, FieldView, NameView, SelectView, field_view};
 use super::parts::{CheckRowView, CheckState};
+use super::see_as::eye;
 use crate::i18n::{AdminLabel, GestureLabel, Lang, RolesLabel, RolesText};
 use crate::state::ServerState;
 use crate::state::roles::{Nature, Roles, Source, nature};
@@ -30,6 +34,8 @@ pub struct AdminRoleView {
     pub under: String,
     /// Its settings are open.
     pub open: bool,
+    /// « Voir comme » this role (F610).
+    pub see_as: Option<ActionView>,
     /// Trash; `None` for a built-in one.
     pub delete: Option<ConfirmView>,
 }
@@ -98,12 +104,12 @@ pub enum RoleRightsView {
     Fixed(String),
 }
 
-/// Those who have a role, as far as they are known here.
+/// Those who have a role.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleHoldersView {
     /// Their nicknames: those connected, then the others.
     pub names: Vec<String>,
-    /// In place of the names, or what they lack.
+    /// In place of the names, or what they lack for now.
     pub note: Option<String>,
 }
 
@@ -203,6 +209,11 @@ impl Tab<'_> {
             color: role.color.into(),
             under: self.under(role),
             open: self.panel.roles.settings == Some(role.id),
+            see_as: eye(
+                self.state,
+                AdminSeeAsIntent::Subject(AccessSubject::Role { role_id: role.id }),
+                self.lang,
+            ),
             delete: created.then(|| {
                 let question = GestureLabel::DeleteQuestion.text(self.lang);
                 let hint = RolesLabel::DeleteHint.text(self.lang);
@@ -272,9 +283,7 @@ impl Tab<'_> {
         }
     }
 
-    /// Those connected, then those of the pages that the "Members" tab read,
-    /// whatever is searched there: the server gives no list of its own for a
-    /// role. What the banned have is not told.
+    /// Those connected, then the others, as far as they are read.
     fn holders(&self, role: &RoleInfo) -> RoleHoldersView {
         if nature(role) == Nature::Everyone {
             return RoleHoldersView {
@@ -282,11 +291,10 @@ impl Tab<'_> {
                 note: Some(self.label(RolesLabel::Everybody)),
             };
         }
-        let lists = &self.panel.members.lists;
-        let read = lists.shown();
         let online = self.state.column().into_iter();
         let online = online.map(|user| (&user.nickname, &user.standing));
-        let offline = read.map_or(&[][..], |lists| lists.offline.rows());
+        let read = self.panel.roles.holders.as_ref();
+        let offline = read.map_or(&[][..], RoleHolders::rows);
         let gone = |member: &&OfflineMember| self.state.online_user(member.user_id).is_none();
         let offline = offline.iter().filter(gone);
         let offline = offline.map(|member| (&member.nickname, &member.standing));
@@ -295,14 +303,11 @@ impl Tab<'_> {
             .filter(|(_, standing)| standing.roles.as_slice().contains(&role.id))
             .map(|(nickname, _)| nickname.to_string())
             .collect();
-        let whole = lists.settled()
-            && read.is_some_and(|read| {
-                read.query.is_none() && !read.offline.more() && read.bans.rows().is_empty()
-            });
-        let note = match (whole, names.is_empty()) {
-            (false, _) => Some(RolesLabel::NotAllListed),
-            (true, true) => Some(RolesLabel::Nobody),
-            (true, false) => None,
+        let note = match read.map_or(Reading::Running, RoleHolders::reading) {
+            Reading::Running => Some(RolesLabel::HoldersRead),
+            Reading::Failed => Some(RolesLabel::HoldersFailed),
+            Reading::Whole if names.is_empty() => Some(RolesLabel::Nobody),
+            Reading::Whole => None,
         };
         RoleHoldersView {
             names,

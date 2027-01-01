@@ -1,3 +1,5 @@
+use disvoice_protocol::Retention;
+
 use super::*;
 
 fn count(messages: u64, files: u64, bytes: u64) -> CleanupCount {

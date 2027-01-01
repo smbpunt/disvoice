@@ -40,8 +40,10 @@ pub enum RolesLabel {
     Nobody,
     /// Everybody has it.
     Everybody,
-    /// Some of those offline or banned may be missing from the list.
-    NotAllListed,
+    /// The offline ones who have it are being read.
+    HoldersRead,
+    /// They could not be read.
+    HoldersFailed,
     /// Refusal: the name is that of another role.
     NameTaken,
     /// Refusal: the server has all the roles it may have.

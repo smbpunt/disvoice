@@ -3,7 +3,6 @@
 use disvoice_protocol::CleanupCount;
 
 use super::super::Lang;
-use super::labels::{english_retention, french_retention};
 use super::{Removed, amount, counted};
 
 pub(super) fn french_preview(removed: &Removed, count: CleanupCount) -> String {
@@ -26,15 +25,6 @@ pub(super) fn french_preview(removed: &Removed, count: CleanupCount) -> String {
             format!("Supprimer les messages privés de plus de {days} : {what}.")
         }
         Removed::File(name) => format!("Supprimer « {name} » : {what}."),
-        Removed::Retention {
-            channel,
-            files,
-            messages,
-        } => format!(
-            "Garder les fichiers {} et les messages {} dans #{channel} supprime tout de suite : {what}.",
-            french_retention(*files),
-            french_retention(*messages)
-        ),
     }
 }
 
@@ -56,14 +46,5 @@ pub(super) fn english_preview(removed: &Removed, count: CleanupCount) -> String 
             format!("Delete the direct messages older than {days}: {what}.")
         }
         Removed::File(name) => format!("Delete “{name}”: {what}."),
-        Removed::Retention {
-            channel,
-            files,
-            messages,
-        } => format!(
-            "Keeping files {} and messages {} in #{channel} deletes at once: {what}.",
-            english_retention(*files),
-            english_retention(*messages)
-        ),
     }
 }

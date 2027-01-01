@@ -15,6 +15,8 @@ mod admin;
 #[cfg(feature = "share")]
 mod admin_members;
 #[cfg(feature = "share")]
+mod agreement;
+#[cfg(feature = "share")]
 mod alerts;
 #[cfg(feature = "audio")]
 mod audio;
@@ -50,6 +52,8 @@ mod notice;
 #[cfg(feature = "share")]
 mod notifications;
 #[cfg(feature = "share")]
+mod see_as;
+#[cfg(feature = "share")]
 mod servers;
 #[cfg(feature = "share")]
 mod settings;
@@ -72,6 +76,8 @@ use serde::{Deserialize, Serialize};
 pub use admin::{AdminAction, AdminLabel, AdminText, tab_name};
 #[cfg(feature = "share")]
 pub use admin_members::{Ago, MemberGroup, MembersLabel, MembersText};
+#[cfg(feature = "share")]
+pub(crate) use agreement::{AgreementLabel, AgreementText, Shown};
 #[cfg(feature = "share")]
 pub use alerts::AlertText;
 #[cfg(feature = "audio")]
@@ -109,6 +115,8 @@ pub use notice::NoticeKind;
 pub(crate) use notice::{Both, Notice, NoticeText};
 #[cfg(feature = "share")]
 pub use notifications::{NotifyLabel, NotifyText};
+#[cfg(feature = "share")]
+pub(crate) use see_as::{SeeAsLabel, SeeAsPlace, SeeAsReason, SeeAsText};
 #[cfg(feature = "share")]
 pub use servers::{DialogLabel, HomeLabel, ServersLabel, ServersText};
 #[cfg(feature = "share")]

@@ -264,12 +264,13 @@ impl AppModel {
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
+            | Purpose::SeeAs(_)
             | Purpose::ServerTheme(_)
             | Purpose::PlaybackOrder(_)
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(server, action, error),
+            Purpose::Change(change) => return self.admin_failed(server, change.action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
-            Purpose::Retention(sent, _) => return self.retention_failed(server, sent, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Nickname => return self.nickname_failed(error),
             Purpose::HideConversation => return self.direct_failed(error),

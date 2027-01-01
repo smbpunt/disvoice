@@ -11,6 +11,7 @@
 mod changes;
 #[cfg(test)]
 pub(crate) mod fake;
+pub(crate) mod holders;
 mod pages;
 mod reading;
 #[cfg(test)]
@@ -28,7 +29,9 @@ use super::intent::MemberList;
 use crate::servers::RequestError;
 
 /// Least time between two readings.
-const PAUSE: Duration = Duration::from_secs(1);
+pub(crate) const PAUSE: Duration = Duration::from_secs(1);
+/// Before asking again what the server refused: it may pass.
+pub(crate) const RETRY: Duration = Duration::from_secs(10);
 /// The same for each page read: the server slows down a session that sends
 /// more than ten messages a second, and the other gestures come first.
 const PAUSE_PER_PAGE: Duration = Duration::from_millis(200);
@@ -362,6 +365,6 @@ impl MemberLists {
 }
 
 /// Time left before `from`.
-fn left_before(from: Option<Instant>, now: Instant) -> Duration {
+pub(crate) fn left_before(from: Option<Instant>, now: Instant) -> Duration {
     from.map_or(Duration::ZERO, |from| from.saturating_duration_since(now))
 }

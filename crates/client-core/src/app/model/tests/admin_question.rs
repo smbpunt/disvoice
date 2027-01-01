@@ -1,8 +1,9 @@
 //! The question asked over the administration page (F596, F609, F614), and
 //! the list of boxes unfolded in its settings (F604).
 
-use disvoice_protocol::ErrorCode;
+use disvoice_protocol::{CategoryId, ClientMessage, ErrorCode, Impact};
 
+use super::admin_agreement::opening;
 use super::admin_channels::{act, open_settings, rows};
 use super::admin_page_escape::{page, to_another_tab_and_back};
 use super::storage::{A, panel};
@@ -14,6 +15,7 @@ use crate::app::inline_edit::EditTarget;
 use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminTab, AdminTarget, Field, GestureIntent, Intent, SelectId,
 };
+use crate::app::model::admin::agreement::Change;
 use crate::app::panels::Panel;
 use crate::app::panels::admin::{AdminPanel, Question};
 use crate::app::view::admin::parts::check_list;
@@ -26,9 +28,15 @@ fn place() -> AdminTarget {
     AdminTarget::Channel(channel(DISCUSSION))
 }
 
-/// What "yes" sends in these tests.
-fn yes() -> AdminIntent {
-    AdminIntent::Channels(AdminChannelIntent::Delete(place()))
+/// What a change that opens so many channels would do.
+fn impact(channels: usize) -> Impact {
+    let all: [(u64, &[u64], &[u64]); 2] = [(DISCUSSION, &[], &[3]), (SALON, &[], &[3])];
+    opening(channels.try_into().unwrap(), &all[..channels])
+}
+
+/// What "yes" sends, asked about so many channels.
+fn yes(channels: usize) -> AdminIntent {
+    AdminIntent::Agree(impact(channels).id)
 }
 
 fn admin(harness: &mut Harness) -> &mut AdminPanel {
@@ -38,14 +46,26 @@ fn admin(harness: &mut Harness) -> &mut AdminPanel {
     }
 }
 
+/// The category is deleted, which would open so many channels.
+fn asking(channels: usize) -> Question {
+    let request = ClientMessage::DeleteCategory {
+        category_id: CategoryId::new(1).unwrap(),
+        confirmed: None,
+    };
+    Question {
+        change: Change {
+            request,
+            action: AdminAction::DeleteCategory,
+        },
+        impact: impact(channels),
+        order: None,
+        renewed: false,
+    }
+}
+
 /// The server asks, as its answer does; then what follows any event.
-fn ask(harness: &mut Harness, title: &str) {
-    admin(harness).ask(Question {
-        title: title.into(),
-        lines: vec!["Two channels".into()],
-        agree: "Open them".into(),
-        confirm: yes(),
-    });
+fn ask(harness: &mut Harness, channels: usize) {
+    admin(harness).ask(asking(channels));
     harness.event(A, ServerEventKind::Status(ConnectionStatus::Connected));
 }
 
@@ -55,7 +75,11 @@ fn asked(harness: &Harness) -> Option<(String, bool)> {
     Some((question.title, question.confirm.is_some()))
 }
 
-fn shows(title: &str, ready: bool) -> Option<(String, bool)> {
+fn shows(channels: usize, ready: bool) -> Option<(String, bool)> {
+    let title = match channels {
+        1 => "« discussion » sera visible par plus de monde",
+        _ => "2 canaux seront visibles par plus de monde",
+    };
     Some((title.to_owned(), ready))
 }
 
@@ -64,11 +88,11 @@ fn shows(title: &str, ready: bool) -> Option<(String, bool)> {
 fn escape_closes_the_question_first() {
     let mut harness = page(AdminTab::Channels);
     open_settings(&mut harness, DISCUSSION);
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     let view = panel(&harness).question.expect("a question");
-    assert_eq!(view.lines, ["Two channels"]);
-    assert_eq!(view.agree, "Open them");
-    assert_eq!(view.confirm, Some(Intent::Admin(yes())));
+    assert_eq!(view.channels[0].rows[0].name, "discussion");
+    assert_eq!(view.agree, "Supprimer");
+    assert_eq!(view.confirm, Some(Intent::Admin(yes(1))));
     assert!(harness.intent(Intent::Cancel).is_empty());
     assert_eq!(asked(&harness), None);
     assert!(panel(&harness).channels.settings.is_some());
@@ -122,19 +146,12 @@ fn escape_folds_the_list_before_the_settings() {
 #[test]
 fn a_question_is_replaced_in_place() {
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open one?");
-    let other = AdminTarget::Channel(channel(SALON));
-    let newer = AdminIntent::Channels(AdminChannelIntent::Delete(other));
-    admin(&mut harness).ask(Question {
-        title: "Open two?".into(),
-        lines: Vec::new(),
-        agree: "Open them".into(),
-        confirm: newer.clone(),
-    });
-    assert_eq!(asked(&harness), shows("Open two?", true));
-    assert!(harness.intent(Intent::Admin(yes())).is_empty());
-    assert_eq!(asked(&harness), shows("Open two?", true));
-    assert_eq!(harness.intent(Intent::Admin(newer)).len(), 1);
+    ask(&mut harness, 1);
+    admin(&mut harness).ask(asking(2));
+    assert_eq!(asked(&harness), shows(2, true));
+    assert!(harness.intent(Intent::Admin(yes(1))).is_empty());
+    assert_eq!(asked(&harness), shows(2, true));
+    assert_eq!(harness.intent(Intent::Admin(yes(2))).len(), 1);
     assert_eq!(asked(&harness), None);
 }
 
@@ -143,16 +160,16 @@ fn a_question_is_replaced_in_place() {
 #[test]
 fn a_yes_closes_the_question() {
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open one?");
-    let sent = harness.intent(Intent::Admin(yes()));
+    ask(&mut harness, 1);
+    let sent = harness.intent(Intent::Admin(yes(1)));
     assert!(matches!(sent[..], [Command::Request { .. }]), "{sent:?}");
     assert_eq!(asked(&harness), None);
     let why = RequestError::Rejected(ErrorCode::Forbidden);
-    let action = AdminAction::DeleteChannel;
+    let action = AdminAction::DeleteCategory;
     harness.model.admin_failed(A, action, &why);
     assert!(panel(&harness).error.is_some());
-    ask(&mut harness, "Open two?");
-    assert_eq!(asked(&harness), shows("Open two?", true));
+    ask(&mut harness, 2);
+    assert_eq!(asked(&harness), shows(2, true));
 }
 
 /// Under the question, the page does not answer: neither its actions, nor
@@ -160,7 +177,7 @@ fn a_yes_closes_the_question() {
 #[test]
 fn nothing_answers_under_the_question() {
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     let other = AdminTarget::Channel(channel(SALON));
     for refused in [
         act(AdminChannelIntent::Delete(other)),
@@ -175,7 +192,7 @@ fn nothing_answers_under_the_question() {
     ] {
         assert!(harness.intent(refused.clone()).is_empty(), "{refused:?}");
         let view = panel(&harness);
-        assert_eq!(asked(&harness), shows("Open?", true), "{refused:?}");
+        assert_eq!(asked(&harness), shows(1, true), "{refused:?}");
         assert!(view.tab == AdminTab::Channels && view.card.is_none());
         assert!(view.channels.settings.is_none() && view.channels.new_channel.text.is_empty());
         assert!(harness.view().renaming.is_none() && harness.model.arming_ends_in().is_none());
@@ -191,7 +208,7 @@ fn nothing_answers_under_the_question() {
 fn the_question_takes_the_place_of_what_was_open() {
     let mut harness = page(AdminTab::Members);
     harness.intent(open_card(BOB));
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     assert!(panel(&harness).card.is_none());
 
     let mut harness = page(AdminTab::Channels);
@@ -199,7 +216,7 @@ fn the_question_takes_the_place_of_what_was_open() {
     harness.intent(Intent::Gesture(edit));
     let list = panel(&harness).channels.new_parent;
     harness.intent(list.opening().expect("a choice"));
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     assert!(harness.view().renaming.is_none());
     assert!(panel(&harness).channels.new_parent.open.is_none());
 
@@ -207,7 +224,7 @@ fn the_question_takes_the_place_of_what_was_open() {
     let trash = ArmTarget::Place(A, place());
     harness.intent(Intent::Gesture(GestureIntent::Arm(trash)));
     assert!(harness.model.arming_ends_in().is_some());
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     assert!(harness.model.arming_ends_in().is_none());
 }
 
@@ -215,7 +232,7 @@ fn the_question_takes_the_place_of_what_was_open() {
 #[test]
 fn tab_stays_in_the_question() {
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     assert_eq!(harness.view().tab_stays_in(), Some(TabGround::Question));
     assert!(harness.view().tab_moves());
     harness.intent(Intent::Cancel);
@@ -227,21 +244,21 @@ fn tab_stays_in_the_question() {
 #[test]
 fn a_question_waits_for_its_server() {
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     let lost = ConnectionStatus::Reconnecting {
         attempt: 1,
         retry_in: std::time::Duration::from_secs(1),
         cause: RetryCause::Lost,
     };
     harness.event(A, ServerEventKind::Status(lost));
-    assert_eq!(asked(&harness), shows("Open?", false));
-    assert!(harness.intent(Intent::Admin(yes())).is_empty());
+    assert_eq!(asked(&harness), shows(1, false));
+    assert!(harness.intent(Intent::Admin(yes(1))).is_empty());
     harness.intent(Intent::Cancel);
     assert_eq!(asked(&harness), None);
     assert!(rows(&panel(&harness)).len() > 1);
 
     let mut harness = page(AdminTab::Channels);
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     harness.message(A, super::alerts::role(super::ME, Role::Member));
     assert!(harness.view().modal.is_none());
 }
@@ -253,7 +270,7 @@ fn a_tab_left_closes_its_question_and_its_list() {
     admin(&mut harness).fold(SelectId::new("write"));
     to_another_tab_and_back(&mut harness);
     assert!(admin(&mut harness).unfolded.is_none());
-    ask(&mut harness, "Open?");
+    ask(&mut harness, 1);
     admin(&mut harness).leave_tab();
     assert_eq!(asked(&harness), None);
 }

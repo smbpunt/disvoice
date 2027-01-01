@@ -16,7 +16,9 @@ mod interface_tests;
 mod member_types;
 mod members;
 pub(crate) mod parts;
+mod question;
 mod roles;
+mod see_as;
 mod server;
 
 pub use channel_settings::ChannelSettingsView;
@@ -27,8 +29,10 @@ pub use member_types::{
     AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberFilterView,
     MemberGroupView, MemberSearchView,
 };
-pub use parts::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
+pub use parts::{CheckListView, CheckRowView, CheckState, PillView};
+pub use question::{AdminQuestionView, ChangedChannelView, ChangedChannelsView};
 pub use roles::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};
+pub use see_as::{SeeAsView, SeenActionView};
 pub use server::AdminServerView;
 
 pub(super) fn view(
@@ -49,7 +53,8 @@ pub(super) fn view(
             .as_ref()
             .and_then(|card| member_card::view(model, card, states))
             .map(Box::new),
-        question: parts::question(panel, model.admin_page_waits(), lang),
+        question: question::view(panel, state, model.admin_page_waits(), lang),
+        see_as: see_as::view(model, panel, state),
         tabs: page::tabs(state).collect(),
         tab: panel.tab,
         error: panel

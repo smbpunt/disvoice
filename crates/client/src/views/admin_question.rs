@@ -2,18 +2,21 @@
 //! F614). Drawn over the page and not in its place: what was being done there
 //! is found again.
 
-use disvoice_client_core::app::{AdminQuestionView, Intent};
+use disvoice_client_core::app::{
+    AdminQuestionView, ChangedChannelView, ChangedChannelsView, Intent,
+};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
-    Div, InteractiveElement as _, MouseButton, ParentElement as _, StatefulInteractiveElement as _,
-    Styled as _, div,
+    Div, InteractiveElement as _, MouseButton, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::Ctx;
 use super::controls::by_tab;
 use super::modals::{buttons, card, paragraph};
-use super::widgets::{ButtonKind, button};
+use super::widgets::{ButtonKind, button, caption};
 use crate::keys::ADMIN_QUESTION;
+use crate::theme::Theme;
 
 /// The window, and what darkens the page under it. A press beside it is
 /// reported to the model, which closes it (F68). Its text scrolls when it is
@@ -33,7 +36,8 @@ pub(super) fn window(view: &AdminQuestionView, ctx: &Ctx) -> Div {
             view.lines
                 .iter()
                 .map(|line| paragraph(line.clone(), t).flex_none()),
-        );
+        )
+        .children(view.channels.iter().map(|changed| channels(changed, t)));
     let window = card(&view.title, t)
         .debug_selector(|| "admin-question".into())
         .key_context(ADMIN_QUESTION)
@@ -56,6 +60,38 @@ pub(super) fn window(view: &AdminQuestionView, ctx: &Ctx) -> Div {
             intents.send(Intent::DismissOutside);
         })
         .child(window)
+}
+
+/// Channels to which the same happens: what, each of them, then what goes for
+/// them all.
+fn channels(view: &ChangedChannelsView, t: &Theme) -> Div {
+    let said = |text: &String| paragraph(text.clone(), t);
+    div()
+        .flex()
+        .flex_none()
+        .flex_col()
+        .gap(t.space.md)
+        .children(view.heading.as_ref().map(said))
+        .children(view.rows.iter().map(|row| channel(row, t)))
+        .children(view.more.as_ref().map(said))
+        .children(view.leaving.as_ref().map(said))
+}
+
+/// A channel: its name, then what is true today and what would be.
+fn channel(view: &ChangedChannelView, t: &Theme) -> Div {
+    let line = |text: &String| caption(text.clone(), t).whitespace_normal();
+    let name = div()
+        .text_size(t.text.sm)
+        .font_weight(t.weight.semibold)
+        .child(SharedString::from(view.name.clone()));
+    div()
+        .debug_selector(|| "question-channel".into())
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .child(name)
+        .child(line(&view.before))
+        .child(line(&view.after))
 }
 
 /// "Annuler", then what says yes, greyed while it cannot be sent.

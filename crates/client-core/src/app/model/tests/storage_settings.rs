@@ -1,26 +1,23 @@
-//! How long a channel keeps its files and its messages (F258), chosen in its
-//! settings: a longer duration applied at once, a shorter one shown with what
-//! it removes, then confirmed; nothing undoes a choice just sent, nor one of
-//! another admin.
+//! How long a channel keeps its files and its messages (F258, F614), chosen in
+//! its settings: a longer duration is applied at once; the server asks about a
+//! shorter one, in the window of every other change, with what it deletes.
+//! What is shown is always what the server has; nothing undoes a choice just
+//! sent, nor one of another admin.
 
 use disvoice_protocol::{
-    ChannelInfo, CleanupTarget, ClientMessage, ErrorCode, FileRequest, MessageId, Retention,
-    ServerMessage, SettingValue, SettingsRequest, SettingsScope,
+    ChannelInfo, CleanupCount, ClientMessage, ErrorCode, Retention, SettingValue, SettingsRequest,
+    SettingsScope,
 };
 
-mod agreement;
-
+use super::admin_agreement::{agree, agreement, asks, change, question, refused, shortening};
 use super::admin_channels::{act, layout, open_settings, settings};
 use super::admin_page_escape::{page, to_another_tab_and_back};
-use super::storage::{A, asked, panel, plan, read_tab, reply, sent, show_files, storage};
-use super::{ANNONCES, DISCUSSION, Harness, channel, welcome};
+use super::storage::{applied_files, panel, read_tab, show_files, storage};
+use super::{ANNONCES, DISCUSSION, Harness, channel};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminTab, Intent, StorageIntent};
-use crate::app::model::storage::StorageAsk;
-use crate::app::panels::storage::{RetentionDraft, RetentionStep};
 use crate::i18n::StorageAction;
-use crate::servers::{RequestError, ServerEventKind};
-use crate::state::ServerState;
+use crate::servers::RequestError;
 use Retention::{Days7, Days30, Days90, Days365, Forever};
 
 /// The settings of "discussion", which keeps its files and its messages so
@@ -42,75 +39,39 @@ fn now_keeps(harness: &mut Harness, files: Retention, messages: Retention) {
 }
 
 fn keep_files(harness: &mut Harness, duration: Retention) -> Vec<Command> {
-    harness.intent(storage(StorageIntent::KeepFiles(
-        channel(DISCUSSION),
-        duration,
-    )))
+    let id = channel(DISCUSSION);
+    harness.intent(act(AdminChannelIntent::KeepChannelFiles(id, duration)))
 }
 
 fn keep_messages(harness: &mut Harness, duration: Retention) -> Vec<Command> {
-    harness.intent(storage(StorageIntent::KeepMessages(
-        channel(DISCUSSION),
-        duration,
-    )))
-}
-
-fn target(keep_files: Retention, keep_messages: Retention) -> CleanupTarget {
-    CleanupTarget::Retention {
-        channel_id: channel(DISCUSSION),
-        keep_files,
-        keep_messages,
-    }
+    let id = channel(DISCUSSION);
+    harness.intent(act(AdminChannelIntent::KeepChannelMessages(id, duration)))
 }
 
 /// The channel keeps its files so long, as its own duration.
-fn files(keep_files: Retention) -> Option<ClientMessage> {
+fn files(keep_files: Retention) -> ClientMessage {
     request(SettingValue::KeepFiles { keep_files })
 }
 
 /// The channel keeps its messages so long, as its own duration.
-fn messages(keep_messages: Retention) -> Option<ClientMessage> {
+fn messages(keep_messages: Retention) -> ClientMessage {
     request(SettingValue::KeepMessages { keep_messages })
 }
 
-fn request(value: SettingValue) -> Option<ClientMessage> {
+fn request(value: SettingValue) -> ClientMessage {
     let channel_id = channel(DISCUSSION);
     let scope = SettingsScope::Channel { channel_id };
-    Some(ClientMessage::Settings(SettingsRequest::SetSetting {
+    ClientMessage::Settings(SettingsRequest::SetSetting {
         scope,
         value,
         confirmed: None,
-    }))
+    })
 }
 
-fn draft(keep_files: Retention, keep_messages: Retention) -> RetentionDraft {
-    RetentionDraft {
-        channel: channel(DISCUSSION),
-        keep_files,
-        keep_messages,
-    }
-}
-
-/// The server refuses these durations of "discussion".
-fn refuse(harness: &mut Harness, (keep_files, keep_messages): (Retention, Retention)) {
-    let draft = draft(keep_files, keep_messages);
-    let purpose = Purpose::Retention(draft, RetentionStep::Chosen);
-    let refusal = RequestError::Rejected(ErrorCode::Forbidden);
-    harness.model.request_failed(A, purpose, &refusal);
-}
-
-/// The preview asked for, and nothing else, is answered.
-fn preview(harness: &mut Harness, commands: &[Command], durations: (Retention, Retention)) {
-    assert_eq!(sent(commands), None);
-    let target = target(durations.0, durations.1);
-    let number = match asked(commands) {
-        Some((
-            ClientMessage::Files(FileRequest::PlanCleanup { target: asked }),
-            StorageAsk::Preview(number),
-        )) if asked == target => number,
-        other => panic!("a preview of {target:?} expected, got {other:?}"),
-    };
-    reply(harness, StorageAsk::Preview(number), plan(target, 85));
+/// The only request of these commands, without an agreement.
+fn sent(commands: &[Command]) -> ClientMessage {
+    assert_eq!(commands.len(), 1, "{commands:?}");
+    change(commands).0
 }
 
 /// The durations the two dropdowns show.
@@ -119,12 +80,23 @@ fn shown(harness: &Harness) -> (String, String) {
     (view.keep_files.value, view.keep_messages.value)
 }
 
-fn confirm(harness: &mut Harness) -> Vec<Command> {
-    harness.intent(storage(StorageIntent::Confirm))
+/// Messages kept so long instead of forever, which the server asks about: the
+/// number of what it would do.
+fn asked_for(harness: &mut Harness, duration: Retention) -> disvoice_protocol::Impact {
+    let commands = keep_messages(harness, duration);
+    assert_eq!(sent(&commands), messages(duration));
+    let change = (DISCUSSION, (Forever, Forever), (Forever, duration));
+    let leaving = CleanupCount {
+        messages: 85,
+        ..CleanupCount::default()
+    };
+    let impact = shortening(1, &[change], leaving);
+    asks(harness, &commands, impact.clone());
+    impact
 }
 
 /// F258: longer, it is applied at once, the other duration not sent, from the
-/// dropdown; there is nothing to confirm.
+/// dropdown; there is nothing to confirm. The current one sends nothing.
 #[test]
 fn a_longer_duration_is_applied_at_once() {
     let mut harness = kept(Days30, Days7);
@@ -138,154 +110,106 @@ fn a_longer_duration_is_applied_at_once() {
         labels,
         ["toujours", "7 jours", "30 jours", "90 jours", "365 jours"]
     );
+    assert!(harness.choose(&list, "7 jours").is_empty());
     let commands = harness.choose(&list, "toujours");
     assert_eq!(sent(&commands), messages(Forever));
-    assert_eq!(asked(&commands), None);
-    assert!(settings(&harness).removal.is_none());
+    assert!(question(&harness).is_none());
     let list = settings(&harness).keep_files;
     assert_eq!(list.title, "Fichiers gardés");
     let commands = harness.choose(&list, "365 jours");
     assert_eq!(sent(&commands), files(Days365));
 }
 
-/// F258: shorter, it shows first what it removes at once, in the settings of
-/// the channel, and leaves once confirmed.
+/// F258, F614: shorter, the window says first what it deletes at once; the
+/// dropdown shows it only once the server has it.
 #[test]
 fn a_shorter_duration_is_shown_first() {
     let mut harness = kept(Forever, Forever);
-    let commands = keep_messages(&mut harness, Days30);
-    preview(&mut harness, &commands, (Forever, Days30));
-    let text = settings(&harness).removal.expect("shown").text;
-    assert!(
-        text.starts_with("Garder les fichiers toujours et les messages 30 jours dans #discussion"),
-        "{text}"
+    let impact = asked_for(&mut harness, Days30);
+    let window = question(&harness).expect("a window");
+    assert_eq!(window.title, "« discussion » sera gardé moins longtemps");
+    let part = &window.channels[0];
+    assert_eq!(part.rows[0].before, "Aujourd'hui : messages toujours");
+    assert_eq!(part.rows[0].after, "Ensuite : messages 30 jours");
+    assert_eq!(
+        part.leaving.as_deref(),
+        Some("Supprimé tout de suite, environ : 85 messages.")
     );
-    assert_eq!(panel(&harness).removal, None, "in the settings only");
+    assert_eq!(panel(&harness).removal, None, "in the window only");
     assert_eq!(shown(&harness).1, "toujours", "not applied yet");
-    assert_eq!(sent(&confirm(&mut harness)), messages(Days30));
-    assert!(settings(&harness).removal.is_none());
-    assert_eq!(shown(&harness).1, "30 jours");
+    let agreed = agree(&mut harness, &impact);
+    assert_eq!(agreement(&change(&agreed).0), Some(impact.id));
+    assert!(question(&harness).is_none());
+    assert_eq!(shown(&harness).1, "toujours", "nor here");
     now_keeps(&mut harness, Forever, Days30);
     assert_eq!(shown(&harness).1, "30 jours");
 }
 
-/// F258: the same duration sends nothing, and gives up the shorter one shown;
-/// a longer one too.
-#[test]
-fn another_choice_gives_up_what_is_shown() {
-    for (back, leaves) in [(Days90, None), (Days365, messages(Days365))] {
-        let mut harness = kept(Forever, Days90);
-        let commands = keep_messages(&mut harness, Days7);
-        preview(&mut harness, &commands, (Forever, Days7));
-        assert_eq!(sent(&keep_messages(&mut harness, back)), leaves);
-        assert!(settings(&harness).removal.is_none());
-        assert!(confirm(&mut harness).is_empty());
-    }
-}
-
-/// Two choices before the server has shown the first one: the second does not
-/// undo it.
+/// Two choices before the server has shown the first one, the same channel or
+/// not: each is sent alone, none undoes another.
 #[test]
 fn a_second_choice_keeps_the_first_one() {
     let mut harness = kept(Days7, Days7);
     assert_eq!(sent(&keep_files(&mut harness, Days30)), files(Days30));
     assert_eq!(sent(&keep_messages(&mut harness, Days90)), messages(Days90));
-    assert_eq!(shown(&harness), ("30 jours".into(), "90 jours".into()));
+    let other = AdminChannelIntent::KeepChannelFiles(channel(ANNONCES), Days365);
+    assert_eq!(harness.intent(act(other)).len(), 1);
     now_keeps(&mut harness, Days30, Days7);
-    assert_eq!(shown(&harness), ("30 jours".into(), "90 jours".into()));
+    assert_eq!(shown(&harness), ("30 jours".into(), "7 jours".into()));
     now_keeps(&mut harness, Days30, Days90);
-    // Nothing is awaited any more: a change of another admin is shown.
+    assert_eq!(shown(&harness), ("30 jours".into(), "90 jours".into()));
+    // A change of another admin is shown.
     now_keeps(&mut harness, Days365, Days90);
     assert_eq!(shown(&harness), ("365 jours".into(), "90 jours".into()));
 }
 
-/// A refusal is said and the durations of the server are back; so is a cut
-/// before the answer.
+/// A refusal is said, and the duration shown is still that of the server; so
+/// it is after an agreement.
 #[test]
 fn a_refused_duration_goes_back() {
     let mut harness = kept(Forever, Days30);
-    keep_messages(&mut harness, Days365);
-    assert_eq!(shown(&harness).1, "365 jours");
-    refuse(&mut harness, (Forever, Days365));
+    let commands = keep_messages(&mut harness, Days365);
+    refused(&mut harness, &commands, ErrorCode::Forbidden);
     assert_eq!(shown(&harness).1, "30 jours");
     let error = panel(&harness).error.expect("said");
-    assert!(error.starts_with("Rétention impossible"), "{error}");
+    assert!(error.starts_with("Durée de garde : "), "{error}");
 
-    keep_messages(&mut harness, Days365);
-    let mut state = ServerState::from_welcome(&welcome("Alpha", crate::state::Role::Admin));
-    state.apply(&ServerMessage::LayoutChanged {
-        categories: harness.states.servers[&A].categories().to_vec(),
-        channels: harness.states.servers[&A].channels().to_vec(),
-    });
-    harness.states.servers.insert(A, state);
-    harness.event(A, ServerEventKind::Synchronized);
-    assert_eq!(shown(&harness).1, "30 jours");
+    let mut harness = kept(Forever, Forever);
+    let impact = asked_for(&mut harness, Days7);
+    let agreed = agree(&mut harness, &impact);
+    refused(&mut harness, &agreed, ErrorCode::Forbidden);
+    assert!(panel(&harness).error.is_some() && question(&harness).is_none());
+    assert_eq!(shown(&harness).1, "toujours");
 }
 
-/// Refused, durations take with them the shorter ones counted from them; those
-/// sent since are still awaited.
-#[test]
-fn a_refusal_gives_up_only_what_it_refused() {
-    let mut harness = kept(Days30, Days30);
-    keep_files(&mut harness, Days90);
-    let commands = keep_messages(&mut harness, Days7);
-    preview(&mut harness, &commands, (Days90, Days7));
-    refuse(&mut harness, (Days90, Days30));
-    assert!(settings(&harness).removal.is_none());
-    assert!(confirm(&mut harness).is_empty());
-    assert_eq!(shown(&harness), ("30 jours".into(), "30 jours".into()));
-
-    keep_files(&mut harness, Days90);
-    keep_files(&mut harness, Days365);
-    refuse(&mut harness, (Days90, Days30));
-    assert_eq!(shown(&harness).0, "365 jours");
-}
-
-/// Durations sent for another channel meanwhile do not make those of the first
-/// one forgotten.
-#[test]
-fn each_channel_awaits_its_own_durations() {
-    let mut harness = kept(Days30, Days7);
-    keep_files(&mut harness, Forever);
-    let other = StorageIntent::KeepFiles(channel(ANNONCES), Days365);
-    harness.intent(storage(other));
-    let other = StorageIntent::KeepFiles(channel(ANNONCES), Forever);
-    harness.intent(storage(other));
-    let commands = keep_messages(&mut harness, Days30);
-    assert_eq!(sent(&commands), messages(Days30));
-}
-
-/// « Annuler » beside what is shown gives it up alone, the field of a new
-/// category open or not.
+/// « Annuler » gives up the change alone, the field of a new category open or
+/// not.
 #[test]
 fn its_cancel_gives_up_what_is_shown() {
     let mut harness = kept(Forever, Forever);
     harness.intent(act(AdminChannelIntent::NewCategory));
-    let commands = keep_messages(&mut harness, Days7);
-    preview(&mut harness, &commands, (Forever, Days7));
-    harness.intent(storage(StorageIntent::GiveUp));
-    assert!(settings(&harness).removal.is_none());
+    asked_for(&mut harness, Days7);
+    harness.intent(Intent::Cancel);
+    assert!(question(&harness).is_none());
+    assert_eq!(shown(&harness).1, "toujours");
     assert!(panel(&harness).channels.new_category.is_some());
 }
 
-/// While a cleanup is applied, a shorter duration cannot be shown: it is said;
-/// a longer one leaves.
+/// While a cleanup is applied, a shorter duration is asked about all the same:
+/// neither takes the place of the other.
 #[test]
-fn a_shorter_duration_waits_for_the_cleanup() {
+fn a_shorter_duration_beside_a_cleanup() {
     let mut harness = read_tab();
     show_files(&mut harness, 2);
-    assert_eq!(confirm(&mut harness).len(), 1, "applied");
+    let commands = harness.intent(storage(StorageIntent::Confirm));
+    applied_files(&commands);
     harness.intent(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
-    now_keeps(&mut harness, Days90, Days90);
     open_settings(&mut harness, DISCUSSION);
-    assert!(keep_messages(&mut harness, Days7).is_empty());
-    assert_eq!(
-        panel(&harness).error.as_deref(),
-        Some("Une suppression est en cours : réessayez une fois terminée.")
-    );
-    let commands = keep_messages(&mut harness, Days365);
-    assert_eq!(sent(&commands), messages(Days365));
-    assert_eq!(panel(&harness).error, None);
+    let impact = asked_for(&mut harness, Days7);
+    assert!(question(&harness).is_some());
+    assert!(panel(&harness).removal.is_some(), "still applied");
+    assert_eq!(agree(&mut harness, &impact).len(), 1);
+    assert!(panel(&harness).removal.is_some());
 }
 
 /// The refusal of a request of another server is not said in this
@@ -302,61 +226,46 @@ fn a_refusal_of_another_server_stays_out_of_the_menu() {
     assert!(harness.view().notice.is_some());
 }
 
-/// A message pinned or unpinned in the channel outdates what is shown, asked
-/// again instead of confirmed.
-#[test]
-fn what_is_shown_follows_the_pins() {
-    let mut harness = kept(Forever, Forever);
-    let commands = keep_messages(&mut harness, Days7);
-    preview(&mut harness, &commands, (Forever, Days7));
-    let pinned = ServerMessage::MessagePinned {
-        channel_id: channel(DISCUSSION),
-        message_id: MessageId::new(1).unwrap(),
-    };
-    harness.message(A, pinned);
-    let commands = confirm(&mut harness);
-    preview(&mut harness, &commands, (Forever, Days7));
-}
-
-/// Another admin changes the other duration while a shorter one is shown:
-/// confirming would undo it, so it is no longer shown. A change elsewhere
-/// leaves it.
+/// Another admin changes the other duration while the window is open: "yes"
+/// sends the one chosen alone, so that nothing of theirs is undone, and the
+/// server asks again with what is true by then.
 #[test]
 fn a_change_of_another_admin_is_not_undone() {
     let mut harness = kept(Forever, Forever);
-    let commands = keep_messages(&mut harness, Days7);
-    preview(&mut harness, &commands, (Forever, Days7));
-    layout(&mut harness, |categories, _| categories.reverse());
-    assert!(settings(&harness).removal.is_some());
+    let impact = asked_for(&mut harness, Days7);
     now_keeps(&mut harness, Days30, Forever);
-    assert!(settings(&harness).removal.is_none());
-    assert!(confirm(&mut harness).is_empty());
+    let agreed = agree(&mut harness, &impact);
+    let value = SettingValue::KeepMessages {
+        keep_messages: Days7,
+    };
+    let (message, _) = change(&agreed);
+    let ClientMessage::Settings(SettingsRequest::SetSetting { value: sent, .. }) = &message else {
+        panic!("one value expected, got {message:?}");
+    };
+    assert_eq!(*sent, value);
+    let after = (DISCUSSION, (Days30, Forever), (Days30, Days7));
+    let again = shortening(2, &[after], CleanupCount::default());
+    asks(&mut harness, &agreed, again);
+    assert_eq!(question(&harness).expect("asked again").lines.len(), 1);
+    assert_eq!(shown(&harness), ("30 jours".into(), "toujours".into()));
 }
 
-/// The settings closed, another channel, another tab or the channel deleted:
-/// what was shown is given up with them.
+/// The settings closed, another channel, another tab: nothing of it answers
+/// under the window. The channel deleted, the server says so.
 #[test]
-fn what_is_shown_leaves_with_the_settings() {
-    let leaves: [fn(&mut Harness); 4] = [
-        |harness| {
-            harness.intent(act(AdminChannelIntent::CloseSettings));
-        },
-        |harness| {
-            open_settings(harness, ANNONCES);
-        },
-        to_another_tab_and_back,
-        |harness| {
-            layout(harness, |_, channels| {
-                channels.retain(|info| info.id != channel(DISCUSSION));
-            });
-        },
-    ];
-    for leave in leaves {
-        let mut harness = kept(Forever, Forever);
-        let commands = keep_messages(&mut harness, Days7);
-        preview(&mut harness, &commands, (Forever, Days7));
-        leave(&mut harness);
-        assert!(confirm(&mut harness).is_empty());
-        assert_eq!(panel(&harness).removal, None);
-    }
+fn nothing_else_answers_under_the_window() {
+    let mut harness = kept(Forever, Forever);
+    let impact = asked_for(&mut harness, Days7);
+    assert!(keep_messages(&mut harness, Days30).is_empty());
+    harness.intent(act(AdminChannelIntent::CloseSettings));
+    harness.intent(act(AdminChannelIntent::OpenSettings(channel(ANNONCES))));
+    to_another_tab_and_back(&mut harness);
+    assert_eq!(settings(&harness).id, channel(DISCUSSION));
+    assert!(question(&harness).is_some());
+    layout(&mut harness, |_, channels| {
+        channels.retain(|info| info.id != channel(DISCUSSION));
+    });
+    let agreed = agree(&mut harness, &impact);
+    refused(&mut harness, &agreed, ErrorCode::NotFound);
+    assert!(panel(&harness).error.is_some());
 }

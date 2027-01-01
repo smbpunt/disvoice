@@ -1,6 +1,5 @@
 //! Storage on screen (F255 to F260): "Storage" tab of the admin menu,
-//! deletion shown before its confirmation, retention choice of a channel,
-//! alert banner.
+//! deletion shown before its confirmation, alert banner.
 
 use disvoice_protocol::{ChannelId, FileId};
 

@@ -1,6 +1,8 @@
 //! Actions of the "Channels" tab of the admin menu (F13, F26, F57, F199).
 
-use disvoice_protocol::{Bitrate, CategoryId, ChannelFormatting, ChannelId, HistoryMode};
+use disvoice_protocol::{
+    Bitrate, CategoryId, ChannelFormatting, ChannelId, HistoryMode, Retention,
+};
 
 use crate::app::view::ChannelKindView;
 
@@ -72,4 +74,9 @@ pub enum AdminChannelIntent {
     SetChannelHistory(ChannelId, HistoryMode),
     /// Formatting of a channel's chat: enabled or disabled (F199).
     SetChannelFormatting(ChannelId, ChannelFormatting),
+    /// How long a channel keeps its files (F258); the server asks for an
+    /// agreement before a shorter duration (F614).
+    KeepChannelFiles(ChannelId, Retention),
+    /// The same for its messages.
+    KeepChannelMessages(ChannelId, Retention),
 }

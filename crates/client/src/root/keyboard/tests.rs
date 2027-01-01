@@ -180,6 +180,7 @@ fn tab_stays_in_the_question(cx: &mut TestAppContext) {
             page.question = Some(AdminQuestionView {
                 title: "Ouvrir ?".into(),
                 lines: Vec::new(),
+                channels: Vec::new(),
                 agree: "Ouvrir".into(),
                 confirm,
             });

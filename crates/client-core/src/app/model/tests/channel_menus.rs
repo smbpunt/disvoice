@@ -46,9 +46,12 @@ fn admin_request(commands: &[Command], action: AdminAction) -> ClientMessage {
             Command::Request {
                 server: A,
                 message,
-                purpose: Purpose::Admin(named),
+                purpose: Purpose::Change(change),
             },
-        ] if *named == action => message.clone(),
+        ] if change.action == action => {
+            assert_eq!(change.request, *message, "what would be sent again");
+            message.clone()
+        }
         other => panic!("one request {action:?} expected, got {other:?}"),
     }
 }

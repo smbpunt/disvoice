@@ -15,13 +15,17 @@ use super::AppModel;
 use crate::i18n::{AdminAction, AdminLabel, AdminText, MembersLabel, Notice, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
+use agreement::Change;
 
+pub(crate) mod agreement;
 mod channels;
 mod member_lists;
 mod members;
 pub(crate) mod moves;
 pub(crate) mod page;
+mod role_holders;
 pub(crate) mod roles;
+pub(crate) mod see_as;
 mod server;
 
 /// Administration request and its name, to explain a refusal.
@@ -54,7 +58,6 @@ impl AppModel {
             return Vec::new();
         }
         panel.error = None;
-        panel.agreed(&action);
         let server = panel.server;
         if let AdminIntent::Server(AdminServerIntent::SetVideoLimit(limit)) = action {
             return self.change_limit(server, state, limit);
@@ -151,12 +154,24 @@ impl Form<'_> {
     }
 }
 
-/// The request of the menu, as the runtime sends it.
-fn command(server: ServerId, (message, action): Request) -> Command {
+/// The request of the menu, as the runtime sends it: a change that the server
+/// may ask to agree to goes with itself, to be sent again.
+pub(super) fn command(server: ServerId, (message, action): Request) -> Command {
+    match Change::of(&message, action) {
+        Some(change) => changing(server, change),
+        None => Command::Request {
+            server,
+            message,
+            purpose: Purpose::Admin(action),
+        },
+    }
+}
+
+fn changing(server: ServerId, change: Change) -> Command {
     Command::Request {
         server,
-        message,
-        purpose: Purpose::Admin(action),
+        message: change.request.clone(),
+        purpose: Purpose::Change(Box::new(change)),
     }
 }
 
@@ -167,6 +182,14 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Com
         AdminIntent::Open | AdminIntent::Close | AdminIntent::ShowTab(_) => None,
         AdminIntent::Fold(list) => {
             form.panel.fold(list);
+            None
+        }
+        AdminIntent::Agree(impact) => {
+            return agreement::agree(form.panel, impact, state)
+                .map(|change| changing(server, change));
+        }
+        AdminIntent::SeeAs(action) => {
+            see_as::act(form.panel, action, state);
             None
         }
         AdminIntent::Channels(action) => return channels::act(form, action, state),

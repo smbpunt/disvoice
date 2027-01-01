@@ -6,8 +6,8 @@
 use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    AdminIntent, AdminQuestionView, CheckListView, CheckRowView, CheckState, Intent, NamedColor,
-    PillView, RoleId, SelectId,
+    AdminIntent, AdminQuestionView, ChangedChannelView, ChangedChannelsView, CheckListView,
+    CheckRowView, CheckState, Intent, NamedColor, PillView, RoleId, SelectId,
 };
 use disvoice_client_core::i18n::Lang;
 use gpui::{
@@ -22,9 +22,9 @@ use crate::views::role_pill::role_pill;
 use crate::views::{Ctx, Pen};
 
 /// The narrowest window (F576).
-const NARROW: f32 = 860.;
+pub(super) const NARROW: f32 = 860.;
 
-fn change(cx: &mut VisualTestContext, change: impl FnOnce(&mut Page)) {
+pub(super) fn change(cx: &mut VisualTestContext, change: impl FnOnce(&mut Page)) {
     let root = cx.update(|window, _| window.root::<Page>().flatten());
     root.expect("the page").update(cx, |page, cx| {
         change(page);
@@ -34,19 +34,19 @@ fn change(cx: &mut VisualTestContext, change: impl FnOnce(&mut Page)) {
 }
 
 /// The page with this part in its panel, which is over the list.
-fn shown(cx: &mut TestAppContext, part: impl Fn(&Ctx) -> Div + 'static) -> Rig<'_> {
+pub(super) fn shown(cx: &mut TestAppContext, part: impl Fn(&Ctx) -> Div + 'static) -> Rig<'_> {
     let (sent, cx) = page(cx, NARROW, view(false));
     change(cx, |page| page.part = Some(Rc::new(part)));
     (sent, cx)
 }
 
 /// An intent that names what was pressed.
-fn pressed(name: &str) -> Intent {
+pub(super) fn pressed(name: &str) -> Intent {
     Intent::Admin(AdminIntent::Fold(SelectId::new(name.to_owned())))
 }
 
 /// What was sent, but for the trashes given up by a press elsewhere.
-fn taken((sent, _): &mut Rig) -> Vec<Intent> {
+pub(super) fn taken((sent, _): &mut Rig) -> Vec<Intent> {
     std::iter::from_fn(|| sent.try_recv().ok())
         .filter(|intent| !matches!(intent, Intent::Gesture(_)))
         .collect()
@@ -61,7 +61,7 @@ fn key(cx: &mut VisualTestContext, name: &str) {
 
 /// What Enter then Space send on each stop of Tab, from the first in the window
 /// back to it; Escape, on each, reaches the page once and nothing else.
-fn walk(rig: &mut Rig) -> Vec<Intent> {
+pub(super) fn walk(rig: &mut Rig) -> Vec<Intent> {
     let mut said = Vec::new();
     rig.1.update(|window, _| window.focus_next());
     let first = rig.1.update(|window, cx| window.focused(cx));
@@ -83,7 +83,7 @@ fn walk(rig: &mut Rig) -> Vec<Intent> {
 }
 
 /// These elements are whole in the panel, itself whole in the window.
-fn all_within(cx: &mut VisualTestContext, names: &[&'static str]) {
+pub(super) fn all_within(cx: &mut VisualTestContext, names: &[&'static str]) {
     let panel = bounds(cx, "settings");
     assert!(panel.left() >= px(0.) && panel.right() <= px(NARROW));
     for name in names {
@@ -91,7 +91,7 @@ fn all_within(cx: &mut VisualTestContext, names: &[&'static str]) {
     }
 }
 
-fn click(rig: &mut Rig, name: &'static str) -> Vec<Intent> {
+pub(super) fn click(rig: &mut Rig, name: &'static str) -> Vec<Intent> {
     let at = bounds(rig.1, name).center();
     rig.1.simulate_click(at, Modifiers::none());
     taken(rig)
@@ -235,10 +235,27 @@ fn the_nine_colours_are_chosen(cx: &mut TestAppContext) {
     }
 }
 
+/// Channels that open, then as many kept for less time.
+fn changed(rows: usize) -> Vec<ChangedChannelsView> {
+    let row = ChangedChannelView {
+        name: LONG.into(),
+        before: "Aujourd'hui : Admin seulement".into(),
+        after: format!("Ensuite : {LONG}"),
+    };
+    let part = |heading: Option<&str>| ChangedChannelsView {
+        heading: heading.map(str::to_owned),
+        rows: vec![row.clone(); rows],
+        more: Some("et 12 autres canaux".into()),
+        leaving: heading.map(str::to_owned),
+    };
+    vec![part(None), part(Some(LONG))]
+}
+
 fn question(lines: usize, ready: bool) -> AdminQuestionView {
     AdminQuestionView {
         title: LONG.into(),
         lines: vec![LONG.into(); lines],
+        channels: changed(lines),
         agree: "Ouvrir".into(),
         confirm: ready.then(|| pressed("yes")),
     }
@@ -260,6 +277,10 @@ fn the_question_is_over_the_page(cx: &mut TestAppContext) {
             within(button, window, name);
             assert!(button.bottom() <= window.bottom(), "{lines}: {name}");
         }
+        // A long name wraps in the window.
+        let channel = bounds(rig.1, "question-channel");
+        assert!(channel.left() >= window.left() && channel.right() <= window.right());
+        assert!(channel.size.height > px(0.));
         assert_eq!(click(&mut rig, "question-agree"), [pressed("yes")]);
         assert_eq!(click(&mut rig, "question-cancel"), [Intent::Cancel]);
         let inside = window.origin + point(px(8.), px(8.));

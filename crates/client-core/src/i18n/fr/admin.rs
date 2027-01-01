@@ -78,6 +78,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::Bitrate => "Débit du canal",
         AdminAction::History => "Historique du canal",
         AdminAction::Formatting => super::formatting::label(FormattingLabel::Request),
+        AdminAction::Retention => "Durée de garde",
         AdminAction::SetRole => "Changement de rôle",
         AdminAction::RemovePassword => "Suppression du mot de passe",
         AdminAction::CreateCategory => "Création de la catégorie",

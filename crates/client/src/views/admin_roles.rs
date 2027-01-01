@@ -16,6 +16,7 @@ use gpui::{
 
 use super::Ctx;
 use super::admin_lists::row;
+use super::admin_see_as::eye;
 use super::controls::{by_tab, chip, tool_button};
 use super::role_pill::dot;
 use super::select::select_in_row;
@@ -104,7 +105,7 @@ fn titled(title: RolesLabel, choice: Div, ctx: &Ctx) -> Div {
 }
 
 /// A role: its handle if it moves, its colour, its name over whose rights it
-/// has too, and its gear before its trash. `rank`: its place among those that
+/// has too, its eye, its gear, then its trash. `rank`: its place among those that
 /// move.
 fn role_row(view: &AdminRoleView, rank: Option<usize>, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
@@ -120,13 +121,14 @@ fn role_row(view: &AdminRoleView, rank: Option<usize>, ctx: &Ctx, cx: &App) -> D
         .min_w_0()
         .child(name)
         .child(caption(view.under.clone(), t).truncate());
-    let delete = view.delete.as_ref();
+    let (see_as, delete) = (view.see_as.as_ref(), view.delete.as_ref());
     let commands = div()
         .debug_selector(|| "role-commands".into())
         .flex()
         .flex_none()
         .items_center()
         .gap(t.space.xs)
+        .children(see_as.map(|see_as| eye(&format!("role-{}", view.id), see_as, ctx)))
         .child(gear(view, ctx))
         .children(delete.map(|delete| confirm(delete, Look::Trash, ctx.intents, t)));
     let id = view.id;

@@ -29,16 +29,16 @@ use crate::servers::RequestError;
 const ADMIN: u64 = 1;
 const VISITOR: u64 = 2;
 const EVERYONE: u64 = 3;
-const HELPER: u64 = 10;
-const MODERATOR: u64 = 11;
-const MEMBER: u64 = 12;
+pub(super) const HELPER: u64 = 10;
+pub(super) const MODERATOR: u64 = 11;
+pub(super) const MEMBER: u64 = 12;
 
 fn role(id: u64) -> RoleId {
     RoleId::new(id).unwrap()
 }
 
 /// A role: its number, its name, its parent and what it gives by itself.
-type Made = (u64, &'static str, Option<u64>, Vec<ServerRight>);
+pub(super) type Made = (u64, &'static str, Option<u64>, Vec<ServerRight>);
 
 fn info((id, name, ..): &Made) -> RoleInfo {
     RoleInfo {
@@ -58,7 +58,7 @@ fn info((id, name, ..): &Made) -> RoleInfo {
 }
 
 /// What the server says after a change: Admin, these roles, then the others.
-fn told(created: &[Made]) -> ServerMessage {
+pub(super) fn told(created: &[Made]) -> ServerMessage {
     let mut all = vec![(ADMIN, "Admin", None, Vec::new())];
     all.extend_from_slice(created);
     all.push((VISITOR, "Visiteur", None, Vec::new()));
@@ -84,7 +84,7 @@ fn told(created: &[Made]) -> ServerMessage {
 
 /// « Aide » over « Modérateur » over « Membre », each with the rights of the
 /// next one, the last with everybody's.
-fn chain() -> Vec<Made> {
+pub(super) fn chain() -> Vec<Made> {
     use ServerRight::{GiveRoles, ManageChannels, ManageGifs, ModerateMessages};
     vec![
         (HELPER, "Aide", Some(MODERATOR), vec![GiveRoles, ManageGifs]),

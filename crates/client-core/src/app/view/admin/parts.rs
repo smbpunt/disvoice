@@ -1,12 +1,11 @@
 //! Parts that several tabs of the administration page share, as the interface
-//! draws them: a list of boxes to tick, a pill, a question.
+//! draws them: a list of boxes to tick, a pill.
 
 use disvoice_protocol::{RoleId, RoleInfo, Standing};
 
 use super::super::super::intent::{AdminIntent, Intent, SelectId};
 use super::super::super::palette::NamedColor;
 use super::super::super::panels::admin::AdminPanel;
-use crate::i18n::Lang;
 use crate::state::ServerState;
 
 /// A setting whose value is a list of boxes, unfolded under it in the page.
@@ -64,19 +63,6 @@ pub struct PillView {
     pub remove: Option<(String, Intent)>,
 }
 
-/// A question asked over the page before a change.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdminQuestionView {
-    /// Title.
-    pub title: String,
-    /// What the change does, one paragraph each.
-    pub lines: Vec<String>,
-    /// Name of the button that says yes.
-    pub agree: String,
-    /// What it sends; `None` while the server is away.
-    pub confirm: Option<Intent>,
-}
-
 /// The roles of someone, the highest first; `remove`: the hint of the cross of
 /// each and what it sends, if it may be taken away.
 pub(in super::super) fn pills(
@@ -110,19 +96,4 @@ pub(crate) fn check_list(
         value,
         rows: unfolded.then(rows),
     }
-}
-
-/// The question shown over the page, if any.
-pub(super) fn question(panel: &AdminPanel, waits: bool, lang: Lang) -> Option<AdminQuestionView> {
-    let asked = panel.question.as_ref()?;
-    Some(AdminQuestionView {
-        title: asked.title.text(lang).to_owned(),
-        lines: asked
-            .lines
-            .iter()
-            .map(|line| line.text(lang).to_owned())
-            .collect(),
-        agree: asked.agree.text(lang).to_owned(),
-        confirm: (!waits).then(|| Intent::Admin(asked.confirm.clone())),
-    })
 }

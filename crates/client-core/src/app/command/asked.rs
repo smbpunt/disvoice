@@ -29,6 +29,9 @@ pub(crate) enum Asked {
     /// A page of the "Members" tab of the administration (F584), by its
     /// ticket.
     AdminMembers(u64),
+    /// A page of the offline members who have the role whose settings are open
+    /// (F592), by its ticket.
+    RoleHolders(u64),
     /// My blocked members, for the "Profile" tab (F335), by its ticket.
     Blocked(u64),
     /// Theme of the server (F509), by its ticket.

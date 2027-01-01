@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use super::admin_lists::{admin, row};
+use super::admin_see_as::eye;
 use super::controls::{by_tab, chip, cross, danger_chip, tool_button};
 use super::role_pill::role_pill;
 use super::select::select_to_add;
@@ -183,7 +184,7 @@ fn roles(member: &AdminMemberView, ctx: &Ctx) -> Div {
         .children(add)
 }
 
-/// "Kick" and "Ban", where I may; nothing where I may do neither.
+/// The eye, "Kick" and "Ban", where I may; nothing where I may do none.
 fn commands(id: &str, member: &AdminMemberView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
     let kick = member.kick.as_ref();
@@ -202,7 +203,9 @@ fn commands(id: &str, member: &AdminMemberView, ctx: &Ctx) -> Option<Div> {
             .bg(ground)
             .on_click(ctx.intents.on_click(ban.intent.clone()))
     });
-    if kick.is_none() && ban.is_none() {
+    let see_as = member.see_as.as_ref();
+    let see_as = see_as.map(|see_as| eye(&format!("member-{id}"), see_as, ctx));
+    if see_as.is_none() && kick.is_none() && ban.is_none() {
         return None;
     }
     let commands = div()
@@ -211,6 +214,7 @@ fn commands(id: &str, member: &AdminMemberView, ctx: &Ctx) -> Option<Div> {
         .flex_none()
         .items_center()
         .gap(t.space.xs)
+        .children(see_as)
         .children(kick)
         .children(ban.map(|ban| by_tab(ban, t)));
     Some(commands)

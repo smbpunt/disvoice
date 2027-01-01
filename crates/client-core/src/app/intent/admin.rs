@@ -2,18 +2,20 @@
 //! "Storage", "GIF", "Link previews" and "Theme" tabs have their own intents.
 //! Voice moderation of a participant too (F108, F110, F111).
 
-use disvoice_protocol::{ChannelId, ServerMute, UserId};
+use disvoice_protocol::{ChannelId, ImpactId, ServerMute, UserId};
 
 use super::SelectId;
 
 mod channels;
 mod members;
 mod roles;
+mod see_as;
 mod server;
 
 pub use channels::{AdminChannelIntent, AdminTarget, Arrow, PlaceSpot};
 pub use members::{AdminMemberIntent, BanChoice, MemberList, ShownMembers};
 pub use roles::{AdminRoleIntent, RoleSpot};
+pub use see_as::AdminSeeAsIntent;
 pub use server::{AdminServerIntent, VideoLimit};
 
 /// Tab of the admin menu.
@@ -63,12 +65,17 @@ pub enum AdminIntent {
     ShowTab(AdminTab),
     /// Unfolds this list of boxes, or folds it.
     Fold(SelectId),
+    /// "Yes" to the question asked over the page, for what it showed (F596,
+    /// F609, F614).
+    Agree(ImpactId),
     /// "Channels" tab.
     Channels(AdminChannelIntent),
     /// "Roles" tab.
     Roles(AdminRoleIntent),
     /// "Members" tab.
     Members(AdminMemberIntent),
+    /// « Voir comme », over the list of a tab (F610).
+    SeeAs(AdminSeeAsIntent),
     /// "Server" tab.
     Server(AdminServerIntent),
 }

@@ -1,49 +1,70 @@
 //! What the administration page asks before a change (F596, F609, F614): a
 //! window over the page, kept here like the card of a member.
 
-use super::super::super::intent::{AdminIntent, Intent};
-use super::AdminPanel;
-use crate::i18n::Translated;
+use disvoice_protocol::Impact;
 
-/// The question, in both languages, and what "yes" does.
+use super::super::super::intent::{AdminIntent, Intent};
+use super::super::super::model::admin::agreement::Change;
+use super::super::super::model::admin::moves::ChannelOrder;
+use super::AdminPanel;
+
+/// The change that waits for an agreement, and what it would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Question {
-    pub(crate) title: Translated,
-    /// What the change does, one paragraph each.
-    pub(crate) lines: Vec<Translated>,
-    /// Name of the button that says yes.
-    pub(crate) agree: Translated,
-    /// What this button sends.
-    pub(crate) confirm: AdminIntent,
+    /// What "yes" sends again.
+    pub(crate) change: Change,
+    /// What the server says it would do.
+    pub(crate) impact: Impact,
+    /// The channels as they were when it was asked, to find the place of one
+    /// that moves.
+    pub(crate) order: Option<ChannelOrder>,
+    /// It was agreed to, but would by now do something else.
+    pub(crate) renewed: bool,
 }
 
 impl Question {
     /// Under it, nothing of the page answers.
     pub(crate) fn accepts(&self, intent: &Intent) -> bool {
-        matches!(intent, Intent::Admin(action) if *action == self.confirm)
+        *intent == Intent::Admin(self.yes())
+    }
+
+    /// What its "yes" sends.
+    pub(crate) fn yes(&self) -> AdminIntent {
+        AdminIntent::Agree(self.impact.id)
     }
 }
 
 impl AdminPanel {
-    /// Asks this question, in place of the one shown if there is one. The card
+    /// Asks this question, in place of the one shown about the same change; that
+    /// of another change waits for its turn. The card
     /// of a member closes; so do, once the action or the event that asks is
     /// over, an open dropdown, a name being changed and what waited for a
     /// second press.
-    // Only the tests ask one until T274.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn ask(&mut self, question: Question) {
         self.card = None;
-        self.question = Some(Box::new(question));
+        let same = |asked: &Question| asked.change.is_same(&question.change);
+        if self.question.as_ref().is_none_or(|asked| same(asked)) {
+            self.question = Some(Box::new(question));
+        } else {
+            self.later.retain(|asked| !same(asked));
+            self.later.push(question);
+        }
     }
 
-    /// `action` is about to be sent: the question it says yes to closes, like
-    /// any confirmation. The server may answer with another one.
-    pub(crate) fn agreed(&mut self, action: &AdminIntent) {
-        self.question.take_if(|asked| asked.confirm == *action);
+    /// The question shown is over: the next one takes its place. `None` without
+    /// any.
+    pub(crate) fn end_question(&mut self) -> Option<Question> {
+        let next = (!self.later.is_empty()).then(|| Box::new(self.later.remove(0)));
+        std::mem::replace(&mut self.question, next).map(|ended| *ended)
     }
 
     /// Is something over the page?
     pub(crate) fn covered(&self) -> bool {
         self.card.is_some() || self.question.is_some()
+    }
+
+    /// Is the tab shown, with nothing over it nor in its place?
+    pub(crate) fn tab_in_sight(&self) -> bool {
+        !self.covered() && self.see_as.is_none()
     }
 }

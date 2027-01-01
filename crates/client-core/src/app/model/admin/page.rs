@@ -3,7 +3,9 @@
 //! there, and its wait while the server is away.
 
 use super::super::super::command::Command;
-use super::super::super::intent::{AdminIntent, AdminMemberIntent, AdminTab, GifIntent, Intent};
+use super::super::super::intent::{
+    AdminIntent, AdminMemberIntent, AdminSeeAsIntent, AdminTab, GifIntent, Intent,
+};
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::states::ServerStates;
@@ -137,6 +139,7 @@ impl AppModel {
         };
         self.settle_channels_tab(state);
         self.settle_roles(state);
+        self.close_see_as(state);
         commands
     }
 
@@ -192,6 +195,7 @@ impl AppModel {
                     AdminIntent::ShowTab(_)
                         | AdminIntent::Close
                         | AdminIntent::Fold(_)
+                        | AdminIntent::SeeAs(AdminSeeAsIntent::Close)
                         | AdminIntent::Members(
                             AdminMemberIntent::CancelBan
                                 | AdminMemberIntent::ClearSearch

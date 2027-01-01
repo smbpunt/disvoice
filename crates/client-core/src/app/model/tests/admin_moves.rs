@@ -21,7 +21,6 @@ use crate::app::intent::{
     AdminChannelIntent, AdminIntent, AdminTab, AdminTarget, Arrow, Field, GestureIntent, Intent,
     PlaceSpot,
 };
-use crate::i18n::AdminAction;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, ServerEventKind};
 
 const JEUX: u64 = 1;
@@ -224,9 +223,13 @@ fn an_arrow_waits_for_the_move_before() {
     swap(&mut harness);
     swap(&mut harness);
     // The first list again: nothing is awaited any more.
-    assert!(request(&harness.intent(push(Arrow::Down))).is_some());
+    let sent = harness.intent(push(Arrow::Down));
+    let [Command::Request { purpose, .. }] = &sent[..] else {
+        panic!("one move expected, got {sent:?}");
+    };
+    assert!(request(&sent).is_some());
     let refused = RequestError::Rejected(ErrorCode::NotFound);
-    let purpose = Purpose::Admin(AdminAction::MoveChannel);
+    let purpose = purpose.clone();
     let model = &mut harness.model;
     model.request_answered(A, purpose, Err(refused), &harness.states);
     assert!(request(&harness.intent(push(Arrow::Down))).is_some());

@@ -6,6 +6,7 @@ mod admin_gifs;
 mod admin_members;
 mod admin_parts;
 mod admin_roles;
+mod admin_see_as;
 mod admin_theme;
 mod banners;
 mod bubbles;

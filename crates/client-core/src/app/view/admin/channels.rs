@@ -8,15 +8,16 @@ use disvoice_protocol::{CategoryId, CategoryInfo, ChannelId, ChannelInfo};
 use super::super::super::arming::ArmTarget;
 use super::super::super::inline_edit::EditTarget;
 use super::super::super::intent::{
-    AdminChannelIntent, AdminIntent, AdminTarget, Intent, PlaceSpot, SelectId,
+    AdminChannelIntent, AdminIntent, AdminSeeAsIntent, AdminTarget, Intent, PlaceSpot, SelectId,
 };
 use super::super::super::model::AppModel;
 use super::super::super::model::admin::moves::ChannelOrder;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::{
-    ChannelKindView, ConfirmView, FieldView, NameView, SelectView, channels, field_view,
+    ActionView, ChannelKindView, ConfirmView, FieldView, NameView, SelectView, channels, field_view,
 };
 use super::channel_settings::{self, ChannelSettingsView};
+use super::see_as::eye;
 use crate::i18n::{AdminLabel, GestureLabel, Lang};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -53,6 +54,8 @@ pub struct AdminChannelView {
     pub kind: ChannelKindView,
     /// Its gear, for the admins (F601): its settings are open, or not (F583).
     pub gear: Option<GearView>,
+    /// « Voir comme », in this channel (F610).
+    pub see_as: Option<ActionView>,
     /// Trash.
     pub delete: ConfirmView,
 }
@@ -112,7 +115,7 @@ pub(super) fn tab(model: &AppModel, panel: &AdminPanel, state: &ServerState) -> 
         new_parent: new_parent(model, tab.new_parent, state),
         groups: groups(model, panel, state),
         new_category: tab.new_category.as_ref().map(field_view),
-        settings: settings.map(|channel| channel_settings::view(model, panel, state, channel)),
+        settings: settings.map(|channel| channel_settings::view(model, state, channel)),
         settings_hint: state
             .may(ServerRight::Administer)
             .then(|| AdminLabel::NoChannelChosen.text(model.lang()).to_owned()),
@@ -166,6 +169,7 @@ fn channel(
         name: name(model, panel.server, target, info.name.to_string()),
         kind: channels::kind(&info.kind),
         gear: state.may(ServerRight::Administer).then_some(gear),
+        see_as: eye(state, AdminSeeAsIntent::Channel(info.id), model.lang()),
         delete: delete(model, panel.server, target, AdminLabel::DeleteChannelHint),
     }
 }

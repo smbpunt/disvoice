@@ -97,19 +97,20 @@ async fn a_shorter_retention_is_shown_then_applied() {
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     let shown = open_settings(&mut alice, "accueil").await;
     alice.send(choice(&shown.keep_messages, "7 jours"));
+    let question = |view: &AppView| admin_view(view).and_then(|admin| admin.question.clone());
     let view = alice
-        .wait("what it removes", |view| {
-            let open = admin_settings(view, "accueil");
-            open.and_then(|open| open.removal.as_ref()?.confirm.as_ref())
-                .is_some()
-        })
+        .wait("what it deletes", |view| question(view).is_some())
         .await;
-    let removal = admin_settings(&view, "accueil").and_then(|open| open.removal.clone());
+    let asked = question(&view).expect("shown");
+    assert_eq!(asked.title, "« accueil » sera gardé moins longtemps");
+    let part = &asked.channels[0];
+    assert_eq!(part.rows[0].before, "Aujourd'hui : messages toujours");
+    assert_eq!(part.rows[0].after, "Ensuite : messages 7 jours");
     assert_eq!(
-        removal.expect("shown").text,
-        "Garder les fichiers toujours et les messages 7 jours dans #accueil supprime tout de suite : rien."
+        part.leaving.as_deref(),
+        Some("Rien n'est à supprimer tout de suite.")
     );
-    alice.send(Intent::Storage(StorageIntent::Confirm));
+    alice.send(asked.confirm.expect("yes"));
     kept(&mut alice, "7 jours").await;
     // Longer: nothing to confirm.
     let shown = open_settings(&mut alice, "accueil").await;

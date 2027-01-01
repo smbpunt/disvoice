@@ -80,6 +80,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::Bitrate => "Channel bitrate",
         AdminAction::History => "Channel history",
         AdminAction::Formatting => super::formatting::label(FormattingLabel::Request),
+        AdminAction::Retention => "How long it is kept",
         AdminAction::SetRole => "Role change",
         AdminAction::RemovePassword => "Password removal",
         AdminAction::CreateCategory => "Category creation",

@@ -12,7 +12,7 @@ use gpui::{
 
 use super::select::select_in_row;
 use super::widgets::caption;
-use super::{Ctx, admin_panel, admin_storage};
+use super::{Ctx, admin_panel};
 
 /// The column of the settings of a channel, `top` under the top of the page;
 /// none for whoever they are not for.
@@ -34,14 +34,12 @@ pub(super) fn column(
 /// Its name, then its settings, which scroll.
 fn channel(view: &ChannelSettingsView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let removal = view.removal.as_ref();
     let hint = caption(view.keep_hint.clone(), t).whitespace_normal();
     let keep = group(
         AdminLabel::KeepGroup,
         &[&view.keep_files, &view.keep_messages],
         ctx,
     )
-    .children(removal.map(|shown| admin_storage::removal(shown, ctx)))
     .child(hint);
     let bitrate = view.bitrate.as_ref();
     let voice = bitrate.map(|bitrate| group(AdminLabel::VoiceGroup, &[bitrate], ctx));

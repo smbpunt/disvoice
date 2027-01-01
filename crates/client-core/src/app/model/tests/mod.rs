@@ -3,6 +3,7 @@
 
 mod about;
 mod admin;
+mod admin_agreement;
 mod admin_channels;
 mod admin_member_groups;
 mod admin_member_lists;
@@ -16,6 +17,7 @@ mod admin_page_escape;
 mod admin_question;
 mod admin_rights;
 mod admin_roles;
+mod admin_see_as;
 mod admin_server_name;
 mod admin_theme;
 mod admin_theme_leaving;

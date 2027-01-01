@@ -22,7 +22,7 @@ use gpui::{
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::watch;
 
-use super::admin_channels::{LONG, delete, name, select};
+use super::admin_channels::{LONG, delete, eye, name, select};
 use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
@@ -168,6 +168,7 @@ fn member(id: u64, online: bool) -> AdminMemberView {
             pill(id, 6, "Modérateur", false),
         ],
         add: Some(add()),
+        see_as: Some(eye()),
         kick: online.then(delete),
         start_ban: Some(action("Bannir", ban_them)),
         ban: None,
@@ -270,6 +271,7 @@ fn a_row_holds_its_commands(cx: &mut TestAppContext) {
         within(roles, row, "roles");
         assert!(roles.right() <= commands.left(), "{width}");
         assert!(roles.top() >= row.top() && roles.bottom() <= row.bottom());
+        within(bounds(cx, "see-as-member-1"), commands, "eye");
         for pill in ["pill-1-4", "pill-1-5", "pill-1-6", "add-role"] {
             within(bounds(cx, pill), roles, pill);
         }
@@ -318,7 +320,7 @@ fn a_row_without_any_command(cx: &mut TestAppContext) {
             ..name()
         };
         row.roles = vec![pill(1, 4, "Admin", false)];
-        (row.add, row.kick, row.start_ban) = (None, None, None);
+        (row.add, row.see_as, row.kick, row.start_ban) = (None, None, None, None);
         let (_, cx) = page(&mut cx, width, shown);
         within(bounds(cx, "pill-1-4"), bounds(cx, "member"), "its role");
         for absent in ["pill-remove-1-4", "add-role", "commands", "ban", "pencil"] {
@@ -335,6 +337,7 @@ fn the_presses_of_a_row(cx: &mut TestAppContext) {
     let of = |action| Intent::Admin(AdminIntent::Members(action));
     for (pressed, expected) in [
         ("ban", Some(of(AdminMemberIntent::StartBan(user(1))))),
+        ("see-as-member-1", Some(eye().intent)),
         ("lift", Some(of(AdminMemberIntent::LiftBan(key())))),
         ("pill-remove-1-4", Some(take(1, 4))),
         ("pill-remove-1-5", Some(take(1, 5))),

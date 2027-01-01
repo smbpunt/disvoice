@@ -12,6 +12,7 @@ pub(crate) mod admin_panel;
 mod admin_previews;
 mod admin_question;
 pub(crate) mod admin_roles;
+mod admin_see_as;
 mod admin_server;
 mod admin_settings;
 pub(crate) mod admin_storage;

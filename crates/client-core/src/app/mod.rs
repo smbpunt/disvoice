@@ -148,17 +148,17 @@ pub use intent::VideoIntent;
 /// Actions on one's own webcam (F456, F476).
 pub use intent::WebcamIntent;
 pub use intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminServerIntent,
-    AdminTab, AdminTarget, Arrow, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field, Intent,
-    KeyPress, LogLevelFilter, MemberList, Moderation, ModifierKey, Modifiers, ParticipantIntent,
-    PlaceSpot, RoleSpot, SettingsTab, ShareIntent, SharedSlider, ShortcutAction, ShortcutLine,
-    ShownMembers, Slider, Step, TrackPoint, UnheardIntent,
+    AdminChannelIntent, AdminIntent, AdminMemberIntent, AdminRoleIntent, AdminSeeAsIntent,
+    AdminServerIntent, AdminTab, AdminTarget, Arrow, BanChoice, CueIntent, DesktopIntent,
+    DirectIntent, Field, Intent, KeyPress, LogLevelFilter, MemberList, Moderation, ModifierKey,
+    Modifiers, ParticipantIntent, PlaceSpot, RoleSpot, SettingsTab, ShareIntent, SharedSlider,
+    ShortcutAction, ShortcutLine, ShownMembers, Slider, Step, TrackPoint, UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 /// Card of a member (F306 to F311).
 pub use intent::{CardAnchor, CardTarget, MemberCardIntent};
-/// Storage, cleanups, retention and alert (F255 to F260).
+/// Storage, cleanups and alert (F255 to F260).
 pub use intent::{CleanupChoice, StorageIntent};
 /// Link previews (F387, F396).
 pub use intent::{DomainList, LinkPreviewIntent};
@@ -280,7 +280,10 @@ pub use view::{
 };
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
-pub use view::{AdminQuestionView, CheckListView, CheckRowView, CheckState, PillView};
+pub use view::{
+    AdminQuestionView, ChangedChannelView, ChangedChannelsView, CheckListView, CheckRowView,
+    CheckState, PillView, SeeAsView, SeenActionView,
+};
 /// Parts of the administration page.
 pub use view::{AdminRoleView, AdminRolesView, RoleHoldersView, RoleRightsView, RoleSettingsView};
 /// The theme of a server, for its admins (F506).

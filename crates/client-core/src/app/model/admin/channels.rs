@@ -75,6 +75,16 @@ pub(super) fn act(
             SettingValue::Formatting { formatting },
             AdminAction::Formatting,
         )),
+        AdminChannelIntent::KeepChannelFiles(channel, keep_files) => Some(setting(
+            channel,
+            SettingValue::KeepFiles { keep_files },
+            AdminAction::Retention,
+        )),
+        AdminChannelIntent::KeepChannelMessages(channel, keep_messages) => Some(setting(
+            channel,
+            SettingValue::KeepMessages { keep_messages },
+            AdminAction::Retention,
+        )),
     };
     request.map(|request| command(server, request))
 }
