@@ -1,6 +1,6 @@
 //! The music of the channel lost (F549), and its wait.
 
-use disvoice_protocol::{ChannelAudience, PlaybackCount, PlaybackStopReason, VoiceLeaveReason};
+use disvoice_protocol::{PlaybackCount, PlaybackStopReason, VoiceLeaveReason};
 
 use super::super::alerts::{JEUX, voice_left, with_voice_channel};
 use super::*;
@@ -73,7 +73,7 @@ fn it_ends_with_a_new_music_or_the_channel() {
 #[test]
 fn what_plays_in_an_empty_channel_only_waits() {
     let mut rig = Rig::new(Role::Admin);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     for media in PlaybackMedia::ALL {
         let waits = current_in(JEUX, item(7, media, BOB), PlaybackState::Waiting, 60);
         rig.told(started(waits));

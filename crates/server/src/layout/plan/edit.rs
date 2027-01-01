@@ -1,8 +1,8 @@
 //! The changes of the layout that one can ask for, and by which right.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId, ChannelName,
-    ChannelType, FilePolicy, HistoryMode, PlaybackPolicy, Position, Retention, SharePolicy,
+    CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, Position, SettingKey,
+    SettingValue, SettingsScope,
 };
 
 use crate::rights::Action;
@@ -44,52 +44,18 @@ pub(crate) enum LayoutEdit {
     },
     /// Deletion of a channel (and of its history).
     DeleteChannel { channel_id: ChannelId },
-    /// New bitrate of a voice channel.
-    SetChannelBitrate {
-        channel_id: ChannelId,
-        bitrate: Bitrate,
+    /// Value of its own for the server, a category or a channel (F611).
+    SetSetting {
+        scope: SettingsScope,
+        value: SettingValue,
     },
-    /// New history of a channel (F53, F57).
-    SetChannelHistory {
-        channel_id: ChannelId,
-        history: HistoryMode,
+    /// Value given back to what is above.
+    ResetSetting {
+        scope: SettingsScope,
+        key: SettingKey,
     },
-    /// New access of a channel (F73).
-    SetChannelAudience {
-        channel_id: ChannelId,
-        audience: ChannelAudience,
-    },
-    /// New sharing right of a voice channel (F119).
-    SetChannelShare {
-        channel_id: ChannelId,
-        share: SharePolicy,
-    },
-    /// New right to send a webcam in a voice channel (F469).
-    SetChannelWebcam {
-        channel_id: ChannelId,
-        webcam: SharePolicy,
-    },
-    /// New right to launch music or a video in a voice channel (F541).
-    SetChannelPlayback {
-        channel_id: ChannelId,
-        playback: PlaybackPolicy,
-    },
-    /// New chat formatting of a channel (F199).
-    SetChannelFormatting {
-        channel_id: ChannelId,
-        formatting: ChannelFormatting,
-    },
-    /// Who sends files in a channel (F236).
-    SetChannelFiles {
-        channel_id: ChannelId,
-        files: FilePolicy,
-    },
-    /// How long a channel keeps its files and its messages (F258).
-    SetChannelRetention {
-        channel_id: ChannelId,
-        keep_files: Retention,
-        keep_messages: Retention,
-    },
+    /// Every value given back to what is above.
+    ResetSettings { scope: SettingsScope },
 }
 
 impl LayoutEdit {
@@ -105,15 +71,9 @@ impl LayoutEdit {
             | Self::RenameChannel { .. }
             | Self::MoveChannel { .. }
             | Self::DeleteChannel { .. } => Action::ManageChannels,
-            Self::SetChannelBitrate { .. }
-            | Self::SetChannelHistory { .. }
-            | Self::SetChannelAudience { .. }
-            | Self::SetChannelShare { .. }
-            | Self::SetChannelWebcam { .. }
-            | Self::SetChannelPlayback { .. }
-            | Self::SetChannelFormatting { .. }
-            | Self::SetChannelFiles { .. }
-            | Self::SetChannelRetention { .. } => Action::SetChannels,
+            Self::SetSetting { .. } | Self::ResetSetting { .. } | Self::ResetSettings { .. } => {
+                Action::SetChannels
+            }
         }
     }
 
@@ -137,17 +97,16 @@ impl LayoutEdit {
                 category_id,
                 ..
             } => (Some(*channel_id), *category_id),
-            Self::RenameChannel { channel_id, .. }
-            | Self::DeleteChannel { channel_id }
-            | Self::SetChannelBitrate { channel_id, .. }
-            | Self::SetChannelHistory { channel_id, .. }
-            | Self::SetChannelAudience { channel_id, .. }
-            | Self::SetChannelShare { channel_id, .. }
-            | Self::SetChannelWebcam { channel_id, .. }
-            | Self::SetChannelPlayback { channel_id, .. }
-            | Self::SetChannelFormatting { channel_id, .. }
-            | Self::SetChannelFiles { channel_id, .. }
-            | Self::SetChannelRetention { channel_id, .. } => (Some(*channel_id), None),
+            Self::RenameChannel { channel_id, .. } | Self::DeleteChannel { channel_id } => {
+                (Some(*channel_id), None)
+            }
+            Self::SetSetting { scope, .. }
+            | Self::ResetSetting { scope, .. }
+            | Self::ResetSettings { scope } => match scope {
+                SettingsScope::Server => (None, None),
+                SettingsScope::Category { category_id } => (None, Some(*category_id)),
+                SettingsScope::Channel { channel_id } => (Some(*channel_id), None),
+            },
         }
     }
 }

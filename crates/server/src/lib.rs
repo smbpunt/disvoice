@@ -11,6 +11,7 @@ mod announcements;
 mod attenuation;
 mod auth;
 mod bootstrap;
+mod channel_settings;
 mod chat;
 mod cleanup;
 mod clock;

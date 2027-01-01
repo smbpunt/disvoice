@@ -164,8 +164,8 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
     .await;
     alice
         .wait("bitrate at 80 kbit/s", |view| {
-            let voice = admin_settings(view, "raid").and_then(|open| open.voice.as_ref());
-            voice.is_some_and(|voice| voice.bitrate.value == "80 kbit/s")
+            let bitrate = admin_settings(view, "raid").and_then(|open| open.bitrate.as_ref());
+            bitrate.is_some_and(|bitrate| bitrate.value == "80 kbit/s")
         })
         .await;
 }

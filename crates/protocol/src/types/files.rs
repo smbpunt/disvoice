@@ -1,5 +1,5 @@
-//! Files attached to messages: names, sizes, kinds and the channel setting
-//! (F231 to F239).
+//! Files attached to messages: names, sizes and kinds (F231 to
+//! F239).
 
 use serde::{Deserialize, Serialize};
 
@@ -126,20 +126,6 @@ pub struct Attachment {
     pub size: FileSize,
     /// Image or other file.
     pub kind: FileKind,
-}
-
-/// Who can send files in a channel (F236). In JSON: `"everyone"`,
-/// `"admins"` or `"nobody"`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FilePolicy {
-    /// Members and admins; default value.
-    #[default]
-    Everyone,
-    /// Admins only.
-    Admins,
-    /// Nobody, admins included.
-    Nobody,
 }
 
 /// Limits of the files known to every session.

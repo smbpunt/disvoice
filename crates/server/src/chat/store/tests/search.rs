@@ -48,7 +48,7 @@ fn newest_first(sent: &[MessageId]) -> Vec<MessageId> {
 /// page of a member: they receive their 25 readable, older results.
 fn rights_apply_before_the_limit<S: Searching>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let (full, admins) = (HistoryMode::Full, ChannelAudience::Admins);
+    let (full, admins) = (HistoryMode::Full, reserved());
     let secret = create_channel(&mut store, "secret", full, admins);
     let readable: Vec<MessageId> = (0..SEARCH_PAGE_SIZE)
         .map(|i| post(&mut store, member(alice), channel, &format!("chat {i}")).id)
@@ -79,7 +79,7 @@ fn the_floor_hides_old_messages<S: Searching>(mut store: S) {
         &mut store,
         "complet",
         HistoryMode::Full,
-        ChannelAudience::Everyone,
+        OwnSettings::default(),
     );
     let hidden = post(&mut store, member(alice), since_join, "vieux café").id;
     let kept = post(&mut store, member(alice), full, "vieux café").id;

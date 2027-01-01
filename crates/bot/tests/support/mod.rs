@@ -23,6 +23,9 @@ use tempfile::TempDir;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 pub const WAIT: Duration = Duration::from_secs(15);
 pub const BOT_NICKNAME: &str = "disvoice-bot";
 
@@ -84,20 +87,20 @@ pub struct Bench {
     pub admin_key: PublicKey,
     pub bot_key: PublicKey,
     admin_identity: Identity,
-    bot_audience: String,
+    bot_view: String,
     stop: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<anyhow::Result<()>>>,
 }
 
 /// Server configuration text.
-pub fn server_toml(admins: &[PublicKey], bot_audience: &str) -> String {
+pub fn server_toml(admins: &[PublicKey], bot_view: &str) -> String {
     let admins: Vec<String> = admins.iter().map(|key| format!("\"{key}\"")).collect();
     format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [{}]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [{}]\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [[channels]]\nname = \"bot\"\ntype = \"text\"\naudience = \"{bot_audience}\"\n\
+         [[channels]]\nname = \"bot\"\ntype = \"text\"\nview = {bot_view}\n\
          [[channels]]\nname = \"jeux\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         admins.join(", ")
     )
 }
@@ -125,17 +128,17 @@ impl Bench {
     /// "alice", then starts the bot with `provider`.
     pub async fn start<P: LlmProvider>(
         provider: P,
-        bot_audience: &str,
+        bot_view: &str,
         limits: Limits,
         api_key: Option<ApiKey>,
     ) -> Self {
-        Self::start_clocked(provider, bot_audience, limits, api_key, None).await
+        Self::start_clocked(provider, bot_view, limits, api_key, None).await
     }
 
     /// Same, the server on `clock` when given.
     pub async fn start_clocked<P: LlmProvider>(
         provider: P,
-        bot_audience: &str,
+        bot_view: &str,
         limits: Limits,
         api_key: Option<ApiKey>,
         clock: Option<Arc<ManualClock>>,
@@ -145,13 +148,13 @@ impl Bench {
                 options.clock = clock;
             }
         };
-        Self::start_set(provider, (bot_audience, limits, api_key), set).await
+        Self::start_set(provider, (bot_view, limits, api_key), set).await
     }
 
     /// Same, the options of the server changed by `set`.
     pub async fn start_set<P: LlmProvider>(
         provider: P,
-        (bot_audience, limits, api_key): (&str, Limits, Option<ApiKey>),
+        (bot_view, limits, api_key): (&str, Limits, Option<ApiKey>),
         set: impl FnOnce(&mut ServerOptions),
     ) -> Self {
         log_buffer();
@@ -160,7 +163,7 @@ impl Bench {
         let admin_key = admin_identity.public_key();
         let bot_key = bot_identity.public_key();
         let data = tempfile::tempdir().unwrap();
-        let config = Config::from_toml(&server_toml(&[admin_key, bot_key], bot_audience)).unwrap();
+        let config = Config::from_toml(&server_toml(&[admin_key, bot_key], bot_view)).unwrap();
         let mut options = ServerOptions::new(config, data.path().to_path_buf());
         set(&mut options);
         let server = start(options).await.unwrap();
@@ -206,7 +209,7 @@ impl Bench {
             admin_key,
             bot_key,
             admin_identity,
-            bot_audience: bot_audience.to_owned(),
+            bot_view: bot_view.to_owned(),
             stop: Some(stop),
             task: Some(task),
         }
@@ -226,14 +229,14 @@ impl Bench {
             admin_key,
             bot_key,
             admin_identity,
-            bot_audience,
+            bot_view,
             stop,
             task,
         } = self;
         let port = server.local_addr().port();
         drop(admin);
         server.shutdown().await;
-        let toml = server_toml(&[admin_key, bot_key], &bot_audience)
+        let toml = server_toml(&[admin_key, bot_key], &bot_view)
             .replace("websocket_port = 0", &format!("websocket_port = {port}"));
         let config = Config::from_toml(&toml).unwrap();
         let server = start(ServerOptions::new(config, _data.path().to_path_buf()))
@@ -265,7 +268,7 @@ impl Bench {
             admin_key,
             bot_key,
             admin_identity,
-            bot_audience,
+            bot_view,
             stop,
             task,
         }

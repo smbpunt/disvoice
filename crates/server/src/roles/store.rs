@@ -9,7 +9,7 @@ use crate::moderation::{AdminKeys, UserDirectory, removes_last_admin};
 use crate::provisioning::Atomic;
 use crate::rights::{Action, Denied, Gesture, OwnRights, Role, authorize};
 use crate::storage::{SqliteStore, StoreError};
-use crate::view::Effect;
+use crate::view::{Access, Change, Effect};
 
 /// Refusal of a change of the roles, or storage error.
 #[derive(Debug, thiserror::Error)]
@@ -31,20 +31,21 @@ pub(super) enum RoleError {
     Store(#[from] StoreError),
 }
 
-/// Changes the list of the roles for `by`, an admin; returns those whose
-/// rights on the server are not what they were.
+/// Changes the list of the roles for `by`, an admin; returns the rights before
+/// and after. A deleted role leaves the lists of the channels (X196).
 pub(super) fn edit(
     store: &mut SqliteStore,
     by: UserId,
     edit: RoleEdit,
-) -> Result<Vec<UserId>, RoleError> {
+) -> Result<Change, RoleError> {
     store.atomically(|store| {
         authorize(store.powers_now(by)?, Action::ManageRoles)?;
-        let before = store.roles_now()?;
-        match plan(before.list(), edit)? {
+        let before = Access::now(store)?;
+        let known = before.roles.list();
+        match plan(known, edit)? {
             Plan::Create(role, rank) => {
                 let id = store.insert_role(&role)?;
-                let mut list = before.list().to_vec();
+                let mut list = known.to_vec();
                 let created = Role {
                     id,
                     name: role.name,
@@ -63,7 +64,8 @@ pub(super) fn edit(
                 store.delete_role(id)?;
             }
         }
-        Ok(store.roles_now()?.other_rights_than(&before))
+        let after = Access::now(store)?;
+        Ok(Change { before, after })
     })
 }
 

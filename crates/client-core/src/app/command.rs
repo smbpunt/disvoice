@@ -93,8 +93,6 @@ pub(crate) enum Purpose {
     /// Edit that removes files (F238): a refusal says why. `last`: it
     /// leaves a message without text nor file, which the server refuses.
     RemoveFiles { last: bool },
-    /// "Files" setting of a channel (F236).
-    ChannelFiles,
     /// `cancel_upload`: a failure has no consequence (the server erases
     /// the upload after 10 minutes, or with the session).
     CancelUpload,

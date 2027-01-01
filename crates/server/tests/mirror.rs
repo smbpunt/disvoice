@@ -8,12 +8,18 @@ mod mirror_common;
 mod support;
 
 use common::Client;
+use common::roles::{MEMBER, grant, role_id};
+use common::settings::{Whom, allow};
 use disvoice_client_core::Connection;
-use disvoice_protocol::{ChannelId, ChannelKind, ChannelName, ChannelType, SharePolicy};
+use disvoice_protocol::{
+    ChannelAction, ChannelId, ChannelName, ChannelType, ClientMessage, RoleName, RoleRequest,
+    ServerMessage, SettingState, SettingsEvent, SettingsRequest, SettingsScope,
+};
 use disvoice_server::RunningServer;
 use mirror_common::{
     Paths, SETTLE, channel_block, layout_until, log_until, mirror_file, names, start_mirrored,
 };
+use support::wait_for;
 
 /// Server created from a file that describes #accueil, and the session of
 /// its admin; the server wrote the identifier of #accueil.
@@ -211,12 +217,10 @@ async fn the_share_right_follows_between_the_file_and_the_clients() {
     paths.file_until(|text| text.contains("id = 1")).await;
     let salon = ChannelId::new(1).unwrap();
     chief
-        .set_channel_share(salon, SharePolicy::Admins)
+        .set_channel_setting(salon, allow(ChannelAction::Share, Whom::Admins))
         .await
         .unwrap();
-    let text = paths
-        .file_until(|text| text.contains("share = \"admins\""))
-        .await;
+    let text = paths.file_until(|text| text.contains("share = []")).await;
     assert!(text.contains("# Le canal salon."), "{text}");
     let name = ChannelName::new("autre").unwrap();
     chief
@@ -224,20 +228,71 @@ async fn the_share_right_follows_between_the_file_and_the_clients() {
         .await
         .unwrap();
     let text = paths.file_until(|text| text.contains("autre")).await;
-    assert!(text.contains("share = \"admins\""), "share lost:\n{text}");
+    assert!(text.contains("share = []"), "share lost:\n{text}");
 
-    paths.write(&text.replace("share = \"admins\"", "share = \"nobody\""));
-    let shared = |channels: &[disvoice_protocol::ChannelInfo]| {
-        channels.iter().any(|channel| {
-            matches!(
-                channel.kind,
-                ChannelKind::Voice {
-                    share: SharePolicy::Nobody,
-                    ..
-                }
-            )
-        })
+    let members = Whom::Members.in_file();
+    paths.write(&text.replace("share = []", &format!("share = {members}")));
+    let shared = |message: &ServerMessage| {
+        let ServerMessage::Settings(SettingsEvent::Settings { settings, .. }) = message else {
+            return false;
+        };
+        let mut lists = settings.allowed.as_slice().iter();
+        let share = lists.find(|list| list.action == ChannelAction::Share);
+        match &share.unwrap().roles.state {
+            SettingState::Own { value, .. } => value.as_slice() == [role_id(MEMBER)],
+            SettingState::Followed(_) => false,
+        }
     };
-    layout_until(&mut chief, shared).await;
+    let changed = ServerMessage::Settings(SettingsEvent::SettingsChanged);
+    // Those of the two gestures above come first: asked again at each one.
+    loop {
+        let told = wait_for(&mut chief, |message| *message == changed || shared(message)).await;
+        if shared(&told) {
+            break;
+        }
+        let scope = SettingsScope::Channel { channel_id: salon };
+        let fetch = ClientMessage::Settings(SettingsRequest::FetchSettings { scope });
+        chief.send(fetch).await.unwrap();
+    }
     server.shutdown().await;
+}
+
+/// F611: the lists of the file name the roles; a renamed role is renamed in
+/// them, and nothing else changes. A list written with another case is the
+/// same.
+#[tokio::test]
+async fn a_renamed_role_is_renamed_in_the_lists() {
+    let (paths, admin) = (Paths::new(), Client::new());
+    let closed = channel_block(None, "fermé", "text") + "view = [\"membre\"] # eux\n";
+    paths.write(&mirror_file(&admin, &closed));
+    let server = start_mirrored(&paths).await;
+    let address = server.local_addr();
+    let mut chief = admin.connect(address, "chef", None).await.unwrap();
+    let before = paths.file_until(|text| text.contains("id = ")).await;
+    let rename = ClientMessage::Roles(RoleRequest::RenameRole {
+        role_id: role_id(MEMBER),
+        name: RoleName::new("Habitué").unwrap(),
+    });
+    chief.send(rename).await.unwrap();
+    let after = paths.file_until(|text| text.contains("Habitué")).await;
+    let expected = before.replace("[\"membre\"]", "[\"Habitué\"]");
+    assert_eq!(after, expected.replace("\"Membre\"", "\"Habitué\""));
+    assert!(after.contains("view = [\"Habitué\"] # eux"), "{after}");
+    let sees = member_sees(&mut chief, address).await;
+    assert_eq!(sees, [false, true], "the list is still that of the role");
+    server.shutdown().await;
+}
+
+/// Does someone see a channel without the role « Membre », then with it?
+async fn member_sees(chief: &mut Connection, server: std::net::SocketAddr) -> [bool; 2] {
+    let member = Client::new();
+    let mut alice = member.connect(server, "alice", None).await.unwrap();
+    let before = !alice.welcome().server.channels.is_empty();
+    let user_id = alice.welcome().user_id;
+    chief.send(grant(user_id, MEMBER)).await.unwrap();
+    let is_view = |message: &ServerMessage| matches!(message, ServerMessage::ViewRefreshed { .. });
+    match wait_for(&mut alice, is_view).await {
+        ServerMessage::ViewRefreshed { server } => [before, !server.channels.is_empty()],
+        other => panic!("view_refreshed expected, got {other:?}"),
+    }
 }

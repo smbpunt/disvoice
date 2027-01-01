@@ -5,8 +5,8 @@
 //! a channel policy only to show it, which `tests/rights_in_one_place.rs`
 //! checks.
 //!
-//! The rights of the server are those that it gives me ([`Access`]); the
-//! channels still have the policies of before (T269). They only hide or grey
+//! The rights of the server are those that it gives me ([`Access`]), and what I
+//! may do in a channel comes with the channel (F604). They only hide or grey
 //! what the server would refuse: it checks everything again and stays the
 //! judge. What is not a right stays with the caller: the connection, a feature
 //! switched off, a member who is not there.
@@ -17,14 +17,16 @@
 )]
 
 use disvoice_protocol::{
-    Access, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage, FilePolicy,
-    PlaybackPolicy, Protection, RoleId, RoleKind, RolesView, ServerRight as GivenRight,
-    SharePolicy, Standing, UserId,
+    Access, ChannelAction as Listed, ChannelId, ChatMessage, Protection, RoleId, RoleKind,
+    RolesView, ServerRight as GivenRight, Standing, UserId,
 };
 
 use super::ServerState;
 use super::controls::Entry;
 use super::places::PlaceInfo;
+
+#[cfg(test)]
+pub(crate) mod fixtures;
 
 /// Right on the whole server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -136,28 +138,24 @@ impl ServerState {
     /// May I do this in `place`?
     pub(crate) fn may_in(&self, place: ChannelId, action: ChannelAction) -> bool {
         match action {
-            // Two rights in V1.16: a caller asks for the one it needs. Today
-            // both stop only where a direct message is closed.
+            // Two lists of the channel, which the server does not apply yet
+            // (T275): both stop only where a direct message is closed.
             ChannelAction::Write | ChannelAction::React => self.takes_more(place),
             ChannelAction::SendFiles => match self.place(place) {
-                Some(PlaceInfo::Channel(info)) => self.files_allowed(info.files),
+                Some(PlaceInfo::Channel(_)) => self.is_listed(place, Listed::SendFiles),
                 // Every participant, whatever the channels say (F317).
                 Some(PlaceInfo::Conversation(_)) => true,
                 None => false,
             },
-            ChannelAction::MentionEveryone => !self.in_conversation(place) && self.is_admin(),
-            ChannelAction::ShareScreen => match self.channel(place).map(|info| info.kind) {
-                Some(ChannelKind::Voice { share, .. }) => self.video_allowed(share),
-                Some(ChannelKind::Text) | None => false,
-            },
-            ChannelAction::TurnWebcamOn => match self.channel(place).map(|info| info.kind) {
-                Some(ChannelKind::Voice { webcam, .. }) => self.video_allowed(webcam),
-                Some(ChannelKind::Text) | None => false,
-            },
-            ChannelAction::LaunchPlayback => self
-                .channel(place)
-                .is_some_and(|info| self.launch_allowed(info)),
-            ChannelAction::ControlPlayback => self.is_admin(),
+            ChannelAction::MentionEveryone => self.is_listed(place, Listed::MentionEveryone),
+            ChannelAction::ShareScreen => self.is_listed(place, Listed::Share),
+            ChannelAction::TurnWebcamOn => self.is_listed(place, Listed::Webcam),
+            ChannelAction::LaunchPlayback => self.is_listed(place, Listed::Launch),
+            // From outside the channel, the admins only (F606).
+            ChannelAction::ControlPlayback => {
+                let inside = self.active_voice_channel() == Some(place);
+                self.is_admin() || (inside && self.is_listed(place, Listed::Control))
+            }
             // A participant of a conversation pins like the others (F316),
             // while it takes more.
             ChannelAction::Pin => {
@@ -249,16 +247,8 @@ impl ServerState {
     fn reaches_in_voice(&self, member: UserId) -> bool {
         let channel = self
             .voice_channel_of(member)
-            .and_then(|id| self.channel(id));
-        self.is_admin() || channel.is_some_and(|info| self.sees(info))
-    }
-
-    /// Do I see it, otherwise than as a guest (F110)?
-    fn sees(&self, info: &ChannelInfo) -> bool {
-        match info.audience {
-            ChannelAudience::Everyone => true,
-            ChannelAudience::Admins => self.is_admin(),
-        }
+            .filter(|id| self.is_listed(*id, Listed::View));
+        self.is_admin() || channel.is_some()
     }
 
     fn is_admin(&self) -> bool {
@@ -279,34 +269,10 @@ impl ServerState {
         !self.in_conversation(place) && self.may(ServerRight::ModerateMessages)
     }
 
-    /// F236.
-    fn files_allowed(&self, policy: FilePolicy) -> bool {
-        match policy {
-            FilePolicy::Everyone => true,
-            FilePolicy::Admins => self.is_admin(),
-            FilePolicy::Nobody => false,
-        }
-    }
-
-    /// F119, F469.
-    fn video_allowed(&self, policy: SharePolicy) -> bool {
-        match policy {
-            SharePolicy::Everyone => true,
-            SharePolicy::Admins => self.is_admin(),
-            SharePolicy::Nobody => false,
-        }
-    }
-
-    /// F541. A guest of a reserved channel launches nothing there.
-    fn launch_allowed(&self, info: &ChannelInfo) -> bool {
-        let ChannelKind::Voice { playback, .. } = info.kind else {
-            return false;
-        };
-        self.sees(info)
-            && match playback {
-                PlaybackPolicy::Everyone => true,
-                PlaybackPolicy::Admins => self.is_admin(),
-                PlaybackPolicy::Nobody => false,
-            }
+    /// Does the server say that I do it in this channel (F604)? A guest does not
+    /// see theirs (F110).
+    fn is_listed(&self, channel: ChannelId, action: Listed) -> bool {
+        let channel = self.channel(channel);
+        channel.is_some_and(|info| info.can.contains(action))
     }
 }

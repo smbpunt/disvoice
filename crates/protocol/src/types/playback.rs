@@ -36,20 +36,6 @@ impl PlaybackMedia {
     pub const ALL: [Self; 2] = [Self::Music, Self::Video];
 }
 
-/// Who can launch music or a video in a voice channel (F541), apart from the
-/// right to share. In JSON: `"everyone"`, `"admins"` or `"nobody"`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PlaybackPolicy {
-    /// Any participant of the channel; default value.
-    #[default]
-    Everyone,
-    /// Admins only.
-    Admins,
-    /// Nobody, admins included.
-    Nobody,
-}
-
 /// Speed of a video (F523); music always plays at 1. In JSON, the four
 /// strings `"1"`, `"1.25"`, `"1.5"` and `"2"`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

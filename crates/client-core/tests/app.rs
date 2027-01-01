@@ -14,7 +14,7 @@ use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, SERVER_LIST_FILE, ServerAddress,
     ServerList, connect,
 };
-use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, Nickname};
+use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, Nickname, SettingValue};
 use tempfile::TempDir;
 
 fn history(view: &AppView) -> Option<(usize, HistoryView)> {
@@ -91,7 +91,10 @@ async fn added_server_shows_paginated_history_live_messages_and_unread() {
     let accueil = channel_named(&bob, "accueil");
     let discussion = channel_named(&bob, "discussion");
     // Full history (F53): alice, who arrived later, reads the old messages.
-    bob.set_channel_history(accueil, HistoryMode::Full)
+    let full = SettingValue::History {
+        history: HistoryMode::Full,
+    };
+    bob.set_channel_setting(accueil, full)
         .await
         .expect("historique complet");
     for index in 0..120 {

@@ -22,7 +22,7 @@ fn change(action: ChangeAction, summary: &str) -> ConfigChange {
 }
 
 fn toml_arguments(allow_deletions: Option<bool>) -> Value {
-    let mut arguments = json!({ "toml": "config_version = 2\n", "base_revision": REVISION });
+    let mut arguments = json!({ "toml": "config_version = 3\n", "base_revision": REVISION });
     if let Some(allow) = allow_deletions {
         arguments["allow_deletions"] = json!(allow);
     }
@@ -43,7 +43,7 @@ async fn read_config_renders_toml_and_revision() {
     assert!(
         reply
             .text()
-            .ends_with("config_version = 2\nname = \"Test\"\n")
+            .ends_with("config_version = 3\nname = \"Test\"\n")
     );
     assert_eq!(link.sent, [Sent::GetConfig]);
 }
@@ -81,7 +81,7 @@ async fn plan_is_told_in_clear_words() {
 async fn config_preview_carries_no_instruction_for_the_llm() {
     let mut link = FakeLink::new();
     link.changes = vec![change(ChangeAction::Delete, "supprime #général")];
-    let toml = || ConfigText::new("config_version = 2\n").unwrap();
+    let toml = || ConfigText::new("config_version = 3\n").unwrap();
     let revision = ConfigRevision::from_bytes([7; 32]);
     let preview = preview_config(&mut link, toml(), revision).await.unwrap();
     let ConfigPreview::Changes(text) = preview else {

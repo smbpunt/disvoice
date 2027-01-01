@@ -12,13 +12,14 @@ use std::time::Duration;
 
 use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceFrame, VoiceSession};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, SharePolicy, UserId, VideoKind,
-    VideoLimits, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, UserId, VideoKind, VideoLimits,
+    VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
     VoiceLeaveReason,
 };
 use disvoice_server::RunningServer;
 use tempfile::TempDir;
 
+use crate::common::settings::Whom;
 use crate::common::{Client, config, config_with_admin, start_server};
 
 use music::is_music_track;
@@ -123,14 +124,10 @@ pub async fn start_with_admin(admin: &Client) -> VoiceServer {
 }
 
 /// The same, whose voice channels give this right to send a webcam (F469).
-pub async fn start_with_webcam_right(admin: &Client, right: SharePolicy) -> VoiceServer {
-    let word = match right {
-        SharePolicy::Everyone => "everyone",
-        SharePolicy::Admins => "admins",
-        SharePolicy::Nobody => "nobody",
-    };
+pub async fn start_with_webcam_right(admin: &Client, right: Whom) -> VoiceServer {
+    let list = right.in_file();
     let voice = "type = \"voice\"\n";
-    let channels = CHANNELS.replace(voice, &format!("{voice}webcam = \"{word}\"\n"));
+    let channels = CHANNELS.replace(voice, &format!("{voice}webcam = {list}\n"));
     launch(config_with_admin(admin, &channels)).await
 }
 

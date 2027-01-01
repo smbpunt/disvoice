@@ -9,7 +9,7 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ErrorCode, FileLimits, FilePolicy, FileToken, GifLibraryState, PROTOCOL_VERSION, RequestId,
+    ChannelAction, ErrorCode, FileLimits, FileToken, GifLibraryState, PROTOCOL_VERSION, RequestId,
     Retention, ServerMessage, StorageAlert, Welcome,
 };
 use raw_common::{Raw, Received};
@@ -74,7 +74,7 @@ async fn welcome_carries_a_token_and_the_defaults() {
     assert_eq!(snapshot.storage_alert, StorageAlert::None);
     assert!(!snapshot.channels.is_empty());
     for channel in &snapshot.channels {
-        assert_eq!(channel.files, FilePolicy::Everyone);
+        assert!(channel.can.contains(ChannelAction::SendFiles));
         assert_eq!(channel.keep_files, Retention::Forever);
         assert_eq!(channel.keep_messages, Retention::Forever);
     }

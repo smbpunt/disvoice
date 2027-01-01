@@ -3,14 +3,13 @@
 
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ConfigText, DeletionPolicy, ServerName, ServerSnapshot, Timestamp,
-    VoiceLeaveReason,
+    ChannelAction, ConfigText, DeletionPolicy, RoleIds, ServerName, ServerSnapshot, SettingValue,
+    SettingsRequest, SettingsScope, Timestamp, VoiceLeaveReason,
 };
 
 use super::*;
-use crate::layout::LayoutEdit;
 use crate::moderation::AdminKeys;
-use crate::rights::fixtures::{Rank, standings_told};
+use crate::rights::fixtures::{self, Rank, standings_told};
 
 /// Everything `session` hears until the server takes this name, which `root`
 /// gives it: the effects of what `root` asked before are then all told.
@@ -38,10 +37,10 @@ fn refreshed(messages: &[ServerMessage]) -> Vec<Vec<ChannelId>> {
     states.collect()
 }
 
-/// `root` applies the configuration with these admins and this audience of the
-/// voice channel.
-async fn apply(root: &mut Connection, admins: &[&Person], audience: &str) {
-    let text = ConfigText::new(configuration(admins, audience)).unwrap();
+/// `root` applies the configuration with these admins and these roles who see
+/// the voice channel.
+async fn apply(root: &mut Connection, admins: &[&Person], view: &str) {
+    let text = ConfigText::new(configuration(admins, view)).unwrap();
     let base = root.get_config().await.unwrap().revision;
     let applied = root.apply_config(text, base, DeletionPolicy::Allow);
     applied.await.unwrap();
@@ -58,7 +57,7 @@ async fn a_role_and_a_channel_change_together() {
     let mut session = bob.enter(&world.server).await;
     assert_eq!(ask(&mut session, closed::enter_voice()).await, Ok(()));
 
-    apply(&mut chief, &[&root], "admins").await;
+    apply(&mut chief, &[&root], "").await;
     let told = heard(&mut chief, &mut session, "un").await;
     let (chat, voice) = (channel(CHAT), channel(VOICE));
     let shows = |message: &ServerMessage| matches!(message, ServerMessage::LayoutChanged { channels, .. } if channels.iter().any(|c| c.id == voice));
@@ -75,7 +74,7 @@ async fn a_role_and_a_channel_change_together() {
     let again = ask(&mut session, closed::enter_voice()).await;
     assert_eq!(again, Err(ErrorCode::NotFound));
 
-    apply(&mut chief, &[&root, &bob], "everyone").await;
+    apply(&mut chief, &[&root, &bob], "\"Tout le monde\"").await;
     let told = heard(&mut chief, &mut session, "deux").await;
     assert_eq!(refreshed(&told), [vec![chat, voice]]);
     assert_eq!(ask(&mut session, closed::enter_voice()).await, Ok(()));
@@ -96,11 +95,7 @@ async fn a_first_connection_finds_the_rights_of_now() {
     let key = alice.key();
     let held = world.hold(move |db| {
         db.add_admin_key(&key, Timestamp(1)).unwrap();
-        let reserve = LayoutEdit::SetChannelAudience {
-            channel_id: channel(VOICE),
-            audience: ChannelAudience::Admins,
-        };
-        crate::layout::apply(db, reserve, disvoice_protocol::Bitrate::DEFAULT).unwrap();
+        crate::layout::write(db, closed::reserve(VOICE));
     });
     let held = held.await;
     let (_, mut admin, mut member) = tokio::join!(
@@ -126,10 +121,15 @@ async fn a_change_without_effect_is_told_once() {
     let world = World::new(&[&root]).await;
     let mut chief = root.enter(&world.server).await;
     let mut session = Person::new("bob").enter(&world.server).await;
-    let same = ClientMessage::SetChannelAudience {
-        channel_id: channel(VOICE),
-        audience: ChannelAudience::Everyone,
-    };
+    let same = ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope: SettingsScope::Channel {
+            channel_id: channel(VOICE),
+        },
+        value: SettingValue::Allowed {
+            action: ChannelAction::View,
+            roles: RoleIds::new(vec![fixtures::id(fixtures::EVERYONE)]).unwrap(),
+        },
+    });
     assert_eq!(ask(&mut chief, same).await, Ok(()));
     let role = Role::Member;
     let user_id = me(&session);

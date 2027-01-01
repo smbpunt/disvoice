@@ -1,12 +1,11 @@
 //! `[playback]` section, optional (F542, F545): music and videos enabled
-//! and no music program declared when absent; and the right to launch of a
-//! voice channel (F541).
+//! and no music program declared when absent.
 
-use disvoice_protocol::{PlaybackPolicy, PublicKey};
+use disvoice_protocol::PublicKey;
 use toml_edit::Item;
 
 use super::super::vocabulary as word;
-use super::fields::{FromItem, word_of};
+use super::fields::FromItem;
 use super::{Fields, ParseError, convert, switch};
 use crate::playback::settings::{CompanionKey, PlaybackSettings};
 
@@ -33,15 +32,5 @@ impl FromItem for CompanionKey {
              musique"
                 .to_owned()
         })
-    }
-}
-
-impl FromItem for PlaybackPolicy {
-    fn from_item(item: &Item) -> Result<Self, String> {
-        word_of(
-            item,
-            word::playback_from,
-            "\"everyone\", \"admins\" ou \"nobody\"",
-        )
     }
 }

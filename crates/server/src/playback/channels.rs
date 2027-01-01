@@ -28,7 +28,7 @@ use super::handle::{Asker, Deck, Launched};
 use super::model::{Outcome, Queue, QueueFull};
 use crate::music::sound::Supply;
 use crate::rights::RightsTable;
-use crate::rights::playback::{LaunchLost, may_control};
+use crate::rights::playback::LaunchLost;
 use crate::voice::{Cue, Participant};
 
 /// Why an entry was not added.
@@ -148,7 +148,10 @@ impl Playbacks {
                 self.is_in(user, channel)
             }
         };
-        if may_control(asker.powers, caller, requester, seated) {
+        if self
+            .rights
+            .may_control(channel, asker.powers, (caller, requester), seated)
+        {
             Ok(())
         } else {
             Err(ErrorCode::Forbidden)

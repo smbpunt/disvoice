@@ -1,25 +1,18 @@
-//! Videos in the admin menu: right to turn on one's webcam in a channel
-//! (F469), and limits of the "Server" tab (F470, F472, F473, F475). The
+//! Videos in the admin menu: limits of the "Server" tab (F470, F472, F473,
+//! F475). The
 //! server takes the six limits at once, so a change goes with the five
 //! others as the server last told them, whether they came from a request or
 //! from the configuration file. The display follows the server only.
 
-use disvoice_protocol::{ChannelId, ClientMessage, SharePolicy, VideoLimits, VideoRequest};
+use disvoice_protocol::{ClientMessage, VideoLimits, VideoRequest};
 
 use super::AppModel;
-use super::admin::Request;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::VideoLimit;
 use crate::app::states::ServerStates;
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
-
-/// Request that sets the right of `channel_id` (F469).
-pub(super) fn channel_webcam(channel_id: ChannelId, policy: SharePolicy) -> Request {
-    let request = VideoRequest::SetChannelWebcam { channel_id, policy };
-    (ClientMessage::Video(request), AdminAction::WebcamPolicy)
-}
 
 /// Changes of the limits of a server not answered yet. One request at a
 /// time: a change made meanwhile waits for the answer, so that it neither

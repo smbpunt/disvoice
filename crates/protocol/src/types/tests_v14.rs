@@ -132,16 +132,11 @@ fn numbers_are_bounded() {
 fn enumerations_have_these_names() {
     assert_json(PlaybackMedia::Music, json!("music"));
     assert_json(PlaybackMedia::Video, json!("video"));
-    assert_json(PlaybackPolicy::Everyone, json!("everyone"));
-    assert_json(PlaybackPolicy::Admins, json!("admins"));
-    assert_json(PlaybackPolicy::Nobody, json!("nobody"));
-    assert_eq!(PlaybackPolicy::default(), PlaybackPolicy::Everyone, "F541");
     assert_json(PlaybackState::Waiting, json!("waiting"));
     assert_json(PlaybackState::Loading, json!("loading"));
     assert_json(PlaybackState::Paused, json!("paused"));
     assert_json(PlaybackState::Playing, json!("playing"));
     assert!(!accepts::<PlaybackMedia>(json!("audio")));
-    assert!(!accepts::<PlaybackPolicy>(json!("members")));
     assert!(!accepts::<PlaybackState>(json!("stopped")));
 }
 

@@ -45,37 +45,6 @@ impl LayoutEdit {
                 position,
             },
             ClientMessage::DeleteChannel { channel_id } => LayoutEdit::DeleteChannel { channel_id },
-            ClientMessage::SetChannelBitrate {
-                channel_id,
-                bitrate,
-            } => LayoutEdit::SetChannelBitrate {
-                channel_id,
-                bitrate,
-            },
-            ClientMessage::SetChannelHistory {
-                channel_id,
-                history,
-            } => LayoutEdit::SetChannelHistory {
-                channel_id,
-                history,
-            },
-            ClientMessage::SetChannelAudience {
-                channel_id,
-                audience,
-            } => LayoutEdit::SetChannelAudience {
-                channel_id,
-                audience,
-            },
-            ClientMessage::SetChannelShare { channel_id, share } => {
-                LayoutEdit::SetChannelShare { channel_id, share }
-            }
-            ClientMessage::SetChannelFormatting {
-                channel_id,
-                formatting,
-            } => LayoutEdit::SetChannelFormatting {
-                channel_id,
-                formatting,
-            },
             ClientMessage::Auth(_)
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }
@@ -107,6 +76,7 @@ impl LayoutEdit {
             | ClientMessage::Ban { .. }
             | ClientMessage::Unban { .. }
             | ClientMessage::Roles(_)
+            | ClientMessage::Settings(_)
             | ClientMessage::SetServerName { .. }
             | ClientMessage::SetServerPassword { .. }
             | ClientMessage::Config(ConfigRequest::GetConfig)

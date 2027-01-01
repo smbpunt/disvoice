@@ -7,7 +7,6 @@ use disvoice_protocol::{
 };
 
 use super::*;
-use crate::layout::LayoutEdit;
 use crate::moderation::AdminKeys;
 use crate::rights::fixtures;
 use crate::server_info::{LayoutStore, SettingsStore};
@@ -62,7 +61,7 @@ async fn a_demoted_admin_changes_nothing() {
     let mut target = Person::new("target").enter(&world.server).await;
     let message_id = say(&mut target, "bonjour").await;
     let config = root_session.get_config().await.unwrap();
-    let renamed = configuration(&admins, "admins").replace("\"Test\"", "\"Pris\"");
+    let renamed = configuration(&admins, "").replace("\"Test\"", "\"Pris\"");
     let user_id = me(&target);
     let requests = admin_requests((message_id, user_id), config.revision, renamed);
     let mut sessions = Vec::new();
@@ -158,11 +157,7 @@ async fn a_demotion_during_an_entry_ends_it() {
     let world = World::new(&[&root, &chief]).await;
     let mut session = chief.enter(&world.server).await;
     let mut witness = root.enter(&world.server).await;
-    let reserve = LayoutEdit::SetChannelAudience {
-        channel_id: channel(VOICE),
-        audience: disvoice_protocol::ChannelAudience::Admins,
-    };
-    closed::edit(&world, reserve).await;
+    closed::edit(&world, closed::reserve(VOICE)).await;
     let key = chief.key();
     let held = world
         .hold(move |db| db.remove_admin_key(&key).unwrap())

@@ -23,6 +23,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use super::{RunningServer, ServerOptions, start};
+use crate::channel_settings::fixtures::OPEN_DEFAULTS;
 use crate::config::Config;
 use crate::storage::{Database, SqliteStore};
 
@@ -73,7 +74,7 @@ impl World {
     async fn new(admins: &[&Person]) -> Self {
         let data = tempfile::tempdir().unwrap();
         // The server gives the identifiers, in this order.
-        let text = configuration(admins, "everyone");
+        let text = configuration(admins, "\"Tout le monde\"");
         let text = text.replace("id = 1\n", "").replace("id = 2\n", "");
         let config = Config::from_toml(&text).unwrap();
         let options = ServerOptions::new(config, data.path().to_path_buf());
@@ -140,17 +141,17 @@ impl<R> Held<R> {
     }
 }
 
-/// Configuration with a text channel, `chat`, and a voice one, `voice`, open
-/// to this audience, shares included.
-fn configuration(admins: &[&Person], audience: &str) -> String {
+/// Configuration with a text channel, `chat`, and a voice one, `voice`, seen
+/// by these roles, shares included.
+fn configuration(admins: &[&Person], view: &str) -> String {
     let admins = admins.iter().map(|p| format!("\"{}\"", p.key().to_hex()));
     let admins = admins.collect::<Vec<_>>().join(", ");
     format!(
-        "config_version = 2\nname = \"Test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n\
+        "config_version = 3\nname = \"Test\"\nmax_users = 50\n\
          admins = [{admins}]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}\
          [[channels]]\nid = 1\nname = \"chat\"\ntype = \"text\"\nhistory = \"full\"\n\
-         [[channels]]\nid = 2\nname = \"voice\"\ntype = \"voice\"\naudience = \"{audience}\"\n"
+         [[channels]]\nid = 2\nname = \"voice\"\ntype = \"voice\"\nview = [{view}]\n"
     )
 }
 

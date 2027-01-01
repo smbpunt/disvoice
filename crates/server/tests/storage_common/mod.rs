@@ -11,10 +11,12 @@ use std::time::Duration;
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, ChatMessage, CleanupAction, CleanupCount, CleanupTarget,
     ClientMessage, DeletionPolicy, ErrorCode, FileRequest, History, MaxFileSize, MessageId,
-    QuotaBytes, Retention, ServerMessage, StorageLimits, StorageReport, Timestamp, UserId,
+    QuotaBytes, Retention, ServerMessage, SettingValue, StorageLimits, StorageReport, Timestamp,
+    UserId,
 };
 use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 
+use crate::common::settings::set_in;
 use crate::files_common::Session;
 
 /// Start of the test clock.
@@ -67,18 +69,19 @@ pub async fn set_limits(session: &mut Session, limits: StorageLimits) -> Result<
     ask(session, FileRequest::SetStorageLimits(limits)).await
 }
 
-/// `set_channel_retention`.
+/// How long this channel keeps its files and its messages.
 pub async fn set_retention(
     session: &mut Session,
     channel_id: ChannelId,
     (keep_files, keep_messages): (Retention, Retention),
 ) -> Result<(), ErrorCode> {
-    let request = FileRequest::SetChannelRetention {
-        channel_id,
-        keep_files,
-        keep_messages,
-    };
-    ask(session, request).await
+    for value in [
+        SettingValue::KeepFiles { keep_files },
+        SettingValue::KeepMessages { keep_messages },
+    ] {
+        session.ask(set_in(channel_id, value)).await.0?;
+    }
+    Ok(())
 }
 
 /// `plan_cleanup`: what it would remove.

@@ -1,18 +1,14 @@
-//! Videos in the admin menu: right to turn on one's webcam in a channel
-//! (F469), and limits of the "Server" tab (F470, F472, F473, F475), as the
-//! server last told them. A value set in the configuration file that a list
+//! Videos in the admin menu: limits of the "Server" tab (F470, F472, F473,
+//! F475), as the server last told them. A value set in the configuration file that a list
 //! does not offer is shown as it is.
 
 use disvoice_protocol::{
-    ChannelId, FrameRate, MAX_WEBCAMS_PER_CHANNEL, ShareDefinition, SharePolicy, VideoBitrate,
-    VideoDefinition, VideoLimits, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    FrameRate, MAX_WEBCAMS_PER_CHANNEL, ShareDefinition, VideoBitrate, VideoDefinition,
+    VideoLimits, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::SelectView;
-use super::admin::POLICIES;
-use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminServerIntent, Intent, SelectId, VideoLimit,
-};
+use crate::app::intent::{AdminIntent, AdminServerIntent, Intent, SelectId, VideoLimit};
 use crate::app::model::AppModel;
 use crate::i18n::AdminLabel;
 use crate::state::ServerState;
@@ -131,25 +127,4 @@ fn webcam_selects(model: &AppModel, limits: &VideoLimits) -> Vec<SelectView> {
 
 fn set(limit: VideoLimit) -> Intent {
     Intent::Admin(AdminIntent::Server(AdminServerIntent::SetVideoLimit(limit)))
-}
-
-/// Right to turn on one's webcam in this voice channel (F469).
-pub(super) fn channel_webcam(
-    model: &AppModel,
-    channel: ChannelId,
-    policy: SharePolicy,
-) -> SelectView {
-    let lang = model.lang();
-    model.select(
-        SelectId::new(format!("channel-webcam-{channel}")),
-        AdminLabel::WebcamRight.text(lang),
-        &policy,
-        POLICIES,
-        |policy| AdminLabel::SharePolicy(*policy).text(lang).to_owned(),
-        |policy| {
-            Intent::Admin(AdminIntent::Channels(AdminChannelIntent::SetChannelWebcam(
-                channel, policy,
-            )))
-        },
-    )
 }

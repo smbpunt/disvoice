@@ -17,6 +17,7 @@ use crate::link_preview::store::{
 };
 use crate::link_preview::stored::{PreviewState, StoredPicture, StoredPreview};
 use crate::link_preview::{first_link_of, frame};
+use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
 /// The preview of a message: its link, its state, and what it shows while
@@ -74,10 +75,9 @@ impl MemoryStore {
     }
 
     fn formatting_of(&self, channel: disvoice_protocol::ChannelId) -> ChannelFormatting {
-        let mut channels = self.layout.channels.iter();
-        channels
-            .find(|known| known.id == channel)
-            .map_or(ChannelFormatting::Enabled, |known| known.formatting)
+        let channels = self.channels_now();
+        let rules = channels.as_ref().ok().and_then(|all| all.rules(channel));
+        rules.map_or(ChannelFormatting::Enabled, |rules| rules.formatting)
     }
 }
 

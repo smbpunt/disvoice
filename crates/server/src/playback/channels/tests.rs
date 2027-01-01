@@ -3,18 +3,18 @@
 
 use crate::rights::fixtures::Rank;
 use disvoice_protocol::{
-    PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
-    PlaybackPolicy, PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle,
-    QueuePlace, ServerMessage, SharePolicy, VideoId,
+    ChannelType, PlaybackAction, PlaybackDuration, PlaybackEvent, PlaybackMedia, PlaybackOutcome,
+    PlaybackPosition, PlaybackRequester, PlaybackState, PlaylistId, PreviewTitle, QueuePlace,
+    ServerMessage, VideoId,
 };
 
 use super::*;
+use crate::channel_settings::{OwnSettings, fixtures};
 use crate::playback::handle::{Added, Addition, NewEntry, Order, Played, Playlist};
 use crate::playback::notes::NoteOrder;
 use crate::playback::reports::Finding;
 use crate::rights::Powers;
-use crate::rights::{table_of, voice_of};
-use crate::server_info::Layout;
+use crate::rights::table_of;
 
 const ALICE: u64 = 1;
 const BOB: u64 = 2;
@@ -88,11 +88,8 @@ impl Playbacks {
 /// says.
 fn open_playbacks() -> Playbacks {
     let mut playbacks = Playbacks::default();
-    let voice = |id| voice_of(id, SharePolicy::Everyone, PlaybackPolicy::Everyone);
-    let layout = Layout {
-        categories: Vec::new(),
-        channels: [1, 2, 3].map(voice).to_vec(),
-    };
+    let voice = |id| fixtures::channel(id, ChannelType::Voice, OwnSettings::default());
+    let layout = fixtures::open_layout([1, 2, 3].map(voice).to_vec());
     let members = [ALICE, BOB, CAROL].map(|id| (id, Rank::Member));
     playbacks.follow(table_of(1, &members, layout), s(0));
     playbacks

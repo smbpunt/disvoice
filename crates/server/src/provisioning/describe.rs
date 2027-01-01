@@ -53,7 +53,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         Change::SetNetwork(_) => ChangeAction::Restart,
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
-        | Change::SetDefaultBitrate { .. }
+        | Change::SetDefaults { .. }
         | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
@@ -66,6 +66,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetLinkPreviewDomains { .. }
         | Change::SetPlayback { .. }
         | Change::SetCompanionKey { .. }
+        | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

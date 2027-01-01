@@ -7,7 +7,7 @@
 mod access;
 
 use disvoice_protocol::{
-    ChannelAudience, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, UserId,
+    ChannelAction, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, UserId,
 };
 
 use super::{
@@ -84,9 +84,9 @@ pub(crate) fn policy(seat: Option<Seat>) -> Option<ChannelPolicy> {
 /// Policy of a conversation for the participant of this seat.
 pub(crate) fn seat_policy(seat: Seat) -> ChannelPolicy {
     ChannelPolicy {
-        audience: ChannelAudience::Everyone,
         history: HistoryMode::SinceJoin,
         place: Place::Conversation(seat.floor),
+        ..ChannelPolicy::default()
     }
 }
 
@@ -104,13 +104,27 @@ pub(crate) fn message_for(seat: Seat, message: ChatMessage) -> ChatMessage {
 /// Nothing but the chat happens there (F315).
 pub(crate) fn decide(action: Action) -> Decision {
     match action {
-        Action::Chat(_) | Action::Pin | Action::SendFiles(_) => Decision::Allowed(Why::Participant),
+        Action::Pin
+        | Action::In(
+            ChannelAction::View
+            | ChannelAction::Write
+            | ChannelAction::React
+            | ChannelAction::SendFiles,
+            _,
+        ) => Decision::Allowed(Why::Participant),
         Action::EditMessage(Ownership::Own) => Decision::Allowed(Why::Own),
         Action::EditMessage(Ownership::Others) => Decision::Denied(WhyNot::NotOwn),
         Action::GuestChat => Decision::Denied(WhyNot::Guest),
         Action::ClearReaction
-        | Action::MentionEveryone
-        | Action::UseVoice(_)
+        | Action::In(
+            ChannelAction::MentionEveryone
+            | ChannelAction::Speak
+            | ChannelAction::Share
+            | ChannelAction::Webcam
+            | ChannelAction::Launch
+            | ChannelAction::Control,
+            _,
+        )
         | Action::ManageChannels
         | Action::SetChannels
         | Action::ListMembers
@@ -119,8 +133,6 @@ pub(crate) fn decide(action: Action) -> Decision {
         | Action::ManageServer
         | Action::ManageConfig
         | Action::ModerateVoice
-        | Action::SendVideo(_)
-        | Action::Launch(_)
         | Action::ControlPlayback
         | Action::SpeakWithPriority
         | Action::ManageStorage

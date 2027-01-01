@@ -5,9 +5,9 @@
 use crate::state::Role;
 use crate::state::role::fixtures;
 use disvoice_protocol::{
-    BanExpiry, Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, Position,
-    ServerMessage, ServerMute, ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason,
-    Timestamp, VoiceJoinReason, VoiceLeaveReason,
+    BanExpiry, Bitrate, ChannelInfo, ChannelKind, ChannelName, Position, ServerMessage, ServerMute,
+    ShareAudio, ShareInfo, ShareSource, ShareStopReason, Timestamp, VoiceJoinReason,
+    VoiceLeaveReason,
 };
 
 use super::{Harness, ME, SALON, channel, user};
@@ -63,13 +63,12 @@ pub(super) fn share_of(who: u64, channel_id: u64) -> ShareInfo {
     }
 }
 
-/// Voice channel "jeux" (reserved to admins if requested), added to the
-/// server layout.
-pub(super) fn with_voice_channel(harness: &mut Harness, audience: ChannelAudience) {
+/// Voice channel "jeux", added to the server layout.
+pub(super) fn with_voice_channel(harness: &mut Harness) {
     let state = harness.states.servers.get(&A).expect("serveur");
     let categories = state.categories().to_vec();
     let mut channels = state.channels().to_vec();
-    channels.push(jeux(audience));
+    channels.push(jeux());
     harness.message(
         A,
         ServerMessage::LayoutChanged {
@@ -79,22 +78,22 @@ pub(super) fn with_voice_channel(harness: &mut Harness, audience: ChannelAudienc
     );
 }
 
-fn jeux(audience: ChannelAudience) -> ChannelInfo {
+fn jeux() -> ChannelInfo {
     ChannelInfo {
         id: channel(JEUX),
         category_id: None,
         name: ChannelName::new("jeux").unwrap(),
         kind: ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: SharePolicy::Everyone,
             bitrate: Bitrate::DEFAULT,
-            webcam: SharePolicy::Everyone,
         },
         position: Position(1),
         history: disvoice_protocol::HistoryMode::default(),
-        audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: crate::state::rights::fixtures::starting(
+            crate::state::Role::Member,
+            disvoice_protocol::ChannelType::Voice,
+        ),
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     }
@@ -141,7 +140,7 @@ fn row_mic_muted_and_restored_by_an_admin() {
 #[test]
 fn row_moved_by_an_admin() {
     let mut harness = in_salon(Role::Member);
-    with_voice_channel(&mut harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut harness);
     harness.states.voice = Some((A, channel(JEUX)));
     let commands = harness.message(
         A,
@@ -172,7 +171,7 @@ fn moved_into_a_reserved_channel_names_it_once_seen() {
     assert_eq!(cues(&harness.message(A, moved)), [CueKind::MovedIn]);
     assert_eq!(notice(&harness), None);
     let mut snapshot = super::welcome("Un", Role::Member).server;
-    snapshot.channels.push(jeux(ChannelAudience::Admins));
+    snapshot.channels.push(jeux());
     harness.message(A, ServerMessage::ViewRefreshed { server: snapshot });
     assert_eq!(
         notice(&harness).as_deref(),
@@ -333,7 +332,7 @@ fn row_promoted_but_not_by_my_own_token() {
 #[test]
 fn row_demoted_even_when_leaving_a_reserved_channel() {
     let mut harness = in_salon(Role::Admin);
-    with_voice_channel(&mut harness, ChannelAudience::Admins);
+    with_voice_channel(&mut harness);
     harness.intent(Intent::JoinVoice(channel(JEUX)));
     harness.message(A, voice_joined(ME, JEUX, VoiceJoinReason::Joined));
     let commands = harness.message(A, role(ME, Role::Member));

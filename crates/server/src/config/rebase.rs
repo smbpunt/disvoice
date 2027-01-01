@@ -44,13 +44,13 @@ pub(crate) fn rebase(
 mod tests {
     use super::super::diff::diff;
     use super::*;
+    use crate::channel_settings::fixtures::STARTING_DEFAULTS;
 
-    const BASE: &str = "config_version = 2\nname = \"S\"\nmax_users = 10\n\
-        default_bitrate_kbps = 64\nadmins = []\n\
+    const BASE: &str = "config_version = 3\nname = \"S\"\nmax_users = 10\nadmins = []\n\
         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 1\naudio_port = 2\n";
 
     fn doc(blocks: &str) -> ConfigDocument {
-        parse(&format!("{BASE}{blocks}")).unwrap()
+        parse(&format!("{BASE}{STARTING_DEFAULTS}{blocks}")).unwrap()
     }
 
     const ROOT: &str = "[[channels]]\nid = 1\nname = \"a\"\ntype = \"text\"\n";

@@ -8,8 +8,8 @@ use clap::{Subcommand, ValueEnum};
 use disvoice_client_core::admin_tools::status_text;
 use disvoice_client_core::{Connection, Role, ServerState};
 use disvoice_protocol::{
-    Bitrate, CategoryName, ChannelAudience, ChannelKind, ChannelName, ChannelType, HistoryMode,
-    Position, SharePolicy,
+    Bitrate, CategoryName, ChannelAction, ChannelKind, ChannelName, ChannelType, HistoryMode,
+    Position, RoleIds, RoleKind, SettingValue,
 };
 
 use crate::ServerArgs;
@@ -112,37 +112,16 @@ pub(crate) enum ChannelEdit {
     SetAudience {
         /// Identifiant du canal.
         channel: u64,
-        /// Tous, ou admins seulement.
-        audience: AudienceArg,
+        /// Tout le monde, ou admins seulement.
+        audience: AllowedArg,
     },
     /// Règle qui peut partager son écran dans un canal vocal (F119).
     SetShare {
         /// Identifiant du canal vocal.
         channel: u64,
-        /// Tout le monde, admins seulement, ou personne.
-        share: ShareArg,
+        /// Tout le monde, ou admins seulement.
+        share: AllowedArg,
     },
-}
-
-/// Share permission of a voice channel, as an argument.
-#[derive(Debug, Clone, Copy, ValueEnum)]
-pub(crate) enum ShareArg {
-    /// Tout le monde.
-    Everyone,
-    /// Les admins seulement.
-    Admins,
-    /// Personne.
-    Nobody,
-}
-
-impl From<ShareArg> for SharePolicy {
-    fn from(share: ShareArg) -> Self {
-        match share {
-            ShareArg::Everyone => SharePolicy::Everyone,
-            ShareArg::Admins => SharePolicy::Admins,
-            ShareArg::Nobody => SharePolicy::Nobody,
-        }
-    }
 }
 
 /// History of a channel, as an argument.
@@ -163,21 +142,26 @@ impl From<HistoryArg> for HistoryMode {
     }
 }
 
-/// Access to a channel, as an argument.
+/// Who may do something in a channel, as an argument: the roles of the server
+/// are in the configuration file.
 #[derive(Debug, Clone, Copy, ValueEnum)]
-pub(crate) enum AudienceArg {
-    /// Tous les utilisateurs.
+pub(crate) enum AllowedArg {
+    /// Tout le monde.
     Everyone,
     /// Les admins seulement.
     Admins,
 }
 
-impl From<AudienceArg> for ChannelAudience {
-    fn from(audience: AudienceArg) -> Self {
-        match audience {
-            AudienceArg::Everyone => ChannelAudience::Everyone,
-            AudienceArg::Admins => ChannelAudience::Admins,
-        }
+impl AllowedArg {
+    /// The list of roles to set for `action`.
+    fn value(self, connection: &Connection, action: ChannelAction) -> anyhow::Result<SettingValue> {
+        let known = connection.welcome().server.roles.list.as_slice();
+        let listed = known.iter().filter(|role| match self {
+            Self::Everyone => role.kind == RoleKind::Everyone,
+            Self::Admins => false,
+        });
+        let roles = RoleIds::new(listed.map(|role| role.id).collect())?;
+        Ok(SettingValue::Allowed { action, roles })
     }
 }
 
@@ -249,18 +233,22 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
         ChannelEdit::SetBitrate { channel, kbps } => {
             let bitrate = Bitrate::from_kbps(kbps).context("invalid bitrate")?;
             Ok(connection
-                .set_channel_bitrate(id(channel)?, bitrate)
+                .set_channel_setting(id(channel)?, SettingValue::Bitrate { bitrate })
                 .await?)
         }
-        ChannelEdit::SetHistory { channel, history } => Ok(connection
-            .set_channel_history(id(channel)?, history.into())
-            .await?),
-        ChannelEdit::SetAudience { channel, audience } => Ok(connection
-            .set_channel_audience(id(channel)?, audience.into())
-            .await?),
-        ChannelEdit::SetShare { channel, share } => Ok(connection
-            .set_channel_share(id(channel)?, share.into())
-            .await?),
+        ChannelEdit::SetHistory { channel, history } => {
+            let history = history.into();
+            let value = SettingValue::History { history };
+            Ok(connection.set_channel_setting(id(channel)?, value).await?)
+        }
+        ChannelEdit::SetAudience { channel, audience } => {
+            let value = audience.value(connection, ChannelAction::View)?;
+            Ok(connection.set_channel_setting(id(channel)?, value).await?)
+        }
+        ChannelEdit::SetShare { channel, share } => {
+            let value = share.value(connection, ChannelAction::Share)?;
+            Ok(connection.set_channel_setting(id(channel)?, value).await?)
+        }
     }
 }
 
@@ -282,27 +270,15 @@ fn print_server(state: &ServerState) {
             .and_then(|id| state.categories().iter().find(|c| c.id == id))
             .map_or_else(|| "—".to_owned(), |c| format!("{} #{}", c.name, c.id));
         let kind = match channel.kind {
-            ChannelKind::Voice {
-                bitrate,
-                share,
-                webcam,
-                playback: _,
-            } => {
-                let kbps = bitrate.kbps();
-                format!("vocal {kbps} kbit/s, partage : {share:?}, webcam : {webcam:?}")
-            }
+            ChannelKind::Voice { bitrate } => format!("vocal {} kbit/s", bitrate.kbps()),
             ChannelKind::Text => "texte".to_owned(),
         };
         let history = match channel.history {
             HistoryMode::Full => "historique complet",
             HistoryMode::SinceJoin => "depuis l'arrivée",
         };
-        let audience = match channel.audience {
-            ChannelAudience::Everyone => "",
-            ChannelAudience::Admins => ", réservé aux admins",
-        };
         println!(
-            "  [{category}] #{} {} ({kind}, {history}{audience}) — {} non-lu(s)",
+            "  [{category}] #{} {} ({kind}, {history}) — {} non-lu(s)",
             channel.id,
             channel.name,
             state.unread(channel.id)

@@ -93,14 +93,13 @@ impl Rank {
     }
 }
 
-/// The initial roles, with one more for each right.
+/// The initial roles, then one for each right: the first ones have the ranks
+/// that they have in a new database, where the powers of the tests may thus be
+/// judged.
 pub(crate) fn one_per_right() -> Vec<Role> {
     let mut list = initial();
     let rights = (10..).zip(ServerRight::ALL);
-    list.splice(
-        1..1,
-        rights.map(|(role, right)| custom(role, EVERYONE, &[right])),
-    );
+    list.extend(rights.map(|(role, right)| custom(role, EVERYONE, &[right])));
     list
 }
 

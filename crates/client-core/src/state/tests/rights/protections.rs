@@ -9,8 +9,8 @@ use crate::state::role::fixtures::{role_id, standing};
 const BOB: u64 = 2;
 
 /// Me with this right only, in front of bob, who is not connected.
-fn holder(right: GivenRight, policies: Policies) -> ServerState {
-    let mut state = state(Role::Member, policies, ConversationState::Open);
+fn holder(right: GivenRight, left_out: &[Listed]) -> ServerState {
+    let mut state = state(Role::Member, left_out, ConversationState::Open);
     state.roles = roles_with(&[right]);
     state.users.retain(|user| user.user_id != id(BOB));
     state
@@ -43,7 +43,7 @@ fn a_protected_member_is_left_alone() {
     for (right, gesture, expected) in cases {
         for (protections, expected) in kinds.into_iter().zip(expected) {
             let bob = bob(protections);
-            let mut state = holder(right, Policies::default());
+            let mut state = holder(right, &[]);
             state.apply(&joined(BOB, VOICE));
             let away = state.may_on_known(bob.user_id, Some(&bob.standing), gesture);
             state.users.push(bob);
@@ -63,7 +63,7 @@ fn a_protected_member_is_left_alone() {
 /// shows.
 #[test]
 fn the_message_of_an_admin_is_left_alone() {
-    let mut state = holder(GivenRight::ModerateMessages, Policies::default());
+    let mut state = holder(GivenRight::ModerateMessages, &[]);
     let mut message = said(77, TEXT, (BOB, "bob"), 3_000);
     let gestures = [MessageGesture::Delete, MessageGesture::RemovePreview];
     for (role, expected) in [(Role::Member, true), (Role::Admin, false)] {
@@ -88,12 +88,8 @@ fn the_message_of_an_admin_is_left_alone() {
 /// see, one where I am a guest included.
 #[test]
 fn the_voice_is_moderated_where_it_is_seen() {
-    let reserved = Policies {
-        audience: ChannelAudience::Admins,
-        ..Policies::default()
-    };
-    for (policies, seen) in [(Policies::default(), true), (reserved, false)] {
-        let mut state = holder(GivenRight::ModerateVoice, policies);
+    for (left_out, seen) in [(&[][..], true), (&[Listed::View], false)] {
+        let mut state = holder(GivenRight::ModerateVoice, left_out);
         let mut away = bob(&[]);
         away.standing = standing(Role::Member);
         state.users.push(away);

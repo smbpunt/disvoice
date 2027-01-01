@@ -194,6 +194,9 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::NicknameTaken
         | ErrorCode::ShareLimitReached

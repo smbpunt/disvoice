@@ -37,6 +37,7 @@ pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
 pub use messages::roles::{RoleEvent, RoleRequest};
 pub use messages::server::ServerMessage;
+pub use messages::settings::{SettingsEvent, SettingsRequest};
 pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
 pub use messages::theme::{ThemeEvent, ThemeRequest};
 pub use messages::video::{VideoEvent, VideoRequest};
@@ -69,9 +70,8 @@ pub use types::direct_members::{
 };
 pub use types::emoji::Emoji;
 pub use types::files::{
-    Attachment, FileKind, FileLimits, FileName, FileNameRule, FilePolicy, FileSize, FileSizeRule,
-    ImageFormat, MaxFileSize, MaxFileSizeRule, PixelSize, PixelSizeRule, ThumbnailSize,
-    ThumbnailSizeRule,
+    Attachment, FileKind, FileLimits, FileName, FileNameRule, FileSize, FileSizeRule, ImageFormat,
+    MaxFileSize, MaxFileSizeRule, PixelSize, PixelSizeRule, ThumbnailSize, ThumbnailSizeRule,
 };
 pub use types::gifs::{
     GifCursor, GifCursorRule, GifId, GifIdRule, GifItem, GifLibraryState, GifName,
@@ -91,16 +91,16 @@ pub use types::members::{
 };
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
-    CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,
-    ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, ServerAccess,
-    ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
+    CategoryInfo, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType, ChatMessage,
+    DisconnectReason, HistoryMode, HistoryState, OnlineUser, ServerAccess, ServerSnapshot,
+    SpeakingState, UnreadCount, VoiceState,
 };
 pub use types::opus::opus_duration;
 pub use types::playback::{
     ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackDuration, PlaybackDurationRule,
     PlaybackEntry, PlaybackEntryId, PlaybackEntryMarker, PlaybackHold, PlaybackMedia,
-    PlaybackPolicy, PlaybackPosition, PlaybackPositionRule, PlaybackRequester, PlaybackSpeed,
-    PlaybackState, RetryDelay, RetryDelayRule,
+    PlaybackPosition, PlaybackPositionRule, PlaybackRequester, PlaybackSpeed, PlaybackState,
+    RetryDelay, RetryDelayRule,
 };
 pub use types::playback_control::{
     PlaybackAction, PlaybackFailure, PlaybackReport, PlaybackResult, PlaybackResults,
@@ -130,8 +130,13 @@ pub use types::roles::{
     RoleSettingsList, RoleSettingsRule, RolesView, ServerRight, ServerRights, ServerRightsRule,
     Standing,
 };
+pub use types::settings::{
+    ActionSetting, ActionSettings, ActionSettingsRule, ChannelAction, ChannelActions, Followed,
+    OwnSettings, OwnSettingsRule, ScopeSettings, Setting, SettingExceptions, SettingKey,
+    SettingState, SettingValue, SettingsScope,
+};
 pub use types::share::{
-    ShareAudio, ShareEnd, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
+    ShareAudio, ShareEnd, ShareInfo, ShareSource, ShareStopReason, VideoBitrate,
 };
 pub use types::spans::{
     MentionSpan, MentionSpans, SpanLength, SpanLengthRule, SpanStart, SpanStartRule,

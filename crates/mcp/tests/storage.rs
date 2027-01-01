@@ -17,6 +17,9 @@ use serde_json::json;
 use support::{Mcp, WAIT, init, server};
 use tempfile::TempDir;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 /// MCP identity, declared admin or not, and its server.
 async fn bench(admin: bool) -> (TempDir, TempDir, RunningServer, Identity) {
     let dir = tempfile::tempdir().unwrap();
@@ -135,12 +138,12 @@ async fn storage_tools_refuse_a_non_admin_identity() {
 /// Wanted configuration: the bench server with the settings of V1.6.
 fn with_storage_settings(identity: &Identity) -> String {
     format!(
-        "config_version = 2\nname = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        "config_version = 3\nname = \"Test\"\nmax_users = 10\n\
          admins = [\"{}\"]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [storage]\nmax_file_mb = 20\ntotal_quota_mb = 500\nmember_quota_mb = 50\n\
          alert_percent = 95\ngif_library = \"disabled\"\n\
-         [[channels]]\nid = 1\nname = \"accueil\"\ntype = \"text\"\nfiles = \"admins\"\n\
+         [[channels]]\nid = 1\nname = \"accueil\"\ntype = \"text\"\nsend_files = []\n\
          keep_files = 30\nkeep_messages = 365\n",
         identity.public_key()
     )
@@ -176,7 +179,7 @@ async fn storage_settings_go_through_the_configuration() {
     assert!(applied.starts_with("Configuration appliquée"), "{applied}");
     let (_, config) = mcp.call(6, "read_config", json!({})).await;
     for line in [
-        "files = \"admins\"",
+        "send_files = []",
         "keep_files = 30",
         "keep_messages = 365",
         "max_file_mb = 20",

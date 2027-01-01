@@ -18,7 +18,7 @@ use super::reactions::{ReactionReader, summary};
 use super::rules::page;
 use super::store::{ChatError, MessageReader, Requester};
 use crate::rights::direct::Use;
-use crate::rights::{self, HistoryFloor, authorize};
+use crate::rights::{self, HistoryFloor};
 
 /// Messages taken before the message targeted by `around`.
 const AROUND_BEFORE: usize = 25;
@@ -70,7 +70,7 @@ where
 {
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
-    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
+    rights::authorize_chat(viewer, channel, policy)?;
     let source = Source {
         channel,
         floor: rights::readable_floor(viewer, policy),

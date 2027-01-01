@@ -9,9 +9,7 @@ mod support;
 
 use common::Client;
 use disvoice_client_core::Connection;
-use disvoice_protocol::{
-    ChannelKind, FeatureState, PlaybackPolicy, PriorityAttenuation, ServerSnapshot,
-};
+use disvoice_protocol::{ChannelKind, FeatureState, PriorityAttenuation, ServerSnapshot};
 use disvoice_server::RunningServer;
 use mirror_common::{Paths, SETTLE, start_mirrored, try_start};
 
@@ -30,7 +28,6 @@ fn said(text: &str) -> Vec<&str> {
 /// A few values that `welcome` gives, old and new.
 fn assert_applied(state: &ServerSnapshot) {
     assert_eq!(state.name.as_str(), "Tout changé");
-    assert_eq!(state.default_bitrate.kbps(), 96);
     let limits = state.video_limits;
     assert_eq!(limits.share_bitrate.kbps(), 6000);
     assert_eq!(limits.share_frame_rate.fps(), 30);
@@ -39,12 +36,14 @@ fn assert_applied(state: &ServerSnapshot) {
     let attenuation = PriorityAttenuation::from_percent(20).unwrap();
     assert_eq!(state.priority_attenuation_percent, attenuation);
     assert_eq!(state.features.playback, FeatureState::Disabled);
-    let rights = state.channels.iter().map(|channel| match channel.kind {
-        ChannelKind::Voice { playback, .. } => Some(playback),
-        ChannelKind::Text => None,
-    });
-    let expected = [PlaybackPolicy::Admins, PlaybackPolicy::Nobody].map(Some);
-    assert_eq!(rights.collect::<Vec<_>>(), expected);
+    let bitrates = state
+        .channels
+        .iter()
+        .filter_map(|channel| match channel.kind {
+            ChannelKind::Voice { bitrate } => Some(bitrate.kbps()),
+            ChannelKind::Text => None,
+        });
+    assert_eq!(bitrates.collect::<Vec<_>>(), [48, 64]);
 }
 
 async fn connected(admin: &Client, server: &RunningServer) -> Connection {

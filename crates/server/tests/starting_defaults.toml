@@ -1,0 +1,16 @@
+[defaults]
+view = ["Membre"]
+write = ["Membre"]
+react = ["Membre"]
+send_files = ["Membre"]
+mention_everyone = []
+speak = ["Membre"]
+share = ["Membre"]
+webcam = ["Membre"]
+launch = ["Membre"]
+control = []
+history = "since_join"
+formatting = "enabled"
+keep_files = "forever"
+keep_messages = "forever"
+bitrate_kbps = 64

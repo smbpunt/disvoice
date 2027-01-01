@@ -3,13 +3,14 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    AlertPercent, Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType,
-    FilePolicy, GifLibraryState, HistoryMode, Id, MaxFileSize, PriorityAttenuation, PublicKey,
-    QuotaBytes, Retention, SharePolicy, TextRule,
+    AlertPercent, Bitrate, BoundedText, ChannelFormatting, ChannelType, GifLibraryState,
+    HistoryMode, Id, MaxFileSize, PriorityAttenuation, PublicKey, QuotaBytes, Retention, RoleName,
+    TextRule,
 };
 use toml_edit::{Item, Table};
 
 use super::super::PublicAudioAddress;
+use super::super::document::RoleNames;
 use super::super::vocabulary as word;
 use super::{Location, ParseError, Problem};
 
@@ -46,6 +47,11 @@ impl<'a> Fields<'a> {
             });
         }
         Ok(Self { text, table })
+    }
+
+    /// Fields of a table, whatever their names.
+    pub(super) fn any(text: &'a str, table: &'a Table) -> Self {
+        Self { text, table }
     }
 
     /// Full text of the file.
@@ -267,25 +273,9 @@ impl FromItem for HistoryMode {
     }
 }
 
-impl FromItem for ChannelAudience {
-    fn from_item(item: &Item) -> Result<Self, String> {
-        word_of(item, word::audience_from, "\"everyone\" ou \"admins\"")
-    }
-}
-
 impl FromItem for ChannelFormatting {
     fn from_item(item: &Item) -> Result<Self, String> {
         word_of(item, word::formatting_from, "\"enabled\" ou \"disabled\"")
-    }
-}
-
-impl FromItem for FilePolicy {
-    fn from_item(item: &Item) -> Result<Self, String> {
-        word_of(
-            item,
-            word::files_from,
-            "\"everyone\", \"admins\" ou \"nobody\"",
-        )
     }
 }
 
@@ -295,13 +285,15 @@ impl FromItem for GifLibraryState {
     }
 }
 
-impl FromItem for SharePolicy {
+impl FromItem for RoleNames {
     fn from_item(item: &Item) -> Result<Self, String> {
-        word_of(
-            item,
-            word::share_from,
-            "\"everyone\", \"admins\" ou \"nobody\"",
-        )
+        const EXPECTED: &str = "liste de noms de rôles attendue, par exemple [\"Membre\"], \
+                                ou [] pour les admins seulement";
+        let names = item.as_array().ok_or(EXPECTED)?.iter().map(|value| {
+            let name = value.as_str().ok_or_else(|| EXPECTED.to_owned())?;
+            RoleName::new(name).map_err(|error| error.to_string())
+        });
+        names.collect::<Result<Vec<_>, String>>().map(Self::new)
     }
 }
 

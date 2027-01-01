@@ -108,12 +108,7 @@ fn around_needs_a_readable_message_of_the_channel<S: Setup>(mut store: S) {
 /// public channel.
 fn around_does_not_reveal_a_reserved_message<S: Setup>(mut store: S) {
     let (alice, bob, public, _) = prepare(&mut store);
-    let reserved = create_channel(
-        &mut store,
-        "secret",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
     let reader = member(alice).viewer;
     let around = |channel, message_id| {

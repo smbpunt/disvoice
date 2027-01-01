@@ -47,6 +47,16 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         ErrorCode::RoleCycle => {
             "ce rôle a déjà les droits de celui-ci : il ne peut pas les lui donner.".to_owned()
         }
+        ErrorCode::ChannelWouldOpen => {
+            "des rôles qui ne voient pas ce canal le verraient : seul un admin peut le faire."
+                .to_owned()
+        }
+        ErrorCode::HoldsHiddenChannel => {
+            "la catégorie contient un canal que cette identité ne voit pas.".to_owned()
+        }
+        ErrorCode::ChannelWouldBeHidden => {
+            "cette identité ne verrait pas le canal créé ici.".to_owned()
+        }
         ErrorCode::InvalidState => {
             "action impossible dans l'état courant du serveur (par exemple sur cette session \
              elle-même)."
@@ -223,6 +233,9 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }

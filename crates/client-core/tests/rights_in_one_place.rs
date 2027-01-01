@@ -1,7 +1,7 @@
 //! The client decides what I may do in one file, `state/rights.rs`. This
 //! test reads the code that holds the state of a server and all that is drawn
-//! from it, outside tests, and refuses a role or a channel policy read anywhere
-//! else, but for the lines of [`SHOWN`], which only show or carry one.
+//! from it, outside tests, and refuses a role, or what I may do in a channel, read
+//! anywhere else, but for the lines of [`SHOWN`], which only show or carry one.
 //!
 //! What counts as a read is in [`reads`]. `DirectPolicy` is not a right: it is
 //! my own choice to refuse direct messages.
@@ -29,9 +29,9 @@ const READ: [&str; 5] = [
 /// Servers made up to measure the client, relative to `crates`.
 const EXCLUDED: &str = "client-core/src/app/runtime/measure";
 
-/// Lines allowed to read a role or a policy, by file, and why. One more line,
+/// Lines allowed to read a role or a right, by file, and why. One more line,
 /// even in these files, makes the test fail.
-const SHOWN: [(&str, &str, &[&str]); 13] = [
+const SHOWN: [(&str, &str, &[&str]); 11] = [
     (
         "client-core/src/state/role.rs",
         "says whether someone is an admin, to show it, until T272",
@@ -96,26 +96,6 @@ const SHOWN: [(&str, &str, &[&str]); 13] = [
         ],
     ),
     (
-        "client-core/src/app/view/admin/channel_settings.rs",
-        "choices of the settings of a channel",
-        &[
-            "SharePolicy::Everyone,",
-            "SharePolicy::Admins,",
-            "SharePolicy::Nobody,",
-            "[ChannelAudience::Everyone, ChannelAudience::Admins],",
-            "[FilePolicy::Everyone, FilePolicy::Admins, FilePolicy::Nobody],",
-        ],
-    ),
-    (
-        "client-core/src/app/view/playback_admin.rs",
-        "choices of the settings of a channel",
-        &[
-            "PlaybackPolicy::Everyone,",
-            "PlaybackPolicy::Admins,",
-            "PlaybackPolicy::Nobody,",
-        ],
-    ),
-    (
         "client-core/src/admin_tools/users.rs",
         "label of the role in the list of users",
         &[
@@ -137,16 +117,7 @@ const SHOWN: [(&str, &str, &[&str]); 13] = [
 ];
 
 /// Types whose variants say who may do something.
-const TYPES: [&str; 8] = [
-    "Role",
-    "RoleKind",
-    "Access",
-    "Protection",
-    "ChannelAudience",
-    "FilePolicy",
-    "SharePolicy",
-    "PlaybackPolicy",
-];
+const TYPES: [&str; 4] = ["Role", "RoleKind", "Access", "Protection"];
 
 fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
@@ -159,10 +130,10 @@ fn words(code: &str) -> impl Iterator<Item = (usize, &str)> {
         .map(|word| (word.as_ptr() as usize - code.as_ptr() as usize, word))
 }
 
-/// Places of `code` where a role or a policy is read:
-/// - a variant (`Role::Admin`), or another name given to its type: deciding
-///   from a policy cannot do without one;
-/// - the role of someone (`.role`, `.role()`), but not where it is written.
+/// Places of `code` where a role or a right is read:
+/// - a variant (`Role::Admin`), or another name given to its type;
+/// - the role of someone (`.role`, `.role()`) and the actions of a channel
+///   (`.can`), but not where they are written.
 fn reads(code: &str) -> Vec<usize> {
     words(code)
         .filter(|(at, word)| {
@@ -170,14 +141,16 @@ fn reads(code: &str) -> Vec<usize> {
             let after = code[at + word.len()..].trim_start();
             let written = after.starts_with('=') && !after.starts_with("==");
             let variant = after.starts_with("::") || after.starts_with("as ");
+            let field = before.ends_with('.') && !written;
             (TYPES.contains(word) && variant)
-                || (*word == "role" && before.ends_with('.') && !written)
+                || (*word == "role" && field)
+                || (*word == "can" && field && !after.starts_with('('))
         })
         .map(|(at, _)| at)
         .collect()
 }
 
-/// Lines of `source` that read a role or a policy, each once.
+/// Lines of `source` that read a role or a right, each once.
 fn lines(source: &str) -> Vec<(usize, String)> {
     let code = source::code(source);
     let mut lines: Vec<usize> = reads(&code)
@@ -215,7 +188,7 @@ fn rust_files(crates: &Path, dir: &Path, files: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn roles_and_policies_are_read_in_one_place() {
+fn roles_and_rights_are_read_in_one_place() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
     for source in READ {
@@ -249,10 +222,10 @@ fn roles_and_policies_are_read_in_one_place() {
             }
         }
     }
-    assert!(decides > 10, "{RIGHTS} reads the roles and the policies");
+    assert!(decides > 5, "{RIGHTS} reads the roles and the rights");
     assert!(
         refused.is_empty(),
-        "role or policy read outside {RIGHTS}; ask `may`, `may_in` or `may_on`, or add the line \
+        "role or right read outside {RIGHTS}; ask `may`, `may_in` or `may_on`, or add the line \
          to SHOWN if it only shows it:\n{}",
         refused.join("\n")
     );
@@ -272,11 +245,9 @@ fn each_way_to_read_a_right_is_found() {
         "let admin = disvoice_client_core::Role::Admin;",
         "use disvoice_client_core::Role as Rank;",
         "use disvoice_client_core::Role::*;",
-        "matches!(policy, FilePolicy::Everyone)",
-        "matches!(policy, SharePolicy::Nobody)",
-        "matches!(policy, PlaybackPolicy::Admins)",
-        "matches!(access, ChannelAudience::Admins)",
-        "let open = info.files == FilePolicy::default();",
+        "if channel.can.contains(ChannelAction::Write) {}",
+        "let same = before.can == after.can;",
+        "let can = channel\n    .can;",
     ] {
         assert!(!lines(source).is_empty(), "{source}");
     }
@@ -285,14 +256,17 @@ fn each_way_to_read_a_right_is_found() {
 #[test]
 fn what_is_not_a_right_is_not_found() {
     for source in [
-        "use disvoice_protocol::{Access, SharePolicy};",
+        "use disvoice_protocol::{Access, ChannelActions};",
         "SetRole(UserId, Role),",
         "ServersLabel::Role(name)",
         "// Role::Admin",
         "let text = \"Role::Admin\";",
         "let mid = lines.mid(TrackRole::Share);",
         "user.role = role;",
-        "files: channel.files,",
+        "channel.can = can;",
+        "can: ChannelActions::ALL,",
+        "if can.send() {}",
+        "if gallery.can(step) {}",
         "#[cfg(test)]\nmod tests {\n    const ME: Role = Role::Admin;\n}",
     ] {
         assert_eq!(lines(source), [], "{source}");

@@ -11,6 +11,7 @@ use crate::messages::members::MemberEvent;
 use crate::messages::playback_events::PlaybackEvent;
 use crate::messages::priority::PriorityEvent;
 use crate::messages::roles::RoleEvent;
+use crate::messages::settings::SettingsEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
 use crate::messages::theme::ThemeEvent;
 use crate::messages::video::VideoEvent;
@@ -29,7 +30,7 @@ use crate::types::share::{ShareInfo, ShareStopReason};
 use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
 use crate::types::tracks::TrackSource;
-use crate::types::values::{Bitrate, RequestId};
+use crate::types::values::RequestId;
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
 /// Message from the server to the client, tagged by the `type` field.
@@ -90,11 +91,6 @@ pub enum ServerMessage {
         /// New access.
         access: ServerAccess,
     },
-    /// The default bitrate of new voice channels changed.
-    DefaultBitrateChanged {
-        /// New default bitrate.
-        bitrate: Bitrate,
-    },
     /// What the session is allowed to see changed (role, channel given back
     /// to everyone): full state that replaces the local state, unread
     /// included.
@@ -104,8 +100,9 @@ pub enum ServerMessage {
     },
 
     // --- Categories and channels ---
-    /// New complete layout of categories and channels, sent after every
-    /// creation, modification, move or deletion.
+    /// New complete layout of categories and channels as the session sees it,
+    /// sent when anything in it is not what it was: a channel, a setting that
+    /// applies there, or what the session may do.
     LayoutChanged {
         /// Categories, in position order.
         categories: Vec<CategoryInfo>,
@@ -380,4 +377,7 @@ pub enum ServerMessage {
     /// Messages of protocol 17 (F592 to F598); in JSON, tagged by `type`.
     #[serde(untagged)]
     Roles(RoleEvent),
+    /// Settings of the channels (F604, F611); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Settings(SettingsEvent),
 }

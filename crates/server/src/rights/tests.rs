@@ -1,31 +1,40 @@
-use disvoice_protocol::{
-    CategoryId, CategoryInfo, CategoryName, ChannelInfo, ChannelKind, ChannelName, ErrorCode,
-    Position, SharePolicy,
-};
+use disvoice_protocol::{ChannelType, ErrorCode};
 
+use super::channel_fixtures::{
+    open_channels, open_policy, policy_with, reserved_policy, rules_with,
+};
 use super::voice::guest_seat;
 use super::*;
-use crate::server_info::Layout;
+use crate::channel_settings::fixtures::{channel, lists, reserved};
+use crate::channel_settings::{Level, OwnSettings};
 
-const PUBLIC: ChannelPolicy = ChannelPolicy {
-    audience: ChannelAudience::Everyone,
-    history: HistoryMode::SinceJoin,
-    place: Place::Layout,
-};
-const RESERVED: ChannelPolicy = ChannelPolicy {
-    audience: ChannelAudience::Admins,
-    history: HistoryMode::SinceJoin,
-    place: Place::Layout,
-};
+fn public() -> ChannelPolicy {
+    open_policy(HistoryMode::SinceJoin)
+}
 
-/// Every action, and who may do it.
-const EVERYONE: [Action; 5] = [
-    Action::UseVoice(PUBLIC),
-    Action::Chat(PUBLIC),
-    Action::EditMessage(Ownership::Own),
-    Action::SendVideo(SharePolicy::Everyone),
-    Action::Launch(PlaybackPolicy::Everyone),
-];
+fn hidden() -> ChannelPolicy {
+    reserved_policy(HistoryMode::SinceJoin)
+}
+
+/// Every action, and who may do it, in a voice channel of a server open to
+/// everyone.
+fn everyone() -> Vec<Action> {
+    let listed = [
+        ChannelAction::View,
+        ChannelAction::Write,
+        ChannelAction::React,
+        ChannelAction::SendFiles,
+        ChannelAction::Speak,
+        ChannelAction::Share,
+        ChannelAction::Webcam,
+        ChannelAction::Launch,
+    ];
+    let open = rules_with(ChannelType::Voice, OwnSettings::default()).policy;
+    let mut actions = vec![Action::EditMessage(Ownership::Own)];
+    actions.extend(listed.map(|action| open.action(action)));
+    actions
+}
+
 const BY_RIGHT: [(Action, &[ServerRight]); 8] = [
     (Action::ManageChannels, &[ServerRight::ManageChannels]),
     (Action::ClearReaction, &[ServerRight::ModerateMessages]),
@@ -39,26 +48,24 @@ const BY_RIGHT: [(Action, &[ServerRight]); 8] = [
         &[ServerRight::ManageMembers, ServerRight::GiveRoles],
     ),
 ];
-const ADMIN_ONLY: [Action; 12] = [
-    Action::UseVoice(RESERVED),
-    Action::Chat(RESERVED),
+const ADMIN_ONLY: [Action; 7] = [
     Action::SetChannels,
     Action::ManageRoles,
     Action::ManageServer,
     Action::ManageConfig,
-    Action::SendVideo(SharePolicy::Admins),
-    Action::Launch(PlaybackPolicy::Admins),
     Action::ControlPlayback,
-    Action::MentionEveryone,
     Action::ManageStorage,
     Action::ManagePreviews,
 ];
-const NOBODY: [Action; 4] = [
-    Action::EditMessage(Ownership::Others),
-    Action::GuestChat,
-    Action::SendVideo(SharePolicy::Nobody),
-    Action::Launch(PlaybackPolicy::Nobody),
-];
+const NOBODY: [Action; 2] = [Action::EditMessage(Ownership::Others), Action::GuestChat];
+
+/// What only the admins do: every list empty, their own rights besides.
+fn admin_only() -> Vec<Action> {
+    let closed = lists(&ChannelAction::ALL.map(|action| (action, &[][..])));
+    let closed = policy_with(closed);
+    let listed = ChannelAction::ALL.map(|action| closed.action(action));
+    ADMIN_ONLY.into_iter().chain(listed).collect()
+}
 
 fn is_allowed(powers: Powers, action: Action) -> bool {
     decide(powers, action).is_allowed()
@@ -81,7 +88,7 @@ fn rights_table() {
     let admin = Powers::admin();
     for rank in ranks.into_iter().chain(rights) {
         let powers = fixtures::powers(rank);
-        for action in EVERYONE {
+        for action in everyone() {
             assert!(is_allowed(powers, action), "{rank:?} {action:?}");
             assert!(is_allowed(admin, action), "{action:?}");
         }
@@ -90,7 +97,7 @@ fn rights_table() {
             assert_eq!(is_allowed(powers, action), given, "{rank:?} {action:?}");
             assert!(is_allowed(admin, action), "{action:?}");
         }
-        for action in ADMIN_ONLY {
+        for action in admin_only() {
             assert!(!is_allowed(powers, action), "{rank:?} {action:?}");
             assert!(is_allowed(admin, action), "{action:?}");
         }
@@ -105,7 +112,7 @@ fn rights_table() {
 #[test]
 fn nothing_is_open_to_nobody() {
     let by_right = BY_RIGHT.map(|(action, _)| action);
-    let all = EVERYONE.into_iter().chain(ADMIN_ONLY).chain(by_right);
+    let all = everyone().into_iter().chain(admin_only()).chain(by_right);
     for action in all.filter(|action| *action != Action::EditMessage(Ownership::Own)) {
         assert!(!is_allowed(Powers::NONE, action), "{action:?}");
     }
@@ -129,10 +136,12 @@ fn a_decision_says_why() {
         decide(Powers::admin(), Action::Pin),
         Decision::Allowed(Why::Role(fixtures::id(fixtures::ADMIN)))
     );
-    assert_eq!(
-        decide(Powers::member(), Action::Chat(PUBLIC)),
-        Decision::Allowed(Why::Role(fixtures::id(fixtures::EVERYONE)))
-    );
+    let refused = decide(Powers::member(), hidden().action(ChannelAction::View));
+    let why = WhyNot::NotListed {
+        action: ChannelAction::View,
+        level: Level::Channel,
+    };
+    assert_eq!(refused, Decision::Denied(why));
     assert_eq!(
         decide(Powers::member(), Action::ManageRoles),
         Decision::Denied(WhyNot::AdminsOnly)
@@ -142,9 +151,10 @@ fn a_decision_says_why() {
 /// F108 to F111, F119: refusal as `forbidden`, never as `not_found`.
 #[test]
 fn voice_and_share_refusals_are_forbidden() {
+    let share = policy_with(lists(&[(ChannelAction::Share, &[])]));
     for action in [
         Action::ModerateVoice,
-        Action::SendVideo(SharePolicy::Admins),
+        share.action(ChannelAction::Share),
         Action::GuestChat,
     ] {
         let denied = authorize(Powers::member(), action).unwrap_err();
@@ -159,41 +169,36 @@ fn guest_sees_the_voice_of_a_reserved_channel_but_not_its_chat() {
     let reserved = ChannelId::new(2).unwrap();
     let other = ChannelId::new(3).unwrap();
     assert_eq!(
-        guest_seat(Powers::member(), reserved, ChannelAudience::Admins),
+        guest_seat(Powers::member(), reserved, &hidden()),
         Some(reserved)
     );
-    assert_eq!(
-        guest_seat(Powers::admin(), reserved, ChannelAudience::Admins),
-        None
-    );
-    assert_eq!(
-        guest_seat(Powers::member(), reserved, ChannelAudience::Everyone),
-        None
-    );
+    assert_eq!(guest_seat(Powers::admin(), reserved, &hidden()), None);
+    assert_eq!(guest_seat(Powers::member(), reserved, &public()), None);
     let guest = Viewer {
         guest: Some(reserved),
         ..viewer(Powers::member(), 0)
     };
-    assert!(can_see_voice(guest, reserved, ChannelAudience::Admins));
-    assert!(!can_see_voice(guest, other, ChannelAudience::Admins));
-    assert!(!can_read_message(guest, RESERVED, id(5)));
-    assert!(!can_read_chat(guest, RESERVED));
-    assert!(can_read_chat(guest, PUBLIC));
-    assert_eq!(chat_action(guest, reserved, RESERVED), Action::GuestChat);
-    assert_eq!(chat_action(guest, other, RESERVED), Action::Chat(RESERVED));
+    assert!(can_see_voice(guest, reserved, &hidden()));
+    assert!(!can_see_voice(guest, other, &hidden()));
+    assert!(!can_read_message(guest, hidden(), id(5)));
+    assert!(!can_read_chat(guest, hidden()));
+    assert!(can_read_chat(guest, public()));
+    assert_eq!(chat_action(guest, reserved, hidden()), Action::GuestChat);
+    assert_eq!(
+        chat_action(guest, other, hidden()),
+        hidden().action(ChannelAction::View)
+    );
     let member = viewer(Powers::member(), 0);
     assert_eq!(
-        chat_action(member, reserved, RESERVED),
-        Action::Chat(RESERVED)
+        chat_action(member, reserved, hidden()),
+        hidden().action(ChannelAction::View)
     );
 }
 
 #[test]
 fn hidden_channel_is_not_found_other_refusals_are_forbidden() {
-    for action in [Action::UseVoice(RESERVED), Action::Chat(RESERVED)] {
-        let denied = authorize(Powers::member(), action).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::NotFound);
-    }
+    let denied = authorize(Powers::member(), hidden().action(ChannelAction::View)).unwrap_err();
+    assert_eq!(ErrorCode::from(denied), ErrorCode::NotFound);
     for action in [Action::ManageServer, Action::ManageConfig] {
         let denied = authorize(Powers::member(), action).unwrap_err();
         assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
@@ -240,7 +245,7 @@ fn a_message_is_deleted_by_its_author_or_a_moderator() {
     ]);
     let deletes = |by, author| {
         let gesture = Gesture::DeleteMessage;
-        authorize_on_message(&roles, (user(by), user(author)), PUBLIC, gesture).is_ok()
+        authorize_on_message(&roles, (user(by), user(author)), public(), gesture).is_ok()
     };
     assert!(deletes(1, 1));
     assert!(!deletes(1, 3));
@@ -252,22 +257,25 @@ fn a_message_is_deleted_by_its_author_or_a_moderator() {
 #[test]
 fn messages_before_arrival_are_hidden_in_since_join_only() {
     let member = viewer(Powers::member(), 10);
-    assert!(!can_read_message(member, PUBLIC, id(10)));
-    assert!(can_read_message(member, PUBLIC, id(11)));
+    assert!(!can_read_message(member, public(), id(10)));
+    assert!(can_read_message(member, public(), id(11)));
     let full = ChannelPolicy {
         history: HistoryMode::Full,
-        ..PUBLIC
+        ..public()
     };
     assert!(can_read_message(member, full, id(1)));
     assert_eq!(readable_floor(member, full), None);
-    assert_eq!(readable_floor(member, PUBLIC), Some(HistoryFloor::new(10)));
+    assert_eq!(
+        readable_floor(member, public()),
+        Some(HistoryFloor::new(10))
+    );
 }
 
 #[test]
 fn reserved_messages_reach_admins_only() {
     let full_reserved = ChannelPolicy {
         history: HistoryMode::Full,
-        ..RESERVED
+        ..hidden()
     };
     assert!(!can_read_message(
         viewer(Powers::member(), 0),
@@ -282,39 +290,22 @@ fn reserved_messages_reach_admins_only() {
     // The floor also applies to admins.
     assert!(!can_read_message(
         viewer(Powers::admin(), 9),
-        RESERVED,
+        hidden(),
         id(5)
     ));
 }
 
 #[test]
 fn layout_is_filtered_by_role() {
-    let channel = |value: u64, audience| ChannelInfo {
-        id: ChannelId::new(value).unwrap(),
-        category_id: None,
-        name: ChannelName::new(format!("c{value}")).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::SinceJoin,
-        audience,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
-    let layout = Layout {
-        categories: Vec::new(),
-        channels: vec![
-            channel(1, ChannelAudience::Everyone),
-            channel(2, ChannelAudience::Admins),
-            channel(3, ChannelAudience::Everyone),
-        ],
-    };
+    let text = |id, own| channel(id, ChannelType::Text, own);
+    let channels = open_channels(vec![
+        text(1, OwnSettings::default()),
+        text(2, reserved()),
+        text(3, OwnSettings::default()),
+    ]);
     let ids = |viewer| -> Vec<u64> {
-        visible_channels(viewer, &layout)
-            .into_iter()
-            .map(ChannelId::get)
-            .collect()
+        let seen = visible_layout(viewer, &channels).channels;
+        seen.iter().map(|channel| channel.id.get()).collect()
     };
     assert_eq!(ids(viewer(Powers::member(), 0)), [1, 3]);
     assert_eq!(ids(viewer(Powers::admin(), 0)), [1, 2, 3]);
@@ -323,45 +314,6 @@ fn layout_is_filtered_by_role() {
         ..viewer(Powers::member(), 0)
     };
     assert_eq!(ids(guest), [1, 2, 3]);
-    assert_eq!(visible_layout(viewer(Powers::admin(), 0), &layout), layout);
-}
-
-/// A category that contains only hidden channels disappears too;
-/// an empty category stays visible.
-#[test]
-fn categories_of_hidden_channels_are_hidden() {
-    let category = |value: u64| CategoryInfo {
-        id: CategoryId::new(value).unwrap(),
-        name: CategoryName::new(format!("k{value}")).unwrap(),
-        position: Position(0),
-    };
-    let channel = |value: u64, category: u64, audience| ChannelInfo {
-        id: ChannelId::new(value).unwrap(),
-        category_id: Some(CategoryId::new(category).unwrap()),
-        name: ChannelName::new(format!("c{value}")).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::SinceJoin,
-        audience,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
-    let layout = Layout {
-        categories: vec![category(1), category(2), category(3)],
-        channels: vec![
-            channel(1, 1, ChannelAudience::Admins),
-            channel(2, 2, ChannelAudience::Admins),
-            channel(3, 2, ChannelAudience::Everyone),
-        ],
-    };
-    let shown: Vec<u64> = visible_layout(viewer(Powers::member(), 0), &layout)
-        .categories
-        .iter()
-        .map(|category| category.id.get())
-        .collect();
-    assert_eq!(shown, [2, 3]);
 }
 
 fn quoted(id: u64) -> Reply {
@@ -381,15 +333,15 @@ fn quoted(id: u64) -> Reply {
 fn a_quote_is_shown_only_to_readers_of_the_quoted_message() {
     let full = ChannelPolicy {
         history: HistoryMode::Full,
-        ..PUBLIC
+        ..public()
     };
     let newcomer = viewer(Powers::admin(), 5);
     let veteran = viewer(Powers::member(), 0);
-    assert_eq!(quote_for(newcomer, PUBLIC, quoted(5)), Reply::Unavailable);
-    assert_eq!(quote_for(newcomer, PUBLIC, quoted(6)), quoted(6));
-    assert_eq!(quote_for(veteran, PUBLIC, quoted(5)), quoted(5));
+    assert_eq!(quote_for(newcomer, public(), quoted(5)), Reply::Unavailable);
+    assert_eq!(quote_for(newcomer, public(), quoted(6)), quoted(6));
+    assert_eq!(quote_for(veteran, public(), quoted(5)), quoted(5));
     assert_eq!(quote_for(newcomer, full, quoted(5)), quoted(5));
-    assert_eq!(quote_for(veteran, RESERVED, quoted(9)), Reply::Unavailable);
+    assert_eq!(quote_for(veteran, hidden(), quoted(9)), Reply::Unavailable);
     for reader in [newcomer, veteran] {
         assert_eq!(
             quote_for(reader, full, Reply::Unavailable),

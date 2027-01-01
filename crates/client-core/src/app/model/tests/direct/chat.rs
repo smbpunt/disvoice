@@ -2,8 +2,9 @@
 //! GIFs, its mentions, hiding it and opening it again, renames.
 
 use crate::state::Role;
+use crate::state::rights::fixtures::without;
 use disvoice_protocol::{
-    AvatarId, ClientMessage, DirectEvent, DirectRequest, FilePolicy, History, HistoryState,
+    AvatarId, ChannelAction, ClientMessage, DirectEvent, DirectRequest, History, HistoryState,
     MessageBody, MessageContent, MessageId, Nickname, OnlineUser, PinnedMessages, ProfileEvent,
     ServerMessage, Status,
 };
@@ -19,7 +20,7 @@ use crate::app::model::candidates;
 use crate::app::model::gifs::tab_allowed;
 use crate::app::view::{Look, PinsButton};
 
-/// The files of every channel closed, as an admin can set them.
+/// No channel lets me send files.
 fn files_closed(harness: &mut Harness) {
     let state = harness.states.servers.get(&SERVER).unwrap();
     let categories = state.categories().to_vec();
@@ -28,7 +29,7 @@ fn files_closed(harness: &mut Harness) {
         .iter()
         .map(|info| {
             let mut info = info.clone();
-            info.files = FilePolicy::Nobody;
+            info.can = without(info.can, &[ChannelAction::SendFiles]);
             info
         })
         .collect();

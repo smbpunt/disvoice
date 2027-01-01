@@ -35,15 +35,15 @@ pub(crate) use seed::seed_and_apply;
 pub(crate) use state::{ConfigStateStore, read_state};
 
 use crate::config::{
-    Change, ConfigDocument, ConfigRevision, Element, MessageCounts, NetworkConfig, ParseError,
-    Plan, PlanError, locate, parse, rebase, render,
+    Change, ConfigDocument, ConfigRevision, Element, NetworkConfig, ParseError, Plan, PlanError,
+    ServerFacts, check_roles, locate, parse, rebase, render,
 };
 use crate::files::TotalQuota;
 use crate::net::internal;
 use crate::storage::StoreError;
 use apply::ApplyError;
 use describe::describe;
-use state::ChannelCounts;
+use state::StoreFacts;
 
 /// Folder of the backups, in the data folder.
 pub(crate) const BACKUP_DIR: &str = "backups";
@@ -195,9 +195,9 @@ pub(crate) fn plan_for(
     current: &ConfigDocument,
     target: &ConfigDocument,
     text: &str,
-    counts: &dyn MessageCounts,
+    facts: &dyn ServerFacts,
 ) -> Result<Plan, InvalidConfig> {
-    Plan::new(current, target, counts).map_err(|error| refused_plan(text, error))
+    Plan::new(current, target, facts).map_err(|error| refused_plan(text, error))
 }
 
 /// Plan leading the current state to `text` at `now`, without modifying
@@ -216,8 +216,8 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
     if WireRevision::from(revision) != base {
         return Err(ProvisioningError::Conflict(revision));
     }
-    let counts = ChannelCounts::read(store, (&current, &target), now)?;
-    let plan = plan_for(&current, &target, text, &counts)?;
+    let facts = StoreFacts::read(store, (&current, &target), now)?;
+    let plan = plan_for(&current, &target, text, &facts)?;
     check_total_quota(plan.changes(), total_quota)?;
     let changes = describe(&plan, &current)?;
     if changes
@@ -290,6 +290,17 @@ pub(crate) struct FileApplied {
     pub(crate) effects: Effects,
 }
 
+/// Checks the roles that the lists of `target`, read from `text`, quote: one that
+/// does not exist, or that no list holds, is located in the text.
+pub(crate) fn check_lists<S: ConfigStateStore>(
+    store: &S,
+    target: &ConfigDocument,
+    text: &str,
+) -> Result<(), ProvisioningError> {
+    let facts = StoreFacts::of_roles(store)?;
+    Ok(check_roles(target, &facts).map_err(|error| refused_plan(text, error))?)
+}
+
 /// Applies to the current state already computed changes: those of the
 /// mirror file since its last synchronized version (F81). The state is
 /// read with the network of the file, which therefore never changes here (F79). What
@@ -323,8 +334,8 @@ fn plan_changes<S: ConfigStateStore>(
 ) -> Result<(Plan, ConfigDocument), ProvisioningError> {
     let current = read_state(store, network)?;
     let target = rebase(&current, changes).map_err(conflict)?;
-    let counts = ChannelCounts::read(store, (&current, &target), now)?;
-    let plan = Plan::new(&current, &target, &counts).map_err(conflict)?;
+    let facts = StoreFacts::read(store, (&current, &target), now)?;
+    let plan = Plan::new(&current, &target, &facts).map_err(conflict)?;
     Ok((plan, target))
 }
 
@@ -378,6 +389,9 @@ fn refused_plan(text: &str, error: PlanError) -> InvalidConfig {
             Some(Element::Channel(*id))
         }
         PlanError::UnknownCategoryId(id) => Some(Element::Category(*id)),
+        PlanError::UnknownRole(name) | PlanError::NeverListed(name) => {
+            Some(Element::Role(name.clone()))
+        }
         PlanError::LastAdminRemoved => None,
     };
     let line = element

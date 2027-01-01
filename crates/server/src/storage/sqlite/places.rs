@@ -6,11 +6,11 @@ use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
 use rusqlite::{OptionalExtension, Row, params};
 
 use super::conversations::kind_from_sql;
-use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::chat::{ChannelLookup, ChatPlace, ConversationActivity};
+use crate::rights::HistoryFloor;
 use crate::rights::direct::{self, Seat, Shelf, Standing};
-use crate::rights::{ChannelPolicy, HistoryFloor, Place};
+use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
 /// Columns of a seat and of its conversation, in the order read by
@@ -47,21 +47,18 @@ fn seat_from_row(
 
 impl ChannelLookup for SqliteStore {
     fn chat_place(&self, id: ChannelId) -> Result<Option<ChatPlace>, StoreError> {
-        // Read at every event of the chat: the statement is kept prepared.
-        let found: Option<(String, String, String)> = self
+        // Read at every event of the chat: the channels are kept, and the
+        // statement too.
+        if let Some(policy) = self.channels_now()?.policy(id) {
+            return Ok(Some(ChatPlace::Channel(policy)));
+        }
+        let place: Option<String> = self
             .connection
-            .prepare_cached("SELECT audience, history, place FROM channels WHERE id = ?1")?
-            .query_row([id_to_sql(id)?], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })
+            .prepare_cached("SELECT place FROM channels WHERE id = ?1")?
+            .query_row([id_to_sql(id)?], |row| row.get(0))
             .optional()?;
-        found
-            .map(|(audience, history, place)| match place.as_str() {
-                "layout" => Ok(ChatPlace::Channel(ChannelPolicy {
-                    audience: audience_from_sql(&audience)?,
-                    history: history_from_sql(&history)?,
-                    place: Place::Layout,
-                })),
+        place
+            .map(|place| match place.as_str() {
                 "direct" => Ok(ChatPlace::Conversation(ConversationKind::Direct)),
                 "group" => Ok(ChatPlace::Conversation(ConversationKind::Group)),
                 other => Err(StoreError::Corrupt(format!("unknown place {other}"))),

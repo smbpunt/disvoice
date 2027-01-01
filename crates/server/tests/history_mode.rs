@@ -8,7 +8,7 @@ mod support;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
-    ChannelId, ErrorCode, HistoryMode, HistoryState, MessageId, ServerMessage,
+    ChannelId, ErrorCode, HistoryMode, HistoryState, MessageId, ServerMessage, SettingValue,
 };
 use policy_common::{about_message, body, channel_named, collect_until, created_text, post};
 use support::rejection;
@@ -84,7 +84,14 @@ async fn full_history_is_set_by_an_admin_and_shows_everything() {
         .connect(server.local_addr(), "bob", None)
         .await
         .unwrap();
-    let refused = bob.set_channel_history(general, HistoryMode::Full).await;
+    let refused = bob
+        .set_channel_setting(
+            general,
+            SettingValue::History {
+                history: HistoryMode::Full,
+            },
+        )
+        .await;
     assert_eq!(rejection(refused), ErrorCode::Forbidden);
     assert!(
         bob.fetch_history(general, None)
@@ -95,7 +102,12 @@ async fn full_history_is_set_by_an_admin_and_shows_everything() {
     );
 
     chief
-        .set_channel_history(general, HistoryMode::Full)
+        .set_channel_setting(
+            general,
+            SettingValue::History {
+                history: HistoryMode::Full,
+            },
+        )
         .await
         .unwrap();
     let layout = collect_until(&mut bob, |message| {
@@ -109,7 +121,12 @@ async fn full_history_is_set_by_an_admin_and_shows_everything() {
     bob.mark_read(general, old.id).await.unwrap();
 
     chief
-        .set_channel_history(general, HistoryMode::SinceJoin)
+        .set_channel_setting(
+            general,
+            SettingValue::History {
+                history: HistoryMode::SinceJoin,
+            },
+        )
         .await
         .unwrap();
     assert!(
@@ -173,6 +190,17 @@ async fn existing_channels_are_since_join_after_migration() {
     let data = tempfile::tempdir().unwrap();
     let veteran = Client::new();
     let general = write_v1_database(data.path(), &veteran);
+    // Migrated, then opened to those who have no role (X193): this database has
+    // no admin.
+    let server = start_server(config(""), data.path()).await;
+    server.shutdown().await;
+    rusqlite::Connection::open(data.path().join("disvoice.sqlite"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO permission_list_roles (list_id, role_id)
+             SELECT id, 3 FROM permission_lists WHERE action = 'view'",
+        )
+        .unwrap();
     let server = start_server(config(""), data.path()).await;
     let mut connection = veteran
         .connect(server.local_addr(), "veteran", None)

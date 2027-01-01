@@ -13,10 +13,11 @@ mod raw_common;
 mod storage_common;
 mod youtube_common;
 
+use common::settings::{Whom, allow, set_in};
 use direct_common::{direct_with, list};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    BanDuration, ChannelAudience, ChannelId, CleanupAction, ClientMessage, ErrorCode,
+    BanDuration, ChannelAction, ChannelId, CleanupAction, ClientMessage, ErrorCode,
     PlaybackOutcome, PlaybackTarget, Retention, ServerMessage,
 };
 use files_common::Session;
@@ -64,14 +65,11 @@ async fn no_note_where_the_requester_no_longer_writes() {
     let mut bench = Bench::start().await;
     let general = bench.general;
     let other = bench.admin.channel("autre");
-    let reserve = |audience| ClientMessage::SetChannelAudience {
-        channel_id: general,
-        audience,
-    };
+    let reserve = |audience| set_in(general, allow(ChannelAction::View, audience));
     let first = bench.launch(general, "public").await;
     let entry = bench.launch(general, "réservé").await;
     let mark = bench.launch(other, "repère un").await;
-    let reserved = reserve(ChannelAudience::Admins);
+    let reserved = reserve(Whom::Admins);
     bench.admin.ask(reserved).await.0.unwrap();
     skip(&mut bench.alice, first).await;
     skip(&mut bench.alice, entry).await;
@@ -89,7 +87,7 @@ async fn no_note_where_the_requester_no_longer_writes() {
     read_until(&mut bench.admin, "repère deux").await;
     skip(&mut bench.alice, mark).await;
 
-    let open = reserve(ChannelAudience::Everyone);
+    let open = reserve(Whom::Everyone);
     bench.admin.ask(open).await.0.unwrap();
     bench.leave(general, "rouvert").await;
     for title in ["public", "repère un", "repère deux", "rouvert"] {

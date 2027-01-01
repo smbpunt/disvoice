@@ -2,11 +2,9 @@
 //! upload a session may write or attach, and who downloads a file. Reading a
 //! file is the rule "can read its message", reused, never rewritten.
 
-use disvoice_protocol::{ChannelId, FilePolicy, MessageId, UserId};
+use disvoice_protocol::{ChannelAction, ChannelId, MessageId, UserId};
 
-use super::{
-    Action, ChannelPolicy, Denied, Viewer, authorize, authorize_in, can_read_message, chat_action,
-};
+use super::{ChannelPolicy, Denied, Viewer, authorize_chat, authorize_in, can_read_message};
 
 /// One WebSocket session: its user and its number in the registry. An
 /// upload belongs to the session that asked for it, not to the user.
@@ -19,18 +17,20 @@ pub(crate) struct SessionKey {
 }
 
 /// Authorizes `viewer` to send files in `channel`: they must be able to
-/// write there (otherwise the channel does not exist for them, F74), then
-/// the file setting of the channel must name them (F236,
-/// `files_not_allowed`). In a conversation, every participant sends files
-/// whatever the setting (F317).
+/// see it (otherwise the channel does not exist for them, F74), then its list
+/// must name them (F236, F604, `files_not_allowed`). In a conversation, every
+/// participant sends files (F317).
 pub(crate) fn authorize_files(
     viewer: Viewer,
     channel: ChannelId,
     policy: ChannelPolicy,
-    files: FilePolicy,
 ) -> Result<(), Denied> {
-    authorize(viewer.powers, chat_action(viewer, channel, policy))?;
-    authorize_in(viewer.powers, policy, Action::SendFiles(files))
+    authorize_chat(viewer, channel, policy)?;
+    authorize_in(
+        viewer.powers,
+        policy,
+        policy.action(ChannelAction::SendFiles),
+    )
 }
 
 /// May `caller` write the bytes of an upload, cancel it or attach it to a
@@ -49,59 +49,50 @@ pub(crate) fn can_read_file(viewer: Viewer, policy: ChannelPolicy, message: Mess
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelAudience, ErrorCode, HistoryMode};
+    use disvoice_protocol::{ErrorCode, HistoryMode};
 
     use super::*;
+    use crate::channel_settings::fixtures::lists;
+    use crate::rights::channel_fixtures::{open_policy, policy_with, reserved_policy};
+    use crate::rights::fixtures::{EVERYONE, MEMBER, Rank, powers};
     use crate::rights::{HistoryFloor, Powers};
 
     fn channel() -> ChannelId {
         ChannelId::new(3).unwrap()
     }
 
-    fn policy(audience: ChannelAudience, history: HistoryMode) -> ChannelPolicy {
-        ChannelPolicy {
-            audience,
-            history,
-            place: crate::rights::Place::Layout,
-        }
-    }
-
     fn viewer(powers: Powers) -> Viewer {
         Viewer::new(powers, HistoryFloor::new(10))
     }
 
-    /// F236: everyone / admins / nobody, admins included in "nobody".
+    /// F236, F604: the list of the channel, whose own can be empty.
     #[test]
-    fn the_file_setting_decides_by_role() {
-        let open = policy(ChannelAudience::Everyone, HistoryMode::Full);
-        let cases = [
-            (FilePolicy::Everyone, Powers::member(), true),
-            (FilePolicy::Everyone, Powers::admin(), true),
-            (FilePolicy::Admins, Powers::member(), false),
-            (FilePolicy::Admins, Powers::admin(), true),
-            (FilePolicy::Nobody, Powers::member(), false),
-            (FilePolicy::Nobody, Powers::admin(), false),
-        ];
-        for (files, role, allowed) in cases {
-            let result = authorize_files(viewer(role), channel(), open, files);
-            assert_eq!(result.is_ok(), allowed, "{files:?} {role:?}");
-            if let Err(denied) = result {
-                assert_eq!(ErrorCode::from(denied), ErrorCode::FilesNotAllowed);
-            }
+    fn the_list_of_the_channel_names_who_sends_files() {
+        let sending = |roles| policy_with(lists(&[(ChannelAction::SendFiles, roles)]));
+        for (roles, allowed) in [
+            (&[EVERYONE][..], [true, true, true]),
+            (&[MEMBER], [false, true, true]),
+            (&[], [false, false, true]),
+        ] {
+            let ranks = [Rank::Visitor, Rank::Member, Rank::Admin];
+            let results = ranks.map(|rank| {
+                authorize_files(viewer(powers(rank)), channel(), sending(roles))
+                    .map_err(ErrorCode::from)
+            });
+            let expected = allowed.map(|allowed| {
+                let refused = ErrorCode::FilesNotAllowed;
+                allowed.then_some(()).ok_or(refused)
+            });
+            assert_eq!(results, expected, "{roles:?}");
         }
     }
 
-    /// A hidden channel does not exist for a member, whatever its setting.
+    /// A hidden channel does not exist for a member, whatever its list.
     #[test]
-    fn a_reserved_channel_is_not_found_before_its_file_setting() {
-        let reserved = policy(ChannelAudience::Admins, HistoryMode::Full);
-        let denied = authorize_files(
-            viewer(Powers::member()),
-            channel(),
-            reserved,
-            FilePolicy::Everyone,
-        )
-        .unwrap_err();
+    fn a_hidden_channel_is_not_found_before_its_list_of_files() {
+        let hidden = reserved_policy(HistoryMode::Full);
+        let member = viewer(Powers::member());
+        let denied = authorize_files(member, channel(), hidden).unwrap_err();
         assert_eq!(ErrorCode::from(denied), ErrorCode::NotFound);
     }
 
@@ -122,12 +113,12 @@ mod tests {
     /// files as to their messages.
     #[test]
     fn a_file_is_readable_like_its_message() {
-        let since = policy(ChannelAudience::Everyone, HistoryMode::SinceJoin);
+        let since = open_policy(HistoryMode::SinceJoin);
         let old = MessageId::new(10).unwrap();
         let new = MessageId::new(11).unwrap();
         assert!(!can_read_file(viewer(Powers::member()), since, old));
         assert!(can_read_file(viewer(Powers::member()), since, new));
-        let reserved = policy(ChannelAudience::Admins, HistoryMode::Full);
+        let reserved = reserved_policy(HistoryMode::Full);
         assert!(!can_read_file(viewer(Powers::member()), reserved, new));
         assert!(can_read_file(viewer(Powers::admin()), reserved, new));
         let guest = Viewer {

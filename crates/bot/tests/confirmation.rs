@@ -15,15 +15,18 @@ use disvoice_protocol::{ClientMessage, DisconnectReason, MessageBody, ServerMess
 use serde_json::json;
 use support::{Bench, codes_in, connect_as, limits, messages_in, wait_for};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 const LONG: Duration = Duration::from_secs(300);
 
 /// Wanted TOML: the bench configuration without the `jeux` channel.
 fn without_games(bench: &Bench) -> String {
     format!(
-        "config_version = 2\nname = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         admins = [\"{}\", \"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
+        "config_version = 3\nname = \"Test\"\nmax_users = 10\n\
+         admins = [\"{}\", \"{}\"]\n{OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
          audio_port = 0\n[[channels]]\nid = {}\nname = \"accueil\"\ntype = \"text\"\n\
-         [[channels]]\nid = {}\nname = \"bot\"\ntype = \"text\"\naudience = \"admins\"\n",
+         [[channels]]\nid = {}\nname = \"bot\"\ntype = \"text\"\nview = []\n",
         bench.admin_key,
         bench.bot_key,
         bench.public_channel.get(),
@@ -63,7 +66,7 @@ fn tool_results(messages: &[LlmMessage]) -> String {
 #[tokio::test]
 async fn deletion_is_applied_only_after_confirmation() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let revision = bench.admin.get_config().await.unwrap().revision.to_string();
     let toml = without_games(&bench);
     scenario.push(vec![
@@ -123,7 +126,7 @@ async fn deletion_is_applied_only_after_confirmation() {
 #[tokio::test]
 async fn cleanup_is_applied_only_after_confirmation() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let public = bench.public_channel;
     for text in ["un", "deux", "trois"] {
         bench.say(public, text).await;
@@ -205,7 +208,7 @@ async fn disconnection(connection: &mut Connection) -> DisconnectReason {
 #[tokio::test]
 async fn kick_and_ban_are_done_once_confirmed() {
     let (provider, scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let (mut bob, bob_id) = member(&bench, "bob").await;
     let (mut carol, carol_id) = member(&bench, "carol").await;
     scenario.push(vec![
@@ -250,8 +253,7 @@ async fn kick_and_ban_are_done_once_confirmed() {
 #[tokio::test]
 async fn wrong_or_expired_code_does_nothing() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench =
-        Bench::start(provider, "admins", limits(30, Duration::from_secs(1)), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, Duration::from_secs(1)), None).await;
     let (mut bob, bob_id) = member(&bench, "bob").await;
     scenario.push(vec![
         Step::tool("k", "kick", json!({ "user_id": bob_id })),
@@ -305,7 +307,7 @@ async fn wrong_or_expired_code_does_nothing() {
 #[tokio::test]
 async fn configuration_already_in_place_gets_no_code() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let config = bench.admin.get_config().await.unwrap();
     let arguments = json!({
         "toml": config.toml.as_str(),
@@ -342,7 +344,7 @@ async fn configuration_already_in_place_gets_no_code() {
 #[tokio::test]
 async fn a_refusal_after_confirmation_is_told_to_the_admins() {
     let (provider, scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let (bob, bob_id) = member(&bench, "bob").await;
     scenario.push(vec![
         Step::tool("k", "kick", json!({ "user_id": bob_id })),

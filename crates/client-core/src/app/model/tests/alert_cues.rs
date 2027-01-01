@@ -5,7 +5,7 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ChannelAudience, ServerMessage, ServerMute, ShareStopReason, VoiceJoinReason, VoiceLeaveReason,
+    ServerMessage, ServerMute, ShareStopReason, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::alerts::{
@@ -22,7 +22,7 @@ const CAROL: u64 = 3;
 /// In the room with Bob (already there); "jeux" exists next to it.
 fn witness() -> Harness {
     let mut harness = in_salon(Role::Member);
-    with_voice_channel(&mut harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut harness);
     harness
 }
 

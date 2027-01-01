@@ -2,7 +2,8 @@
 //! kept per channel, refused with their reason.
 
 use crate::state::Role;
-use disvoice_protocol::{FileLimits, FilePolicy, FileSize, MaxFileSize, ServerMessage};
+use crate::state::rights::fixtures::without;
+use disvoice_protocol::{ChannelAction, FileLimits, FileSize, MaxFileSize, ServerMessage};
 use std::path::PathBuf;
 
 use super::pins::{SERVER, opened};
@@ -76,10 +77,13 @@ pub(super) fn notice(harness: &Harness) -> Option<String> {
     harness.view().said().map(str::to_owned)
 }
 
-pub(super) fn set_files(harness: &mut Harness, policy: FilePolicy) {
+/// The list "Envoyer des fichiers" of every channel changes: am I in it?
+pub(super) fn set_files(harness: &mut Harness, listed: bool) {
     let mut layout = harness.states.servers[&SERVER].channels().to_vec();
     for info in &mut layout {
-        info.files = policy;
+        let others = without(info.can, &[ChannelAction::SendFiles]);
+        let files = listed.then_some(ChannelAction::SendFiles);
+        info.can = others.iter().chain(files).collect();
     }
     let categories = harness.states.servers[&SERVER].categories().to_vec();
     harness.message(
@@ -160,15 +164,15 @@ fn sizes_are_checked_against_the_server_limit() {
 fn files_are_refused_where_the_channel_does_not_allow_me() {
     let refused = Some("Ce canal n'accepte pas les fichiers.");
     let mut member = opened(Role::Member);
-    set_files(&mut member, FilePolicy::Admins);
+    set_files(&mut member, false);
     assert!(requests(&member.intent(attach(&["/a"]))).is_empty());
     assert_eq!(notice(&member).as_deref(), refused);
     assert!(files(&member).is_empty());
 
     let mut admin = opened(Role::Admin);
-    set_files(&mut admin, FilePolicy::Admins);
+    set_files(&mut admin, true);
     assert_eq!(requests(&admin.intent(attach(&["/a"]))).len(), 1);
-    set_files(&mut admin, FilePolicy::Nobody);
+    set_files(&mut admin, false);
     assert!(requests(&admin.intent(attach(&["/b"]))).is_empty());
     assert_eq!(notice(&admin).as_deref(), refused);
 }

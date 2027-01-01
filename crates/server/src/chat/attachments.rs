@@ -92,10 +92,11 @@ impl MessageChange {
     }
 }
 
-/// Before sending: a GIF of the library needs the library enabled (F252);
-/// the file setting of the channel is read again for the sender (F236); each upload must be complete, of this session and of this
-/// channel (F233); a GIF of the library counts in the quotas like any file
-/// (F250, F259). Returns the GIFs among the files.
+/// Before sending: a GIF of the library needs the library enabled (F252); who
+/// sends files in the channel is judged again for the sender (F236); each
+/// upload must be complete, of this session and of this channel (F233); a GIF
+/// of the library counts in the quotas like any file (F250, F259). Returns the
+/// GIFs among the files.
 pub(super) fn check_files<S>(
     store: &S,
     (author, viewer): (UserId, Viewer),
@@ -105,20 +106,17 @@ pub(super) fn check_files<S>(
 where
     S: FileReader + UploadReader + UsageReader + SettingsStore,
 {
-    let may_send = |store: &S| -> Result<(), ChatError> {
-        let setting = store.file_policy(channel)?.ok_or(ChatError::NotFound)?;
-        Ok(rights::authorize_files(viewer, channel, policy, setting)?)
-    };
+    let may_send = || rights::authorize_files(viewer, channel, policy);
     match files {
         MessageFiles::Nothing => Ok(Vec::new()),
         MessageFiles::Uploads(uploads) => {
-            may_send(store)?;
+            may_send()?;
             check_uploads(store, channel, uploads)
         }
         MessageFiles::Gif(gif) => {
             let settings = store.server_settings()?;
             require_enabled(settings.gif_library).map_err(ChatError::Library)?;
-            may_send(store)?;
+            may_send()?;
             let limits = settings.limits;
             let usage = Usage {
                 server: store.server_usage()?,

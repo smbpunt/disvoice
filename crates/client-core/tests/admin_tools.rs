@@ -18,6 +18,9 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(10);
 
 /// An identity and its folder (known servers).
@@ -70,9 +73,9 @@ impl Client {
 /// Server whose admin is `admin`, with a text channel.
 async fn server(data: &TempDir, admin: &Client) -> RunningServer {
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [\"{}\"]\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         admin.key().to_hex()
     ))
     .unwrap();
@@ -84,8 +87,8 @@ async fn server(data: &TempDir, admin: &Client) -> RunningServer {
 /// Wanted TOML: `channels` is the sequence of `[[channels]]` blocks.
 fn target(admin: &Client, channels: &str) -> String {
     format!(
-        "config_version = 2\nname = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
+        "config_version = 3\nname = \"Test\"\nmax_users = 10\n\
+         admins = [\"{}\"]\n{OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
          audio_port = 0\n{channels}",
         admin.key().to_hex()
     )

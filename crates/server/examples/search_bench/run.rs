@@ -23,6 +23,9 @@ use crate::reactions;
 /// server limits each session to 10 requests per second.
 const SESSIONS: usize = 10;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../tests/open_defaults.toml");
+
 /// Server database file in its data folder.
 const DATABASE: &str = "disvoice.sqlite";
 
@@ -102,8 +105,8 @@ impl Bench {
             admins.push(format!("\"{key}\""));
         }
         let text = format!(
-            "name = \"Banc T64\"\nmax_users = 100\ndefault_bitrate_kbps = 64\n\
-             admins = [{}]\n{}\n[network]\nbind_address = \"127.0.0.1\"\n\
+            "name = \"Banc T64\"\nmax_users = 100\n\
+             admins = [{}]\n{OPEN_DEFAULTS}\n{}\n[network]\nbind_address = \"127.0.0.1\"\n\
              websocket_port = 0\naudio_port = 0\n",
             admins.join(", "),
             corpus::channels_toml()

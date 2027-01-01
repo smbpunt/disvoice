@@ -1,55 +1,27 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, FilePolicy,
-    HistoryMode, PlaybackPolicy, Position, Retention, ServerRight, SharePolicy, VideoKind,
-    VoiceLeaveReason,
+    ChannelAction, ChannelType, ErrorCode, ServerRight, VideoKind, VoiceLeaveReason,
 };
 
 use super::*;
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::{channel, lists, open_layout, reserved};
 use crate::rights::fixtures::{Rank, roles_of};
 use crate::rights::playback::{LaunchLost, LaunchRefusal};
 use crate::rights::{Gesture, Ownership};
+use crate::server_info::Layout;
 
 /// Table of this number, with these users and these channels, music and
 /// videos on.
 pub(crate) fn table_of(revision: u64, ranks: &[(u64, Rank)], layout: Layout) -> Arc<RightsTable> {
+    let roles = Arc::new(roles_of(ranks));
     let stored = StoredRights {
-        roles: Arc::new(roles_of(ranks)),
-        layout,
+        channels: Arc::new(Channels::new(layout, &roles)),
+        roles,
         playback: FeatureState::Enabled,
     };
     Arc::new(RightsTable::new(RightsRevision(revision), stored))
-}
-
-/// Text channel open to everyone.
-pub(crate) fn channel_of(id: u64) -> ChannelInfo {
-    ChannelInfo {
-        id: place(id),
-        category_id: None,
-        name: ChannelName::new(format!("c{id}")).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::SinceJoin,
-        audience: ChannelAudience::Everyone,
-        formatting: ChannelFormatting::Enabled,
-        files: FilePolicy::default(),
-        keep_files: Retention::default(),
-        keep_messages: Retention::default(),
-    }
-}
-
-/// Voice channel where these people send videos and launch.
-pub(crate) fn voice_of(id: u64, video: SharePolicy, playback: PlaybackPolicy) -> ChannelInfo {
-    ChannelInfo {
-        kind: ChannelKind::Voice {
-            bitrate: Bitrate::DEFAULT,
-            share: video,
-            webcam: video,
-            playback,
-        },
-        ..channel_of(id)
-    }
 }
 
 fn user(id: u64) -> UserId {
@@ -69,20 +41,18 @@ const UNKNOWN: u64 = 9;
 /// Channel 1 text, 2 voice, 3 voice reserved to admins, 4 voice where only
 /// the admins send videos and launch.
 fn table() -> Arc<RightsTable> {
-    let everyone = |id| voice_of(id, SharePolicy::Everyone, PlaybackPolicy::Everyone);
-    let reserved = ChannelInfo {
-        audience: ChannelAudience::Admins,
-        ..everyone(3)
-    };
-    let layout = Layout {
-        categories: Vec::new(),
-        channels: vec![
-            channel_of(1),
-            everyone(2),
-            reserved,
-            voice_of(4, SharePolicy::Admins, PlaybackPolicy::Admins),
-        ],
-    };
+    let voice = |id, own| channel(id, ChannelType::Voice, own);
+    let to_admins = [
+        ChannelAction::Share,
+        ChannelAction::Webcam,
+        ChannelAction::Launch,
+    ];
+    let layout = open_layout(vec![
+        channel(1, ChannelType::Text, OwnSettings::default()),
+        voice(2, OwnSettings::default()),
+        voice(3, reserved()),
+        voice(4, lists(&to_admins.map(|action| (action, &[][..])))),
+    ]);
     let moderator = Rank::With(ServerRight::ModerateVoice);
     let ranks = [
         (MEMBER, Rank::Member),

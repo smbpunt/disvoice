@@ -16,15 +16,17 @@ use disvoice_client_core::{
 };
 use disvoice_protocol::{
     ChannelId, CleanupAction, ClientMessage, ConfigRevision, ConfigText, FileIds, MessageBody,
-    MessageId, OutgoingContent, PublicKey, ServerMessage, TextContent,
+    MessageId, OutgoingContent, PublicKey, ScopeSettings, ServerMessage, SettingsEvent,
+    SettingsRequest, SettingsScope, TextContent,
 };
 use serde_json::Value;
 use tokio::time::Instant;
 
 use crate::reply::split;
 
-/// Maximum wait for the echo of a message posted by the bot.
-const ECHO_WAIT: Duration = Duration::from_secs(5);
+/// Maximum wait for what comes beside an `ack`: the echo of a message posted
+/// by the bot, or the settings that it asked for.
+const ANSWER_WAIT: Duration = Duration::from_secs(5);
 
 /// The bot's connection to its server.
 pub(crate) struct Session {
@@ -79,6 +81,29 @@ impl Session {
     /// Server state, once connected.
     pub(crate) fn state(&self) -> Option<&ServerState> {
         self.manager.state(self.server)
+    }
+
+    /// Settings of the bot's channel, as the admins read them (F611).
+    pub(crate) async fn channel_settings(&mut self) -> Result<Box<ScopeSettings>, RequestError> {
+        let channel_id = self.channel;
+        let scope = SettingsScope::Channel { channel_id };
+        let request = ClientMessage::Settings(SettingsRequest::FetchSettings { scope });
+        // They may arrive before the `ack`, like the echo of a message.
+        let mut seen = self.stash.len();
+        let pending = self.manager.submit(self.server, request)?;
+        self.answer(pending).await?;
+        let deadline = Instant::now() + ANSWER_WAIT;
+        loop {
+            let mut kept = self.stash.iter().skip(seen);
+            if let Some(settings) = kept.find_map(|event| settings_in(event, scope)) {
+                return Ok(settings);
+            }
+            seen = self.stash.len();
+            match tokio::time::timeout_at(deadline, self.keep_next()).await {
+                Ok(true) => {}
+                Ok(false) | Err(_) => return Err(RequestError::Interrupted),
+            }
+        }
     }
 
     /// Posts `text` (at most 2,000 characters, non-empty) and returns the
@@ -215,7 +240,7 @@ impl Session {
     /// `message_created` echo (kept for `run`, which retains it).
     async fn echo(&mut self, body: &MessageBody, start: usize) -> Option<MessageId> {
         let me = self.state()?.user_id();
-        let deadline = Instant::now() + ECHO_WAIT;
+        let deadline = Instant::now() + ANSWER_WAIT;
         let mut seen = start;
         loop {
             let found = self
@@ -248,5 +273,22 @@ impl Session {
                 }
             }
         }
+    }
+}
+
+/// The settings of `scope` that this event carries, if any.
+fn settings_in(event: &ServerEvent, scope: SettingsScope) -> Option<Box<ScopeSettings>> {
+    let ServerEventKind::Message(message) = &event.kind else {
+        return None;
+    };
+    let ServerMessage::Settings(event) = &**message else {
+        return None;
+    };
+    match event {
+        SettingsEvent::Settings {
+            scope: told,
+            settings,
+        } => (*told == scope).then(|| settings.clone()),
+        SettingsEvent::SettingsChanged => None,
     }
 }

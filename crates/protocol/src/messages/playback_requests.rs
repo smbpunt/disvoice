@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::ids::ChannelId;
-use crate::types::playback::{PlaybackEntryId, PlaybackMedia, PlaybackPolicy};
+use crate::types::playback::{PlaybackEntryId, PlaybackMedia};
 use crate::types::playback_control::{
     PlaybackAction, PlaybackReport, PlaybackSearch, PlaybackTarget,
 };
@@ -45,7 +45,7 @@ pub enum PlaybackRequest {
         action: PlaybackAction,
     },
     /// Makes an entry that waits play right before another one of its queue
-    /// (admins, F562). Without effect if either is over or the current one, or
+    /// (F562, F606). Without effect if either is over or the current one, or
     /// if they are not in the same queue: a rank would name another entry as
     /// soon as one ends.
     MovePlaybackEntry {
@@ -98,13 +98,6 @@ pub enum PlaybackRequest {
     FetchPlayback {
         /// Voice channel.
         channel_id: ChannelId,
-    },
-    /// Sets who can launch in a voice channel (admins, F541).
-    SetChannelPlayback {
-        /// Voice channel.
-        channel_id: ChannelId,
-        /// New right.
-        policy: PlaybackPolicy,
     },
     /// Switches music and videos on or off for the whole server (admins,
     /// F542).

@@ -44,11 +44,11 @@ pub(crate) use datetime::from_timestamp;
 pub(crate) use diff::{Change, Parent, diff};
 pub(crate) use document::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    ServerSettings, all_channels,
+    RoleNames, ServerSettings,
 };
-pub(crate) use parse::{Element, LegacyFile, ParseError, Problem, legacy, locate, parse};
+pub(crate) use parse::{Element, LegacyFile, ParseError, Problem, legacy, locate, parse, previous};
 pub(crate) use patch::{PatchError, patch};
-pub(crate) use plan::{MessageCounts, Plan, PlanError};
+pub(crate) use plan::{Plan, PlanError, ServerFacts, check_roles};
 pub(crate) use rebase::rebase;
 pub(crate) use render::{canonical, render};
 pub(crate) use revision::ConfigRevision;
@@ -152,9 +152,12 @@ impl MaxUsers {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Bitrate, ChannelKind, ChannelName};
+    use disvoice_protocol::{Bitrate, ChannelAction, ChannelName, ChannelType};
 
+    use super::document::{NamedOwn, all_channels};
     use super::*;
+    use crate::channel_settings::Inherited;
+    use crate::channel_settings::fixtures::{OPEN_DEFAULTS, STARTING_DEFAULTS};
 
     /// F271: the total quota of the environment is read in MiB, whole or
     /// decimal, like `total_quota_mb`; 0, a negative number, a text or a
@@ -181,7 +184,9 @@ mod tests {
         let settings = document.settings();
         assert_eq!(settings.name.as_str(), "Mon serveur Disvoice");
         assert_eq!(settings.max_users.get(), 50);
-        assert_eq!(settings.default_bitrate, Bitrate::DEFAULT);
+        // The same as the migration gives to a server without file (F604).
+        let starting = Config::from_toml(&with_body("")).unwrap();
+        assert_eq!(document.defaults(), starting.document().defaults());
         assert_eq!(settings.priority_attenuation.percent(), 70);
         assert_eq!(settings.video, disvoice_protocol::VideoLimits::default());
         for key in [
@@ -204,15 +209,31 @@ mod tests {
         assert_eq!(document.channels().len(), 1);
         assert_eq!(document.categories().len(), 2);
         let games = &document.categories()[1].channels[0];
-        assert_eq!(
-            games.settings.kind,
-            ChannelKind::Voice {
-                playback: disvoice_protocol::PlaybackPolicy::default(),
-                share: disvoice_protocol::SharePolicy::Everyone,
-                bitrate: Bitrate::from_kbps(96).unwrap(),
-                webcam: disvoice_protocol::SharePolicy::Everyone,
+        assert_eq!(games.settings.channel_type, ChannelType::Voice);
+        let bitrate = Bitrate::from_kbps(96).unwrap();
+        assert_eq!(games.settings.own.bitrate, Inherited::Own(bitrate));
+    }
+
+    /// F597, X210: only « accueil » of the provided file is open to everyone, to
+    /// see and to write; the rest follows the server.
+    #[test]
+    fn only_the_welcome_channel_of_the_default_file_is_open() {
+        let document = parse(DEFAULT_CONFIG).unwrap();
+        let channels = all_channels(document.channels(), document.categories());
+        for channel in channels {
+            let welcome = channel.name.as_str() == "accueil";
+            for (action, list) in channel.settings.own.allowed.iter() {
+                let opened = [ChannelAction::View, ChannelAction::Write].contains(&action);
+                let names = list.own().map(|list| {
+                    let names = list.as_slice().iter().map(|name| name.as_str());
+                    names.collect::<Vec<_>>()
+                });
+                let expected = (welcome && opened).then(|| vec!["Tout le monde"]);
+                assert_eq!(names, expected, "{} {action:?}", channel.name);
             }
-        );
+        }
+        let categories = document.categories().iter();
+        assert!(categories.clone().all(|c| c.own == NamedOwn::default()));
     }
 
     /// F51: each setting of the file is preceded by a comment.
@@ -237,6 +258,7 @@ mod tests {
         let file = parse(DEFAULT_CONFIG).unwrap();
         let mut parts = DocumentParts {
             settings: file.settings().clone(),
+            defaults: file.defaults().clone(),
             network: file.network().clone(),
             preview_domains: file.preview_domains().clone(),
             admins: vec![disvoice_protocol::PublicKey::from_bytes([3; 32])],
@@ -278,15 +300,15 @@ mod tests {
     fn embedded_configuration_may_omit_the_version() {
         let key = "ab".repeat(32);
         let text = format!(
-            "name = \"Test\"\nmax_users = 3\ndefault_bitrate_kbps = 48\nadmins = [\"{key}\"]\n\
-             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+            "name = \"Test\"\nmax_users = 3\nadmins = [\"{key}\"]\n\
+             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}"
         );
         let config = Config::from_toml(&text).unwrap();
         assert_eq!(config.document().settings().max_users.get(), 3);
         assert_eq!(config.network().websocket_port, 0);
-        let versioned = Config::from_toml(&format!("config_version = 2\n{text}")).unwrap();
+        let versioned = Config::from_toml(&format!("config_version = 3\n{text}")).unwrap();
         assert_eq!(versioned, config);
-        assert!(Config::from_toml(&format!("config_version = 3\n{text}")).is_err());
+        assert!(Config::from_toml(&format!("config_version = 2\n{text}")).is_err());
         let error = Config::from_toml(&format!("password = \"x\"\n{text}")).unwrap_err();
         assert!(error.to_string().contains("DISVOICE_INITIAL_PASSWORD"));
         assert!(
@@ -297,7 +319,8 @@ mod tests {
 
     fn with_body(body: &str) -> String {
         format!(
-            "name = \"Test\"\nmax_users = 5\ndefault_bitrate_kbps = 64\n{body}\n\
+            "name = \"Test\"\nmax_users = 5\n{body}\n\
+             {STARTING_DEFAULTS}\
              [network]\nbind_address = \"0.0.0.0\"\nwebsocket_port = 1\naudio_port = 2\n"
         )
     }

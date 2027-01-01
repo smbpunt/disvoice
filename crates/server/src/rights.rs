@@ -1,20 +1,21 @@
-//! Rights check: the only place that decides whether someone may do
-//! something, and why. Their roles give them rights (F592 to F598, `roles`),
-//! read as [`Powers`]; what they do against someone goes through one function
-//! (F594, F598, F600, `gestures`). It also decides who sees a channel reserved to
-//! admins (F73, F74), which message a user can read according to the channel
-//! history (F54, F55), who moderates voice (F108 to F111), who sends a video,
-//! stops it and learns who watches it (F119, F124, F460, F477, `video`), who
-//! can mention everyone (F114), what an invited
-//! member sees (F110), what a reader sees of a quoted message (F213), what a
-//! requester can search (F223, `search`), files (F232, F236, `files`), the
-//! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
-//! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
-//! the conversations (F315, F316, F322, F326, F330, `direct`), the picture
-//! of the server (F361, F362, F366, `server_photo`), its theme (F506, F507,
-//! `server_theme`), the link previews (F395, F398, F428, `previews`), the music
-//! and videos (F522, F541, F542, `playback`), the lists of members (`members`).
+//! Rights check: the only place that decides whether someone may do something,
+//! and why. Their roles give them rights (F592 to F598, `roles`), read as
+//! [`Powers`], and the lists of the channels say what they do there (F604,
+//! F611, `channels`); what they do against someone goes through one function
+//! (F594, F598, F600, `gestures`). It also decides which message a user can
+//! read according to the channel history (F54, F55), who moderates voice (F108
+//! to F111), who sends a video, stops it and learns who watches it (F119, F124,
+//! F460, F477, `video`), what an invited member sees (F110), what a reader sees
+//! of a quoted message (F213), what a requester can search (F223, `search`),
+//! files (F232, F236, `files`), the storage and its quotas (F255 to F260,
+//! `storage`), the GIF library (F249, F251, `gifs`), the profiles (F278, F283,
+//! F293 to F296, F312, `profile`), the conversations (F315, F316, F322, F326,
+//! F330, `direct`), the picture of the server (F361, F362, F366,
+//! `server_photo`), its theme (F506, F507, `server_theme`), the link previews
+//! (F395, F398, F428, `previews`), the music and videos (F522, F541, F542,
+//! `playback`), the lists of members (`members`).
 
+mod channels;
 mod denied;
 pub(crate) mod direct;
 mod files;
@@ -37,16 +38,20 @@ mod video;
 mod voice;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, FilePolicy, HistoryMode, MessageId,
-    PlaybackPolicy, Reply, ServerRight, SharePolicy, UserId,
+    ChannelAction, ChannelId, ChatMessage, HistoryMode, MessageId, Reply, ServerRight, UserId,
 };
 
+#[cfg(test)]
+pub(crate) use channels::fixtures as channel_fixtures;
+pub(crate) use channels::{ChannelPolicy, ChannelRules, Channels, Listed, Place};
 pub(crate) use denied::Denied;
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gestures::{Gesture, Seated};
-pub(crate) use gifs::{authorize_gif_library, authorize_gifs, feeds_gif_library};
-pub(crate) use layout::{visible_channels, visible_layout};
+pub(crate) use gifs::{
+    authorize_gif_browsing, authorize_gif_library, authorize_gifs, feeds_gif_library,
+};
+pub(crate) use layout::{VisibleLayout, seen_layout, visible_layout};
 pub(crate) use powers::{Decision, Powers, Why, WhyNot};
 pub(crate) use previews::{authorize_preview_settings, can_read_preview, sees_preview_settings};
 pub(crate) use profile::{
@@ -63,10 +68,10 @@ pub(crate) use server_photo::{
 pub(crate) use server_theme::authorize_server_theme;
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 #[cfg(test)]
-pub(crate) use table::tests::{channel_of, table_of, voice_of};
+pub(crate) use table::tests::table_of;
 pub(crate) use table::{RightsRevision, RightsTable, StoredRights};
 pub(crate) use video::can_see_watchers;
-pub(crate) use voice::{can_see_voice, voice_channel};
+pub(crate) use voice::can_see_voice;
 
 /// Who owns the targeted message, from the caller's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,8 +100,8 @@ pub(crate) struct Viewer {
     pub(crate) powers: Powers,
     /// History floor.
     pub(crate) history_floor: HistoryFloor,
-    /// Reserved channel where an admin moved them (F110): they see its voice,
-    /// not its chat, as long as they are there.
+    /// Channel that they do not see and where someone moved them (F110): they see
+    /// its voice, not its chat, as long as they are there.
     pub(crate) guest: Option<ChannelId>,
 }
 
@@ -111,53 +116,17 @@ impl Viewer {
     }
 }
 
-/// Settings of a place of chat that decide what each person sees of it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct ChannelPolicy {
-    /// Everyone, or reserved to admins.
-    pub(crate) audience: ChannelAudience,
-    /// Full history or since arrival.
-    pub(crate) history: HistoryMode,
-    /// Channel of the layout, or conversation as one of its participants
-    /// reaches it.
-    pub(crate) place: Place,
-}
-
-impl ChannelPolicy {
-    /// Policy of a channel of the layout.
-    pub(crate) fn of(channel: &ChannelInfo) -> Self {
-        Self {
-            audience: channel.audience,
-            history: channel.history,
-            place: Place::Layout,
-        }
-    }
-}
-
-/// Where a place of chat lives.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum Place {
-    /// Channel of the layout: the role and the history of the channel decide.
-    #[default]
-    Layout,
-    /// Conversation, as a participant whose floor is this one reaches it
-    /// (F320, F330): nothing at or under the floor is readable, and the
-    /// role gives nothing (`direct`).
-    Conversation(HistoryFloor),
-}
-
 /// Action subject to authorization. What is done against someone is a
 /// [`Gesture`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
-    /// Join this voice channel and speak there.
-    UseVoice(ChannelPolicy),
-    /// Read the history of this channel and write to it.
-    Chat(ChannelPolicy),
+    /// Do this in a channel, for the roles of its list (F604); built by
+    /// [`ChannelPolicy::action`]. Seeing it is reading it, joining its voice
+    /// and, until the lists of the chat are applied, writing and reacting.
+    In(ChannelAction, Listed),
     /// Create, rename, move, delete channels and categories.
     ManageChannels,
-    /// Set the bitrate, the history, the access, the rights and the formatting
-    /// of a channel (F199).
+    /// Read and change the settings of the channels (F604, F611).
     SetChannels,
     /// List the members that are not connected (F584).
     ListMembers,
@@ -174,29 +143,21 @@ pub(crate) enum Action {
     ManageConfig,
     /// Edit a message (F33).
     EditMessage(Ownership),
-    /// Write or read the chat of the reserved channel where one is only invited to
-    /// voice (F110): refused to everyone.
+    /// Write or read the chat of the channel where one is only invited to voice
+    /// (F110): refused to everyone.
     GuestChat,
     /// See the queue of a voice channel and who watches a share from outside,
     /// stop its music, clear its queue (F600).
     ModerateVoice,
-    /// Send a share or a webcam in a channel set up that way (F119, F469).
-    SendVideo(SharePolicy),
-    /// Launch music or a video in a channel set up that way (F541).
-    Launch(PlaybackPolicy),
-    /// Control the music and the videos asked for by others, and their order
-    /// (F522, F562).
+    /// Control the music and the videos asked for by others, and their order, in
+    /// a channel where one is not (F522, F562, F606).
     ControlPlayback,
     /// Lower the others while speaking in one's voice channel (F429).
     SpeakWithPriority,
-    /// Mention all readers of a channel with `@tous` (F114).
-    MentionEveryone,
     /// Remove an emoji from a message, for everyone who added it (F210).
     ClearReaction,
     /// Pin or unpin a message (F217).
     Pin,
-    /// Send files in a channel set up that way (F236).
-    SendFiles(FilePolicy),
     /// See the storage, set the quotas and clean up (F255 to F259).
     ManageStorage,
     /// Import, rename, remove GIFs of the library (F251).
@@ -205,27 +166,17 @@ pub(crate) enum Action {
     ManagePreviews,
 }
 
-/// Does someone with these powers see a channel of this audience (F74)?
-pub(crate) fn can_see_channel(powers: Powers, audience: ChannelAudience) -> bool {
-    sees(powers, audience).is_allowed()
+/// Does someone with these powers see a channel set by `policy` (F74, F604)?
+pub(crate) fn can_see_channel(powers: Powers, policy: &ChannelPolicy) -> bool {
+    decide(powers, policy.action(ChannelAction::View)).is_allowed()
 }
 
-/// Until the channels have their lists of roles, « everyone » is the role of
-/// everybody, visitors included, and « admins » the admin role.
-fn sees(powers: Powers, audience: ChannelAudience) -> Decision {
-    match audience {
-        ChannelAudience::Everyone => powers.everybody(),
-        ChannelAudience::Admins => powers.admins_only(),
-    }
-}
-
-/// Can `viewer` read this message of a channel set by `policy`? In
-/// "since arrival", a message predating their arrival never reaches them
-/// (F54, F55); the voice guest of a reserved channel reads none of them
-/// (F110). A request targeting an unreadable message by its identifier
-/// (react, pin, edit…) answers `not_found`, guests included, as
-/// for an unknown identifier: otherwise the difference with `forbidden`
-/// would reveal which identifiers exist.
+/// Can `viewer` read this message of a channel set by `policy`? In "since
+/// arrival", a message predating their arrival never reaches them (F54, F55);
+/// the voice guest of a channel reads none of them (F110). A request targeting
+/// an unreadable message by its identifier (react, pin, edit…) answers
+/// `not_found`, guests included, as for an unknown identifier: otherwise the
+/// difference with `forbidden` would reveal which identifiers exist.
 pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: MessageId) -> bool {
     if !can_read_chat(viewer, policy) {
         return false;
@@ -271,11 +222,11 @@ pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<Hi
     }
 }
 
-/// Does `viewer` read the chat (and the unread counts) of this channel? A voice guest of
-/// a reserved channel does not read its chat (F110).
+/// Does `viewer` read the chat (and the unread counts) of this channel? A voice
+/// guest does not (F110).
 pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
     match policy.place {
-        Place::Layout => can_see_channel(viewer.powers, policy.audience),
+        Place::Layout => can_see_channel(viewer.powers, &policy),
         // Whoever has a policy of it takes part in it: no role counts.
         Place::Conversation(_) => true,
     }
@@ -285,37 +236,33 @@ pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
 /// (refused with `forbidden`) or that of everyone. Only used for
 /// requests that name the channel, which the guest already knows; those that
 /// target a message go through `can_read_message`.
-pub(crate) fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPolicy) -> Action {
+fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPolicy) -> Action {
     if viewer.guest == Some(channel) && !can_read_chat(viewer, policy) {
         Action::GuestChat
     } else {
-        Action::Chat(policy)
+        policy.action(ChannelAction::View)
     }
+}
+
+/// Authorizes `viewer` to use the chat of this channel, or of a conversation
+/// that they take part in.
+pub(crate) fn authorize_chat(
+    viewer: Viewer,
+    channel: ChannelId,
+    policy: ChannelPolicy,
+) -> Result<(), Denied> {
+    let action = chat_action(viewer, channel, policy);
+    authorize_in(viewer.powers, policy, action)
 }
 
 /// May someone with these powers perform `action`, and why?
 pub(crate) fn decide(powers: Powers, action: Action) -> Decision {
     match action {
-        Action::UseVoice(policy) | Action::Chat(policy) => sees(powers, policy.audience),
+        Action::In(action, list) => powers.listed(action, list),
         Action::EditMessage(Ownership::Own) => Decision::Allowed(Why::Own),
         // Nobody edits another's message, not even an admin.
         Action::EditMessage(Ownership::Others) => Decision::Denied(WhyNot::NotOwn),
         Action::GuestChat => Decision::Denied(WhyNot::Guest),
-        Action::SendVideo(policy) => match policy {
-            SharePolicy::Everyone => powers.everybody(),
-            SharePolicy::Admins => powers.admins_only(),
-            SharePolicy::Nobody => Decision::Denied(WhyNot::Nobody),
-        },
-        Action::SendFiles(policy) => match policy {
-            FilePolicy::Everyone => powers.everybody(),
-            FilePolicy::Admins => powers.admins_only(),
-            FilePolicy::Nobody => Decision::Denied(WhyNot::Nobody),
-        },
-        Action::Launch(policy) => match policy {
-            PlaybackPolicy::Everyone => powers.everybody(),
-            PlaybackPolicy::Admins => powers.admins_only(),
-            PlaybackPolicy::Nobody => Decision::Denied(WhyNot::Nobody),
-        },
         Action::ManageChannels => powers.server(ServerRight::ManageChannels),
         Action::ClearReaction | Action::Pin => powers.server(ServerRight::ModerateMessages),
         Action::ModerateVoice | Action::SpeakWithPriority => {
@@ -329,7 +276,6 @@ pub(crate) fn decide(powers: Powers, action: Action) -> Decision {
         | Action::ManageServer
         | Action::ManageConfig
         | Action::ControlPlayback
-        | Action::MentionEveryone
         | Action::ManageStorage
         | Action::ManagePreviews => powers.admins_only(),
     }
@@ -339,6 +285,12 @@ pub(crate) fn decide(powers: Powers, action: Action) -> Decision {
 pub(crate) fn authorize(powers: Powers, action: Action) -> Result<(), Denied> {
     let refused = |why| Denied::action(action, why);
     decide(powers, action).or_refuse(refused).map(|_| ())
+}
+
+/// Does someone with these powers read the settings of the channels, and learn
+/// that they changed (F611)?
+pub(crate) fn sees_settings(powers: Powers) -> bool {
+    decide(powers, Action::SetChannels).is_allowed()
 }
 
 /// Authorizes an action of the chat in a place set by `policy`: the roles

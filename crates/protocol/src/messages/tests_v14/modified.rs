@@ -79,19 +79,13 @@ fn a_track_says_whose_sound_it_is() {
     }
 }
 
-/// F541: the right to launch, apart from the one to share.
+/// F541, F604: what the session may launch is said apart from what it may share.
 #[test]
 fn a_voice_channel_says_who_launches() {
-    let kind = ChannelKind::Voice {
-        bitrate: Bitrate::DEFAULT,
-        share: SharePolicy::Everyone,
-        webcam: SharePolicy::Everyone,
-        playback: PlaybackPolicy::Admins,
-    };
-    let frame = json!({"type": "voice", "bitrate": 64, "share": "everyone",
-                       "webcam": "everyone", "playback": "admins"});
-    assert_json(kind, frame.clone());
-    assert!(!accepts::<ChannelKind>(without(&frame, "playback")));
+    let can = |action: ChannelAction| ChannelActions::from_iter([action]);
+    assert_json(can(ChannelAction::Launch), json!(256));
+    assert_json(can(ChannelAction::Share), json!(64));
+    assert!(!can(ChannelAction::Share).contains(ChannelAction::Launch));
 }
 
 /// F542: without a word from the server, music is not there.

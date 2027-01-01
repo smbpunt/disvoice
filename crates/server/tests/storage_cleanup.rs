@@ -25,7 +25,7 @@ use storage_common::{
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\nhistory = \"full\"\n\
 [[channels]]\nname = \"archives\"\ntype = \"text\"\nhistory = \"full\"\n\
-[[channels]]\nname = \"réservé\"\ntype = \"text\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"réservé\"\ntype = \"text\"\nview = []\n";
 
 fn count(messages: u64, files: u64, bytes: u64) -> CleanupCount {
     CleanupCount {

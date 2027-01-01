@@ -7,8 +7,9 @@ mod support;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelInfo, ChannelKind,
+    Bitrate, CategoryId, CategoryName, ChannelAction, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChannelType, ErrorCode, HistoryMode, MessageBody, Position, ServerMessage,
+    SettingValue,
 };
 use support::{rejection, wait_for};
 
@@ -108,17 +109,14 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     );
     // F11: a voice channel takes the default bitrate, a text channel has none.
     let default_voice = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
-        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     assert_eq!(channels[1].kind, default_voice);
     assert_eq!(channels[0].kind, ChannelKind::Text);
-    // F53, F73: a channel created from the client is in "since arrival"
-    // and open to everyone.
+    // F53, F611: a channel created from the client follows the server: in
+    // "since arrival" and open to everyone here.
     assert!(channels.iter().all(|channel| {
-        channel.history == HistoryMode::SinceJoin && channel.audience == ChannelAudience::Everyone
+        channel.history == HistoryMode::SinceJoin && channel.can.contains(ChannelAction::Write)
     }));
 
     let salon = find(&channels, "salon");
@@ -196,24 +194,27 @@ async fn bitrate_is_set_on_voice_channels_only() {
     let (voice, text) = (find(&channels, "vocal"), find(&channels, "texte"));
     let bitrate = Bitrate::from_kbps(96).unwrap();
 
-    chief.set_channel_bitrate(voice, bitrate).await.unwrap();
+    chief
+        .set_channel_setting(voice, SettingValue::Bitrate { bitrate })
+        .await
+        .unwrap();
     let (_, channels) = next_layout(&mut chief).await;
+    assert_eq!(channels[0].kind, ChannelKind::Voice { bitrate });
     assert_eq!(
-        channels[0].kind,
-        ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate,
-            webcam: disvoice_protocol::SharePolicy::Everyone,
-        }
-    );
-    assert_eq!(
-        rejection(chief.set_channel_bitrate(text, bitrate).await),
+        rejection(
+            chief
+                .set_channel_setting(text, SettingValue::Bitrate { bitrate })
+                .await
+        ),
         ErrorCode::InvalidState
     );
     let unknown = ChannelId::new(999).unwrap();
     assert_eq!(
-        rejection(chief.set_channel_bitrate(unknown, bitrate).await),
+        rejection(
+            chief
+                .set_channel_setting(unknown, SettingValue::Bitrate { bitrate })
+                .await
+        ),
         ErrorCode::NotFound
     );
     chief.close().await.unwrap();
@@ -226,12 +227,7 @@ async fn bitrate_is_set_on_voice_channels_only() {
         .unwrap();
     assert_eq!(
         again.welcome().server.channels[0].kind,
-        ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate,
-            webcam: disvoice_protocol::SharePolicy::Everyone,
-        }
+        ChannelKind::Voice { bitrate }
     );
     restarted.shutdown().await;
 }

@@ -1,22 +1,23 @@
-//! Configuration document version 2: the whole administrable state of the
+//! Configuration document version 3: the whole administrable state of the
 //! server (F76), validated at construction.
 
 use std::collections::HashSet;
 use std::hash::Hash;
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelKind, ChannelName, FeatureState, GifLibraryState, HistoryMode, PriorityAttenuation,
-    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoLimits,
+    BanExpiry, CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, FeatureState,
+    GifLibraryState, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, RoleName,
+    ServerName, StorageLimits, VideoLimits,
 };
 
 use super::{MaxUsers, NetworkConfig};
+use crate::channel_settings::{DefaultSettings, OwnSettings, resolve};
 use crate::link_preview::domains::DomainLists;
 use crate::playback::settings::PlaybackSettings;
 use crate::server_info::DirectFeatures;
 
 /// Only version of the file format accepted by the engine.
-pub(crate) const SUPPORTED_VERSION: i64 = 2;
+pub(crate) const SUPPORTED_VERSION: i64 = 3;
 
 /// Server settings that can be changed live.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,8 +26,6 @@ pub(crate) struct ServerSettings {
     pub(crate) name: ServerName,
     /// Maximum number of connected users.
     pub(crate) max_users: MaxUsers,
-    /// Bitrate of new voice channels.
-    pub(crate) default_bitrate: Bitrate,
     /// Limits of the videos, one set for the whole server (F125, F470, F472,
     /// F473).
     pub(crate) video: VideoLimits,
@@ -64,24 +63,39 @@ pub(crate) struct BanEntry {
     pub(crate) expiry: BanExpiry,
 }
 
-/// Own settings of a channel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Roles of a list, by their names, as the file quotes them: each once, in the
+/// order of the names, so that two lists that say the same are equal.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct RoleNames(Vec<RoleName>);
+
+impl RoleNames {
+    /// These roles.
+    pub(crate) fn new(names: impl IntoIterator<Item = RoleName>) -> Self {
+        let mut names: Vec<RoleName> = names.into_iter().collect();
+        names.sort_by(|one, other| one.as_str().cmp(other.as_str()));
+        names.dedup();
+        Self(names)
+    }
+
+    /// Their names.
+    pub(crate) fn as_slice(&self) -> &[RoleName] {
+        &self.0
+    }
+}
+
+/// Settings of the server, as the file writes them.
+pub(crate) type NamedDefaults = DefaultSettings<RoleNames>;
+
+/// Settings of a category or of a channel, as the file writes them.
+pub(crate) type NamedOwn = OwnSettings<RoleNames>;
+
+/// What a channel is and how it is set.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ChannelSettings {
-    /// Text, or voice with its bitrate and its rights to share, to send a
-    /// webcam and to launch music or a video.
-    pub(crate) kind: ChannelKind,
-    /// Full history or since arrival.
-    pub(crate) history: HistoryMode,
-    /// Everyone, or reserved to admins.
-    pub(crate) audience: ChannelAudience,
-    /// Formatted or raw text (F199).
-    pub(crate) formatting: ChannelFormatting,
-    /// Who sends files (F236).
-    pub(crate) files: disvoice_protocol::FilePolicy,
-    /// How long its files are kept (F258).
-    pub(crate) keep_files: Retention,
-    /// How long its messages are kept (F258).
-    pub(crate) keep_messages: Retention,
+    /// Voice or text.
+    pub(crate) channel_type: ChannelType,
+    /// Its settings; what it does not have follows its category or the server.
+    pub(crate) own: NamedOwn,
 }
 
 /// Channel of the document.
@@ -92,7 +106,7 @@ pub(crate) struct ChannelEntry {
     pub(crate) id: Option<ChannelId>,
     /// Displayed name.
     pub(crate) name: ChannelName,
-    /// Type, bitrate, history, access.
+    /// Type and settings.
     pub(crate) settings: ChannelSettings,
 }
 
@@ -103,6 +117,8 @@ pub(crate) struct CategoryEntry {
     pub(crate) id: Option<CategoryId>,
     /// Displayed name.
     pub(crate) name: CategoryName,
+    /// Its settings.
+    pub(crate) own: NamedOwn,
     /// Channels of the category, in order.
     pub(crate) channels: Vec<ChannelEntry>,
 }
@@ -110,8 +126,10 @@ pub(crate) struct CategoryEntry {
 /// Raw content of a document, before validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DocumentParts {
-    /// Name, maximum users, default bitrate.
+    /// Name, maximum users, limits.
     pub(crate) settings: ServerSettings,
+    /// Settings that every channel follows, section `[defaults]` (F604, F611).
+    pub(crate) defaults: NamedDefaults,
     /// Address and ports, applied at restart only (F79).
     pub(crate) network: NetworkConfig,
     /// Domains allowed and blocked for the link previews, `allowed_domains`
@@ -177,7 +195,12 @@ impl ConfigDocument {
         })
     }
 
-    /// Name, maximum users, default bitrate.
+    /// Settings that every channel follows.
+    pub(crate) fn defaults(&self) -> &NamedDefaults {
+        &self.parts.defaults
+    }
+
+    /// Name, maximum users, limits.
     pub(crate) fn settings(&self) -> &ServerSettings {
         &self.parts.settings
     }
@@ -210,6 +233,43 @@ impl ConfigDocument {
     /// Categories and their channels.
     pub(crate) fn categories(&self) -> &[CategoryEntry] {
         &self.parts.categories
+    }
+
+    /// Every role that a list quotes, as often as it does.
+    pub(crate) fn listed_roles(&self) -> impl Iterator<Item = &RoleName> {
+        let channels = all_channels(self.channels(), self.categories());
+        let owns = self.categories().iter().map(|category| &category.own);
+        let owns = owns.chain(channels.map(|channel| &channel.settings.own));
+        let own = owns.flat_map(|own| own.allowed.iter().filter_map(|(_, list)| list.own()));
+        let server = self.defaults().allowed.iter().map(|(_, list)| list);
+        server.chain(own).flat_map(RoleNames::as_slice)
+    }
+
+    /// How long the files, then the messages, of each channel that has an
+    /// identifier are kept, whatever says so.
+    pub(crate) fn retentions(&self) -> impl Iterator<Item = (ChannelId, (Retention, Retention))> {
+        let outside = self.channels().iter().map(|channel| (None, channel));
+        let inside = self.categories().iter().flat_map(|category| {
+            let channels = category.channels.iter();
+            channels.map(move |channel| (Some(&category.own), channel))
+        });
+        let defaults = self.defaults();
+        outside
+            .chain(inside)
+            .filter_map(move |(category, channel)| {
+                let own = &channel.settings.own;
+                let (files, _) = resolve(
+                    &defaults.keep_files,
+                    category.map(|category| &category.keep_files),
+                    Some(&own.keep_files),
+                );
+                let (messages, _) = resolve(
+                    &defaults.keep_messages,
+                    category.map(|category| &category.keep_messages),
+                    Some(&own.keep_messages),
+                );
+                Some((channel.id?, (*files, *messages)))
+            })
     }
 }
 

@@ -45,7 +45,7 @@ fn assert_server(message: PriorityEvent, expected: Value) {
 }
 
 fn snapshot_json() -> Value {
-    json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
+    json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
            "categories": [], "channels": [], "users": [],
            "voice_states": [{"user_id": 1, "channel_id": 4, "server_mute": "unmuted",
                              "self_voice": "open"}],

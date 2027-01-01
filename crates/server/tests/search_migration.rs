@@ -10,6 +10,7 @@ mod support;
 
 use std::path::Path;
 
+use common::settings::open_migrated;
 use common::{Client, config, start_server};
 use policy_common::{channel_named, post};
 use reaction_common::CHANNELS;
@@ -19,17 +20,19 @@ use search_common::{SERVER, bodies, first_page};
 /// Database file in the data folder of the server.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Takes a database back to version 7, the last migration (0026) first.
+/// Takes a database back before migration 0030.
+const BEFORE_0030: &str = include_str!("common/before_0030.sql");
+
+/// Takes a database back to version 7, the last migration (0026) first, once
+/// back before 0030.
 const DOWNGRADE: &str = "DROP TABLE role_rights;
      DROP TABLE role_holders;
      DROP TABLE roles;
      CREATE TABLE admin_keys (public_key BLOB PRIMARY KEY, added_at INTEGER NOT NULL);
      DROP TABLE playback_notes;
-     ALTER TABLE channels DROP COLUMN playback;
      ALTER TABLE settings DROP COLUMN companion_key;
      ALTER TABLE settings DROP COLUMN playback_enabled;
      DROP TABLE server_theme;
-     ALTER TABLE channels DROP COLUMN webcam;
      ALTER TABLE settings DROP COLUMN webcam_max_bitrate_kbps;
      ALTER TABLE settings DROP COLUMN webcam_max_definition;
      ALTER TABLE settings DROP COLUMN webcams_per_channel;
@@ -96,6 +99,7 @@ const DOWNGRADE: &str = "DROP TABLE role_rights;
 /// use before T64.
 fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
+    connection.execute_batch(BEFORE_0030).unwrap();
     connection.execute_batch(DOWNGRADE).unwrap();
     for body in bodies {
         connection
@@ -128,6 +132,7 @@ async fn a_database_migrated_from_0007_is_searchable() {
     downgrade_and_fill(data.path(), author, channel, &existing);
 
     let server = start_server(config(CHANNELS), data.path()).await;
+    open_migrated(&server, full).await;
     let mut session = alice
         .connect(server.local_addr(), "alice", None)
         .await

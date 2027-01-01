@@ -112,6 +112,9 @@ impl Online<'_> {
             ErrorCode::NotFound
             | ErrorCode::InvalidState
             | ErrorCode::RoleCycle
+            | ErrorCode::ChannelWouldOpen
+            | ErrorCode::HoldsHiddenChannel
+            | ErrorCode::ChannelWouldBeHidden
             | ErrorCode::Forbidden
             | ErrorCode::UnsupportedVersion { .. }
             | ErrorCode::MalformedMessage

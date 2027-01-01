@@ -89,6 +89,13 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::NotFound => "Introuvable (supprimé entre-temps ?)",
         ErrorCode::InvalidState => "Action impossible pour l'instant",
         ErrorCode::RoleCycle => "Impossible : ce rôle a déjà les droits de celui-ci",
+        ErrorCode::ChannelWouldOpen => {
+            "Impossible : des rôles qui ne voient pas ce canal le verraient. Seul un admin peut le faire."
+        }
+        ErrorCode::HoldsHiddenChannel => {
+            "Impossible : cette catégorie contient un canal que vous ne voyez pas"
+        }
+        ErrorCode::ChannelWouldBeHidden => "Impossible : vous ne verriez pas le canal créé ici",
         ErrorCode::HandshakeTimeout => "Le serveur n'a pas reçu de réponse à temps",
         ErrorCode::Internal => "Erreur interne du serveur",
         ErrorCode::InvalidConfig { line, message } => {

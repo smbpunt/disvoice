@@ -2,22 +2,18 @@
 //! (F119, F469, F474), who stops one (F124, F477), who learns who watches a
 //! share (F460).
 
-use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelKind, ErrorCode, SharePolicy, UserId, VideoKind,
-};
+use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, UserId, VideoKind};
 
 use super::{
-    Action, Denied, Gesture, Ownership, RightsTable, Seated, Viewer, can_see_voice, decide,
-    voice_channel,
+    Action, ChannelPolicy, Denied, Gesture, Ownership, RightsTable, Seated, Viewer, can_see_voice,
+    decide,
 };
 
-/// Right to send a video of this kind in a channel of this kind; a text
-/// channel carries none.
-pub(crate) fn video_policy(channel: ChannelKind, video: VideoKind) -> SharePolicy {
-    match (channel, video) {
-        (ChannelKind::Voice { share, .. }, VideoKind::Share) => share,
-        (ChannelKind::Voice { webcam, .. }, VideoKind::Webcam) => webcam,
-        (ChannelKind::Text, VideoKind::Share | VideoKind::Webcam) => SharePolicy::Nobody,
+/// Sending a video of this kind, each with its own list.
+fn sending(video: VideoKind) -> ChannelAction {
+    match video {
+        VideoKind::Share => ChannelAction::Share,
+        VideoKind::Webcam => ChannelAction::Webcam,
     }
 }
 
@@ -28,26 +24,26 @@ pub(crate) fn can_see_watchers(
     viewer: Viewer,
     share: Ownership,
     channel: ChannelId,
-    audience: ChannelAudience,
+    policy: &ChannelPolicy,
 ) -> bool {
     let concerned = match share {
         Ownership::Own => true,
         Ownership::Others => decide(viewer.powers, Action::ModerateVoice).is_allowed(),
     };
-    concerned && can_see_voice(viewer, channel, audience)
+    concerned && can_see_voice(viewer, channel, policy)
 }
 
 impl RightsTable {
     /// May `user` send a video of this kind in this channel (F119, F469)? The
-    /// channel first, as [`voice_channel`] says.
+    /// channel first, as [`RightsTable::voice_channel`] says.
     pub(crate) fn may_send_video(
         &self,
         user: UserId,
         id: ChannelId,
         video: VideoKind,
     ) -> Result<(), ErrorCode> {
-        let kind = voice_channel(self.layout(), id)?.kind;
-        Ok(self.authorize(user, Action::SendVideo(video_policy(kind, video)))?)
+        let policy = &self.voice_channel(id)?.policy;
+        Ok(self.authorize(user, policy.action(sending(video)))?)
     }
 
     /// May `by` stop a video of `sender`, theirs or in a channel they see (F124,
@@ -60,49 +56,36 @@ impl RightsTable {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{Bitrate, ErrorCode, ServerRight};
+    use disvoice_protocol::{HistoryMode, ServerRight};
 
     use super::*;
+    use crate::channel_settings::fixtures::lists;
+    use crate::rights::channel_fixtures::{open_policy, policy_with, reserved_policy};
+    use crate::rights::fixtures::{EVERYONE, MEMBER};
     use crate::rights::{HistoryFloor, Powers, authorize};
 
-    fn authorize_video(powers: Powers, policy: SharePolicy) -> Result<(), Denied> {
-        authorize(powers, Action::SendVideo(policy))
-    }
-
-    const POLICIES: [SharePolicy; 3] = [
-        SharePolicy::Everyone,
-        SharePolicy::Admins,
-        SharePolicy::Nobody,
-    ];
-
-    /// F474, right: that of the webcams is apart from that of the shares, and
-    /// a text channel carries neither.
+    /// F474, F604: each kind of video follows its own list, apart from the other.
     #[test]
-    fn each_kind_of_video_has_its_own_right() {
-        for share in POLICIES {
-            for webcam in POLICIES {
-                let voice = ChannelKind::Voice {
-                    playback: disvoice_protocol::PlaybackPolicy::default(),
-                    bitrate: Bitrate::DEFAULT,
-                    share,
-                    webcam,
-                };
-                assert_eq!(video_policy(voice, VideoKind::Share), share);
-                assert_eq!(video_policy(voice, VideoKind::Webcam), webcam);
-                for video in [VideoKind::Share, VideoKind::Webcam] {
-                    assert_eq!(video_policy(ChannelKind::Text, video), SharePolicy::Nobody);
-                }
+    fn a_video_is_sent_by_those_its_own_list_names() {
+        let choices: [&[u64]; 3] = [&[EVERYONE], &[MEMBER], &[]];
+        for (shares, members_share) in choices.into_iter().zip([true, true, false]) {
+            for (webcams, members_show) in choices.into_iter().zip([true, true, false]) {
+                let policy = policy_with(lists(&[
+                    (ChannelAction::Share, shares),
+                    (ChannelAction::Webcam, webcams),
+                ]));
+                let sends = |powers, video| authorize(powers, policy.action(sending(video)));
+                let member = [VideoKind::Share, VideoKind::Webcam]
+                    .map(|video| sends(Powers::member(), video).is_ok());
+                assert_eq!(member, [members_share, members_show]);
+                let admin = [VideoKind::Share, VideoKind::Webcam]
+                    .map(|video| sends(Powers::admin(), video).is_ok());
+                assert_eq!(admin, [true, true]);
             }
         }
-    }
-
-    #[test]
-    fn a_video_is_sent_by_those_its_right_names() {
-        let allowed = |powers| POLICIES.map(|policy| authorize_video(powers, policy).is_ok());
-        assert_eq!(allowed(Powers::member()), [true, false, false]);
-        assert_eq!(allowed(Powers::admin()), [true, true, false]);
-        let denied = authorize_video(Powers::member(), SharePolicy::Admins).unwrap_err();
-        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+        let reserved = policy_with(lists(&[(ChannelAction::Share, &[])]));
+        let denied = authorize(Powers::member(), reserved.action(ChannelAction::Share));
+        assert_eq!(ErrorCode::from(denied.unwrap_err()), ErrorCode::Forbidden);
     }
 
     /// F460, F600: the sharer and those who moderate the voice, nobody else, and
@@ -110,7 +93,9 @@ mod tests {
     #[test]
     fn watchers_are_told_to_the_sharer_and_the_moderators() {
         let channel = ChannelId::new(2).unwrap();
-        let sees = |viewer, share, audience| can_see_watchers(viewer, share, channel, audience);
+        let sees = |viewer, share, policy: &ChannelPolicy| {
+            can_see_watchers(viewer, share, channel, policy)
+        };
         let viewer = |powers| Viewer::new(powers, HistoryFloor::default());
         let (member, admin) = (viewer(Powers::member()), viewer(Powers::admin()));
         let moderator = viewer(Powers::with(ServerRight::ModerateVoice));
@@ -128,8 +113,9 @@ mod tests {
             (admin, own, [true, true]),
             (admin, others, [true, true]),
         ] {
-            let seen = [ChannelAudience::Everyone, ChannelAudience::Admins]
-                .map(|audience| sees(viewer, share, audience));
+            let history = HistoryMode::Full;
+            let seen = [open_policy(history), reserved_policy(history)]
+                .map(|policy| sees(viewer, share, &policy));
             assert_eq!(seen, expected, "{viewer:?} {share:?}");
         }
     }

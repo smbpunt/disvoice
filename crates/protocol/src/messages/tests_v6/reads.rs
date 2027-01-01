@@ -118,15 +118,7 @@ fn gif_settings_read_shapes() {
 }
 
 #[test]
-fn file_policy_and_quota_scope_read_shapes() {
-    let nobody = files(FileRequest::SetChannelFiles {
-        channel_id: channel(2),
-        files: FilePolicy::Nobody,
-    });
-    assert_frame(
-        nobody,
-        json!({"request_id": 1, "type": "set_channel_files", "channel_id": 2, "files": "nobody"}),
-    );
+fn quota_scope_read_shapes() {
     let member = json!({"code": "storage_quota_reached", "scope": "member"});
     let error = ErrorCode::StorageQuotaReached {
         scope: QuotaScope::Member,

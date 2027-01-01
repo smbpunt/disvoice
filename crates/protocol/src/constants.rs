@@ -14,9 +14,15 @@ pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
 /// Default UDP port of the audio transport (WebRTC).
 pub const DEFAULT_AUDIO_PORT: u16 = 7444;
 
-/// Maximum size of a WebSocket frame, in bytes. Beyond it, the connection
-/// is closed.
+/// Maximum size of a WebSocket frame, in bytes: everything a client sends,
+/// beyond which the server closes the connection, and everything the server
+/// sends but its state (see [`MAX_STATE_FRAME_BYTES`]).
 pub const MAX_FRAME_BYTES: usize = 64 * 1024;
+
+/// Maximum size, in bytes, of the two frames that carry the whole state of
+/// the server, `welcome` and `view_refreshed`. It is what a client accepts to
+/// receive, and closes the connection beyond.
+pub const MAX_STATE_FRAME_BYTES: usize = 128 * 1024;
 
 /// Number of messages per history page (F32).
 pub const HISTORY_PAGE_SIZE: usize = 50;

@@ -17,6 +17,9 @@ use crate::audio::MUSIC_FULL_LEVEL;
 use crate::audio::test_signals::{amplitude_at, near};
 use program::Program;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
+
 /// Amplitude of the pieces.
 const LOUD: f32 = 0.4;
 
@@ -33,8 +36,8 @@ const TAIL: usize = 9_600;
 /// Server with two voice channels, and its music program, connected.
 async fn server(data: &Path) -> RunningServer {
     let config = format!(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+        "name = \"Chez nous\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [playback]\ncompanion_key = \"{}\"\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\

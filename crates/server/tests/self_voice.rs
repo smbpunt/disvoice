@@ -6,9 +6,10 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use common::settings::{Whom, allow};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ClientMessage, ErrorCode, SelfVoice, ServerMessage, VoiceJoinReason,
+    ChannelAction, ClientMessage, ErrorCode, SelfVoice, ServerMessage, VoiceJoinReason,
 };
 use voice_common::{Member, start, start_with_admin};
 
@@ -120,7 +121,7 @@ async fn self_voice_follows_channel_visibility() {
     let mut chief = Member::connect_as(&server, chief_client, "chef").await;
     chief
         .connection
-        .set_channel_audience(reserved, ChannelAudience::Admins)
+        .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let mut bob = Member::connect(&server, "bob").await;

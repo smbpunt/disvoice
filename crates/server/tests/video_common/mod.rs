@@ -6,11 +6,12 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ServerMessage, ServerSnapshot, ShareAudio, SharePolicy, ShareSource,
+    ChannelId, ClientMessage, ServerMessage, ServerSnapshot, ShareAudio, ShareSource,
     ShareStopReason, UserId, VideoEvent, VideoRequest,
 };
 
 use crate::common::Client;
+use crate::common::settings::Whom;
 use crate::voice_common::{Member, VoiceServer, join, set_views, start_with_webcam_right};
 
 pub fn start_share() -> ClientMessage {
@@ -56,7 +57,7 @@ pub fn webcam_stopped(
 
 /// Server whose voice channels give this right to send a webcam, and its
 /// admin, connected.
-pub async fn server_and_admin(right: SharePolicy) -> (VoiceServer, Member) {
+pub async fn server_and_admin(right: Whom) -> (VoiceServer, Member) {
     let client = Client::new();
     let server = start_with_webcam_right(&client, right).await;
     let admin = Member::connect_as(&server, client, "chef").await;

@@ -6,10 +6,10 @@ mod video_common;
 mod voice_common;
 
 use common::Client;
+use common::settings::Whom;
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, ServerMessage, SharePolicy, UserId, VideoEvent, VideoView, ViewAudio,
-    ViewVersion,
+    ClientMessage, ServerMessage, UserId, VideoEvent, VideoView, ViewAudio, ViewVersion,
 };
 use video_common::{received, seated, server_and_admin, start_share, start_webcam};
 use voice_common::{Member, VoiceServer, full_view, join, set_views, webcam_view};
@@ -45,7 +45,7 @@ async fn watch(viewer: &mut Member, sharer: &Member, version: ViewVersion) {
 
 /// Alice shares in the lobby, where bob is too; the server and its admin.
 async fn scene() -> (VoiceServer, Member, Member, Member) {
-    let (server, admin) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, admin) = server_and_admin(Whom::Everyone).await;
     let mut alice = seated(&server, "alice", server.lobby).await;
     let bob = seated(&server, "bob", server.lobby).await;
     alice.request(start_share()).await.unwrap();

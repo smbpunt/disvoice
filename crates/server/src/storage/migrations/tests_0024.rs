@@ -3,19 +3,17 @@
 //! every channel lets everyone send a webcam, and the columns hold the values
 //! of the requirements only (F469, F470, F472, F473).
 
-use disvoice_protocol::{Bitrate, ChannelKind, SharePolicy, VideoBitrate, VideoLimits};
+use disvoice_protocol::{VideoBitrate, VideoLimits};
 use rusqlite::Connection;
 
 use super::migrate_to;
-use crate::server_info::{LayoutStore, SettingsStore};
+use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 
 /// Database file in version 23: settings with a bitrate of their own, a
-/// voice channel closed to the shares, a text channel; then opened by the
-/// server, which migrates it.
-fn populated_0023(folder: &std::path::Path) -> SqliteStore {
-    let path = folder.join("base.sqlite");
-    let mut connection = Connection::open(&path).unwrap();
+/// voice channel closed to the shares, a text channel.
+fn populated_0023(path: &std::path::Path) -> Connection {
+    let mut connection = Connection::open(path).unwrap();
     migrate_to(&mut connection, 23).unwrap();
     connection
         .execute_batch(
@@ -25,39 +23,41 @@ fn populated_0023(folder: &std::path::Path) -> SqliteStore {
              VALUES ('vocal', 'voice', 96, 0, 'nobody'), ('texte', 'text', NULL, 1, 'everyone');",
         )
         .unwrap();
-    drop(connection);
-    SqliteStore::open(&path).unwrap()
+    connection
 }
 
 #[test]
 fn an_existing_database_reads_with_the_default_values() {
     let folder = tempfile::tempdir().unwrap();
-    let store = populated_0023(folder.path());
+    let path = folder.path().join("base.sqlite");
+    let mut connection = populated_0023(&path);
+    // The settings of the channels are elsewhere from version 30 on.
+    migrate_to(&mut connection, 24).unwrap();
+    let rights: Vec<(String, String)> = connection
+        .prepare("SELECT share, webcam FROM channels ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let everyone = || "everyone".to_owned();
+    assert_eq!(
+        rights,
+        [("nobody".to_owned(), everyone()), (everyone(), everyone())]
+    );
+    drop(connection);
+    let store = SqliteStore::open(&path).unwrap();
     let limits = VideoLimits {
         share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
         ..VideoLimits::default()
     };
     assert_eq!(store.server_settings().unwrap().video, limits);
-    let kinds: Vec<ChannelKind> = store
-        .layout()
-        .unwrap()
-        .channels
-        .iter()
-        .map(|channel| channel.kind)
-        .collect();
-    let voice = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        bitrate: Bitrate::from_kbps(96).unwrap(),
-        share: SharePolicy::Nobody,
-        webcam: SharePolicy::Everyone,
-    };
-    assert_eq!(kinds, [voice, ChannelKind::Text]);
 }
 
 #[test]
 fn only_the_values_of_the_requirements_are_stored() {
     let mut connection = Connection::open_in_memory().unwrap();
-    super::migrate(&mut connection).unwrap();
+    migrate_to(&mut connection, 24).unwrap();
     connection
         .execute_batch(
             "INSERT INTO settings (id, name, created_at) VALUES (1, 'Serveur', 0);

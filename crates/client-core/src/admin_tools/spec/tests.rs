@@ -98,6 +98,31 @@ fn configuration_tools_name_the_storage_settings() {
     );
 }
 
+/// F604, F611: the configuration tools name the lists and the settings of
+/// `[defaults]`, what a category or a channel has of its own, and who is in an
+/// empty list.
+#[test]
+fn configuration_tools_describe_the_settings_of_the_channels() {
+    let read = ToolName::ReadConfig.spec().description;
+    for key in [
+        "[defaults]",
+        "view (voir et rejoindre)",
+        "write (écrire)",
+        "react (réagir)",
+        "send_files (envoyer des fichiers",
+        "mention_everyone (@tous)",
+        "speak (parler)",
+        "liste de noms de rôles",
+        "[\"Tout le monde\"] ouvre à tous",
+        "[] réserve aux admins",
+        "history (\"since_join\" ou \"full\")",
+        "formatting (\"enabled\" ou \"disabled\")",
+        "bitrate_kbps",
+    ] {
+        assert!(read.contains(key), "{key}");
+    }
+}
+
 /// F371: the configuration tools name `[direct_messages]` and
 /// `server_photo`, and say that no conversation is in the TOML; the
 /// storage tools name the purge of the direct messages.
@@ -224,8 +249,9 @@ fn configuration_tools_describe_the_priority_attenuation() {
 fn configuration_tools_describe_the_videos() {
     let read = ToolName::ReadConfig.spec().description;
     for key in [
-        "share (qui partage son écran)",
-        "webcam (qui allume sa webcam)",
+        "share (partager son écran)",
+        "webcam (allumer sa webcam)",
+        "Retirer un rôle de share ou de webcam arrête aussitôt les partages",
         "share_max_definition (\"720p\", \"1080p\" ou \"1440p\", par défaut \"1440p\")",
         "share_max_frame_rate (30 ou 60, par défaut 60)",
         "share_max_bitrate_kbps (de 1000 à 20000, par défaut 8000)",
@@ -244,13 +270,14 @@ fn configuration_tools_describe_the_videos() {
 fn configuration_tools_describe_the_music_and_videos() {
     let read = ToolName::ReadConfig.spec().description;
     for key in [
-        "par canal vocal, playback",
-        "\"nobody\", qui vaut aussi pour les admins",
+        "launch (lancer musique et vidéos)",
+        "control (contrôler celles des autres)",
+        "personne n'en lance, admins compris",
         "[playback]",
         "companion_key (facultatif : clé publique Ed25519",
         "64 caractères hexadécimaux",
         "Ne jamais inventer cette clé",
-        "Retirer un droit de lancer, ou désactiver, arrête aussitôt ce qui n'est \
+        "Retirer un rôle de launch, ou désactiver, arrête aussitôt ce qui n'est \
          plus permis, lecture en cours et file comprises.",
         "Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.",
     ] {

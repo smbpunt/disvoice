@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest,
-    PlaybackRequest, PriorityRequest, ServerMessage, VideoRequest, VoiceLeaveReason,
+    PlaybackRequest, PriorityRequest, ServerMessage, SettingsRequest, VideoRequest,
+    VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -111,11 +112,12 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::RenameChannel { .. }
         | ClientMessage::MoveChannel { .. }
         | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. }
-        | ClientMessage::SetChannelHistory { .. }
-        | ClientMessage::SetChannelAudience { .. }
-        | ClientMessage::SetChannelShare { .. }
-        | ClientMessage::SetChannelFormatting { .. }
+        // `[defaults]`, categories and channels of the file (F611).
+        | ClientMessage::Settings(
+            SettingsRequest::SetSetting { .. }
+            | SettingsRequest::ResetSetting { .. }
+            | SettingsRequest::ResetSettings { .. },
+        )
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
         | ClientMessage::Roles(_)
@@ -125,10 +127,8 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::LinkPreview(LinkPreviewRequest::SetLinkPreviewSettings(_))
         // `priority_attenuation_percent` of the file (F438).
         | ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. })
-        // `webcam` of a channel and limits of the videos, in the file (F475).
-        | ClientMessage::Video(
-            VideoRequest::SetChannelWebcam { .. } | VideoRequest::SetVideoLimits { .. },
-        ) => true,
+        // Limits of the videos, in the file (F475).
+        | ClientMessage::Video(VideoRequest::SetVideoLimits { .. }) => true,
         ClientMessage::Files(request) => file_request_touches_config(request),
         ClientMessage::Playback(request) => playback_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
@@ -178,18 +178,16 @@ fn touches_config(message: &ClientMessage) -> bool {
         )
         // The theme of the server is not in the file (F512).
         | ClientMessage::Theme(_)
+        | ClientMessage::Settings(SettingsRequest::FetchSettings { .. })
         | ClientMessage::Members(_) => false,
     }
 }
 
 /// Same question for the requests of protocol 6: their settings are in the
-/// file (F236, F252, F258, F259).
+/// file (F252, F259).
 fn file_request_touches_config(request: &FileRequest) -> bool {
     match request {
-        FileRequest::SetChannelFiles { .. }
-        | FileRequest::SetChannelRetention { .. }
-        | FileRequest::SetStorageLimits(_)
-        | FileRequest::SetGifLibrary { .. } => true,
+        FileRequest::SetStorageLimits(_) | FileRequest::SetGifLibrary { .. } => true,
         FileRequest::BeginUpload(_)
         | FileRequest::CancelUpload { .. }
         | FileRequest::FetchGifs(_)
@@ -203,13 +201,11 @@ fn file_request_touches_config(request: &FileRequest) -> bool {
     }
 }
 
-/// Same question for the requests of protocol 14: the right of a channel and
-/// the switch of the server are in the file (F541, F542).
+/// Same question for the requests of protocol 14: the switch of the server is
+/// in the file (F542).
 fn playback_request_touches_config(request: &PlaybackRequest) -> bool {
     match request {
-        PlaybackRequest::SetChannelPlayback { .. } | PlaybackRequest::SetPlaybackEnabled { .. } => {
-            true
-        }
+        PlaybackRequest::SetPlaybackEnabled { .. } => true,
         PlaybackRequest::StartPlayback { .. }
         | PlaybackRequest::SearchPlayback { .. }
         | PlaybackRequest::ControlPlayback { .. }
@@ -300,7 +296,10 @@ async fn end(context: &Context, caller: Caller, session: &Authenticated) {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{CategoryName, ChannelId, ChannelName, MessageBody, ServerName};
+    use disvoice_protocol::{
+        CategoryName, ChannelAction, ChannelId, ChannelName, MessageBody, RoleIds, ServerName,
+        SettingValue, SettingsRequest, SettingsScope,
+    };
 
     use super::*;
 
@@ -321,14 +320,20 @@ mod tests {
             ClientMessage::Unban {
                 public_key: disvoice_protocol::PublicKey::from_bytes([1; 32]),
             },
-            ClientMessage::SetChannelShare {
-                channel_id,
-                share: disvoice_protocol::SharePolicy::Admins,
-            },
+            ClientMessage::Settings(SettingsRequest::SetSetting {
+                scope: SettingsScope::Server,
+                value: SettingValue::Allowed {
+                    action: ChannelAction::Share,
+                    roles: RoleIds::default(),
+                },
+            }),
         ];
         assert!(touching.iter().all(touches_config));
         let silent = [
             ClientMessage::Config(ConfigRequest::GetConfig),
+            ClientMessage::Settings(SettingsRequest::FetchSettings {
+                scope: SettingsScope::Server,
+            }),
             ClientMessage::LeaveVoice,
             ClientMessage::ServerMute {
                 user_id: disvoice_protocol::UserId::new(2).unwrap(),

@@ -7,12 +7,13 @@ mod common;
 mod policy_common;
 mod support;
 
+use common::settings::{Whom, allow};
 use common::{Client, config, start_server};
 use disvoice_client_core::Connection;
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelName, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
-    ServerSnapshot, SpeakingState, UnreadCount, UserId, VoiceState,
+    ChannelAction, ChannelId, ChannelName, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
+    ServerSnapshot, SettingValue, SpeakingState, UnreadCount, UserId, VoiceState,
 };
 use disvoice_server::RunningServer;
 use policy_common::{
@@ -56,12 +57,17 @@ async fn setup() -> Setup {
     let (public, secret, salon, coulisses) =
         (id("public"), id("secret"), id("salon"), id("coulisses"));
     chief
-        .set_channel_history(secret, HistoryMode::Full)
+        .set_channel_setting(
+            secret,
+            SettingValue::History {
+                history: HistoryMode::Full,
+            },
+        )
         .await
         .unwrap();
     for reserved in [secret, coulisses] {
         chief
-            .set_channel_audience(reserved, ChannelAudience::Admins)
+            .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
             .await
             .unwrap();
     }
@@ -185,7 +191,8 @@ async fn a_member_receives_nothing_from_a_reserved_channel() {
     reserved_activity(&mut setup, &mut deputy).await;
     let received = collect_until(&mut member, created_text("témoin")).await;
     setup.assert_hidden(&received);
-    assert!(received.iter().any(is_layout), "{received:?}");
+    // Not even told that something changed.
+    assert!(!received.iter().any(is_layout), "{received:?}");
 
     // Each request targeting the reserved channel: `not_found`.
     let secret = setup.secret;
@@ -321,7 +328,7 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
 
     let chief = &mut setup.chief;
     chief
-        .set_channel_audience(salon, ChannelAudience::Admins)
+        .set_channel_setting(salon, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let left = ServerMessage::VoiceLeft {
@@ -338,12 +345,12 @@ async fn a_channel_made_reserved_then_public_at_runtime() {
 
     let first = post(chief, public, "avant").await;
     chief
-        .set_channel_audience(public, ChannelAudience::Admins)
+        .set_channel_setting(public, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let second = post(chief, public, "pendant").await;
     chief
-        .set_channel_audience(public, ChannelAudience::Everyone)
+        .set_channel_setting(public, allow(ChannelAction::View, Whom::Everyone))
         .await
         .unwrap();
     let received = collect_until(&mut alice, is_view_refreshed).await;

@@ -17,7 +17,7 @@ use crate::support::wait_for;
 pub const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"autre\"\ntype = \"text\"\n\
      [[channels]]\nname = \"complet\"\ntype = \"text\"\nhistory = \"full\"\n\
-     [[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n";
+     [[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n";
 
 /// Emoji of the table.
 pub fn emoji(text: &str) -> Emoji {

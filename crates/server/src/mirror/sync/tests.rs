@@ -3,6 +3,7 @@
 use disvoice_protocol::ChannelId;
 
 use super::*;
+use crate::channel_settings::fixtures::STARTING_DEFAULTS;
 use crate::config::rebase;
 
 const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -10,10 +11,10 @@ const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 /// Synchronized file: one admin, #accueil (1) commented.
 fn file(name: &str, port: u16, extra: &str) -> String {
     format!(
-        "# Mon serveur.\nconfig_version = 2\n# Nom.\nname = \"Serveur\"\n# Max.\nmax_users = 10\n\
-         # Débit.\ndefault_bitrate_kbps = 64\n# Admins.\nadmins = [\"{KEY}\"]\n\
+        "# Mon serveur.\nconfig_version = 3\n# Nom.\nname = \"Serveur\"\n# Max.\nmax_users = 10\n\
+         # Admins.\nadmins = [\"{KEY}\"]\n\
          # Réseau.\n[network]\n# Adresse.\nbind_address = \"127.0.0.1\"\n\
-         # Port.\nwebsocket_port = {port}\n# Audio.\naudio_port = 2\n\
+         # Port.\nwebsocket_port = {port}\n# Audio.\naudio_port = 2\n{STARTING_DEFAULTS}\
          # L'accueil.\n[[channels]]\n# Id.\nid = 1\n# Nom.\nname = \"{name}\"\n\
          # Type.\ntype = \"text\"\n{extra}"
     )
@@ -82,7 +83,7 @@ fn an_invalid_file_is_rejected_with_its_line() {
     );
     let error = rejected(mirror().on_file(&unknown));
     assert!(error.message.contains("identifiant de canal 9"), "{error}");
-    assert_eq!(error.line, Some(28), "line of its « id = 9 »");
+    assert_eq!(error.line, Some(42), "line of its « id = 9 »");
     let password = format!("password = \"x\"\n{}", file("accueil", 1, ""));
     let error = rejected(mirror().on_file(&password));
     assert!(error.message.contains("DISVOICE_INITIAL_PASSWORD"));

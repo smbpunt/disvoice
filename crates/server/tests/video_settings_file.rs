@@ -12,9 +12,11 @@ mod support;
 mod video_settings_common;
 
 use common::Client;
+use common::settings::{Whom, may};
 use config_common::{Target, revision};
 use disvoice_protocol::{
-    ConfigText, DeletionPolicy, ErrorCode, ServerMessage, SharePolicy, ShareStopReason, VideoLimits,
+    ChannelAction, ConfigText, DeletionPolicy, ErrorCode, ServerMessage, ShareStopReason,
+    VideoLimits,
 };
 use files_common::Session;
 use mirror_common::{Paths, SETTLE, channel_block, log_until, mirror_file, start_mirrored};
@@ -95,32 +97,29 @@ async fn the_right_of_a_channel_goes_both_ways() {
     let lobby = bob.channel("salon");
 
     // Absent from the file until an admin sets it.
-    set_webcam(&mut root, lobby, SharePolicy::Admins)
-        .await
-        .unwrap();
-    let admins = "webcam = \"admins\"";
+    set_webcam(&mut root, lobby, Whom::Admins).await.unwrap();
+    let admins = "webcam = []";
     let written = paths.file_until(|text| text.contains(admins)).await;
     assert!(written.contains("# Le canal salon."), "{written}");
 
-    let right = |text: &str| written.replace(admins, &format!("webcam = \"{text}\""));
-    let told = |right: SharePolicy| {
+    let right = |whom: Whom| written.replace(admins, &format!("webcam = {}", whom.in_file()));
+    let told = {
         move |message: &ServerMessage| match message {
-            ServerMessage::LayoutChanged { channels, .. } => channels.iter().any(|channel| {
-                matches!(channel.kind, disvoice_protocol::ChannelKind::Voice { webcam, .. }
-                    if webcam == right)
-            }),
+            ServerMessage::LayoutChanged { channels, .. } => {
+                may(channels, "salon", ChannelAction::Webcam)
+            }
             _ => false,
         }
     };
-    paths.write(&right("everyone"));
-    bob.wait_for(told(SharePolicy::Everyone)).await;
+    paths.write(&right(Whom::Everyone));
+    bob.wait_for(told).await;
     sit(&mut bob, lobby).await;
     start_webcam(&mut bob).await.unwrap();
-    paths.write(&right("nobody"));
+    paths.write(&right(Whom::Admins));
     assert_eq!(webcam_lost(&mut bob).await, ShareStopReason::NotAllowed);
     assert_eq!(start_webcam(&mut bob).await, Err(ErrorCode::Forbidden));
     let state = welcomed(address, "dave").await;
-    assert_eq!(webcam_right(&state, "salon"), SharePolicy::Nobody);
+    assert!(!webcam_right(&state, "salon"));
     server.shutdown().await;
 }
 
@@ -135,11 +134,7 @@ async fn a_value_out_of_bounds_is_refused_with_its_line() {
     let server = start_mirrored(&paths).await;
     let mut bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
     let file = paths.file.display().to_string();
-    let right = (
-        "webcam",
-        "\"parfois\"",
-        "\"everyone\", \"admins\" ou \"nobody\"",
-    );
+    let right = ("webcam", "\"parfois\"", "liste");
     let limits = KEYS.iter().zip(REFUSED);
     let limits = limits.map(|(key, (value, reason))| (*key, value, reason));
     for (key, value, reason) in limits.chain([right]) {
@@ -163,7 +158,7 @@ async fn a_value_out_of_bounds_is_refused_with_its_line() {
     }
     let state = welcomed(server.local_addr(), "dave").await;
     assert_eq!(state.video_limits, VideoLimits::default());
-    assert_eq!(webcam_right(&state, "salon"), SharePolicy::Everyone);
+    assert!(webcam_right(&state, "salon"));
     let told = heard(&mut bob).await;
     assert!(told.iter().all(|m| announced(m).is_none()), "{told:?}");
     server.shutdown().await;
@@ -224,8 +219,9 @@ async fn plan_and_apply_know_every_key() {
         assert!(wanted.contains(from), "{from} missing:\n{wanted}");
         wanted = wanted.replace(from, to);
     }
-    assert!(wanted.contains("webcam = \"everyone\""), "{wanted}");
-    wanted = wanted.replace("webcam = \"everyone\"", "webcam = \"nobody\"");
+    let salon = "\ntype = \"voice\"\n";
+    assert!(wanted.contains(salon), "{wanted}");
+    wanted = wanted.replace(salon, &format!("{salon}webcam = []\n"));
 
     let text = ConfigText::new(wanted).unwrap();
     let plan = setup.chief.plan_config(text.clone(), read.revision).await;
@@ -239,7 +235,7 @@ async fn plan_and_apply_know_every_key() {
         "le nombre maximal de webcams par canal de 8 à 4",
         "la définition maximale d'une webcam de 1080p à 480p",
         "le débit maximal d'une webcam de 3000 à 900 kbit/s",
-        "webcam interdite",
+        "modifie #salon : allumer sa webcam : admins seulement",
     ] {
         assert!(said.contains(expected), "{expected} missing:\n{said}");
     }

@@ -8,7 +8,7 @@ use super::{assert_server, read_client, user};
 use crate::*;
 
 fn welcome_json() -> Value {
-    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
+    let snapshot = json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
         "categories": [], "channels": [], "users": [], "voice_states": [],
         "unread": [{"channel_id": 41, "count": 2, "mentions": 0, "everyone_mentions": 0,
                     "replies": 0}],

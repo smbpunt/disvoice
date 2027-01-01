@@ -1,7 +1,7 @@
 //! F554: the sound « Vidéo lancée », to the others of the channel, only where
 //! no video played, whatever the music does.
 
-use disvoice_protocol::{ChannelAudience, Status, VoiceLeaveReason};
+use disvoice_protocol::{Status, VoiceLeaveReason};
 
 use super::super::alerts::{JEUX, cues, in_salon, notice, voice_left, with_voice_channel};
 use super::super::welcome;
@@ -124,7 +124,7 @@ fn what_already_played_on_arrival_is_silent() {
 #[test]
 fn another_channel_is_silent_and_a_move_starts_afresh() {
     let mut harness = quiet();
-    with_voice_channel(&mut harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut harness);
     assert!(says_in(&mut harness, JEUX, None).is_empty());
     assert!(says_in(&mut harness, JEUX, video(1, BOB)).is_empty());
     harness.states.voice = Some((A, channel(JEUX)));

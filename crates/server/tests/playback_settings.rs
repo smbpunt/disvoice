@@ -7,11 +7,10 @@ mod files_common;
 mod playback_common;
 mod raw_common;
 
+use common::settings::Whom;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Role;
-use disvoice_protocol::{
-    ChannelId, ChannelKind, CompanionState, ErrorCode, PlaybackPolicy, SharePolicy,
-};
+use disvoice_protocol::{ChannelAction, ChannelId, CompanionState, ErrorCode};
 use files_common::Session;
 use playback_common::{
     KEY, OFF, ON, heard, next_right, next_status, next_switch, right, set_right, status, status_of,
@@ -19,7 +18,7 @@ use playback_common::{
 };
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
-     [[channels]]\nname = \"salon\"\ntype = \"voice\"\nshare = \"admins\"\nwebcam = \"nobody\"\n\
+     [[channels]]\nname = \"salon\"\ntype = \"voice\"\nshare = []\n\
      [[channels]]\nname = \"jeu\"\ntype = \"voice\"";
 
 /// F542: on for a new server; switched off by an admin, everyone hears it
@@ -47,7 +46,7 @@ async fn an_admin_switches_the_function_for_everyone() {
     let state = welcomed(address, "deux").await;
     assert_eq!(state.features.playback, OFF);
     // The rights of the channels are kept.
-    assert_eq!(right(&state, "salon"), PlaybackPolicy::Everyone);
+    assert!(right(&state, "salon"));
     server.shutdown().await;
 
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
@@ -73,40 +72,35 @@ async fn an_admin_sets_the_right_of_a_channel() {
     let mut root = Session::open(address, &admin, "root").await;
     let mut bob = Session::open(address, &Client::new(), "bob").await;
     let lobby = root.channel("salon");
-    for policy in [
-        PlaybackPolicy::Admins,
-        PlaybackPolicy::Everyone,
-        PlaybackPolicy::Nobody,
-    ] {
+    for policy in [Whom::Admins, Whom::Everyone, Whom::Admins] {
         set_right(&mut root, lobby, policy).await.unwrap();
-        assert_eq!(next_right(&mut bob, "salon").await, policy);
+        assert_eq!(
+            next_right(&mut bob, "salon").await,
+            policy == Whom::Everyone
+        );
     }
     let state = welcomed(address, "dave").await;
     let channel = state.channels.iter().find(|c| c.id == lobby).unwrap();
-    let ChannelKind::Voice {
-        share,
-        webcam,
-        playback,
-        ..
-    } = channel.kind
-    else {
-        panic!("voice expected")
-    };
-    assert_eq!((share, webcam), (SharePolicy::Admins, SharePolicy::Nobody));
-    assert_eq!(playback, PlaybackPolicy::Nobody);
-    assert_eq!(right(&state, "jeu"), PlaybackPolicy::Everyone);
+    let can = [
+        ChannelAction::Share,
+        ChannelAction::Webcam,
+        ChannelAction::Launch,
+    ]
+    .map(|action| channel.can.contains(action));
+    assert_eq!(can, [false, true, false]);
+    assert!(right(&state, "jeu"));
 
     let text = root.channel("général");
-    let text = set_right(&mut root, text, PlaybackPolicy::Admins).await;
+    let text = set_right(&mut root, text, Whom::Admins).await;
     assert_eq!(text, Err(ErrorCode::InvalidState));
     let unknown = ChannelId::new(99).unwrap();
-    let unknown = set_right(&mut root, unknown, PlaybackPolicy::Admins).await;
+    let unknown = set_right(&mut root, unknown, Whom::Admins).await;
     assert_eq!(unknown, Err(ErrorCode::NotFound));
     server.shutdown().await;
 
     let server = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
     let state = welcomed(server.local_addr(), "erin").await;
-    assert_eq!(right(&state, "salon"), PlaybackPolicy::Nobody);
+    assert!(!right(&state, "salon"));
     server.shutdown().await;
 }
 
@@ -125,13 +119,13 @@ async fn a_member_is_refused_and_changes_nothing() {
     let refused = async |bob: &mut Session| {
         assert_eq!(switch(bob, OFF).await, forbidden);
         assert_eq!(status(bob).await, Err(ErrorCode::Forbidden));
-        let right = set_right(bob, lobby, PlaybackPolicy::Nobody).await;
+        let right = set_right(bob, lobby, Whom::Admins).await;
         assert_eq!(right, forbidden);
     };
     refused(&mut bob).await;
     // Not even the existence of a channel is told.
     let unknown = ChannelId::new(99).unwrap();
-    let unknown = set_right(&mut bob, unknown, PlaybackPolicy::Nobody).await;
+    let unknown = set_right(&mut bob, unknown, Whom::Admins).await;
     assert_eq!(unknown, forbidden);
     let to_root = heard(&mut root, address, "un").await;
     let told = |m: &_| switched(m).is_some() || status_of(m).is_some();
@@ -149,7 +143,7 @@ async fn a_member_is_refused_and_changes_nothing() {
     refused(&mut bob).await;
     let state = welcomed(address, "deux").await;
     assert_eq!(state.features.playback, ON);
-    assert_eq!(right(&state, "salon"), PlaybackPolicy::Everyone);
+    assert!(right(&state, "salon"));
     server.shutdown().await;
 }
 

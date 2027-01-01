@@ -1,13 +1,14 @@
 //! My direct messages in the server's state (F322 to F325).
 
 use disvoice_protocol::{
-    ChannelId, Conversation, ConversationList, DirectEvent, FilePolicy, HistoryState, MentionSet,
-    MessageId, RequestId,
+    ChannelAction as Listed, ChannelId, Conversation, ConversationList, DirectEvent, HistoryState,
+    MentionSet, MessageId, RequestId,
 };
 
 use super::*;
 use crate::state::conversations::fixtures::{direct, group, participant, said};
 use crate::state::places::PlaceInfo;
+use crate::state::rights::fixtures::without;
 use crate::state::rights::{ChannelAction, MessageGesture};
 
 /// Conversation with "bob" (2), not in the layout.
@@ -131,7 +132,7 @@ fn a_layout_change_keeps_my_conversations() {
         (Some(last), 1),
     )]));
     let mut closed = channel(1);
-    closed.files = FilePolicy::Nobody;
+    closed.can = without(closed.can, &[Listed::SendFiles]);
     state.apply(&ServerMessage::LayoutChanged {
         categories: Vec::new(),
         channels: vec![closed],

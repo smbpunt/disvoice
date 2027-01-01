@@ -2,37 +2,67 @@
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelName, CleanupCount, FilePolicy,
-    HistoryMode, Position, PublicKey, QuotaBytes, Retention, StorageLimits,
+    BanExpiry, ChannelName, CleanupCount, MAX_CHANGE_SUMMARY_CHARS, Position, PublicKey,
+    QuotaBytes, StorageLimits,
 };
 
 use super::datetime::from_timestamp;
 use super::diff::{Change, Parent};
-use super::document::{BanEntry, ChannelSettings, ConfigDocument};
-use super::plan::MessageCounts;
+use super::document::{BanEntry, ConfigDocument};
+use super::plan::{ServerFacts, cut_by};
 
 mod features;
-mod kind;
+mod settings;
 mod video;
 
-/// Sentence describing the change; `target` gives the name of the destination
-/// categories, `counts` the number of messages lost.
+/// Sentence describing the change, and what a retention that it shortens removes
+/// right away (F258); `target` gives the name of the destination categories,
+/// `facts` the number of messages lost. Cut to what the protocol carries.
 pub(crate) fn describe(
     change: &Change,
     target: &ConfigDocument,
-    counts: &dyn MessageCounts,
+    facts: &dyn ServerFacts,
 ) -> String {
+    let text = sentence(change, target, facts);
+    let cut = match change {
+        // Its sentence already says it.
+        Change::SetDirectKeep { .. } => CleanupCount::default(),
+        change => cut_by(change, target, facts),
+    };
+    let removed = match cut == CleanupCount::default() {
+        true => String::new(),
+        false => format!(" : supprime {}", removed_text(cut)),
+    };
+    let room = MAX_CHANGE_SUMMARY_CHARS.saturating_sub(removed.chars().count());
+    shortened(text, room) + &removed
+}
+
+/// `text`, its end replaced by « … » beyond `room` characters.
+fn shortened(text: String, room: usize) -> String {
+    if text.chars().count() <= room {
+        return text;
+    }
+    let kept: String = text.chars().take(room.saturating_sub(1)).collect();
+    format!("{}…", kept.trim_end())
+}
+
+fn sentence(change: &Change, target: &ConfigDocument, facts: &dyn ServerFacts) -> String {
     match change {
         Change::RenameServer { from, to } => format!("renomme le serveur « {from} » en « {to} »"),
         Change::SetMaxUsers { from, to } => between(MAX_USERS, from.get(), to.get(), ""),
-        Change::SetDefaultBitrate { from, to } => between(BITRATE, from.kbps(), to.kbps(), KBPS),
+        Change::SetDefaults { from, to } => {
+            format!(
+                "modifie tous les canaux : {}",
+                settings::defaults_delta(from, to)
+            )
+        }
         Change::SetVideoLimits { from, to } => video::limits_text(*from, *to),
         Change::SetPriorityAttenuation { from, to } => features::attenuation_text(*from, *to),
         Change::SetStorageLimits { from, to } => storage_text(from, to),
         Change::SetGifLibrary { to, .. } => features::gif_library_text(*to).to_owned(),
         Change::SetProfileFeatures { from, to } => features::profile_text(*from, *to),
         Change::SetDirectFeatures { from, to } => features::direct_text(*from, *to),
-        Change::SetDirectKeep { to, .. } => features::direct_keep_text(*to, counts.direct_cut()),
+        Change::SetDirectKeep { to, .. } => features::direct_keep_text(*to, facts.direct_cut()),
         Change::SetServerPhoto { to, .. } => features::server_photo_text(*to).to_owned(),
         Change::SetLinkPreviews { to, .. } => features::link_previews_text(*to).to_owned(),
         Change::SetLinkPreviewDomains { from, to } => features::preview_domains_text(from, to),
@@ -43,7 +73,15 @@ pub(crate) fn describe(
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),
         Change::Ban(ban) => ban_text(ban),
         Change::Unban(key) => format!("débannit {}", short_key(key)),
-        Change::CreateCategory { name, .. } => format!("crée la catégorie « {name} »"),
+        Change::CreateCategory { name, own, .. } => {
+            settings::created(format!("crée la catégorie « {name} »"), own)
+        }
+        Change::UpdateCategory { name, from, to, .. } => {
+            format!(
+                "modifie la catégorie « {name} » : {}",
+                settings::own_delta(from, to)
+            )
+        }
         Change::RenameCategory { from, to, .. } => {
             format!("renomme la catégorie « {from} » en « {to} »")
         }
@@ -53,7 +91,7 @@ pub(crate) fn describe(
         Change::DeleteCategory { name, .. } => format!("supprime la catégorie « {name} »"),
         Change::CreateChannel {
             channel, parent, ..
-        } => kind::creation_text(channel, &place(*parent, target)),
+        } => settings::created_channel(channel, &place(*parent, target)),
         Change::RenameChannel { from, to, .. } => {
             format!("renomme #{from} en #{to}, historique conservé")
         }
@@ -63,17 +101,16 @@ pub(crate) fn describe(
             position,
             ..
         } => moved(&format!("#{name}"), *position, &place(*parent, target)),
-        Change::UpdateChannel { id, name, from, to } => {
-            update_text(name, (from, to), counts.retention_cut(*id))
+        Change::UpdateChannel { name, from, to, .. } => {
+            format!("modifie #{name} : {}", settings::channel_delta(from, to))
         }
-        Change::DeleteChannel { id, name } => deletion_text(name, counts.message_count(*id)),
+        Change::DeleteChannel { id, name } => deletion_text(name, facts.message_count(*id)),
     }
 }
 
 const NETWORK: &str = "modifie le réseau, pris en compte au prochain redémarrage seulement";
-const MAX_USERS: &str = "le maximum d'utilisateurs";
-const BITRATE: &str = "le débit par défaut";
 const KBPS: &str = " kbit/s";
+const MAX_USERS: &str = "le maximum d'utilisateurs";
 
 /// « passe X de A à B ».
 fn between(
@@ -107,23 +144,6 @@ fn deletion_text(name: &ChannelName, messages: u64) -> String {
         0 => format!("supprime #{name}, qui n'a aucun message"),
         1 => format!("supprime #{name} et son message"),
         count => format!("supprime #{name} et ses {count} messages"),
-    }
-}
-
-/// « modifie #accueil : messages gardés 30 jours », followed by what a
-/// shortened retention removes right away (F258).
-fn update_text(
-    name: &ChannelName,
-    (from, to): (&ChannelSettings, &ChannelSettings),
-    cut: CleanupCount,
-) -> String {
-    let changed = format!("modifie #{name} : {}", settings_delta(from, to).join(", "));
-    let retention_changed =
-        (from.keep_files, from.keep_messages) != (to.keep_files, to.keep_messages);
-    if retention_changed && cut != CleanupCount::default() {
-        format!("{changed} : supprime {}", removed_text(cut))
-    } else {
-        changed
     }
 }
 
@@ -185,14 +205,6 @@ fn storage_text(from: &StorageLimits, to: &StorageLimits) -> String {
     format!("modifie le stockage : {}", parts.join(", "))
 }
 
-/// « messages gardés 30 jours ».
-fn kept_text(what: &str, retention: Retention) -> String {
-    match super::vocabulary::retention_days(retention) {
-        Some(days) => format!("{what} gardés {days} jours"),
-        None => format!("{what} gardés pour toujours"),
-    }
-}
-
 /// Abbreviated key: first four and last four characters.
 fn short_key(key: &PublicKey) -> String {
     let hex = key.to_hex();
@@ -217,70 +229,9 @@ fn place(parent: Parent, target: &ConfigDocument) -> String {
     )
 }
 
-/// What changes in the settings of a channel.
-fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
-    let mut parts = kind::kind_delta(from.kind, to.kind);
-    if from.history != to.history {
-        parts.push(match to.history {
-            HistoryMode::Full => "historique complet pour tous".to_owned(),
-            HistoryMode::SinceJoin => "historique depuis l'arrivée seulement".to_owned(),
-        });
-    }
-    if from.audience != to.audience {
-        parts.push(match to.audience {
-            ChannelAudience::Everyone => "ouvert à tout le monde".to_owned(),
-            ChannelAudience::Admins => "réservé aux admins".to_owned(),
-        });
-    }
-    if from.formatting != to.formatting {
-        parts.push(match to.formatting {
-            ChannelFormatting::Enabled => "mise en forme activée".to_owned(),
-            ChannelFormatting::Disabled => "mise en forme désactivée".to_owned(),
-        });
-    }
-    if from.files != to.files {
-        parts.push(match to.files {
-            FilePolicy::Everyone => "fichiers envoyés par tout le monde".to_owned(),
-            FilePolicy::Admins => "fichiers envoyés par les admins seulement".to_owned(),
-            FilePolicy::Nobody => "aucun fichier envoyé".to_owned(),
-        });
-    }
-    if from.keep_messages != to.keep_messages {
-        parts.push(kept_text("messages", to.keep_messages));
-    }
-    if from.keep_files != to.keep_files {
-        parts.push(kept_text("fichiers", to.keep_files));
-    }
-    parts
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::ChannelKind;
-
-    /// F236: the plan text states the new file setting of a channel.
-    #[test]
-    fn file_setting_is_spelled_out() {
-        let settings = |files| ChannelSettings {
-            kind: ChannelKind::Text,
-            history: HistoryMode::SinceJoin,
-            audience: ChannelAudience::Everyone,
-            formatting: ChannelFormatting::Enabled,
-            files,
-            keep_files: Retention::Forever,
-            keep_messages: Retention::Forever,
-        };
-        let closed = settings_delta(
-            &settings(FilePolicy::Everyone),
-            &settings(FilePolicy::Nobody),
-        );
-        assert_eq!(closed, ["aucun fichier envoyé"]);
-        let admins = settings_delta(&settings(FilePolicy::Nobody), &settings(FilePolicy::Admins));
-        assert_eq!(admins, ["fichiers envoyés par les admins seulement"]);
-        let same = settings(FilePolicy::Admins);
-        assert!(settings_delta(&same, &same).is_empty());
-    }
 
     /// F258: a shortened retention that removes something right away says
     /// what leaves; the storage limits say what changes.
@@ -294,10 +245,6 @@ mod tests {
         assert_eq!(removed_text(cut(1240, 85)), "1240 messages et 85 fichiers");
         assert_eq!(removed_text(cut(1, 0)), "1 message");
         assert_eq!(removed_text(cut(0, 1)), "1 fichier");
-        assert_eq!(
-            kept_text("messages", Retention::Days30),
-            "messages gardés 30 jours"
-        );
         let limits = crate::files::default_limits();
         let quota = StorageLimits {
             total_quota_bytes: QuotaBytes::new(512 * 1024 * 1024).ok(),

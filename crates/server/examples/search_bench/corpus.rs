@@ -246,10 +246,14 @@ pub(crate) fn channels_toml() -> String {
     (1..=CHANNELS)
         .map(|c| {
             let history = if since_join(c) { "since_join" } else { "full" };
-            let audience = if reserved(c) { "admins" } else { "everyone" };
+            let view = if reserved(c) {
+                "[]"
+            } else {
+                "[\"Tout le monde\"]"
+            };
             format!(
                 "[[channels]]\nname = \"canal-{c}\"\ntype = \"text\"\n\
-                 history = \"{history}\"\naudience = \"{audience}\"\n"
+                 history = \"{history}\"\nview = {view}\n"
             )
         })
         .collect()

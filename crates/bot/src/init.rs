@@ -117,5 +117,5 @@ fn report(
             println!("ou le promouvoir admin depuis le client pendant qu'il est connecté.");
         }
     }
-    println!("Son canal (server.channel_id) doit être réservé aux admins : audience = \"admins\".");
+    println!("Son canal (server.channel_id) doit être réservé aux admins : view = [].");
 }

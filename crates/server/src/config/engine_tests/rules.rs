@@ -32,11 +32,11 @@ fn password_is_refused_with_the_environment_variable_named() {
 }
 
 #[test]
-fn version_must_be_present_and_equal_to_two() {
-    let missing = error(&FIXTURE.replace("config_version = 2\n", ""));
+fn version_must_be_present_and_equal_to_three() {
+    let missing = error(&FIXTURE.replace("config_version = 3\n", ""));
     assert_eq!(missing.problem, Problem::MissingVersion);
-    for other in ["1", "3", "\"2\""] {
-        let text = FIXTURE.replace("config_version = 2", &format!("config_version = {other}"));
+    for other in ["1", "4", "\"3\""] {
+        let text = FIXTURE.replace("config_version = 3", &format!("config_version = {other}"));
         let error = error(&text);
         assert!(
             matches!(error.problem, Problem::UnsupportedVersion(_)),
@@ -50,6 +50,14 @@ fn version_must_be_present_and_equal_to_two() {
             }
         );
     }
+}
+
+/// A file of the previous version is told apart: it is set aside and written
+/// again, not refused like a file that was never valid.
+#[test]
+fn the_previous_version_is_told_apart() {
+    let text = FIXTURE.replace("config_version = 3", "config_version = 2");
+    assert_eq!(error(&text).problem, Problem::PreviousVersion);
 }
 
 #[test]
@@ -94,7 +102,7 @@ fn unknown_fields_and_bad_values_are_located() {
         }
     ));
 
-    let syntax = error("config_version = 2\nname = \n");
+    let syntax = error("config_version = 3\nname = \n");
     assert!(matches!(syntax.problem, Problem::Syntax(_)));
     assert_eq!(syntax.location.line, 2);
 

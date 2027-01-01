@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, CleanupAction, ClientMessage, DeletionPolicy, FileRequest,
+    SettingsRequest, SettingsScope,
 };
 
 use super::super::super::command::{Asked, Command, Purpose};
@@ -40,7 +41,7 @@ impl AppModel {
             StorageIntent::OpenFromAlert | StorageIntent::CloseAlert => Vec::new(),
             StorageIntent::Refresh => read(panel, storage),
             StorageIntent::Plan(choice) => plan(panel, storage, choice),
-            StorageIntent::Confirm => confirm(panel, storage),
+            StorageIntent::Confirm => confirm(panel, storage, states),
             StorageIntent::GiveUp => {
                 panel.storage.drop_preview();
                 Vec::new()
@@ -102,7 +103,11 @@ fn plan(panel: &mut AdminPanel, storage: &mut StorageState, choice: CleanupChoic
 /// by what happened since, is asked again instead; a renewed one whose
 /// count changed is taken only once it could be read: nothing leaves
 /// that was not shown.
-fn confirm(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
+fn confirm(
+    panel: &mut AdminPanel,
+    storage: &mut StorageState,
+    states: &dyn ServerStates,
+) -> Vec<Command> {
     let now = storage.clock.now();
     let Some(Removing {
         removal,
@@ -141,7 +146,7 @@ fn confirm(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
         }
         Removal::Retention(draft) => {
             panel.storage.removing = None;
-            vec![set_retention(panel, draft)]
+            set_retention(panel, states, draft)
         }
     }
 }
@@ -173,21 +178,32 @@ fn keep(
         }
         return preview(panel, storage, Removal::Retention(chosen), None);
     }
-    vec![set_retention(panel, chosen)]
+    set_retention(panel, states, chosen)
 }
 
-/// `set_channel_retention`; the choice is kept until the layout shows it.
-fn set_retention(panel: &mut AdminPanel, draft: RetentionDraft) -> Command {
+/// `set_setting` for the duration that changes; the choice is kept until the
+/// layout shows it.
+fn set_retention(
+    panel: &mut AdminPanel,
+    states: &dyn ServerStates,
+    draft: RetentionDraft,
+) -> Vec<Command> {
+    let server = panel.server;
+    let state = states.state(server);
+    let Some(info) = state.and_then(|state| state.channel(draft.channel)) else {
+        return Vec::new();
+    };
+    let values = panel.storage.durations(info).changed_to(draft);
     panel.storage.await_retention(draft);
-    Command::Request {
-        server: panel.server,
-        message: ClientMessage::Files(FileRequest::SetChannelRetention {
-            channel_id: draft.channel,
-            keep_files: draft.keep_files,
-            keep_messages: draft.keep_messages,
-        }),
+    let scope = SettingsScope::Channel {
+        channel_id: draft.channel,
+    };
+    let sent = values.map(|value| Command::Request {
+        server,
+        message: ClientMessage::Settings(SettingsRequest::SetSetting { scope, value }),
         purpose: Purpose::Retention(draft),
-    }
+    });
+    sent.collect()
 }
 
 /// `set_storage_limits` with the sizes and the alert threshold typed, then

@@ -1,8 +1,8 @@
 //! Server settings, first start and admin token.
 
 use disvoice_protocol::{
-    AdminToken, AlertPercent, Bitrate, GifLibraryState, MaxFileSize, PriorityAttenuation,
-    QuotaBytes, ServerName, StorageLimits, Timestamp, UserId,
+    AdminToken, AlertPercent, GifLibraryState, MaxFileSize, PriorityAttenuation, QuotaBytes,
+    ServerName, StorageLimits, Timestamp, UserId,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -50,7 +50,7 @@ impl BootstrapStore for SqliteStore {
 
 type SettingsRow = (
     (String, Option<String>),
-    [u32; 3],
+    [u32; 2],
     [Option<i64>; 4],
     String,
     [String; 3],
@@ -100,7 +100,7 @@ impl SettingsStore for SqliteStore {
         let row: Option<SettingsRow> = self
             .connection
             .query_row(
-                "SELECT name, password_hash, max_users, default_bitrate_kbps,
+                "SELECT name, password_hash, max_users,
                         max_file_bytes, total_quota_bytes,
                         member_quota_bytes, storage_alert_percent, gif_library,
                         profile_photos, profile_links, profile_taglines,
@@ -111,16 +111,16 @@ impl SettingsStore for SqliteStore {
                 |row| {
                     Ok((
                         (row.get(0)?, row.get(1)?),
-                        [row.get(2)?, row.get(3)?, row.get(17)?],
-                        [row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?],
-                        row.get(8)?,
-                        [row.get(9)?, row.get(10)?, row.get(11)?],
+                        [row.get(2)?, row.get(16)?],
+                        [row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?],
+                        row.get(7)?,
+                        [row.get(8)?, row.get(9)?, row.get(10)?],
                         [
+                            row.get(11)?,
                             row.get(12)?,
                             row.get(13)?,
                             row.get(14)?,
                             row.get(15)?,
-                            row.get(16)?,
                         ],
                     ))
                 },
@@ -128,7 +128,7 @@ impl SettingsStore for SqliteStore {
             .optional()?;
         let ((name, password), numbers, limits, gifs, profile, switches) =
             row.ok_or(StoreError::NotInitialized)?;
-        let [max_users, default_bitrate, attenuation] = numbers;
+        let [max_users, attenuation] = numbers;
         let [messages, groups, keep, server_photo, link_previews] = switches;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
@@ -137,7 +137,6 @@ impl SettingsStore for SqliteStore {
                 .transpose()
                 .map_err(|error| StoreError::Corrupt(error.to_string()))?,
             max_users: decode(MaxUsers::new(max_users))?,
-            default_bitrate: decode(Bitrate::from_kbps(default_bitrate))?,
             video: super::video_limits::read(&self.connection)?
                 .ok_or(StoreError::NotInitialized)?,
             priority_attenuation: decode(PriorityAttenuation::from_percent(attenuation))?,
@@ -145,7 +144,7 @@ impl SettingsStore for SqliteStore {
             gif_library: gif_library_from_sql(&gifs)?,
             profile_features: super::profile_parts::features_from_sql(profile)?,
             direct: super::profile_parts::direct_from_sql([messages, groups])?,
-            direct_keep: super::layout::retention_from_sql(&keep)?,
+            direct_keep: super::channel_settings::retention_from_sql(&keep)?,
             server_photo: super::profile_parts::feature_from_sql(&server_photo)?,
             link_previews: super::profile_parts::feature_from_sql(&link_previews)?,
             playback: super::playback_settings::read(&self.connection)?
@@ -216,7 +215,6 @@ mod tests {
         assert_eq!(stored.name.as_str(), "Serveur");
         assert!(stored.password.is_some());
         assert_eq!(stored.max_users, MaxUsers::DEFAULT);
-        assert_eq!(stored.default_bitrate, Bitrate::DEFAULT);
         assert_eq!(stored.priority_attenuation.percent(), 70);
         assert_eq!(stored.playback, Default::default());
         assert_eq!(

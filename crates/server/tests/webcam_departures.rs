@@ -6,9 +6,10 @@ mod video_common;
 mod voice_common;
 
 use common::Client;
+use common::settings::{Whom, allow, set_in};
 use disvoice_protocol::{
-    BanDuration, ChannelAudience, ChannelId, ClientMessage, ServerMessage, SharePolicy,
-    ShareStopReason, UserId, VideoEvent, VoiceLeaveReason,
+    BanDuration, ChannelAction, ChannelId, ClientMessage, ServerMessage, ShareStopReason, UserId,
+    VideoEvent, VoiceLeaveReason,
 };
 use video_common::{
     received, seated, server_and_admin, share_stopped, start_share, start_webcam, state_seen,
@@ -66,7 +67,7 @@ async fn assert_nothing_on(server: &VoiceServer) {
 /// F476: leaving the channel, or joining another one.
 #[tokio::test]
 async fn leaving_or_changing_channel_stops_both_videos() {
-    let (server, mut witness) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut witness) = server_and_admin(Whom::Everyone).await;
     let (lobby, other) = (server.lobby, server.other);
     let mut alice = filmed(&server, "alice").await;
     let seat = (alice.user_id, lobby);
@@ -84,7 +85,7 @@ async fn leaving_or_changing_channel_stops_both_videos() {
 /// F476: moved, removed, kicked or banned by an admin.
 #[tokio::test]
 async fn the_orders_of_an_admin_stop_both_videos() {
-    let (server, mut admin) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut admin) = server_and_admin(Whom::Everyone).await;
     let mut witness = Member::connect(&server, "temoin").await;
     let (lobby, other) = (server.lobby, server.other);
     let orders: [(VoiceLeaveReason, Order); 4] = [
@@ -118,7 +119,7 @@ async fn the_orders_of_an_admin_stop_both_videos() {
 /// nothing is on again.
 #[tokio::test]
 async fn a_lost_or_replaced_connection_stops_both_videos() {
-    let (server, mut witness) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut witness) = server_and_admin(Whom::Everyone).await;
     let lobby = server.lobby;
     let mut alice = filmed(&server, "alice").await;
     let seat = (alice.user_id, lobby);
@@ -145,16 +146,13 @@ async fn a_lost_or_replaced_connection_stops_both_videos() {
 /// for whoever does not see it any more: the layout says it.
 #[tokio::test]
 async fn a_lost_channel_stops_both_videos() {
-    let (server, mut admin) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut admin) = server_and_admin(Whom::Everyone).await;
     let lobby = server.lobby;
     let mut alice = filmed(&server, "alice").await;
     let seat = (alice.user_id, lobby);
     received(&mut admin).await;
     received(&mut alice).await;
-    let reserve = ClientMessage::SetChannelAudience {
-        channel_id: lobby,
-        audience: ChannelAudience::Admins,
-    };
+    let reserve = set_in(lobby, allow(ChannelAction::View, Whom::Admins));
     admin.connection.send(reserve).await.unwrap();
     assert_all_stopped(&server, &mut admin, seat, VoiceLeaveReason::Restricted).await;
     let seen = received(&mut alice).await;

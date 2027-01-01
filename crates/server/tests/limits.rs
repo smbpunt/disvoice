@@ -5,6 +5,7 @@ mod common;
 
 use std::sync::Arc;
 
+use common::settings::OPEN_DEFAULTS;
 use common::{Client, config, start_protected_server, start_server};
 use disvoice_client_core::ConnectError;
 use disvoice_protocol::{ErrorCode, Timestamp};
@@ -114,10 +115,10 @@ async fn parallel_attempts_do_not_bypass_the_limit() {
 #[tokio::test]
 async fn max_users_is_enforced() {
     let data = tempfile::tempdir().unwrap();
-    let limited = disvoice_server::Config::from_toml(
-        "name = \"S\"\nmax_users = 2\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
-    )
+    let limited = disvoice_server::Config::from_toml(&format!(
+        "name = \"S\"\nmax_users = 2\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}",
+    ))
     .unwrap();
     let server = start_server(limited, data.path()).await;
     let alice = Client::new();

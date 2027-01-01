@@ -1,5 +1,4 @@
-//! Screen sharing (F117 to F125): a channel's right to share, ongoing
-//! shares and bitrate cap.
+//! Screen sharing (F117 to F125): ongoing shares and bitrate cap.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,20 +7,6 @@ use crate::constants::{
 };
 use crate::error::ValidationError;
 use crate::types::ids::{ChannelId, UserId};
-
-/// Who can share their screen in a voice channel (F119). In JSON:
-/// `"everyone"`, `"admins"` or `"nobody"`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SharePolicy {
-    /// Any participant of the channel; default value.
-    #[default]
-    Everyone,
-    /// Admins only.
-    Admins,
-    /// Nobody.
-    Nobody,
-}
 
 /// What is shared. In JSON: `"screen"` or `"window"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -154,18 +139,15 @@ mod tests {
     #[test]
     fn words_are_snake_case() {
         let words = serde_json::to_string(&(
-            SharePolicy::Nobody,
             ShareAudio::WithAudio,
             ShareStopReason::StoppedByAdmin,
             ShareStopReason::SourceClosed,
             ShareEnd::SourceClosed,
         ))
         .unwrap();
-        let expected =
-            r#"["nobody","with_audio","stopped_by_admin","source_closed","source_closed"]"#;
+        let expected = r#"["with_audio","stopped_by_admin","source_closed","source_closed"]"#;
         assert_eq!(words, expected);
         // Only the server says that an admin did it.
         assert!(serde_json::from_str::<ShareEnd>(r#""stopped_by_admin""#).is_err());
-        assert_eq!(SharePolicy::default(), SharePolicy::Everyone);
     }
 }

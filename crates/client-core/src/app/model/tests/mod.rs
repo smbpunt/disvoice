@@ -254,9 +254,9 @@ fn channel_info(id: u64, category: Option<u64>, name: &str, kind: ChannelKind) -
         kind,
         position: Position(0),
         history: disvoice_protocol::HistoryMode::default(),
-        audience: disvoice_protocol::ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: crate::state::rights::fixtures::starting(Role::Member, kind.channel_type()),
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     }
@@ -267,6 +267,7 @@ fn category(id: u64, name: &str) -> CategoryInfo {
         id: CategoryId::new(id).unwrap(),
         name: CategoryName::new(name).unwrap(),
         position: Position(0),
+        own_settings: None,
     }
 }
 
@@ -280,11 +281,12 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         status: disvoice_protocol::Status::Online,
         avatar: None,
     };
+    let place = |id, category, name: &str, kind: ChannelKind| ChannelInfo {
+        can: crate::state::rights::fixtures::starting(role, kind.channel_type()),
+        ..channel_info(id, category, name, kind)
+    };
     let voice = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
-        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     Welcome {
         user_id: user(ME),
@@ -307,12 +309,11 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             shares: Vec::new(),
             name: ServerName::new(name).unwrap(),
             access: ServerAccess::Public,
-            default_bitrate: Bitrate::DEFAULT,
             categories: vec![category(1, "Jeux"), category(2, "Vide")],
             channels: vec![
-                channel_info(ANNONCES, None, "annonces", ChannelKind::Text),
-                channel_info(DISCUSSION, Some(1), "discussion", ChannelKind::Text),
-                channel_info(SALON, Some(1), "salon", voice),
+                place(ANNONCES, None, "annonces", ChannelKind::Text),
+                place(DISCUSSION, Some(1), "discussion", ChannelKind::Text),
+                place(SALON, Some(1), "salon", voice),
             ],
             users: vec![online(ME, "alice"), online(BOB, "bob")],
             voice_states: vec![VoiceState {

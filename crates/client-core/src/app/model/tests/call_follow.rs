@@ -6,9 +6,7 @@
 use std::time::Duration;
 
 use crate::state::Role;
-use disvoice_protocol::{
-    ChannelAudience, ErrorCode, ServerMessage, VoiceJoinReason, VoiceLeaveReason,
-};
+use disvoice_protocol::{ErrorCode, ServerMessage, VoiceJoinReason, VoiceLeaveReason};
 
 use super::super::Pane;
 use super::alerts::{JEUX, voice_joined, voice_left, with_voice_channel};
@@ -132,7 +130,7 @@ pub(super) fn moved_to_jeux(harness: &mut Harness) -> Vec<Command> {
 #[test]
 fn a_move_by_an_admin_is_followed_by_the_call_view() {
     let mut harness = in_call_with_unread();
-    with_voice_channel(&mut harness, ChannelAudience::default());
+    with_voice_channel(&mut harness);
     bob_posts(&mut harness, 41, JEUX);
     let commands = moved_to_jeux(&mut harness);
     assert!(!marks_read(&commands), "{commands:?}");
@@ -147,7 +145,7 @@ fn a_move_by_an_admin_is_followed_by_the_call_view() {
 #[test]
 fn a_move_keeps_the_shown_chat() {
     let mut harness = in_call();
-    with_voice_channel(&mut harness, ChannelAudience::default());
+    with_voice_channel(&mut harness);
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     moved_to_jeux(&mut harness);
     assert_eq!(chat_channel(&harness), Some(channel(DISCUSSION)));

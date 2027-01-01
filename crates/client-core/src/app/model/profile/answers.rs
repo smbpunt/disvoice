@@ -158,6 +158,9 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::Forbidden
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached

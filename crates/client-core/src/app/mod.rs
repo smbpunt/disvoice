@@ -102,19 +102,18 @@ pub use desktop::{CloseAction, tray_intent};
 pub use disvoice_protocol::Emoji;
 /// Site of a profile link, whose icon the member card draws (F295).
 pub use disvoice_protocol::LinkSite;
+/// Cut by an admin (F108), present in the actions.
+pub use disvoice_protocol::ServerMute;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId,
-    PublicKey, Status, UserId,
+    CategoryId, ChannelId, FileId, HistoryMode, MessageId, PlaybackEntryId, PublicKey, Status,
+    UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
 pub use disvoice_protocol::{GifId, GifLibraryState};
 /// Link of my profile, which its trash names (F569).
 pub use disvoice_protocol::{LinkHandle, ProfileLink};
-/// Right to share a channel's screen (F119) and cut by an admin
-/// (F108), present in the actions.
-pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
 /// How the focus reached a field (F276).
@@ -267,7 +266,7 @@ pub use view::{
     ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareMenuRow,
     ShareView, ShortcutRowView, ShortcutsView, SliderView, SpeakingView, StatusTone,
     SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerFeed, ViewerSoundView,
-    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView, VoiceSettingsView,
+    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

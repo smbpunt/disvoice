@@ -3,7 +3,7 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelType, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
+    CategoryId, ChannelType, ClientMessage, ErrorCode, HistoryMode, ServerMessage,
 };
 
 use super::admin_channels::{open_settings, settings};
@@ -124,25 +124,17 @@ fn create_categories_and_channels() {
     );
 }
 
-/// F57, F73: history and access of a channel; the view follows the state
-/// broadcast by the server.
+/// F57: history of a channel; the view follows the state broadcast by the
+/// server.
 #[test]
-fn channel_history_and_audience() {
+fn channel_history() {
     let mut harness = admin_harness();
     open_settings(&mut harness, DISCUSSION);
-    let shown = |harness: &Harness| {
-        let row = settings(harness);
-        (row.history.value, row.audience.value)
-    };
-    let (history, audience) = shown(&harness);
-    assert_eq!(
-        (history.as_str(), audience.as_str()),
-        ("Depuis l'arrivée", "Pour tous")
-    );
+    let shown = |harness: &Harness| settings(harness).history.value;
+    assert_eq!(shown(&harness), "Depuis l'arrivée");
     let mut layout = harness.states.servers[&A].channels().to_vec();
     for info in &mut layout {
         info.history = HistoryMode::Full;
-        info.audience = ChannelAudience::Admins;
     }
     let categories = harness.states.servers[&A].categories().to_vec();
     harness.message(
@@ -152,9 +144,7 @@ fn channel_history_and_audience() {
             channels: layout,
         },
     );
-    let (history, audience) = shown(&harness);
-    assert_eq!(history, "Complet");
-    assert_eq!(audience, "Réservé aux admins");
+    assert_eq!(shown(&harness), "Complet");
 }
 
 /// Password of the server; its name is in `admin_server_name`.

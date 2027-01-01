@@ -68,6 +68,7 @@ const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0027_playlist_notes.sql")),
     script(include_str!("../../migrations/0028_last_seen.sql")),
     script(include_str!("../../migrations/0029_roles.sql")),
+    script(include_str!("../../migrations/0030_settings.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -170,6 +171,9 @@ mod tests_0028;
 mod tests_0029;
 
 #[cfg(test)]
+mod tests_0030;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -218,7 +222,8 @@ mod tests {
                         (3, randomblob(32), 'carol', 'carol', 50, 50);",
             )
             .unwrap();
-        migrate(&mut connection).unwrap();
+        // The settings of the channels are elsewhere from version 30 on.
+        migrate_to(&mut connection, 29).unwrap();
         let channel: (String, String) = connection
             .query_row("SELECT history, audience FROM channels", [], |row| {
                 Ok((row.get(0)?, row.get(1)?))

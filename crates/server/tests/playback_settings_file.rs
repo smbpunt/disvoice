@@ -12,10 +12,9 @@ mod raw_common;
 mod support;
 
 use common::Client;
+use common::settings::Whom;
 use config_common::{Target, revision};
-use disvoice_protocol::{
-    ChangeAction, CompanionState, ConfigText, DeletionPolicy, ErrorCode, PlaybackPolicy,
-};
+use disvoice_protocol::{ChangeAction, CompanionState, ConfigText, DeletionPolicy, ErrorCode};
 use files_common::Session;
 use mirror_common::{
     POLL, Paths, SETTLE, channel_block, log_until, mirror_file, start_mirrored, try_start,
@@ -133,18 +132,17 @@ async fn the_right_of_a_channel_goes_both_ways() {
     let lobby = root.channel("salon");
 
     // Absent from the file until an admin sets it.
-    set_right(&mut root, lobby, PlaybackPolicy::Admins)
-        .await
-        .unwrap();
-    assert_eq!(next_right(&mut bob, "salon").await, PlaybackPolicy::Admins);
-    let admins = "playback = \"admins\"";
+    set_right(&mut root, lobby, Whom::Admins).await.unwrap();
+    assert!(!next_right(&mut bob, "salon").await);
+    let admins = "launch = []";
     let written = paths.file_until(|text| text.contains(admins)).await;
     assert!(written.contains("# Le canal salon."), "{written}");
 
-    paths.write(&written.replace(admins, "playback = \"nobody\""));
-    assert_eq!(next_right(&mut bob, "salon").await, PlaybackPolicy::Nobody);
+    let everyone = format!("launch = {}", Whom::Everyone.in_file());
+    paths.write(&written.replace(admins, &everyone));
+    assert!(next_right(&mut bob, "salon").await);
     let state = welcomed(address, "dave").await;
-    assert_eq!(right(&state, "salon"), PlaybackPolicy::Nobody);
+    assert!(right(&state, "salon"));
     server.shutdown().await;
 }
 
@@ -156,21 +154,18 @@ async fn a_filled_file_holds_from_the_first_start() {
     let admin = Client::new();
     let paths = Paths::new();
     let lines = format!("enabled = false\ncompanion_key = \"{KEY}\"\n");
-    let text = format!("{}playback = \"nobody\"\n", file_with(&admin, &lines));
+    let text = format!("{}launch = []\n", file_with(&admin, &lines));
     paths.write(&text);
     for start in ["first", "second"] {
         let server = start_mirrored(&paths).await;
         let mut root = Session::open(server.local_addr(), &admin, "root").await;
         assert_eq!(root.server.features.playback, OFF, "{start}");
-        assert_eq!(
-            right(&root.server, "salon"),
-            PlaybackPolicy::Nobody,
-            "{start}"
-        );
+        let state = welcomed(server.local_addr(), &format!("{start}-bob")).await;
+        assert!(!right(&state, "salon"), "{start}");
         let expected = (OFF, CompanionState::Absent);
         assert_eq!(status(&mut root).await, Ok(expected), "{start}");
         tokio::time::sleep(SETTLE).await;
-        for line in lines.lines().chain(["playback = \"nobody\""]) {
+        for line in lines.lines().chain(["launch = []"]) {
             assert!(paths.read().contains(line), "{start}: {}", paths.read());
         }
         server.shutdown().await;
@@ -272,7 +267,8 @@ async fn plan_and_apply_know_every_key() {
     let (head, tail) = toml.split_at(start);
     let key = format!("enabled = false\ncompanion_key = \"{KEY}\"");
     let tail = tail.replacen("enabled = true", &key, 1);
-    let tail = tail.replace("playback = \"everyone\"", "playback = \"admins\"");
+    let salon = "\ntype = \"voice\"\n";
+    let tail = tail.replace(salon, &format!("{salon}launch = []\n"));
     let wanted = format!("{head}{tail}");
 
     let text = ConfigText::new(wanted.clone()).unwrap();
@@ -284,7 +280,7 @@ async fn plan_and_apply_know_every_key() {
         [
             "désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé)",
             "déclare le programme de musique d75a…511a",
-            "modifie #salon : musique et vidéos réservées aux admins",
+            "modifie #salon : lancer musique et vidéos : admins seulement",
         ]
     );
     let modify = |change: &disvoice_protocol::ConfigChange| change.action == ChangeAction::Modify;
@@ -295,7 +291,7 @@ async fn plan_and_apply_know_every_key() {
     assert_eq!(next_switch(&mut member).await, OFF);
     let state = welcomed(address, "dave").await;
     assert_eq!(state.features.playback, OFF);
-    assert_eq!(right(&state, "salon"), PlaybackPolicy::Admins);
+    assert!(!right(&state, "salon"));
 
     let invalid = wanted.replace(KEY, "secret");
     let line = |line: &str| line.starts_with("companion_key");

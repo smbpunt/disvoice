@@ -10,7 +10,7 @@ use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelIntent, AdminChannelView, AdminChannelsView, AdminGroupView,
     AdminIntent, AdminQuestionView, AdminTab, AppView, ArmTarget, CategoryId, ChannelId,
     ChannelKindView, ChannelSettingsView, ConfirmView, EditTarget, Field, Intent, LinkHandle,
-    LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView, VoiceSettingsView,
+    LinkSite, NameView, PencilView, ProfileLink, SelectId, SelectView,
 };
 use disvoice_client_core::i18n::Lang;
 use disvoice_theme::BuiltIn;
@@ -153,20 +153,13 @@ fn settings() -> ChannelSettingsView {
         id: ChannelId::new(2).unwrap(),
         name: LONG.into(),
         place: format!("Canal vocal · {LONG}"),
-        audience: select("Qui voit le canal"),
-        files: select("Qui envoie des fichiers"),
         history: select("Historique"),
         formatting: select("Mise en forme"),
         keep_files: select("Fichiers gardés"),
         keep_messages: select("Messages gardés"),
         keep_hint: LONG.into(),
         removal: None,
-        voice: Some(VoiceSettingsView {
-            bitrate: select("Qualité"),
-            share: select("Partage d'écran"),
-            webcam: select("Webcam"),
-            playback: select("Vidéos et musique"),
-        }),
+        bitrate: Some(select("Qualité")),
     }
 }
 

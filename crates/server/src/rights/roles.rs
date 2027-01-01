@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use disvoice_protocol::{RoleColor, RoleId, RoleKind, RoleName, ServerRight, UserId};
 
 use super::Powers;
+use crate::channel_settings::RoleList;
 
 /// Rights that a role gives by itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,9 +77,12 @@ pub(crate) fn descends_from(list: &[Role], id: RoleId, ancestor: RoleId) -> bool
 
 /// Set of roles: the bit `n` is the role of rank `n`, 0 being the highest.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct RoleSet(u64);
+pub(super) struct RoleSet(u64);
 
 impl RoleSet {
+    /// No role.
+    pub(super) const EMPTY: Self = Self(0);
+
     /// The role of this rank alone; nothing beyond the 64th, which the limit
     /// of 50 roles never reaches.
     fn single(rank: usize) -> Self {
@@ -98,12 +102,17 @@ impl RoleSet {
         self.0 & other.0 != 0
     }
 
+    /// Has it every role of `other`?
+    pub(super) fn contains(self, other: Self) -> bool {
+        other.without(self).is_empty()
+    }
+
     fn is_empty(self) -> bool {
         self.0 == 0
     }
 
     /// Rank of the highest role of both sets.
-    fn highest_in(self, other: Self) -> Option<usize> {
+    pub(super) fn highest_in(self, other: Self) -> Option<usize> {
         let both = self.0 & other.0;
         (both != 0).then(|| both.trailing_zeros() as usize)
     }
@@ -123,6 +132,8 @@ pub(crate) struct Roles {
     admin: RoleSet,
     everyone: RoleSet,
     visitor: RoleSet,
+    /// Each role with its descendants, which have the rights it has.
+    families: HashMap<RoleId, RoleSet>,
     /// Roles that give each right, in the order of `ServerRight::ALL`.
     giving: [RoleSet; ServerRight::ALL.len()],
     /// Roles of every known identity: those given to them, everybody's, and
@@ -148,7 +159,11 @@ impl Roles {
         let admin = of_kind(RoleKind::Admin);
         let everyone = of_kind(RoleKind::Everyone);
         let visitor = of_kind(RoleKind::Visitor);
-        let giving = ServerRight::ALL.map(|right| giving(&list, right).with(admin));
+        let families = families(&list);
+        let giving = ServerRight::ALL.map(|right| {
+            let sources = list.iter().filter(|role| role.rights.has(right));
+            union(&families, sources.map(|role| role.id)).with(admin)
+        });
         let ranks: HashMap<RoleId, RoleSet> = list
             .iter()
             .enumerate()
@@ -175,6 +190,7 @@ impl Roles {
             admin,
             everyone,
             visitor,
+            families,
             giving,
             holders,
         }
@@ -195,10 +211,29 @@ impl Roles {
         let held = *self.holders.get(&user)?;
         let highest = |set: RoleSet| Some(self.list.get(held.highest_in(set)?)?.id);
         Some(Powers {
+            held,
             admin: highest(self.admin),
             everyone: highest(self.everyone),
             rights: self.giving.map(highest),
         })
+    }
+
+    /// Everyone that a list of roles allows: those roles and their descendants,
+    /// and the admins, whom no list stops (F604).
+    pub(super) fn covered(&self, list: &RoleList) -> RoleSet {
+        union(&self.families, list.ids().iter().copied()).with(self.admin)
+    }
+
+    /// Is the role of everybody in this set?
+    pub(super) fn has_everybody(&self, set: RoleSet) -> bool {
+        !self.everyone.is_empty() && set.contains(self.everyone)
+    }
+
+    /// Are the roles the same, in the same order? A [`RoleSet`] of one is then
+    /// one of the other.
+    pub(crate) fn ranked_like(&self, other: &Self) -> bool {
+        let ids = |roles: &Self| roles.list.iter().map(|role| role.id).collect::<Vec<_>>();
+        ids(self) == ids(other)
     }
 
     /// Does this identity have this role, by hand or not?
@@ -218,16 +253,6 @@ impl Roles {
             .any(|(_, giving)| rank.is_some_and(|rank| giving.meets(RoleSet::single(rank))))
     }
 
-    /// Members who may do something on the server that they could not in
-    /// `before`, or the reverse. Newcomers are not among them.
-    pub(crate) fn other_rights_than(&self, before: &Self) -> Vec<UserId> {
-        let changed = self.holders.keys().filter(|user| {
-            let powers = before.powers_of(**user).zip(self.powers_of(**user));
-            powers.is_some_and(|(before, now)| !now.allows_like(before))
-        });
-        changed.copied().collect()
-    }
-
     /// Does this identity read the roles as in `before`? What it may not read,
     /// such as the rights of a role, is not told to have changed.
     pub(crate) fn reads_like(&self, before: &Self, user: UserId) -> bool {
@@ -241,17 +266,29 @@ impl Roles {
     }
 }
 
-/// Roles of `list` that give `right`: those that have it, and all that descend
-/// from them.
-fn giving(list: &[Role], right: ServerRight) -> RoleSet {
-    let source = |id| {
-        list.iter()
-            .any(|role| role.rights.has(right) && descends_from(list, id, role.id))
-    };
-    let ranks = list.iter().enumerate().filter(|(_, role)| source(role.id));
-    ranks.fold(RoleSet::default(), |set, (rank, _)| {
-        set.with(RoleSet::single(rank))
-    })
+/// Each role of `list` with all that descend from it.
+fn families(list: &[Role]) -> HashMap<RoleId, RoleSet> {
+    let parents: HashMap<RoleId, Option<RoleId>> =
+        list.iter().map(|role| (role.id, role.parent)).collect();
+    let mut families: HashMap<RoleId, RoleSet> = HashMap::new();
+    for (rank, role) in list.iter().enumerate() {
+        let mut ancestor = Some(role.id);
+        // Each parent once: a loop, which the writes refuse, would not hold it.
+        for _ in 0..=list.len() {
+            let Some(id) = ancestor else { break };
+            let family = families.entry(id).or_default();
+            *family = family.with(RoleSet::single(rank));
+            ancestor = parents.get(&id).copied().flatten();
+        }
+    }
+    families
+}
+
+/// These roles and their descendants; one that does not exist adds nothing.
+fn union(families: &HashMap<RoleId, RoleSet>, roles: impl Iterator<Item = RoleId>) -> RoleSet {
+    roles
+        .filter_map(|id| families.get(&id))
+        .fold(RoleSet::default(), |set, family| set.with(*family))
 }
 
 #[cfg(test)]

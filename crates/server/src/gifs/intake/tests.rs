@@ -1,6 +1,5 @@
 use disvoice_protocol::{
-    ChannelAudience, GifId, HistoryMode, ImageFormat, ThumbnailSize, Timestamp, UploadId,
-    UploadSpec,
+    GifId, HistoryMode, ImageFormat, ThumbnailSize, Timestamp, UploadId, UploadSpec,
 };
 use sha2::{Digest, Sha256};
 
@@ -8,6 +7,7 @@ use super::*;
 use crate::files::Destination;
 use crate::gifs::{LibraryAdmin, Presence, Removed};
 use crate::rights::SessionKey;
+use crate::rights::channel_fixtures::{open_policy, reserved_policy};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -96,16 +96,11 @@ fn only_a_gif_by_signature_and_by_announce_enters() {
 
 #[test]
 fn only_open_channels_feed_an_enabled_library() {
-    let policy = |audience| ChannelPolicy {
-        audience,
-        history: HistoryMode::Full,
-        place: crate::rights::Place::Layout,
-    };
-    let open = policy(ChannelAudience::Everyone);
+    let open = open_policy(HistoryMode::Full);
     assert!(feeds(open, GifLibraryState::Enabled));
     assert!(!feeds(open, GifLibraryState::Disabled));
     assert!(!feeds(
-        policy(ChannelAudience::Admins),
+        reserved_policy(HistoryMode::Full),
         GifLibraryState::Enabled
     ));
 }

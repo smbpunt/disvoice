@@ -3,8 +3,8 @@
 //! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
-    Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, ServerMessage, ServerName,
-    ServerPassword, StorageLimits, VideoLimits,
+    ErrorCode, GifLibraryState, PriorityAttenuation, ServerMessage, ServerName, ServerPassword,
+    StorageLimits, VideoLimits,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -24,13 +24,10 @@ pub(crate) trait SettingsWriter {
 }
 
 /// Writing of the settings that can be changed live: they are re-read from the database on
-/// each connection (maximum users) and on each voice channel
-/// creation (default bitrate).
+/// each connection (maximum users).
 pub(crate) trait LimitsWriter {
     /// Stores the maximum number of connected users.
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError>;
-    /// Stores the bitrate of new voice channels.
-    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
     /// Stores the limits of the videos (F125, F470, F472, F473).
     fn set_video_limits(&mut self, limits: VideoLimits) -> Result<(), StoreError>;
     /// Stores the attenuation of the priority speaker (F437).
@@ -132,9 +129,8 @@ mod tests {
         assert_eq!(settings.password, Some(digest));
         store.set_server_password(None).unwrap();
         assert_eq!(store.server_settings().unwrap().password, None);
-        let (max_users, bitrate) = (MaxUsers::new(3).unwrap(), Bitrate::from_kbps(96).unwrap());
+        let max_users = MaxUsers::new(3).unwrap();
         store.set_max_users(max_users).unwrap();
-        store.set_default_bitrate(bitrate).unwrap();
         assert_eq!(
             store.server_settings().unwrap().video,
             VideoLimits::default()
@@ -150,7 +146,6 @@ mod tests {
         store.set_video_limits(video).unwrap();
         let settings = store.server_settings().unwrap();
         assert_eq!(settings.max_users, max_users);
-        assert_eq!(settings.default_bitrate, bitrate);
         assert_eq!(settings.video, video);
         assert_eq!(settings.priority_attenuation, PriorityAttenuation::DEFAULT);
         let attenuation = PriorityAttenuation::from_percent(100).unwrap();

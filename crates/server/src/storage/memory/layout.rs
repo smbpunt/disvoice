@@ -1,11 +1,11 @@
 //! Writing of the layout in memory.
 
-use disvoice_protocol::{
-    CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Id, Position,
-};
+use disvoice_protocol::{CategoryId, CategoryName, ChannelId, Id, Position};
 
 use super::MemoryStore;
-use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::channel_settings::{DefaultSettings, OwnSettings};
+use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter, DefaultsWriter};
+use crate::server_info::{StoredCategory, StoredChannel};
 use crate::storage::StoreError;
 
 /// Identifier following the largest already assigned (never reused).
@@ -37,16 +37,17 @@ impl CategoryWriter for MemoryStore {
         position: Position,
     ) -> Result<CategoryId, StoreError> {
         let id = next_id(self.layout.categories.iter().map(|category| category.id))?;
-        self.layout.categories.push(CategoryInfo {
+        self.layout.categories.push(StoredCategory {
             id,
             name: name.clone(),
             position,
+            own: OwnSettings::default(),
         });
         self.sort_layout();
         Ok(id)
     }
 
-    fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
+    fn save_categories(&mut self, categories: &[StoredCategory]) -> Result<(), StoreError> {
         for saved in categories {
             if let Some(category) = self.layout.categories.iter_mut().find(|c| c.id == saved.id) {
                 *category = saved.clone();
@@ -68,27 +69,29 @@ impl CategoryWriter for MemoryStore {
     }
 }
 
+impl DefaultsWriter for MemoryStore {
+    fn save_defaults(&mut self, defaults: &DefaultSettings) -> Result<(), StoreError> {
+        self.layout.defaults = defaults.clone();
+        Ok(())
+    }
+}
+
 impl ChannelWriter for MemoryStore {
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError> {
         let id = next_id(self.layout.channels.iter().map(|channel| channel.id))?;
-        self.layout.channels.push(ChannelInfo {
+        self.layout.channels.push(StoredChannel {
             id,
             category_id: draft.category_id,
             name: draft.name.clone(),
-            kind: draft.kind,
+            channel_type: draft.channel_type,
             position: draft.position,
-            history: draft.history,
-            audience: draft.audience,
-            formatting: draft.formatting,
-            files: draft.files,
-            keep_files: draft.keep_files,
-            keep_messages: draft.keep_messages,
+            own: draft.own.clone(),
         });
         self.sort_layout();
         Ok(id)
     }
 
-    fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
+    fn save_channels(&mut self, channels: &[StoredChannel]) -> Result<(), StoreError> {
         for saved in channels {
             if let Some(channel) = self.layout.channels.iter_mut().find(|c| c.id == saved.id) {
                 *channel = saved.clone();

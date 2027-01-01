@@ -273,6 +273,13 @@ pub enum ErrorCode {
     /// The parent asked for a role is that role itself, or one that already
     /// has its rights (F592).
     RoleCycle,
+    /// The change would show a channel to roles that do not see it today: only
+    /// an admin does it (F599).
+    ChannelWouldOpen,
+    /// The category holds a channel that the caller does not see (F599).
+    HoldsHiddenChannel,
+    /// The caller would not see the channel they create there (F599).
+    ChannelWouldBeHidden,
     /// Internal server error.
     Internal,
 }

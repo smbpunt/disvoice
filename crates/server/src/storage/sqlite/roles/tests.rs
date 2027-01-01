@@ -4,8 +4,11 @@ use disvoice_protocol::Nickname;
 
 use super::*;
 use crate::auth::login::UserWriter;
+use crate::channel_settings::fixtures::every_own;
+use crate::layout::ChannelWriter;
 use crate::provisioning::Atomic;
 use crate::rights::fixtures::{ADMIN, EVERYONE, MEMBER, id};
+use crate::server_info::LayoutStore;
 
 fn key(n: u8) -> PublicKey {
     PublicKey::from_bytes([n; 32])
@@ -98,7 +101,8 @@ fn a_change_that_fails_leaves_the_roles_of_before() {
 }
 
 /// A server as large as it gets: 50 roles, each under the one before, 200
-/// channels, 1,000 identities with three roles each.
+/// channels with all their settings of their own, 1,000 identities with three
+/// roles each.
 fn large() -> SqliteStore {
     let mut store = SqliteStore::open_in_memory().unwrap();
     crate::storage::publication::tests::initialize(&mut store);
@@ -124,8 +128,16 @@ fn large() -> SqliteStore {
             name,
             channel_type: disvoice_protocol::ChannelType::Text,
         };
-        crate::layout::apply(&mut store, create, disvoice_protocol::Bitrate::DEFAULT).unwrap();
+        crate::layout::write(&mut store, create);
     }
+    // Ten lists of its own for each, of three roles.
+    let mut channels = store.layout().unwrap().channels;
+    for (n, channel) in channels.iter_mut().enumerate() {
+        let roles = created.iter().cycle().skip(n).take(3);
+        let roles: Vec<u64> = roles.map(|role| role.get()).collect();
+        channel.own = every_own(&roles);
+    }
+    store.save_channels(&channels).unwrap();
     for n in 0..1_000_usize {
         let mut bytes = [0; 32];
         bytes[..8].copy_from_slice(&n.to_be_bytes());
@@ -153,7 +165,7 @@ fn the_rights_are_rebuilt_in_time() {
             let stored = store.stored_rights().unwrap();
             let time = start.elapsed();
             assert_eq!(stored.roles.list().len(), disvoice_protocol::MAX_ROLES);
-            assert!(stored.layout.channels.len() >= 200);
+            assert!(stored.channels.layout().channels.len() >= 200);
             time
         })
         .collect();

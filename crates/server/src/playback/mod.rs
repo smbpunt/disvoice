@@ -77,9 +77,6 @@ pub(crate) async fn handle(
         PlaybackRequest::FetchPlayback { channel_id } => {
             requests::fetch(context, caller, channel_id).await
         }
-        PlaybackRequest::SetChannelPlayback { channel_id, policy } => {
-            crate::layout::set_playback(context, caller, channel_id, policy).await
-        }
         PlaybackRequest::SetPlaybackEnabled { state } => {
             admin::set_enabled(context, caller, state).await
         }

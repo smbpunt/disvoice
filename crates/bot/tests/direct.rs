@@ -90,7 +90,7 @@ async fn bot_says_only_in_its_channel(bench: &mut Bench, text: &str) {
 #[tokio::test]
 async fn a_direct_message_to_the_bot_gets_no_answer_and_runs_nothing() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     scenario.push(reply("Salut."));
     bench.say(bench.bot_channel, "bonjour").await;
     let seen = bench.bot_until(|text| text == "Salut.").await;
@@ -206,8 +206,7 @@ async fn the_bot_purges_old_direct_messages_once_confirmed() {
     let (provider, mut scenario) = ScriptedProvider::new();
     let clock = Arc::new(ManualClock::new(Timestamp(1_795_804_200_000)));
     let limits = limits(30, LONG);
-    let mut bench =
-        Bench::start_clocked(provider, "admins", limits, None, Some(clock.clone())).await;
+    let mut bench = Bench::start_clocked(provider, "[]", limits, None, Some(clock.clone())).await;
     let participants = fill(&mut bench).await;
     clock.advance_seconds(10 * DAY_SECONDS);
     let purge = json!({ "kind": "direct_messages_older_than", "days": 7, "allow_deletions": true });

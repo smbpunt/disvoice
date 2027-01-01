@@ -1,11 +1,10 @@
 # Every setting of the file, each with another value than on a new server.
 # A setting added to the file is added here: `provisioning/tests/seeding.rs`
 # says so. Read by that test and by `tests/first_start.rs`.
-config_version = 2
+config_version = 3
 name = "Tout changé"
 server_photo = false
 max_users = 7
-default_bitrate_kbps = 96
 share_max_definition = "720p"
 share_max_frame_rate = 30
 share_max_bitrate_kbps = 6000
@@ -50,33 +49,75 @@ companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511
 public_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 expires = 2126-12-05T18:00:00Z
 
+[defaults]
+view = ["Tout le monde"]
+write = []
+react = ["Tout le monde"]
+send_files = []
+mention_everyone = ["Membre"]
+speak = []
+share = []
+webcam = ["Membre", "Tout le monde"]
+launch = []
+control = ["Membre"]
+history = "full"
+formatting = "disabled"
+keep_files = 90
+keep_messages = 365
+bitrate_kbps = 96
+
 [[channels]]
 name = "réservé"
 type = "voice"
-bitrate_kbps = 48
-share = "admins"
-webcam = "nobody"
-playback = "admins"
+view = []
+write = []
+react = []
+send_files = []
+mention_everyone = []
+speak = []
+share = []
+webcam = []
+launch = []
+control = []
 history = "full"
-audience = "admins"
 formatting = "disabled"
-files = "nobody"
 keep_files = 7
 keep_messages = 30
+bitrate_kbps = 48
 
 [[categories]]
 name = "Jeux"
+view = ["Membre"]
+write = ["Membre"]
+react = ["Membre"]
+send_files = ["Membre"]
+mention_everyone = ["Membre"]
+speak = ["Membre"]
+share = ["Membre"]
+webcam = ["Membre"]
+launch = ["Membre"]
+control = ["Membre"]
+history = "since_join"
+formatting = "enabled"
+keep_files = 30
+keep_messages = 90
+bitrate_kbps = 128
 
 [[categories.channels]]
 name = "partie"
 type = "voice"
-bitrate_kbps = 96
-share = "nobody"
-webcam = "admins"
-playback = "nobody"
+view = ["Tout le monde"]
+write = []
+react = ["Tout le monde"]
+send_files = []
+mention_everyone = ["Membre"]
+speak = []
+share = []
+webcam = ["Membre", "Tout le monde"]
+launch = []
+control = ["Membre"]
 history = "since_join"
-audience = "everyone"
 formatting = "enabled"
-files = "everyone"
 keep_files = "forever"
 keep_messages = "forever"
+bitrate_kbps = 64

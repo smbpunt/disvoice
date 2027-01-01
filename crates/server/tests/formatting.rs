@@ -9,19 +9,17 @@ mod policy_common;
 mod support;
 
 use common::Client;
+use common::settings::set_in;
 use config_common::{Target, channel, setup};
 use disvoice_protocol::{
     ChangeAction, ChannelFormatting, ChannelId, ChannelInfo, ChannelName, ChannelType,
-    ClientMessage, ErrorCode,
+    ClientMessage, ErrorCode, SettingValue,
 };
 use mirror_common::{Paths, channel_block, layout_until, mirror_file, start_mirrored};
 use policy_common::ask;
 
 fn set(channel_id: ChannelId, formatting: ChannelFormatting) -> ClientMessage {
-    ClientMessage::SetChannelFormatting {
-        channel_id,
-        formatting,
-    }
+    set_in(channel_id, SettingValue::Formatting { formatting })
 }
 
 fn formatting_of(channels: &[ChannelInfo], id: ChannelId) -> Option<ChannelFormatting> {

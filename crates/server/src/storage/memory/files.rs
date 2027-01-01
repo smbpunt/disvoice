@@ -3,9 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use disvoice_protocol::{
-    Attachment, ChannelId, FileId, FilePolicy, MessageId, UploadContent, UploadId,
-};
+use disvoice_protocol::{Attachment, FileId, MessageId, UploadContent, UploadId};
 
 use super::MemoryStore;
 use crate::chat::{AttachmentWriter, Contents, StoredGif};
@@ -167,13 +165,6 @@ impl BlobIndex for MemoryStore {
 }
 
 impl FileReader for MemoryStore {
-    fn file_policy(&self, channel: ChannelId) -> Result<Option<FilePolicy>, StoreError> {
-        let mut channels = self.layout.channels.iter();
-        Ok(channels
-            .find(|known| known.id == channel)
-            .map(|known| known.files))
-    }
-
     fn stored_file(&self, id: FileId) -> Result<Option<StoredBlob>, StoreError> {
         let mut files = self.files.files.iter();
         let Some(file) = files.find(|file| file.attachment.id == id) else {

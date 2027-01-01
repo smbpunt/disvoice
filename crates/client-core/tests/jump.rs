@@ -15,7 +15,7 @@ use disvoice_client_core::app::{AppHandle, AppView, ChatView, Field, HistoryView
 use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect,
 };
-use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, MessageId, Nickname};
+use disvoice_protocol::{ChannelId, HistoryMode, MessageBody, MessageId, Nickname, SettingValue};
 use disvoice_server::RunningServer;
 use tempfile::TempDir;
 use tokio::sync::watch::Receiver;
@@ -87,7 +87,10 @@ async fn seeded(port: u16, data: &Path) -> (RunningServer, Connection, TempDir, 
         .find(|channel| channel.name.as_str() == "accueil")
         .expect("canal")
         .id;
-    bob.set_channel_history(accueil, HistoryMode::Full)
+    let full = SettingValue::History {
+        history: HistoryMode::Full,
+    };
+    bob.set_channel_setting(accueil, full)
         .await
         .expect("historique complet");
     for index in 0..120 {

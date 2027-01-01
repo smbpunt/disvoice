@@ -104,13 +104,6 @@ fn players() {
 
 #[test]
 fn settings() {
-    assert_request(
-        PlaybackRequest::SetChannelPlayback {
-            channel_id: channel(2),
-            policy: PlaybackPolicy::Nobody,
-        },
-        json!({"type": "set_channel_playback", "channel_id": 2, "policy": "nobody"}),
-    );
     for (state, name) in [
         (FeatureState::Enabled, "enabled"),
         (FeatureState::Disabled, "disabled"),

@@ -20,11 +20,14 @@ use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 use tokio_tungstenite::tungstenite::Message;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 /// A real server: it writes the certificate the old server reuses.
 async fn real_server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Ancien\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+        &format!("name = \"Ancien\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"),
     )
     .unwrap();
     start(ServerOptions::new(config, data.to_path_buf()))

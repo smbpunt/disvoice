@@ -47,24 +47,22 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         id: category(1),
         name: CategoryName::new("Jeux").unwrap(),
         position: Position(0),
+        own_settings: None,
     }];
     let channels = vec![ChannelInfo {
         id: channel(2),
         category_id: Some(category(1)),
         name: ChannelName::new("Salon").unwrap(),
         kind: ChannelKind::Voice {
-            playback: crate::PlaybackPolicy::default(),
             bitrate: Bitrate::DEFAULT,
-            share: SharePolicy::Admins,
-            webcam: SharePolicy::Nobody,
         },
         position: Position(0),
         history: HistoryMode::SinceJoin,
-        audience: ChannelAudience::Admins,
         formatting: ChannelFormatting::Enabled,
-        files: FilePolicy::Admins,
         keep_files: Retention::Days30,
         keep_messages: Retention::Forever,
+        can: ChannelActions::from_iter([ChannelAction::View, ChannelAction::Speak]),
+        own_settings: Some(OwnSettings::new(2).unwrap()),
     }];
     (categories, channels)
 }
@@ -113,22 +111,6 @@ fn all_client_messages() -> Vec<ClientMessage> {
         },
         DeleteChannel {
             channel_id: channel(2),
-        },
-        SetChannelBitrate {
-            channel_id: channel(2),
-            bitrate: Bitrate::from_kbps(96).unwrap(),
-        },
-        SetChannelHistory {
-            channel_id: channel(2),
-            history: HistoryMode::Full,
-        },
-        SetChannelAudience {
-            channel_id: channel(2),
-            audience: ChannelAudience::Admins,
-        },
-        SetChannelShare {
-            channel_id: channel(2),
-            share: SharePolicy::Nobody,
         },
         JoinVoice {
             channel_id: channel(2),
@@ -286,21 +268,17 @@ fn error_frame_shape() {
 fn channel_kind_shape() {
     let (_, channels) = layout();
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
-    assert_eq!(
-        value["kind"],
-        json!({"type": "voice", "bitrate": 64, "share": "admins", "webcam": "nobody",
-               "playback": "everyone"})
-    );
+    assert_eq!(value["kind"], json!({"type": "voice", "bitrate": 64}));
 }
 
 #[test]
-fn channel_policies_shape() {
+fn channel_settings_shape() {
     let (_, channels) = layout();
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
     assert_eq!(value["history"], json!("since_join"));
-    assert_eq!(value["audience"], json!("admins"));
+    assert_eq!(value["can"], json!(33));
+    assert_eq!(value["own_settings"], json!(2));
     assert_eq!(HistoryMode::default(), HistoryMode::SinceJoin);
-    assert_eq!(ChannelAudience::default(), ChannelAudience::Everyone);
     let error = ServerMessage::Error {
         request_id: None,
         error: ErrorCode::PasswordRequired,
@@ -333,7 +311,8 @@ fn invalid_values_are_rejected_at_deserialization() {
     let cases = [
         json!({"request_id": 1, "type": "send_message", "channel_id": 2, "body": too_long}),
         json!({"request_id": 1, "type": "send_message", "channel_id": 0, "body": "a"}),
-        json!({"request_id": 1, "type": "set_channel_bitrate", "channel_id": 2, "bitrate": 16}),
+        json!({"request_id": 1, "type": "set_setting", "scope": {"kind": "server"},
+               "setting": "bitrate", "bitrate": 16}),
         json!({"request_id": 1, "type": "unknown_message"}),
         json!({"type": "leave_voice"}),
     ];
@@ -360,19 +339,11 @@ fn largest_sdp_fits_in_a_frame() {
 }
 
 #[test]
-fn unban_and_default_bitrate_shapes() {
+fn unban_shape() {
     let unban = ClientMessage::Unban {
         public_key: PublicKey::from_bytes([0xab; 32]),
     };
     let value: Value = serde_json::to_value(&unban).unwrap();
     assert_eq!(value["type"], json!("unban"));
     assert_eq!(value["public_key"], json!("ab".repeat(32)));
-    let changed = ServerMessage::DefaultBitrateChanged {
-        bitrate: Bitrate::from_kbps(96).unwrap(),
-    };
-    let value: Value = serde_json::to_value(&changed).unwrap();
-    assert_eq!(
-        value,
-        json!({"type": "default_bitrate_changed", "bitrate": 96})
-    );
 }

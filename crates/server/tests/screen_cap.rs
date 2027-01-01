@@ -84,8 +84,8 @@ async fn set_cap(chief: &mut Connection, kbps: u32) {
             .join("\n")
     } else {
         text.replacen(
-            "config_version = 2\n",
-            &format!("config_version = 2\n{setting}\n"),
+            "config_version = 3\n",
+            &format!("config_version = 3\n{setting}\n"),
             1,
         )
     };

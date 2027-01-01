@@ -12,8 +12,8 @@ use super::render::{
     Style, admins_value, apply_ban_expiry, apply_companion_key, apply_direct, apply_direct_keep,
     apply_gif_library, apply_network, apply_playback, apply_preview_domains, apply_previews,
     apply_priority_attenuation, apply_profile, apply_server_photo, apply_storage, ban_table,
-    change_video_limits, comments, direct_table, integer, playback_table, previews_table,
-    profile_table, renumber, set_field, storage_table,
+    change_defaults, change_video_limits, comments, defaults_table, direct_table, integer,
+    playback_table, previews_table, profile_table, renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -63,9 +63,12 @@ fn apply<'a>(
             let max = integer(u64::try_from(to.get()).unwrap_or(u64::MAX));
             set_root(root, word::MAX_USERS, max, comments::MAX_USERS);
         }
-        Change::SetDefaultBitrate { to, .. } => {
-            let kbps = i64::from(to.kbps());
-            set_root(root, word::DEFAULT_BITRATE, kbps, comments::DEFAULT_BITRATE);
+        Change::SetDefaults { from, to } => {
+            let whole = || Item::Table(defaults_table(to, Style::Commented));
+            let section = root.entry(word::DEFAULTS).or_insert_with(whole);
+            if let Some(table) = section.as_table_mut() {
+                change_defaults(table, (from, to), Style::Commented);
+            }
         }
         Change::SetVideoLimits { from, to } => {
             change_video_limits(root, (*from, *to), Style::Commented);
@@ -101,6 +104,7 @@ fn apply<'a>(
         Change::Ban(ban) => apply_ban(root, ban)?,
         Change::Unban(key) => unban(root, *key)?,
         Change::CreateCategory { .. }
+        | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::DeleteCategory { .. }

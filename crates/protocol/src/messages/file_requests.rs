@@ -5,10 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::messages::gifs::{FetchGifs, ImportGif, RenameGif, SendGif};
 use crate::messages::storage::{ApplyCleanup, BeginUpload};
-use crate::types::files::FilePolicy;
 use crate::types::gifs::{GifId, GifLibraryState};
-use crate::types::ids::{ChannelId, UploadId};
-use crate::types::storage::{CleanupTarget, Retention, StorageLimits};
+use crate::types::ids::UploadId;
+use crate::types::storage::{CleanupTarget, StorageLimits};
 
 /// Request of protocol 6, tagged by the `type` field; carried by
 /// `ClientMessage::Files`.
@@ -40,22 +39,6 @@ pub enum FileRequest {
     },
 
     // --- Storage settings and cleanups (admins, F236, F252, F255 to F259) ---
-    /// Sets who can send files in a channel.
-    SetChannelFiles {
-        /// Targeted channel.
-        channel_id: ChannelId,
-        /// New setting.
-        files: FilePolicy,
-    },
-    /// Sets the retention of a channel; applied right away.
-    SetChannelRetention {
-        /// Targeted channel.
-        channel_id: ChannelId,
-        /// Retention of the files.
-        keep_files: Retention,
-        /// Retention of the messages.
-        keep_messages: Retention,
-    },
     /// Sets the maximum size of a file and the quotas.
     SetStorageLimits(StorageLimits),
     /// Enables or disables the GIF library.

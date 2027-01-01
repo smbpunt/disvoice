@@ -36,9 +36,9 @@ fn start<S: Store>(store: &mut S, text: &str) -> Result<(), ProvisioningError> {
 /// The smallest file, followed by `blocks`.
 fn file(admin: PublicKey, blocks: &str) -> String {
     format!(
-        "config_version = 2\nname = \"Neuf\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n\
+        "config_version = 3\nname = \"Neuf\"\nmax_users = 50\n\
          admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
-         websocket_port = 0\naudio_port = 0\n{blocks}",
+         websocket_port = 0\naudio_port = 0\n{STARTING_DEFAULTS}{blocks}",
         admin.to_hex()
     )
 }
@@ -52,7 +52,7 @@ fn refusal_leaves_the_base_empty<S: Store>(mut store: S) {
     let Err(ProvisioningError::Invalid { line, message }) = refused else {
         panic!("refusal expected: {refused:?}");
     };
-    assert_eq!(line, Some(11));
+    assert_eq!(line, Some(26));
     assert!(message.contains("identifiant de canal 1"), "{message}");
     assert!(!store.is_initialized().unwrap());
 }
@@ -169,9 +169,10 @@ fn the_file_of_every_setting_leaves_none_out() {
     );
     // Both are voice channels, the only ones to have every field, and a new
     // element has no identifier.
-    let shared = |key: &&&str| ![word::ID, word::TYPE].contains(*key);
-    let keys: Vec<&str> = word::CHANNEL_KEYS.iter().filter(shared).copied().collect();
+    let keys = [&[word::NAME], word::SETTING_KEYS].concat();
     assert_all_differ("channels.", &keys, &set.unwrap(), &new.unwrap());
+    let category = first(&file, word::CATEGORIES).unwrap();
+    assert_all_differ("categories.", word::SETTING_KEYS, &category, &empty);
     let ban = first(&file, word::BANS).unwrap();
     assert_all_differ("bans.", word::BAN_KEYS, &ban, &empty);
 }

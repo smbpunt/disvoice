@@ -8,10 +8,11 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use common::settings::{Whom, allow, set_in};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession, OfferSession,
-    OfferedTracks, ServerMessage, SessionDescription, ShareAudio, ShareEnd, SharePolicy,
+    ChannelAction, ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession,
+    OfferSession, OfferedTracks, ServerMessage, SessionDescription, ShareAudio, ShareEnd,
     ShareSource, ShareStopReason, UserId,
 };
 use voice_common::{Member, VoiceServer, full_view, set_views, start_with_admin};
@@ -111,7 +112,7 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
 
     admin
         .connection
-        .set_channel_share(lobby, SharePolicy::Admins)
+        .set_channel_setting(lobby, allow(ChannelAction::Share, Whom::Admins))
         .await
         .unwrap();
     let layout = alice
@@ -125,18 +126,6 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
         Err(ErrorCode::Forbidden)
     );
     admin.request(start_share()).await.unwrap();
-
-    admin
-        .connection
-        .set_channel_share(lobby, SharePolicy::Nobody)
-        .await
-        .unwrap();
-    let admin_stopped = stopped(admin.user_id, lobby, ShareStopReason::NotAllowed);
-    alice.expect(|message| *message == admin_stopped).await;
-    assert_eq!(
-        admin.request(start_share()).await,
-        Err(ErrorCode::Forbidden)
-    );
 }
 
 /// F119: the sharing right is set only on a voice channel that
@@ -144,10 +133,7 @@ async fn channel_right_is_enforced_and_its_change_stops_shares() {
 #[tokio::test]
 async fn share_right_is_refused_on_a_text_or_unknown_channel() {
     let (server, mut admin) = start_with_connected_admin().await;
-    let share_right = |channel_id| ClientMessage::SetChannelShare {
-        channel_id,
-        share: SharePolicy::Admins,
-    };
+    let share_right = |channel_id| set_in(channel_id, allow(ChannelAction::Share, Whom::Admins));
     assert_eq!(
         admin.request(share_right(server.text)).await,
         Err(ErrorCode::InvalidState),
@@ -330,7 +316,7 @@ async fn a_demoted_sharer_loses_a_share_reserved_to_admins() {
         .unwrap();
     admin
         .connection
-        .set_channel_share(lobby, SharePolicy::Admins)
+        .set_channel_setting(lobby, allow(ChannelAction::Share, Whom::Admins))
         .await
         .unwrap();
     alice.request(start_share()).await.unwrap();

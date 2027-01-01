@@ -21,14 +21,17 @@ use crate::fingerprint::Fingerprint;
 use crate::servers::FileAccess;
 use crate::servers::files::SessionHold;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../server/tests/open_defaults.toml");
+
 /// Bounds every test: a step without a delay would hang here.
 const WAIT: Duration = Duration::from_secs(10);
 
 /// A real server, whose certificate the scripted servers reuse.
 async fn real_server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Fichiers\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+        &format!("name = \"Fichiers\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"),
     )
     .unwrap();
     start(ServerOptions::new(config, data.to_path_buf()))

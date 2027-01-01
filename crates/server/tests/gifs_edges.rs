@@ -21,7 +21,7 @@ use gifs_common::{
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\n\
-[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n";
 
 /// A GIF whose thumbnail has the same bytes as the GIF enters, then goes
 /// out by `send_gif`.

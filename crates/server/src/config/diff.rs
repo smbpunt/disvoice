@@ -6,12 +6,15 @@
 //! a creation not done yet: it is ignored.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState,
-    Position, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName,
-    StorageLimits, VideoLimits,
+    CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState, Position,
+    PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits,
+    VideoLimits,
 };
 
-use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
+use super::document::{
+    BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, NamedDefaults, NamedOwn,
+    ServerSettings,
+};
 use super::{MaxUsers, NetworkConfig};
 use crate::link_preview::domains::DomainLists;
 use crate::playback::settings::{CompanionKey, PlaybackSettings};
@@ -37,8 +40,13 @@ pub(crate) enum Change {
     RenameServer { from: ServerName, to: ServerName },
     /// New maximum number of users.
     SetMaxUsers { from: MaxUsers, to: MaxUsers },
-    /// New default bitrate.
-    SetDefaultBitrate { from: Bitrate, to: Bitrate },
+    /// Settings that every channel follows, modified (F604, F611). A shortened
+    /// retention that removes something right away is a deletion for the plan
+    /// (F258), here as for a category or a channel.
+    SetDefaults {
+        from: Box<NamedDefaults>,
+        to: Box<NamedDefaults>,
+    },
     /// New limits of the videos (F125, F470, F472, F473).
     SetVideoLimits { from: VideoLimits, to: VideoLimits },
     /// New attenuation of the priority speaker (F437).
@@ -112,7 +120,15 @@ pub(crate) enum Change {
     CreateCategory {
         id: Option<CategoryId>,
         name: CategoryName,
+        own: NamedOwn,
         position: Position,
+    },
+    /// Settings of a category modified.
+    UpdateCategory {
+        id: CategoryId,
+        name: CategoryName,
+        from: NamedOwn,
+        to: NamedOwn,
     },
     /// Category renamed, without loss (F77).
     RenameCategory {
@@ -147,10 +163,7 @@ pub(crate) enum Change {
         parent: Parent,
         position: Position,
     },
-    /// Type, bitrate, rights to share, to send a webcam and to launch music
-    /// or a video, history, access, formatting, files or retention of a
-    /// modified channel. A shortened retention that removes
-    /// something right away is a deletion for the plan (F258).
+    /// Type or settings of a modified channel.
     UpdateChannel {
         id: ChannelId,
         name: ChannelName,
@@ -168,7 +181,7 @@ impl Change {
             Change::DeleteCategory { .. } | Change::DeleteChannel { .. } => true,
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
-            | Change::SetDefaultBitrate { .. }
+            | Change::SetDefaults { .. }
             | Change::SetVideoLimits { .. }
             | Change::SetPriorityAttenuation { .. }
             | Change::SetStorageLimits { .. }
@@ -187,6 +200,7 @@ impl Change {
             | Change::Ban(_)
             | Change::Unban(_)
             | Change::CreateCategory { .. }
+            | Change::UpdateCategory { .. }
             | Change::RenameCategory { .. }
             | Change::MoveCategory { .. }
             | Change::CreateChannel { .. }
@@ -202,6 +216,12 @@ impl Change {
 /// modifications, then channel deletions and finally category deletions.
 pub(crate) fn diff(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Change> {
     let mut changes = settings(before.settings(), after.settings());
+    if before.defaults() != after.defaults() {
+        changes.push(Change::SetDefaults {
+            from: Box::new(before.defaults().clone()),
+            to: Box::new(after.defaults().clone()),
+        });
+    }
     if before.preview_domains() != after.preview_domains() {
         changes.push(Change::SetLinkPreviewDomains {
             from: before.preview_domains().clone(),
@@ -243,16 +263,9 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     changes
 }
 
-/// Settings of the voice and of the videos: default bitrate, limits,
-/// attenuation of the priority speaker.
+/// Settings of the voice and of the videos: limits, attenuation of the priority speaker.
 fn voice(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     let mut changes = Vec::new();
-    if before.default_bitrate != after.default_bitrate {
-        changes.push(Change::SetDefaultBitrate {
-            from: before.default_bitrate,
-            to: after.default_bitrate,
-        });
-    }
     if before.video != after.video {
         changes.push(Change::SetVideoLimits {
             from: before.video,

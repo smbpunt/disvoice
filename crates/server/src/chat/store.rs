@@ -4,7 +4,8 @@
 //! predating their arrival does not exist for them (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Timestamp, UnreadCount, UserId,
+    ChannelAction, ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Timestamp,
+    UnreadCount, UserId,
 };
 
 use super::attachments::{AttachmentWriter, MessageFiles, attach_files, check_files};
@@ -21,7 +22,7 @@ use crate::link_preview::store::PreviewLookup;
 use crate::provisioning::Atomic;
 use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{
-    self, Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Place, Powers, Viewer, authorize,
+    self, Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Place, Powers, Viewer,
     authorize_in, authorize_on_message,
 };
 use crate::roles::RolesReader;
@@ -214,7 +215,12 @@ fn mentions_of<S: MentionDirectory + ChannelLookup>(
             ),
         })
         .collect();
-    let everyone = authorize_in(powers, policy, Action::MentionEveryone).is_ok();
+    let everyone = authorize_in(
+        powers,
+        policy,
+        policy.action(ChannelAction::MentionEveryone),
+    )
+    .is_ok();
     Ok(resolve(body.as_str(), author, everyone, &known))
 }
 
@@ -290,10 +296,7 @@ fn require_post<S: ChannelLookup + MessageReader>(
     };
     let post = Use::Write(viewer.powers);
     let policy = require_policy(store, requester, draft.channel_id, post)?;
-    authorize(
-        viewer.powers,
-        rights::chat_action(viewer, draft.channel_id, policy),
-    )?;
+    rights::authorize_chat(viewer, draft.channel_id, policy)?;
     if let Some(target) = draft.reply_to {
         require_target(store, requester, draft.channel_id, target)?;
     }
@@ -349,7 +352,7 @@ where
 {
     let policy = require_policy(store, requester, channel, Use::Read)?;
     let viewer = requester.viewer;
-    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
+    rights::authorize_chat(viewer, channel, policy)?;
     let (found, _) = require_readable(store, requester, message, Use::Read)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);

@@ -37,18 +37,11 @@ pub(crate) fn sees_preview_settings(powers: Powers) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelAudience, ErrorCode, HistoryMode};
+    use disvoice_protocol::{ErrorCode, HistoryMode};
 
     use super::*;
-    use crate::rights::{HistoryFloor, Place};
-
-    fn policy(audience: ChannelAudience, history: HistoryMode) -> ChannelPolicy {
-        ChannelPolicy {
-            audience,
-            history,
-            place: Place::Layout,
-        }
-    }
+    use crate::rights::HistoryFloor;
+    use crate::rights::channel_fixtures::{open_policy, reserved_policy};
 
     fn message(id: u64) -> MessageId {
         MessageId::new(id).unwrap()
@@ -61,9 +54,9 @@ mod tests {
     fn a_preview_is_read_by_the_readers_of_its_message() {
         let member = Viewer::new(Powers::member(), HistoryFloor::new(10));
         let admin = Viewer::new(Powers::admin(), HistoryFloor::new(10));
-        let open = policy(ChannelAudience::Everyone, HistoryMode::Full);
-        let reserved = policy(ChannelAudience::Admins, HistoryMode::Full);
-        let since_arrival = policy(ChannelAudience::Everyone, HistoryMode::SinceJoin);
+        let open = open_policy(HistoryMode::Full);
+        let reserved = reserved_policy(HistoryMode::Full);
+        let since_arrival = open_policy(HistoryMode::SinceJoin);
         let on = FeatureState::Enabled;
         assert!(can_read_preview(on, member, open, message(5)));
         assert!(!can_read_preview(on, member, reserved, message(50)));

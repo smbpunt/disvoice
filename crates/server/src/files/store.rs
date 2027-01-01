@@ -4,9 +4,7 @@
 
 mod begin;
 
-use disvoice_protocol::{
-    ChannelId, FileId, FilePolicy, MessageId, Timestamp, UploadId, UploadSpec, UserId,
-};
+use disvoice_protocol::{ChannelId, FileId, MessageId, Timestamp, UploadId, UploadSpec, UserId};
 
 #[cfg(test)]
 use begin::BeginError;
@@ -193,10 +191,8 @@ pub(crate) struct StoredBlob {
     pub(crate) thumbnail: Option<BlobHash>,
 }
 
-/// Reading of the files and of the file setting of the channels.
+/// Reading of the files.
 pub(crate) trait FileReader {
-    /// Who sends files in this channel; `None` if it does not exist.
-    fn file_policy(&self, channel: ChannelId) -> Result<Option<FilePolicy>, StoreError>;
     /// File by identifier.
     fn stored_file(&self, id: FileId) -> Result<Option<StoredBlob>, StoreError>;
 }

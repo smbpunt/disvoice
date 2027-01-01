@@ -13,18 +13,19 @@ mod replies;
 mod search;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState,
-    MentionSet, Nickname, Position, PublicKey,
+    HistoryAnchor, HistoryMode, HistoryState, MentionSet, Nickname, PublicKey,
 };
 
 use super::*;
 use crate::auth::login::{UserRecord, UserWriter};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::{full_draft, open, reserved, with_history};
 use crate::chat::{
     AttachmentWriter, MessageChange, PinReader, PinWriter, ReactionReader, ReactionWriter,
 };
 use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter, UsageReader};
 use crate::gifs::GifIntake;
-use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::layout::{ChannelWriter, DefaultsWriter};
 use crate::link_preview::settings::{PreviewSettingsReader, PreviewSettingsWriter};
 use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects};
 use crate::moderation::AdminKeys;
@@ -104,8 +105,8 @@ fn edit<S: Store>(
     super::edit(store, requester, id, change, now).map(|edited| edited.message)
 }
 
-trait Setup: Store + UserWriter + ChannelWriter {}
-impl<S: Store + UserWriter + ChannelWriter> Setup for S {}
+trait Setup: Store + UserWriter + ChannelWriter + DefaultsWriter {}
+impl<S: Store + UserWriter + ChannelWriter + DefaultsWriter> Setup for S {}
 
 fn create_user<S: Setup>(store: &mut S, key: u8, name: &str) -> UserRecord {
     store
@@ -121,33 +122,19 @@ fn create_channel<S: Setup>(
     store: &mut S,
     name: &str,
     history: HistoryMode,
-    audience: ChannelAudience,
+    own: OwnSettings,
 ) -> ChannelId {
-    let draft = ChannelDraft {
-        category_id: None,
-        name: ChannelName::new(name).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history,
-        audience,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
+    let mut draft = full_draft(name, own.clone());
+    draft.own = with_history(own, history);
     store.insert_channel(&draft).unwrap()
 }
 
 /// Two users (alice, bob) and two public channels.
 fn prepare<S: Setup>(store: &mut S) -> (UserId, UserId, ChannelId, ChannelId) {
+    store.save_defaults(&open()).unwrap();
     let (alice, bob) = (create_user(store, 1, "alice"), create_user(store, 2, "bob"));
     let public = |store: &mut S, name| {
-        create_channel(
-            store,
-            name,
-            HistoryMode::default(),
-            ChannelAudience::Everyone,
-        )
+        create_channel(store, name, HistoryMode::default(), OwnSettings::default())
     };
     let (un, deux) = (public(store, "un"), public(store, "deux"));
     (alice.id, bob.id, un, deux)

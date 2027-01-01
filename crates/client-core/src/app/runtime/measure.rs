@@ -17,10 +17,10 @@ use std::sync::Arc;
 
 use crate::state::Role;
 use disvoice_protocol::{
-    Attachment, Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
-    ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FilePolicy, FileSize,
-    FileToken, GifLibraryState, History, HistoryMode, HistoryState, ImageFormat, MemberCount,
-    MentionSet, MessageId, Nickname, OnlineUser, PinState, PinnedMessages, PixelSize, Position,
+    Attachment, ChannelActions, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
+    ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FileSize, FileToken,
+    GifLibraryState, History, HistoryMode, HistoryState, ImageFormat, MemberCount, MentionSet,
+    MessageId, Nickname, OnlineUser, PinState, PinnedMessages, PixelSize, Position,
     ProfileFeatures, Retention, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Status,
     StorageAlert, TextContent, Timestamp, UserId, VideoLimits,
 };
@@ -347,11 +347,11 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
         kind: ChannelKind::Text,
         position: Position(0),
         history: HistoryMode::default(),
-        audience: ChannelAudience::default(),
         formatting: ChannelFormatting::Enabled,
-        files: FilePolicy::default(),
         keep_files: Retention::default(),
         keep_messages: Retention::default(),
+        can: ChannelActions::ALL,
+        own_settings: None,
     };
     Some(Welcome {
         user_id: me,
@@ -374,7 +374,6 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
             shares: Vec::new(),
             name: ServerName::new("mesure").ok()?,
             access: ServerAccess::Public,
-            default_bitrate: Bitrate::DEFAULT,
             categories: Vec::new(),
             channels: vec![channel],
             users: [OnlineUser {

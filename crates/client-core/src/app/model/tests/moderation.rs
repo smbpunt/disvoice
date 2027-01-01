@@ -5,14 +5,13 @@
 use crate::state::Role;
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, ChannelName, ClientMessage, Position,
-    ServerMessage, ServerMute, SharePolicy,
+    ServerMessage, ServerMute,
 };
 
-use super::admin_channels::open_settings;
-use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, open_card, user, welcome};
+use super::{BOB, Harness, ME, SALON, channel, open_card, user, welcome};
 use crate::app::MemberCardView;
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, Intent, Moderation};
+use crate::app::intent::{Intent, Moderation};
 use crate::app::view::{ModalView, ModerationView};
 use crate::audio::{AdminMute, MuteState};
 use crate::i18n::AdminAction;
@@ -53,16 +52,16 @@ fn with_second_voice_channel(harness: &mut Harness) {
         category_id: None,
         name: ChannelName::new("jeux").unwrap(),
         kind: ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: SharePolicy::Everyone,
             bitrate: Bitrate::DEFAULT,
-            webcam: SharePolicy::Everyone,
         },
         position: Position(1),
         history: disvoice_protocol::HistoryMode::default(),
-        audience: disvoice_protocol::ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: crate::state::rights::fixtures::starting(
+            crate::state::Role::Member,
+            disvoice_protocol::ChannelType::Voice,
+        ),
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     });
@@ -308,30 +307,5 @@ fn a_moved_user_is_told_where() {
     assert_eq!(
         harness.view().said(),
         Some("Un admin de « Un » vous a déplacé dans « jeux »")
-    );
-}
-
-/// F119: an admin sets a voice channel's right to share in the
-/// administration menu; a text channel has none.
-#[test]
-fn an_admin_sets_the_share_right_of_a_voice_channel() {
-    let mut harness = Harness::new();
-    harness.connect(1, "Un", Role::Admin);
-    harness.intent(Intent::Admin(AdminIntent::Open));
-    let voice = |harness: &mut Harness, id| open_settings(harness, id).voice;
-    assert!(voice(&mut harness, DISCUSSION).is_none());
-    let share = voice(&mut harness, SALON).expect("a voice channel").share;
-    assert_eq!(share.value, "Tout le monde");
-    let admins = share.options.iter().find(|o| o.label == "Admins seulement");
-    let commands = harness.intent(admins.expect("admins").intent.clone().unwrap());
-    assert_eq!(
-        request(&commands),
-        Some((
-            &ClientMessage::SetChannelShare {
-                channel_id: channel(SALON),
-                share: SharePolicy::Admins
-            },
-            &Purpose::Admin(AdminAction::SharePolicy)
-        ))
     );
 }

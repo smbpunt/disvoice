@@ -5,6 +5,9 @@ use disvoice_protocol::ServerAccess;
 
 use super::*;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../server/tests/open_defaults.toml");
+
 fn stopped(reason: StopReason) -> LinkEvent {
     LinkEvent::Status(ConnectionStatus::Stopped(reason))
 }
@@ -56,6 +59,7 @@ mod live {
     use disvoice_server::{Config, RunningServer, ServerOptions, start};
     use tempfile::TempDir;
 
+    use super::OPEN_DEFAULTS;
     use crate::address::ServerAddress;
     use crate::connection::ConnectRequest;
     use crate::identity::Identity;
@@ -76,8 +80,8 @@ mod live {
         password: &str,
     ) -> RunningServer {
         let config = Config::from_toml(&format!(
-            "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\n\
-             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
+            "name = \"Chez nous\"\nmax_users = 10\n{admins}\n\
+             {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
              [[channels]]\nname = \"accueil\"\ntype = \"text\"\n"
         ))
         .expect("configuration de test valide");

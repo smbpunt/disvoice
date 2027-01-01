@@ -201,11 +201,12 @@ mod tests {
     /// at all: a local error, not a refusal of the server.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_grant_nobody_awaits_is_cancelled() {
+        const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
         let data = tempfile::tempdir().unwrap();
         let config = disvoice_server::Config::from_toml(
-            "name = \"F\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
-             [[channels]]\nname = \"accueil\"\ntype = \"text\"\n",
+            &format!("name = \"F\"\nmax_users = 10\n\
+             {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+             [[channels]]\nname = \"accueil\"\ntype = \"text\"\n"),
         )
         .unwrap();
         let options = disvoice_server::ServerOptions::new(config, data.path().to_path_buf());

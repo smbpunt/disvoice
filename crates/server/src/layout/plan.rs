@@ -3,19 +3,17 @@
 //! writes to do. Positions stay contiguous (0, 1, 2…) in each
 //! sibling group.
 
-use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
-    ChannelName, ChannelType, Position,
-};
+use disvoice_protocol::{CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, Position};
 
-use crate::server_info::Layout;
+use crate::channel_settings::DefaultSettings;
+use crate::server_info::{Layout, StoredCategory, StoredChannel};
 
 mod edit;
-mod kind;
 mod seen;
+mod settings;
 
 pub(crate) use edit::LayoutEdit;
-use kind::{new_channel_kind, with_bitrate, with_playback, with_share, with_webcam};
+use settings::{reset_every, reset_setting, set_setting};
 
 /// Refused change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -27,10 +25,22 @@ pub(crate) enum LayoutError {
     /// (F599).
     #[error("the category holds a hidden channel")]
     HoldsHidden,
-    /// Bitrate, or right to share, to send a webcam or to launch music or a
-    /// video, requested for a text channel.
-    #[error("the channel is not a voice channel")]
+    /// Something that would show a channel to roles that do not see it, for
+    /// someone who is not an admin (F599).
+    #[error("a channel would open to more roles")]
+    WouldOpen,
+    /// Creation where the requester would not see what they create (F599).
+    #[error("what is created would be hidden from its creator")]
+    WouldBeHidden,
+    /// Setting of the voice for a text channel.
+    #[error("no such setting in a text channel")]
     NotVoice,
+    /// Setting of the server given back: nothing is above it.
+    #[error("the server follows nothing")]
+    NothingAbove,
+    /// List with the role of the admins or of the visitors (X194, F618).
+    #[error("a role that is never in a list")]
+    NeverListed,
 }
 
 /// Write to do on the database, in order.
@@ -45,26 +55,24 @@ pub(crate) enum Step {
     InsertChannel {
         category_id: Option<CategoryId>,
         name: ChannelName,
-        kind: ChannelKind,
+        channel_type: ChannelType,
         position: Position,
     },
-    /// Stores these modified categories (name, position).
-    SaveCategories(Vec<CategoryInfo>),
-    /// Stores these modified channels (name, kind, category, position).
-    SaveChannels(Vec<ChannelInfo>),
+    /// Stores these modified categories (name, position, settings).
+    SaveCategories(Vec<StoredCategory>),
+    /// Stores these modified channels (name, category, position, settings).
+    SaveChannels(Vec<StoredChannel>),
+    /// Stores the settings of the server.
+    SaveDefaults(Box<DefaultSettings>),
     /// Deletes an empty category.
     DeleteCategory(CategoryId),
     /// Deletes a channel and its history.
     DeleteChannel(ChannelId),
 }
 
-/// Writes that apply `edit` to `layout`. A new voice channel takes
-/// `default_bitrate`.
-pub(crate) fn plan(
-    layout: &Layout,
-    edit: LayoutEdit,
-    default_bitrate: Bitrate,
-) -> Result<Vec<Step>, LayoutError> {
+/// Writes that apply `edit` to `layout`. What is created follows every setting of
+/// its place, and so does what moves but for its own (F611, F613).
+pub(crate) fn plan(layout: &Layout, edit: LayoutEdit) -> Result<Vec<Step>, LayoutError> {
     match edit {
         LayoutEdit::CreateCategory { name } => Ok(vec![Step::InsertCategory {
             name,
@@ -82,7 +90,7 @@ pub(crate) fn plan(
             category_id,
             name,
             channel_type,
-        } => create_channel(layout, category_id, name, channel_type, default_bitrate),
+        } => create_channel(layout, category_id, name, channel_type),
         LayoutEdit::RenameChannel { channel_id, name } => rename_channel(layout, channel_id, name),
         LayoutEdit::MoveChannel {
             channel_id,
@@ -90,44 +98,9 @@ pub(crate) fn plan(
             position,
         } => move_channel(layout, channel_id, category_id, position),
         LayoutEdit::DeleteChannel { channel_id } => delete_channel(layout, channel_id),
-        LayoutEdit::SetChannelBitrate {
-            channel_id,
-            bitrate,
-        } => set_kind(layout, channel_id, |kind| with_bitrate(kind, bitrate)),
-        LayoutEdit::SetChannelHistory {
-            channel_id,
-            history,
-        } => update_channel(layout, channel_id, |c| ChannelInfo { history, ..c }),
-        LayoutEdit::SetChannelAudience {
-            channel_id,
-            audience,
-        } => update_channel(layout, channel_id, |c| ChannelInfo { audience, ..c }),
-        LayoutEdit::SetChannelShare { channel_id, share } => {
-            set_kind(layout, channel_id, |kind| with_share(kind, share))
-        }
-        LayoutEdit::SetChannelWebcam { channel_id, webcam } => {
-            set_kind(layout, channel_id, |kind| with_webcam(kind, webcam))
-        }
-        LayoutEdit::SetChannelPlayback {
-            channel_id,
-            playback,
-        } => set_kind(layout, channel_id, |kind| with_playback(kind, playback)),
-        LayoutEdit::SetChannelFormatting {
-            channel_id,
-            formatting,
-        } => update_channel(layout, channel_id, |c| ChannelInfo { formatting, ..c }),
-        LayoutEdit::SetChannelFiles { channel_id, files } => {
-            update_channel(layout, channel_id, |c| ChannelInfo { files, ..c })
-        }
-        LayoutEdit::SetChannelRetention {
-            channel_id,
-            keep_files,
-            keep_messages,
-        } => update_channel(layout, channel_id, |c| ChannelInfo {
-            keep_files,
-            keep_messages,
-            ..c
-        }),
+        LayoutEdit::SetSetting { scope, value } => set_setting(layout, scope, value),
+        LayoutEdit::ResetSetting { scope, key } => reset_setting(layout, scope, key),
+        LayoutEdit::ResetSettings { scope } => reset_every(layout, scope),
     }
 }
 
@@ -144,7 +117,7 @@ fn position_of(index: usize) -> Position {
     Position(u32::try_from(index).unwrap_or(u32::MAX))
 }
 
-fn find_category(layout: &Layout, id: CategoryId) -> Result<&CategoryInfo, LayoutError> {
+fn find_category(layout: &Layout, id: CategoryId) -> Result<&StoredCategory, LayoutError> {
     layout
         .categories
         .iter()
@@ -152,7 +125,7 @@ fn find_category(layout: &Layout, id: CategoryId) -> Result<&CategoryInfo, Layou
         .ok_or(LayoutError::NotFound)
 }
 
-fn find_channel(layout: &Layout, id: ChannelId) -> Result<&ChannelInfo, LayoutError> {
+fn find_channel(layout: &Layout, id: ChannelId) -> Result<&StoredChannel, LayoutError> {
     layout
         .channels
         .iter()
@@ -172,7 +145,7 @@ fn siblings(
     layout: &Layout,
     category: Option<CategoryId>,
     except: Option<ChannelId>,
-) -> Vec<ChannelInfo> {
+) -> Vec<StoredChannel> {
     layout
         .channels
         .iter()
@@ -183,12 +156,15 @@ fn siblings(
 
 /// Numbers the channels in the given order under `category`; returns only
 /// those that change.
-fn renumber_channels(order: Vec<ChannelInfo>, category: Option<CategoryId>) -> Vec<ChannelInfo> {
+fn renumber_channels(
+    order: Vec<StoredChannel>,
+    category: Option<CategoryId>,
+) -> Vec<StoredChannel> {
     order
         .into_iter()
         .enumerate()
         .filter_map(|(index, channel)| {
-            let placed = ChannelInfo {
+            let placed = StoredChannel {
                 category_id: category,
                 position: position_of(index),
                 ..channel.clone()
@@ -199,12 +175,12 @@ fn renumber_channels(order: Vec<ChannelInfo>, category: Option<CategoryId>) -> V
 }
 
 /// Numbers the categories in the given order; returns only those that change.
-fn renumber_categories(order: Vec<CategoryInfo>) -> Vec<CategoryInfo> {
+fn renumber_categories(order: Vec<StoredCategory>) -> Vec<StoredCategory> {
     order
         .into_iter()
         .enumerate()
         .filter_map(|(index, category)| {
-            let placed = CategoryInfo {
+            let placed = StoredCategory {
                 position: position_of(index),
                 ..category.clone()
             };
@@ -213,7 +189,7 @@ fn renumber_categories(order: Vec<CategoryInfo>) -> Vec<CategoryInfo> {
         .collect()
 }
 
-fn other_categories(layout: &Layout, except: CategoryId) -> Vec<CategoryInfo> {
+fn other_categories(layout: &Layout, except: CategoryId) -> Vec<StoredCategory> {
     layout
         .categories
         .iter()
@@ -227,7 +203,7 @@ fn rename_category(
     id: CategoryId,
     name: CategoryName,
 ) -> Result<Vec<Step>, LayoutError> {
-    let category = CategoryInfo {
+    let category = StoredCategory {
         name,
         ..find_category(layout, id)?.clone()
     };
@@ -238,7 +214,7 @@ fn rename_category(
 fn update_channel(
     layout: &Layout,
     id: ChannelId,
-    change: impl FnOnce(ChannelInfo) -> ChannelInfo,
+    change: impl FnOnce(StoredChannel) -> StoredChannel,
 ) -> Result<Vec<Step>, LayoutError> {
     let channel = change(find_channel(layout, id)?.clone());
     Ok(vec![Step::SaveChannels(vec![channel])])
@@ -249,21 +225,7 @@ fn rename_channel(
     id: ChannelId,
     name: ChannelName,
 ) -> Result<Vec<Step>, LayoutError> {
-    update_channel(layout, id, |channel| ChannelInfo { name, ..channel })
-}
-
-/// Stores channel `id`, its kind modified by `change`.
-fn set_kind(
-    layout: &Layout,
-    id: ChannelId,
-    change: impl FnOnce(ChannelKind) -> Result<ChannelKind, LayoutError>,
-) -> Result<Vec<Step>, LayoutError> {
-    let channel = find_channel(layout, id)?;
-    let channel = ChannelInfo {
-        kind: change(channel.kind)?,
-        ..channel.clone()
-    };
-    Ok(vec![Step::SaveChannels(vec![channel])])
+    update_channel(layout, id, |channel| StoredChannel { name, ..channel })
 }
 
 fn move_category(
@@ -292,13 +254,12 @@ fn create_channel(
     category_id: Option<CategoryId>,
     name: ChannelName,
     channel_type: ChannelType,
-    default_bitrate: Bitrate,
 ) -> Result<Vec<Step>, LayoutError> {
     check_category(layout, category_id)?;
     Ok(vec![Step::InsertChannel {
         category_id,
         name,
-        kind: new_channel_kind(channel_type, default_bitrate),
+        channel_type,
         position: position_of(siblings(layout, category_id, None).len()),
     }])
 }

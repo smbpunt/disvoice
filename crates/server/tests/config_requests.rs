@@ -6,7 +6,7 @@ mod common;
 mod config_common;
 mod support;
 
-use common::Client;
+use common::{Client, config_with_admin, start_server};
 use config_common::{Target, apply, backups, channel, revision, setup, two_channels};
 use disvoice_client_core::ConnectError;
 use disvoice_client_core::Role;
@@ -123,12 +123,7 @@ async fn application_is_seen_by_another_client() {
     assert_eq!(names, ["général", "jeux"]);
     assert_eq!(
         channels[1].kind,
-        disvoice_protocol::ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate,
-            webcam: disvoice_protocol::SharePolicy::Everyone,
-        }
+        disvoice_protocol::ChannelKind::Voice { bitrate }
     );
     // The channels and the roles come first, published by the write itself.
     let renamed = ServerName::new("Nouveau nom").unwrap();
@@ -136,10 +131,6 @@ async fn application_is_seen_by_another_client() {
         *m == ServerMessage::ServerRenamed {
             name: renamed.clone(),
         }
-    })
-    .await;
-    wait_for(&mut member, |m| {
-        *m == ServerMessage::DefaultBitrateChanged { bitrate }
     })
     .await;
     let me = member.welcome().user_id;
@@ -186,7 +177,7 @@ async fn stale_revision_is_a_conflict() {
 async fn invalid_configs_are_explained() {
     let mut setup = setup().await;
     let base = revision(&mut setup.chief).await;
-    let broken = ConfigText::new("config_version = 2\nname = ").unwrap();
+    let broken = ConfigText::new("config_version = 3\nname = ").unwrap();
     match rejection(setup.chief.plan_config(broken, base).await) {
         ErrorCode::InvalidConfig { line, .. } => assert_eq!(line, Some(2)),
         other => panic!("invalid_config expected: {other:?}"),
@@ -208,7 +199,10 @@ async fn invalid_configs_are_explained() {
         .await;
     match rejection(applied) {
         ErrorCode::InvalidConfig { line, message } => {
-            assert_eq!(line, Some(11), "{message}");
+            let text = unknown.text();
+            let mut lines = text.as_str().lines();
+            let faulty = lines.position(|line| line == "id = 42").unwrap();
+            assert_eq!(line, u32::try_from(faulty + 1).ok(), "{message}");
         }
         other => panic!("invalid_config expected: {other:?}"),
     }
@@ -366,7 +360,7 @@ async fn max_users_is_applied_hot() {
 /// comments, is refused with `config_too_large`.
 #[tokio::test]
 async fn too_large_config_is_refused() {
-    let mut setup = setup().await;
+    let setup = setup().await;
     let database = rusqlite::Connection::open(setup.data.path().join("disvoice.sqlite")).unwrap();
     database
         .busy_timeout(std::time::Duration::from_secs(5))
@@ -379,8 +373,14 @@ async fn too_large_config_is_refused() {
             "x".repeat(60)
         ))
         .unwrap();
+    drop((database, setup.chief));
+    setup.server.shutdown().await;
+    let config = config_with_admin(&setup.admin, "");
+    let server = start_server(config, setup.data.path()).await;
+    let address = server.local_addr();
+    let mut chief = setup.admin.connect(address, "chef", None).await.unwrap();
     assert_eq!(
-        rejection(setup.chief.get_config().await),
+        rejection(chief.get_config().await),
         ErrorCode::ConfigTooLarge
     );
 }

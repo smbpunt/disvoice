@@ -3,14 +3,12 @@
 //! the notes of the chat hold the values of the protocol only, and leave with
 //! their message (F540, F541, F542, F545).
 
-use disvoice_protocol::{
-    Bitrate, ChannelKind, MAX_PREVIEW_TITLE_CHARS, PlaybackPolicy, SharePolicy,
-};
+use disvoice_protocol::MAX_PREVIEW_TITLE_CHARS;
 use rusqlite::Connection;
 
 use super::migrate_to;
 use crate::playback::settings::PlaybackSettings;
-use crate::server_info::{LayoutStore, SettingsStore};
+use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 
 /// A server with a member, a voice channel closed to the webcams, a text
@@ -42,21 +40,26 @@ fn an_existing_database_reads_with_the_default_values() {
     let mut connection = Connection::open(&path).unwrap();
     migrate_to(&mut connection, 25).unwrap();
     connection.execute_batch(SERVER).unwrap();
+    // The settings of the channels are elsewhere from version 30 on.
+    migrate_to(&mut connection, 26).unwrap();
+    let launch: Vec<(String, String)> = connection
+        .prepare("SELECT webcam, playback FROM channels ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let everyone = || "everyone".to_owned();
+    assert_eq!(
+        launch,
+        [("nobody".to_owned(), everyone()), (everyone(), everyone())]
+    );
     drop(connection);
 
     let store = SqliteStore::open(&path).unwrap();
     let settings = store.server_settings().unwrap();
     assert_eq!(settings.playback, PlaybackSettings::default());
     assert_eq!(settings.max_users.get(), 12);
-    let layout = store.layout().unwrap();
-    let kinds: Vec<ChannelKind> = layout.channels.iter().map(|c| c.kind).collect();
-    let voice = ChannelKind::Voice {
-        bitrate: Bitrate::from_kbps(96).unwrap(),
-        share: SharePolicy::Everyone,
-        webcam: SharePolicy::Nobody,
-        playback: PlaybackPolicy::Everyone,
-    };
-    assert_eq!(kinds, [voice, ChannelKind::Text]);
 }
 
 #[test]

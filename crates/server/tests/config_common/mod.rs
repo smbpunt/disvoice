@@ -12,6 +12,7 @@ use disvoice_protocol::{
 use disvoice_server::RunningServer;
 use tempfile::TempDir;
 
+use crate::common::settings::OPEN_DEFAULTS;
 use crate::common::{Client, config_with_admin, start_server};
 
 /// Server whose admin is `admin`, and its connected session.
@@ -77,13 +78,13 @@ impl Target {
             .map(|key| format!("\"{}\"", key.to_hex()))
             .collect();
         ConfigText::new(format!(
-            "config_version = 2\nname = \"{}\"\nmax_users = {}\ndefault_bitrate_kbps = {}\n\
+            "config_version = 3\nname = \"{}\"\nmax_users = {}\n\
              admins = [{}]\n[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
-             audio_port = 0\n{}",
+             audio_port = 0\n{}{}",
             self.name,
             self.max_users,
-            self.bitrate,
             admins.join(", "),
+            OPEN_DEFAULTS.replace("_kbps = 64", &format!("_kbps = {}", self.bitrate)),
             self.blocks
         ))
         .unwrap()

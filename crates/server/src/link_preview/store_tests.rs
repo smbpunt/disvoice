@@ -2,9 +2,8 @@
 //! F392), on both storages: memory and SQLite.
 
 use disvoice_protocol::{
-    AdminToken, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FilePolicy,
-    HistoryMode, MessageBody, Nickname, Position, PreviewHost, PreviewPixels, PreviewTitle,
-    PublicKey, QuotaBytes, Retention, ServerName, StorageLimits, UserId,
+    AdminToken, ChannelFormatting, MessageBody, Nickname, PreviewHost, PreviewPixels, PreviewTitle,
+    PublicKey, QuotaBytes, ServerName, StorageLimits, UserId,
 };
 use sha2::{Digest, Sha256};
 
@@ -12,9 +11,11 @@ use super::*;
 use crate::administration::LimitsWriter;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::channel_settings::fixtures::full_draft;
+use crate::channel_settings::{Inherited, OwnSettings};
 use crate::chat::{MessageDraft, MessageWriter};
 use crate::files::BlobIndex;
-use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::layout::ChannelWriter;
 use crate::link_preview::settings::{PreviewSettings, PreviewSettingsWriter};
 use crate::link_preview::stored::{StoredContent, StoredPicture};
 use crate::storage::SqliteStore;
@@ -65,18 +66,8 @@ fn prepare<S: Setup>(store: &mut S, formatting: ChannelFormatting) -> (UserId, C
             Timestamp(0),
         )
         .unwrap();
-    let draft = ChannelDraft {
-        category_id: None,
-        name: ChannelName::new("liens").unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::Full,
-        audience: ChannelAudience::Everyone,
-        formatting,
-        files: FilePolicy::default(),
-        keep_files: Retention::default(),
-        keep_messages: Retention::default(),
-    };
+    let mut draft = full_draft("liens", OwnSettings::default());
+    draft.own.formatting = Inherited::Own(formatting);
     (alice.id, store.insert_channel(&draft).unwrap())
 }
 

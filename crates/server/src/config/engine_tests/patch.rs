@@ -58,7 +58,10 @@ fn setting_changes_keep_comments() {
         ("maximum", edited("max_users = 50", "max_users = 80"), &[]),
         (
             "default bitrate",
-            edited("default_bitrate_kbps = 64", "default_bitrate_kbps = 96"),
+            edited(
+                "# Le débit.\nbitrate_kbps = 64",
+                "# Le débit.\nbitrate_kbps = 96",
+            ),
             &[],
         ),
         (
@@ -106,8 +109,8 @@ fn layout_changes_keep_comments() {
         (
             "channel modified",
             edited("bitrate_kbps = 96", "bitrate_kbps = 128").replace(
-                "audience = \"everyone\"    # ou \"admins\"",
-                "audience = \"admins\"    # ou \"admins\"",
+                "view = [\"Tout le monde\"]    # ou []",
+                "view = []    # ou []",
             ),
             &[],
         ),
@@ -208,13 +211,14 @@ fn reordering_moves_the_blocks_with_their_comments() {
 
 #[test]
 fn file_without_sections_receives_them() {
-    let bare = "config_version = 2\n# n\nname = \"x\"\n# m\nmax_users = 1\n# d\ndefault_bitrate_kbps = 64\n\
-                # r\n[network]\n# a\nbind_address = \"::\"\n# w\nwebsocket_port = 1\n# u\naudio_port = 2\n";
-    let bare = format!("# Version.\n{bare}");
+    // The sections that are not required: those of `[defaults]` and the network
+    // stay.
+    let start = FIXTURE.find("# Un fâcheux.").unwrap();
+    let bare = &FIXTURE[..start];
     let target = format!(
         "{bare}\n# x\n[[categories]]\n# x\nname = \"Neuve\"\n\n# x\n[[categories.channels]]\n# x\nname = \"salon\"\n# x\ntype = \"voice\"\n"
     );
-    patched(&bare, &target);
+    patched(bare, &target);
 }
 
 /// F258, F259: retention of a channel and `[storage]` are written into the
@@ -222,8 +226,8 @@ fn file_without_sections_receives_them() {
 #[test]
 fn storage_and_retention_are_written() {
     let target = edited(
-        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
-        "files = \"everyone\"\n# r\nkeep_files = 7\n# r\nkeep_messages = \"forever\"",
+        "send_files = [\"Raid\"]       # ou []",
+        "send_files = [\"Raid\"]\n# r\nkeep_files = 7\n# r\nkeep_messages = \"forever\"",
     );
     let with_storage =
         format!("{target}\n# s\n[storage]\n# m\nmax_file_mb = 20\n# t\ntotal_quota_mb = 0.5\n");

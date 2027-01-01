@@ -1,6 +1,6 @@
 //! Tests of the rights in a conversation.
 
-use disvoice_protocol::{ErrorCode, FilePolicy};
+use disvoice_protocol::{ChannelAction, ErrorCode};
 
 use super::*;
 use crate::rights::fixtures::{Rank, roles_of};
@@ -41,6 +41,19 @@ fn only_participants_reach_a_conversation() {
     assert!(crate::rights::can_read_message(late, direct, id(1)));
 }
 
+/// F316: a participant uses the chat, whatever the lists of the channels say
+/// of their roles, and even without any.
+#[test]
+fn a_participant_needs_no_list() {
+    let policy = policy(Some(seat(1, 0, Listing::Shown))).unwrap();
+    let place = disvoice_protocol::ChannelId::new(9).unwrap();
+    for powers in [Powers::NONE, Powers::member(), Powers::admin()] {
+        let viewer = crate::rights::Viewer::new(powers, HistoryFloor::new(0));
+        assert!(crate::rights::authorize_chat(viewer, place, policy).is_ok());
+        assert!(crate::rights::authorize_files(viewer, place, policy).is_ok());
+    }
+}
+
 /// F316, F326: an admin participant has no more right than a member;
 /// every participant pins and sends files.
 #[test]
@@ -53,11 +66,12 @@ fn the_role_gives_nothing_in_a_conversation() {
         };
         assert!(refused(Action::EditMessage(Ownership::Others)));
         assert!(refused(Action::ClearReaction));
-        assert!(refused(Action::MentionEveryone));
+        assert!(refused(policy.action(ChannelAction::MentionEveryone)));
         assert!(authorize_in(role, policy, Action::Pin).is_ok());
-        let files = Action::SendFiles(FilePolicy::Nobody);
-        assert!(authorize_in(role, policy, files).is_ok());
-        assert!(authorize_in(role, policy, Action::Chat(policy)).is_ok());
+        for action in [ChannelAction::SendFiles, ChannelAction::View] {
+            let action = policy.action(action);
+            assert!(authorize_in(role, policy, action).is_ok());
+        }
     }
     // In a channel, the role still decides.
     let channel = ChannelPolicy::default();

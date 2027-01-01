@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::state::Role;
 use disvoice_protocol::{
     AdminToken, AuthRequest, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken,
-    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage, ServerPassword,
+    MAX_STATE_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage, ServerPassword,
     ServerSnapshot, Status, UserId,
 };
 use rustls::pki_types::ServerName;
@@ -227,8 +227,8 @@ async fn open(
         .ok_or(ConnectError::MissingCertificate)?;
     let url = format!("wss://{address}/");
     let config = WebSocketConfig::default()
-        .max_message_size(Some(MAX_FRAME_BYTES))
-        .max_frame_size(Some(MAX_FRAME_BYTES));
+        .max_message_size(Some(MAX_STATE_FRAME_BYTES))
+        .max_frame_size(Some(MAX_STATE_FRAME_BYTES));
     let (ws, _) = tokio_tungstenite::client_async_with_config(url, tls, Some(config))
         .await
         .map_err(ConnectionError::from)?;

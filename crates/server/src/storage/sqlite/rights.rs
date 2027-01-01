@@ -53,7 +53,7 @@ impl SqliteStore {
     pub(in crate::storage) fn stored_rights(&self) -> Result<StoredRights, StoreError> {
         Ok(StoredRights {
             roles: self.roles_now()?,
-            layout: self.layout()?,
+            channels: self.channels_now()?,
             playback: self.server_settings()?.playback.state,
         })
     }
@@ -66,6 +66,7 @@ impl SqliteStore {
     /// Something changed the rights, but neither the roles nor who has them.
     pub(super) fn touch_rights(&mut self) {
         self.rights = RightsTouch::Touched;
+        self.forget_channels();
     }
 
     /// A role, who has it, or a member changed.

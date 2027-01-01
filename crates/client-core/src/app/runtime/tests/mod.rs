@@ -46,6 +46,7 @@ mod priority;
 mod profile;
 mod push_to_talk;
 mod queue_restart;
+mod raw_admin;
 mod self_voice;
 mod server_photo;
 mod server_theme;
@@ -87,6 +88,9 @@ use crate::files::transfer::FileTransport;
 use crate::presence::{FakeIdle, IdleSource};
 use crate::servers::{ManagerOptions, ReconnectPolicy};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(30);
 
 /// The engine tests read the idle time often, so as not to wait 5 seconds
@@ -101,8 +105,8 @@ async fn server(data: &Path) -> RunningServer {
 /// Same server, on a given WebSocket port (0: free port).
 async fn server_on(data: &Path, port: u16) -> RunningServer {
     let config = Config::from_toml(&format!(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
+        "name = \"Chez nous\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n"
     ))

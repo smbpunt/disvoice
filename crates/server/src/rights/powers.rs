@@ -1,16 +1,27 @@
 //! What someone may do on the server, and why: a decision always carries the
 //! role that gives the right, or what is missing.
 
-use disvoice_protocol::{Protection, RoleId, ServerRight};
+use disvoice_protocol::{ChannelAction, Protection, RoleId, ServerRight};
 
+use super::channels::Listed;
 #[cfg(test)]
 use super::fixtures;
+use super::roles::RoleSet;
+use crate::channel_settings::Level;
 
 /// Why something is allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Why {
     /// Thanks to this role, the highest of those that give the right.
     Role(RoleId),
+    /// Thanks to the role of this rank, the highest of those one has in the
+    /// list of the channel, by itself or through its parents (F604).
+    Listed {
+        /// Rank of the role, 0 being the highest.
+        rank: usize,
+        /// Where the list is set.
+        level: Level,
+    },
     /// It is one's own message, video or profile.
     Own,
     /// One takes part in the conversation, where no role counts.
@@ -26,6 +37,13 @@ pub(crate) enum WhyNot {
     Right(ServerRight),
     /// Neither of these two rights.
     Either(ServerRight, ServerRight),
+    /// No role of theirs is in the list of the channel for this (F604).
+    NotListed {
+        /// What was asked.
+        action: ChannelAction,
+        /// Where the list is set.
+        level: Level,
+    },
     /// For the admins only.
     AdminsOnly,
     /// Nobody may, admins included.
@@ -81,6 +99,8 @@ impl Decision {
 /// apart from them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Powers {
+    /// Every role they have, that of everybody included.
+    pub(super) held: RoleSet,
     /// Their admin role, which gives everything.
     pub(super) admin: Option<RoleId>,
     /// The role of everybody.
@@ -99,6 +119,7 @@ fn thanks_to(role: Option<RoleId>, missing: WhyNot) -> Decision {
 impl Powers {
     /// Those of nobody: no right, not even that of everybody.
     pub(crate) const NONE: Self = Self {
+        held: RoleSet::EMPTY,
         admin: None,
         everyone: None,
         rights: [None; ServerRight::ALL.len()],
@@ -115,7 +136,7 @@ impl Powers {
     }
 
     /// Does it all come to the same as `other`, whatever the roles behind it?
-    pub(super) fn allows_like(self, other: Self) -> bool {
+    pub(crate) fn allows_like(self, other: Self) -> bool {
         self.is_admin() == other.is_admin()
             && self.everyone.is_some() == other.everyone.is_some()
             && ServerRight::ALL
@@ -142,9 +163,16 @@ impl Powers {
         thanks_to(self.admin, WhyNot::AdminsOnly)
     }
 
-    /// What is open to everybody.
-    pub(super) fn everybody(self) -> Decision {
-        thanks_to(self.everyone, WhyNot::UnknownIdentity)
+    /// What a list of roles allows in a channel (F604).
+    pub(super) fn listed(self, action: ChannelAction, list: Listed) -> Decision {
+        let level = list.level;
+        if self.everyone.is_none() {
+            return Decision::Denied(WhyNot::UnknownIdentity);
+        }
+        match list.roles.highest_in(self.held) {
+            Some(rank) => Decision::Allowed(Why::Listed { rank, level }),
+            None => Decision::Denied(WhyNot::NotListed { action, level }),
+        }
     }
 }
 

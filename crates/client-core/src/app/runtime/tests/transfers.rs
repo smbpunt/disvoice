@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use disvoice_protocol::ChannelAction;
 use disvoice_server::RunningServer;
 
-use super::admin::{admin_settings, open_settings, redeem};
+use super::raw_admin::{RawAdmin, listing};
 use super::{Client, channel, server, shown};
-use crate::app::intent::{AdminIntent, Attachable, Field, FilesIntent, Intent};
+use crate::app::intent::{Attachable, Field, FilesIntent, Intent};
 use crate::app::view::{AppView, ChatView, ComposerFilesView, MessageFileView};
 use crate::files::transfer::HttpTransport;
 use crate::i18n::{FilesLabel, Lang};
@@ -253,7 +254,7 @@ async fn a_server_cut_during_the_upload_gives_the_draft_back() {
     alice.shutdown().await;
 }
 
-/// F236: a file attached, then the admin closes the channel to files:
+/// F236: a file attached, then an admin closes the channel to files:
 /// "Attach" goes, and the server's refusal is said with its reason, the
 /// draft back. (A size or quota refusal of the server is covered on the
 /// test transport: the server's limit is the one the client already
@@ -262,28 +263,18 @@ async fn a_server_cut_during_the_upload_gives_the_draft_back() {
 async fn a_refusal_of_the_server_is_said_with_its_reason() {
     let data = tempfile::tempdir().expect("temporary folder");
     let server = server(data.path()).await;
-    let token = server.admin_token().expect("first-start token");
+    let mut admin = RawAdmin::by_token(&server).await;
     let mut alice = Client::launch().await;
     alice.add_server(&server, "alice").await;
-    redeem(&mut alice, &token.to_hex()).await;
     open_accueil(&mut alice).await;
 
     let small = write(alice.dir.path(), "small.txt", b"small");
     attach(&mut alice, vec![small]).await;
-    alice.send(Intent::Admin(AdminIntent::Open));
-    for expected in ["Admins seulement", "Personne"] {
-        let shown = open_settings(&mut alice, "accueil").await;
-        let option = shown.files.options.iter().find(|o| o.label == expected);
-        alice.send(option.expect("value offered").intent.clone().unwrap());
-        alice
-            .wait(expected, |view| {
-                admin_settings(view, "accueil").is_some_and(|open| open.files.value == expected)
-            })
-            .await;
-    }
-    // The settings, then the page.
-    alice.send(Intent::Cancel);
-    alice.send(Intent::Cancel);
+    let accueil = channel(&alice.views.borrow(), "accueil")
+        .expect("accueil")
+        .id;
+    let closed = listing(accueil, ChannelAction::SendFiles, false);
+    admin.asks(closed).await;
     let view = alice
         .wait("attach gone", |view| composer_files(view).attach.is_none())
         .await;

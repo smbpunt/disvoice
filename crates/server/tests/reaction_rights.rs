@@ -10,8 +10,9 @@ mod reaction_common;
 mod support;
 mod voice_common;
 
+use common::settings::{Whom, allow};
 use common::{Client, config, config_with_admin, start_server};
-use disvoice_protocol::{ChannelAudience, ClientMessage, ErrorCode, OwnReaction, ServerMessage};
+use disvoice_protocol::{ChannelAction, ClientMessage, ErrorCode, OwnReaction, ServerMessage};
 use policy_common::{ask, channel_named, collect_until, post};
 use reaction_common::{CHANNELS, badges, emoji, latest_page, react, unreact};
 use voice_common::{Member, start_with_admin};
@@ -125,7 +126,7 @@ async fn a_guest_does_not_react_in_the_reserved_chat() {
     let mut chief = Member::connect_as(&server, admin_client.twin(), "chef").await;
     chief
         .connection
-        .set_channel_audience(reserved, ChannelAudience::Admins)
+        .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let target = post(&mut chief.connection, reserved, "réservé").await.id;

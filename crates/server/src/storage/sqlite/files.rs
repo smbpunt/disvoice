@@ -2,7 +2,7 @@
 //! references of each content are counted by triggers; the uploads are in
 //! `uploads`.
 
-use disvoice_protocol::{ChannelId, FileId, FilePolicy, ImageFormat, MessageId, UploadId};
+use disvoice_protocol::{FileId, ImageFormat, MessageId, UploadId};
 use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
@@ -28,26 +28,6 @@ pub(super) fn format_from_sql(text: &str) -> Result<ImageFormat, StoreError> {
         "gif" => Ok(ImageFormat::Gif),
         other => Err(StoreError::Corrupt(format!(
             "unknown image format: {other}"
-        ))),
-    }
-}
-
-/// Who sends files, as written in the column `channels.files`.
-pub(super) fn files_to_sql(files: FilePolicy) -> &'static str {
-    match files {
-        FilePolicy::Everyone => "everyone",
-        FilePolicy::Admins => "admins",
-        FilePolicy::Nobody => "nobody",
-    }
-}
-
-pub(super) fn files_from_sql(text: &str) -> Result<FilePolicy, StoreError> {
-    match text {
-        "everyone" => Ok(FilePolicy::Everyone),
-        "admins" => Ok(FilePolicy::Admins),
-        "nobody" => Ok(FilePolicy::Nobody),
-        other => Err(StoreError::Corrupt(format!(
-            "unknown file setting: {other}"
         ))),
     }
 }
@@ -89,18 +69,6 @@ impl BlobIndex for SqliteStore {
 }
 
 impl FileReader for SqliteStore {
-    fn file_policy(&self, channel: ChannelId) -> Result<Option<FilePolicy>, StoreError> {
-        let files: Option<String> = self
-            .connection
-            .query_row(
-                "SELECT files FROM channels WHERE id = ?1",
-                [id_to_sql(channel)?],
-                |row| row.get(0),
-            )
-            .optional()?;
-        files.as_deref().map(files_from_sql).transpose()
-    }
-
     fn stored_file(&self, id: FileId) -> Result<Option<StoredBlob>, StoreError> {
         let row: Option<(i64, i64, String, Option<String>)> = self
             .connection

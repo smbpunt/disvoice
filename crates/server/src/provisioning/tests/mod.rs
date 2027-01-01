@@ -8,13 +8,14 @@ mod seeding;
 use std::net::{IpAddr, Ipv4Addr};
 
 use disvoice_protocol::{
-    AdminToken, Bitrate, CategoryName, ChannelId, ChannelKind, ChannelName, DeletionPolicy,
-    MessageBody, Nickname, PublicKey, ServerName, Timestamp,
+    AdminToken, CategoryName, ChannelId, ChannelName, ChannelType, DeletionPolicy, MessageBody,
+    Nickname, PublicKey, ServerName, Timestamp,
 };
 
 use super::{ApplyRequest, Atomic, ConfigStateStore, ConfigWriter, Snapshot, Stamp, WireRevision};
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings, NewCategory, NewChannel};
+use crate::channel_settings::fixtures::STARTING_DEFAULTS;
 use crate::chat::{MessageDraft, MessageWriter};
 use crate::config::{ConfigRevision, NetworkConfig};
 use crate::moderation::AdminKeys;
@@ -57,10 +58,10 @@ fn network() -> NetworkConfig {
     }
 }
 
-fn channel(name: &str, kind: ChannelKind) -> NewChannel {
+fn channel(name: &str, channel_type: ChannelType) -> NewChannel {
     NewChannel {
         name: ChannelName::new(name).unwrap(),
-        kind,
+        channel_type,
     }
 }
 
@@ -74,19 +75,13 @@ fn seeded<S: Store>(mut store: S) -> S {
         admin_token: AdminToken::from_bytes([1; 16]),
         now: Timestamp(0),
     };
-    let voice = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        share: disvoice_protocol::SharePolicy::Everyone,
-        bitrate: Bitrate::DEFAULT,
-        webcam: disvoice_protocol::SharePolicy::Everyone,
-    };
     let layout = InitialLayout {
-        channels: vec![channel("accueil", ChannelKind::Text)],
+        channels: vec![channel("accueil", ChannelType::Text)],
         categories: vec![NewCategory {
             name: CategoryName::new("Général").unwrap(),
             channels: vec![
-                channel("salon", voice),
-                channel("discussion", ChannelKind::Text),
+                channel("salon", ChannelType::Voice),
+                channel("discussion", ChannelType::Text),
             ],
         }],
     };
@@ -113,9 +108,9 @@ fn seeded<S: Store>(mut store: S) -> S {
 /// `edit` replaces.
 fn base_toml() -> String {
     format!(
-        "config_version = 2\nname = \"Avant\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n\
+        "config_version = 3\nname = \"Avant\"\nmax_users = 50\n\
          admins = [\"{admin}\"]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{STARTING_DEFAULTS}\
          [[channels]]\nid = 1\nname = \"accueil\"\ntype = \"text\"\n\
          [[categories]]\nid = 1\nname = \"Général\"\n\
          [[categories.channels]]\nid = 2\nname = \"salon\"\ntype = \"voice\"\n\

@@ -1,22 +1,18 @@
 //! Rights of the voice: who sees the voice of a channel, the invitation of
-//! a member moved into a reserved channel (F110), who moderates the voice
-//! of another (F108, F111), who speaks with priority (F429).
+//! a member moved into a channel that they do not see (F110), who moderates the
+//! voice of another (F108, F111), who speaks with priority (F429).
 
-use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ErrorCode, UserId, VoiceLeaveReason,
-};
+use disvoice_protocol::{ChannelAction, ChannelId, ErrorCode, UserId, VoiceLeaveReason};
 
 use super::{
     Action, ChannelPolicy, Denied, Gesture, HistoryFloor, Powers, RightsTable, Seated, Viewer,
     can_see_channel,
 };
-use crate::server_info::Layout;
 
 /// Does `viewer` see this channel in the layout, with its voice presences
-/// and shares? An invited member sees the reserved channel where they
-/// were moved (F110).
-pub(crate) fn can_see_voice(viewer: Viewer, channel: ChannelId, audience: ChannelAudience) -> bool {
-    can_see_channel(viewer.powers, audience) || viewer.guest == Some(channel)
+/// and shares? An invited member sees the channel where they were moved (F110).
+pub(crate) fn can_see_voice(viewer: Viewer, channel: ChannelId, policy: &ChannelPolicy) -> bool {
+    can_see_channel(viewer.powers, policy) || viewer.guest == Some(channel)
 }
 
 /// Invitation of someone moved into this channel (F110): whoever does not see
@@ -24,20 +20,9 @@ pub(crate) fn can_see_voice(viewer: Viewer, channel: ChannelId, audience: Channe
 pub(super) fn guest_seat(
     powers: Powers,
     channel: ChannelId,
-    audience: ChannelAudience,
+    policy: &ChannelPolicy,
 ) -> Option<ChannelId> {
-    (!can_see_channel(powers, audience)).then_some(channel)
-}
-
-/// Voice channel of the layout: `not_found` if it does not exist,
-/// `invalid_state` if it is text.
-pub(crate) fn voice_channel(layout: &Layout, id: ChannelId) -> Result<&ChannelInfo, ErrorCode> {
-    let channel = layout.channels.iter().find(|channel| channel.id == id);
-    let channel = channel.ok_or(ErrorCode::NotFound)?;
-    match channel.kind {
-        ChannelKind::Voice { .. } => Ok(channel),
-        ChannelKind::Text => Err(ErrorCode::InvalidState),
-    }
+    (!can_see_channel(powers, policy)).then_some(channel)
 }
 
 impl RightsTable {
@@ -46,8 +31,8 @@ impl RightsTable {
     pub(crate) fn may_join(&self, user: UserId, id: ChannelId) -> Result<(), ErrorCode> {
         let channel = self.channel(id).ok_or(ErrorCode::NotFound)?;
         // A hidden channel does not exist (`not_found`) before being text.
-        self.authorize(user, Action::UseVoice(ChannelPolicy::of(channel)))?;
-        voice_channel(self.layout(), id).map(|_| ())
+        self.authorize(user, channel.policy.action(ChannelAction::View))?;
+        self.voice_channel(id).map(|_| ())
     }
 
     /// Why `user`, seated in this channel as a guest or not (F110), may not
@@ -68,7 +53,7 @@ impl RightsTable {
                 guest,
                 ..Viewer::new(powers, HistoryFloor::default())
             };
-            can_see_voice(viewer, id, channel.audience)
+            can_see_voice(viewer, id, &channel.policy)
         });
         (!seen).then_some(VoiceLeaveReason::Restricted)
     }
@@ -87,11 +72,11 @@ impl RightsTable {
         if !self.sees_channel(by.0, id) {
             return Err(ErrorCode::NotFound);
         }
-        let audience = voice_channel(self.layout(), id)?.audience;
+        let policy = &self.voice_channel(id)?.policy;
         self.act_in_voice(by, target, Gesture::Move)?;
         // Nobody unknown is ever seated.
         let powers = self.powers_of(target.0).ok_or(ErrorCode::InvalidState)?;
-        Ok(guest_seat(powers, id, audience).is_some())
+        Ok(guest_seat(powers, id, policy).is_some())
     }
 
     /// May `user` speak with priority (F429)?

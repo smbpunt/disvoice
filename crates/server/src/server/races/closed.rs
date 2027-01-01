@@ -2,8 +2,8 @@
 //! enter and share.
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ClientMessage, FileIds, FileName, FileRequest, FileSize,
-    OutgoingContent, SelfVoice, ShareAudio, SharePolicy, ShareSource, ShareStopReason,
+    ChannelAction, ClientMessage, FileIds, FileName, FileRequest, FileSize, OutgoingContent,
+    RoleIds, SelfVoice, SettingValue, SettingsScope, ShareAudio, ShareSource, ShareStopReason,
     UploadContent, UploadSpec, UploadTarget, VoiceLeaveReason,
 };
 
@@ -13,7 +13,7 @@ use crate::layout::{self, LayoutEdit};
 /// Writes this change as an admin's request does.
 fn written(edit: LayoutEdit) -> impl FnOnce(&mut SqliteStore) + Send + 'static {
     move |db| {
-        layout::apply(db, edit, Bitrate::DEFAULT).unwrap();
+        layout::write(db, edit);
     }
 }
 
@@ -45,11 +45,21 @@ fn share() -> ClientMessage {
     }
 }
 
-fn reserve(id: u64) -> LayoutEdit {
-    LayoutEdit::SetChannelAudience {
-        channel_id: channel(id),
-        audience: ChannelAudience::Admins,
+/// Leaves this action to the admins, in this channel.
+pub(super) fn close(id: u64, action: ChannelAction) -> LayoutEdit {
+    LayoutEdit::SetSetting {
+        scope: SettingsScope::Channel {
+            channel_id: channel(id),
+        },
+        value: SettingValue::Allowed {
+            action,
+            roles: RoleIds::default(),
+        },
     }
+}
+
+pub(super) fn reserve(id: u64) -> LayoutEdit {
+    close(id, ChannelAction::View)
 }
 
 fn delete(id: u64) -> LayoutEdit {
@@ -74,7 +84,7 @@ async fn nothing_is_written_in_a_channel_just_lost() {
         let message_id = say(&mut writers[1], "avant").await;
         let requests = writes(message_id);
 
-        let reserved = matches!(change, LayoutEdit::SetChannelAudience { .. });
+        let reserved = matches!(change, LayoutEdit::SetSetting { .. });
         let held = world.hold(written(change)).await;
         let mut asked = Vec::new();
         for (writer, request) in writers.iter_mut().zip(requests) {
@@ -165,10 +175,7 @@ async fn a_share_in_a_channel_just_closed_to_them_stops() {
     let world = World::new(&[&root]).await;
     let mut alice = Person::new("alice").enter(&world.server).await;
     assert_eq!(ask(&mut alice, enter_voice()).await, Ok(()));
-    let close = LayoutEdit::SetChannelShare {
-        channel_id: channel(VOICE),
-        share: SharePolicy::Admins,
-    };
+    let close = close(VOICE, ChannelAction::Share);
     let held = world.hold(written(close)).await;
     assert_eq!(ask(&mut alice, share()).await, Ok(()));
     held.release_after(0).await;

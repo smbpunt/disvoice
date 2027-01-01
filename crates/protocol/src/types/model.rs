@@ -7,16 +7,17 @@ use crate::types::binary::ThemeId;
 use crate::types::chat::{PinState, Reply};
 use crate::types::content::MessageContent;
 use crate::types::direct_members::{DirectPeers, ServerFeatures};
-use crate::types::files::{FileLimits, FilePolicy};
+use crate::types::files::FileLimits;
 use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, RoleId, UserId};
 use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
-use crate::types::playback::{ChannelPlayback, PlaybackPolicy};
+use crate::types::playback::ChannelPlayback;
 use crate::types::priority::PriorityAttenuation;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
 use crate::types::roles::{RolesView, Standing};
-use crate::types::share::{ShareInfo, SharePolicy};
+use crate::types::settings::{ChannelActions, OwnSettings};
+use crate::types::share::ShareInfo;
 use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
@@ -43,26 +44,15 @@ pub enum ChannelType {
     Text,
 }
 
-/// Kind of an existing channel, with its own settings.
-///
-/// In JSON: `{"type":"text"}` or
-/// `{"type":"voice","bitrate":64,"share":"everyone","webcam":"everyone",
-/// "playback":"everyone"}`.
+/// Kind of an existing channel. In JSON: `{"type":"text"}` or
+/// `{"type":"voice","bitrate":64}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChannelKind {
-    /// Voice channel, its audio bitrate (F26) and its rights to share
-    /// (F119), to send a webcam (F469) and to launch music or a video
-    /// (F541).
+    /// Voice channel.
     Voice {
-        /// Audio bitrate of the channel.
+        /// Audio bitrate that applies there (F26).
         bitrate: Bitrate,
-        /// Who can share their screen there.
-        share: SharePolicy,
-        /// Who can send their webcam there.
-        webcam: SharePolicy,
-        /// Who can launch music or a video there.
-        playback: PlaybackPolicy,
     },
     /// Text-only channel.
     Text,
@@ -90,17 +80,6 @@ pub enum HistoryMode {
     SinceJoin,
 }
 
-/// Who sees a channel (F73). In JSON: `"everyone"` or `"admins"`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ChannelAudience {
-    /// All users; default value.
-    #[default]
-    Everyone,
-    /// Admins only: for a member, the channel does not exist (F74).
-    Admins,
-}
-
 /// Formatting of a channel's chat (F199). In JSON: `"enabled"` or
 /// `"disabled"`. The setting touches no message: the client displays the
 /// plain or formatted text.
@@ -123,9 +102,15 @@ pub struct CategoryInfo {
     pub name: CategoryName,
     /// Position among the categories.
     pub position: Position,
+    /// How many settings have a value of its own; absent for whoever is not an
+    /// admin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_settings: Option<OwnSettings>,
 }
 
-/// Channel, placed in a category or outside any category (F10, F11).
+/// Channel, placed in a category or outside any category (F10, F11), with its
+/// settings as they apply, wherever they are set (F611), and what the session
+/// may do there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelInfo {
     /// Identifiant.
@@ -140,16 +125,19 @@ pub struct ChannelInfo {
     pub position: Position,
     /// Full history or since arrival (F53).
     pub history: HistoryMode,
-    /// Everyone, or admins only (F73).
-    pub audience: ChannelAudience,
     /// Chat formatting, for a text channel as well as a voice one (F199).
     pub formatting: ChannelFormatting,
-    /// Who can send files there (F236).
-    pub files: FilePolicy,
     /// How long the files of its messages are kept (F258).
     pub keep_files: Retention,
     /// How long its messages are kept (F258).
     pub keep_messages: Retention,
+    /// What the session may do there (F604). Without `view`, it is only invited
+    /// to its voice (F110).
+    pub can: ChannelActions,
+    /// How many settings have a value of its own; absent for whoever is not an
+    /// admin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_settings: Option<OwnSettings>,
 }
 
 /// User currently connected to the server and visible to the session
@@ -209,8 +197,6 @@ pub struct ServerSnapshot {
     pub name: ServerName,
     /// Public or password-protected.
     pub access: ServerAccess,
-    /// Bitrate applied to new voice channels.
-    pub default_bitrate: Bitrate,
     /// Categories, in position order.
     pub categories: Vec<CategoryInfo>,
     /// Channels, sorted by category then position.

@@ -6,15 +6,17 @@ mod common;
 mod files_common;
 mod raw_common;
 
+use common::roles::{MEMBER, grant};
+use common::settings::{Whom, allow, set_in};
 use common::{Client, config_with_admin, start_server};
-use disvoice_protocol::{ClientMessage, ErrorCode, FilePolicy, FileRequest, ServerMessage};
+use disvoice_protocol::{ChannelAction, ClientMessage, ErrorCode, ServerMessage};
 use files_common::{Session, file, get, put, stored_files};
 use tokio_tungstenite::tungstenite::Message;
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\n\
-[[channels]]\nname = \"annonces\"\ntype = \"text\"\nfiles = \"admins\"\n\
-[[channels]]\nname = \"fermé\"\ntype = \"text\"\nfiles = \"nobody\"\n\
+[[channels]]\nname = \"annonces\"\ntype = \"text\"\nsend_files = []\n\
+[[channels]]\nname = \"membres\"\ntype = \"text\"\nsend_files = [\"Membre\"]\n\
 [[channels]]\nname = \"autre\"\ntype = \"text\"\n";
 
 /// F234, F30: five files in one message, without text; a sixth makes the
@@ -110,7 +112,8 @@ async fn an_upload_belongs_to_its_session_and_channel() {
     server.shutdown().await;
 }
 
-/// F236: "admins" lets only the admins send, "nobody" nobody.
+/// F236, F604: whoever is not in the list does not send, and an admin always
+/// does.
 #[tokio::test]
 async fn the_file_setting_of_a_channel_is_enforced() {
     let data = tempfile::tempdir().unwrap();
@@ -119,18 +122,22 @@ async fn the_file_setting_of_a_channel_is_enforced() {
     let address = server.local_addr();
     let mut chief = Session::open(address, &admin, "chef").await;
     let mut alice = Session::open(address, &Client::new(), "alice").await;
-    let (news, closed) = (alice.channel("annonces"), alice.channel("fermé"));
+    let (news, members) = (alice.channel("annonces"), alice.channel("membres"));
     assert_eq!(
         alice.begin(news, file("a", 1)).await,
         Err(ErrorCode::FilesNotAllowed)
     );
     assert!(chief.begin(news, file("a", 1)).await.is_ok());
     assert_eq!(
-        alice.begin(closed, file("a", 1)).await,
+        alice.begin(members, file("a", 1)).await,
         Err(ErrorCode::FilesNotAllowed)
     );
+    assert!(chief.begin(members, file("a", 1)).await.is_ok());
+    let give = grant(alice.user_id, MEMBER);
+    assert_eq!(chief.ask(give).await.0, Ok(()));
+    assert!(alice.begin(members, file("a", 1)).await.is_ok());
     assert_eq!(
-        chief.begin(closed, file("a", 1)).await,
+        alice.begin(news, file("a", 1)).await,
         Err(ErrorCode::FilesNotAllowed)
     );
     server.shutdown().await;
@@ -148,17 +155,12 @@ async fn the_file_setting_changes_live() {
     let mut alice = Session::open(address, &Client::new(), "alice").await;
     let general = alice.channel("général");
     let pending = alice.upload(address, general, "a.txt", b"a").await;
-    let close = |files| {
-        ClientMessage::Files(FileRequest::SetChannelFiles {
-            channel_id: general,
-            files,
-        })
-    };
+    let close = |whom| set_in(general, allow(ChannelAction::SendFiles, whom));
     assert_eq!(
-        alice.ask(close(FilePolicy::Nobody)).await.0,
+        alice.ask(close(Whom::Admins)).await.0,
         Err(ErrorCode::Forbidden)
     );
-    assert_eq!(chief.ask(close(FilePolicy::Nobody)).await.0, Ok(()));
+    assert_eq!(chief.ask(close(Whom::Admins)).await.0, Ok(()));
     let changed = alice
         .wait_for(|m| matches!(m, ServerMessage::LayoutChanged { .. }))
         .await;
@@ -169,7 +171,7 @@ async fn the_file_setting_changes_live() {
         .iter()
         .find(|channel| channel.id == general)
         .unwrap();
-    assert_eq!(shown.files, FilePolicy::Nobody);
+    assert!(!shown.can.contains(ChannelAction::SendFiles));
     assert_eq!(
         alice.send(general, None, &[pending]).await,
         Err(ErrorCode::FilesNotAllowed)
@@ -180,7 +182,7 @@ async fn the_file_setting_changes_live() {
     );
     // Text still goes through.
     assert!(alice.send(general, Some("texte"), &[]).await.is_ok());
-    assert_eq!(chief.ask(close(FilePolicy::Everyone)).await.0, Ok(()));
+    assert_eq!(chief.ask(close(Whom::Everyone)).await.0, Ok(()));
     assert!(alice.send(general, None, &[pending]).await.is_ok());
     server.shutdown().await;
 }

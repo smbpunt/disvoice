@@ -21,6 +21,7 @@ use tokio::net::UdpSocket;
 use tokio::task::JoinHandle;
 
 use crate::common::address;
+use crate::common::settings::OPEN_DEFAULTS;
 use crate::voice_common::{ENOUGH, RUN_TIMEOUT, Speaker, synthetic_payload};
 
 /// Maximum wait time (reconnections included).
@@ -188,7 +189,7 @@ pub fn config_on(ports: (u16, u16), public: Option<&str>, extra: &str) -> Config
         .map(|address| format!("public_audio_address = \"{address}\"\n"))
         .unwrap_or_default();
     let text = format!(
-        "name = \"Serveur de test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n{extra}\n{CHANNELS}\
+        "name = \"Serveur de test\"\nmax_users = 50\n{extra}\n{OPEN_DEFAULTS}{CHANNELS}\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {}\naudio_port = {}\n{public}",
         ports.0, ports.1
     );

@@ -9,8 +9,8 @@ mod send;
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, FilePolicy, FileRequest, FileSize, GifCursor, GifId, GifItem,
-    GifLibraryState, GifName, GifPage, PixelSize, RequestId, ServerMessage,
+    ClientMessage, ErrorCode, FileRequest, FileSize, GifCursor, GifId, GifItem, GifLibraryState,
+    GifName, GifPage, PixelSize, RequestId, ServerMessage,
 };
 
 use super::Harness;
@@ -175,7 +175,7 @@ fn gif_tab_is_absent_when_the_library_is_disabled() {
 #[test]
 fn gif_tab_is_absent_where_i_may_not_send_files() {
     let mut harness = opened(Role::Member);
-    set_files(&mut harness, FilePolicy::Admins);
+    set_files(&mut harness, false);
     harness.intent(Intent::React(ReactIntent::OpenForDraft));
     assert!(picker(&harness).gif_tab.is_none());
     let commands = harness.intent(Intent::Gifs(GifIntent::ShowTab));
@@ -183,7 +183,7 @@ fn gif_tab_is_absent_where_i_may_not_send_files() {
     assert!(picker(&harness).gifs.is_none());
     // An admin may: the tab is there.
     let mut admin = opened(Role::Admin);
-    set_files(&mut admin, FilePolicy::Admins);
+    set_files(&mut admin, true);
     admin.intent(Intent::React(ReactIntent::OpenForDraft));
     assert!(picker(&admin).gif_tab.is_some());
 }

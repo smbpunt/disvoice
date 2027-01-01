@@ -36,7 +36,7 @@ fn finish() -> Step {
 async fn bot_connects_in_protocol_version_seventeen() {
     assert_eq!(PROTOCOL_VERSION, 17);
     let (provider, _scenario) = ScriptedProvider::new();
-    let bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     bench.stop().await;
 }
 
@@ -54,7 +54,7 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
         Step::text(" !"),
         finish(),
     ]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     bench.say(bench.bot_channel, "salut").await;
 
     let seen = bench.bot_until(|text| text == "Bonjour !").await;
@@ -94,7 +94,7 @@ async fn long_reply_is_split_into_messages() {
         Step::text(&pieces[2]),
         finish(),
     ]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     bench.say(bench.bot_channel, "écris beaucoup").await;
     let last = pieces[2].clone();
     let seen = bench.bot_until(move |text| text == last).await;
@@ -118,7 +118,7 @@ async fn long_reply_is_split_into_messages() {
 async fn other_channels_and_members_are_ignored() {
     let (provider, mut scenario) = ScriptedProvider::new();
     scenario.push(vec![Step::text("pong"), finish()]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let member = Identity::generate().unwrap();
     let mut bob = connect_as(&bench.server, &member, "bob").await;
     let public = bench.public_channel;
@@ -153,26 +153,25 @@ async fn other_channels_and_members_are_ignored() {
     bench.stop().await;
 }
 
-/// F92: a channel open to everyone is not served, and the bot explains it.
+/// F92, F604: a channel that a role sees, whichever it is, is not served, and
+/// the bot explains it.
 #[tokio::test]
 async fn unreserved_channel_is_refused_and_explained() {
-    let (provider, mut scenario) = ScriptedProvider::new();
-    scenario.push(vec![Step::text("ne doit pas servir"), finish()]);
-    let mut bench = Bench::start(provider, "everyone", limits(30, LONG), None).await;
-    let (_, explanation) = bench.bot_message().await;
-    assert!(
-        explanation
-            .content
-            .as_text()
-            .unwrap()
-            .body_text()
-            .contains("pas réservé aux admins"),
-        "{explanation:?}"
-    );
-    bench.say(bench.bot_channel, "lis la configuration").await;
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    assert!(scenario.received().is_empty(), "no request to the LLM");
-    bench.stop().await;
+    for view in ["[\"Tout le monde\"]", "[\"Membre\"]"] {
+        let (provider, mut scenario) = ScriptedProvider::new();
+        scenario.push(vec![Step::text("ne doit pas servir"), finish()]);
+        let mut bench = Bench::start(provider, view, limits(30, LONG), None).await;
+        let (_, explanation) = bench.bot_message().await;
+        let text = explanation.content.as_text().unwrap();
+        assert!(
+            text.body_text().contains("pas réservé aux admins"),
+            "{view}: {explanation:?}"
+        );
+        bench.say(bench.bot_channel, "lis la configuration").await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(scenario.received().is_empty(), "no request to the LLM");
+        bench.stop().await;
+    }
 }
 
 /// F98: an API error is explained in the channel.
@@ -183,7 +182,7 @@ async fn api_error_is_explained_in_the_channel() {
         Step::text("Je regarde"),
         Step::fail(LlmError::Unauthorized),
     ]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     bench.say(bench.bot_channel, "qui est connecté ?").await;
     let seen = bench
         .bot_until(|text| text.contains("clé API refusée"))
@@ -213,7 +212,7 @@ async fn requests_per_minute_are_limited() {
     for n in 1..=3 {
         scenario.push(vec![Step::text(&format!("réponse {n}")), finish()]);
     }
-    let mut bench = Bench::start(provider, "admins", limits(2, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(2, LONG), None).await;
     for (question, answer) in [("un", "réponse 1"), ("deux", "réponse 2")] {
         bench.say(bench.bot_channel, question).await;
         bench.bot_until(|text| text == answer).await;
@@ -279,7 +278,7 @@ async fn api_key_never_reaches_the_channel_or_the_logs() {
         max_tokens: 1024,
     })
     .unwrap();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), Some(key)).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), Some(key)).await;
     bench.say(bench.bot_channel, "bonjour").await;
     let seen = bench.bot_until(|text| text.contains("HTTP 400")).await;
     let text = seen

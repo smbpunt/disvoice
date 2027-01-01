@@ -2,15 +2,16 @@
 //! memory and in SQLite.
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, EntryNote, FilePolicy,
-    HistoryMode, MessageContent, Nickname, PlaybackCount, PlaybackMedia, PlaybackOutcome,
-    PlaylistId, PlaylistNote, Position, PreviewTitle, PublicKey, Retention, VideoId,
+    BanExpiry, EntryNote, MessageContent, Nickname, PlaybackCount, PlaybackMedia, PlaybackOutcome,
+    PlaylistId, PlaylistNote, PreviewTitle, PublicKey, VideoId,
 };
 
 use super::*;
 use crate::auth::login::UserWriter;
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::{full_draft, open, reserved};
 use crate::chat::MessageWriter;
-use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::layout::{ChannelWriter, DefaultsWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -26,6 +27,7 @@ trait Store:
     + Atomic
     + UserWriter
     + ChannelWriter
+    + DefaultsWriter
     + AdminKeys
     + BanWriter
 {
@@ -41,6 +43,7 @@ impl<S> Store for S where
         + Atomic
         + UserWriter
         + ChannelWriter
+        + DefaultsWriter
         + AdminKeys
         + BanWriter
 {
@@ -52,30 +55,19 @@ fn alice_key() -> PublicKey {
     PublicKey::from_bytes([1; 32])
 }
 
-fn channel<S: Store>(store: &mut S, name: &str, audience: ChannelAudience) -> ChannelId {
-    let draft = ChannelDraft {
-        category_id: None,
-        name: ChannelName::new(name).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::Full,
-        audience,
-        formatting: ChannelFormatting::Enabled,
-        files: FilePolicy::Everyone,
-        keep_files: Retention::Forever,
-        keep_messages: Retention::Forever,
-    };
-    store.insert_channel(&draft).unwrap()
+fn channel<S: Store>(store: &mut S, name: &str, own: OwnSettings) -> ChannelId {
+    store.insert_channel(&full_draft(name, own)).unwrap()
 }
 
 /// Alice, a public channel and a reserved one.
 fn prepare<S: Store>(store: &mut S) -> (UserId, ChannelId, ChannelId) {
+    store.save_defaults(&open()).unwrap();
     let nickname = Nickname::new("alice").unwrap();
     let alice = store
         .create_user(&alice_key(), &nickname, Timestamp(0))
         .unwrap();
-    let public = channel(store, "public", ChannelAudience::Everyone);
-    let reserved = channel(store, "réservé", ChannelAudience::Admins);
+    let public = channel(store, "public", OwnSettings::default());
+    let reserved = channel(store, "réservé", reserved());
     (alice.id, public, reserved)
 }
 

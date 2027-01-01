@@ -20,13 +20,16 @@ use crate::known_servers::KnownServers;
 use crate::test_gate::Gate;
 use crate::test_observer::{Observer, Seen};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(30);
 
 async fn server(data: &TempDir) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"F\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
-         [[channels]]\nname = \"accueil\"\ntype = \"text\"\n",
+        &format!("name = \"F\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [[channels]]\nname = \"accueil\"\ntype = \"text\"\n"),
     )
     .unwrap();
     disvoice_server::start(ServerOptions::new(config, data.path().to_path_buf()))

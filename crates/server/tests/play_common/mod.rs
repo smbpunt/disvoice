@@ -34,7 +34,7 @@ pub use launches::*;
 pub const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
      [[channels]]\nname = \"jeu\"\ntype = \"voice\"\n\
-     [[channels]]\nname = \"coulisses\"\ntype = \"voice\"\naudience = \"admins\"\n\
+     [[channels]]\nname = \"coulisses\"\ntype = \"voice\"\nview = []\n\
      [[channels]]\nname = \"repère\"\ntype = \"voice\"\n";
 
 /// A server and its admin "root", who is in no voice channel.

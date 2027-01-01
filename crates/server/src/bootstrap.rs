@@ -3,7 +3,7 @@
 //! then applied by `provisioning`, like any configuration.
 
 use disvoice_protocol::{
-    AdminToken, CategoryName, ChannelKind, ChannelName, ServerName, ServerPassword, Timestamp,
+    AdminToken, CategoryName, ChannelName, ChannelType, ServerName, ServerPassword, Timestamp,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -30,8 +30,8 @@ pub(crate) struct InitialSettings {
 pub(crate) struct NewChannel {
     /// Name.
     pub(crate) name: ChannelName,
-    /// Kind and bitrate.
-    pub(crate) kind: ChannelKind,
+    /// Voice or text.
+    pub(crate) channel_type: ChannelType,
 }
 
 /// Category to create, with its channels in order.

@@ -5,8 +5,7 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use crate::rights::{self, ChannelPolicy, Ownership, Viewer};
-use crate::server_info::Layout;
+use crate::rights::{self, ChannelPolicy, Ownership, RightsTable, Viewer};
 
 /// To whom a broadcast is addressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,20 +68,23 @@ pub(crate) enum Scope {
 
 /// Policy of each channel, kept up to date at each new layout.
 ///
-/// A deleted channel keeps its last policy: its last events
-/// (voice departures) stay filtered as before. A channel never seen is
-/// shown to nobody.
+/// A deleted channel keeps its last policy, as long as the roles have the same
+/// ranks, which it is made of: its last events (voice departures) stay filtered
+/// as before. A channel never seen is shown to nobody.
 #[derive(Debug, Default)]
 pub(crate) struct Policies {
     channels: HashMap<ChannelId, ChannelPolicy>,
 }
 
 impl Policies {
-    /// Takes over the policy of each channel of `layout`.
-    pub(crate) fn update(&mut self, layout: &Layout) {
-        for channel in &layout.channels {
-            self.channels.insert(channel.id, ChannelPolicy::of(channel));
+    /// Takes over the policy of each channel of `rights`, which replace `before`.
+    pub(crate) fn update(&mut self, before: &RightsTable, rights: &RightsTable) {
+        if !rights.roles().ranked_like(before.roles()) {
+            self.channels.clear();
         }
+        let current = rights.channels().iter();
+        let current = current.map(|(channel, rules)| (channel.id, rules.policy));
+        self.channels.extend(current);
     }
 
     /// Known policy of this channel.
@@ -112,7 +114,7 @@ impl Policies {
                 let share = Ownership::of(user, sharer);
                 reader.is_none_or(|reader| reader == user)
                     && self.channels.get(&channel).is_some_and(|policy| {
-                        rights::can_see_watchers(viewer, share, channel, policy.audience)
+                        rights::can_see_watchers(viewer, share, channel, policy)
                     })
             }
             Scope::Message { channel, id } => self
@@ -133,42 +135,36 @@ impl Policies {
     fn sees_voice(&self, viewer: Viewer, channel: ChannelId) -> bool {
         self.channels
             .get(&channel)
-            .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy.audience))
+            .is_some_and(|policy| rights::can_see_voice(viewer, channel, policy))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::channel_settings::OwnSettings;
+    use crate::channel_settings::fixtures::{channel, open_layout, reserved, with_history};
     use crate::rights::HistoryFloor;
     use crate::rights::Powers;
-    use disvoice_protocol::{
-        ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position,
-    };
-
-    fn channel(id: u64, audience: ChannelAudience, history: HistoryMode) -> ChannelInfo {
-        ChannelInfo {
-            id: ChannelId::new(id).unwrap(),
-            category_id: None,
-            name: ChannelName::new(format!("c{id}")).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(0),
-            history,
-            audience,
-            formatting: disvoice_protocol::ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
-        }
-    }
+    use crate::rights::table_of;
+    use crate::server_info::Layout;
+    use disvoice_protocol::{ChannelType, HistoryMode};
 
     fn viewer(powers: Powers, floor: u64) -> Viewer {
         Viewer::new(powers, HistoryFloor::new(floor))
     }
 
-    fn policies(layout: &Layout) -> Policies {
+    /// The policies after each of these layouts, one replacing the other.
+    fn policies(layouts: &[Layout]) -> Policies {
         let mut policies = Policies::default();
-        policies.update(layout);
+        let mut before = Arc::new(RightsTable::default());
+        for (number, layout) in (1..).zip(layouts) {
+            let after = table_of(number, &[], layout.clone());
+            policies.update(&before, &after);
+            before = after;
+        }
         policies
     }
 
@@ -176,19 +172,19 @@ mod tests {
         UserId::new(99).unwrap()
     }
 
-    fn layout(reserved: ChannelAudience) -> Layout {
-        Layout {
-            categories: Vec::new(),
-            channels: vec![
-                channel(1, ChannelAudience::Everyone, HistoryMode::SinceJoin),
-                channel(2, reserved, HistoryMode::Full),
-            ],
-        }
+    /// Channel 1 open to everyone, and channel 2 with these settings, whose
+    /// history is read whole.
+    fn layout(own: OwnSettings) -> Layout {
+        let full = with_history(own, HistoryMode::Full);
+        open_layout(vec![
+            channel(1, ChannelType::Text, OwnSettings::default()),
+            channel(2, ChannelType::Text, full),
+        ])
     }
 
     #[test]
     fn scopes_follow_the_rights_of_each_viewer() {
-        let policies = policies(&layout(ChannelAudience::Admins));
+        let policies = policies(&[layout(reserved())]);
         let (member, admin) = (viewer(Powers::member(), 5), viewer(Powers::admin(), 5));
         let public = ChannelId::new(1).unwrap();
         let reserved = ChannelId::new(2).unwrap();
@@ -229,24 +225,23 @@ mod tests {
 
     #[test]
     fn unknown_channels_reach_nobody_and_deleted_ones_keep_their_policy() {
-        let mut policies = policies(&layout(ChannelAudience::Admins));
         let member = viewer(Powers::member(), 0);
         let unknown = ChannelId::new(9).unwrap();
-        assert!(!policies.admits(other(), member, Scope::Channel(unknown)));
-        policies.update(&Layout::default());
-        let reserved = ChannelId::new(2).unwrap();
-        assert!(!policies.admits(other(), member, Scope::Channel(reserved)));
-        policies.update(&layout(ChannelAudience::Everyone));
-        assert!(policies.admits(other(), member, Scope::Channel(reserved)));
-        policies.update(&Layout::default());
-        assert!(policies.admits(other(), member, Scope::Channel(reserved)));
+        let hidden = ChannelId::new(2).unwrap();
+        let (closed, opened) = (layout(reserved()), layout(OwnSettings::default()));
+        let none = open_layout(Vec::new());
+        let gone = policies(&[closed.clone(), none.clone()]);
+        assert!(!gone.admits(other(), member, Scope::Channel(unknown)));
+        assert!(!gone.admits(other(), member, Scope::Channel(hidden)));
+        let gone = policies(&[closed, opened, none]);
+        assert!(gone.admits(other(), member, Scope::Channel(hidden)));
     }
 
     /// Whoever loses access to the channel learns their own departure, and only
     /// once if they still see it (layout not yet received, race).
     #[test]
     fn departures_reach_the_leaving_user_exactly_once() {
-        let policies = policies(&layout(ChannelAudience::Admins));
+        let policies = policies(&[layout(reserved())]);
         let reserved = ChannelId::new(2).unwrap();
         let (leaving, member) = (UserId::new(7).unwrap(), viewer(Powers::member(), 0));
         let departure = Scope::Departure {
@@ -263,7 +258,7 @@ mod tests {
     /// channel is hidden from them.
     #[test]
     fn present_scope_reaches_that_user_only_while_they_see_the_channel() {
-        let policies = policies(&layout(ChannelAudience::Admins));
+        let policies = policies(&[layout(reserved())]);
         let (present, member) = (UserId::new(7).unwrap(), viewer(Powers::member(), 0));
         let scope = |channel| Scope::Present {
             channel: ChannelId::new(channel).unwrap(),
@@ -283,7 +278,7 @@ mod tests {
     /// F460: the sharer and the admins, or the only one of them it is for.
     #[test]
     fn watchers_reach_the_sharer_and_the_admins_only() {
-        let policies = policies(&layout(ChannelAudience::Admins));
+        let policies = policies(&[layout(reserved())]);
         let [sharer, admin] = [7, 8].map(|id| UserId::new(id).unwrap());
         let scope = |channel, reader| Scope::Watchers {
             channel: ChannelId::new(channel).unwrap(),

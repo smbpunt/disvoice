@@ -1,23 +1,18 @@
-//! Videos in the admin menu: right to turn on one's webcam in a channel
-//! (F469), limits of the "Server" tab (F470, F472, F473, F475): values of
-//! the server shown, one setting changed at a time, refusals said, admins
-//! only.
+//! Videos in the admin menu: limits of the "Server" tab (F470, F472, F473,
+//! F475): values of the server shown, one setting changed at a time, refusals
+//! said, admins only.
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ChannelKind, ClientMessage, ErrorCode, FrameRate, ServerMessage, ShareDefinition, SharePolicy,
-    VideoBitrate, VideoDefinition, VideoEvent, VideoLimits, VideoRequest, WebcamBitrate,
-    WebcamDefinition, WebcamsPerChannel,
+    ClientMessage, ErrorCode, FrameRate, ServerMessage, ShareDefinition, VideoBitrate,
+    VideoDefinition, VideoEvent, VideoLimits, VideoRequest, WebcamBitrate, WebcamDefinition,
+    WebcamsPerChannel,
 };
 
-use super::admin_channels::open_settings;
-use super::{DISCUSSION, Harness, SALON, channel};
+use super::Harness;
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent, VideoLimit,
-};
+use crate::app::intent::{AdminIntent, AdminServerIntent, AdminTab, Intent, VideoLimit};
 use crate::app::view::{AdminView, ModalView, SelectView};
-use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
 
 const A: ServerId = ServerId(1);
@@ -283,86 +278,13 @@ fn a_refusal_stays_out_of_the_menu_of_another_server() {
     assert!(notice.starts_with("Limites des vidéos : "), "{notice}");
 }
 
-fn webcam_right(harness: &mut Harness, id: u64) -> Option<SelectView> {
-    open_settings(harness, id).voice.map(|voice| voice.webcam)
-}
-
-/// The file or another admin changes the right of the voice channel.
-fn right_changed(harness: &mut Harness, right: SharePolicy) {
-    let state = harness.states.servers.get(&A).expect("server");
-    let categories = state.categories().to_vec();
-    let mut channels = state.channels().to_vec();
-    for channel in &mut channels {
-        if let ChannelKind::Voice { webcam, .. } = &mut channel.kind {
-            *webcam = right;
-        }
-    }
-    let layout = ServerMessage::LayoutChanged {
-        categories,
-        channels,
-    };
-    harness.message(A, layout);
-}
-
-/// F469: the right of each voice channel, apart from the one to share; the
-/// change comes back from the server, whoever made it, and a refusal is
-/// said. A text channel has none.
-#[test]
-fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
-    let mut harness = menu(Role::Admin, AdminTab::Channels);
-    let right = webcam_right(&mut harness, SALON).expect("voice channel");
-    let labels: Vec<&str> = right.options.iter().map(|o| o.label.as_str()).collect();
-    assert_eq!(labels, ["Tout le monde", "Admins seulement", "Personne"]);
-    assert_eq!(right.value, "Tout le monde");
-    assert_eq!(webcam_right(&mut harness, DISCUSSION), None);
-    webcam_right(&mut harness, SALON);
-
-    let commands = harness.choose(&right, "Personne");
-    assert!(
-        matches!(
-            commands.as_slice(),
-            [Command::Request {
-                server: A,
-                message: ClientMessage::Video(VideoRequest::SetChannelWebcam {
-                    channel_id,
-                    policy: SharePolicy::Nobody,
-                }),
-                purpose: Purpose::Admin(AdminAction::WebcamPolicy),
-            }] if *channel_id == channel(SALON)
-        ),
-        "{commands:?}"
-    );
-    assert_eq!(
-        webcam_right(&mut harness, SALON).unwrap().value,
-        "Tout le monde"
-    );
-
-    let refusal = RequestError::Rejected(ErrorCode::Forbidden);
-    let purpose = Purpose::Admin(AdminAction::WebcamPolicy);
-    harness.model.request_failed(A, purpose, &refusal);
-    let text = error(&harness).expect("refusal shown");
-    assert!(text.starts_with("Droit d'allumer sa webcam : "), "{text}");
-
-    right_changed(&mut harness, SharePolicy::Admins);
-    assert_eq!(
-        webcam_right(&mut harness, SALON).unwrap().value,
-        "Admins seulement"
-    );
-}
-
-/// F469, F475: these settings are for admins only; they go with the role,
-/// and a member sends nothing.
+/// F475: these settings are for admins only; they go with the role, and a
+/// member sends nothing.
 #[test]
 fn only_an_admin_has_the_video_settings() {
-    let actions = [
-        AdminIntent::Server(AdminServerIntent::SetVideoLimit(
-            VideoLimit::ShareFrameRate(FrameRate::Fps30),
-        )),
-        AdminIntent::Channels(AdminChannelIntent::SetChannelWebcam(
-            channel(SALON),
-            SharePolicy::Nobody,
-        )),
-    ];
+    let actions = [AdminIntent::Server(AdminServerIntent::SetVideoLimit(
+        VideoLimit::ShareFrameRate(FrameRate::Fps30),
+    ))];
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);
     assert!(admin_view(&demoted).is_some());

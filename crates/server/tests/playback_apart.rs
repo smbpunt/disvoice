@@ -9,10 +9,11 @@ mod play_common;
 mod raw_common;
 mod youtube_common;
 
+use common::settings::{Whom, allow, set_in};
 use disvoice_protocol::PlaybackMedia::{Music, Video};
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, PlaybackAction, PlaybackEvent, PlaybackMedia,
-    PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState, ServerMessage,
+    ChannelAction, ChannelId, PlaybackAction, PlaybackEvent, PlaybackMedia, PlaybackReport,
+    PlaybackRequest, PlaybackSpeed, PlaybackState, ServerMessage,
 };
 use files_common::Session;
 use music_common::{Program, connected, launched, pass};
@@ -259,13 +260,10 @@ async fn a_refreshed_view_holds_what_is_left() {
             expected.retain(|one| *one != media);
         }
         bench.told(&mut bob).await;
-        for audience in [ChannelAudience::Admins, ChannelAudience::Everyone] {
+        for audience in [Whom::Admins, Whom::Everyone] {
             // Any channel that opens refreshes the view of bob.
             let channel_id = bench.channel("jeu");
-            let request = ClientMessage::SetChannelAudience {
-                channel_id,
-                audience,
-            };
+            let request = set_in(channel_id, allow(ChannelAction::View, audience));
             bench.root.ask(request).await.0.unwrap();
         }
         let told = bench.told(&mut bob).await;

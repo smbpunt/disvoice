@@ -2,10 +2,7 @@
 //! F73, F108 to F111, F119, F438, F469 to F473): labels, input rules, confirmations and
 //! names of the requests, to explain a refusal of the server.
 
-use disvoice_protocol::{
-    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, ServerAccess,
-    SharePolicy, VideoDefinition,
-};
+use disvoice_protocol::{FeatureState, FrameRate, HistoryMode, ServerAccess, VideoDefinition};
 
 use crate::state::Role;
 
@@ -19,10 +16,6 @@ pub enum AdminAction {
     Bitrate,
     /// History of a channel (F57).
     History,
-    /// Access to a channel (F73).
-    Audience,
-    /// Right to share the screen (F119).
-    SharePolicy,
     /// Formatting of a channel (F199).
     Formatting,
     /// Role change.
@@ -63,12 +56,8 @@ pub enum AdminAction {
     RemoveFromVoice,
     /// Attenuation of the priority speaker (F438).
     PriorityAttenuation,
-    /// Right to turn on one's webcam (F469).
-    WebcamPolicy,
     /// Limits of the videos (F475).
     VideoLimits,
-    /// Right to launch music and videos (F541).
-    PlaybackPolicy,
     /// Music and videos on or off for the server (F542).
     PlaybackSwitch,
     /// State of the music program, asked for (F546).
@@ -100,31 +89,16 @@ pub enum AdminLabel {
     HistoryTitle,
     /// History of a channel.
     HistoryMode(HistoryMode),
-    /// Title of the access to a channel.
-    AudienceTitle,
-    /// Access to a channel.
-    ChannelAudience(ChannelAudience),
     /// Title of the chat formatting of a channel.
     FormattingTitle,
-    /// Title of the right to send files in a channel.
-    FilesTitle,
     /// Title of the bitrate of a voice channel.
     BitrateTitle,
     /// Title of the category of a channel to create.
     CategoryTitle,
     /// Hint of the handle of a category or a channel (F581).
     MoveHint,
-    /// Title of the right to share the screen in a channel.
-    ShareRight,
-    /// Who may share their screen or turn on their webcam in a channel.
-    SharePolicy(SharePolicy),
-    /// Title of the right to turn on one's webcam in a channel (F469).
-    WebcamRight,
-    /// Title of the right to launch music and videos in a channel (F541), and
-    /// of their switch for the server (F542).
+    /// Title of the switch of music and videos for the server (F542).
     PlaybackTitle,
-    /// Who may launch music and videos in a channel.
-    PlaybackPolicy(PlaybackPolicy),
     /// Music and videos on or off for the server.
     PlaybackSwitch(FeatureState),
     /// Title of the limits of the shares (F472).
@@ -187,16 +161,12 @@ pub enum AdminLabel {
     TextChannel,
     /// A voice channel.
     VoiceChannel,
-    /// Group of the settings of a channel: who sees it, who sends files.
-    AccessGroup,
     /// Group: history and formatting.
     MessagesGroup,
     /// Group: how long files and messages stay.
     KeepGroup,
     /// Group: bitrate.
     VoiceGroup,
-    /// Group: screen shares, webcams, music and videos.
-    MediaGroup,
     /// Button that kicks a member.
     KickButton,
     /// Button that opens the ban of a member.

@@ -2,20 +2,16 @@
 //! new table and the request wait together in the queue of the voice task,
 //! one before the other. In both orders nothing forbidden remains.
 
-use disvoice_protocol::{ShareStopReason, VideoKind};
+use disvoice_protocol::{ChannelAction, ShareStopReason, VideoKind};
 
 use super::moderation::{moved, start};
 use super::*;
-use crate::rights::voice_of;
 
-/// Channel 5 where only the admins share.
-fn closed_to_shares() -> Layout {
-    let everyone = disvoice_protocol::PlaybackPolicy::Everyone;
-    let admins = disvoice_protocol::SharePolicy::Admins;
-    Layout {
-        channels: vec![voice_of(5, admins, everyone)],
-        ..Layout::default()
-    }
+/// Channel 5 where only the admins do this.
+fn closed_to(actions: &[ChannelAction]) -> Layout {
+    let lists: Vec<_> = actions.iter().map(|action| (*action, &[][..])).collect();
+    let own = fixtures::lists(&lists);
+    fixtures::open_layout(vec![fixtures::channel(5, ChannelType::Voice, own)])
 }
 
 /// F74, F107: whoever loses the channel at the moment they enter it is
@@ -59,7 +55,7 @@ async fn an_entry_never_outlives_the_right_to_it() {
 /// refused, or stopped at once; still seated.
 #[tokio::test]
 async fn a_share_never_outlives_the_right_to_it() {
-    let table = || table_of(2, &roles(&[1]), closed_to_shares());
+    let table = || table_of(2, &roles(&[1]), closed_to(&[ChannelAction::Share]));
     let (voice, _task, _inboxes) = setup(&[1]).await;
     join(&voice, 1, 5).await;
     let (_, late) = tokio::join!(voice.follow(table()), voice.video(start(who(1))));
@@ -87,10 +83,7 @@ async fn a_lost_right_stops_only_its_kind_of_video() {
     join(&voice, 1, 5).await;
     voice.video(start(who(1))).await.unwrap();
     voice.video(VideoOrder::StartWebcam(who(1))).await.unwrap();
-    let mut after = closed_to_shares();
-    if let ChannelKind::Voice { webcam, .. } = &mut after.channels[0].kind {
-        *webcam = disvoice_protocol::SharePolicy::Everyone;
-    }
+    let after = closed_to(&[ChannelAction::Share]);
     voice.follow(table_of(2, &roles(&[1]), after)).await;
     let snapshot = voice.snapshot().await.unwrap();
     let kinds: Vec<_> = snapshot.videos().map(|(video, _)| video.kind).collect();

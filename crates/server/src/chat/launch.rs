@@ -10,7 +10,7 @@ use super::store::{ChatError, MessageReader, Requester};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::rights::direct::Use;
-use crate::rights::{self, Place, authorize};
+use crate::rights::{self, Place};
 
 /// Refuses a caller who cannot write in `channel`, and any conversation: a
 /// launch never comes from a private message nor a group (F516).
@@ -36,7 +36,7 @@ fn writable<S: ChannelLookup>(
         Place::Conversation(_) => return Err(ChatError::InvalidState),
     }
     let viewer = requester.viewer;
-    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
+    rights::authorize_chat(viewer, channel, policy)?;
     Ok(())
 }
 

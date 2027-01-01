@@ -1,0 +1,16 @@
+[defaults]
+view = ["Tout le monde"]
+write = ["Tout le monde"]
+react = ["Tout le monde"]
+send_files = ["Tout le monde"]
+mention_everyone = []
+speak = ["Tout le monde"]
+share = ["Tout le monde"]
+webcam = ["Tout le monde"]
+launch = ["Tout le monde"]
+control = []
+history = "since_join"
+formatting = "enabled"
+keep_files = "forever"
+keep_messages = "forever"
+bitrate_kbps = 64

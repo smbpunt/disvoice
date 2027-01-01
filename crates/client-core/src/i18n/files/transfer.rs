@@ -1,7 +1,7 @@
 //! Sending and downloading files (F236 to F238, F243): composer, download
 //! folder, "Files" setting of a channel, reasons of a failed transfer.
 
-use disvoice_protocol::{ErrorCode, FilePolicy, QuotaScope};
+use disvoice_protocol::{ErrorCode, QuotaScope};
 
 use super::{FilesText, Lang, size};
 use crate::i18n::CommonLabel;
@@ -31,8 +31,6 @@ pub enum TransferLabel {
     FolderDefault,
     /// No folder known: neither chosen nor found.
     FolderNone,
-    /// "Files: everyone / admins / nobody" setting of a channel (F236).
-    Policy(FilePolicy),
 }
 
 impl TransferLabel {
@@ -57,9 +55,6 @@ impl TransferLabel {
             Self::FolderChoose => "Choisir…",
             Self::FolderDefault => "Par défaut",
             Self::FolderNone => "Aucun dossier",
-            Self::Policy(FilePolicy::Everyone) => "Tout le monde",
-            Self::Policy(FilePolicy::Admins) => "Admins seulement",
-            Self::Policy(FilePolicy::Nobody) => "Personne",
         }
     }
 
@@ -76,9 +71,6 @@ impl TransferLabel {
             Self::FolderChoose => "Choose…",
             Self::FolderDefault => "Default",
             Self::FolderNone => "No folder",
-            Self::Policy(FilePolicy::Everyone) => "Everyone",
-            Self::Policy(FilePolicy::Admins) => "Admins only",
-            Self::Policy(FilePolicy::Nobody) => "Nobody",
         }
     }
 }
@@ -175,6 +167,9 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached
@@ -262,8 +257,6 @@ pub enum TransferText {
     },
     /// No download folder: neither chosen nor found (F243).
     NoFolder,
-    /// The "Files" setting of a channel was refused, with the reason.
-    PolicyFailed(String),
 }
 
 impl TransferText {
@@ -292,7 +285,6 @@ impl TransferText {
                 format!("« {name} » n'est pas téléchargé : {}.", why.text(lang))
             }
             Self::NoFolder => "Aucun dossier de téléchargement : choisissez-en un dans Réglages, Apparence.".to_owned(),
-            Self::PolicyFailed(reason) => format!("Réglage des fichiers refusé : {reason}"),
         }
     }
 
@@ -315,7 +307,6 @@ impl TransferText {
             Self::NoFolder => {
                 "No download folder: choose one in Settings, Appearance.".to_owned()
             }
-            Self::PolicyFailed(reason) => format!("Files setting refused: {reason}"),
         }
     }
 }

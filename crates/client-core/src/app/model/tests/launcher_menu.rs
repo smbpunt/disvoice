@@ -2,7 +2,8 @@
 //! the system or the channel does not allow (F129, F469).
 
 use crate::state::Role;
-use disvoice_protocol::{ChannelKind, ServerMessage, ShareAudio, SharePolicy};
+use crate::state::rights::fixtures::without;
+use disvoice_protocol::{ChannelAction, ServerMessage, ShareAudio};
 
 use super::launcher::shown;
 use super::share::{A, accepted, announce, go_live, in_voice, launcher, share_commands};
@@ -14,15 +15,20 @@ use crate::app::modal::Modal;
 use crate::app::view::{LauncherBodyView, ShareButtonView};
 use crate::media::{ShareSupport, UnavailableReason};
 
-/// The rights of the voice channel change: who shares, who films.
-pub(super) fn rights(harness: &mut Harness, who: SharePolicy, films: SharePolicy) -> Vec<Command> {
+/// My rights in the voice channel change: do I share, do I film?
+pub(super) fn rights(harness: &mut Harness, share: bool, webcam: bool) -> Vec<Command> {
     let mut server = super::welcome("Alpha", Role::Member).server;
     let place = channel(SALON);
     let salon = server.channels.iter_mut().find(|info| info.id == place);
-    let ChannelKind::Voice { share, webcam, .. } = &mut salon.expect("room").kind else {
-        panic!("voice channel expected");
-    };
-    (*share, *webcam) = (who, films);
+    let can = &mut salon.expect("room").can;
+    for (action, granted) in [
+        (ChannelAction::Share, share),
+        (ChannelAction::Webcam, webcam),
+    ] {
+        if !granted {
+            *can = without(*can, &[action]);
+        }
+    }
     let changed = ServerMessage::LayoutChanged {
         categories: server.categories,
         channels: server.channels,
@@ -141,12 +147,12 @@ fn the_menu_of_the_button_closes_by_itself() {
     // Painted over everything: it leaves with a window that appears by itself.
     toggle(&mut harness);
     harness.model.modals.push(Modal::ConfirmRemoval(A));
-    rights(&mut harness, SharePolicy::Everyone, SharePolicy::Everyone);
+    rights(&mut harness, true, true);
     assert!(button(&harness).menu.is_none(), "under a window");
     harness.intent(Intent::Cancel);
     assert!(harness.model.modals.front().is_none());
     toggle(&mut harness);
-    rights(&mut harness, SharePolicy::Everyone, SharePolicy::Nobody);
+    rights(&mut harness, true, false);
     // The server turns it off itself; the row that adds one is not offered,
     // nor the one that would change it.
     assert_eq!(rows(&harness).len(), 2);
@@ -167,7 +173,7 @@ fn a_tab_without_its_right_is_greyed_and_says_why() {
     let no_share = "Vous n'avez pas le droit de partager un écran dans ce canal";
     let no_webcam = "Vous n'avez pas le droit d'allumer votre webcam dans ce canal";
     let mut harness = in_voice(Role::Member);
-    rights(&mut harness, SharePolicy::Everyone, SharePolicy::Nobody);
+    rights(&mut harness, true, false);
     harness.intent(open(LauncherTab::Screens));
     assert_eq!(blocked(&harness), [None, None, Some(no_webcam.into())]);
     let to_cameras = LauncherIntent::ShowTab(LauncherTab::Cameras);
@@ -179,14 +185,14 @@ fn a_tab_without_its_right_is_greyed_and_says_why() {
     close(&mut harness);
 
     // The first tab that can be used is the one shown.
-    rights(&mut harness, SharePolicy::Admins, SharePolicy::Everyone);
+    rights(&mut harness, false, true);
     harness.intent(open(LauncherTab::Screens));
     let greyed = Some(no_share.to_owned());
     assert_eq!(blocked(&harness), [greyed.clone(), greyed, None]);
     assert!(shown(&harness).tabs[2].shown);
 
     // Withdrawn while the launcher is open: it says so where the choice was.
-    rights(&mut harness, SharePolicy::Nobody, SharePolicy::Nobody);
+    rights(&mut harness, false, false);
     let body = LauncherBodyView::Text(no_webcam.to_owned());
     assert_eq!(shown(&harness).body, body);
     assert!(shown(&harness).forward.intent.is_none());

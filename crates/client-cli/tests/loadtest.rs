@@ -16,6 +16,9 @@ use std::process::{Command, Output};
 use disvoice_server::{Config, ServerOptions, start};
 use ed25519_dalek::SigningKey;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 const CLI: &str = env!("CARGO_BIN_EXE_disvoice-cli");
 
 /// Relay p95 delay tolerated with videos, in ms (the spec criterion,
@@ -65,8 +68,8 @@ async fn server_with(
 ) -> (disvoice_server::RunningServer, tempfile::TempDir) {
     let key = public_key(client).await;
     let config = Config::from_toml(&format!(
-        "name = \"Charge\"\nmax_users = 60\ndefault_bitrate_kbps = 64\nadmins = [\"{key}\"]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{keys}"
+        "name = \"Charge\"\nmax_users = 60\nadmins = [\"{key}\"]\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{keys}"
     ))
     .unwrap();
     let data = tempfile::tempdir().unwrap();
@@ -330,8 +333,8 @@ async fn more_webcams_than_the_server_takes_are_refused_at_once() {
 async fn the_admin_token_lets_the_tool_create_its_channels() {
     let client = tempfile::tempdir().unwrap();
     let config = Config::from_toml(
-        "name = \"Charge\"\nmax_users = 60\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+        &format!("name = \"Charge\"\nmax_users = 60\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"),
     )
     .unwrap();
     let data = tempfile::tempdir().unwrap();

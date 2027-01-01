@@ -3,6 +3,8 @@
 //! applied by the storage before the page limit; each result
 //! is re-checked by the pure rule (`Query::matches`).
 
+use std::sync::Arc;
+
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MAX_PAGE_BYTES, MessageId, SEARCH_PAGE_SIZE, SearchQuery,
     SearchScope,
@@ -15,8 +17,8 @@ use crate::chat::rules::page;
 use crate::chat::searchable_text;
 use crate::chat::store::{ChatError, Requester};
 use crate::rights::direct::Use;
-use crate::rights::{self, ChannelPolicy, Searchable, Viewer};
-use crate::server_info::{Layout, LayoutStore};
+use crate::rights::{self, ChannelPolicy, Channels, Searchable, Viewer};
+use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
 /// Reading of the search index.
@@ -92,7 +94,7 @@ enum Places {
     /// "This channel": a channel or a conversation of the requester.
     One(ChannelId, ChannelPolicy),
     /// "The whole server": the channels of the layout.
-    Server(Layout),
+    Server(Arc<Channels>),
 }
 
 impl Places {
@@ -107,7 +109,7 @@ impl Places {
                 let policy = require_policy(store, requester, channel_id, Use::Read)?;
                 Places::One(channel_id, policy)
             }
-            SearchScope::Server => Places::Server(store.layout()?),
+            SearchScope::Server => Places::Server(store.channels_now()?),
         })
     }
 
@@ -118,7 +120,7 @@ impl Places {
             Places::One(channel, policy) => {
                 Ok(rights::search_in_channel(viewer, *channel, *policy)?)
             }
-            Places::Server(layout) => Ok(rights::search_on_server(viewer, &layout.channels)),
+            Places::Server(channels) => Ok(rights::search_on_server(viewer, channels)),
         }
     }
 
@@ -126,11 +128,7 @@ impl Places {
     fn policy(&self, channel: ChannelId) -> Option<ChannelPolicy> {
         match self {
             Places::One(one, policy) => (*one == channel).then_some(*policy),
-            Places::Server(layout) => layout
-                .channels
-                .iter()
-                .find(|known| known.id == channel)
-                .map(ChannelPolicy::of),
+            Places::Server(channels) => channels.policy(channel),
         }
     }
 }

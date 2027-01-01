@@ -98,7 +98,7 @@ pub use admin::{
     AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView, AdminMemberView,
     AdminMembersView, AdminQuestionView, AdminServerView, BanOption, BanView, BannedView,
     ChannelSettingsView, CheckListView, CheckRowView, CheckState, MemberCommandsView,
-    MemberGroupView, MemberSearchView, PillView, VoiceSettingsView,
+    MemberGroupView, MemberSearchView, PillView,
 };
 /// The theme of a server, for its admins (F506).
 pub use admin_theme::{AdminThemeView, ThemePreviewView};

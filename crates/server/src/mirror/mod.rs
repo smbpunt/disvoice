@@ -25,7 +25,8 @@ pub(crate) use run::{MirrorTask, spawn};
 use crate::bootstrap::InitialSettings;
 use crate::config::{Change, NetworkConfig, render};
 use crate::provisioning::{
-    BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state, seed_and_apply,
+    BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, check_lists, read_state,
+    seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
 use sync::{RewriteError, Synced, rewrite};
@@ -146,7 +147,10 @@ async fn apply_file(
                 Work::Seed(settings) => {
                     seed_and_apply(store, settings, (&target.document, &target.text), stamp)?
                 }
-                Work::Change(changes) => apply_changes(store, network, changes, stamp, &backups)?,
+                Work::Change(changes) => {
+                    check_lists(store, &target.document, &target.text)?;
+                    apply_changes(store, network, changes, stamp, &backups)?
+                }
             };
             Ok::<_, ProvisioningError>((outcome, read_state(store, network)?))
         })

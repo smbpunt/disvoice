@@ -88,6 +88,15 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::NotFound => "Not found (deleted in the meantime?)",
         ErrorCode::InvalidState => "Not possible right now",
         ErrorCode::RoleCycle => "Not possible: that role already has the rights of this one",
+        ErrorCode::ChannelWouldOpen => {
+            "Not possible: roles that do not see this channel would see it. Only an admin can do that."
+        }
+        ErrorCode::HoldsHiddenChannel => {
+            "Not possible: this category holds a channel that you do not see"
+        }
+        ErrorCode::ChannelWouldBeHidden => {
+            "Not possible: you would not see the channel created here"
+        }
         ErrorCode::HandshakeTimeout => "The server did not get an answer in time",
         ErrorCode::Internal => "Internal server error",
         ErrorCode::InvalidConfig { line, message } => {

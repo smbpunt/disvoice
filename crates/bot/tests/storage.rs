@@ -56,7 +56,7 @@ async fn empty(bench: &mut Bench, channel: ChannelId) {
 #[tokio::test]
 async fn an_emptied_channel_leaves_the_context() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     scenario.push(reply("Noté."));
     bench.say(bench.bot_channel, "retiens 42").await;
     bench.bot_until(|text| text == "Noté.").await;
@@ -96,7 +96,7 @@ async fn an_emptied_channel_leaves_the_context() {
 #[tokio::test]
 async fn nothing_to_remove_gets_no_code() {
     let (provider, mut scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let cleanup = json!({
         "kind": "channel_files",
         "channel_id": bench.public_channel.get(),
@@ -159,7 +159,7 @@ async fn ask_to_empty(bench: &mut Bench, scenario: &Scenario, channel: ChannelId
 #[tokio::test]
 async fn emptying_a_channel_is_confirmed_once_despite_new_messages() {
     let (provider, scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let public = bench.public_channel;
     for text in ["un", "deux", "trois"] {
         bench.say(public, text).await;
@@ -195,7 +195,7 @@ async fn emptying_a_channel_is_confirmed_once_despite_new_messages() {
 #[tokio::test]
 async fn the_bot_empties_its_own_channel_at_once() {
     let (provider, scenario) = ScriptedProvider::new();
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let channel = bench.bot_channel;
     let code = ask_to_empty(&mut bench, &scenario, channel).await;
     bench.say(channel, &format!("confirmer {code}")).await;

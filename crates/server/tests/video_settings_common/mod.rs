@@ -6,12 +6,13 @@
 use std::net::SocketAddr;
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, ErrorCode, FrameRate, SelfVoice, ServerMessage,
-    ServerSnapshot, ShareDefinition, SharePolicy, ShareStopReason, VideoBitrate, VideoDefinition,
-    VideoEvent, VideoLimits, VideoRequest, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    ChannelAction, ChannelId, ClientMessage, ErrorCode, FrameRate, SelfVoice, ServerMessage,
+    ServerSnapshot, ShareDefinition, ShareStopReason, VideoBitrate, VideoDefinition, VideoEvent,
+    VideoLimits, VideoRequest, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
 };
 
 use crate::common::Client;
+use crate::common::settings::{Whom, allow, may, set_in};
 use crate::files_common::Session;
 
 /// The six keys at the root of the file, in the order of [`lines`].
@@ -70,14 +71,14 @@ pub async fn set(session: &mut Session, limits: VideoLimits) -> Result<(), Error
     session.ask(ClientMessage::Video(request)).await.0
 }
 
-/// `set_channel_webcam` of this channel.
+/// Who sends a webcam in this channel.
 pub async fn set_webcam(
     session: &mut Session,
     channel_id: ChannelId,
-    policy: SharePolicy,
+    whom: Whom,
 ) -> Result<(), ErrorCode> {
-    let request = VideoRequest::SetChannelWebcam { channel_id, policy };
-    session.ask(ClientMessage::Video(request)).await.0
+    let request = set_in(channel_id, allow(ChannelAction::Webcam, whom));
+    session.ask(request).await.0
 }
 
 /// Limits this message announces.
@@ -112,14 +113,9 @@ pub async fn welcomed(server: SocketAddr, nickname: &str) -> ServerSnapshot {
     Session::open(server, &Client::new(), nickname).await.server
 }
 
-/// Right to send a webcam in the channel of this name.
-pub fn webcam_right(state: &ServerSnapshot, name: &str) -> SharePolicy {
-    let mut channels = state.channels.iter();
-    let channel = channels.find(|channel| channel.name.as_str() == name);
-    match channel.unwrap().kind {
-        ChannelKind::Voice { webcam, .. } => webcam,
-        ChannelKind::Text => panic!("#{name} is a text channel"),
-    }
+/// Does a newcomer have the right to send a webcam in the channel of this name?
+pub fn webcam_right(state: &ServerSnapshot, name: &str) -> bool {
+    may(&state.channels, name, ChannelAction::Webcam)
 }
 
 /// Sits `session` in `channel_id`.

@@ -21,12 +21,13 @@ use tempfile::TempDir;
 
 use crate::common::Client;
 use crate::common::fake_net::FakeWorld;
+use crate::common::settings::OPEN_DEFAULTS;
 use crate::files_common::Session;
 
 /// Two public text channels, and one reserved to the admins.
 pub const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"autre\"\ntype = \"text\"\n\
-     [[channels]]\nname = \"réservé\"\ntype = \"text\"\naudience = \"admins\"";
+     [[channels]]\nname = \"réservé\"\ntype = \"text\"\nview = []";
 
 /// The public address of the fake sites (a documentation range would be
 /// refused, F405: this one is a global address that no test reaches for
@@ -61,8 +62,8 @@ impl Previews {
     pub async fn start_with(extra: &str, network: &str) -> Self {
         let admin = Client::new();
         let text = format!(
-            "name = \"Serveur de test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n\
-             admins = [\"{}\"]\n{CHANNELS}\n{extra}\n\
+            "name = \"Serveur de test\"\nmax_users = 50\n\
+             admins = [\"{}\"]\n{OPEN_DEFAULTS}{CHANNELS}\n{extra}\n\
              [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{network}\n",
             admin.identity.public_key().to_hex()
         );

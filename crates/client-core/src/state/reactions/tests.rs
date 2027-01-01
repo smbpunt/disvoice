@@ -3,10 +3,9 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelName,
-    ChatMessage, History, HistoryAnchor, HistoryMode, HistoryState, MentionSet, MessageBody,
-    Nickname, PinState, PinnedMessages, Position, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, Timestamp, VideoLimits,
+    ChannelFormatting, ChannelInfo, ChannelKind, ChannelName, ChatMessage, History, HistoryAnchor,
+    HistoryMode, HistoryState, MentionSet, MessageBody, Nickname, PinState, PinnedMessages,
+    Position, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Timestamp, VideoLimits,
 };
 
 use super::super::ServerState;
@@ -29,9 +28,12 @@ fn state() -> ServerState {
         kind: ChannelKind::Text,
         position: Position(0),
         history: HistoryMode::default(),
-        audience: ChannelAudience::default(),
         formatting: ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: crate::state::rights::fixtures::starting(
+            crate::state::Role::Member,
+            disvoice_protocol::ChannelType::Text,
+        ),
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     };
@@ -56,7 +58,6 @@ fn state() -> ServerState {
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
-            default_bitrate: Bitrate::DEFAULT,
             categories: Vec::new(),
             channels: vec![channel],
             users: Vec::new(),

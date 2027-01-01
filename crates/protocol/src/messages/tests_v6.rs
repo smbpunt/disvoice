@@ -168,15 +168,6 @@ fn gif_requests() -> Vec<FileRequest> {
 
 fn storage_requests() -> Vec<FileRequest> {
     vec![
-        FileRequest::SetChannelFiles {
-            channel_id: channel(2),
-            files: FilePolicy::Nobody,
-        },
-        FileRequest::SetChannelRetention {
-            channel_id: channel(2),
-            keep_files: Retention::Days90,
-            keep_messages: Retention::Days365,
-        },
         FileRequest::SetStorageLimits(limits()),
         FileRequest::SetGifLibrary {
             state: GifLibraryState::Disabled,
@@ -351,7 +342,7 @@ fn version_five_shapes_are_refused() {
         "pin": "unpinned", "link_preview": null});
     assert!(serde_json::from_value::<ChatMessage>(message).is_err());
     let welcome = |extra: Option<&str>| {
-        let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
+        let mut snapshot = json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [], "shares": [],
             "webcams": [], "playbacks": [], "video_limits": VideoLimits::default(), "priority_attenuation_percent": 70,
             "file_limits": {"max_file_bytes": 10485760}, "gif_library": "enabled",

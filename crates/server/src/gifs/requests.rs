@@ -17,7 +17,8 @@ use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights;
-use crate::server_info::SettingsStore;
+use crate::server_info::{LayoutStore, SettingsStore};
+use crate::storage::SqliteStore;
 
 /// Is the library enabled now (F252)?
 pub(crate) async fn library_state(context: &Context) -> Result<GifLibraryState, ErrorCode> {
@@ -35,8 +36,8 @@ async fn require_enabled(context: &Context) -> Result<(), ErrorCode> {
     Ok(rules::require_enabled(library_state(context).await?)?)
 }
 
-/// `fetch_gifs`: a page of GIFs, to the caller alone, right after the
-/// `ack` (F250).
+/// `fetch_gifs`: a page of GIFs, for who may browse them, to the caller alone,
+/// right after the `ack` (F250).
 pub(crate) async fn fetch(
     context: &Context,
     caller: Caller,
@@ -44,6 +45,11 @@ pub(crate) async fn fetch(
     request: FetchGifs,
 ) -> Result<(), ErrorCode> {
     require_enabled(context).await?;
+    let browse = |db: &mut SqliteStore, viewer| {
+        let channels = db.channels_now().map_err(internal)?;
+        rights::authorize_gif_browsing(viewer, &channels).map_err(ErrorCode::from)
+    };
+    context.run_as(caller, browse).await?;
     let page = catalog::page(&context.gifs, request.query, request.cursor).await?;
     let message = ServerMessage::Gifs(GifPage {
         request_id,

@@ -1,10 +1,10 @@
 //! A change asked by someone who does not see the whole layout (F599): what is
 //! hidden from them does not exist, and does not move without them knowing.
 
-use disvoice_protocol::{CategoryId, ChannelId, ChannelInfo, Position};
+use disvoice_protocol::{CategoryId, ChannelId, Position};
 
 use super::{LayoutEdit, LayoutError, position_of, siblings};
-use crate::server_info::Layout;
+use crate::server_info::{Layout, StoredChannel};
 
 impl LayoutEdit {
     /// The same change on the whole `layout`, from what the requester means in
@@ -47,7 +47,7 @@ impl LayoutEdit {
     }
 }
 
-fn ids(channels: Vec<ChannelInfo>) -> Vec<ChannelId> {
+fn ids(channels: Vec<StoredChannel>) -> Vec<ChannelId> {
     channels.into_iter().map(|channel| channel.id).collect()
 }
 

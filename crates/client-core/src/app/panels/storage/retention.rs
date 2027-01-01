@@ -1,7 +1,7 @@
 //! How long a channel keeps its files and its messages (F258): the durations
 //! sent, those shown before they shorten something, and when both are over.
 
-use disvoice_protocol::{ChannelId, ChannelInfo, Retention};
+use disvoice_protocol::{ChannelId, ChannelInfo, Retention, SettingValue};
 
 use super::{Removal, StoragePanel};
 
@@ -35,6 +35,18 @@ impl RetentionDraft {
     /// Does one of the two become shorter with `new`?
     pub(crate) fn is_shortened_by(self, new: Self) -> bool {
         shortens(self.keep_files, new.keep_files) || shortens(self.keep_messages, new.keep_messages)
+    }
+
+    /// What has to be set to go from these durations to `new`.
+    pub(crate) fn changed_to(self, new: Self) -> impl Iterator<Item = SettingValue> {
+        let files = (self.keep_files != new.keep_files).then_some(SettingValue::KeepFiles {
+            keep_files: new.keep_files,
+        });
+        let messages =
+            (self.keep_messages != new.keep_messages).then_some(SettingValue::KeepMessages {
+                keep_messages: new.keep_messages,
+            });
+        files.into_iter().chain(messages)
     }
 
     /// Is exactly one of the two another one?

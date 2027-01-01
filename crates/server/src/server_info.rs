@@ -1,17 +1,22 @@
 //! Settings and layout of the server as sent to clients.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use disvoice_protocol::{
-    AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChannelPlayback, DirectPeers,
-    FeatureState, FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation,
-    ProfileFeatures, Retention, RolesView, ServerFeatures, ServerName, ServerSnapshot, ShareInfo,
-    StorageAlert, StorageLimits, ThemeId, UnreadCount, VideoLimits, VoiceState, WebcamInfo,
+    AvatarId, CategoryId, CategoryName, ChannelId, ChannelName, ChannelPlayback, ChannelType,
+    DirectPeers, FeatureState, FileLimits, GifLibraryState, MemberCount, OnlineUser, Position,
+    PriorityAttenuation, ProfileFeatures, Retention, RolesView, ServerFeatures, ServerName,
+    ServerSnapshot, ShareInfo, StorageAlert, StorageLimits, ThemeId, UnreadCount, VideoLimits,
+    VoiceState, WebcamInfo,
 };
 
 use crate::auth::password::{self, PasswordDigest};
+use crate::channel_settings::{DefaultSettings, OwnSettings};
 use crate::config::MaxUsers;
 use crate::music::Presence;
 use crate::playback::settings::PlaybackSettings;
-use crate::rights::{self, Viewer};
+use crate::rights::{self, Channels, Viewer};
 use crate::storage::StoreError;
 
 /// Modifiable settings of the server, as stored in the database.
@@ -23,8 +28,6 @@ pub(crate) struct ServerSettings {
     pub(crate) password: Option<PasswordDigest>,
     /// Maximum number of connected users, re-read at each connection.
     pub(crate) max_users: MaxUsers,
-    /// Bitrate of new voice channels.
-    pub(crate) default_bitrate: Bitrate,
     /// Limits of the videos (F125, F470, F472, F473).
     pub(crate) video: VideoLimits,
     /// How much a priority speaker lowers the others, for the whole server
@@ -82,13 +85,67 @@ pub(crate) struct DirectFeatures {
     pub(crate) groups: FeatureState,
 }
 
-/// Categories and channels, sorted for display.
+/// Categories and channels, sorted for display, with their settings as they are
+/// stored.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Layout {
+    /// Settings that everything follows (F611).
+    pub(crate) defaults: DefaultSettings,
     /// Categories by position.
-    pub(crate) categories: Vec<CategoryInfo>,
+    pub(crate) categories: Vec<StoredCategory>,
     /// Channels by category (outside any category first) then position.
-    pub(crate) channels: Vec<ChannelInfo>,
+    pub(crate) channels: Vec<StoredChannel>,
+}
+
+/// A category, as it is stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StoredCategory {
+    /// Identifier.
+    pub(crate) id: CategoryId,
+    /// Displayed name.
+    pub(crate) name: CategoryName,
+    /// Position among the categories.
+    pub(crate) position: Position,
+    /// Its settings, those of the voice included even without a voice channel.
+    pub(crate) own: OwnSettings,
+}
+
+/// A channel of the layout, as it is stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StoredChannel {
+    /// Identifier.
+    pub(crate) id: ChannelId,
+    /// Parent category; `None` outside any category.
+    pub(crate) category_id: Option<CategoryId>,
+    /// Displayed name.
+    pub(crate) name: ChannelName,
+    /// Voice or text, which never changes.
+    pub(crate) channel_type: ChannelType,
+    /// Position among the channels of the same category.
+    pub(crate) position: Position,
+    /// Its settings.
+    pub(crate) own: OwnSettings,
+}
+
+impl Layout {
+    /// Would every session read the same settings in `other`, whatever the names
+    /// and the order?
+    pub(crate) fn is_set_like(&self, other: &Self) -> bool {
+        type Placed<'a> = (Option<CategoryId>, &'a OwnSettings);
+        fn settings(
+            layout: &Layout,
+        ) -> (
+            &DefaultSettings,
+            HashMap<CategoryId, &OwnSettings>,
+            HashMap<ChannelId, Placed<'_>>,
+        ) {
+            let categories = layout.categories.iter().map(|c| (c.id, &c.own));
+            let channels = layout.channels.iter();
+            let channels = channels.map(|c| (c.id, (c.category_id, &c.own)));
+            (&layout.defaults, categories.collect(), channels.collect())
+        }
+        settings(self) == settings(other)
+    }
 }
 
 /// Reading of the server settings.
@@ -101,6 +158,8 @@ pub(crate) trait SettingsStore {
 pub(crate) trait LayoutStore {
     /// Current layout.
     fn layout(&self) -> Result<Layout, StoreError>;
+    /// Current layout, with what applies to each channel.
+    fn channels_now(&self) -> Result<Arc<Channels>, StoreError>;
 }
 
 /// Most playbacks held by a snapshot, those of the voice channel of its reader
@@ -116,8 +175,8 @@ pub(crate) struct ServerView {
     pub(crate) settings: ServerSettings,
     /// Is the music program connected (F546)?
     pub(crate) program: Presence,
-    /// Complete layout.
-    pub(crate) layout: Layout,
+    /// Every channel, with what applies to it.
+    pub(crate) channels: Arc<Channels>,
     /// Roles as the reader sees them, and what they may do.
     pub(crate) roles: RolesView,
     /// Picture of the server as stored, shown only while enabled (F363,
@@ -156,12 +215,11 @@ pub(crate) struct ServerView {
 /// of a reserved channel, not its chat (F110); then those of their
 /// conversations (F324).
 pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
-    let layout = rights::visible_layout(viewer, &view.layout);
+    let layout = rights::visible_layout(viewer, &view.channels);
     let visible = |channel| layout.channels.iter().any(|known| known.id == channel);
     let readable = |channel| {
-        layout.channels.iter().any(|known| {
-            known.id == channel && rights::can_read_chat(viewer, rights::ChannelPolicy::of(known))
-        })
+        let policy = view.channels.policy(channel);
+        policy.is_some_and(|policy| rights::can_read_chat(viewer, policy))
     };
     let mut voice_states = view.voice_states;
     voice_states.retain(|state| visible(state.channel_id));
@@ -181,7 +239,6 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     ServerSnapshot {
         name: view.settings.name.clone(),
         access: password::access(view.settings.password.as_ref()),
-        default_bitrate: view.settings.default_bitrate,
         categories: layout.categories,
         channels: layout.channels,
         roles: view.roles,
@@ -215,176 +272,4 @@ fn keep_closest(playbacks: &mut Vec<ChannelPlayback>, seat: Option<ChannelId>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::rights::HistoryFloor;
-    use crate::rights::Powers;
-    use crate::rights::fixtures::{Rank, roles_of};
-    use disvoice_protocol::{
-        ChannelAudience, ChannelKind, ChannelName, HistoryMode, Position, ServerMute, ShareAudio,
-        ShareSource, UserId, VideoBitrate,
-    };
-
-    fn view() -> ServerView {
-        let channel = |id: u64, audience| ChannelInfo {
-            id: ChannelId::new(id).unwrap(),
-            category_id: None,
-            name: ChannelName::new(format!("c{id}")).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(0),
-            history: HistoryMode::SinceJoin,
-            audience,
-            formatting: disvoice_protocol::ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
-        };
-        let channels = [ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap()];
-        ServerView {
-            settings: ServerSettings {
-                name: ServerName::new("s").unwrap(),
-                password: None,
-                max_users: MaxUsers::DEFAULT,
-                default_bitrate: Bitrate::DEFAULT,
-                video: VideoLimits {
-                    share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
-                    ..VideoLimits::default()
-                },
-                priority_attenuation: PriorityAttenuation::from_percent(40).unwrap(),
-                limits: crate::files::default_limits(),
-                gif_library: GifLibraryState::Enabled,
-                profile_features: ProfileFeatures::default(),
-                direct: DirectFeatures::default(),
-                direct_keep: Retention::Forever,
-                server_photo: FeatureState::Enabled,
-                link_previews: FeatureState::Enabled,
-                playback: PlaybackSettings::default(),
-            },
-            program: Presence::Absent,
-            layout: Layout {
-                categories: Vec::new(),
-                channels: vec![
-                    channel(1, ChannelAudience::Everyone),
-                    channel(2, ChannelAudience::Admins),
-                ],
-            },
-            roles: roles_of(&[(1, Rank::Member)])
-                .view_for(UserId::new(1).unwrap())
-                .unwrap(),
-            photo: None,
-            theme: None,
-            users: Vec::new(),
-            voice_states: channels
-                .map(|channel_id| VoiceState {
-                    user_id: UserId::new(1).unwrap(),
-                    channel_id,
-                    server_mute: ServerMute::Unmuted,
-                    self_voice: disvoice_protocol::SelfVoice::Open,
-                })
-                .to_vec(),
-            shares: channels
-                .map(|channel_id| ShareInfo {
-                    user_id: UserId::new(1).unwrap(),
-                    channel_id,
-                    source: ShareSource::Window,
-                    audio: ShareAudio::Silent,
-                })
-                .to_vec(),
-            webcams: channels
-                .map(|channel_id| WebcamInfo {
-                    user_id: UserId::new(1).unwrap(),
-                    channel_id,
-                })
-                .to_vec(),
-            seat: None,
-            playbacks: Vec::new(),
-            unread: channels
-                .map(|channel_id| UnreadCount {
-                    channel_id,
-                    count: 1,
-                    mentions: 0,
-                    everyone_mentions: 0,
-                    replies: 0,
-                })
-                .to_vec(),
-            conversation_unread: Vec::new(),
-            direct_peers: DirectPeers::default(),
-            alert: StorageAlert::None,
-            member_count: MemberCount::new(1).unwrap(),
-        }
-    }
-
-    fn viewer(powers: Powers) -> Viewer {
-        Viewer::new(powers, HistoryFloor::default())
-    }
-
-    #[test]
-    fn hidden_channels_vanish_with_their_presences_shares_and_unread() {
-        let public = ChannelId::new(1).unwrap();
-        let member = snapshot(viewer(Powers::member()), view());
-        assert_eq!(member.channels.len(), 1);
-        assert_eq!(member.voice_states.len(), 1);
-        assert_eq!(member.shares.len(), 1);
-        assert_eq!(member.webcams.len(), 1);
-        assert_eq!(member.webcams[0].channel_id, public);
-        assert_eq!(
-            member.unread[..],
-            [UnreadCount {
-                channel_id: public,
-                count: 1,
-                mentions: 0,
-                everyone_mentions: 0,
-                replies: 0,
-            }]
-        );
-        let admin = snapshot(viewer(Powers::admin()), view());
-        assert_eq!(admin.channels.len(), 2);
-        assert_eq!(admin.voice_states.len(), 2);
-        assert_eq!(admin.shares.len(), 2);
-        assert_eq!(admin.unread.len(), 2);
-        assert_eq!(admin.video_limits.share_bitrate.kbps(), 6000);
-        let others = VideoLimits {
-            share_bitrate: VideoBitrate::DEFAULT,
-            ..admin.video_limits
-        };
-        assert_eq!(others, VideoLimits::default());
-        assert_eq!(admin.webcams.len(), 2);
-        assert_eq!(admin.priority_attenuation_percent.percent(), 40);
-    }
-
-    /// F110: the guest sees the reserved channel, its presences and its shares,
-    /// not its unread counts.
-    #[test]
-    fn guest_sees_the_voice_of_its_channel_without_its_unread() {
-        let guest = Viewer {
-            guest: ChannelId::new(2).ok(),
-            ..viewer(Powers::member())
-        };
-        let seen = snapshot(guest, view());
-        assert_eq!(seen.channels.len(), 2);
-        assert_eq!(seen.voice_states.len(), 2);
-        assert_eq!(seen.shares.len(), 2);
-        assert_eq!(seen.webcams.len(), 2);
-        assert_eq!(seen.unread.len(), 1);
-    }
-
-    /// F542: the switch of the server is what the clients read; music needs
-    /// its program too, whatever the switch (F546).
-    #[test]
-    fn the_features_follow_the_switch_of_the_playback() {
-        use FeatureState::{Disabled, Enabled};
-        for (state, program, music) in [
-            (Enabled, Presence::Absent, Disabled),
-            (Disabled, Presence::Absent, Disabled),
-            (Enabled, Presence::Connected, Enabled),
-            (Disabled, Presence::Connected, Disabled),
-        ] {
-            let mut view = view();
-            view.settings.playback.state = state;
-            view.program = program;
-            let seen = snapshot(viewer(Powers::member()), view);
-            assert_eq!(seen.features.playback, state);
-            assert_eq!(seen.features.music, music, "{state:?} {program:?}");
-        }
-    }
-}
+mod tests;

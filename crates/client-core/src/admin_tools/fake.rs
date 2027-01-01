@@ -85,7 +85,7 @@ impl FakeLink {
             refusal: None,
             changes: Vec::new(),
             config: ServerConfig {
-                toml: ConfigText::new("config_version = 2\nname = \"Test\"\n").unwrap(),
+                toml: ConfigText::new("config_version = 3\nname = \"Test\"\n").unwrap(),
                 revision: ConfigRevision::from_bytes([7; 32]),
             },
             profiles: users.iter().map(profile).collect(),

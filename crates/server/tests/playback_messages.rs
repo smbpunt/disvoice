@@ -13,9 +13,10 @@ mod storage_common;
 mod youtube_common;
 
 use common::Client;
+use common::settings::{Whom, allow, set_in};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChatMessage, ClientMessage, MessageContent, MessageId,
+    ChannelAction, ChannelId, ChatMessage, ClientMessage, MessageContent, MessageId,
     PlaybackAction, PlaybackCount, PlaybackEvent, PlaybackMedia, PlaybackNote, PlaybackOutcome,
     PlaybackReport, PlaylistId, PlaylistNote, PreviewTitle, ServerMessage, ServerSnapshot,
 };
@@ -35,11 +36,8 @@ async fn promote(bench: &mut Bench, member: &Session) {
 }
 
 async fn reserve(bench: &mut Bench, channel_id: ChannelId) {
-    let audience = ChannelAudience::Admins;
-    let request = ClientMessage::SetChannelAudience {
-        channel_id,
-        audience,
-    };
+    let audience = Whom::Admins;
+    let request = set_in(channel_id, allow(ChannelAction::View, audience));
     bench.root.ask(request).await.0.unwrap();
 }
 

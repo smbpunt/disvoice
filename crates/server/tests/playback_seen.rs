@@ -9,9 +9,10 @@ mod raw_common;
 mod youtube_common;
 
 use PlaybackMedia::{Music, Video};
+use common::settings::{Whom, allow, set_in};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEvent,
+    ChannelAction, ChannelId, ClientMessage, ErrorCode, PlaybackAction, PlaybackEvent,
     PlaybackMedia, PlaybackPage, PlaybackQueue, PlaybackQueueChange, PlaybackRequest,
     PlaybackState, ServerMessage, ServerSnapshot,
 };
@@ -241,10 +242,7 @@ async fn a_refreshed_state_holds_what_plays() {
     join(&mut boss, hidden).await.unwrap();
     bench.play(&mut boss, hidden, ("secret", 600)).await;
     bench.advance(20).await;
-    let request = ClientMessage::SetChannelAudience {
-        channel_id: hidden,
-        audience: ChannelAudience::Everyone,
-    };
+    let request = set_in(hidden, allow(ChannelAction::View, Whom::Everyone));
     bench.root.ask(request).await.0.unwrap();
     let told = bench.told(&mut bob).await;
     let refreshed = told.iter().rev().find_map(|message| match message {

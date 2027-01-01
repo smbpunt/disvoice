@@ -1,6 +1,6 @@
-//! Reading of an old-format file (V1, without `config_version`),
-//! limited to what survives the move to the mirror file: the network and the
-//! admins. It is never applied as is ("absent = deleted"
+//! Reading of a file of an older format, limited to what survives the move to
+//! a new one: the network, and the admins of a V1 file (without
+//! `config_version`). It is never applied as is ("absent = deleted"
 //! would erase the channels created from the clients).
 
 use disvoice_protocol::PublicKey;
@@ -15,19 +15,21 @@ const LEGACY_ROOT_KEYS: &[&str] = &[
     word::NAME,
     word::PASSWORD,
     word::MAX_USERS,
-    word::DEFAULT_BITRATE,
+    "default_bitrate_kbps",
     word::ADMINS,
     word::NETWORK,
     word::CHANNELS,
     word::CATEGORIES,
 ];
 
-/// What a V1 file passes on to the new mirror.
+/// What an older file passes on to the new mirror.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LegacyFile {
+    /// Its version, which names the copy set aside.
+    pub(crate) version: u32,
     /// Listening address and ports.
     pub(crate) network: NetworkConfig,
-    /// Public keys of the admins.
+    /// Public keys of the admins, for a V1 file.
     pub(crate) admins: Vec<PublicKey>,
 }
 
@@ -40,7 +42,25 @@ pub(crate) fn legacy(text: &str) -> Result<LegacyFile, ParseError> {
     let admins = root
         .optional(word::ADMINS, convert::<Vec<PublicKey>>)?
         .unwrap_or_default();
-    Ok(LegacyFile { network, admins })
+    Ok(LegacyFile {
+        version: 1,
+        network,
+        admins,
+    })
+}
+
+/// Network of a file of the version before: the database already holds the
+/// rest, and what the file says of the channels no longer means anything.
+pub(crate) fn previous(text: &str) -> Result<LegacyFile, ParseError> {
+    let toml = toml_of(text)?;
+    let root = Fields::any(text, toml.as_table());
+    let network_table = root.required_table(word::NETWORK)?;
+    let network = network(&Fields::new(text, network_table, word::NETWORK_KEYS)?)?;
+    Ok(LegacyFile {
+        version: 2,
+        network,
+        admins: Vec::new(),
+    })
 }
 
 #[cfg(test)]
@@ -61,5 +81,24 @@ mod tests {
         assert_eq!(file.network.audio_port, 9001);
         assert_eq!(file.admins, [PublicKey::from_hex(&key).unwrap()]);
         assert!(legacy("name = \"x\"\n").is_err(), "network required");
+    }
+
+    #[test]
+    fn only_the_network_survives_from_a_v2_file() {
+        let key = "ab".repeat(32);
+        let text = format!(
+            "config_version = 2\nname = \"Ancien\"\nshare_max_bitrate_kbps = 3000\n\
+             default_bitrate_kbps = 48\nadmins = [\"{key}\"]\n\
+             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 9000\naudio_port = 9001\n\
+             [playback]\nenabled = true\n\
+             [[channels]]\nid = 3\nname = \"bot\"\ntype = \"voice\"\naudience = \"admins\"\n"
+        );
+        let file = previous(&text).unwrap();
+        assert_eq!((file.version, file.network.websocket_port), (2, 9000));
+        assert!(file.admins.is_empty(), "the database has them");
+        assert!(
+            previous("config_version = 2\n").is_err(),
+            "network required"
+        );
     }
 }

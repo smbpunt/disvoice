@@ -215,10 +215,6 @@ fn largest_requests() -> Vec<PlaybackRequest> {
             },
         },
         PlaybackRequest::FetchPlayback { channel_id },
-        PlaybackRequest::SetChannelPlayback {
-            channel_id,
-            policy: PlaybackPolicy::Everyone,
-        },
         PlaybackRequest::SetPlaybackEnabled {
             state: FeatureState::Disabled,
         },
@@ -234,7 +230,7 @@ fn the_requests_of_a_client_fit_in_a_frame() {
         message: ClientMessage::Playback(request),
     };
     let frames: Vec<_> = largest_requests().into_iter().map(frame).collect();
-    assert_all_fit(&frames, 13, |frame| {
+    assert_all_fit(&frames, 12, |frame| {
         let ClientMessage::Playback(request) = &frame.message else {
             panic!("{frame:?}");
         };
@@ -249,9 +245,8 @@ fn the_requests_of_a_client_fit_in_a_frame() {
             PlaybackRequest::UnwatchPlayback { .. } => 7,
             PlaybackRequest::ReportPlayback { .. } => 8,
             PlaybackRequest::FetchPlayback { .. } => 9,
-            PlaybackRequest::SetChannelPlayback { .. } => 10,
-            PlaybackRequest::SetPlaybackEnabled { .. } => 11,
-            PlaybackRequest::GetPlaybackStatus => 12,
+            PlaybackRequest::SetPlaybackEnabled { .. } => 10,
+            PlaybackRequest::GetPlaybackStatus => 11,
         }
     });
 }

@@ -2,10 +2,10 @@
 //! they can read (`can_read_message`), described to be applied in
 //! the search query, before the limit of a page.
 
-use disvoice_protocol::{ChannelId, ChannelInfo, HistoryMode, MessageId};
+use disvoice_protocol::{ChannelId, HistoryMode, MessageId};
 
 use super::{
-    ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, can_read_chat, chat_action,
+    ChannelPolicy, Channels, Denied, HistoryFloor, Viewer, authorize_chat, can_read_chat,
     readable_floor,
 };
 
@@ -71,61 +71,54 @@ pub(crate) fn search_in_channel(
     channel: ChannelId,
     policy: ChannelPolicy,
 ) -> Result<Searchable, Denied> {
-    authorize(viewer.powers, chat_action(viewer, channel, policy))?;
+    authorize_chat(viewer, channel, policy)?;
     let floor = readable_floor(viewer, policy).unwrap_or(viewer.history_floor);
     Ok(Searchable::of(floor, [(channel, policy)]))
 }
 
 /// Search in the whole server: the channels whose chat `viewer` reads,
 /// without the reserved channel where they are only a voice guest (F110, F223).
-pub(crate) fn search_on_server(viewer: Viewer, channels: &[ChannelInfo]) -> Searchable {
+pub(crate) fn search_on_server(viewer: Viewer, channels: &Channels) -> Searchable {
     let readable = channels
         .iter()
-        .map(|channel| (channel.id, ChannelPolicy::of(channel)))
+        .map(|(channel, rules)| (channel.id, rules.policy))
         .filter(|(_, policy)| can_read_chat(viewer, *policy));
     Searchable::of(viewer.history_floor, readable)
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{
-        ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, Position,
-    };
+    use disvoice_protocol::{ChannelType, ErrorCode};
 
     use super::super::{Powers, can_read_message};
     use super::*;
+    use crate::channel_settings::fixtures::{channel, reserved};
+    use crate::channel_settings::{Inherited, OwnSettings};
+    use crate::rights::channel_fixtures::open_channels;
 
     fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
         disvoice_protocol::Id::new(value).unwrap()
     }
 
-    fn channel(n: u64, history: HistoryMode, audience: ChannelAudience) -> ChannelInfo {
-        ChannelInfo {
-            id: id(n),
-            category_id: None,
-            name: ChannelName::new(format!("c{n}")).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(0),
-            history,
-            audience,
-            formatting: ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
-        }
+    /// Channel 1 is read in full, 2 since arrival, 3 and 4 are the same,
+    /// reserved to the admins; only those of `kept`.
+    fn channels_among(kept: &[u64]) -> Channels {
+        let channels = [
+            (1, HistoryMode::Full, OwnSettings::default()),
+            (2, HistoryMode::SinceJoin, OwnSettings::default()),
+            (3, HistoryMode::Full, reserved()),
+            (4, HistoryMode::SinceJoin, reserved()),
+        ];
+        let kept = channels.into_iter().filter(|(id, ..)| kept.contains(id));
+        let channels = kept.map(|(id, history, own)| {
+            let history = Inherited::Own(history);
+            channel(id, ChannelType::Text, OwnSettings { history, ..own })
+        });
+        open_channels(channels.collect())
     }
 
-    /// One channel of each kind: full, "since arrival", reserved
-    /// full, reserved "since arrival".
-    fn channels() -> Vec<ChannelInfo> {
-        let (full, since) = (HistoryMode::Full, HistoryMode::SinceJoin);
-        let (all, admins) = (ChannelAudience::Everyone, ChannelAudience::Admins);
-        vec![
-            channel(1, full, all),
-            channel(2, since, all),
-            channel(3, full, admins),
-            channel(4, since, admins),
-        ]
+    fn channels() -> Channels {
+        channels_among(&[1, 2, 3, 4])
     }
 
     fn viewers() -> Vec<Viewer> {
@@ -146,9 +139,10 @@ mod tests {
     #[test]
     fn the_server_scope_admits_what_the_viewer_reads() {
         for viewer in viewers() {
-            let searchable = search_on_server(viewer, &channels());
-            for channel in channels() {
-                let policy = ChannelPolicy::of(&channel);
+            let channels = channels();
+            let searchable = search_on_server(viewer, &channels);
+            for (channel, rules) in channels.iter() {
+                let policy = rules.policy;
                 for message in 1..=9 {
                     let readable = can_read_message(viewer, policy, id(message));
                     let admitted = searchable.admits(channel.id, id(message));
@@ -165,7 +159,7 @@ mod tests {
         let [member, admin, guest] = viewers()[..] else {
             unreachable!()
         };
-        let reserved = ChannelPolicy::of(&channels()[2]);
+        let reserved = channels().policy(id(3)).unwrap();
         let refused = |viewer| {
             let denied = search_in_channel(viewer, id(3), reserved).unwrap_err();
             ErrorCode::from(denied)
@@ -175,7 +169,7 @@ mod tests {
         let searchable = search_in_channel(admin, id(3), reserved).unwrap();
         assert_eq!(searchable.full, [id(3)]);
         assert!(searchable.since_join.is_empty());
-        let since = ChannelPolicy::of(&channels()[1]);
+        let since = channels().policy(id(2)).unwrap();
         let searchable = search_in_channel(member, id(2), since).unwrap();
         assert_eq!(searchable.since_join, [id(2)]);
         assert_eq!(searchable.common_floor(), Some(HistoryFloor::new(5)));
@@ -192,8 +186,8 @@ mod tests {
             unreachable!()
         };
         assert_eq!(search_on_server(member, &channels()).common_floor(), None);
-        let reserved_only = &channels()[2..];
-        assert!(search_on_server(guest, reserved_only).is_empty());
-        assert!(search_on_server(member, &[]).is_empty());
+        let reserved_only = channels_among(&[3, 4]);
+        assert!(search_on_server(guest, &reserved_only).is_empty());
+        assert!(search_on_server(member, &Channels::default()).is_empty());
     }
 }

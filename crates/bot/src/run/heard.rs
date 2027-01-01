@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, MessageContent, MessageId, Nickname, ProfileEvent, ServerMessage,
-    UserId,
+    SettingsEvent, UserId,
 };
 
 /// What a server message means for the bot's conversation.
@@ -19,7 +19,8 @@ pub(crate) enum Heard {
     Reset(ChannelId),
     /// A member was renamed (`nickname_changed`).
     Renamed(UserId, Nickname),
-    /// The channels changed: the bot's channel is checked again.
+    /// The channels or their settings changed: the bot's channel is checked
+    /// again.
     Layout,
     /// Nothing for the bot.
     Ignored,
@@ -48,7 +49,9 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         ServerMessage::Profile(ProfileEvent::NicknameChanged { user_id, nickname }) => {
             Heard::Renamed(user_id, nickname)
         }
-        ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => Heard::Layout,
+        ServerMessage::LayoutChanged { .. }
+        | ServerMessage::ViewRefreshed { .. }
+        | ServerMessage::Settings(SettingsEvent::SettingsChanged) => Heard::Layout,
         ServerMessage::Hello { .. }
         | ServerMessage::Welcome { .. }
         | ServerMessage::Ack { .. }
@@ -59,7 +62,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
+        // Read by `Session::channel_settings`, which asked for them.
+        | ServerMessage::Settings(SettingsEvent::Settings { .. })
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }
         | ServerMessage::SelfVoiceChanged { .. }

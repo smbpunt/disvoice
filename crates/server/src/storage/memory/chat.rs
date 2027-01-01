@@ -16,8 +16,9 @@ use crate::chat::{
     MessageReader, MessageWriter, Resolution, SearchReader, SpanPlace, searchable_text,
 };
 use crate::rights::direct::Seat;
-use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
+use crate::rights::{HistoryFloor, Searchable, Viewer};
 use crate::roles::{RolesReader, powers_in};
+use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
 /// Message as stored: the nickname of the author and of each span is read
@@ -132,12 +133,8 @@ impl MemoryStore {
 /// conversations are tested on SQLite.
 impl ChannelLookup for MemoryStore {
     fn chat_place(&self, id: ChannelId) -> Result<Option<ChatPlace>, StoreError> {
-        Ok(self
-            .layout
-            .channels
-            .iter()
-            .find(|channel| channel.id == id)
-            .map(|channel| ChatPlace::Channel(ChannelPolicy::of(channel))))
+        let policy = self.channels_now()?.policy(id);
+        Ok(policy.map(ChatPlace::Channel))
     }
 
     fn seat(&self, _id: ChannelId, _user: UserId) -> Result<Option<Seat>, StoreError> {

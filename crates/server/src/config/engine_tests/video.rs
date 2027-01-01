@@ -1,10 +1,10 @@
-//! Limits of the videos and right to send a webcam in the file (F469 to
+//! Limits of the videos in the file (F469 to
 //! F475): each key read, rendered, compared, described and patched, its
 //! default when absent, and what is refused, with its line.
 
 use disvoice_protocol::{
-    Bitrate, ChannelKind, FrameRate, ShareDefinition, SharePolicy, VideoBitrate, VideoDefinition,
-    VideoLimits, WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    FrameRate, ShareDefinition, VideoBitrate, VideoDefinition, VideoLimits, WebcamBitrate,
+    WebcamDefinition, WebcamsPerChannel,
 };
 use toml_edit::DocumentMut;
 
@@ -17,11 +17,11 @@ use super::super::render::render;
 use super::super::vocabulary::definition_word;
 use super::{Counts, FIXTURE, assert_fully_commented, doc, edited};
 
-/// The fixture with `key = value` at the root, on line 9.
+/// The fixture with `key = value` at the root, on line 7.
 fn with(key: &str, value: &str) -> String {
     edited(
-        "default_bitrate_kbps = 64\n",
-        &format!("default_bitrate_kbps = 64\n{key} = {value}\n"),
+        "max_users = 50\n",
+        &format!("max_users = 50\n{key} = {value}\n"),
     )
 }
 
@@ -210,99 +210,10 @@ fn limits_out_of_bounds_are_refused_with_their_line() {
         let error = parse(&with(field, value)).unwrap_err();
         let reason = reason.to_owned();
         assert_eq!(error.problem, Problem::InvalidValue { field, reason });
-        assert_eq!(error.location.line, 9, "{field} = {value}");
+        assert_eq!(error.location.line, 7, "{field} = {value}");
     }
     for value in ["999", "20001"] {
         let error = parse(&with("share_max_bitrate_kbps", value)).unwrap_err();
-        assert_eq!(error.location.line, 9);
+        assert_eq!(error.location.line, 7);
     }
-}
-
-/// The fixture whose voice channel « Partie » has this right.
-fn with_webcam(value: &str) -> String {
-    edited(
-        "bitrate_kbps = 96\n",
-        &format!("bitrate_kbps = 96\nwebcam = {value}\n"),
-    )
-}
-
-/// F469, F475: the right of a voice channel, everyone when absent, always
-/// written, apart from the one to share; described and patched.
-#[test]
-fn the_webcam_right_of_a_channel_is_read_planned_and_patched() {
-    let right = |text: &str| match doc(text).categories()[1].channels[0].settings.kind {
-        ChannelKind::Voice {
-            bitrate,
-            share,
-            webcam,
-            playback,
-        } => {
-            assert_eq!(playback, disvoice_protocol::PlaybackPolicy::Everyone);
-            assert_eq!(bitrate, Bitrate::from_kbps(96).unwrap());
-            assert_eq!(share, SharePolicy::Everyone);
-            webcam
-        }
-        ChannelKind::Text => panic!("voice expected"),
-    };
-    let before = doc(FIXTURE);
-    assert_eq!(right(FIXTURE), SharePolicy::Everyone);
-    assert_eq!(
-        render(&before).matches("\nwebcam = \"everyone\"").count(),
-        2
-    );
-    for (value, policy, text) in [
-        (
-            "\"admins\"",
-            SharePolicy::Admins,
-            "webcam réservée aux admins",
-        ),
-        ("\"nobody\"", SharePolicy::Nobody, "webcam interdite"),
-    ] {
-        let after = doc(&with_webcam(value));
-        assert_eq!(right(&with_webcam(value)), policy);
-        assert_eq!(doc(&render(&after)), after);
-        assert_fully_commented(&render(&after));
-        let plan = Plan::new(&before, &after, &Counts::default()).unwrap();
-        assert_eq!(plan.lines(), [format!("modifie #Partie : {text}")]);
-        let mut toml: DocumentMut = FIXTURE.parse().unwrap();
-        patch(&mut toml, plan.changes()).unwrap();
-        assert_eq!(doc(&toml.to_string()), after);
-        patch(&mut toml, &diff(&after, &before)).unwrap();
-        assert_eq!(right(&toml.to_string()), SharePolicy::Everyone);
-    }
-}
-
-/// A new channel says its right when it is not the default one.
-#[test]
-fn a_created_channel_says_its_webcam_right() {
-    let created = |right: &str| {
-        let block =
-            format!("[[channels]]\nname = \"scène\"\ntype = \"voice\"\n{right}\n# L'accueil.");
-        let after = doc(&edited("# L'accueil.", &block));
-        let plan = Plan::new(&doc(FIXTURE), &after, &Counts::default()).unwrap();
-        plan.lines()
-            .iter()
-            .find(|line| line.starts_with("crée"))
-            .unwrap()
-            .clone()
-    };
-    assert!(!created("").contains("webcam"));
-    let admins = created("webcam = \"admins\"\n");
-    assert!(admins.ends_with("webcam réservée aux admins"), "{admins}");
-}
-
-#[test]
-fn a_text_channel_or_an_unknown_word_is_refused_with_its_line() {
-    let text = edited(
-        "type = \"text\"\n",
-        "type = \"text\"\nwebcam = \"everyone\"\n",
-    );
-    let error = parse(&text).unwrap_err();
-    let line = |text: &str| text.lines().position(|l| l.starts_with("webcam")).unwrap() + 1;
-    assert_eq!(error.location.line, line(&text));
-    let reason = "un canal texte n'a pas de webcam".to_owned();
-    let field = "webcam";
-    assert_eq!(error.problem, Problem::InvalidValue { field, reason });
-    let error = parse(&with_webcam("\"members\"")).unwrap_err();
-    assert_eq!(error.location.line, line(&with_webcam("\"members\"")));
 }

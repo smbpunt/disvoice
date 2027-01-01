@@ -13,7 +13,7 @@ use crate::chat::rules::page;
 use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
 use crate::rights::direct::Use;
-use crate::rights::{self, Action, HistoryFloor, authorize, authorize_in};
+use crate::rights::{self, Action, HistoryFloor, authorize_in};
 use crate::storage::StoreError;
 
 /// Reading of pins. A message read through `MessageReader` also carries
@@ -121,7 +121,7 @@ where
 {
     let viewer = requester.viewer;
     let policy = require_policy(store, requester, channel, Use::Read)?;
-    authorize(viewer.powers, rights::chat_action(viewer, channel, policy))?;
+    rights::authorize_chat(viewer, channel, policy)?;
     let floor = rights::readable_floor(viewer, policy);
     let rows = store.pinned_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;
     let (rows, state) = page(rows, HISTORY_PAGE_SIZE);

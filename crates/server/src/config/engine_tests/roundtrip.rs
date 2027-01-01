@@ -2,12 +2,14 @@
 //! stable revision.
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, FilePolicy, HistoryMode, Timestamp,
+    BanExpiry, ChannelAction, ChannelFormatting, ChannelType, HistoryMode, Retention, Timestamp,
 };
 
+use super::super::document::{NamedOwn, RoleNames};
 use super::super::render::{canonical, render};
 use super::super::revision::ConfigRevision;
-use super::{FIXTURE, KEY_A, assert_fully_commented, doc, edited};
+use super::{FIXTURE, KEY_A, assert_fully_commented, channel_id, doc, edited};
+use crate::channel_settings::Inherited;
 
 #[test]
 fn fixture_is_read_with_defaults_and_order() {
@@ -22,15 +24,18 @@ fn fixture_is_read_with_defaults_and_order() {
         }
     );
     let welcome = &document.channels()[0];
-    assert_eq!(welcome.settings.kind, ChannelKind::Text);
-    assert_eq!(welcome.settings.history, HistoryMode::SinceJoin);
-    assert_eq!(welcome.settings.audience, ChannelAudience::Everyone);
-    assert_eq!(welcome.settings.formatting, ChannelFormatting::Enabled);
-    assert_eq!(welcome.settings.files, FilePolicy::Everyone);
-    // When absent, formatting is enabled and everyone sends files (F236).
+    assert_eq!(welcome.settings.channel_type, ChannelType::Text);
+    let own = &welcome.settings.own;
+    assert_eq!(own.history, Inherited::Own(HistoryMode::SinceJoin));
+    assert_eq!(own.formatting, Inherited::Own(ChannelFormatting::Enabled));
+    let list = |action| own.allowed.get(action).own().map(RoleNames::as_slice);
+    let names = |action| list(action).map(|list| list.iter().map(|name| name.as_str()).collect());
+    assert_eq!(names(ChannelAction::View), Some(vec!["Tout le monde"]));
+    assert_eq!(names(ChannelAction::SendFiles), Some(vec!["Raid"]));
+    // What is absent follows what is above.
+    assert_eq!(names(ChannelAction::Write), None);
     let general = &document.categories()[0].channels[0];
-    assert_eq!(general.settings.formatting, ChannelFormatting::Enabled);
-    assert_eq!(general.settings.files, FilePolicy::Everyone);
+    assert_eq!(general.settings.own, NamedOwn::default());
     let names: Vec<&str> = document
         .categories()
         .iter()
@@ -39,9 +44,9 @@ fn fixture_is_read_with_defaults_and_order() {
     assert_eq!(names, ["Général", "Jeux"]);
     let general = &document.categories()[0].channels;
     assert_eq!(general[1].name.as_str(), "Salon vocal");
-    assert!(
-        matches!(general[1].settings.kind, ChannelKind::Voice { bitrate, .. } if bitrate.kbps() == 64)
-    );
+    assert_eq!(general[1].settings.channel_type, ChannelType::Voice);
+    let bitrate = general[1].settings.own.bitrate.own();
+    assert_eq!(bitrate.map(|bitrate| bitrate.kbps()), Some(64));
 }
 
 #[test]
@@ -62,17 +67,14 @@ fn round_trip_keeps_every_kind_of_value() {
         "history = \"since_join\"   # ou \"full\"",
         "history = \"full\"",
     )
-    .replace(
-        "audience = \"everyone\"    # ou \"admins\"",
-        "audience = \"admins\"",
-    )
+    .replace("view = [\"Tout le monde\"]    # ou []", "view = []")
     .replace(
         "formatting = \"enabled\"   # ou \"disabled\"",
         "formatting = \"disabled\"",
     )
     .replace(
-        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
-        "files = \"nobody\"",
+        "send_files = [\"Raid\"]       # ou []",
+        "send_files = [\"Tout le monde\", \"Raid\"]",
     )
     .replace(
         "audio_port = 7444",
@@ -86,18 +88,13 @@ fn round_trip_keeps_every_kind_of_value() {
     assert_eq!(doc(&render(&document)), document);
     let rendered = render(&document);
     assert!(rendered.contains("formatting = \"disabled\""));
-    assert!(rendered.contains("files = \"nobody\""));
-    assert_eq!(document.channels()[0].settings.files, FilePolicy::Nobody);
-    assert_eq!(
-        document.channels()[0].settings.formatting,
-        ChannelFormatting::Disabled
-    );
+    assert!(rendered.contains("\nview = []\n"), "{rendered}");
+    assert!(rendered.contains("send_files = [\"Raid\", \"Tout le monde\"]"));
+    let own = &document.channels()[0].settings.own;
+    assert_eq!(own.formatting, Inherited::Own(ChannelFormatting::Disabled));
     assert!(rendered.contains("public_audio_address = \"[2001:db8::1]:9000\""));
     assert!(rendered.contains("expires = 2026-12-05T18:00:00.25Z"));
-    assert!(
-        rendered.contains("bitrate_kbps = 64"),
-        "default bitrate written"
-    );
+    assert!(rendered.contains("bitrate_kbps = 64"), "bitrate written");
 }
 
 #[test]
@@ -110,10 +107,8 @@ fn generated_file_is_fully_commented() {
             "{needle} missing from the header"
         );
     }
-    let empty = doc(
-        "config_version = 2\nname = \"x\"\nmax_users = 1\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"::\"\nwebsocket_port = 1\naudio_port = 2\n",
-    );
+    let start = FIXTURE.find("# Un fâcheux.").unwrap();
+    let empty = doc(&FIXTURE[..start]);
     assert_fully_commented(&render(&empty));
 }
 
@@ -143,22 +138,22 @@ fn revision_is_stable_and_follows_content() {
 /// rendered back; a size set in bytes stays exact.
 #[test]
 fn storage_and_retention_round_trip() {
-    use disvoice_protocol::Retention;
     let text = format!(
         "{}\n[storage]\nmax_file_mb = 1.25\nmember_quota_mb = 3\n",
         edited(
-            "files = \"everyone\"",
-            "keep_files = 30\nkeep_messages = 365\nfiles = \"everyone\""
+            "send_files = [\"Raid\"]",
+            "keep_files = 30\nkeep_messages = 365\nsend_files = [\"Raid\"]"
         )
     );
     let document = doc(&text);
-    let welcome = &document.channels()[0].settings;
+    let kept: Vec<_> = document.retentions().collect();
     assert_eq!(
-        (welcome.keep_files, welcome.keep_messages),
-        (Retention::Days30, Retention::Days365)
+        kept[..2],
+        [
+            (channel_id(1), (Retention::Days30, Retention::Days365)),
+            (channel_id(2), (Retention::Forever, Retention::Forever)),
+        ]
     );
-    let general = &document.categories()[0].channels[0].settings;
-    assert_eq!(general.keep_messages, Retention::Forever);
     let storage = document.settings().storage;
     assert_eq!(storage.max_file_bytes.get(), 1_310_720);
     assert_eq!(
@@ -175,8 +170,8 @@ fn storage_and_retention_round_trip() {
     );
     for refused in ["keep_files = 8", "keep_files = \"30\""] {
         let bad = edited(
-            "files = \"everyone\"",
-            &format!("{refused}\nfiles = \"everyone\""),
+            "send_files = [\"Raid\"]",
+            &format!("{refused}\nsend_files = [\"Raid\"]"),
         );
         assert!(super::super::parse::parse(&bad).is_err(), "{refused}");
     }

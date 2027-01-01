@@ -233,9 +233,8 @@ async fn quoted_text_counts_in_the_page_size() {
 async fn around_does_not_reveal_a_reserved_message() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
-    let channels = format!(
-        "{CHANNELS}[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n"
-    );
+    let channels =
+        format!("{CHANNELS}[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n");
     let server = start_server(config_with_admin(&admin, &channels), data.path()).await;
     let mut chief = admin
         .connect(server.local_addr(), "chef", None)

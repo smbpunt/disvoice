@@ -1,10 +1,10 @@
-//! Category and channel management requests (F13, F26, F53, F73),
-//! reserved for admins. The server then broadcasts `layout_changed` to
+//! Category and channel management requests (F13, F611), for who may manage
+//! them. The server then broadcasts `layout_changed` to
 //! everyone, with the channels they see.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelId, ChannelName, ChannelType,
-    ClientMessage, HistoryMode, Position, SharePolicy,
+    CategoryId, CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, Position,
+    SettingValue, SettingsRequest, SettingsScope,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -93,52 +93,14 @@ impl Connection {
             .await
     }
 
-    /// Sets the bitrate of a voice channel (F26).
-    pub async fn set_channel_bitrate(
+    /// Gives a channel its own value of a setting (F611).
+    pub async fn set_channel_setting(
         &mut self,
         channel_id: ChannelId,
-        bitrate: Bitrate,
+        value: SettingValue,
     ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::SetChannelBitrate {
-            channel_id,
-            bitrate,
-        })
-        .await
-    }
-
-    /// Sets the history of a channel: full or since arrival (F53).
-    pub async fn set_channel_history(
-        &mut self,
-        channel_id: ChannelId,
-        history: HistoryMode,
-    ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::SetChannelHistory {
-            channel_id,
-            history,
-        })
-        .await
-    }
-
-    /// Sets the right to share one's screen of a voice channel (F119).
-    pub async fn set_channel_share(
-        &mut self,
-        channel_id: ChannelId,
-        share: SharePolicy,
-    ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::SetChannelShare { channel_id, share })
-            .await
-    }
-
-    /// Makes a channel admin-only or gives it back to everyone (F73).
-    pub async fn set_channel_audience(
-        &mut self,
-        channel_id: ChannelId,
-        audience: ChannelAudience,
-    ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::SetChannelAudience {
-            channel_id,
-            audience,
-        })
-        .await
+        let scope = SettingsScope::Channel { channel_id };
+        let request = SettingsRequest::SetSetting { scope, value };
+        self.request(ClientMessage::Settings(request)).await
     }
 }

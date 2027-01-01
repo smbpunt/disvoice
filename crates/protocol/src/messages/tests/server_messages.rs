@@ -34,7 +34,6 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         playbacks: Vec::new(),
         name: ServerName::new("Chez nous").unwrap(),
         access: ServerAccess::Public,
-        default_bitrate: Bitrate::DEFAULT,
         categories: categories.clone(),
         channels: channels.clone(),
         users: vec![OnlineUser {
@@ -125,9 +124,6 @@ pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
         },
         ServerAccessChanged {
             access: ServerAccess::Public,
-        },
-        DefaultBitrateChanged {
-            bitrate: Bitrate::from_kbps(96).unwrap(),
         },
         ViewRefreshed {
             server: snapshot.clone(),

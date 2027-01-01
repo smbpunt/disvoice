@@ -1,10 +1,9 @@
 //! The table of today's rights: those of the server, what protects a member,
-//! the policies of a channel, and what a conversation takes.
+//! the lists of a channel, and what a conversation takes.
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelId, ChannelKind, ConversationList, ConversationState,
-    DirectEvent, FilePolicy, HistoryState, PlaybackPolicy, RequestId, ServerRight as GivenRight,
-    SharePolicy,
+    Bitrate, ChannelAction as Listed, ChannelId, ChannelKind, ChannelType, ConversationList,
+    ConversationState, DirectEvent, HistoryState, RequestId, ServerRight as GivenRight,
 };
 
 use super::*;
@@ -14,6 +13,7 @@ use crate::state::rights::ChannelAction::{
     ClearReaction, ControlPlayback, LaunchPlayback, MentionEveryone, Pin, React, SendFiles,
     ShareScreen, TurnWebcamOn, Unpin, Write,
 };
+use crate::state::rights::fixtures::{starting, without};
 use crate::state::rights::{ChannelAction, MemberGesture, MessageGesture, ServerRight};
 use crate::state::role::fixtures::{roles, roles_with};
 
@@ -40,36 +40,26 @@ const ACTIONS: [ChannelAction; 11] = [
     ClearReaction,
 ];
 
-/// Policies of the voice channel, everything open by default.
-#[derive(Debug, Clone, Copy, Default)]
-struct Policies {
-    audience: ChannelAudience,
-    files: FilePolicy,
-    share: SharePolicy,
-    webcam: SharePolicy,
-    playback: PlaybackPolicy,
-}
-
-fn voice(policies: Policies) -> ChannelInfo {
+/// The voice channel, as the server tells it to someone of this role whom
+/// these lists leave out.
+fn voice(role: Role, left_out: &[Listed]) -> ChannelInfo {
     ChannelInfo {
         kind: ChannelKind::Voice {
-            bitrate: Bitrate::from_kbps(64).unwrap(),
-            share: policies.share,
-            webcam: policies.webcam,
-            playback: policies.playback,
+            bitrate: Bitrate::DEFAULT,
         },
-        audience: policies.audience,
-        files: policies.files,
+        can: without(starting(role, ChannelType::Voice), left_out),
         ..channel(VOICE)
     }
 }
 
 /// Me (1), of this role, with a text channel, the voice channel, a direct
 /// message in this state and a group.
-fn state(role: Role, policies: Policies, with_bob: ConversationState) -> ServerState {
+fn state(role: Role, left_out: &[Listed], with_bob: ConversationState) -> ServerState {
     let mut welcome = welcome();
     welcome.server.roles = roles(role);
-    welcome.server.channels = vec![channel(TEXT), voice(policies)];
+    let mut text = channel(TEXT);
+    text.can = starting(role, ChannelType::Text);
+    welcome.server.channels = vec![text, voice(role, left_out)];
     let mut state = ServerState::from_welcome(&welcome);
     let pair = (participant(1, "moi"), participant(2, "bob"));
     let mut parts = direct(DIRECT, pair, 2_000, (None, 0)).into_parts();
@@ -85,7 +75,7 @@ fn state(role: Role, policies: Policies, with_bob: ConversationState) -> ServerS
 }
 
 fn open(role: Role) -> ServerState {
-    state(role, Policies::default(), ConversationState::Open)
+    state(role, &[], ConversationState::Open)
 }
 
 fn granted(state: &ServerState, place: u64) -> Vec<ChannelAction> {
@@ -110,7 +100,7 @@ fn the_rights_of_the_server_are_those_of_an_admin() {
     }
 }
 
-/// Each place, by role, every policy open.
+/// Each place, by role, every list as on a server open to everyone.
 #[test]
 fn what_each_place_lets_each_role_do() {
     let member = open(Role::Member);
@@ -158,96 +148,50 @@ fn what_each_place_lets_each_role_do() {
     }
 }
 
-/// F119, F236, F469, F541: each policy decides for its own action only, and
-/// "nobody" holds for an admin too.
+/// F119, F236, F469, F541, F604: each list decides for its own action only, as
+/// the server says it, for an admin too.
 #[test]
-fn each_policy_of_a_channel_decides_for_its_action() {
-    let everyone = Policies::default();
-    // Granted to a member, to an admin.
-    let (admins, nobody) = ((false, true), (false, false));
-    let cases = [
-        (
-            SendFiles,
-            Policies {
-                files: FilePolicy::Admins,
-                ..everyone
-            },
-            admins,
-        ),
-        (
-            SendFiles,
-            Policies {
-                files: FilePolicy::Nobody,
-                ..everyone
-            },
-            nobody,
-        ),
-        (
-            ShareScreen,
-            Policies {
-                share: SharePolicy::Admins,
-                ..everyone
-            },
-            admins,
-        ),
-        (
-            ShareScreen,
-            Policies {
-                share: SharePolicy::Nobody,
-                ..everyone
-            },
-            nobody,
-        ),
-        (
-            TurnWebcamOn,
-            Policies {
-                webcam: SharePolicy::Admins,
-                ..everyone
-            },
-            admins,
-        ),
-        (
-            TurnWebcamOn,
-            Policies {
-                webcam: SharePolicy::Nobody,
-                ..everyone
-            },
-            nobody,
-        ),
-        (
-            LaunchPlayback,
-            Policies {
-                playback: PlaybackPolicy::Admins,
-                ..everyone
-            },
-            admins,
-        ),
-        (
-            LaunchPlayback,
-            Policies {
-                playback: PlaybackPolicy::Nobody,
-                ..everyone
-            },
-            nobody,
-        ),
-        // A guest of a reserved channel shares there, but launches nothing.
-        (
-            LaunchPlayback,
-            Policies {
-                audience: ChannelAudience::Admins,
-                ..everyone
-            },
-            admins,
-        ),
-    ];
-    for (action, policies, expected) in cases {
-        let of = |role| state(role, policies, ConversationState::Open);
-        for (role, may) in [(Role::Member, expected.0), (Role::Admin, expected.1)] {
-            let mut left = granted(&open(role), VOICE);
-            left.retain(|other| *other != action || may);
-            let found = granted(&of(role), VOICE);
-            assert_eq!(found, left, "{role:?} {policies:?}");
+fn each_list_of_a_channel_decides_for_its_action() {
+    for (action, listed) in [
+        (SendFiles, Listed::SendFiles),
+        (MentionEveryone, Listed::MentionEveryone),
+        (ShareScreen, Listed::Share),
+        (TurnWebcamOn, Listed::Webcam),
+        (LaunchPlayback, Listed::Launch),
+    ] {
+        for role in [Role::Member, Role::Admin] {
+            let mut expected = granted(&open(role), VOICE);
+            expected.retain(|other| *other != action);
+            let left_out = state(role, &[listed], ConversationState::Open);
+            assert_eq!(granted(&left_out, VOICE), expected, "{role:?} {listed:?}");
         }
+    }
+}
+
+/// F606: whoever the list names controls what plays where they are; from
+/// outside, the admins only.
+#[test]
+fn the_list_lets_its_roles_control_from_inside() {
+    let named = |role| {
+        let mut state = open(role);
+        for info in &mut state.channels {
+            info.can = starting(Role::Admin, info.kind.channel_type());
+        }
+        state
+    };
+    for (role, listed, outside, inside) in [
+        (Role::Member, open(Role::Member), false, false),
+        (Role::Member, named(Role::Member), false, true),
+        (Role::Admin, open(Role::Admin), true, true),
+    ] {
+        let mut state = listed;
+        assert_eq!(
+            state.may_in(id(VOICE), ControlPlayback),
+            outside,
+            "{role:?}"
+        );
+        state.apply(&joined(1, VOICE));
+        assert_eq!(state.may_in(id(VOICE), ControlPlayback), inside, "{role:?}");
     }
 }
 
@@ -258,7 +202,7 @@ fn a_closed_direct_message_takes_nothing_more() {
     for role in [Role::Member, Role::Admin] {
         let mut blocked = open(role);
         blocked.chosen(DirectChoice::Block(id(2)));
-        let closed = |with_bob| state(role, Policies::default(), with_bob);
+        let closed = |with_bob| state(role, &[], with_bob);
         for state in [
             blocked,
             closed(ConversationState::ReadOnly),

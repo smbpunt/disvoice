@@ -4,7 +4,7 @@
 
 use rusqlite::Connection;
 
-use super::{migrate, migrate_to};
+use super::migrate_to;
 
 /// Database in version 8: one user, two channels, one message each.
 fn populated_0008() -> Connection {
@@ -24,7 +24,8 @@ fn populated_0008() -> Connection {
              VALUES (1, 1, 1, 'un', 30), (2, 2, 1, 'deux', 40);",
         )
         .unwrap();
-    migrate(&mut connection).unwrap();
+    // The settings of the channels leave their columns with 0030.
+    migrate_to(&mut connection, 29).unwrap();
     connection
 }
 

@@ -4,13 +4,14 @@
 mod common;
 mod support;
 
+use common::settings::{Whom, allow};
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    BanDuration, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelName, ChannelType,
+    BanDuration, Bitrate, CategoryId, CategoryName, ChannelAction, ChannelName, ChannelType,
     ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, HistoryMode, MessageBody, Position,
-    PublicKey, ServerMessage, ServerMute, ServerName, ServerPassword, SharePolicy,
+    PublicKey, ServerMessage, ServerMute, ServerName, ServerPassword, SettingValue,
 };
 use support::{rejection, wait_for};
 
@@ -19,7 +20,7 @@ const LAYOUT: &str = "[[channels]]\nname = \"vocal\"\ntype = \"voice\"\n\
 
 /// Any TOML: the refusal precedes any parsing.
 fn config_text() -> ConfigText {
-    ConfigText::new("config_version = 2\n").unwrap()
+    ConfigText::new("config_version = 3\n").unwrap()
 }
 
 /// Any revision.
@@ -48,13 +49,31 @@ async fn try_every_admin_action(
         rejection(member.rename_channel(channel, name()).await),
         rejection(member.move_channel(channel, None, Position(0)).await),
         rejection(member.delete_channel(channel).await),
-        rejection(member.set_channel_bitrate(channel, Bitrate::DEFAULT).await),
-        // V1.1: history and access of a channel (F57, F73), configuration
-        // (F87 to F89), unban (F90).
-        rejection(member.set_channel_history(channel, HistoryMode::Full).await),
         rejection(
             member
-                .set_channel_audience(channel, ChannelAudience::Admins)
+                .set_channel_setting(
+                    channel,
+                    SettingValue::Bitrate {
+                        bitrate: Bitrate::DEFAULT,
+                    },
+                )
+                .await,
+        ),
+        // V1.1: history and access of a channel (F57, F73), configuration
+        // (F87 to F89), unban (F90).
+        rejection(
+            member
+                .set_channel_setting(
+                    channel,
+                    SettingValue::History {
+                        history: HistoryMode::Full,
+                    },
+                )
+                .await,
+        ),
+        rejection(
+            member
+                .set_channel_setting(channel, allow(ChannelAction::View, Whom::Admins))
                 .await,
         ),
         rejection(member.get_config().await),
@@ -81,7 +100,11 @@ async fn try_every_admin_action(
         rejection(member.server_mute(target, ServerMute::Muted).await),
         rejection(member.move_voice(target, channel).await),
         rejection(member.remove_from_voice(target).await),
-        rejection(member.set_channel_share(channel, SharePolicy::Nobody).await),
+        rejection(
+            member
+                .set_channel_setting(channel, allow(ChannelAction::Share, Whom::Admins))
+                .await,
+        ),
         rejection(member.stop_share(target).await),
     ]
 }
@@ -100,6 +123,7 @@ async fn member_is_forbidden_every_admin_action() {
         .connect(server.local_addr(), "membre", None)
         .await
         .unwrap();
+    let before = member.welcome().server.clone();
 
     let key = admin.identity.public_key();
     let refusals = try_every_admin_action(&mut member, &chief, key).await;
@@ -137,15 +161,10 @@ async fn member_is_forbidden_every_admin_action() {
         .await
         .unwrap();
     assert_eq!(again.welcome().role(), Role::Member);
-    assert_eq!(
-        again.welcome().server.channels,
-        chief.welcome().server.channels
-    );
-    assert_eq!(
-        again.welcome().server.categories,
-        chief.welcome().server.categories
-    );
-    assert_eq!(again.welcome().server.name, chief.welcome().server.name);
+    let after = &again.welcome().server;
+    assert_eq!(after.channels, before.channels);
+    assert_eq!(after.categories, before.categories);
+    assert_eq!(after.name, before.name);
     chief.close().await.unwrap();
     server.shutdown().await;
 }

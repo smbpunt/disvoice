@@ -196,7 +196,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::Roles(RoleEvent::MemberRolesChanged { .. })
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::Settings(_)
         | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::LayoutChanged { .. }
         | ServerMessage::MessageCreated { .. }

@@ -207,15 +207,19 @@ fn gif_requests_shapes() {
 
 #[test]
 fn settings_shapes() {
-    let retention = ClientMessage::Files(FileRequest::SetChannelRetention {
-        channel_id: channel(2),
-        keep_files: Retention::Days7,
-        keep_messages: Retention::Forever,
+    let retention = ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope: SettingsScope::Channel {
+            channel_id: channel(2),
+        },
+        value: SettingValue::KeepFiles {
+            keep_files: Retention::Days7,
+        },
     });
     assert_frame(
         retention,
-        json!({"request_id": 1, "type": "set_channel_retention", "channel_id": 2,
-               "keep_files": "days_7", "keep_messages": "forever"}),
+        json!({"request_id": 1, "type": "set_setting",
+               "scope": {"kind": "channel", "channel_id": 2},
+               "setting": "keep_files", "keep_files": "days_7"}),
     );
     let limits = ClientMessage::Files(FileRequest::SetStorageLimits(limits()));
     assert_frame(
@@ -238,14 +242,6 @@ fn settings_shapes() {
         assert_eq!(parsed.is_ok(), accepted, "{percent}");
     }
     assert!(serde_json::from_value::<ClientFrame>(threshold(Value::Null)).is_err());
-    let files = ClientMessage::Files(FileRequest::SetChannelFiles {
-        channel_id: channel(2),
-        files: FilePolicy::Admins,
-    });
-    assert_frame(
-        files,
-        json!({"request_id": 1, "type": "set_channel_files", "channel_id": 2, "files": "admins"}),
-    );
     for (retention, text) in [
         (Retention::Days30, "days_30"),
         (Retention::Days90, "days_90"),
@@ -253,7 +249,6 @@ fn settings_shapes() {
     ] {
         assert_eq!(serde_json::to_value(retention).unwrap(), json!(text));
     }
-    assert_eq!(FilePolicy::default(), FilePolicy::Everyone);
     assert_eq!(Retention::default(), Retention::Forever);
     assert_eq!(GifLibraryState::default(), GifLibraryState::Enabled);
     assert_eq!(QuotaSource::default(), QuotaSource::Settings);

@@ -4,7 +4,6 @@
 
 use disvoice_client_core::app::{
     AdminChannelIntent, AdminChannelsView, AdminIntent, ChannelSettingsView, Intent, SelectView,
-    VoiceSettingsView,
 };
 use disvoice_client_core::i18n::AdminLabel;
 use gpui::{
@@ -43,23 +42,20 @@ fn channel(view: &ChannelSettingsView, ctx: &Ctx) -> Div {
     )
     .children(removal.map(|shown| admin_storage::removal(shown, ctx)))
     .child(hint);
+    let bitrate = view.bitrate.as_ref();
+    let voice = bitrate.map(|bitrate| group(AdminLabel::VoiceGroup, &[bitrate], ctx));
     let settings = div()
         .flex()
         .flex_none()
         .flex_col()
         .gap(t.space.x3l)
         .child(group(
-            AdminLabel::AccessGroup,
-            &[&view.audience, &view.files],
-            ctx,
-        ))
-        .child(group(
             AdminLabel::MessagesGroup,
             &[&view.history, &view.formatting],
             ctx,
         ))
         .child(keep)
-        .children(view.voice.iter().flat_map(|voice| voice_groups(voice, ctx)));
+        .children(voice);
     admin_panel::settings(
         format!("settings-of-{}", view.id),
         (&view.name, &view.place),
@@ -67,15 +63,6 @@ fn channel(view: &ChannelSettingsView, ctx: &Ctx) -> Div {
         settings,
         ctx,
     )
-}
-
-/// What only a voice channel has.
-fn voice_groups(voice: &VoiceSettingsView, ctx: &Ctx) -> [Div; 2] {
-    let media = [&voice.share, &voice.webcam, &voice.playback];
-    [
-        group(AdminLabel::VoiceGroup, &[&voice.bitrate], ctx),
-        group(AdminLabel::MediaGroup, &media, ctx),
-    ]
 }
 
 /// A title, then its settings.

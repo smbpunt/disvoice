@@ -7,12 +7,11 @@
 //! whole file imposed on the state. What the clients changed while
 //! the file was invalid is therefore not undone.
 
-use disvoice_protocol::ChannelId;
+use disvoice_protocol::{ChannelId, RoleKind, RoleName};
 use toml_edit::DocumentMut;
 
 use crate::config::{
-    Change, ConfigDocument, MessageCounts, NetworkConfig, ParseError, PatchError, diff, parse,
-    patch,
+    Change, ConfigDocument, NetworkConfig, ParseError, PatchError, ServerFacts, diff, parse, patch,
 };
 use crate::provisioning::{InvalidConfig, parse_text, plan_for};
 
@@ -87,10 +86,15 @@ pub(crate) struct Mirror {
     status: FileStatus,
 }
 
-/// No message: the mirror plans are only used to validate.
-struct NoMessages;
+/// Nothing known of the server: the mirror plans are only used to validate the
+/// file by itself, and the roles that it quotes are checked when it is applied.
+struct NoFacts;
 
-impl MessageCounts for NoMessages {
+impl ServerFacts for NoFacts {
+    fn role_kind(&self, _name: &RoleName) -> Option<RoleKind> {
+        Some(RoleKind::Custom)
+    }
+
     fn message_count(&self, _channel: ChannelId) -> u64 {
         0
     }
@@ -156,7 +160,7 @@ pub(crate) fn change_from(
     text: &str,
 ) -> Result<FileChange, InvalidConfig> {
     let file = Synced::read(text.to_owned())?;
-    let plan = plan_for(synced, &file.document, text, &NoMessages)?;
+    let plan = plan_for(synced, &file.document, text, &NoFacts)?;
     Ok(FileChange {
         network_changed: file.network() != synced.network(),
         changes: plan.changes().to_vec(),

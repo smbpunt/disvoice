@@ -8,9 +8,8 @@ mod support;
 
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, ErrorCode, FeatureState, MAX_PLAYBACK_MS, MessageId,
-    PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackReport, PlaybackRequest,
-    PlaybackTarget, ServerMessage, VideoId,
+    ChannelId, ClientMessage, ErrorCode, FeatureState, MAX_PLAYBACK_MS, MessageId, PlaybackEntryId,
+    PlaybackMedia, PlaybackReport, PlaybackRequest, PlaybackTarget, ServerMessage, VideoId,
 };
 use files_common::Session;
 use tokio_tungstenite::tungstenite::Message;
@@ -113,9 +112,7 @@ async fn out_of_voice_nothing_is_launched() {
     let after = Session::open(address, &Client::new(), "bob").await;
     let voice = after.channel("salon");
     let channel = after.server.channels.iter().find(|c| c.id == voice);
-    let ChannelKind::Voice { playback, .. } = channel.unwrap().kind else {
-        panic!("a voice channel is expected")
-    };
-    assert_eq!(playback, PlaybackPolicy::Everyone);
+    let can = channel.unwrap().can;
+    assert!(can.contains(disvoice_protocol::ChannelAction::Launch));
     server.shutdown().await;
 }

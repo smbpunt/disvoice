@@ -5,8 +5,7 @@
 //! avatars back; a popup covers the image; two shares in the room.
 
 use disvoice_protocol::{
-    ChannelAudience, ServerMessage, ShareStopReason, ViewAudio, ViewVersion, VoiceJoinReason,
-    VoiceLeaveReason,
+    ServerMessage, ShareStopReason, ViewAudio, ViewVersion, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::alerts::{JEUX, voice_joined, voice_left, with_voice_channel};
@@ -205,7 +204,7 @@ fn leaving_voice_while_watching_ends_it() {
 #[test]
 fn a_move_by_an_admin_ends_the_share() {
     let mut harness = two_shares();
-    with_voice_channel(&mut harness, ChannelAudience::default());
+    with_voice_channel(&mut harness);
     watch(&mut harness, BOB);
     harness.states.voice = Some((A, channel(JEUX)));
     let moved = ServerMessage::VoiceMoved {

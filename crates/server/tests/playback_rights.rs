@@ -10,10 +10,11 @@ mod playback_common;
 mod raw_common;
 mod youtube_common;
 
+use common::settings::Whom;
 use disvoice_client_core::Role;
 use disvoice_protocol::{
     ChannelId, ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
-    PlaybackEntryId, PlaybackFailure, PlaybackPolicy, PlaybackState, ServerMessage, UserId,
+    PlaybackEntryId, PlaybackFailure, PlaybackState, ServerMessage, UserId,
 };
 use files_common::Session;
 use play_common::{Bench, CHANNELS, Launched, Refused, join, watch};
@@ -41,9 +42,8 @@ async fn exists(bench: &mut Bench, entry: PlaybackEntryId) -> bool {
     watch(&mut bench.root, entry).await == Err(ErrorCode::InvalidState)
 }
 
-/// F541: the right goes to the admins, then to nobody, while a video plays:
-/// what a member launched stops, then what an admin did; the other channels
-/// go on.
+/// F541, F604: the right goes to the admins while a video plays: what a member
+/// launched stops, what an admin did stays; the other channels go on.
 #[tokio::test]
 async fn closing_the_right_stops_what_plays() {
     let mut bench = Bench::start().await;
@@ -57,7 +57,7 @@ async fn closing_the_right_stops_what_plays() {
     bench.launch(&mut boss, "du chef").await.unwrap();
     bench.launch(&mut alice, "deux").await.unwrap();
 
-    set_right(&mut bench.root, salon, PlaybackPolicy::Admins)
+    set_right(&mut bench.root, salon, Whom::Admins)
         .await
         .unwrap();
     assert_eq!(titles(&mut bench, salon).await, ["du chef"]);
@@ -66,11 +66,7 @@ async fn closing_the_right_stops_what_plays() {
     assert_eq!(bench.launch(&mut alice, "trois").await, REFUSED);
     assert_eq!(bench.launch(&mut boss, "encore").await, Ok(1));
 
-    set_right(&mut bench.root, salon, PlaybackPolicy::Nobody)
-        .await
-        .unwrap();
-    assert!(titles(&mut bench, salon).await.is_empty());
-    assert_eq!(bench.launch(&mut boss, "non").await, REFUSED);
+    assert_eq!(titles(&mut bench, salon).await, ["du chef", "encore"]);
     assert_eq!(titles(&mut bench, jeu).await, ["ailleurs"]);
     let jeu = bench.state(jeu).await;
     assert_eq!(jeu.at().0, PlaybackState::Playing);
@@ -87,11 +83,9 @@ async fn a_launch_does_not_slip_past_a_change_of_right() {
     let mut boss = bench.member("chef").await;
     set_role(&mut bench.root, boss.user_id, Role::Admin).await;
     for _ in 0..5 {
-        set_right(&mut boss, salon, PlaybackPolicy::Everyone)
-            .await
-            .unwrap();
+        set_right(&mut boss, salon, Whom::Everyone).await.unwrap();
         let (closed, launched) = tokio::join!(
-            set_right(&mut boss, salon, PlaybackPolicy::Nobody),
+            set_right(&mut boss, salon, Whom::Admins),
             bench.launch(&mut alice, "un"),
         );
         closed.unwrap();
@@ -110,7 +104,7 @@ async fn a_launch_does_not_slip_past_a_change_of_right() {
 async fn a_demoted_admin_loses_what_they_launched() {
     let mut bench = Bench::start().await;
     let (salon, jeu) = (bench.channel("salon"), bench.channel("jeu"));
-    set_right(&mut bench.root, salon, PlaybackPolicy::Admins)
+    set_right(&mut bench.root, salon, Whom::Admins)
         .await
         .unwrap();
     let _listeners = [
@@ -200,7 +194,7 @@ async fn edit_config(bench: &mut Bench, section: &str, (before, after): (&str, &
 async fn the_configuration_stops_what_it_forbids() {
     let channels = CHANNELS.replacen(
         "name = \"salon\"\ntype = \"voice\"",
-        "name = \"salon\"\ntype = \"voice\"\nplayback = \"everyone\"",
+        "name = \"salon\"\ntype = \"voice\"\nlaunch = [\"Tout le monde\"]",
         1,
     );
     let mut bench = Bench::with_channels(&format!("{channels}[playback]\nenabled = true\n")).await;
@@ -209,7 +203,7 @@ async fn the_configuration_stops_what_it_forbids() {
     let mut bob = bench.seated("bob", jeu).await;
     bench.play(&mut alice, salon, ("un", 600)).await;
     bench.play(&mut bob, jeu, ("ailleurs", 600)).await;
-    let closed = ("playback = \"everyone\"", "playback = \"nobody\"");
+    let closed = ("launch = [\"Tout le monde\"]", "launch = []");
     edit_config(&mut bench, "name = \"salon\"", closed).await;
     assert!(titles(&mut bench, salon).await.is_empty());
     assert_eq!(titles(&mut bench, jeu).await, ["ailleurs"]);

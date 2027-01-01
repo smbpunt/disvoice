@@ -17,9 +17,8 @@ use storage_common::{quotas, set_limits, start_server};
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\n\
-[[channels]]\nname = \"annonces\"\ntype = \"text\"\nfiles = \"admins\"\n\
-[[channels]]\nname = \"fermé\"\ntype = \"text\"\nfiles = \"nobody\"\n\
-[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"annonces\"\ntype = \"text\"\nsend_files = []\n\
+[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n";
 
 /// F250: the GIF arrives as the single file of a message without text,
 /// named after the GIF, downloadable like any file; a reply quotes.
@@ -71,7 +70,7 @@ async fn a_sent_gif_follows_the_file_right() {
     let address = server.local_addr();
     let mut admin = Session::open(address, &admin_client, "admin").await;
     let mut alice = Session::open(address, &Client::new(), "alice").await;
-    let [annonces, closed, secret] = ["annonces", "fermé", "secret"].map(|n| admin.channel(n));
+    let [annonces, secret] = ["annonces", "secret"].map(|n| admin.channel(n));
     assert_eq!(
         import(&mut admin, address, "chat", &gif_bytes("a")).await,
         Ok(())
@@ -85,8 +84,6 @@ async fn a_sent_gif_follows_the_file_right() {
             .await
             .is_ok()
     );
-    let nobody = send_gif(&mut admin, closed, chat.clone(), None).await;
-    assert_eq!(refused(nobody), ErrorCode::FilesNotAllowed);
     let hidden = send_gif(&mut alice, secret, chat.clone(), None).await;
     assert_eq!(refused(hidden), ErrorCode::NotFound);
     let general = alice.channel("général");

@@ -15,6 +15,9 @@ use disvoice_protocol::{ClientMessage, Nickname, ProfileRequest, ServerMessage};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 pub const CLI: &str = env!("CARGO_BIN_EXE_disvoice-cli");
 pub const WAIT: Duration = Duration::from_secs(15);
 
@@ -115,9 +118,9 @@ impl Drop for Running {
 
 pub async fn server(data: &TempDir) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        &format!("name = \"Test\"\nmax_users = 10\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"),
     )
     .unwrap();
     start(ServerOptions::new(config, data.path().to_path_buf()))

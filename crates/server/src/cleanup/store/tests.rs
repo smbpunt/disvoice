@@ -2,8 +2,7 @@
 //! leaves (F247, F256 to F258).
 
 use disvoice_protocol::{
-    AdminToken, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, CleanupCount, Days,
-    FileId, FileName, FilePolicy, FileSize, HistoryMode, MessageBody, Nickname, Position,
+    AdminToken, CleanupCount, Days, FileId, FileName, FileSize, MessageBody, Nickname, Position,
     PublicKey, Retention, ServerName, UploadContent, UploadSpec, UserId,
 };
 use sha2::{Digest, Sha256};
@@ -11,6 +10,8 @@ use sha2::{Digest, Sha256};
 use super::*;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::full_draft;
 use crate::chat::{MessageDraft, PinWriter};
 use crate::cleanup::plan::batch_size;
 use crate::files::{BlobHash, BlobIndex, Part, UploadDraft, UploadWriter};
@@ -74,17 +75,10 @@ fn fixture<S: Store>(mut store: S) -> Fixture<S> {
     let key = PublicKey::from_bytes([1; 32]);
     let author = store.create_user(&key, &nickname, Timestamp(0)).unwrap().id;
     let channel = |store: &mut S, index: u32| {
+        let draft = full_draft(&format!("salon{index}"), OwnSettings::default());
         let draft = ChannelDraft {
-            category_id: None,
-            name: ChannelName::new(format!("salon{index}")).unwrap(),
-            kind: ChannelKind::Text,
             position: Position(index),
-            history: HistoryMode::Full,
-            audience: ChannelAudience::Everyone,
-            formatting: ChannelFormatting::Enabled,
-            files: FilePolicy::Everyone,
-            keep_files: Retention::Forever,
-            keep_messages: Retention::Forever,
+            ..draft
         };
         store.insert_channel(&draft).unwrap()
     };

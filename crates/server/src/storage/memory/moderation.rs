@@ -1,8 +1,7 @@
 //! Admin keys, bans and settings in memory.
 
 use disvoice_protocol::{
-    Bitrate, FeatureState, PublicKey, RoleId, ServerMute, ServerName, Timestamp, UserId,
-    VideoLimits,
+    FeatureState, PublicKey, RoleId, ServerMute, ServerName, Timestamp, UserId, VideoLimits,
 };
 
 use super::MemoryStore;
@@ -126,11 +125,6 @@ impl SettingsWriter for MemoryStore {
 impl LimitsWriter for MemoryStore {
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError> {
         self.settings_mut()?.max_users = max_users;
-        Ok(())
-    }
-
-    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
-        self.settings_mut()?.default_bitrate = bitrate;
         Ok(())
     }
 

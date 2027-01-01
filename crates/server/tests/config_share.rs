@@ -8,8 +8,8 @@ mod support;
 use common::Client;
 use config_common::{Target, revision, setup};
 use disvoice_protocol::{
-    ChannelKind, ConfigText, DeletionPolicy, ErrorCode, ServerMessage, SharePolicy, VideoBitrate,
-    VideoEvent, VideoLimits,
+    ChannelAction, ConfigText, DeletionPolicy, ErrorCode, ServerMessage, VideoBitrate, VideoEvent,
+    VideoLimits,
 };
 use support::{rejection, wait_for};
 
@@ -20,11 +20,11 @@ use support::{rejection, wait_for};
 async fn share_right_and_share_bitrate_are_configured() {
     let mut setup = setup().await;
     let (_client, mut member) = setup.member("membre").await;
-    let voice = "[[channels]]\nname = \"salon\"\ntype = \"voice\"\nshare = \"admins\"\n";
+    let voice = "[[channels]]\nname = \"salon\"\ntype = \"voice\"\nshare = []\n";
     let target = Target::new(&setup.admin, voice);
     let text = target.text().as_str().replace(
-        "default_bitrate_kbps = 64\n",
-        "default_bitrate_kbps = 64\nshare_max_bitrate_kbps = 6000\n",
+        "max_users = 50\n",
+        "max_users = 50\nshare_max_bitrate_kbps = 6000\n",
     );
     let base = revision(&mut setup.chief).await;
     let plan = setup
@@ -35,7 +35,7 @@ async fn share_right_and_share_bitrate_are_configured() {
     assert!(
         plan.changes
             .iter()
-            .any(|change| change.summary.as_str().contains("partage d'écran")),
+            .any(|change| change.summary.as_str().contains("partager son écran")),
         "{:?}",
         plan.changes
     );
@@ -60,7 +60,7 @@ async fn share_right_and_share_bitrate_are_configured() {
         ServerMessage::Video(VideoEvent::VideoLimitsChanged { limits })
     );
     let config = setup.chief.get_config().await.unwrap();
-    assert!(config.toml.as_str().contains("share = \"admins\""));
+    assert!(config.toml.as_str().contains("share = []"));
     assert!(
         config
             .toml
@@ -73,17 +73,11 @@ async fn share_right_and_share_bitrate_are_configured() {
         .unwrap();
     let server = &newcomer.welcome().server;
     assert_eq!(server.video_limits, limits);
-    assert!(matches!(
-        server.channels[0].kind,
-        ChannelKind::Voice {
-            share: SharePolicy::Admins,
-            ..
-        }
-    ));
+    assert!(!server.channels[0].can.contains(ChannelAction::Share));
 
     let refused = Target::new(
         &setup.admin,
-        "[[channels]]\nname = \"t\"\ntype = \"text\"\nshare = \"nobody\"\n",
+        "[[channels]]\nname = \"t\"\ntype = \"text\"\nshare = []\n",
     );
     let base = revision(&mut setup.chief).await;
     let error = setup

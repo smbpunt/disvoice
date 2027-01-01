@@ -3,16 +3,21 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, ChannelInfo, CleanupCount, CleanupTarget, Timestamp};
+use disvoice_protocol::{
+    ChannelId, CleanupCount, CleanupTarget, Retention, RoleId, RoleKind, RoleName, Timestamp,
+};
 
+use crate::channel_settings::RoleList;
 use crate::cleanup::CleanupReader;
 use crate::config::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    MessageCounts, NetworkConfig, ServerSettings, all_channels,
+    NetworkConfig, RoleNames, ServerFacts, ServerSettings,
 };
 use crate::link_preview::settings::PreviewSettingsReader;
 use crate::moderation::{AdminKeys, BanList};
-use crate::server_info::{Layout, LayoutStore, SettingsStore};
+use crate::rights::Roles;
+use crate::roles::RolesReader;
+use crate::server_info::{Layout, LayoutStore, SettingsStore, StoredChannel};
 use crate::storage::StoreError;
 
 /// Reading of the whole configurable state, and of the number of messages of each
@@ -20,7 +25,13 @@ use crate::storage::StoreError;
 /// #général et ses 340 messages »). Admins and bans are rendered in a
 /// stable order: the revision depends on it.
 pub(crate) trait ConfigStateStore:
-    SettingsStore + LayoutStore + AdminKeys + BanList + CleanupReader + PreviewSettingsReader
+    SettingsStore
+    + LayoutStore
+    + RolesReader
+    + AdminKeys
+    + BanList
+    + CleanupReader
+    + PreviewSettingsReader
 {
     /// Number of messages of each channel that has at least one.
     fn message_counts(&self) -> Result<Vec<(ChannelId, u64)>, StoreError>;
@@ -33,7 +44,9 @@ pub(crate) fn read_state<S: ConfigStateStore>(
     network: &NetworkConfig,
 ) -> Result<ConfigDocument, StoreError> {
     let stored = store.server_settings()?;
-    let (channels, categories) = layout_entries(&store.layout()?);
+    let (layout, roles) = (store.layout()?, store.roles_now()?);
+    let names = |list: &RoleList| names_of(&roles, list);
+    let (channels, categories) = layout_entries(&layout, &names)?;
     let bans = store
         .bans()?
         .into_iter()
@@ -46,7 +59,6 @@ pub(crate) fn read_state<S: ConfigStateStore>(
         settings: ServerSettings {
             name: stored.name,
             max_users: stored.max_users,
-            default_bitrate: stored.default_bitrate,
             video: stored.video,
             priority_attenuation: stored.priority_attenuation,
             storage: stored.limits,
@@ -58,6 +70,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             link_previews: stored.link_previews,
             playback: stored.playback,
         },
+        defaults: layout.defaults.with_lists(names)?,
         network: network.clone(),
         preview_domains: store.preview_settings()?.domains().clone(),
         admins: store.admin_keys()?,
@@ -68,56 +81,79 @@ pub(crate) fn read_state<S: ConfigStateStore>(
     ConfigDocument::new(parts).map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
+/// Names of the roles of a list.
+fn names_of(roles: &Roles, list: &RoleList) -> Result<RoleNames, StoreError> {
+    let name = |id: &RoleId| {
+        let role = roles.role(*id);
+        let role = role.ok_or_else(|| StoreError::Corrupt(format!("role {id} unknown")))?;
+        Ok(role.name.clone())
+    };
+    let names = list.ids().iter().map(name);
+    Ok(RoleNames::new(
+        names.collect::<Result<Vec<_>, StoreError>>()?,
+    ))
+}
+
 /// Channels outside any category, then categories and their channels, in the
 /// display order of the layout.
-fn layout_entries(layout: &Layout) -> (Vec<ChannelEntry>, Vec<CategoryEntry>) {
-    let channels_of = |category| {
-        layout
-            .channels
-            .iter()
-            .filter(move |channel| channel.category_id == category)
-            .map(channel_entry)
-            .collect()
+fn layout_entries(
+    layout: &Layout,
+    names: &impl Fn(&RoleList) -> Result<RoleNames, StoreError>,
+) -> Result<(Vec<ChannelEntry>, Vec<CategoryEntry>), StoreError> {
+    let entry = |channel: &StoredChannel| {
+        Ok(ChannelEntry {
+            id: Some(channel.id),
+            name: channel.name.clone(),
+            settings: ChannelSettings {
+                channel_type: channel.channel_type,
+                own: channel.own.with_lists(names)?,
+            },
+        })
     };
-    let categories = layout
-        .categories
-        .iter()
-        .map(|category| CategoryEntry {
+    let channels_of = |category| {
+        let channels = layout.channels.iter();
+        let channels = channels.filter(|channel| channel.category_id == category);
+        channels.map(entry).collect::<Result<Vec<_>, StoreError>>()
+    };
+    let categories = layout.categories.iter().map(|category| {
+        Ok(CategoryEntry {
             id: Some(category.id),
             name: category.name.clone(),
-            channels: channels_of(Some(category.id)),
+            own: category.own.with_lists(names)?,
+            channels: channels_of(Some(category.id))?,
         })
-        .collect();
-    (channels_of(None), categories)
+    });
+    Ok((
+        channels_of(None)?,
+        categories.collect::<Result<_, StoreError>>()?,
+    ))
 }
 
-fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
-    ChannelEntry {
-        id: Some(channel.id),
-        name: channel.name.clone(),
-        settings: ChannelSettings {
-            kind: channel.kind,
-            history: channel.history,
-            audience: channel.audience,
-            formatting: channel.formatting,
-            files: channel.files,
-            keep_files: channel.keep_files,
-            keep_messages: channel.keep_messages,
-        },
-    }
-}
-
-/// Number of messages per channel, and what each retention changed by the
+/// Kind of each role, number of messages per channel, and what each retention
+/// changed by the
 /// target removes at once, that of the direct messages included (F368),
 /// read once from the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct ChannelCounts {
+pub(crate) struct StoreFacts {
+    /// By the key of its name, whatever its case.
+    roles: HashMap<String, RoleKind>,
     messages: HashMap<ChannelId, u64>,
     cuts: HashMap<ChannelId, CleanupCount>,
     direct: CleanupCount,
 }
 
-impl ChannelCounts {
+impl StoreFacts {
+    /// The roles alone.
+    pub(crate) fn of_roles<S: RolesReader>(store: &S) -> Result<Self, StoreError> {
+        let roles = store.roles_now()?;
+        let roles = roles.list().iter();
+        let roles = roles.map(|role| (role.name.key().as_str().to_owned(), role.kind));
+        Ok(Self {
+            roles: roles.collect(),
+            ..Self::default()
+        })
+    }
+
     /// Database counts, for the plan from `current` to `target` at `now`.
     pub(crate) fn read<S: ConfigStateStore>(
         store: &S,
@@ -146,32 +182,28 @@ impl ChannelCounts {
             messages,
             cuts,
             direct,
+            ..Self::of_roles(store)?
         })
     }
 }
 
-/// Channels whose retention `target` changes, with the new one.
+/// Channels whose retention `target` changes, whatever says so, with the new
+/// one.
 fn retention_changes(
     current: &ConfigDocument,
     target: &ConfigDocument,
-) -> Vec<(
-    ChannelId,
-    (disvoice_protocol::Retention, disvoice_protocol::Retention),
-)> {
-    let kept = |channel: &ChannelEntry| {
-        let settings = channel.settings;
-        (settings.keep_files, settings.keep_messages)
-    };
-    let before: HashMap<ChannelId, _> = all_channels(current.channels(), current.categories())
-        .filter_map(|channel| Some((channel.id?, kept(channel))))
-        .collect();
-    all_channels(target.channels(), target.categories())
-        .filter_map(|channel| Some((channel.id?, kept(channel))))
-        .filter(|(id, after)| before.get(id).is_some_and(|old| old != after))
-        .collect()
+) -> Vec<(ChannelId, (Retention, Retention))> {
+    let before: HashMap<ChannelId, _> = current.retentions().collect();
+    let after = target.retentions();
+    let changed = after.filter(|(id, kept)| before.get(id).is_some_and(|old| old != kept));
+    changed.collect()
 }
 
-impl MessageCounts for ChannelCounts {
+impl ServerFacts for StoreFacts {
+    fn role_kind(&self, name: &RoleName) -> Option<RoleKind> {
+        self.roles.get(name.key().as_str()).copied()
+    }
+
     fn message_count(&self, channel: ChannelId) -> u64 {
         self.messages.get(&channel).copied().unwrap_or(0)
     }
@@ -188,38 +220,38 @@ impl MessageCounts for ChannelCounts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::{
-        CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelKind, ChannelName,
-        HistoryMode, Position,
-    };
+    use crate::channel_settings::OwnSettings;
+    use crate::channel_settings::fixtures::{channel, every_own, reserved, starting};
+    use crate::rights::fixtures::{EVERYONE, roles_of};
+    use crate::server_info::StoredCategory;
+    use disvoice_protocol::{CategoryId, CategoryName, ChannelAction, ChannelType, Position};
 
-    fn info(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
-        ChannelInfo {
-            id: ChannelId::new(id).unwrap(),
-            category_id: category.map(|id| CategoryId::new(id).unwrap()),
-            name: ChannelName::new(format!("c{id}")).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(position),
-            history: HistoryMode::Full,
-            audience: ChannelAudience::Admins,
-            formatting: disvoice_protocol::ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
-        }
-    }
-
+    /// The entries keep the order and the settings; each role of a list is
+    /// quoted by its name.
     #[test]
     fn layout_becomes_entries_in_display_order() {
+        let category = CategoryId::new(7).ok();
+        let placed = |id, category_id, own| StoredChannel {
+            category_id,
+            ..channel(id, ChannelType::Voice, own)
+        };
         let layout = Layout {
-            categories: vec![CategoryInfo {
-                id: CategoryId::new(7).unwrap(),
+            defaults: starting(),
+            categories: vec![StoredCategory {
+                id: category.unwrap(),
                 name: CategoryName::new("Jeux").unwrap(),
                 position: Position(0),
+                own: every_own(&[EVERYONE]),
             }],
-            channels: vec![info(3, None, 0), info(1, Some(7), 0), info(2, Some(7), 1)],
+            channels: vec![
+                placed(3, None, reserved()),
+                placed(1, category, OwnSettings::default()),
+                placed(2, category, OwnSettings::default()),
+            ],
         };
-        let (root, categories) = layout_entries(&layout);
+        let roles = roles_of(&[]);
+        let names = |list: &RoleList| names_of(&roles, list);
+        let (root, categories) = layout_entries(&layout, &names).unwrap();
         let ids = |entries: &[ChannelEntry]| -> Vec<u64> {
             entries
                 .iter()
@@ -228,19 +260,24 @@ mod tests {
         };
         assert_eq!(ids(&root), [3]);
         assert_eq!(categories.len(), 1);
-        assert_eq!(categories[0].id, CategoryId::new(7).ok());
+        assert_eq!(categories[0].id, category);
         assert_eq!(ids(&categories[0].channels), [1, 2]);
-        assert_eq!(root[0].settings.history, HistoryMode::Full);
-        assert_eq!(root[0].settings.audience, ChannelAudience::Admins);
+        let view = |own: &OwnSettings<RoleNames>| {
+            let list = own.allowed.get(ChannelAction::View).own();
+            list.map(|names| names.as_slice().iter().map(|n| n.to_string()).collect())
+        };
+        assert_eq!(view(&root[0].settings.own), Some(Vec::new()));
+        let everyone = Some(vec!["Tout le monde".to_owned()]);
+        assert_eq!(view(&categories[0].own), everyone);
+        assert_eq!(view(&categories[0].channels[0].settings.own), None);
     }
 
     #[test]
     fn unknown_channel_has_no_message() {
         let id = ChannelId::new(4).unwrap();
-        let counts = ChannelCounts {
+        let counts = StoreFacts {
             messages: HashMap::from([(id, 3)]),
-            cuts: HashMap::new(),
-            direct: CleanupCount::default(),
+            ..StoreFacts::default()
         };
         assert_eq!(counts.message_count(id), 3);
         assert_eq!(counts.message_count(ChannelId::new(5).unwrap()), 0);

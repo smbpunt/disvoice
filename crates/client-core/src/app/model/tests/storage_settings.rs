@@ -5,7 +5,7 @@
 
 use disvoice_protocol::{
     ChannelInfo, CleanupTarget, ClientMessage, ErrorCode, FileRequest, MessageId, Retention,
-    ServerMessage,
+    ServerMessage, SettingValue, SettingsRequest, SettingsScope,
 };
 
 use super::admin_channels::{act, layout, open_settings, settings};
@@ -61,11 +61,22 @@ fn target(keep_files: Retention, keep_messages: Retention) -> CleanupTarget {
     }
 }
 
-fn request(keep_files: Retention, keep_messages: Retention) -> Option<ClientMessage> {
-    Some(ClientMessage::Files(FileRequest::SetChannelRetention {
-        channel_id: channel(DISCUSSION),
-        keep_files,
-        keep_messages,
+/// The channel keeps its files so long, as its own duration.
+fn files(keep_files: Retention) -> Option<ClientMessage> {
+    request(SettingValue::KeepFiles { keep_files })
+}
+
+/// The channel keeps its messages so long, as its own duration.
+fn messages(keep_messages: Retention) -> Option<ClientMessage> {
+    request(SettingValue::KeepMessages { keep_messages })
+}
+
+fn request(value: SettingValue) -> Option<ClientMessage> {
+    let channel_id = channel(DISCUSSION);
+    let scope = SettingsScope::Channel { channel_id };
+    Some(ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope,
+        value,
     }))
 }
 
@@ -104,7 +115,7 @@ fn confirm(harness: &mut Harness) -> Vec<Command> {
     harness.intent(storage(StorageIntent::Confirm))
 }
 
-/// F258: longer, it is applied at once, the other duration unchanged, from the
+/// F258: longer, it is applied at once, the other duration not sent, from the
 /// dropdown; there is nothing to confirm.
 #[test]
 fn a_longer_duration_is_applied_at_once() {
@@ -120,13 +131,13 @@ fn a_longer_duration_is_applied_at_once() {
         ["toujours", "7 jours", "30 jours", "90 jours", "365 jours"]
     );
     let commands = harness.choose(&list, "toujours");
-    assert_eq!(sent(&commands), request(Days30, Forever));
+    assert_eq!(sent(&commands), messages(Forever));
     assert_eq!(asked(&commands), None);
     assert!(settings(&harness).removal.is_none());
     let list = settings(&harness).keep_files;
     assert_eq!(list.title, "Fichiers gardés");
     let commands = harness.choose(&list, "365 jours");
-    assert_eq!(sent(&commands), request(Days365, Forever));
+    assert_eq!(sent(&commands), files(Days365));
 }
 
 /// F258: shorter, it shows first what it removes at once, in the settings of
@@ -143,7 +154,7 @@ fn a_shorter_duration_is_shown_first() {
     );
     assert_eq!(panel(&harness).removal, None, "in the settings only");
     assert_eq!(shown(&harness).1, "toujours", "not applied yet");
-    assert_eq!(sent(&confirm(&mut harness)), request(Forever, Days30));
+    assert_eq!(sent(&confirm(&mut harness)), messages(Days30));
     assert!(settings(&harness).removal.is_none());
     assert_eq!(shown(&harness).1, "30 jours");
     now_keeps(&mut harness, Forever, Days30);
@@ -154,7 +165,7 @@ fn a_shorter_duration_is_shown_first() {
 /// a longer one too.
 #[test]
 fn another_choice_gives_up_what_is_shown() {
-    for (back, leaves) in [(Days90, None), (Days365, request(Forever, Days365))] {
+    for (back, leaves) in [(Days90, None), (Days365, messages(Days365))] {
         let mut harness = kept(Forever, Days90);
         let commands = keep_messages(&mut harness, Days7);
         preview(&mut harness, &commands, (Forever, Days7));
@@ -169,14 +180,8 @@ fn another_choice_gives_up_what_is_shown() {
 #[test]
 fn a_second_choice_keeps_the_first_one() {
     let mut harness = kept(Days7, Days7);
-    assert_eq!(
-        sent(&keep_files(&mut harness, Days30)),
-        request(Days30, Days7)
-    );
-    assert_eq!(
-        sent(&keep_messages(&mut harness, Days90)),
-        request(Days30, Days90)
-    );
+    assert_eq!(sent(&keep_files(&mut harness, Days30)), files(Days30));
+    assert_eq!(sent(&keep_messages(&mut harness, Days90)), messages(Days90));
     assert_eq!(shown(&harness), ("30 jours".into(), "90 jours".into()));
     now_keeps(&mut harness, Days30, Days7);
     assert_eq!(shown(&harness), ("30 jours".into(), "90 jours".into()));
@@ -239,7 +244,7 @@ fn each_channel_awaits_its_own_durations() {
     let other = StorageIntent::KeepFiles(channel(ANNONCES), Forever);
     harness.intent(storage(other));
     let commands = keep_messages(&mut harness, Days30);
-    assert_eq!(sent(&commands), request(Forever, Days30));
+    assert_eq!(sent(&commands), messages(Days30));
 }
 
 /// « Annuler » beside what is shown gives it up alone, the field of a new
@@ -271,7 +276,7 @@ fn a_shorter_duration_waits_for_the_cleanup() {
         Some("Une suppression est en cours : réessayez une fois terminée.")
     );
     let commands = keep_messages(&mut harness, Days365);
-    assert_eq!(sent(&commands), request(Days90, Days365));
+    assert_eq!(sent(&commands), messages(Days365));
     assert_eq!(panel(&harness).error, None);
 }
 

@@ -7,7 +7,7 @@ use super::*;
 
 fn uploads_expire_and_leave_with_their_session<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
     let first = begin_as(
         &mut store,
         (alice, Powers::member()),
@@ -64,7 +64,7 @@ fn quotas_count_pending_uploads<S: Store>(mut store: S) {
     store.set_storage_limits(limits).unwrap();
     let alice = (session(&mut store, 1), Powers::member());
     let admin = (session(&mut store, 2), Powers::admin());
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
     let first = begin_as(&mut store, alice, request(open, 30, false)).unwrap();
     assert!(begin_as(&mut store, alice, request(open, 20, false)).is_ok());
     let over = begin_as(&mut store, alice, request(open, 1, false));

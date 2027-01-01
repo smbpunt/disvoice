@@ -11,13 +11,14 @@ mod files_common;
 mod gifs_common;
 mod raw_common;
 
+use common::settings::{Whom, allow, reset, set_in};
 use common::{Client, config_with_admin, start_server};
 use direct_common::{chat_events, direct_with, received};
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelName, CleanupTarget,
+    Bitrate, ChannelAction, ChannelFormatting, ChannelId, ChannelName, CleanupTarget,
     ClientMessage, Emoji, ErrorCode, FileRequest, GifId, HistoryAnchor, HistoryMode, MessageBody,
-    MessageId, OutgoingContent, Retention, SearchQuery, SearchScope, SelfVoice, SharePolicy,
-    UploadIds, UserId,
+    MessageId, OutgoingContent, Retention, SearchQuery, SearchScope, SelfVoice, SettingKey,
+    SettingValue, SettingsRequest, SettingsScope, UploadIds, UserId,
 };
 use files_common::{Session, file, get, image, put};
 use gifs_common::{gif_bytes, gif_named, import};
@@ -113,34 +114,51 @@ fn channel_requests(place: ChannelId, user: UserId) -> Vec<ClientMessage> {
             name: ChannelName::new("piraté").unwrap(),
         },
         ClientMessage::DeleteChannel { channel_id: place },
-        ClientMessage::SetChannelHistory {
-            channel_id: place,
-            history: HistoryMode::Full,
-        },
-        ClientMessage::Files(FileRequest::SetChannelRetention {
-            channel_id: place,
-            keep_files: Retention::Forever,
-            keep_messages: Retention::Forever,
-        }),
+        set_in(
+            place,
+            SettingValue::History {
+                history: HistoryMode::Full,
+            },
+        ),
+        set_in(
+            place,
+            SettingValue::KeepFiles {
+                keep_files: Retention::Forever,
+            },
+        ),
+        set_in(
+            place,
+            SettingValue::KeepMessages {
+                keep_messages: Retention::Forever,
+            },
+        ),
         ClientMessage::Files(FileRequest::PlanCleanup {
             target: CleanupTarget::ChannelMessages { channel_id: place },
         }),
-        ClientMessage::SetChannelAudience {
-            channel_id: place,
-            audience: ChannelAudience::Everyone,
-        },
-        ClientMessage::SetChannelShare {
-            channel_id: place,
-            share: SharePolicy::Everyone,
-        },
-        ClientMessage::SetChannelFormatting {
-            channel_id: place,
-            formatting: ChannelFormatting::Enabled,
-        },
-        ClientMessage::SetChannelBitrate {
-            channel_id: place,
-            bitrate: Bitrate::from_kbps(64).unwrap(),
-        },
+        set_in(place, allow(ChannelAction::View, Whom::Everyone)),
+        set_in(place, allow(ChannelAction::Share, Whom::Everyone)),
+        set_in(
+            place,
+            SettingValue::Formatting {
+                formatting: ChannelFormatting::Enabled,
+            },
+        ),
+        set_in(
+            place,
+            SettingValue::Bitrate {
+                bitrate: Bitrate::from_kbps(64).unwrap(),
+            },
+        ),
+        reset(
+            SettingsScope::Channel { channel_id: place },
+            SettingKey::Bitrate,
+        ),
+        ClientMessage::Settings(SettingsRequest::ResetSettings {
+            scope: SettingsScope::Channel { channel_id: place },
+        }),
+        ClientMessage::Settings(SettingsRequest::FetchSettings {
+            scope: SettingsScope::Channel { channel_id: place },
+        }),
     ]
 }
 

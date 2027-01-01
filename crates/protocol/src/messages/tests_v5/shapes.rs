@@ -137,18 +137,17 @@ fn channel_info_carries_formatting() {
         kind: ChannelKind::Text,
         position: Position(0),
         history: HistoryMode::SinceJoin,
-        audience: ChannelAudience::Everyone,
         formatting: ChannelFormatting::Disabled,
-        files: FilePolicy::Everyone,
         keep_files: Retention::Forever,
         keep_messages: Retention::Days7,
+        can: ChannelActions::default(),
+        own_settings: None,
     };
     assert_eq!(
         serde_json::to_value(&info).unwrap(),
         json!({"id": 2, "category_id": null, "name": "général", "kind": {"type": "text"},
-               "position": 0, "history": "since_join", "audience": "everyone",
-               "formatting": "disabled", "files": "everyone", "keep_files": "forever",
-               "keep_messages": "days_7"})
+               "position": 0, "history": "since_join", "formatting": "disabled",
+               "keep_files": "forever", "keep_messages": "days_7", "can": 0})
     );
     let enabled = ChannelInfo {
         formatting: ChannelFormatting::Enabled,

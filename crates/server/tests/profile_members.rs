@@ -8,6 +8,7 @@ mod profile_common;
 mod raw_common;
 mod support;
 
+use common::settings::OPEN_DEFAULTS;
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{BanDuration, ClientMessage, ErrorCode, ServerMessage};
 use files_common::Session;
@@ -72,8 +73,8 @@ async fn the_member_count_follows_first_connections_only() {
 async fn a_refused_newcomer_is_counted_at_its_admission() {
     let data = tempfile::tempdir().unwrap();
     let text = format!(
-        "name = \"Serveur de test\"\nmax_users = 2\ndefault_bitrate_kbps = 64\n{GENERAL}\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+        "name = \"Serveur de test\"\nmax_users = 2\n{GENERAL}\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}"
     );
     let full = disvoice_server::Config::from_toml(&text).unwrap();
     let server = start_server(full, data.path()).await;

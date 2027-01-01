@@ -69,7 +69,7 @@ pub(super) fn diff_layout(before: &ConfigDocument, after: &ConfigDocument) -> Ve
     changes
 }
 
-/// Creations, renamings and moves of categories.
+/// Creations, renamings, modifications and moves of categories.
 fn categories(before: &[CategoryEntry], after: &[CategoryEntry]) -> Vec<Change> {
     let old: HashMap<CategoryId, (usize, &CategoryEntry)> = before
         .iter()
@@ -86,6 +86,7 @@ fn categories(before: &[CategoryEntry], after: &[CategoryEntry]) -> Vec<Change> 
             changes.push(Change::CreateCategory {
                 id: category.id,
                 name: category.name.clone(),
+                own: category.own.clone(),
                 position: position(index),
             });
             continue;
@@ -95,6 +96,14 @@ fn categories(before: &[CategoryEntry], after: &[CategoryEntry]) -> Vec<Change> 
                 id,
                 from: old_category.name.clone(),
                 to: category.name.clone(),
+            });
+        }
+        if old_category.own != category.own {
+            changes.push(Change::UpdateCategory {
+                id,
+                name: category.name.clone(),
+                from: old_category.own.clone(),
+                to: category.own.clone(),
             });
         }
         kept.push(Kept {
@@ -196,8 +205,8 @@ fn edits(id: ChannelId, before: &ChannelEntry, after: &ChannelEntry) -> Vec<Chan
         changes.push(Change::UpdateChannel {
             id,
             name: after.name.clone(),
-            from: before.settings,
-            to: after.settings,
+            from: before.settings.clone(),
+            to: after.settings.clone(),
         });
     }
     changes

@@ -2,7 +2,7 @@
 //! file on disk and the last synchronized version, what to do
 //! before listening (F50, F52).
 
-use crate::config::{DEFAULT_CONFIG, LegacyFile, NetworkConfig, Problem, legacy, parse};
+use crate::config::{DEFAULT_CONFIG, LegacyFile, NetworkConfig, Problem, legacy, parse, previous};
 use crate::provisioning::InvalidConfig;
 
 use super::sync::{FileChange, FileDecision, Mirror, Synced};
@@ -50,7 +50,7 @@ pub(crate) enum Startup {
     Adopt(Synced),
     /// Existing database, file absent: written from the database.
     WriteFromBase(NetworkConfig),
-    /// Existing database, file in the old format: set aside, new mirror
+    /// Existing database, file in an older format: set aside, new mirror
     /// written from the database with its network and its admins.
     ReplaceLegacy(LegacyFile),
     /// Existing database, invalid file: left intact and reported; the
@@ -66,11 +66,11 @@ pub(crate) enum Startup {
 /// Startup impossible.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum StartupError {
-    /// V1 file and empty database: it would be applied by deleting everything
+    /// Older file and empty database: it would be applied by deleting everything
     /// it does not describe; we do not guess.
     #[error(
-        "the configuration file is in the old format (without \"config_version = 2\") and \
-         the database is empty: write a version 2 file (delete the file to \
+        "the configuration file is in the old format (no \"config_version = 3\") and \
+         the database is empty: write a version 3 file (delete the file to \
          start from the default file, fully commented)"
     )]
     LegacyOnEmptyBase,
@@ -88,21 +88,25 @@ pub(crate) enum StartupError {
     DefaultFile(InvalidConfig),
 }
 
-/// Content of the file, classified.
-enum Content {
+/// A configuration text, classified.
+pub(super) enum Content {
     Current(Synced),
     Legacy(LegacyFile),
     Invalid(InvalidConfig),
 }
 
-fn classify(text: String) -> Content {
+/// Classifies a configuration text.
+pub(super) fn classify(text: String) -> Content {
     match parse(&text) {
         Ok(document) => Content::Current(Synced { text, document }),
-        Err(error) if error.problem == Problem::MissingVersion => match legacy(&text) {
-            Ok(file) => Content::Legacy(file),
-            Err(error) => Content::Invalid(error.into()),
-        },
-        Err(error) => Content::Invalid(error.into()),
+        Err(error) => {
+            let older = match error.problem {
+                Problem::MissingVersion => legacy(&text),
+                Problem::PreviousVersion => previous(&text),
+                _ => return Content::Invalid(error.into()),
+            };
+            older.map_or_else(|error| Content::Invalid(error.into()), Content::Legacy)
+        }
     }
 }
 

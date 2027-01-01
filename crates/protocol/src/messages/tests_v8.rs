@@ -288,7 +288,7 @@ fn new_error_codes_shapes() {
 
 #[test]
 fn welcome_carries_nickname_and_server_counters() {
-    let snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
+    let snapshot = json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
         "categories": [], "channels": [],
         "users": [{"user_id": 1, "nickname": "alice", "roles": [4], "protections": [],
                    "status": "invisible", "avatar": null},

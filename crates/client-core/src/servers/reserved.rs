@@ -24,11 +24,6 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::RenameChannel { .. }
         | ClientMessage::MoveChannel { .. }
         | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. }
-        | ClientMessage::SetChannelHistory { .. }
-        | ClientMessage::SetChannelAudience { .. }
-        | ClientMessage::SetChannelShare { .. }
-        | ClientMessage::SetChannelFormatting { .. }
         | ClientMessage::SetSpeaking { .. }
         | ClientMessage::ServerMute { .. }
         | ClientMessage::MoveVoice { .. }
@@ -52,6 +47,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::Ban { .. }
         | ClientMessage::Unban { .. }
         | ClientMessage::Roles(_)
+        | ClientMessage::Settings(_)
         | ClientMessage::SetServerName { .. }
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Config(ConfigRequest::GetConfig)

@@ -6,10 +6,11 @@ mod common;
 mod policy_common;
 mod support;
 
+use common::settings::{Whom, allow};
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageId, ServerMessage,
+    ChannelAction, ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageId, ServerMessage,
     UnreadCount, UserId,
 };
 use policy_common::{body, channel_named, collect_until, created_text, post};
@@ -112,7 +113,7 @@ async fn everyone_is_for_admins_and_reserved_channels_mention_only_readers() {
         channel_named(&chief, "admins"),
     );
     chief
-        .set_channel_audience(reserved, ChannelAudience::Admins)
+        .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let bob_client = Client::new();

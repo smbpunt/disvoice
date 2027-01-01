@@ -10,10 +10,9 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ChannelInfo, FeatureState, UserId};
+use disvoice_protocol::{ChannelId, ErrorCode, FeatureState, UserId};
 
-use super::{Action, Denied, Powers, Roles, WhyNot, authorize};
-use crate::server_info::Layout;
+use super::{Action, ChannelRules, Channels, Denied, Powers, Roles, WhyNot, authorize};
 
 /// Number of a table, increasing in the order of the writes in the database;
 /// 0 is the empty table that everyone starts with.
@@ -32,8 +31,8 @@ impl RightsRevision {
 pub(crate) struct StoredRights {
     /// Roles, and those of every known identity, connected or not.
     pub(crate) roles: Arc<Roles>,
-    /// Categories and channels, with their settings.
-    pub(crate) layout: Layout,
+    /// Categories and channels, with what applies to each.
+    pub(crate) channels: Arc<Channels>,
     /// Music and videos, switched on or off for the server (F542).
     pub(crate) playback: FeatureState,
 }
@@ -57,8 +56,8 @@ impl RightsTable {
     }
 
     /// Categories and channels, before filtering what each person sees.
-    pub(crate) fn layout(&self) -> &Layout {
-        &self.stored.layout
+    pub(crate) fn channels(&self) -> &Channels {
+        &self.stored.channels
     }
 
     /// The roles, and who has them.
@@ -79,8 +78,14 @@ impl RightsTable {
         }
     }
 
-    pub(super) fn channel(&self, id: ChannelId) -> Option<&ChannelInfo> {
-        self.stored.layout.channels.iter().find(|c| c.id == id)
+    pub(super) fn channel(&self, id: ChannelId) -> Option<&ChannelRules> {
+        self.channels().rules(id)
+    }
+
+    /// Voice channel of the layout: `not_found` if it does not exist,
+    /// `invalid_state` if it is text.
+    pub(crate) fn voice_channel(&self, id: ChannelId) -> Result<&ChannelRules, ErrorCode> {
+        self.channels().voice_channel(id)
     }
 
     pub(super) fn playback(&self) -> FeatureState {

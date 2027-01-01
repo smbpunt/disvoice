@@ -23,7 +23,7 @@ use gifs_common::{gif_bytes, names, post_gif};
 use storage_common::{fetch, quotas, set_limits, start_server};
 
 const CHANNELS: &str = "\
-[[channels]]\nname = \"général\"\ntype = \"text\"\nfiles = \"nobody\"\n";
+[[channels]]\nname = \"général\"\ntype = \"text\"\nsend_files = []\n";
 
 async fn ask(session: &mut Session, request: ClientMessage) -> Result<(), ErrorCode> {
     session.ask(request).await.0
@@ -192,13 +192,14 @@ async fn files_pass_whatever_the_channels_and_count_in_the_quotas() {
 #[tokio::test]
 async fn a_gif_of_a_direct_message_stays_out_of_the_library() {
     let data = tempfile::tempdir().unwrap();
-    let (server, _clock) =
-        start_server(config_with_admin(&Client::new(), CHANNELS), data.path()).await;
+    let admin = Client::new();
+    let (server, _clock) = start_server(config_with_admin(&admin, CHANNELS), data.path()).await;
     let address = server.local_addr();
+    let mut admin = Session::open(address, &admin, "root").await;
     let mut alice = Session::open(address, &Client::new(), "alice").await;
     let bob = Session::open(address, &Client::new(), "bob").await;
     let place = direct_with(&mut alice, bob.user_id).await;
     post_gif(&mut alice, address, place, "privé.gif", &gif_bytes("p")).await;
-    assert!(names(&mut alice).await.is_empty());
+    assert!(names(&mut admin).await.is_empty());
     server.shutdown().await;
 }

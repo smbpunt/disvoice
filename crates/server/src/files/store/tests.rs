@@ -1,15 +1,17 @@
 //! Each scenario runs on both storages: memory and SQLite.
 
 use disvoice_protocol::{
-    BeginUpload, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, FileName,
-    FilePolicy, FileSize, HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize,
-    Position, PublicKey, ThumbnailSize, UploadContent, UploadTarget,
+    BeginUpload, ChannelAction, ErrorCode, FileName, FileSize, HistoryMode, ImageFormat,
+    MAX_PENDING_UPLOADS, Nickname, PixelSize, PublicKey, ThumbnailSize, UploadContent,
+    UploadTarget,
 };
 use sha2::{Digest, Sha256};
 
 use super::*;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::{full_draft, lists, reserved, with_history};
 use crate::chat::{AttachmentWriter, MessageDraft, MessageWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::rights::HistoryFloor;
@@ -76,29 +78,8 @@ fn hash_of(bytes: &[u8]) -> BlobHash {
     BlobHash::finish(hasher)
 }
 
-fn channel<S: Store>(store: &mut S, audience: ChannelAudience, files: FilePolicy) -> ChannelId {
-    channel_with(store, audience, files, HistoryMode::Full)
-}
-
-fn channel_with<S: Store>(
-    store: &mut S,
-    audience: ChannelAudience,
-    files: FilePolicy,
-    history: HistoryMode,
-) -> ChannelId {
-    let draft = ChannelDraft {
-        category_id: None,
-        name: ChannelName::new("salon").unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history,
-        audience,
-        formatting: ChannelFormatting::Enabled,
-        files,
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
-    store.insert_channel(&draft).unwrap()
+fn channel<S: Store>(store: &mut S, own: OwnSettings) -> ChannelId {
+    store.insert_channel(&full_draft("salon", own)).unwrap()
 }
 
 /// A user and their session number 1.
@@ -152,10 +133,9 @@ fn begin_as<S: Store>(
 
 fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
-    let admins = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Admins);
-    let nobody = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Nobody);
-    let reserved = channel(&mut store, ChannelAudience::Admins, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
+    let admins = channel(&mut store, lists(&[(ChannelAction::SendFiles, &[])]));
+    let reserved = channel(&mut store, reserved());
     let member = as_member(alice);
     let admin = (alice, Powers::admin());
     assert!(begin_as(&mut store, member, request(open, 1, false)).is_ok());
@@ -163,8 +143,6 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
     let denied = begin_as(&mut store, member, request(admins, 1, false));
     assert_eq!(refused(denied), ErrorCode::FilesNotAllowed);
     assert!(begin_as(&mut store, admin, request(admins, 1, false)).is_ok());
-    let closed = begin_as(&mut store, admin, request(nobody, 1, false));
-    assert_eq!(refused(closed), ErrorCode::FilesNotAllowed);
     // Right before size: a reserved channel is unknown to a member.
     let hidden = begin_as(
         &mut store,
@@ -217,7 +195,7 @@ fn begin_checks_right_then_size_then_count_on_both_stores() {
 fn parts_are_received_once_by_their_session<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
     let bob = session(&mut store, 2);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
     let file = begin_as(&mut store, as_member(alice), request(open, 5, false)).unwrap();
     let image = begin_as(&mut store, as_member(alice), request(open, 5, true)).unwrap();
     assert_eq!(
@@ -301,7 +279,7 @@ fn post_file<S: Store>(
 
 fn contents_leave_with_their_last_reference<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
     let first = post_file(&mut store, alice, open, b"same");
     let second = post_file(&mut store, alice, open, b"same");
     let cancelled = begin_as(&mut store, as_member(alice), request(open, 4, false)).unwrap();
@@ -331,8 +309,8 @@ fn contents_leave_with_their_last_reference_on_both_stores() {
 
 fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
-    let open = channel(&mut store, ChannelAudience::Everyone, FilePolicy::Everyone);
-    let reserved = channel(&mut store, ChannelAudience::Admins, FilePolicy::Everyone);
+    let open = channel(&mut store, OwnSettings::default());
+    let reserved = channel(&mut store, reserved());
     post_file(&mut store, alice, open, b"public");
     post_file(&mut store, alice, reserved, b"secret");
     let (public, secret) = (FileId::new(1).unwrap(), FileId::new(2).unwrap());
@@ -353,12 +331,12 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
     assert_eq!(read(&store, guest, secret), None, "a guest reads no chat");
     // Message 3 of a "since arrival" channel: under the floor of who arrived
     // after it.
-    let since_join = channel_with(
-        &mut store,
-        ChannelAudience::Everyone,
-        FilePolicy::Everyone,
-        HistoryMode::SinceJoin,
-    );
+    let since_join = store
+        .insert_channel(&ChannelDraft {
+            own: with_history(OwnSettings::default(), HistoryMode::SinceJoin),
+            ..full_draft("salon", OwnSettings::default())
+        })
+        .unwrap();
     post_file(&mut store, alice, since_join, b"old");
     let old = FileId::new(3).unwrap();
     assert_eq!(

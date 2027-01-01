@@ -10,11 +10,12 @@ mod playback_common;
 mod raw_common;
 mod youtube_common;
 
+use common::settings::Whom;
 use direct_common::direct_with;
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, MAX_PREVIEW_TITLE_CHARS, MessageId, PlaybackAction,
-    PlaybackFailure, PlaybackMedia, PlaybackPolicy, PlaybackRequest, PlaybackSearch,
-    PlaybackTarget, PlaylistId, ShareAudio, ShareSource,
+    PlaybackFailure, PlaybackMedia, PlaybackRequest, PlaybackSearch, PlaybackTarget, PlaylistId,
+    ShareAudio, ShareSource,
 };
 use files_common::Session;
 use play_common::{Bench, CHANNELS, Launched, Refused, control, join, launch, leave, video};
@@ -90,8 +91,7 @@ async fn a_hostile_title_is_cleaned() {
 /// comes instead of the `ack`; YouTube is asked nothing and nothing is added.
 #[tokio::test]
 async fn a_place_where_one_does_not_write_launches_nothing() {
-    let text_channels =
-        "[[channels]]\nname = \"réservé\"\ntype = \"text\"\naudience = \"admins\"\n";
+    let text_channels = "[[channels]]\nname = \"réservé\"\ntype = \"text\"\nview = []\n";
     let mut bench = Bench::with_channels(&format!("{CHANNELS}{text_channels}")).await;
     let (salon, text) = (bench.channel("salon"), bench.channel("général"));
     let (hidden, backstage) = (bench.channel("réservé"), bench.channel("coulisses"));
@@ -144,26 +144,21 @@ async fn without_the_right_nothing_is_launched() {
     let (salon, text) = (bench.channel("salon"), bench.channel("général"));
     let mut alice = bench.seated("alice", salon).await;
     let target = new_video(&bench);
-    for (policy, admins) in [
-        (PlaybackPolicy::Admins, false),
-        (PlaybackPolicy::Nobody, true),
-    ] {
-        set_right(&mut bench.root, salon, policy).await.unwrap();
-        assert_eq!(start(&mut alice, text, target.clone()).await, FORBIDDEN);
-        if admins {
-            join(&mut bench.root, salon).await.unwrap();
-            let refused = start(&mut bench.root, text, target.clone()).await;
-            assert_eq!(refused, FORBIDDEN, "an admin neither");
-            leave(&mut bench.root).await;
-        }
-    }
-    let everyone = PlaybackPolicy::Everyone;
+    set_right(&mut bench.root, salon, Whom::Admins)
+        .await
+        .unwrap();
+    assert_eq!(start(&mut alice, text, target.clone()).await, FORBIDDEN);
+    let everyone = Whom::Everyone;
     set_right(&mut bench.root, salon, everyone).await.unwrap();
     switch(&mut bench.root, OFF).await.unwrap();
     let text_search = PlaybackSearch::new("une chanson").unwrap();
     let search = PlaybackRequest::SearchPlayback { text: text_search };
     assert_eq!(start(&mut alice, text, target.clone()).await, INVALID);
     assert_eq!(launch(&mut alice, search).await.0, INVALID);
+    join(&mut bench.root, salon).await.unwrap();
+    let refused = start(&mut bench.root, text, target.clone()).await;
+    assert_eq!(refused, INVALID, "an admin neither");
+    leave(&mut bench.root).await;
 
     assert_eq!(bench.youtube.paths(), Vec::<String>::new());
     assert_eq!(bench.state(salon).await.current, None);

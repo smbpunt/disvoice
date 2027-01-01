@@ -4,14 +4,14 @@
 
 use std::time::{Duration, Instant};
 
-use disvoice_client_core::Role;
 use disvoice_client_core::admin_tools::ToolCall;
+use disvoice_client_core::{RequestError, Role};
 use disvoice_protocol::{
     Attachment, ChannelId, ChatMessage, FileKind, FileName, FileSize, Id, ImageFormat, MessageBody,
     Nickname, PixelSize, ServerMessage, TextContent, Timestamp, UserId,
 };
 
-use super::{Gate, Heard, Incoming, classify, heard, heard_event};
+use super::{Gate, Heard, Incoming, SETTINGS_RETRY, classify, gate, heard, heard_event, next_read};
 use crate::config::{ConfirmationDelay, ContextLimits};
 use crate::confirm::{Answer, ConfirmationCode, Confirmations, Proposal};
 use crate::conversation::Conversation;
@@ -358,4 +358,16 @@ fn notes_and_playbacks_are_ignored() {
     );
     assert_eq!(answer, Answer::NotACommand);
     assert_eq!(conversation.context(&AsWritten), []);
+}
+
+/// An answer that did not come is asked for again: nothing else may tell the
+/// bot that its channel is served.
+#[test]
+fn settings_that_did_not_come_are_asked_again() {
+    let now = Instant::now();
+    assert_eq!(gate(Err(&RequestError::Interrupted)), Gate::Waiting);
+    assert_eq!(next_read(Gate::Waiting, now), Some(now + SETTINGS_RETRY));
+    for settled in [Gate::Ready, Gate::NotReserved, Gate::Missing] {
+        assert_eq!(next_read(settled, now), None);
+    }
 }

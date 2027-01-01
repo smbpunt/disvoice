@@ -12,6 +12,7 @@ use crate::messages::playback_requests::PlaybackRequest;
 use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
 use crate::messages::roles::RoleRequest;
+use crate::messages::settings::SettingsRequest;
 use crate::messages::theme::ThemeRequest;
 use crate::messages::video::VideoRequest;
 use crate::types::binary::{AdminToken, PublicKey};
@@ -19,17 +20,15 @@ use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
-use crate::types::model::{
-    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, SpeakingState,
-};
-use crate::types::share::{ShareAudio, ShareEnd, SharePolicy, ShareSource};
+use crate::types::model::{ChannelType, SpeakingState};
+use crate::types::share::{ShareAudio, ShareEnd, ShareSource};
 use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, SearchQuery, ServerName,
     ServerPassword, SessionDescription,
 };
 use crate::types::tracks::OfferSession;
 use crate::types::upload::FileIds;
-use crate::types::values::{BanDuration, Bitrate, Position};
+use crate::types::values::{BanDuration, Position};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
 
 /// Message from the client to the server, tagged by the `type` field.
@@ -46,7 +45,7 @@ pub enum ClientMessage {
         token: AdminToken,
     },
 
-    // --- Categories and channels (admins, F13) ---
+    // --- Categories and channels, with the right to manage them (F599) ---
     /// Creates a category in last position.
     CreateCategory {
         /// Name of the category.
@@ -77,7 +76,7 @@ pub enum ClientMessage {
         category_id: Option<CategoryId>,
         /// Name of the channel.
         name: ChannelName,
-        /// Voice or text; a voice channel takes the default bitrate.
+        /// Voice or text; it follows every setting of its place (F611).
         channel_type: ChannelType,
     },
     /// Renames a channel.
@@ -100,41 +99,6 @@ pub enum ClientMessage {
     DeleteChannel {
         /// Targeted channel.
         channel_id: ChannelId,
-    },
-    /// Sets the audio bitrate of a voice channel (F26).
-    SetChannelBitrate {
-        /// Targeted voice channel.
-        channel_id: ChannelId,
-        /// New bitrate.
-        bitrate: Bitrate,
-    },
-    /// Sets the history of a channel (F53, F57).
-    SetChannelHistory {
-        /// Targeted channel.
-        channel_id: ChannelId,
-        /// New setting.
-        history: HistoryMode,
-    },
-    /// Restricts a channel to admins or gives it back to everyone (F73).
-    SetChannelAudience {
-        /// Targeted channel.
-        channel_id: ChannelId,
-        /// New setting.
-        audience: ChannelAudience,
-    },
-    /// Sets the right to share one's screen in a voice channel (F119).
-    SetChannelShare {
-        /// Targeted voice channel.
-        channel_id: ChannelId,
-        /// New setting.
-        share: SharePolicy,
-    },
-    /// Enables or disables the chat formatting of a channel (F199).
-    SetChannelFormatting {
-        /// Targeted channel.
-        channel_id: ChannelId,
-        /// New setting.
-        formatting: ChannelFormatting,
     },
 
     // --- Voice ---
@@ -393,4 +357,7 @@ pub enum ClientMessage {
     /// Requests of protocol 17 (F592 to F596); in JSON, tagged by `type`.
     #[serde(untagged)]
     Roles(RoleRequest),
+    /// Settings of the channels (F604, F611); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Settings(SettingsRequest),
 }

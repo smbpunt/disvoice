@@ -221,6 +221,14 @@ impl ListRule for RoleIdsRule {
 /// List of roles.
 pub type RoleIds = BoundedList<RoleIdsRule>;
 
+impl RoleIds {
+    /// The same roles in the order of their identifiers, in which two lists
+    /// that say the same are equal.
+    pub fn sorted(self) -> Self {
+        self.in_order()
+    }
+}
+
 /// The roles of a member and what they protect them from, whether they are
 /// connected or not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

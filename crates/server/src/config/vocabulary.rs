@@ -1,16 +1,15 @@
-//! Names of the fields and values of the version 2 file: a single source
+//! Names of the fields and values of the version 3 file: a single source
 //! for parsing, rendering and patching.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, GifLibraryState, HistoryMode,
-    PlaybackPolicy, Retention, SharePolicy, VideoDefinition,
+    ChannelAction, ChannelFormatting, ChannelType, GifLibraryState, HistoryMode, Retention,
+    SettingKey, VideoDefinition,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
 pub(crate) const NAME: &str = "name";
 pub(crate) const SERVER_PHOTO: &str = "server_photo";
 pub(crate) const MAX_USERS: &str = "max_users";
-pub(crate) const DEFAULT_BITRATE: &str = "default_bitrate_kbps";
 pub(crate) const SHARE_MAX_DEFINITION: &str = "share_max_definition";
 pub(crate) const SHARE_MAX_FRAME_RATE: &str = "share_max_frame_rate";
 pub(crate) const SHARE_MAX_BITRATE: &str = "share_max_bitrate_kbps";
@@ -24,11 +23,13 @@ pub(crate) const NETWORK: &str = "network";
 pub(crate) const BANS: &str = "bans";
 pub(crate) const CHANNELS: &str = "channels";
 pub(crate) const CATEGORIES: &str = "categories";
+/// Section of the settings that every channel follows.
+pub(crate) const DEFAULTS: &str = "defaults";
 pub(crate) const STORAGE: &str = "storage";
 pub(crate) const PROFILE: &str = "profile";
 pub(crate) const DIRECT_MESSAGES: &str = "direct_messages";
 pub(crate) const LINK_PREVIEWS: &str = "link_previews";
-/// Section of the music and videos, and right to launch them in a channel.
+/// Section of the music and videos.
 pub(crate) const PLAYBACK: &str = "playback";
 
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
@@ -60,11 +61,7 @@ pub(crate) const ID: &str = "id";
 pub(crate) const TYPE: &str = "type";
 pub(crate) const BITRATE: &str = "bitrate_kbps";
 pub(crate) const HISTORY: &str = "history";
-pub(crate) const AUDIENCE: &str = "audience";
-pub(crate) const SHARE: &str = "share";
-pub(crate) const WEBCAM: &str = "webcam";
 pub(crate) const FORMATTING: &str = "formatting";
-pub(crate) const FILES: &str = "files";
 pub(crate) const KEEP_FILES: &str = "keep_files";
 pub(crate) const KEEP_MESSAGES: &str = "keep_messages";
 /// Retention without limit; the others are a number of days.
@@ -76,7 +73,6 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     NAME,
     SERVER_PHOTO,
     MAX_USERS,
-    DEFAULT_BITRATE,
     SHARE_MAX_DEFINITION,
     SHARE_MAX_FRAME_RATE,
     SHARE_MAX_BITRATE,
@@ -86,6 +82,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     PRIORITY_ATTENUATION,
     ADMINS,
     NETWORK,
+    DEFAULTS,
     STORAGE,
     PROFILE,
     DIRECT_MESSAGES,
@@ -120,24 +117,57 @@ pub(crate) const LINK_PREVIEWS_KEYS: &[&str] = &[ENABLED, ALLOWED_DOMAINS, BLOCK
 pub(crate) const PLAYBACK_KEYS: &[&str] = &[ENABLED, COMPANION_KEY];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
-/// Fields allowed in a channel block.
-pub(crate) const CHANNEL_KEYS: &[&str] = &[
-    ID,
-    NAME,
-    TYPE,
-    BITRATE,
+/// Fields allowed in `[defaults]`, and in a category or a channel besides its
+/// own (F604, F611): a key for each setting.
+pub(crate) const SETTING_KEYS: &[&str] = &[
+    "view",
+    "write",
+    "react",
+    "send_files",
+    "mention_everyone",
+    "speak",
+    "share",
+    "webcam",
+    "launch",
+    "control",
     HISTORY,
-    AUDIENCE,
-    SHARE,
-    WEBCAM,
-    PLAYBACK,
     FORMATTING,
-    FILES,
     KEEP_FILES,
     KEEP_MESSAGES,
+    BITRATE,
 ];
-/// Fields allowed in a `[[categories]]` block.
+/// Other fields allowed in a channel block.
+pub(crate) const CHANNEL_KEYS: &[&str] = &[ID, NAME, TYPE];
+/// Other fields allowed in a `[[categories]]` block.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
+
+/// Key of an action, whose value is a list of roles.
+pub(crate) fn action_key(action: ChannelAction) -> &'static str {
+    match action {
+        ChannelAction::View => "view",
+        ChannelAction::Write => "write",
+        ChannelAction::React => "react",
+        ChannelAction::SendFiles => "send_files",
+        ChannelAction::MentionEveryone => "mention_everyone",
+        ChannelAction::Speak => "speak",
+        ChannelAction::Share => "share",
+        ChannelAction::Webcam => "webcam",
+        ChannelAction::Launch => "launch",
+        ChannelAction::Control => "control",
+    }
+}
+
+/// Key of a setting.
+pub(crate) fn setting_key(key: SettingKey) -> &'static str {
+    match key {
+        SettingKey::Allowed { action } => action_key(action),
+        SettingKey::History => HISTORY,
+        SettingKey::Formatting => FORMATTING,
+        SettingKey::KeepFiles => KEEP_FILES,
+        SettingKey::KeepMessages => KEEP_MESSAGES,
+        SettingKey::Bitrate => BITRATE,
+    }
+}
 
 /// Word of the file for a channel type.
 pub(crate) fn channel_type_word(channel_type: ChannelType) -> &'static str {
@@ -169,69 +199,6 @@ pub(crate) fn history_from(word: &str) -> Option<HistoryMode> {
     find_word(
         [HistoryMode::Full, HistoryMode::SinceJoin],
         history_word,
-        word,
-    )
-}
-
-/// Word of the file for the access to a channel.
-pub(crate) fn audience_word(audience: ChannelAudience) -> &'static str {
-    match audience {
-        ChannelAudience::Everyone => "everyone",
-        ChannelAudience::Admins => "admins",
-    }
-}
-
-/// Access to a channel from its word.
-pub(crate) fn audience_from(word: &str) -> Option<ChannelAudience> {
-    find_word(
-        [ChannelAudience::Everyone, ChannelAudience::Admins],
-        audience_word,
-        word,
-    )
-}
-
-/// Word of the file for the right to share, or to send a webcam, of a voice
-/// channel.
-pub(crate) fn share_word(share: SharePolicy) -> &'static str {
-    match share {
-        SharePolicy::Everyone => "everyone",
-        SharePolicy::Admins => "admins",
-        SharePolicy::Nobody => "nobody",
-    }
-}
-
-/// Right to share or to send a webcam from its word.
-pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
-    find_word(
-        [
-            SharePolicy::Everyone,
-            SharePolicy::Admins,
-            SharePolicy::Nobody,
-        ],
-        share_word,
-        word,
-    )
-}
-
-/// Word of the file for the right to launch music or a video in a voice
-/// channel (F541).
-pub(crate) fn playback_word(playback: PlaybackPolicy) -> &'static str {
-    match playback {
-        PlaybackPolicy::Everyone => "everyone",
-        PlaybackPolicy::Admins => "admins",
-        PlaybackPolicy::Nobody => "nobody",
-    }
-}
-
-/// Right to launch music or a video from its word.
-pub(crate) fn playback_from(word: &str) -> Option<PlaybackPolicy> {
-    find_word(
-        [
-            PlaybackPolicy::Everyone,
-            PlaybackPolicy::Admins,
-            PlaybackPolicy::Nobody,
-        ],
-        playback_word,
         word,
     )
 }
@@ -273,24 +240,6 @@ pub(crate) fn formatting_from(word: &str) -> Option<ChannelFormatting> {
     find_word(
         [ChannelFormatting::Enabled, ChannelFormatting::Disabled],
         formatting_word,
-        word,
-    )
-}
-
-/// Word of the file for who sends files in a channel (F236).
-pub(crate) fn files_word(files: FilePolicy) -> &'static str {
-    match files {
-        FilePolicy::Everyone => "everyone",
-        FilePolicy::Admins => "admins",
-        FilePolicy::Nobody => "nobody",
-    }
-}
-
-/// File setting from its word.
-pub(crate) fn files_from(word: &str) -> Option<FilePolicy> {
-    find_word(
-        [FilePolicy::Everyone, FilePolicy::Admins, FilePolicy::Nobody],
-        files_word,
         word,
     )
 }

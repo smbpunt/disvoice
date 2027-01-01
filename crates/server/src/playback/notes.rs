@@ -13,15 +13,15 @@
 pub(super) mod writing;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageId, PlaybackEntryId, PlaybackNote, PlaybackOutcome, Timestamp,
-    UserId,
+    ChannelAction, ChannelId, ChatMessage, MessageId, PlaybackEntryId, PlaybackNote,
+    PlaybackOutcome, Timestamp, UserId,
 };
 
 use crate::auth::login::BanLookup;
 use crate::chat::{ChannelLookup, ChatPlace, MessageDraft, MessageReader};
 use crate::moderation::UserDirectory;
 use crate::provisioning::Atomic;
-use crate::rights::{self, Action};
+use crate::rights;
 use crate::roles::{RolesReader, powers_in};
 use crate::storage::StoreError;
 
@@ -160,7 +160,7 @@ where
     }
     Ok(match store.chat_place(channel)? {
         Some(ChatPlace::Channel(policy)) => {
-            rights::authorize(powers_in(store, user)?, Action::Chat(policy)).is_ok()
+            rights::authorize(powers_in(store, user)?, policy.action(ChannelAction::View)).is_ok()
         }
         Some(ChatPlace::Conversation(_)) | None => false,
     })

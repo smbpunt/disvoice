@@ -54,7 +54,7 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         }
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
-        | Change::SetDefaultBitrate { .. }
+        | Change::SetDefaults { .. }
         | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
@@ -64,6 +64,7 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         | Change::Ban(_)
         | Change::Unban(_)
         | Change::CreateCategory { .. }
+        | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::DeleteCategory { .. }

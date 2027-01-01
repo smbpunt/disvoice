@@ -15,8 +15,8 @@ use super::{Counts, FIXTURE, assert_fully_commented, doc, edited};
 /// The fixture with `priority_attenuation_percent = <value>`.
 fn with_attenuation(value: &str) -> String {
     edited(
-        "default_bitrate_kbps = 64\n",
-        &format!("default_bitrate_kbps = 64\npriority_attenuation_percent = {value}\n"),
+        "max_users = 50\n",
+        &format!("max_users = 50\npriority_attenuation_percent = {value}\n"),
     )
 }
 
@@ -57,7 +57,7 @@ fn the_file_refuses_an_attenuation_outside_the_steps() {
             reason: "de 0 à 100, par pas de 10".to_owned(),
         }
     );
-    assert_eq!(error.location.line, 9);
+    assert_eq!(error.location.line, 7);
 }
 
 /// A change is a `modify` of the plan, never a deletion; the file is

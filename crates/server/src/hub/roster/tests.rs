@@ -1,11 +1,9 @@
 use crate::rights::fixtures::{Rank, powers, roles_told, standing_of, standings_told};
-use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, MessageId,
-    Nickname, Position,
-};
+use disvoice_protocol::{ChannelId, ChannelName, ChannelType, MessageId, Nickname};
 
 use super::*;
-use crate::rights::{Powers, table_of as table};
+use crate::channel_settings::{OwnSettings, fixtures};
+use crate::rights::{Powers, RightsTable, Viewer, table_of as table, visible_layout};
 use crate::server_info::Layout;
 
 pub(super) fn user(id: u64) -> OnlineUser {
@@ -34,30 +32,22 @@ fn member(id: u64) -> OnlineSession {
     session(id, Rank::Member, 0)
 }
 
-fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
-    ChannelInfo {
-        id: ChannelId::new(id).unwrap(),
-        category_id: None,
-        name: ChannelName::new(format!("c{id}")).unwrap(),
-        kind: ChannelKind::Text,
-        position: Position(0),
-        history: HistoryMode::SinceJoin,
-        audience,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    }
-}
-
 /// Channel 1 public, channel 2 reserved to admins.
 fn layout() -> Layout {
-    Layout {
-        categories: Vec::new(),
-        channels: vec![
-            channel(1, ChannelAudience::Everyone),
-            channel(2, ChannelAudience::Admins),
-        ],
+    fixtures::open_layout(vec![
+        fixtures::channel(1, ChannelType::Text, OwnSettings::default()),
+        fixtures::channel(2, ChannelType::Text, fixtures::reserved()),
+    ])
+}
+
+/// What this user is told of the channels of this table.
+pub(super) fn layout_told(table: &RightsTable, id: u64) -> ServerMessage {
+    let powers = table.powers_of(user(id).user_id).unwrap();
+    let viewer = Viewer::new(powers, HistoryFloor::default());
+    let told = visible_layout(viewer, table.channels());
+    ServerMessage::LayoutChanged {
+        categories: told.categories,
+        channels: told.channels,
     }
 }
 
@@ -211,13 +201,9 @@ fn layout_is_published_per_session_and_roles_follow() {
         layout
     };
     roster.follow(table(2, &roles, renamed()));
-    let shown = |channels: Vec<ChannelInfo>| ServerMessage::LayoutChanged {
-        categories: Vec::new(),
-        channels,
-    };
-    let public = renamed().channels[0].clone();
-    assert_eq!(drain(&mut member_rx), [shown(vec![public])]);
-    assert_eq!(drain(&mut admin_rx), [shown(renamed().channels)]);
+    let told = table(2, &roles, renamed());
+    assert_eq!(drain(&mut member_rx), [layout_told(&told, 1)]);
+    assert_eq!(drain(&mut admin_rx), [layout_told(&told, 2)]);
     let reserved = ChannelId::new(2).unwrap();
     let event = ServerMessage::MessageDeleted {
         channel_id: reserved,
@@ -227,8 +213,9 @@ fn layout_is_published_per_session_and_roles_follow() {
     roster.follow(table(3, &promoted, renamed()));
     roster.broadcast_to(Scope::Channel(reserved), &event);
     let changed = standings_told(&promoted[..1]);
+    let seen = layout_told(&table(3, &promoted, renamed()), 1);
     let mine = roles_told(&promoted, 1);
-    assert_eq!(drain(&mut member_rx), [mine, changed, event]);
+    assert_eq!(drain(&mut member_rx), [seen, mine, changed, event]);
     assert_eq!(roster.sessions()[0].viewer().powers, Powers::admin());
 }
 
@@ -258,10 +245,8 @@ fn guest_receives_the_voice_of_its_channel_and_loses_it_on_leaving() {
     roster.set_guest(user(1).user_id, GuestChange::Leave(other));
     assert!(drain(&mut member_rx).is_empty());
     roster.set_guest(user(1).user_id, GuestChange::Leave(reserved));
-    let without = ServerMessage::LayoutChanged {
-        categories: Vec::new(),
-        channels: vec![channel(1, ChannelAudience::Everyone)],
-    };
+    let everyone = [(1, Rank::Member)];
+    let without = layout_told(&table(1, &everyone, layout()), 1);
     assert_eq!(drain(&mut member_rx), [without]);
     roster.broadcast_to(Scope::Channel(reserved), &voice);
     assert!(drain(&mut member_rx).is_empty());

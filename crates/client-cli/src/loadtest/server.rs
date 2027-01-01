@@ -16,6 +16,15 @@ use super::args::VideoArgs;
 /// Maximum startup time of a server started by the test.
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Settings of its channels: the speakers of the test have no role.
+const OPEN_TO_EVERYONE: &str = "[defaults]\n\
+    view = [\"Tout le monde\"]\nwrite = [\"Tout le monde\"]\nreact = [\"Tout le monde\"]\n\
+    send_files = [\"Tout le monde\"]\nmention_everyone = []\n\
+    speak = [\"Tout le monde\"]\nshare = [\"Tout le monde\"]\nwebcam = [\"Tout le monde\"]\n\
+    launch = [\"Tout le monde\"]\ncontrol = []\n\
+    history = \"since_join\"\nformatting = \"enabled\"\n\
+    keep_files = \"forever\"\nkeep_messages = \"forever\"\nbitrate_kbps = 64\n";
+
 /// Server started by the test, in a temporary directory, on the loopback
 /// interface; stopped (SIGTERM) and cleaned up at the end.
 pub(super) struct SpawnedServer {
@@ -40,9 +49,9 @@ impl SpawnedServer {
         std::fs::create_dir_all(&dir)?;
         let (websocket_port, audio_port) = free_ports()?;
         let config = format!(
-            "config_version = 2\nname = \"Test de charge\"\nmax_users = {max_users}\ndefault_bitrate_kbps = 64\n\
+            "config_version = 3\nname = \"Test de charge\"\nmax_users = {max_users}\n\
              {}\
-             admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
+             admins = [\"{}\"]\n{OPEN_TO_EVERYONE}[network]\nbind_address = \"127.0.0.1\"\n\
              websocket_port = {websocket_port}\naudio_port = {audio_port}\n{}",
             video_keys(video),
             admin.to_hex(),

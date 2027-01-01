@@ -1,9 +1,6 @@
 //! Administration, in English.
 
-use disvoice_protocol::{
-    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, ServerAccess,
-    SharePolicy,
-};
+use disvoice_protocol::{FeatureState, FrameRate, HistoryMode, ServerAccess};
 
 use crate::state::Role;
 
@@ -27,25 +24,13 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::Access(ServerAccess::PasswordProtected) => "Password-protected server",
         AdminLabel::NoCategory => "No category",
         AdminLabel::HistoryTitle => "History",
-        AdminLabel::AudienceTitle => "Who sees the channel",
         AdminLabel::FormattingTitle => "Formatting",
-        AdminLabel::FilesTitle => "Who sends files",
         AdminLabel::BitrateTitle => "Bitrate",
         AdminLabel::CategoryTitle => "Category",
         AdminLabel::MoveHint => "Drag to reorder, or arrows ↑ ↓",
-        AdminLabel::ShareRight => "Screen sharing",
         AdminLabel::HistoryMode(HistoryMode::Full) => "Full",
         AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "Since joining",
-        AdminLabel::ChannelAudience(ChannelAudience::Everyone) => "Everyone",
-        AdminLabel::ChannelAudience(ChannelAudience::Admins) => "Admins only",
-        AdminLabel::WebcamRight => "Webcams",
-        AdminLabel::SharePolicy(SharePolicy::Everyone) => "Everyone",
-        AdminLabel::SharePolicy(SharePolicy::Admins) => "Admins only",
-        AdminLabel::SharePolicy(SharePolicy::Nobody) => "Nobody",
         AdminLabel::PlaybackTitle => "Music and videos",
-        AdminLabel::PlaybackPolicy(PlaybackPolicy::Everyone) => "Everyone",
-        AdminLabel::PlaybackPolicy(PlaybackPolicy::Admins) => "Admins only",
-        AdminLabel::PlaybackPolicy(PlaybackPolicy::Nobody) => "Nobody",
         AdminLabel::PlaybackSwitch(FeatureState::Enabled) => "On",
         AdminLabel::PlaybackSwitch(FeatureState::Disabled) => "Off",
         AdminLabel::ShareLimits => "Screen shares",
@@ -80,11 +65,9 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::NoChannelChosen => "Open the settings of a channel from the list.",
         AdminLabel::TextChannel => "Text channel",
         AdminLabel::VoiceChannel => "Voice channel",
-        AdminLabel::AccessGroup => "Access",
         AdminLabel::MessagesGroup => "Messages",
         AdminLabel::KeepGroup => "How long things stay",
         AdminLabel::VoiceGroup => "Voice",
-        AdminLabel::MediaGroup => "Sharing and media",
         AdminLabel::KickButton => "Kick",
         AdminLabel::StartBan => "Ban…",
         AdminLabel::ConfirmBan => "Ban",
@@ -98,9 +81,7 @@ fn action_label(action: AdminAction) -> &'static str {
     match action {
         AdminAction::Bitrate => "Channel bitrate",
         AdminAction::History => "Channel history",
-        AdminAction::Audience => "Channel access",
         AdminAction::Formatting => super::formatting::label(FormattingLabel::Request),
-        AdminAction::SharePolicy => "Screen sharing permission",
         AdminAction::SetRole => "Role change",
         AdminAction::RemovePassword => "Password removal",
         AdminAction::CreateCategory => "Category creation",
@@ -119,8 +100,6 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::ServerUnmute => "Unmute mic",
         AdminAction::MoveVoice => "Move",
         AdminAction::RemoveFromVoice => "Removal from voice",
-        AdminAction::WebcamPolicy => "Webcam permission",
-        AdminAction::PlaybackPolicy => "Music and video permission",
         AdminAction::PlaybackSwitch => "Server music and videos",
         AdminAction::PlaybackStatus => "State of the music program",
         AdminAction::VideoLimits => "Video limits",

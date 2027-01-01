@@ -84,12 +84,7 @@ fn only_readers_are_mentioned<S: Setup + AdminKeys>(mut store: S) {
     store
         .add_admin_key(&PublicKey::from_bytes([4; 32]), Timestamp(0))
         .unwrap();
-    let reserved = create_channel(
-        &mut store,
-        "admins",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "admins", HistoryMode::Full, reserved());
     let sent = post(&mut store, admin(alice), reserved, "@bob @dave réunion");
     assert_eq!(sent.mentions, users(&[dave.id]));
     let old = post(&mut store, member(alice), public, "avant carol");

@@ -19,6 +19,7 @@ pub(crate) mod profile_events;
 pub(crate) mod profile_requests;
 pub(crate) mod roles;
 pub(crate) mod server;
+pub(crate) mod settings;
 pub(crate) mod storage;
 pub(crate) mod theme;
 pub(crate) mod video;

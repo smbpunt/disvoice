@@ -13,6 +13,9 @@ use disvoice_protocol::Nickname;
 use disvoice_server::{Config, ServerOptions, start};
 use serde_json::{Value, json};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(10);
 
 /// Each line read on a new server, the wanted one, and what the plan says.
@@ -48,9 +51,9 @@ const CHANGES: [(&str, &str, &str); 7] = [
         "débit maximal d'une webcam de 3000 à 900",
     ),
     (
-        "webcam = \"everyone\"",
-        "webcam = \"admins\"",
-        "webcam réservée aux admins",
+        "webcam = [\"Tout le monde\"]",
+        "webcam = []",
+        "allumer sa webcam : admins seulement",
     ),
 ];
 
@@ -67,9 +70,9 @@ async fn the_tools_read_plan_and_apply_the_keys_of_the_videos() {
     let (data, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (identity, _) = Identity::load_or_create(home.path()).unwrap();
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [\"{}\"]\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         identity.public_key().to_hex()
     ))
     .unwrap();

@@ -10,7 +10,7 @@ Version du protocole : **17** (`PROTOCOL_VERSION`, V1.16). La version 17 remplac
 - **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »). Chaque participant a jusqu'à deux sessions WebRTC sur ce même port : la session `voice` et la session `screen` des partages d'écran (voir « Partage d'écran »).
 - **Fichiers** : en HTTPS sur ce même port TCP et la même connexion TLS, jamais dans le WebSocket (voir « Fichiers »). Aucun port n'est ajouté (F229).
 - **TLS** : certificat auto-signé généré au premier démarrage du serveur. Le client ne vérifie pas d'autorité de certification : il épingle l'empreinte SHA-256 du certificat (64 caractères hexadécimaux, affichée dans les logs du serveur) à la première connexion et refuse toute connexion si elle change, comme SSH. Les signatures de la poignée de main TLS restent vérifiées.
-- **Trames** : uniquement des trames texte contenant un objet JSON. Taille maximale d'un message WebSocket : 64 Kio (`MAX_FRAME_BYTES`) ; au-delà, la connexion est fermée. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
+- **Trames** : uniquement des trames texte contenant un objet JSON. Deux limites de taille, au-delà desquelles la connexion est fermée : ce qu'un client envoie fait 64 Kio au plus (`MAX_FRAME_BYTES`), et un client accepte 128 Kio (`MAX_STATE_FRAME_BYTES`). Seul l'état complet, `welcome` et `view_refreshed`, a le droit de dépasser 64 Kio ; les pages et les autres messages du serveur y tiennent. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
 - **Cadence** (anti-inondation) : après `welcome`, une session peut envoyer 40 trames d'affilée, puis 10 par seconde. Au-delà, le serveur traite ses trames en retard, sans erreur ; chaque requête reçoit toujours sa réponse, et les diffusions destinées à cette session attendent pendant ce temps. Côté audio, le serveur relaie au plus 60 trames par seconde d'un participant (rafale de 50) et ignore le surplus.
 
 ## Format des trames
@@ -64,7 +64,10 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `SpeakingState` | chaîne | `"speaking"` ou `"silent"` (F25) |
 | `HistoryState` | chaîne | `"more"` (il reste des messages de ce côté de la page) ou `"complete"` |
 | `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) (F53) |
-| `ChannelAudience` | chaîne | `"everyone"` (par défaut) ou `"admins"` (canal réservé aux admins) (F73) |
+| `ChannelAction` | chaîne | ce qu'on fait dans un canal (F604) : `"view"` (voir et rejoindre), `"write"`, `"react"`, `"send_files"`, `"mention_everyone"`, puis, dans un canal vocal seulement, `"speak"`, `"share"`, `"webcam"`, `"launch"` (lancer musique et vidéos) et `"control"` (contrôler celles des autres) |
+| `ChannelActions` | entier | actions permises, 0 à 1 023 : la somme de 2^n pour chacune, n étant son rang dans la liste de `ChannelAction` (`view` vaut 1, `write` 2, `control` 512) |
+| `OwnSettings` | entier | 0 à 15 : nombre de réglages qui ont une valeur propre (F611) |
+| `RoleIds` | liste | numéros de rôles sans doublon, 50 au plus |
 | `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre que saut de ligne, retour chariot et tabulation (elle tient dans une trame, échappement JSON compris) |
 | `ConfigRevision` | chaîne | SHA-256 de l'état configurable, 64 caractères hexadécimaux |
 | `ChangeAction` | chaîne | `"create"`, `"modify"`, `"delete"` ou `"restart"` (appliqué au redémarrage) |
@@ -73,8 +76,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ServerMute` | chaîne | `"muted"` ou `"unmuted"` : micro coupé ou non par un admin (F108) |
 | `SelfVoice` | chaîne | `"open"`, `"muted"` ou `"deafened"` : micro et casque choisis par l'utilisateur (F140). `deafened` vaut micro et casque coupés : l'état « casque coupé, micro ouvert » n'existe pas |
 | `VoiceJoinReason` | chaîne | `"joined"` (`join_voice`) ou `"moved"` (déplacé par un admin, `move_voice`) (F136) |
-| `VoiceLeaveReason` | chaîne | `"left"` (`leave_voice` ou `join_voice` ailleurs), `"moved"` (déplacé par un admin), `"removed"` (`remove_from_voice`), `"kicked"`, `"banned"` (expulsé ou banni du serveur), `"restricted"` (canal devenu réservé, admin rétrogradé ou invité qui perd l'accès), `"disconnected"` (connexion fermée, perdue ou remplacée) ou `"deleted"` (canal supprimé) (F136) |
-| `SharePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F119) |
+| `VoiceLeaveReason` | chaîne | `"left"` (`leave_voice` ou `join_voice` ailleurs), `"moved"` (déplacé par un admin), `"removed"` (`remove_from_voice`), `"kicked"`, `"banned"` (expulsé ou banni du serveur), `"restricted"` (canal qu'on ne voit plus, par sa liste ou par ses rôles, ou invité qui perd l'accès), `"disconnected"` (connexion fermée, perdue ou remplacée) ou `"deleted"` (canal supprimé) (F136) |
 | `ShareSource` | chaîne | `"screen"` ou `"window"` |
 | `ShareAudio` | chaîne | `"with_audio"` ou `"silent"` (F122) |
 | `ShareStopReason` | chaîne | `"stopped"`, `"left_voice"`, `"not_allowed"`, `"stopped_by_admin"` (F124) ou `"source_closed"` (la fenêtre partagée s'est fermée, F555) |
@@ -94,7 +96,7 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ViewAudio` | chaîne | `"on"` ou `"off"` : son de la vue reçu ou non |
 | `PriorityAttenuation` | entier | atténuation de la parole prioritaire en pour cent : 0 à 100, multiple de 10, 70 par défaut (F437). À 70, les autres sont entendus à 30 % de leur niveau. Toute autre valeur rend la trame invalide |
 | `PriorityState` | chaîne | `"priority"` ou `"normal"` : parole prioritaire en cours ou non (F429) |
-| `ChannelFormatting` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : mise en forme du chat du canal (F199) |
+| `ChannelFormatting` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : mise en forme du chat (F199) |
 | `Emoji` | chaîne | un emoji de la table Unicode de `crates/protocol` (crate `emojis`), dans la forme exacte de la table (forme « pleinement qualifiée », avec U+FE0F quand la table l'a), et rien d'autre : une autre écriture du même emoji rend la trame invalide (F205). La table fait partie de la version 5 : la version de la crate est épinglée exactement (`=0.9.1`), et en changer demande une nouvelle version du protocole. Chaque teinte de peau est un emoji à part. Deux `Emoji` sont le même emoji s'ils sont la même chaîne |
 | `SearchQuery` | chaîne | 1 à 100 caractères, une ligne, pas uniquement des blancs (F221) |
 | `PinState` | chaîne | `"pinned"` ou `"unpinned"` (F219) |
@@ -110,7 +112,6 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `ThumbnailSize` | entier | taille en octets, 1 à 262 144 (256 Kio) |
 | `PixelSize` | entier | 1 à 32 767 |
 | `ImageFormat` | chaîne | `"png"`, `"jpeg"`, `"webp"` ou `"gif"` (F239) |
-| `FilePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F236) |
 | `Retention` | chaîne | `"forever"` (par défaut), `"days_7"`, `"days_30"`, `"days_90"` ou `"days_365"` (F258) |
 | `GifLibraryState` | chaîne | `"enabled"` (par défaut) ou `"disabled"` (F252) |
 | `GifId` | chaîne | identifiant opaque d'un GIF proposé, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -`, propre à sa source ; jamais un `FileId` (F254) |
@@ -154,7 +155,6 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `PlaylistId` | chaîne | identifiant d'une playlist YouTube, 1 à 64 caractères parmi `A-Z a-z 0-9 _ -`. Un « mix » (`RD…`), sans fin et propre à chaque personne, est refusé |
 | `PlaybackEntryId` | entier | strictement positif : un élément d'une file, celui en cours compris. Jamais réutilisé tant que le serveur tourne |
 | `PlaybackMedia` | chaîne | `"music"` (le son seul, envoyé par le serveur) ou `"video"` (le lecteur officiel, dans chaque client) |
-| `PlaybackPolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"`, admins compris : droit de lancer dans un canal vocal (F541) |
 | `PlaybackSpeed` | chaîne | `"1"` (par défaut), `"1.25"`, `"1.5"` ou `"2"` ; toujours `"1"` pour une musique (F523) |
 | `PlaybackPosition` | entier | position dans un élément en millisecondes, 0 à 43 200 000 (12 h) ; elle peut dépasser la durée (F523) |
 | `PlaybackDuration` | entier | durée d'un élément en millisecondes, 1 à 43 200 000 (12 h) (F519) |
@@ -170,12 +170,17 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 
 Types composés :
 
-- **`ChannelKind`** : `{"type": "text"}` ou `{"type": "voice", "bitrate": 64, "share": <SharePolicy>, "webcam": <SharePolicy>, "playback": <PlaybackPolicy>}` : droit de partager son écran (F119) et, à part, d'allumer sa webcam (F469) et de lancer une musique ou une vidéo (F541). Un canal texte ne porte aucun des trois.
+- **`ChannelKind`** : `{"type": "text"}` ou `{"type": "voice", "bitrate": 64}`, le débit qui s'y applique.
 - **`BanDuration`** (F41) : `{"kind": "permanent"}` ou `{"kind": "temporary", "seconds": 3600}` (1 seconde à 10 ans).
 - **`BanExpiry`** : `{"kind": "permanent"}` ou `{"kind": "until", "at": <Timestamp>}`.
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
-- **`CategoryInfo`** : `{"id", "name", "position"}`.
-- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>, "formatting": <ChannelFormatting>, "files": <FilePolicy>, "keep_files": <Retention>, "keep_messages": <Retention>}`. `formatting`, `files` et la rétention valent pour un canal texte comme pour le chat d'un canal vocal.
+- **`CategoryInfo`** : `{"id", "name", "position", "own_settings": <OwnSettings>}`. `own_settings` n'est là que pour un admin.
+- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "formatting": <ChannelFormatting>, "keep_files": <Retention>, "keep_messages": <Retention>, "can": <ChannelActions>, "own_settings": <OwnSettings>}`. Les réglages sont ceux qui s'appliquent, où qu'ils soient réglés (F611) ; ils valent pour un canal texte comme pour le chat d'un canal vocal. `can` : ce que la session peut y faire, calculé par le serveur ; sans `view`, elle n'est qu'invitée à son vocal (F110). `own_settings` n'est là que pour un admin.
+- **`SettingsScope`** : `{"kind": "server"}`, `{"kind": "category", "category_id"}` ou `{"kind": "channel", "channel_id"}`.
+- **`SettingKey`** : `{"setting": "allowed", "action": <ChannelAction>}`, ou `{"setting": …}` avec `"history"`, `"formatting"`, `"keep_files"`, `"keep_messages"` ou `"bitrate"`.
+- **`SettingValue`** : un `SettingKey` et sa valeur : `{"setting": "allowed", "action": "view", "roles": <RoleIds>}`, `{"setting": "history", "history": "full"}`, et de même `formatting`, `keep_files`, `keep_messages` et `bitrate`. `roles` vide veut dire « Admin seulement ».
+- **`Setting<T>`** : `{"state": <SettingState<T>>, "exceptions": <SettingExceptions>}`. `SettingState` : `{"kind": "own", "value", "above": {"value", "from": <SettingsScope>} | null}` (valeur propre, et celle qui s'appliquerait sans elle ; `null` pour le serveur) ou `{"kind": "followed", "value", "from": <SettingsScope>}`. `SettingExceptions` : les canaux d'en dessous qui ne suivent pas, `{"kind": "none"}`, `{"kind": "one", "channel_id"}` ou `{"kind": "several", "count"}`.
+- **`ScopeSettings`** : `{"allowed": [{"action", "roles": <Setting<RoleIds>>}…], "history", "formatting", "keep_files", "keep_messages", "bitrate"}`, chaque réglage étant un `Setting`. Pour un canal texte, cinq listes et `bitrate` à `null` ; partout ailleurs, dix listes et un débit.
 - **`Standing`** : `{"roles": [<RoleId>…], "protections": [<Protection>…]}`. `roles` : les rôles donnés à ce membre, du plus haut au plus bas, ou le rôle Visiteur seul ; jamais vide, et « Tout le monde » n'y est pas répété. Le premier est le rôle affiché.
 - **`RolesView`** : `{"list": [<RoleInfo>…], "access": <Access>}`, les rôles tels que la session les voit, du plus haut au plus bas, 50 au plus (`MAX_ROLES`).
 - **`RoleInfo`** : `{"id", "name": <RoleName>, "color": <RoleColor>, "kind": <RoleKind>}`, ce que tous savent d'un rôle.
@@ -195,7 +200,7 @@ Types composés :
 - **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`. `channel` accepte une conversation ; `server` n'en parcourt aucune (F316).
 - **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}` (F120).
 - **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
-- **`ServerSnapshot`** : `{"roles": <RolesView>, "name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "webcams": [<WebcamInfo>…], "video_limits": <VideoLimits>, "priority_attenuation_percent": <PriorityAttenuation>, "file_limits": <FileLimits>, "gif_library": <GifLibraryState>, "storage_alert": <StorageAlert>, "member_count": <MemberCount>, "profile_features": <ProfileFeatures>, "photo": <AvatarId> | null, "features": <ServerFeatures>, "direct_peers": [<DirectPeer>…], "theme": <ThemeId> | null, "playbacks": [<ChannelPlayback>…]}` (`storage_alert` vaut `none` pour un membre ; `member_count` (F314) et `profile_features` (F312) : voir « Parties du profil et nombre de membres » ; `photo` est la photo du serveur, F363, `null` sans photo ou quand elle est désactivée ; `features`, F340, F366 ; `theme` nomme le thème du serveur, `null` sans thème, F506 ; `playbacks` donne les lectures en cours des canaux vocaux que la session voit, musique et vidéo à part, 16 au plus en tout, F543 ; « Musique et vidéos »). Il ne dit pas qui est prioritaire (F440 ; « Parole prioritaire »). `direct_peers` porte les 200 membres avec qui la session a le plus de messages dans leur message privé à deux, les groupes ne comptant pas, par nombre décroissant puis par identifiant (`MAX_DIRECT_PEERS`) ; un message privé à deux sans message n'y figure pas (F373). `unread` porte aussi une entrée par conversation non masquée de la session qui a des non-lus, les 100 d'activité la plus récente au plus (`MAX_UNREAD_CONVERSATIONS`). Messages privés désactivés : `direct_peers` et ces entrées sont vides (groupes seuls désactivés : sans les groupes). `users` ne porte que les utilisateurs connectés visibles de la session, elle-même comprise (« Statut et visibilité »). Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Aucune conversation n'est dans `categories` ni `channels`. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages, ses webcams, sa lecture et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
+- **`ServerSnapshot`** : `{"roles": <RolesView>, "name", "access", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "webcams": [<WebcamInfo>…], "video_limits": <VideoLimits>, "priority_attenuation_percent": <PriorityAttenuation>, "file_limits": <FileLimits>, "gif_library": <GifLibraryState>, "storage_alert": <StorageAlert>, "member_count": <MemberCount>, "profile_features": <ProfileFeatures>, "photo": <AvatarId> | null, "features": <ServerFeatures>, "direct_peers": [<DirectPeer>…], "theme": <ThemeId> | null, "playbacks": [<ChannelPlayback>…]}` (`storage_alert` vaut `none` pour un membre ; `member_count` (F314) et `profile_features` (F312) : voir « Parties du profil et nombre de membres » ; `photo` est la photo du serveur, F363, `null` sans photo ou quand elle est désactivée ; `features`, F340, F366 ; `theme` nomme le thème du serveur, `null` sans thème, F506 ; `playbacks` donne les lectures en cours des canaux vocaux que la session voit, musique et vidéo à part, 16 au plus en tout, F543 ; « Musique et vidéos »). Il ne dit pas qui est prioritaire (F440 ; « Parole prioritaire »). `direct_peers` porte les 200 membres avec qui la session a le plus de messages dans leur message privé à deux, les groupes ne comptant pas, par nombre décroissant puis par identifiant (`MAX_DIRECT_PEERS`) ; un message privé à deux sans message n'y figure pas (F373). `unread` porte aussi une entrée par conversation non masquée de la session qui a des non-lus, les 100 d'activité la plus récente au plus (`MAX_UNREAD_CONVERSATIONS`). Messages privés désactivés : `direct_peers` et ces entrées sont vides (groupes seuls désactivés : sans les groupes). `users` ne porte que les utilisateurs connectés visibles de la session, elle-même comprise (« Statut et visibilité »). Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Aucune conversation n'est dans `categories` ni `channels`. Il ne contient que ce que la session voit : un canal qu'elle ne voit pas est absent, avec ses présences, ses partages, ses webcams, sa lecture et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
 - **`WebcamInfo`** (F478) : `{"user_id": <UserId>, "channel_id": <ChannelId>}`, une webcam allumée.
 - **`VideoLimits`** (F125, F470, F472, F473) : `{"share_definition": <ShareDefinition>, "share_frame_rate": <FrameRate>, "share_bitrate": <VideoBitrate>, "webcam_definition": <WebcamDefinition>, "webcam_bitrate": <WebcamBitrate>, "webcams_per_channel": <WebcamsPerChannel>}`, les limites des vidéos pour tout le serveur. Par défaut : `p1440`, 60, 8 000, `p1080`, 3 000, 8.
 - **`OfferSession`** : dans `sdp_offer` du client, les champs `"session": "voice"`, ou `"session": "screen", "tracks": [<OfferedTrack>…]` (27 pistes au plus). `tracks` est obligatoire pour `screen` et n'existe pas pour `voice`.
@@ -334,14 +339,14 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 
 | Action | Sans être admin | Admin |
 | --- | --- | --- |
-| Rejoindre un canal, parler, écrire, lire l'historique | oui | oui |
-| Voir et utiliser un canal réservé aux admins | non | oui |
+| Voir un canal, lire son historique, rejoindre son vocal | liste `view` du canal | oui |
+| Écrire, réagir, parler | voir le canal ; les listes `write`, `react` et `speak` sont dans `can`, pas encore appliquées | oui |
 | Modifier ses messages | oui | oui |
 | Modifier le message d'un autre | non | non |
 | Supprimer ses messages | oui | oui |
 | Supprimer le message d'un autre | `moderate_messages` | oui |
-| Créer, renommer, ranger, supprimer canaux et catégories, parmi ceux qu'on voit | `manage_channels` | oui |
-| Régler le débit, l'historique, l'accès et les autres réglages d'un canal | non | oui |
+| Créer, renommer, ranger, supprimer canaux et catégories, parmi ceux qu'on voit, sans ouvrir un canal à plus de monde | `manage_channels` | oui |
+| Lire et changer les réglages des canaux, listes de rôles comprises | non | oui |
 | Expulser, bannir ou débannir | `manage_members` | oui |
 | Lire les membres hors ligne, apprendre qu'ils ont changé | `manage_members` ou `give_roles` | oui |
 | Lire les bannissements | `manage_members` | oui |
@@ -355,35 +360,34 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Prendre la parole prioritaire dans son canal vocal | `moderate_voice` | oui |
 | Voir qui est prioritaire dans le canal vocal où on est / dans un autre | oui / non | oui / non |
 | Régler l'atténuation de la parole prioritaire | non | oui |
-| Partager son écran dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
+| Partager son écran dans le canal vocal où on est | liste `share` | oui |
 | Arrêter son partage / celui d'un autre | oui / `moderate_voice` | oui / oui |
-| Allumer sa webcam dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
+| Allumer sa webcam dans le canal vocal où on est | liste `webcam` | oui |
 | Éteindre sa webcam / celle d'un autre | oui / `moderate_voice` | oui / oui |
 | Voir qui regarde son partage / celui d'un autre | oui / `moderate_voice` | oui / oui |
-| Régler le droit de webcam d'un canal et les limites des vidéos | non | oui |
-| Lancer une musique ou une vidéo dans un canal « tout le monde » / « admins » / « personne », en y étant | oui / non / non | oui / oui / non |
+| Régler les limites des vidéos | non | oui |
+| Lancer une musique ou une vidéo dans le canal vocal où on est | liste `launch` | oui |
 | Contrôler ce qu'on a lancé, dans le canal où on est | oui | oui |
-| Contrôler ce qu'un autre a lancé, s'il est dans le canal / s'il n'y est plus | non / oui, dans le canal | oui |
+| Contrôler ce qu'un autre a lancé, s'il est dans le canal / s'il n'y est plus | liste `control`, en y étant / oui, en y étant | oui |
 | Vider la file de la musique ou des vidéos, l'arrêter | `moderate_voice` ; sans lui, `clear_playback_queue` retire les siens | oui |
 | Voir ce que joue un canal vocal visible | oui | oui |
-| Changer l'ordre d'une file (`move_playback_entry`) | non | oui |
+| Changer l'ordre d'une file (`move_playback_entry`) | liste `control`, en y étant | oui |
 | Voir les files d'un canal où on est / où on n'est pas | oui / `moderate_voice` | oui |
-| Régler le droit de lancer d'un canal, activer ou couper la musique et les vidéos, voir l'état du programme de musique | non | oui |
-| Mentionner tout le monde (`@tous`) | non (texte ordinaire) | oui |
-| Réagir, retirer sa réaction, voir qui a réagi | oui | oui |
+| Activer ou couper la musique et les vidéos, voir l'état du programme de musique | non | oui |
+| Mentionner tout le monde (`@tous`) | liste `mention_everyone` ; sinon texte ordinaire | oui |
+| Retirer sa réaction, voir qui a réagi | oui | oui |
 | Retirer un emoji d'un message pour tous (`clear_reaction`) | `moderate_messages` | oui |
 | Répondre à un message | oui | oui |
 | Lire les messages épinglés | oui | oui |
 | Épingler, désépingler | `moderate_messages` | oui |
 | Chercher dans ce qu'on peut lire | oui | oui |
-| Régler la mise en forme d'un canal | non | oui |
-| Envoyer un fichier ou un GIF dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
+| Envoyer un fichier ou un GIF | liste `send_files` | oui |
 | Télécharger le fichier d'un message qu'on peut lire | oui | oui |
 | Retirer un fichier de son message / du message d'un autre | oui / non | oui / non (il supprime le message, ou nettoie) |
-| Lire la banque de GIF | oui | oui |
+| Lire la banque de GIF (F250) | être dans la liste `send_files` d'un canal où l'on écrit, ou `see_members` (messages privés), ou `manage_gifs` | oui |
 | Importer, renommer, retirer un GIF | `manage_gifs` | oui |
 | Activer la banque de GIF | non | oui |
-| Régler fichiers, rétention, quotas | non | oui |
+| Régler les quotas et la taille des fichiers | non | oui |
 | Voir le stockage, nettoyer | non | oui |
 | Lire le profil de tout membre connu du serveur | oui | oui |
 | Changer son pseudo, son statut, son accroche, ses liens, sa photo | oui | oui |
@@ -407,11 +411,11 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Lire le thème du serveur et son image de fond | oui | oui |
 | Purger les anciens messages privés | non | oui |
 
-Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant celui de modérer : qui ne modère pas les messages reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. Pour les requêtes de profil, c'est l'inverse : le droit passe avant l'existence de la cible (`forbidden` à qui ne gère pas les membres et vise un autre, même inconnu). Une partie du profil désactivée par le serveur refuse sa modification à tous, admins compris (`profile_part_disabled`) ; les retraits par un admin sur un autre restent permis (F312). Dans une conversation, aucun rôle ne donne rien : les droits y sont ceux d'un participant (« Messages privés »). Pour `remove_link_preview`, le droit de lire le message passe avant celui de modérer, comme pour `pin_message`. Les réglages d'accès des canaux (`ChannelAudience`, `SharePolicy`, `FilePolicy`, `PlaybackPolicy`) gardent leur sens en version 17 : `"everyone"` vaut pour tout membre, visiteur compris, et `"admins"` pour le rôle Admin.
+Une action interdite reçoit `forbidden`. Une requête sur un canal que l'appelant ne voit pas reçoit `not_found` : le canal n'existe pas pour lui ; sur celui où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant celui de modérer : qui ne modère pas les messages reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. Pour les requêtes de profil, c'est l'inverse : le droit passe avant l'existence de la cible (`forbidden` à qui ne gère pas les membres et vise un autre, même inconnu). Une partie du profil désactivée par le serveur refuse sa modification à tous, admins compris (`profile_part_disabled`) ; les retraits par un admin sur un autre restent permis (F312). Dans une conversation, aucun rôle ne donne rien : les droits y sont ceux d'un participant (« Messages privés »). Pour `remove_link_preview`, le droit de lire le message passe avant celui de modérer, comme pour `pin_message`.
 
 ## Rôles (F592 à F600)
 
-Un rôle a un nom, une couleur et un parent, et tous les droits de son parent en plus des siens. Trois rôles d'office : Admin (tous les droits), Visiteur (qui n'a reçu aucun autre rôle ; il ne se donne ni ne se retire) et Tout le monde (chacun l'a). Un seul rôle existe en plus au départ, « Membre », avec `see_members`. À la mise à jour d'un ancien serveur, les admins restent admins et les autres sont visiteurs.
+Un rôle a un nom, une couleur et un parent, et tous les droits de son parent en plus des siens. Trois rôles d'office : Admin (tous les droits), Visiteur (qui n'a reçu aucun autre rôle ; il ne se donne ni ne se retire) et Tout le monde (chacun l'a). Un seul rôle existe en plus au départ, « Membre », avec `see_members`. Ce que chacun fait dans les canaux se règle à part (« Réglages des canaux »). À la mise à jour d'un ancien serveur, les admins restent admins et les autres sont visiteurs.
 
 | Sens | Message | Champs | Effet |
 | --- | --- | --- | --- |
@@ -421,7 +425,7 @@ Un rôle a un nom, une couleur et un parent, et tous les droits de son parent en
 | C → S | `move_role` | `role_id`, `position` | admins : rang parmi les rôles créés, 0 = le plus haut ; au-delà du dernier, il devient le dernier |
 | C → S | `set_role_parent` | `role_id`, `parent_id` | admins : change le parent, sans déplacer le rôle |
 | C → S | `set_role_right` | `role_id`, `right: <ServerRight>`, `state: <RightState>` | admins : donne un droit au rôle, ou le lui retire |
-| C → S | `delete_role` | `role_id` | admins : supprime le rôle ; ses enfants passent à son parent, ses porteurs le perdent (F596) |
+| C → S | `delete_role` | `role_id` | admins : supprime le rôle ; ses enfants passent à son parent, ses porteurs le perdent, il quitte les listes des canaux (une liste vidée reste une liste propre, « Admin seulement ») (F596) |
 | C → S | `grant_role` | `user_id`, `role_id` | donne un rôle à un membre, connecté ou non (F594) |
 | C → S | `revoke_role` | `user_id`, `role_id` | retire un rôle à un membre, connecté ou non (F594) |
 | S → C | `roles_changed` | `roles: <RolesView>` | à chaque session pour qui les rôles ou ses propres droits ont changé : remplace `roles` du `welcome` |
@@ -438,10 +442,10 @@ Un rôle a un nom, une couleur et un parent, et tous les droits de son parent en
 - **Donner et retirer** (F594) : un admin donne et retire tout rôle, à lui-même aussi. Avec `give_roles` sans être admin, `forbidden` pour Admin, pour un rôle qui a, par lui-même ou par ses parents, un droit que l'appelant n'a pas, pour tout changement sur un admin ou sur soi, et pour retirer un rôle à qui a aussi `give_roles`. Visiteur et Tout le monde ne se donnent ni ne se retirent, et le dernier admin garde son rôle : `invalid_state`. Donner un rôle déjà porté, ou retirer un rôle absent : `ack`, et `member_roles_changed` redit les rôles du membre.
 - **On n'agit pas sur plus haut que soi** (F598) : sans être admin, tout ce qui vise un admin répond `forbidden` (`delete_message`, `remove_link_preview`, `server_mute`, `move_voice`, `remove_from_voice`, `stop_share`, `stop_webcam`, `set_nickname`, `clear_tagline`, `remove_link`, `remove_avatar`, `kick`, `ban`). Ce que donne `manage_members` le répond aussi contre qui a ce droit. La cible est jugée sur ses rôles, avant de regarder où elle est : absente, Invisible ou connectée, la réponse est la même. Arrêter ou vider une lecture ne vise personne.
 - **Ordre des vérifications** d'un geste contre quelqu'un : droit de l'appelant, soi-même, cible inconnue, rang de la cible, puis sa présence.
-- **Dans le vocal** (F600) : `moderate_voice` ne vaut que dans les canaux que l'appelant voit, départ et arrivée d'un déplacement compris. Être invité dans un canal réservé (F110) ne le fait pas voir. Quelqu'un dans un vocal qu'il ne voit pas répond comme quelqu'un hors du vocal (`invalid_state`, ou `not_found` pour un partage ou une webcam), et un canal d'arrivée qu'il ne voit pas, `not_found`. Couper le micro de quelqu'un hors du vocal est réservé aux admins.
-- **`manage_channels`** : un canal ou une catégorie que l'appelant ne voit pas répond `not_found`, comme un inconnu. La place demandée à un déplacement se compte parmi ce qu'il voit, et supprimer une catégorie qui contient un canal qu'il ne voit pas répond `invalid_state` (F599).
+- **Dans le vocal** (F600) : `moderate_voice` ne vaut que dans les canaux que l'appelant voit, départ et arrivée d'un déplacement compris. Être invité dans un canal (F110) ne le fait pas voir. Quelqu'un dans un vocal qu'il ne voit pas répond comme quelqu'un hors du vocal (`invalid_state`, ou `not_found` pour un partage ou une webcam), et un canal d'arrivée qu'il ne voit pas, `not_found`. Couper le micro de quelqu'un hors du vocal est réservé aux admins.
+- **`manage_channels`** : un canal ou une catégorie que l'appelant ne voit pas répond `not_found`, comme un inconnu. La place demandée à un déplacement se compte parmi ce qu'il voit, et supprimer une catégorie qui contient un canal qu'il ne voit pas répond `holds_hidden_channel`. Un déplacement, une sortie ou une suppression de catégorie qui montrerait un canal à un rôle qui ne le voit pas, porté ou non, répond `channel_would_open` ; créer un canal ou une catégorie qu'il ne verrait pas, `channel_would_be_hidden` (F599).
 - **Un changement vaut tout de suite** : le droit est jugé dans la même transaction que l'écriture, sur les rôles de cet instant. Une demande partie avant un changement et écrite après suit le nouveau.
-- **Annonces** : `layout_changed` s'il y a lieu, puis `roles_changed`, puis `member_roles_changed`. Ce dernier part à toutes les sessions, le même pour un connecté, un absent et un Invisible : il ne dit pas qui est là. Les parents et les droits des rôles ne sont envoyés qu'aux admins ; les autres n'apprennent que le nom, la couleur et la place. Un membre dont les droits changent reçoit ensuite `view_refreshed` si ce qu'il voit change.
+- **Annonces** : `layout_changed` à qui le changement donne ou retire une action ou un canal, puis `roles_changed`, puis `member_roles_changed`. Ce dernier part à toutes les sessions, le même pour un connecté, un absent et un Invisible : il ne dit pas qui est là. Les parents et les droits des rôles ne sont envoyés qu'aux admins ; les autres n'apprennent que le nom, la couleur et la place. Un membre dont les droits changent reçoit ensuite `view_refreshed` si ce qu'il voit change.
 - **`see_members`** est enregistré et annoncé, sans effet pour l'instant.
 
 ## Utilisateurs et serveur
@@ -455,7 +459,6 @@ Serveur → client, diffusés à tous les connectés (les trois premiers suivent
 | `member_roles_changed` | `members: [<MemberStanding>…]` | des membres, connectés ou non, ont d'autres rôles ou d'autres protections (« Rôles ») |
 | `server_renamed` | `name` | après `set_server_name` |
 | `server_access_changed` | `access` | après `set_server_password` |
-| `default_bitrate_changed` | `bitrate` | le débit par défaut des nouveaux canaux vocaux a changé (remplace `default_bitrate` du `welcome`) |
 | `video_limits_changed` | `limits: VideoLimits` | les limites des vidéos ont changé (remplace `video_limits` du `welcome`, F125, F470, F472, F473) |
 | `priority_attenuation_changed` | `percent: PriorityAttenuation` | l'atténuation de la parole prioritaire a changé (remplace `priority_attenuation_percent` du `welcome`, F438) |
 | `server_mute_changed` | `user_id`, `state: ServerMute` | un admin a coupé ou rétabli le micro de cet utilisateur, connecté ou non (F108, F109) |
@@ -464,7 +467,7 @@ Serveur → client, à une seule session :
 
 | Message | Champs | Quand |
 | --- | --- | --- |
-| `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé : rôle Admin reçu ou perdu, canal réservé rendu à tous. Remplace l'état local du serveur, non-lus et présences compris |
+| `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé : rôle donné ou retiré, canal devenu visible. Remplace l'état local du serveur, non-lus et présences compris |
 
 Les messages du profil (pseudo, statut, accroche, liens, photo, nombre de membres) sont dans « Profil » ; ceux des messages privés, de la photo du serveur et des fonctions du serveur (`server_features_changed`), dans « Messages privés » et « Photo du serveur » ; `server_theme_changed`, dans « Thème du serveur ».
 
@@ -622,7 +625,7 @@ Les requêtes du chat prennent le `ChannelId` d'une conversation. Ce qui diffèr
 - **Lecture** : `fetch_history`, `fetch_pins`, `search_messages` (portée `channel`), `fetch_reactors` et les téléchargements restent permis en `read_only`, en `refused` et entre deux membres bloqués ; ils répondent `direct_messages_disabled` ou `groups_disabled` quand la fonction est désactivée, et `/files/` répond alors `404`. `/files/` répond aussi `404` à un non-participant, admin compris, à un participant pour un fichier sous son plancher, et à un participant parti ou retiré.
 - **Diffusion** : `message_created`, `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned`, `message_unpinned` et `history_reset` vont aux participants connectés qui peuvent lire le message (plancher), et à eux seuls. Rien d'une conversation n'est diffusé vers un participant chez qui elle est masquée, sauf ce qui la fait réapparaître (`conversation_opened`, puis le message) : ni message d'un auteur bloqué, ni modification, ni réaction, ni épinglé, ni `read_receipt`, ni `conversation_updated`.
 - **Mentions** : seuls les participants qui peuvent lire le message sont retenus et reçoivent une plage ; `@tous` n'est jamais retenu, quel que soit le rôle.
-- **Réglages** : `formatting` vaut `enabled`, les fichiers sont permis à tout participant (`files_not_allowed` ne s'y produit pas), l'historique est complet au-dessus du plancher du participant. `set_channel_*` sur une conversation : `not_found`.
+- **Réglages** : `formatting` vaut `enabled`, les fichiers sont permis à tout participant (`files_not_allowed` ne s'y produit pas), l'historique est complet au-dessus du plancher du participant. Les réglages des canaux sur une conversation : `not_found`.
 - **Fichiers** : taille maximale et quotas comme dans un canal (`member` : l'auteur ; `server`). Un GIF envoyé n'entre pas dans la banque (F317).
 - **Recherche** : portée `server` : aucune conversation.
 - **Types** : `ChatMessage`, `UnreadCount`, `history`, `pins` et `search_results` gardent leur forme ; leur `channel_id` peut être celui d'une conversation, et `mentions` n'y vaut jamais `everyone`.
@@ -747,27 +750,20 @@ Sous un message, la carte ou l'image de son premier lien, obtenue par le serveur
 
 ## Catégories et canaux (F10, F11, F13)
 
-Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-canaux. Toutes ces requêtes sont réservées aux admins.
+Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-canaux. Ces requêtes sont aux admins et à qui a `manage_channels`, dans les limites de « Rôles » (F599).
 
 | Message (C → S) | Champs | Effet |
 | --- | --- | --- |
 | `create_category` | `name` | catégorie ajoutée en dernière position |
 | `rename_category` | `category_id`, `name` | |
 | `move_category` | `category_id`, `position` | position bornée au nombre de catégories ; les autres se décalent |
-| `delete_category` | `category_id` | ses canaux passent hors catégorie |
-| `create_channel` | `category_id` (null = hors catégorie), `name`, `channel_type` | canal ajouté en dernière position ; un canal vocal prend le débit par défaut du serveur |
+| `delete_category` | `category_id` | ses canaux passent hors catégorie ; ce qu'ils suivaient vient alors du serveur (F613) |
+| `create_channel` | `category_id` (null = hors catégorie), `name`, `channel_type` | canal ajouté en dernière position ; il suit tous les réglages de sa catégorie, ou du serveur (F611) |
 | `rename_channel` | `channel_id`, `name` | |
-| `move_channel` | `channel_id`, `category_id`, `position` | déplacement éventuel vers une autre catégorie |
+| `move_channel` | `channel_id`, `category_id`, `position` | déplacement éventuel vers une autre catégorie : le canal garde ses valeurs propres et prend, pour le reste, celles du nouvel endroit (F613) |
 | `delete_channel` | `channel_id` | supprime aussi son historique et ses fichiers ; les présents dans un canal vocal supprimé le quittent (`voice_left`, `deleted`) |
-| `set_channel_bitrate` | `channel_id`, `bitrate` | canal vocal seulement (sinon `invalid_state`), F26 |
-| `set_channel_history` | `channel_id`, `history` | historique complet ou depuis l'arrivée (F53, F57) |
-| `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous (F73) ; voir « Canal réservé aux admins » |
-| `set_channel_share` | `channel_id`, `share: SharePolicy` | droit de partager son écran d'un canal vocal (F119) ; canal texte : `invalid_state`. Voir « Partage d'écran » |
-| `set_channel_webcam` | `channel_id`, `policy: SharePolicy` | droit d'allumer sa webcam dans un canal vocal (F469) ; canal texte : `invalid_state`. Voir « Vidéos » |
-| `set_channel_playback` | `channel_id`, `policy: PlaybackPolicy` | droit de lancer une musique ou une vidéo dans un canal vocal (F541) ; canal texte : `invalid_state`. Voir « Musique et vidéos » |
-| `set_channel_formatting` | `channel_id`, `formatting: ChannelFormatting` | mise en forme du chat du canal, texte ou vocal (F199). Le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme (F200) |
 
-Après chaque changement, le serveur envoie à chaque session la disposition complète, sans les canaux qu'elle ne voit pas :
+Après un changement, le serveur envoie la disposition complète, sans les canaux qu'elle ne voit pas, à chaque session pour qui quelque chose y change :
 
 ```json
 {"type": "layout_changed", "categories": [<CategoryInfo>…], "channels": [<ChannelInfo>…]}
@@ -775,7 +771,31 @@ Après chaque changement, le serveur envoie à chaque session la disposition com
 
 Identifiant inconnu : `not_found`.
 
-Mise en forme (F199) : fichier de configuration, un canal accepte `formatting = "enabled" | "disabled"` (facultatif, `enabled` par défaut ; `config_version` reste à 2). Un changement par le fichier ou par `apply_config` donne `layout_changed`, et un `ConfigChange` `modify` dans le plan. Un canal créé, par le fichier ou par `create_channel`, a la mise en forme activée.
+### Réglages des canaux (F604, F611 à F613)
+
+Quinze réglages : dix listes de rôles (« Qui peut ? », une par `ChannelAction`), l'historique, la mise en forme, la garde des fichiers, celle des messages et le débit. Chacun se règle pour tout le serveur, pour une catégorie ou pour un canal ; la valeur la plus précise l'emporte, et ce qui n'a pas de valeur propre suit la catégorie, puis le serveur. Une catégorie a aussi les réglages vocaux, même sans canal vocal. Réservé aux admins (`forbidden` sinon, avant toute autre vérification).
+
+| Sens | Message | Champs | Effet |
+| --- | --- | --- | --- |
+| C → S | `fetch_settings` | `scope: <SettingsScope>` | demande tous les réglages de cet endroit |
+| S → C | `settings` | `scope`, `settings: <ScopeSettings>` | réponse, au seul demandeur |
+| C → S | `set_setting` | `scope`, puis les champs d'un `SettingValue` | donne une valeur propre |
+| C → S | `reset_setting` | `scope`, puis les champs d'un `SettingKey` | suit de nouveau ce qui est au-dessus |
+| C → S | `reset_settings` | `scope` | de même pour tous les réglages de l'endroit |
+| S → C | `settings_changed` | | aux admins, quand un réglage a changé, même par le fichier ou par la suppression d'un rôle ; sans contenu : le client relit ce qu'il montre |
+
+```json
+{"type": "set_setting", "request_id": 12, "scope": {"kind": "channel", "channel_id": 5},
+ "setting": "allowed", "action": "view", "roles": [4]}
+```
+
+- **Une liste** donne l'action aux rôles cités et à leurs descendants ; un admin fait tout, qu'il y soit ou non. Vide, elle veut dire « Admin seulement » : c'est une valeur propre, pas « suit ». Elle ne cite ni Admin ni Visiteur (`invalid_state`), ni un rôle inconnu (`not_found`).
+- **Refus** : endroit inconnu, `not_found` ; réglage vocal sur un canal texte, `reset_setting` et `reset_settings` sur le serveur, `invalid_state`.
+- **Ce que chacun reçoit** : `layout_changed`, avec `can` et les réglages qui s'appliquent, s'ils changent pour lui. Les listes de rôles, la provenance d'une valeur et `own_settings` ne vont qu'aux admins. `view_refreshed` suit pour qui gagne un canal.
+- **Un changement vaut tout de suite** : qui perd `view` quitte le vocal (`voice_left`, `restricted`), un partage, une webcam ou une lecture que la liste ne permet plus s'arrête.
+- **Sans effet pour l'instant** : `write`, `react` et `speak` sont gardés, calculés et donnés dans `can`, mais le serveur ne refuse encore rien d'après eux.
+- **Au départ** : Membre pour huit listes, « Admin seulement » pour `mention_everyone` et `control`, historique depuis l'arrivée, mise en forme activée, tout est gardé, 64 kbit/s. Le canal « accueil » du fichier fourni est ouvert à Tout le monde pour `view` et `write` (F597).
+- **Mise en forme** (F199) : le réglage ne touche aucun message et ne change rien à ce que le serveur accepte : c'est le client qui affiche le texte brut ou mis en forme (F200).
 
 ## Vocal
 
@@ -897,22 +917,22 @@ Chaque utilisateur a un plancher : le dernier message qui existait à sa créati
 
 Dans tous les canaux, quel que soit le réglage, les messages sous le plancher ne comptent pas dans `unread`. Le plancher se mesure par identifiant de message, pas par date : les identifiants croissent toujours, une horloge peut reculer.
 
-### Canal réservé aux admins (F73–F75)
+### Canal qu'on ne voit pas (F73–F75, F604)
 
-Pour un membre, un canal en `audience: "admins"` n'existe pas :
+Pour qui n'est pas dans sa liste `view`, un canal n'existe pas :
 
-- il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`), tout comme une catégorie qui ne contient que des canaux réservés (une catégorie vide reste visible) ;
+- il est absent de `welcome`, `layout_changed` et `view_refreshed` (canaux, `voice_states`, `unread`), tout comme une catégorie qui ne contient que des canaux qu'il ne voit pas (une catégorie vide est vue de qui est dans sa liste `view`) ;
 - aucun événement de ce canal ne lui est envoyé : `message_created`, `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned`, `message_unpinned`, `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started`, `share_stopped`, `priority_speaker_changed` (sauf son propre départ quand il perd l'accès, voir ci-dessous) ;
 - `fetch_history`, `send_message`, `edit_message`, `delete_message`, `mark_read`, `fetch_pins`, `search_messages` (portée `channel`), les requêtes de réactions et d'épingles et `join_voice` y répondent `not_found` ; la recherche « tout le serveur » ne le parcourt pas.
 
-Un membre déplacé par un admin dans un canal réservé y est invité pour le vocal seulement : voir « Modération vocale ».
+Un membre déplacé dans un canal qu'il ne voit pas y est invité pour le vocal seulement : voir « Modération vocale ».
 
 Changements à chaud :
 
-- **Canal qui devient réservé** : chacun reçoit `layout_changed` (les membres sans le canal, ce qui efface aussi ses présences), puis les membres présents dans son vocal le quittent (`voice_left`, `restricted`, reçu par les admins et par chaque partant, pour son seul départ).
-- **Canal rendu à tous** : `layout_changed`, puis `view_refreshed` aux membres, qui gagnent le canal avec ses non-lus et ses présences.
-- **Rôle Admin reçu** (`grant_role`, configuration, jeton admin) : `roles_changed` à la cible, `member_roles_changed` diffusé, puis `view_refreshed` à la cible.
-- **Rôle Admin perdu** : `roles_changed` à la cible, `member_roles_changed` diffusé ; la cible quitte un vocal réservé (`voice_left`, `restricted`, reçu par les admins et par elle), puis reçoit `view_refreshed` sans les canaux réservés.
+- **Canal fermé à certains** : ils reçoivent `layout_changed` sans le canal, ce qui efface aussi ses présences, puis ceux qui sont dans son vocal le quittent (`voice_left`, `restricted`, reçu par ceux qui voient encore le canal et par chaque partant, pour son seul départ).
+- **Canal ouvert à d'autres** : `layout_changed`, puis `view_refreshed` à ceux qui gagnent le canal, avec ses non-lus et ses présences.
+- **Rôle reçu** (`grant_role`, configuration, jeton admin) : `layout_changed` s'il change quelque chose, `roles_changed` à la cible, `member_roles_changed` diffusé, puis `view_refreshed` à la cible si ce qu'elle voit change.
+- **Rôle perdu** : `layout_changed` s'il change quelque chose, `roles_changed` à la cible, `member_roles_changed` diffusé ; la cible quitte un vocal qu'elle ne voit plus (`voice_left`, `restricted`, reçu par ceux qui le voient et par elle), puis reçoit `view_refreshed` sans les canaux perdus.
 
 ## Réactions (F206 à F210)
 
@@ -1025,11 +1045,11 @@ Précisions :
 
 Règles :
 
-- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; invité du vocal d'un canal réservé, qui ne lit pas son chat, `forbidden` ; `FilePolicy` et rôle, sinon `files_not_allowed` ; `gif_library` : `manage_gifs`, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif` ; `avatar` : voir « Photo de profil » ; `server_photo` : voir « Photo du serveur » ; `theme_background` : voir « Thème du serveur »), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
+- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; invité du vocal d'un canal qu'il ne voit pas, qui ne lit pas son chat, `forbidden` ; liste `send_files`, sinon `files_not_allowed` ; `gif_library` : `manage_gifs`, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif` ; `avatar` : voir « Photo de profil » ; `server_photo` : voir « Photo du serveur » ; `theme_background` : voir « Thème du serveur »), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
 - **Un envoi est complet** quand le fichier, et sa miniature s'il en a une, sont reçus à la bonne longueur. Il est effacé s'il n'est joint à rien dans les 10 minutes, si la session se ferme, ou par `cancel_upload`. Les 10 minutes comptent depuis son `begin_upload` et sont relues à l'usage : passé ce délai, l'envoi est inconnu (`unknown_upload`, `404` pour un `PUT`), qu'il ait été balayé ou non ; les envois expirés sont effacés à chaque `begin_upload` et toutes les minutes ; aucun envoi ne survit à un arrêt du serveur.
 - **`send_message`** avec `attachments` vérifie dans l'ordre le canal et le message cité (`not_found`), le droit d'envoyer des fichiers, relu (`files_not_allowed`), puis chaque envoi : complet, de cette session et de ce canal (`unknown_upload`, `upload_incomplete`). Le message et ses fichiers sont écrits dans une seule transaction. Un message sans texte ni fichier : `malformed_message`. Dans `send_message`, `body` omis vaut `null` ; dans `edit_message`, le champ `body` est obligatoire, même à `null`.
 - **`edit_message`** : un fichier qui n'est pas de ce message : `not_found`. Retirer tous les fichiers d'un message dont le texte est ou devient `null` : `invalid_state`. Les fichiers retirés sont effacés du disque avant la réponse. `message_edited` porte les fichiers restants.
-- **GIF** (F249) : un envoi annoncé comme une image `gif` et dont le fichier commence par la signature d'un GIF, joint à un message d'un canal en `audience: "everyone"` (jamais d'une conversation, F317), entre dans la banque si elle est activée, s'il n'y est pas déjà et s'il n'en a pas été retiré (voir « Banque de GIF »).
+- **GIF** (F249) : un envoi annoncé comme une image `gif` et dont le fichier commence par la signature d'un GIF, joint à un message d'un canal dont la liste `view` contient tous ceux de celle du serveur, ou Tout le monde (jamais d'une conversation, F317), entre dans la banque si elle est activée, s'il n'y est pas déjà et s'il n'en a pas été retiré (voir « Banque de GIF »).
 - **Recherche** (F245) : les noms des fichiers d'un message sont indexés avec son texte ; `text::matches` s'applique au texte suivi des noms.
 - `message_created`, `message_edited`, `history`, `pins` et `search_results` portent `attachments`. `message_deleted` vaut pour les fichiers du message.
 - Un fichier connu de la base mais absent du disque répond `404`, avec une ligne d'erreur dans les journaux du serveur.
@@ -1040,8 +1060,6 @@ Réservés aux admins (`forbidden` sinon).
 
 | Sens | Message | Champs | Effet |
 | --- | --- | --- | --- |
-| C → S | `set_channel_files` | `channel_id`, `files: <FilePolicy>` | `layout_changed` |
-| C → S | `set_channel_retention` | `channel_id`, `keep_files: <Retention>`, `keep_messages: <Retention>` | `layout_changed` ; la rétention s'applique aussitôt (voir « Stockage et nettoyage ») |
 | C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null`, `alert_percent: <AlertPercent>` | `file_limits_changed` diffusé à tous |
 | C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
 | S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
@@ -1049,7 +1067,7 @@ Réservés aux admins (`forbidden` sinon).
 
 `max_file_bytes` va de 1 Mio à 1 Gio. Les quotas et le seuil d'alerte ne sont envoyés qu'aux admins, dans `storage`. Quand le quota total est fixé par l'environnement (`total_quota_source: "environment"` dans `storage`), `set_storage_limits` répond `total_quota_locked` si `total_quota_bytes` diffère de sa valeur (`null` compris) ; avec la même valeur, les autres champs s'appliquent (F271). L'ordre des vérifications : droits (`forbidden`), quota verrouillé (`total_quota_locked`), puis valeurs que la base porte (`malformed_message`). Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
 
-Fichier de configuration (`config_version` reste à 2, tous ces champs sont facultatifs) : par canal, `files = "everyone" | "admins" | "nobody"`, `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` ; une section `[storage]` avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `alert_percent` (seuil de l'alerte, entier de 1 à 100, 80 par défaut, toujours présent dans un fichier rendu, F267), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Un canal dont `keep_files` et `keep_messages` valent tous deux `"forever"` n'est jamais nettoyé automatiquement (F270) : c'est le réglage « aucun nettoyage automatique », par défaut ; il n'y a pas d'autre réglage pour cela. Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
+Fichier de configuration : `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` sont des réglages des canaux (« Configuration ») ; une section `[storage]`, facultative, avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `alert_percent` (seuil de l'alerte, entier de 1 à 100, 80 par défaut, toujours présent dans un fichier rendu, F267), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Un canal dont `keep_files` et `keep_messages` valent tous deux `"forever"` n'est jamais nettoyé automatiquement (F270) : c'est le réglage « aucun nettoyage automatique », par défaut ; il n'y a pas d'autre réglage pour cela. Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
 
 Quota total fixé par l'environnement (F271) : si la variable `DISVOICE_TOTAL_QUOTA_MB` (ou l'option `--total-quota-mb`) est définie au démarrage, en Mio comme `total_quota_mb` (entier ou décimal exact), sa valeur est écrite dans les réglages du serveur et dans le fichier miroir, à la place de ce qu'ils avaient ; une valeur invalide (texte, 0, négatif, fraction d'octet, au-delà de 2^63 − 1 octets) empêche le serveur de démarrer, avec le nom de la variable dans l'erreur. Tant qu'elle est définie, une configuration (`plan_config`, `apply_config`, fichier miroir modifié à chaud) qui change `total_quota_mb` est refusée (`invalid_config`, qui nomme la variable ; un fichier refusé n'est pas appliqué), les autres réglages se changent normalement. Un fichier modifié pendant l'arrêt du serveur est appliqué au démarrage, puis la valeur de l'environnement remplace son `total_quota_mb` et le fichier est réécrit. Variable retirée : le quota garde sa dernière valeur, de nouveau réglable.
 
@@ -1057,7 +1075,7 @@ Quota total fixé par l'environnement (F271) : si la variable `DISVOICE_TOTAL_QU
 
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
-| C → S | `fetch_gifs` | `query: <SearchQuery> | null`, `cursor: <GifCursor> | null` | une page de GIF : les plus envoyés si `query` est `null`, sinon ceux dont le nom correspond (règle de `text::matches`) |
+| C → S | `fetch_gifs` | `query: <SearchQuery> | null`, `cursor: <GifCursor> | null` | une page de GIF : les plus envoyés si `query` est `null`, sinon ceux dont le nom correspond (règle de `text::matches`) ; `forbidden` à qui ne peut envoyer de fichier nulle part, et `/gifs/` lui répond `404` |
 | S → C | `gifs` | `request_id`, `items: [<GifItem>…]`, `next: <GifCursor> | null` | réponse, juste après l'`ack` : 24 GIF au plus ; `next` à `null` quand il n'y en a plus |
 | C → S | `send_gif` | `channel_id`, `gif_id`, `reply_to` (`MessageId` ou `null`) | envoie ce GIF dans le canal : un message sans texte, dont le GIF est la pièce jointe (F250) |
 | C → S | `import_gif` | `upload_id`, `name: <GifName>` | avec `manage_gifs` : fait entrer dans la banque un envoi complet de cible `gif_library` (F251) |
@@ -1067,15 +1085,15 @@ Quota total fixé par l'environnement (F271) : si la variable `DISVOICE_TOTAL_QU
 Règles :
 
 - Banque désactivée : `fetch_gifs`, `send_gif` et `import_gif` répondent `gif_library_disabled` ; `rename_gif` et `remove_gif` restent permis.
-- `send_gif` suit `send_message` : mêmes droits (`files_not_allowed`), mêmes quotas (le GIF compte dans le quota du membre), même `message_created`. GIF inconnu : `not_found`. Le message porte un `Attachment` ordinaire, avec son propre `FileId` : rien n'y dit qu'il vient de la banque. Chaque envoi d'un GIF de la banque dans un canal ouvert à tous compte pour « les plus envoyés ».
+- `send_gif` suit `send_message` : mêmes droits (`files_not_allowed`), mêmes quotas (le GIF compte dans le quota du membre), même `message_created`. GIF inconnu : `not_found`. Le message porte un `Attachment` ordinaire, avec son propre `FileId` : rien n'y dit qu'il vient de la banque. Chaque envoi d'un GIF de la banque dans un canal qui l'alimente compte pour « les plus envoyés ».
 - `GifId` et `GifCursor` sont opaques : le client les renvoie tels quels et n'en déduit rien. Un curseur périmé ou illisible : `malformed_message`.
 - `import_gif` d'un fichier déjà dans la banque : accepté, le GIF existant garde son nom. Un GIF importé après avoir été retiré y rentre.
 - Rien n'est diffusé quand le contenu de la banque change : le client redemande une page à l'ouverture de l'onglet.
 
 Précisions :
 
-- un fichier entre seul dans la banque quand il est envoyé dans un canal ouvert à tous, banque activée, annoncé comme une image `gif` (miniature et dimensions comprises) et que ses six premiers octets sont `GIF87a` ou `GIF89a` ; le serveur ne lit rien d'autre du fichier. Un vrai GIF annoncé comme `file` ou comme une autre image n'entre pas ; un faux GIF annoncé `gif` est accepté dans le message mais n'entre pas. Son nom est celui du fichier sans la dernière extension (`.gif` seul reste `.gif`), coupé à la longueur d'un nom ;
-- « les plus envoyés » : chaque GIF envoyé dans un canal ouvert à tous, banque activée, compte un envoi, qu'il vienne d'un envoi de fichier ou de `send_gif` ; un même GIF plusieurs fois dans un message compte une fois ; rien de ce qui part dans un canal réservé ne compte ; le premier envoi d'un contenu nouveau compte 1, un import compte 0. Un GIF retiré ne compte plus et ne rentre pas seul ; réimporté, il reprend son identifiant et son compte, avec le nouveau nom. Les recherches sont triées de la même façon. Égalité : ordre de l'identifiant ;
+- un fichier entre seul dans la banque quand il est envoyé dans un canal qui l'alimente (« Fichiers »), banque activée, annoncé comme une image `gif` (miniature et dimensions comprises) et que ses six premiers octets sont `GIF87a` ou `GIF89a` ; le serveur ne lit rien d'autre du fichier. Un vrai GIF annoncé comme `file` ou comme une autre image n'entre pas ; un faux GIF annoncé `gif` est accepté dans le message mais n'entre pas. Son nom est celui du fichier sans la dernière extension (`.gif` seul reste `.gif`), coupé à la longueur d'un nom ;
+- « les plus envoyés » : chaque GIF envoyé dans un canal qui alimente la banque (« Fichiers »), banque activée, compte un envoi, qu'il vienne d'un envoi de fichier ou de `send_gif` ; un même GIF plusieurs fois dans un message compte une fois ; rien de ce qui part dans un autre canal ne compte ; le premier envoi d'un contenu nouveau compte 1, un import compte 0. Un GIF retiré ne compte plus et ne rentre pas seul ; réimporté, il reprend son identifiant et son compte, avec le nouveau nom. Les recherches sont triées de la même façon. Égalité : ordre de l'identifiant ;
 - dossier de dépôt (F274) : le serveur fait entrer seul dans la banque les GIF déposés dans `<données>/gifs/`, sous-dossiers compris, sous le nom du fichier sans extension précédé de ses sous-dossiers (`memes/chat-qui-danse`), avec une miniature fixe et des dimensions de `240` × `240`, aux règles d'un import (signature, taille maximale, quota total, banque activée) ; un GIF retiré ne rentre pas par le dossier. Rien ne change dans le protocole ;
 - les pages se suivent par la place du dernier GIF rendu : un GIF ajouté ou retiré entre deux pages ne fait ni doublon ni trou ; un GIF dont le compte monte entre deux pages peut être sauté. Le curseur d'une liste (les plus envoyés, ou une recherche donnée) ne vaut que pour elle : ailleurs, `malformed_message`, comme un curseur forgé dont le compte dépasse 2^63 − 1. Une recherche sans mot utilisable rend une page vide ;
 - `GifId` : 32 caractères hexadécimaux tirés au hasard à l'entrée du GIF ; rien n'y dépend du contenu, de son `FileId` ni de son rang ;
@@ -1120,7 +1138,7 @@ Précisions :
 - un message retiré par un nettoyage (rétention comprise) envoie `view_refreshed` à toute session qui lit le canal, même si son compte de non-lus ne change pas ;
 - `storage_alert` part aux admins connectés à chaque changement de sa valeur (une part qui passe de 80 à 81 % compte ; la ligne des journaux, elle, n'est écrite que quand le seuil est franchi, dans un sens ou dans l'autre), et dans `welcome` (`none` pour un membre). La part est arrondie à l'entier inférieur et plafonnée à 100. Sur un système où la place du disque ne se lit pas, `disk_free_bytes` et `disk_total_bytes` valent `0` et `disk` est absent de l'alerte ;
 - `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. `avatars_bytes` compte une fois chaque contenu tenu par une photo de profil ; un contenu partagé avec une pièce jointe compte aussi dans `files_bytes`. Un contenu partagé par la banque, des messages ou des photos ne quitte le disque qu'avec sa dernière référence ;
-- les passes de rétention tournent une à la fois dans une seule tâche ; `set_channel_retention` et une configuration qui change une rétention demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 100 messages, une transaction chacune, avec une courte pause entre deux ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
+- les passes de rétention tournent une à la fois dans une seule tâche ; `set_setting`, `reset_setting`, `reset_settings`, un déplacement et une configuration qui changent une garde demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 100 messages, une transaction chacune, avec une courte pause entre deux ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
 - une diffusion qui échoue après le nettoyage est journalisée, les autres partent, et `cleanup_applied` dit ce qui est parti.
 
 ## Modération vocale (F108–F111)
@@ -1139,7 +1157,7 @@ Règles :
 
 - **Coupure** (F108, F109) : le serveur jette les trames audio de la session `voice` d'un utilisateur coupé avant de les relayer, et refuse son `set_speaking` (`invalid_state`) ; coupé pendant qu'il parle, il est annoncé silencieux aux présents (`speaking_changed`, `silent`). Chaque coupure est numérotée dans l'ordre de son écriture en base, et le relais ignore un ordre plus ancien que le dernier appliqué : deux admins qui agissent en même temps laissent base et relais dans le même état, et `server_mute_changed` n'annonce que l'ordre appliqué. La coupure est conservée par clé publique, hors du fichier de configuration : ni une reconnexion ni un redémarrage du serveur ne la lèvent. `voice_joined` et `VoiceState` portent `server_mute`. Le son d'un partage n'est pas concerné : un admin arrête le partage à part.
 - **Déplacement** (F110) : `voice_moved` à la cible, puis `voice_left` (`moved`) et `voice_joined` (`moved`, état micro/casque gardé) diffusés comme pour un départ et une arrivée, à ceux qui voient chaque canal. Un partage en cours de la cible s'arrête (`left_voice`).
-- **Invité d'un canal réservé** (F110) : un membre déplacé dans un canal en `audience: "admins"` y est invité seulement si le déplacement réussit : il reçoit `voice_moved`, les présences du déplacement (son `voice_joined` dans ce canal compris), puis `view_refreshed` avec ce canal, ses présences et ses partages (sans ses non-lus). Un déplacement refusé ne lui montre rien du canal. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started` et `share_stopped` ; `send_message`, `fetch_history`, `mark_read`, `fetch_pins` et `search_messages` (portée `channel`) dans ce canal lui répondent `forbidden` ; les requêtes de réactions et d'épingles qui visent un message de ce chat par son identifiant lui répondent `not_found`, comme un identifiant inconnu ; aucun message de son chat ni aucun de ses événements de réaction ou d'épingle ne lui est envoyé, et la recherche « tout le serveur » ne le parcourt pas. En le quittant (départ, déplacement, sortie, déconnexion), il reçoit `layout_changed` sans le canal, comme un membre dont le canal devient réservé. `join_voice` vers ce canal lui répond toujours `not_found`.
+- **Invité d'un canal** (F110) : un membre déplacé dans un canal qu'il ne voit pas y est invité seulement si le déplacement réussit : il reçoit `voice_moved`, les présences du déplacement (son `voice_joined` dans ce canal compris), puis `view_refreshed` avec ce canal, ses présences et ses partages (sans ses non-lus). Un déplacement refusé ne lui montre rien du canal. Tant qu'il y est, il reçoit ses `voice_joined`, `voice_left`, `self_voice_changed`, `speaking_changed`, `share_started` et `share_stopped` ; `send_message`, `fetch_history`, `mark_read`, `fetch_pins` et `search_messages` (portée `channel`) dans ce canal lui répondent `forbidden` ; les requêtes de réactions et d'épingles qui visent un message de ce chat par son identifiant lui répondent `not_found`, comme un identifiant inconnu ; aucun message de son chat ni aucun de ses événements de réaction ou d'épingle ne lui est envoyé, et la recherche « tout le serveur » ne le parcourt pas. En le quittant (départ, déplacement, sortie, déconnexion), il reçoit `layout_changed` sans le canal, comme un membre qui cesse de le voir. `join_voice` vers ce canal lui répond toujours `not_found`.
 - **Sortie** (F111) : la cible et ceux qui voient le canal reçoivent `voice_left` (`removed`). Aucun message de plus.
 
 ## Parole prioritaire (F429 à F441)
@@ -1176,7 +1194,7 @@ Signalisation, état des partages et relais de la session `screen`.
 Règles :
 
 - **Limites** (F118) : `start_share` hors vocal ou déjà en partage : `invalid_state`. Droit du canal refusé : `forbidden`. Déjà 3 partages dans le canal : `share_limit_reached`.
-- **Droit du canal** (F119) : `"everyone"` permet à tous, `"admins"` aux admins, `"nobody"` à personne. Un changement à chaud (`set_channel_share`, configuration, rétrogradation du partageur) arrête les partages qui ne sont plus autorisés (`not_allowed`), après `layout_changed`.
+- **Droit du canal** (F119, F604) : la liste `share` du canal. Un changement à chaud (réglage, configuration, rôle perdu) arrête les partages qui ne sont plus autorisés (`not_allowed`), après `layout_changed`.
 - **Arrêts** (F124) : `stop_share` par le partageur (`stopped`), par qui a `moderate_voice` (`stopped_by_admin`), d'un autre sans ce droit, ou d'un admin sans l'être (`forbidden`) ; partage inconnu, ou dans un canal que l'on ne voit pas : `not_found`. `source_closed` n'est repris que du partageur, pour une fenêtre : d'un écran il devient `stopped`, d'un autre `stopped_by_admin`, sans refuser l'arrêt ; une webcam ne l'a jamais. Quitter le vocal, être déplacé, sorti ou déconnecté arrête le partage (`left_voice`), avant le `voice_left` correspondant.
 - **Regarder** (F120) : `set_video_views` porte la liste complète des vues. Une liste vide est toujours acceptée, même hors vocal. Refus, tous `invalid_state` : liste non vide hors vocal ; vue sur sa propre vidéo ; emplacement ou vidéo en double ; `audio: "on"` sur une webcam ou sur une vue en pause ; partage sur un emplacement de webcam (3 à 18) ou webcam sur un emplacement de partage (0 à 2). Une liste refusée ne change rien à ce qu'on regardait. Une vue sur une vidéo absente du canal vocal du spectateur (inconnue, arrêtée entre-temps ou d'un autre canal) est ignorée sans refus : la liste est acceptée et remplace la précédente, sans cette vidéo. Une vue sur un emplacement dont la piste n'est pas encore négociée est acceptée, et servie dès que la piste s'ouvre. Un partage arrêté n'a plus de spectateurs ; quitter le vocal fait cesser de regarder. Une vue qui garde son emplacement, son `mark` et sa vidéo continue sans coupure quand la liste change ; toute autre repart d'une image clé. Une vue en pause (`paused`) ne reçoit ni image ni son, mais compte toujours comme regardée (F465) ; sa reprise repart d'une image clé (F466). Une vue sur une webcam se demande et se sert comme celle d'un partage, sur un emplacement de webcam et sans son. `client-core` n'a qu'une `set_video_views` en vol : la dernière liste voulue part à la réponse. Il renvoie la liste, même inchangée, quand sa session `screen` se rouvre et chaque fois qu'une vidéo d'un autre démarre ou s'arrête dans son canal.
 - **Canal réservé** : `share_started`, `share_stopped` et `shares` suivent le filtre des présences vocales (invité compris).
@@ -1210,7 +1228,7 @@ Règles :
 - **Son du partage** : trames Opus de 1 275 octets au plus et 60 par seconde au plus (rafale de 50), comme la voix ; il n'est pas concerné par la coupure du micro (F108).
 - **Tailles** : SDP d'un spectateur 2,5 Ko, d'un partageur 4,8 Ko (mesure de T19) ; la limite de 48 Kio de `SessionDescription` ne change pas.
 
-Fichier de configuration : un canal vocal accepte `share = "everyone" | "admins" | "nobody"` (facultatif, `everyone` par défaut ; refusé sur un canal texte), et le fichier accepte `share_max_bitrate_kbps` (facultatif, 1 000 à 20 000, 8 000 par défaut). `config_version` reste à 2 : les deux champs sont facultatifs. Le droit de webcam et les autres limites : voir « Vidéos ». Les coupures de micro ne sont pas dans le fichier.
+Fichier de configuration : la liste `share` est un réglage des canaux (« Configuration »), et le fichier accepte `share_max_bitrate_kbps` (facultatif, 1 000 à 20 000, 8 000 par défaut). Le droit de webcam et les autres limites : voir « Vidéos ». Les coupures de micro ne sont pas dans le fichier.
 
 ## Vidéos (F456 à F487)
 
@@ -1221,7 +1239,6 @@ Messages de la version 12, en plus de `set_video_views` (« Partage d'écran »)
 | C → S | `update_share` | `source: ShareSource`, `audio: ShareAudio` | mon partage change de source ou de son sans s'arrêter ; ni ses spectateurs ni sa place parmi les 3 du canal ne changent (F456) | T168 |
 | C → S | `start_webcam` | | allume ma webcam dans mon canal vocal (F470) | T170 |
 | C → S | `stop_webcam` | `user_id` | éteint la mienne, ou celle d'un autre avec `moderate_voice` (F477) | T170 |
-| C → S | `set_channel_webcam` | `channel_id`, `policy: SharePolicy` | qui peut allumer sa webcam dans ce canal vocal, admins (F469) | T172 |
 | C → S | `set_video_limits` | `limits: VideoLimits` | change toutes les limites des vidéos, admins (F470, F472, F473) | T172 |
 | S → C | `share_updated` | `share: ShareInfo` | le partage tel qu'il est maintenant ; à ceux qui voient le canal (F456) | T168 |
 | S → C | `webcam_started` | `user_id`, `channel_id` | à ceux qui voient le canal | T170 |
@@ -1231,10 +1248,10 @@ Messages de la version 12, en plus de `set_video_views` (« Partage d'écran »)
 | S → C | `share_watchers` | `user_id`, `watchers: [<UserId>…]` | qui regarde le partage de `user_id`, vues en pause comprises ; au partageur et à qui a `moderate_voice` et voit le canal, à personne d'autre (F460) | T170 |
 | S → C | `video_limits_changed` | `limits: VideoLimits` | à tous, après chaque changement | T172 |
 
-Refus prévus : `forbidden` (droit), `webcam_limit_reached` (le canal porte déjà son maximum de webcams), `invalid_state` (hors vocal, vidéo déjà allumée, `set_channel_webcam` sur un canal texte), `not_found` (`update_share` ou `stop_webcam` sans vidéo, `set_channel_webcam` sur un canal inconnu).
+Refus prévus : `forbidden` (droit), `webcam_limit_reached` (le canal porte déjà son maximum de webcams), `invalid_state` (hors vocal, vidéo déjà allumée), `not_found` (`update_share` ou `stop_webcam` sans vidéo).
 
 - **Allumer sa webcam** (F470) : `start_webcam` → `ack`, `webcam_started` diffusé. Une par personne, en plus de son partage s'il y en a un : l'un s'arrête sans toucher à l'autre (F457). Dans l'ordre : hors vocal, `invalid_state` ; droit refusé, `forbidden` ; déjà allumée, `invalid_state` ; canal qui porte déjà `webcams_per_channel` webcams, `webcam_limit_reached` (les partages ne comptent pas). Baisser ce nombre n'éteint rien : seules les suivantes sont refusées.
-- **Droit de webcam d'un canal** (F469) : `webcam` de `ChannelKind`, à part du droit de partager : `everyone` (défaut), `admins` ou `nobody`. `set_channel_webcam` → `ack`, `layout_changed` diffusé. Un changement à chaud (requête, configuration, rétrogradation) éteint les webcams qui ne sont plus autorisées (`not_allowed`), sans toucher aux partages.
+- **Droit de webcam d'un canal** (F469, F604) : la liste `webcam` du canal, à part de celle du partage. Un changement à chaud (réglage, configuration, rôle perdu) éteint les webcams qui ne sont plus autorisées (`not_allowed`), sans toucher aux partages.
 - **Régler les limites** (F470, F472, F473, F475) : `set_video_limits` porte les six limites, qui remplacent les précédentes → `ack`. Un changement, par la requête, par le fichier ou par `apply_config`, est donné au relais puis annoncé à tous par `video_limits_changed`, dans le même tour : la dernière limite annoncée est celle que le relais applique, et personne ne reçoit une limite plus ancienne que celle de son `welcome` ou de son `view_refreshed`. Les limites déjà réglées répondent `ack` sans rien diffuser. Une valeur hors bornes : `malformed_message`.
 - **Éteindre une webcam** (F476, F477) : `stop_webcam` par son propriétaire (`stopped`) ou par qui a `moderate_voice` (`stopped_by_admin`), ce qui n'empêche pas de la rallumer ; celle d'un autre sans ce droit, ou d'un admin sans l'être : `forbidden` ; webcam éteinte : `not_found`. Perdre le droit l'éteint (`not_allowed`). Tout départ du canal, quelle qu'en soit la cause, arrête d'abord le partage puis la webcam (`left_voice`), puis envoie le `voice_left`. Le serveur ne rallume jamais une webcam et n'en garde rien en base. La perte de la seule session `screen` ne l'éteint pas : l'envoi reprend avec la session suivante. Comme pour un partage, celui qui ne voit plus le canal, réservé ou supprimé, ne reçoit pas `webcam_stopped` : il l'oublie avec le canal, au `layout_changed`.
 - **Contrôle d'une webcam** (F473, F474) : celui des partages (« Contrôle des images »), avec ses propres limites. Version pleine : `webcam_definition`, 33 images par seconde (30 et 10 % de marge, rythme fixe `WEBCAM_FRAME_RATE`), `webcam_bitrate`. Version légère : 640×360, 17 images par seconde, 500 kbit/s. Définition baissée : 2 secondes de délai ; débit baissé : tout de suite.
@@ -1252,7 +1269,6 @@ Fichier de configuration (F475), tous facultatifs, tenus à jour par les requêt
 
 | Champ | Place | Valeurs | Défaut |
 | --- | --- | --- | --- |
-| `webcam` | canal vocal (refusé sur un canal texte) | `"everyone"`, `"admins"`, `"nobody"` | `"everyone"` |
 | `share_max_definition` | racine | `"720p"`, `"1080p"`, `"1440p"` | `"1440p"` |
 | `share_max_frame_rate` | racine | 30, 60 | 60 |
 | `share_max_bitrate_kbps` | racine | 1 000 à 20 000 | 8 000 |
@@ -1280,7 +1296,6 @@ Les types et les formes de cette section sont définitifs, et le serveur sert to
 | C → S | `unwatch_playback` | `entry_id` | mon lecteur est retiré | T209 |
 | C → S | `report_playback` | `entry_id`, `report: PlaybackReport` | ce que mon lecteur constate (F534, F536) | `playing` : T209 ; `blocked` et `live` : T211 |
 | C → S | `fetch_playback` | `channel_id` | demande l'état et les files, musique et vidéos, d'un canal où l'on est, ou de tout canal visible avec `moderate_voice` | T209 |
-| C → S | `set_channel_playback` | `channel_id`, `policy: PlaybackPolicy` | qui peut lancer dans ce canal vocal, admins (F541) | T205 |
 | C → S | `set_playback_enabled` | `state: FeatureState` | active ou coupe la musique et les vidéos pour tout le serveur, admins (F542) | T205 |
 | C → S | `get_playback_status` | | demande `playback_status`, admins (F546) ; il arrive après l'`ack` | T205 |
 | S → C | `playback_changed` | `channel_id`, `media`, `current: <CurrentPlayback> \| null` | à ceux qui voient le canal vocal ; à celui qui y arrive ; en réponse à `fetch_playback`. `null` : plus rien de ce genre ne joue, ce qui ne dit rien de l'autre | T209 |
@@ -1303,7 +1318,7 @@ Les types et les formes de cette section sont définitifs, et le serveur sert to
 
 - **Liens** (F515) : `YoutubeLink::parse` (`crates/protocol`), la même fonction côté client et côté serveur, rend un identifiant de vidéo ou de playlist ; aucun lien ne voyage ni n'est appelé tel que reçu. Sont lus `watch?v=`, `shorts/`, `live/`, `embed/` et `playlist?list=` sur `youtube.com`, `www.`, `m.` et `music.youtube.com`, et `youtu.be/<id>` ; en `http`, en `https` ou sans schéma. Une vidéo qui porte aussi une playlist ou un mix donne la vidéo seule ; un lien vers un mix seul ne donne rien à lancer. L'instant de départ est ignoré. L'hôte est comparé en entier : un port ou un nom d'utilisateur le fait refuser.
 - **Accusé, puis résultat** : `start_playback` et `search_playback` répondent `ack` tout de suite, puis `playback_queued`, `playback_search_results` ou `playback_failed`, avec le `request_id` de la demande. Ce résultat ne va qu'à la session qui a fait la demande : fermée entre-temps, il est perdu, et la session suivante du même membre ne le reçoit pas.
-- **Lancement refusé avant l'`ack`** (F516, F518, F541, F542), dans cet ordre : canal texte inconnu ou caché, ou conversation d'autres membres, `not_found` ; conversation à soi, `invalid_state` ; canal vocal réservé où l'on n'est qu'invité, `forbidden` ; hors vocal, `invalid_state` ; fonction coupée, `invalid_state` ; droit du canal vocal refusé, `forbidden`, admins compris pour `"nobody"` ; puis, pour `"message"`, message inconnu, illisible ou d'un autre canal, `not_found`, et message sans aperçu affiché d'une vidéo YouTube, `invalid_state`. La discussion d'un canal vocal convient. `search_playback` n'est refusé que si la fonction est coupée, `invalid_state`. Rien n'est demandé à YouTube.
+- **Lancement refusé avant l'`ack`** (F516, F518, F541, F542), dans cet ordre : canal texte inconnu ou caché, ou conversation d'autres membres, `not_found` ; conversation à soi, `invalid_state` ; canal vocal où l'on n'est qu'invité, `forbidden` ; hors vocal, `invalid_state` ; fonction coupée, `invalid_state` ; hors de la liste `launch` du canal vocal, `forbidden` ; puis, pour `"message"`, message inconnu, illisible ou d'un autre canal, `not_found`, et message sans aperçu affiché d'une vidéo YouTube, `invalid_state`. La discussion d'un canal vocal convient. `search_playback` n'est refusé que si la fonction est coupée, `invalid_state`. Rien n'est demandé à YouTube.
 - **Titre** (F515, F381) : après l'`ack`, le serveur demande à YouTube l'oEmbed de la vidéo, à une adresse écrite par lui où seul l'identifiant change ; le titre reçu est nettoyé et tronqué comme celui d'un aperçu. Ni l'interrupteur ni les domaines des aperçus de liens ne comptent. 10 secondes au plus, 64 Kio au plus, aucune redirection suivie, 4 appels à la fois pour tout le serveur, l'attente comprise dans les 10 secondes. L'oEmbed ne donne pas la durée : elle reste `null` sans le programme de musique.
 - **Avec le programme de musique** (F519, F520) : une vidéo lui est décrite (`describe`) en même temps que l'oEmbed ; sa durée est alors connue dès le lancement, et `not_found`, `live`, `adults_only` et `too_long` la refusent. Le reste (`not_playable`, `unsupported_audio`, `youtube_unavailable`, `internal`, programme parti ou sans réponse après 15 secondes) dit seulement qu'il n'a rien à en dire : la vidéo est lancée comme sans lui. Une musique ne passe que par lui : titre nettoyé, durée, 6 h au plus.
 - **File** (F519, F562) : la file entière, à l'arrivée et sur `fetch_playback`, est un `replaced` suivi d'autant d'`added` qu'il en faut, remis d'un bloc à la session ; chaque message pris seul laisse une file juste. Ensuite, seul ce qui change est envoyé, dans l'ordre où c'est arrivé, 50 éléments au plus par message : ajouts et retraits qui se suivent voyagent ensemble. Un `replaced` vide dit aussi qu'une file commence ou finit. Celui qui arrive pendant un changement en reçoit d'abord les différences, sans effet chez lui, puis la file entière, qui les comprend. Un pseudo changé n'est pas un changement de file : `nickname_changed` suffit, et le client renomme les éléments qu'il tient. Un changement sur une file jamais reçue est ignoré, comme celui d'un élément qui n'y est pas ou qui y est déjà. Qui sort du canal oublie ses files, sauf qui a `moderate_voice` et les a demandées.
@@ -1352,17 +1367,16 @@ Les types et les formes de cette section sont définitifs, et le serveur sert to
   - **Ménage** : elle suit la durée de garde des messages du canal, pas celle des fichiers ; épinglée, elle reste.
 - **Tailles** : 50 éléments, titres et pseudos les plus longs compris, tiennent dans une trame de 64 Kio ; une file pleine, non.
 
-- **Réglages** (F541, F542) : `set_channel_playback` suit les règles de `set_channel_webcam` (`forbidden` pour un membre, puis `not_found`, puis `invalid_state` sur un canal texte) et diffuse `layout_changed` ; `set_playback_enabled` diffuse `server_features_changed` à tous et `playback_status` aux admins. L'interrupteur déjà dans l'état demandé répond `ack` sans rien diffuser. Fonction coupée, les droits des canaux sont gardés.
+- **Réglages** (F541, F542, F606) : qui lance et qui contrôle ce que les autres ont lancé sont les listes `launch` et `control` du canal ; `set_playback_enabled` diffuse `server_features_changed` à tous et `playback_status` aux admins. L'interrupteur déjà dans l'état demandé répond `ack` sans rien diffuser. Fonction coupée, les droits des canaux sont gardés.
 
-Fichier de configuration (F541, F542, F545), tous facultatifs, appliqués à chaud ; une valeur refusée l'est avec sa ligne :
+Fichier de configuration (F542, F545), tous facultatifs, appliqués à chaud ; une valeur refusée l'est avec sa ligne :
 
 | Champ | Place | Valeurs | Défaut |
 | --- | --- | --- | --- |
-| `playback` | canal vocal (refusé sur un canal texte) | `"everyone"`, `"admins"`, `"nobody"` (admins compris) | `"everyone"` |
 | `enabled` | `[playback]` | `true`, `false` | `true` |
 | `companion_key` | `[playback]` | clé publique Ed25519 du programme de musique, 64 caractères hexadécimaux | absente : aucun programme n'est accepté |
 
-Les deux premiers sont tenus à jour par les requêtes ; `companion_key` ne se change que par le fichier ou `apply_config`.
+`enabled` est tenu à jour par les requêtes ; `companion_key` ne se change que par le fichier ou `apply_config`.
 
 ## Programme de musique (F545 à F551, F564)
 
@@ -1462,7 +1476,7 @@ Les membres hors ligne demandent `manage_members` ou `give_roles`, les bannissem
 
 ## Configuration (F83, F84, F87–F89)
 
-Tout l'état administrable du serveur (réglages, réseau, admins, bannissements, catégories et canaux) se lit et s'écrit en TOML, au format du fichier de configuration version 2. L'analyse, la différence et le plan sont faits par le serveur : un client (le MCP, le bot) envoie et reçoit du texte. Réservé aux admins (`forbidden` sinon).
+Tout l'état administrable du serveur (réglages, réseau, admins, bannissements, catégories, canaux et leurs réglages) se lit et s'écrit en TOML, au format du fichier de configuration version 3. L'analyse, la différence et le plan sont faits par le serveur : un client (le MCP, le bot) envoie et reçoit du texte. Réservé aux admins (`forbidden` sinon).
 
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
@@ -1478,16 +1492,18 @@ Les réponses `config`, `config_plan` et `config_applied` vont au seul demandeur
 Règles :
 
 - **Révision** : `base_revision` est la révision reçue dans `config`. Si l'état a changé depuis, `plan_config` et `apply_config` répondent `config_conflict` avec la révision courante, avant toute écriture.
-- **TOML refusé** (`invalid_config`, avec la ligne quand elle est connue) : syntaxe, champ inconnu, valeur hors bornes, `config_version` absent ou différent de 2, champ `password`, identifiant inconnu ou en double, type d'un canal existant changé, dernier admin retiré, section `[network]` différente de celle du serveur (elle ne se change que dans le fichier sur le serveur, au redémarrage).
+- **TOML refusé** (`invalid_config`, avec la ligne quand elle est connue) : syntaxe, champ inconnu, valeur hors bornes, `config_version` absent ou différent de 3, champ `password`, identifiant inconnu ou en double, type d'un canal existant changé, dernier admin retiré, section `[network]` différente de celle du serveur (elle ne se change que dans le fichier sur le serveur, au redémarrage).
 - **Suppressions** (F89) : avec `deletions: "refuse"`, un plan dont un changement est `delete` (canal et son historique, catégorie, admin, bannissement) répond `deletions_not_allowed` et rien n'est appliqué.
 - **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique et ses fichiers. La sauvegarde de F84 copie la base, pas les fichiers. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
 - **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
 - **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
-- **Parties du profil** (F312) : section `[profile]`, champs `photos`, `links`, `taglines` (booléens, `true` si absents ; toujours écrits dans un fichier rendu). Un changement est un seul `ConfigChange` `modify`, jamais un `delete` ; `config_version` reste à 2.
-- **Messages privés et photo du serveur** (F367) : section `[direct_messages]`, champs `enabled`, `groups` (booléens, `true` si absents) et `keep` (`"forever"` si absent, ou `7`, `30`, `90`, `365`, comme `keep_messages` d'un canal) ; champ `server_photo` (booléen, `true` si absent) à côté de `name`. Toujours écrits dans un fichier rendu ; `config_version` reste à 2. Un changement de `enabled`, `groups` ou `server_photo` est un `ConfigChange` `modify`, jamais un `delete`. Un `keep` raccourci qui retirerait tout de suite des messages est un `delete` (`deletions_not_allowed` sans `allow`), comme la rétention d'un canal. Aucune conversation n'apparaît dans le fichier.
+- **Réglages des canaux** (F611) : la section `[defaults]` porte ceux du serveur, et les quinze champs y sont obligatoires ; un bloc de catégorie ou de canal ne porte que ses valeurs propres, et un champ absent y veut dire « suit ». Dix listes de noms de rôles, sans tenir compte de la casse (`view`, `write`, `react`, `send_files`, `mention_everyone`, `speak`, `share`, `webcam`, `launch`, `control` ; `[]` pour « Admin seulement »), puis `history`, `formatting`, `keep_files`, `keep_messages` et `bitrate_kbps`. Un réglage vocal est refusé sur un canal texte, comme un rôle inconnu, Admin ou Visiteur dans une liste. Les rôles eux-mêmes ne sont pas encore dans le fichier.
+- **Fichier d'une version précédente** : sur une base existante, il est mis de côté (`disvoice.toml.v2`, ou `.v1`) et réécrit d'après la base, son réseau gardé ; sur une base vide, le serveur refuse de démarrer.
+- **Parties du profil** (F312) : section `[profile]`, champs `photos`, `links`, `taglines` (booléens, `true` si absents ; toujours écrits dans un fichier rendu). Un changement est un seul `ConfigChange` `modify`, jamais un `delete`.
+- **Messages privés et photo du serveur** (F367) : section `[direct_messages]`, champs `enabled`, `groups` (booléens, `true` si absents) et `keep` (`"forever"` si absent, ou `7`, `30`, `90`, `365`, comme `keep_messages` d'un canal) ; champ `server_photo` (booléen, `true` si absent) à côté de `name`. Toujours écrits dans un fichier rendu. Un changement de `enabled`, `groups` ou `server_photo` est un `ConfigChange` `modify`, jamais un `delete`. Un `keep` raccourci qui retirerait tout de suite des messages est un `delete` (`deletions_not_allowed` sans `allow`), comme la rétention d'un canal. Aucune conversation n'apparaît dans le fichier.
 - **Aperçus de liens** (F398 à F400) : section `[link_previews]`, champs `enabled` (booléen, `true` si absent), `allowed_domains` et `blocked_domains` (listes de chaînes, vides si absentes, 100 domaines au plus chacune, sans doublon). Un domaine s'écrit sans schéma, chemin ni port, en deux parties au moins ; il est gardé en minuscules ASCII, sans point final, un nom accentué converti en `xn--` (`"Bücher.Example."` devient `"xn--bcher-kva.example"`) ; une entrée qui n'est pas un domaine (adresse IP, `localhost`, `*.example.com`, URL) rend le fichier invalide. Toujours écrite dans un fichier rendu, avec le commentaire qui dit que le serveur contacte les sites cités, messages privés compris, et que ces sites voient l'adresse du serveur, jamais celle des membres (F400). Un changement d'`enabled` ou d'une liste est un `ConfigChange` `modify`, jamais un `delete` ; il s'applique à chaud.
-- **Musique et vidéos** (F541, F542, F545) : `playback` d'un canal vocal et section `[playback]`, champs `enabled` et `companion_key` (« Musique et vidéos »). `enabled` est toujours écrit dans un fichier rendu, `companion_key` seulement quand une clé est déclarée. Un changement est un `ConfigChange` `modify`, jamais un `delete`.
-- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `video_limits_changed`, `profile_features_changed`, `server_features_changed`, `playback_status` (admins), `server_photo_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `roles_changed`, `member_roles_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+- **Musique et vidéos** (F542, F545) : section `[playback]`, champs `enabled` et `companion_key` (« Musique et vidéos »). `enabled` est toujours écrit dans un fichier rendu, `companion_key` seulement quand une clé est déclarée. Un changement est un `ConfigChange` `modify`, jamais un `delete`.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `video_limits_changed`, `profile_features_changed`, `server_features_changed`, `playback_status` (admins), `server_photo_changed`, `layout_changed` (réglages compris ; et `voice_left` pour un canal vocal supprimé ou qu'on ne voit plus, `deleted` ou `restricted`, `view_refreshed` à qui gagne un canal, `share_stopped` pour un partage que la nouvelle liste ne permet plus), `settings_changed` (admins), `roles_changed`, `member_roles_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
 
 ## Erreurs
 
@@ -1511,9 +1527,12 @@ Règles :
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
-| `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action dont l'appelant n'a pas le droit, ou qui vise plus haut que lui (canaux et catégories, dont `set_channel_formatting` ; `set_server_name`, `set_server_password` ; configuration ; rôles ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage ou éteindre la webcam d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit ; `set_nickname` ou `remove_avatar` sur un autre ; `clear_tagline`, `remove_link`, sur lui-même aussi sans être admin) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran ou webcam refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
+| `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action dont l'appelant n'a pas le droit, ou qui vise plus haut que lui (canaux et catégories ; réglages des canaux ; `set_server_name`, `set_server_password` ; configuration ; rôles ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage ou éteindre la webcam d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit ; `set_nickname` ou `remove_avatar` sur un autre ; `clear_tagline`, `remove_link`, sur lui-même aussi sans être admin) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran ou webcam refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
 | `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible ; lien absent (`remove_link`), membre sans photo (`remove_avatar`) ; `kick` d'un membre hors ligne ou Invisible hors vocal |
 | `invalid_state` | | action impossible dans l'état courant |
+| `channel_would_open` | | sans être admin, ce changement montrerait un canal à des rôles qui ne le voient pas (F599) |
+| `holds_hidden_channel` | | la catégorie à supprimer contient un canal que l'appelant ne voit pas (F599) |
+| `channel_would_be_hidden` | | l'appelant ne verrait pas ce qu'il crée à cet endroit (F599) |
 | `role_cycle` | | parent d'un rôle qui est ce rôle ou en descend (F592) |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
 | `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair |
@@ -1552,13 +1571,13 @@ Version 9 : `forbidden` vaut aussi pour gérer un groupe sans en être le gestio
 
 Version 13 : `forbidden` vaut aussi pour `set_server_theme`, `remove_server_theme` et la cible `theme_background` par un membre ; `not_found`, pour `remove_server_theme` sans thème.
 
-Version 14 : aucun code de plus. `forbidden` vaut aussi pour `set_channel_playback`, `set_playback_enabled` et `get_playback_status` par un membre ; `invalid_state`, pour `set_channel_playback` sur un canal texte. Pour les autres demandes de « Musique et vidéos », voir « Lancement refusé avant l'`ack` » et « Refus » dans cette section ; l'échec d'un lancement n'est pas une erreur mais un `playback_failed`.
+Version 14 : aucun code de plus. `forbidden` vaut aussi pour `set_playback_enabled` et `get_playback_status` par un membre. Pour les autres demandes de « Musique et vidéos », voir « Lancement refusé avant l'`ack` » et « Refus » dans cette section ; l'échec d'un lancement n'est pas une erreur mais un `playback_failed`.
 
-Version 15 : aucun code de plus. `forbidden` vaut aussi pour `move_playback_entry` par un membre.
+Version 15 : aucun code de plus. `forbidden` vaut aussi pour `move_playback_entry` hors de la liste `control`.
 
 Version 16 : aucun code de plus. `forbidden` vaut aussi pour `fetch_offline_members` et `fetch_bans` sans le droit de les lire.
 
-Version 17 : `role_cycle`.
+Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channel_would_be_hidden`.
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
@@ -1660,6 +1679,7 @@ Historique des versions :
 - **V1.15, T257** : version 16 ; `fetch_offline_members`, `fetch_bans`, `offline_members`, `bans` et `members_changed` sont servis. Pas de migration.
 - **V1.15, T262** : l'onglet « Membres » du client demande ces listes, et les relit à chaque `members_changed`. Aucun message ne change.
 - **V1.16, T267** : version 17 ; les messages de « Rôles », `standing` à la place de `role`, `author_role`, `ServerSnapshot.roles`, `filter` de `fetch_offline_members` et `role_cycle`. `set_role` et `role_changed` sont retirés. Migration `0029` (rôles, droits, porteurs ; `admin_keys` y est recopiée).
+- **V1.16, T269** : toujours version 17 ; les messages de « Réglages des canaux », `can` et `own_settings` des canaux, les trois refus de F599 et la limite de 128 Kio de l'état complet. `set_channel_bitrate`, `set_channel_history`, `set_channel_audience`, `set_channel_share`, `set_channel_webcam`, `set_channel_playback`, `set_channel_formatting`, `set_channel_files`, `set_channel_retention`, `default_bitrate_changed` et `default_bitrate` sont retirés. Configuration version 3. Migration `0030` : tous les canaux suivent le serveur, qui prend les valeurs de départ ; `write`, `react` et `speak` ne sont pas encore appliqués.
 
 Limites connues de la V1 :
 

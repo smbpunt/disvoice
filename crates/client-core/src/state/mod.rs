@@ -64,10 +64,10 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
-    GifLibraryState, LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation,
-    ProfileFeatures, RolesView, ServedViews, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
+    AvatarId, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits, GifLibraryState,
+    LinkPreviewSettings, MemberCount, Nickname, OnlineUser, PriorityAttenuation, ProfileFeatures,
+    RolesView, ServedViews, ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo,
+    StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -102,7 +102,6 @@ pub struct ServerState {
     roles: RolesView,
     name: ServerName,
     access: ServerAccess,
-    default_bitrate: Bitrate,
     categories: Vec<CategoryInfo>,
     channels: Vec<ChannelInfo>,
     users: Vec<OnlineUser>,
@@ -175,7 +174,6 @@ impl ServerState {
             roles: server.roles.clone(),
             name: server.name.clone(),
             access: server.access,
-            default_bitrate: server.default_bitrate,
             categories: server.categories.clone(),
             channels: server.channels.clone(),
             users: near::by_id(&server.users),
@@ -216,7 +214,6 @@ impl ServerState {
             ServerMessage::Roles(event) => self.role_event(event),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
             ServerMessage::ServerAccessChanged { access } => self.access = *access,
-            ServerMessage::DefaultBitrateChanged { bitrate } => self.default_bitrate = *bitrate,
             ServerMessage::ViewRefreshed { server } => self.view_refreshed(server, now),
             ServerMessage::LayoutChanged {
                 categories,
@@ -248,8 +245,8 @@ impl ServerState {
             | ServerMessage::CleanupApplied { .. } => {}
             // Protocol 14 (music and videos): `playback.rs`.
             ServerMessage::Playback(event) => self.playback_event(event, now),
-            // Protocol 16: pages of the administration, not a state.
-            ServerMessage::Members(_) => {}
+            // Protocols 16 and 17: pages of the administration, not a state.
+            ServerMessage::Members(_) | ServerMessage::Settings(_) => {}
             // Protocol 13 (theme of the server): `theme.rs`.
             ServerMessage::Theme(event) => self.theme_event(event),
             // Protocol 12 (several videos): `video.rs`.

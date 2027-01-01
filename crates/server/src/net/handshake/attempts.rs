@@ -68,6 +68,9 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::FilesNotAllowed
         | ErrorCode::FileTooLarge { .. }
         | ErrorCode::StorageQuotaReached { .. }

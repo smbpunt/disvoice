@@ -3,11 +3,11 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelId, CleanupCount};
+use disvoice_protocol::{ChannelId, CleanupCount, RoleKind, RoleName};
 
 use super::document::ConfigDocument;
 use super::parse::parse;
-use super::plan::MessageCounts;
+use super::plan::ServerFacts;
 
 mod attenuation;
 mod diff;
@@ -21,6 +21,7 @@ mod profile;
 mod roundtrip;
 mod rules;
 mod server_photo;
+mod settings;
 mod video;
 
 pub(super) const KEY_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -29,13 +30,11 @@ pub(super) const KEY_C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccc
 /// File as an admin would have annotated it: each useful line is
 /// preceded by a comment, some at the end of the line.
 pub(super) const FIXTURE: &str = r#"# Mes notes sur ce serveur.
-config_version = 2
+config_version = 3
 # Le nom.
 name = "Mon serveur"
 # Le maximum.
 max_users = 50
-# Le débit.
-default_bitrate_kbps = 64
 # Les admins.
 admins = ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
 
@@ -47,6 +46,39 @@ bind_address = "0.0.0.0"
 websocket_port = 7443
 # Le port audio.
 audio_port = 7444
+
+# Tous les canaux.
+[defaults]
+# Qui voit.
+view = ["Membre"]
+# Qui écrit.
+write = ["Membre"]
+# Qui réagit.
+react = ["Membre"]
+# Qui envoie.
+send_files = ["Membre"]
+# Qui crie.
+mention_everyone = []   # les admins
+# Qui parle.
+speak = ["Membre"]
+# Qui partage.
+share = ["Membre"]
+# Qui se montre.
+webcam = ["Membre"]
+# Qui met la musique.
+launch = ["Membre"]
+# Qui la contrôle.
+control = []
+# L'historique.
+history = "since_join"
+# La mise en forme.
+formatting = "enabled"
+# Les fichiers.
+keep_files = "forever"
+# Les messages.
+keep_messages = "forever"
+# Le débit.
+bitrate_kbps = 64
 
 # Un fâcheux.
 [[bans]]
@@ -66,11 +98,11 @@ type = "text"
 # Son historique.
 history = "since_join"   # ou "full"
 # Son accès.
-audience = "everyone"    # ou "admins"
+view = ["Tout le monde"]    # ou []
 # Sa mise en forme.
 formatting = "enabled"   # ou "disabled"
 # Ses fichiers.
-files = "everyone"       # ou "admins", "nobody"
+send_files = ["Raid"]       # ou []
 
 # La catégorie générale.
 [[categories]]
@@ -147,8 +179,9 @@ pub(super) fn assert_fully_commented(text: &str) {
     }
 }
 
-/// Number of messages per channel, what a retention removes, and what
-/// the retention of the direct messages removes, in memory.
+/// Roles of a new server and « Raid »; number of messages per channel, what a
+/// retention removes, and what the retention of the direct messages removes, in
+/// memory.
 #[derive(Default)]
 pub(super) struct Counts(
     pub(super) HashMap<ChannelId, u64>,
@@ -156,7 +189,17 @@ pub(super) struct Counts(
     pub(super) CleanupCount,
 );
 
-impl MessageCounts for Counts {
+impl ServerFacts for Counts {
+    fn role_kind(&self, name: &RoleName) -> Option<RoleKind> {
+        match name.as_str() {
+            "Admin" => Some(RoleKind::Admin),
+            "Visiteur" => Some(RoleKind::Visitor),
+            "Tout le monde" => Some(RoleKind::Everyone),
+            "Membre" | "Raid" => Some(RoleKind::Custom),
+            _ => None,
+        }
+    }
+
     fn message_count(&self, channel: ChannelId) -> u64 {
         self.0.get(&channel).copied().unwrap_or(0)
     }

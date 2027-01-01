@@ -17,8 +17,7 @@ mod members;
 pub(crate) mod parts;
 mod server;
 
-pub(super) use channel_settings::POLICIES;
-pub use channel_settings::{ChannelSettingsView, VoiceSettingsView};
+pub use channel_settings::ChannelSettingsView;
 pub use channels::{AdminCategoryView, AdminChannelView, AdminChannelsView, AdminGroupView};
 pub use member_types::{
     AdminMemberView, AdminMembersView, BanOption, BanView, BannedView, MemberCommandsView,

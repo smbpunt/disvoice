@@ -71,14 +71,7 @@ pub(crate) async fn dispatch(
         | ClientMessage::CreateChannel { .. }
         | ClientMessage::RenameChannel { .. }
         | ClientMessage::MoveChannel { .. }
-        | ClientMessage::DeleteChannel { .. }
-        | ClientMessage::SetChannelBitrate { .. }
-        | ClientMessage::SetChannelHistory { .. }
-        | ClientMessage::SetChannelAudience { .. }
-        | ClientMessage::SetChannelShare { .. }
-        | ClientMessage::SetChannelFormatting { .. }) => {
-            layout::handle(context, caller, message).await
-        }
+        | ClientMessage::DeleteChannel { .. }) => layout::handle(context, caller, message).await,
         ClientMessage::JoinVoice {
             channel_id,
             self_voice,
@@ -163,6 +156,9 @@ pub(crate) async fn dispatch(
         }
         ClientMessage::Unban { public_key } => moderation::unban(context, caller, public_key).await,
         ClientMessage::Roles(request) => crate::roles::handle(context, caller, request).await,
+        ClientMessage::Settings(request) => {
+            crate::channel_settings::handle(context, caller, request).await
+        }
         ClientMessage::SetServerName { name } => {
             administration::set_server_name(context, caller, name).await
         }

@@ -36,7 +36,7 @@ fn limits_out_of_range_are_refused() {
 
 /// `view_refreshed` frame, its snapshot modified by `change`.
 fn refreshed(change: impl FnOnce(&mut Value)) -> Value {
-    let mut server = json!({"name": "s", "access": "public", "default_bitrate": 64, "roles": crate::types::tests_v17::roles_json(),
+    let mut server = json!({"name": "s", "access": "public", "roles": crate::types::tests_v17::roles_json(),
         "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
         "shares": [], "playbacks": [], "webcams": [{"user_id": 4, "channel_id": 2}],
         "video_limits": limits_json(), "priority_attenuation_percent": 70,

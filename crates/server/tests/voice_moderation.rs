@@ -10,9 +10,10 @@ mod voice_common;
 use std::time::Duration;
 
 use common::Client;
+use common::settings::{Whom, allow};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, ErrorCode, MessageBody, ServerMessage, ServerMute,
+    ChannelAction, ChannelId, ClientMessage, ErrorCode, MessageBody, ServerMessage, ServerMute,
     SpeakingState, UserId,
 };
 use voice_common::{Member, Speaker, VoiceServer, converse, start_with_admin};
@@ -127,7 +128,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     let (lobby, reserved) = (server.lobby, server.other);
     admin
         .connection
-        .set_channel_audience(reserved, ChannelAudience::Admins)
+        .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     drop(admin);

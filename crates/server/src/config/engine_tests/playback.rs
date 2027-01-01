@@ -3,7 +3,7 @@
 //! read, rendered, compared, planned without deletion, described and
 //! patched.
 
-use disvoice_protocol::{ChannelKind, FeatureState, PlaybackPolicy, PublicKey, SharePolicy};
+use disvoice_protocol::{FeatureState, PublicKey};
 use toml_edit::DocumentMut;
 
 use super::super::diff::{Change, diff};
@@ -11,7 +11,7 @@ use super::super::parse::{Problem, parse};
 use super::super::patch::patch;
 use super::super::plan::Plan;
 use super::super::render::render;
-use super::{Counts, FIXTURE, assert_fully_commented, doc, edited};
+use super::{Counts, FIXTURE, assert_fully_commented, doc};
 use crate::playback::settings::{CompanionKey, PlaybackSettings};
 
 /// Public keys of the first two test vectors of RFC 8032.
@@ -169,92 +169,4 @@ fn the_section_is_patched_both_ways() {
     let changed = patched(&noted, &with_key(OTHER_KEY));
     let expected = format!("# Ma clé.\ncompanion_key = \"{OTHER_KEY}\" # NAS");
     assert!(changed.contains(&expected), "{changed}");
-}
-
-/// The fixture whose voice channel « Partie » has this right.
-fn with_right(value: &str) -> String {
-    edited(
-        "bitrate_kbps = 96\n",
-        &format!("bitrate_kbps = 96\nplayback = {value}\n"),
-    )
-}
-
-/// F541: the right of a voice channel, everyone when absent, always written,
-/// apart from those to share and to send a webcam; described and patched.
-#[test]
-fn the_right_of_a_channel_is_read_planned_and_patched() {
-    let right = |text: &str| match doc(text).categories()[1].channels[0].settings.kind {
-        ChannelKind::Voice {
-            share,
-            webcam,
-            playback,
-            ..
-        } => {
-            assert_eq!([share, webcam], [SharePolicy::Everyone; 2]);
-            playback
-        }
-        ChannelKind::Text => panic!("voice expected"),
-    };
-    assert_eq!(right(FIXTURE), PlaybackPolicy::Everyone);
-    let rendered = render(&doc(FIXTURE));
-    assert_eq!(rendered.matches("\nplayback = \"everyone\"").count(), 2);
-    for (value, policy, text) in [
-        (
-            "\"admins\"",
-            PlaybackPolicy::Admins,
-            "musique et vidéos réservées aux admins",
-        ),
-        (
-            "\"nobody\"",
-            PlaybackPolicy::Nobody,
-            "musique et vidéos interdites, aux admins aussi",
-        ),
-    ] {
-        let after = with_right(value);
-        assert_eq!(right(&after), policy);
-        assert_eq!(doc(&render(&doc(&after))), doc(&after));
-        assert_fully_commented(&render(&doc(&after)));
-        let expected = format!("modifie #Partie : {text}");
-        assert_eq!(planned(FIXTURE, &after), [expected]);
-        let back = patched(&patched(FIXTURE, &after), FIXTURE);
-        assert_eq!(right(&back), PlaybackPolicy::Everyone);
-    }
-}
-
-/// A new channel says its right when it is not the default one.
-#[test]
-fn a_created_channel_says_its_playback_right() {
-    let created = |right: &str| {
-        let block =
-            format!("[[channels]]\nname = \"scène\"\ntype = \"voice\"\n{right}\n# L'accueil.");
-        let lines = planned(FIXTURE, &edited("# L'accueil.", &block));
-        lines.into_iter().find(|l| l.starts_with("crée")).unwrap()
-    };
-    assert!(!created("").contains("musique"));
-    let admins = created("playback = \"admins\"\n");
-    assert!(
-        admins.ends_with("musique et vidéos réservées aux admins"),
-        "{admins}"
-    );
-}
-
-#[test]
-fn a_text_channel_or_an_unknown_word_is_refused_with_its_line() {
-    let line = |text: &str| {
-        let found = |line: &str| line.starts_with("playback");
-        text.lines().position(found).unwrap() + 1
-    };
-    let text = edited(
-        "type = \"text\"\n",
-        "type = \"text\"\nplayback = \"everyone\"\n",
-    );
-    let error = parse(&text).unwrap_err();
-    assert_eq!(error.location.line, line(&text));
-    let reason = "un canal texte ne joue ni musique ni vidéo".to_owned();
-    let field = "playback";
-    assert_eq!(error.problem, Problem::InvalidValue { field, reason });
-    let unknown = with_right("\"members\"");
-    let error = parse(&unknown).unwrap_err();
-    assert_eq!(error.location.line, line(&unknown));
-    assert!(error.to_string().contains("\"nobody\" attendu"), "{error}");
 }

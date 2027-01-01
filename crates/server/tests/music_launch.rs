@@ -11,6 +11,7 @@ mod raw_common;
 mod youtube_common;
 
 use common::fake_site::Route;
+use common::settings::Whom;
 use disvoice_protocol::PlaybackFailure::{
     self, AdultsOnly, Live, MusicUnavailable, NoLongerAllowed, NotFound, NotPlayable, RateLimited,
     TooLong,
@@ -18,7 +19,7 @@ use disvoice_protocol::PlaybackFailure::{
 use disvoice_protocol::companion::CompanionFailure;
 use disvoice_protocol::{
     ErrorCode, MessageContent, PlaybackAction, PlaybackMedia, PlaybackNote, PlaybackOutcome,
-    PlaybackPolicy, PlaybackState, PlaybackTarget, ServerMessage, VideoId,
+    PlaybackState, PlaybackTarget, ServerMessage, VideoId,
 };
 use music_common::{accepted, connected, failed, lasts, launched, music, pass, queued};
 use play_common::{Refused, at, control, join, launch, leave, plays, video, watch};
@@ -175,11 +176,11 @@ async fn the_rights_are_those_of_a_video() {
     let (got, _) = launch(&mut alice, request()).await;
     assert_eq!(got, refused(ErrorCode::InvalidState), "out of voice");
     join(&mut alice, salon).await.unwrap();
-    let admins = PlaybackPolicy::Admins;
+    let admins = Whom::Admins;
     set_right(&mut bench.root, salon, admins).await.unwrap();
     let (got, _) = launch(&mut alice, request()).await;
     assert_eq!(got, refused(ErrorCode::Forbidden));
-    let everyone = PlaybackPolicy::Everyone;
+    let everyone = Whom::Everyone;
     set_right(&mut bench.root, salon, everyone).await.unwrap();
     let off = playback_common::OFF;
     switch(&mut bench.root, off).await.unwrap();

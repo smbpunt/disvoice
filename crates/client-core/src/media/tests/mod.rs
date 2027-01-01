@@ -34,6 +34,9 @@ use codecs::TestCodecs;
 use proxy::LossyProxy;
 use watching::{first_frame_of, frames_until, frames_while};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../server/tests/open_defaults.toml");
+
 /// Maximum delay of condition waits: wide, so that a slow or loaded
 /// machine (2-core CI runner, software OpenH264 at 1080p)
 /// takes longer without failing the test. No assertion
@@ -53,9 +56,9 @@ fn small() -> FrameSize {
 /// Server with a "lounge" voice channel.
 async fn server(data: &TempDir) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        &format!("name = \"Test\"\nmax_users = 10\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"),
     )
     .unwrap();
     start(ServerOptions::new(config, data.path().to_path_buf()))

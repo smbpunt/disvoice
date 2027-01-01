@@ -63,8 +63,12 @@ fn a_page_names_the_pins_it_does_not_hold<S: Setup>(mut store: S) {
 /// is, and a reserved channel is not found.
 fn an_unreadable_pin_is_not_named<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let audience = ChannelAudience::Everyone;
-    let full = create_channel(&mut store, "complet", HistoryMode::Full, audience);
+    let full = create_channel(
+        &mut store,
+        "complet",
+        HistoryMode::Full,
+        OwnSettings::default(),
+    );
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let shared = post(&mut store, member(alice), full, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");
@@ -87,12 +91,7 @@ fn an_unreadable_pin_is_not_named<S: Setup>(mut store: S) {
     assert_eq!(named(&store, carol, channel), [fresh]);
     let listed = pins(&store, reading(carol), channel, None).unwrap();
     assert_eq!(listed.messages.len(), 1, "as the list of the pins");
-    let reserved = create_channel(
-        &mut store,
-        "secret",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let hidden = anchored(&store, reading(carol), reserved, HistoryAnchor::Latest);
     let hidden = hidden.map(|_| ()).map_err(ErrorCode::from);
     assert_eq!(hidden, Err(ErrorCode::NotFound));

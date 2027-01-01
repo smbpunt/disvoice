@@ -2,9 +2,7 @@
 //! channel, what it shows and when it closes.
 
 use crate::state::Role;
-use disvoice_protocol::{
-    ChannelAudience, PlaybackAction, PlaybackMedia, PlaybackRequest, VoiceLeaveReason,
-};
+use disvoice_protocol::{PlaybackAction, PlaybackMedia, PlaybackRequest, VoiceLeaveReason};
 
 use super::super::DISCUSSION;
 use super::super::alerts::{JEUX, voice_left, with_voice_channel};
@@ -103,7 +101,7 @@ fn the_queue_lists_what_waits_and_removes_mine() {
 #[test]
 fn an_admin_opens_the_queue_of_another_channel() {
     let mut rig = Rig::new(Role::Member);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     let plays = |rig: &mut Rig, room| {
         let video = item(7, VIDEO, BOB);
         rig.told(started(current_in(room, video, PlaybackState::Playing, 0)));
@@ -117,7 +115,7 @@ fn an_admin_opens_the_queue_of_another_channel() {
     assert_eq!((queue(&rig), rig.sent.len()), (None, 0));
 
     let mut rig = Rig::new(Role::Admin);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     plays(&mut rig, JEUX);
     let open = entries(&mut rig, JEUX).remove(0).1;
     rig.intent(open);
@@ -147,7 +145,7 @@ fn leaving_the_channel_closes_its_queue() {
 #[test]
 fn a_cut_asks_the_queue_again_or_closes_it() {
     let mut rig = Rig::new(Role::Admin);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     order(&mut rig, JEUX, PlaybackOrder::OpenQueue(VIDEO));
     rig.sent.clear();
     rig.event(ServerEventKind::Synchronized);

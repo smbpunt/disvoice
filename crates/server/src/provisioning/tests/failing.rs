@@ -1,22 +1,26 @@
 //! All or nothing: a storage that fails at the n-th write, for each
 //! n, leaves the database intact.
 
+use std::sync::Arc;
+
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, Position, PublicKey,
-    ServerName, Timestamp,
+    CategoryId, CategoryName, ChannelId, Position, PublicKey, ServerName, Timestamp,
 };
 
 use super::*;
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::password::PasswordDigest;
+use crate::channel_settings::DefaultSettings;
 use crate::config::MaxUsers;
-use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter, DefaultsWriter};
 use crate::link_preview::domains::DomainLists;
 use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{BanRecord, BanWriter};
 use crate::playback::settings::{CompanionKey, PlaybackSettingsWriter};
 use crate::provisioning::{apply, plan_text, read_state};
-use crate::server_info::{Layout, LayoutStore};
+use crate::rights::{Channels, Roles};
+use crate::roles::RolesReader;
+use crate::server_info::{Layout, LayoutStore, StoredCategory, StoredChannel};
 use crate::storage::memory::MemoryStore;
 use crate::storage::{SqliteStore, StoreError};
 
@@ -40,6 +44,15 @@ impl<S: LayoutStore> LayoutStore for Failing<'_, S> {
     fn layout(&self) -> Result<Layout, StoreError> {
         self.inner.layout()
     }
+    fn channels_now(&self) -> Result<Arc<Channels>, StoreError> {
+        self.inner.channels_now()
+    }
+}
+
+impl<S: RolesReader> RolesReader for Failing<'_, S> {
+    fn roles_now(&self) -> Result<Arc<Roles>, StoreError> {
+        self.inner.roles_now()
+    }
 }
 
 impl<S: CategoryWriter> CategoryWriter for Failing<'_, S> {
@@ -51,7 +64,7 @@ impl<S: CategoryWriter> CategoryWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.insert_category(name, position)
     }
-    fn save_categories(&mut self, categories: &[CategoryInfo]) -> Result<(), StoreError> {
+    fn save_categories(&mut self, categories: &[StoredCategory]) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.save_categories(categories)
     }
@@ -66,13 +79,20 @@ impl<S: ChannelWriter> ChannelWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.insert_channel(draft)
     }
-    fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
+    fn save_channels(&mut self, channels: &[StoredChannel]) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.save_channels(channels)
     }
     fn delete_channel(&mut self, id: ChannelId) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.delete_channel(id)
+    }
+}
+
+impl<S: DefaultsWriter> DefaultsWriter for Failing<'_, S> {
+    fn save_defaults(&mut self, defaults: &DefaultSettings) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.save_defaults(defaults)
     }
 }
 
@@ -116,10 +136,6 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.set_max_users(max_users)
-    }
-    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
-        self.spend()?;
-        self.inner.set_default_bitrate(bitrate)
     }
     fn set_video_limits(
         &mut self,

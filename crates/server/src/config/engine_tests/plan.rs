@@ -40,7 +40,7 @@ fn plan_describes_each_change_in_plain_words() {
             "modifie le réseau, pris en compte au prochain redémarrage seulement",
             "ajoute l'admin cccc…cccc",
             "renomme #Partie en #Tournoi, historique conservé",
-            "modifie #Tournoi : débit 96 → 128 kbit/s",
+            "modifie #Tournoi : débit 128 kbit/s",
         ]
     );
     assert!(!plan.has_deletions());
@@ -91,13 +91,13 @@ fn changing_the_type_of_an_existing_channel_is_refused() {
 #[test]
 fn a_shortened_retention_that_removes_is_a_deletion() {
     let target = edited(
-        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
-        "files = \"everyone\"\nkeep_messages = 30\nkeep_files = 7",
+        "send_files = [\"Raid\"]       # ou []",
+        "send_files = [\"Raid\"]\nkeep_messages = 30\nkeep_files = 7",
     );
     let quiet = plan(&target, &Counts::default()).unwrap();
     assert_eq!(
         quiet.lines(),
-        ["modifie #accueil : messages gardés 30 jours, fichiers gardés 7 jours"]
+        ["modifie #accueil : fichiers gardés 7 jours, messages gardés 30 jours"]
     );
     assert!(!quiet.has_deletions());
     let mut counts = Counts::default();
@@ -111,7 +111,7 @@ fn a_shortened_retention_that_removes_is_a_deletion() {
     assert_eq!(
         cutting.lines(),
         [
-            "modifie #accueil : messages gardés 30 jours, fichiers gardés 7 jours : \
+            "modifie #accueil : fichiers gardés 7 jours, messages gardés 30 jours : \
              supprime 1240 messages et 85 fichiers"
         ]
     );

@@ -33,9 +33,6 @@ pub(crate) async fn handle(
             let video = VideoId::webcam(user_id);
             stop(context, caller, video, ShareEnd::Requested).await
         }
-        VideoRequest::SetChannelWebcam { channel_id, policy } => {
-            crate::layout::set_webcam(context, caller, channel_id, policy).await
-        }
         VideoRequest::SetVideoLimits { limits } => {
             crate::video_limits::set(context, caller, limits).await
         }

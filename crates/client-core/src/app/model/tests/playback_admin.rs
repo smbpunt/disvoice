@@ -1,18 +1,16 @@
-//! Music and videos in the admin menu (F541, F542): the right of each voice
-//! channel and the switch of the server, as the server last told them; state of
-//! the music program (F546).
+//! Music and videos in the admin menu (F542): the switch of the
+//! server, as it last told it; state of the music program (F546).
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ChannelKind, ClientMessage, CompanionState, DirectEvent, ErrorCode, FeatureState,
-    PlaybackEvent, PlaybackPolicy, PlaybackRequest, ServerFeatures, ServerMessage,
+    ClientMessage, CompanionState, DirectEvent, ErrorCode, FeatureState, PlaybackEvent,
+    PlaybackRequest, ServerFeatures, ServerMessage,
     companion::{CompanionFault, CompanionVersion},
 };
 
-use super::admin_channels::open_settings;
-use super::{DISCUSSION, Harness, SALON, channel, welcome};
+use super::{Harness, welcome};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, AdminTab, Intent};
+use crate::app::intent::{AdminIntent, AdminServerIntent, AdminTab, Intent};
 use crate::app::view::{AdminView, ModalView, SelectView};
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerEventKind, ServerId};
@@ -33,12 +31,6 @@ fn admin_view(harness: &Harness) -> Option<AdminView> {
         Some(ModalView::Admin(view)) => Some(*view),
         Some(_) | None => None,
     }
-}
-
-fn right(harness: &mut Harness) -> SelectView {
-    assert!(open_settings(harness, DISCUSSION).voice.is_none());
-    let salon = open_settings(harness, SALON);
-    salon.voice.expect("voice channel").playback
 }
 
 fn switch(harness: &Harness) -> SelectView {
@@ -77,45 +69,6 @@ fn refused(harness: &mut Harness, action: AdminAction) -> String {
 }
 
 #[test]
-fn an_admin_sets_who_may_launch_in_a_voice_channel() {
-    let mut harness = menu(Role::Admin, AdminTab::Channels);
-    let shown = right(&mut harness);
-    assert_eq!(shown.value, "Tout le monde");
-    assert_eq!(
-        labels(&shown),
-        ["Tout le monde", "Admins seulement", "Personne"]
-    );
-    let commands = harness.choose(&shown, "Personne");
-    let (request, action) = asked(&commands);
-    let expected = PlaybackRequest::SetChannelPlayback {
-        channel_id: channel(SALON),
-        policy: PlaybackPolicy::Nobody,
-    };
-    assert_eq!(request, expected);
-    assert_eq!(right(&mut harness).value, "Tout le monde", "not told yet");
-    let text = refused(&mut harness, action);
-    assert!(
-        text.starts_with("Droit de lancer musique et vidéos : "),
-        "{text}"
-    );
-    // Changed elsewhere: another admin, or the file.
-    let state = harness.states.servers.get(&A).expect("server");
-    let categories = state.categories().to_vec();
-    let mut channels = state.channels().to_vec();
-    for channel in &mut channels {
-        if let ChannelKind::Voice { playback, .. } = &mut channel.kind {
-            *playback = PlaybackPolicy::Admins;
-        }
-    }
-    let layout = ServerMessage::LayoutChanged {
-        categories,
-        channels,
-    };
-    harness.message(A, layout);
-    assert_eq!(right(&mut harness).value, "Admins seulement");
-}
-
-#[test]
 fn an_admin_switches_the_function_off_for_the_server() {
     let mut harness = menu(Role::Admin, AdminTab::Server);
     let shown = switch(&harness);
@@ -142,15 +95,9 @@ fn an_admin_switches_the_function_off_for_the_server() {
 
 #[test]
 fn only_an_admin_has_these_settings() {
-    let actions = [
-        AdminIntent::Channels(AdminChannelIntent::SetChannelPlayback(
-            channel(SALON),
-            PlaybackPolicy::Nobody,
-        )),
-        AdminIntent::Server(AdminServerIntent::SetPlaybackEnabled(
-            FeatureState::Disabled,
-        )),
-    ];
+    let actions = [AdminIntent::Server(AdminServerIntent::SetPlaybackEnabled(
+        FeatureState::Disabled,
+    ))];
     let mut member = menu(Role::Member, AdminTab::Server);
     let mut demoted = menu(Role::Admin, AdminTab::Server);
     assert!(admin_view(&demoted).is_some());

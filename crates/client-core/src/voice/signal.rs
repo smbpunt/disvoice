@@ -57,7 +57,7 @@ impl VoiceSignal {
             | ServerMessage::Roles(_)
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
-            | ServerMessage::DefaultBitrateChanged { .. }
+            | ServerMessage::Settings(_)
             | ServerMessage::LayoutChanged { .. }
             | ServerMessage::ViewRefreshed { .. }
             | ServerMessage::VoiceJoined { .. }

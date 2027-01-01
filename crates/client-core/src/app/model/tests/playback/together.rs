@@ -2,8 +2,8 @@
 //! button and what a click sends.
 
 use disvoice_protocol::{
-    ChannelKind, DirectEvent, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, MessageBody,
-    MessageContent, PlaybackPolicy, PlaybackTarget, VoiceLeaveReason,
+    ChannelAction, DirectEvent, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent,
+    MessageBody, MessageContent, PlaybackTarget, VoiceLeaveReason,
 };
 
 use super::super::alerts::{notice, voice_left};
@@ -16,6 +16,7 @@ use crate::app::view::{LinkPreviewView, WatchTogetherView};
 use crate::servers::{ConnectionStatus, RequestError};
 use crate::state::conversations::fixtures::{direct, group_of, participant};
 use crate::state::preview_fixtures::{image, page, video};
+use crate::state::rights::fixtures::without;
 
 /// Message of bob whose preview is tried.
 const LINKED: u64 = 50;
@@ -74,14 +75,13 @@ fn clicked(rig: &mut Rig) -> Vec<Command> {
     commands
 }
 
-fn right(rig: &mut Rig, policy: PlaybackPolicy) {
+/// The list "Lancer musique et vidéos" of the voice channel lets me out.
+fn right_withdrawn(rig: &mut Rig) {
     let state = rig.harness.states.servers.get(&A).expect("server");
     let categories = state.categories().to_vec();
     let mut channels = state.channels().to_vec();
     for channel in &mut channels {
-        if let ChannelKind::Voice { playback, .. } = &mut channel.kind {
-            *playback = policy;
-        }
+        channel.can = without(channel.can, &[ChannelAction::Launch]);
     }
     let layout = ServerMessage::LayoutChanged {
         categories,
@@ -162,23 +162,15 @@ fn offline_it_is_greyed_with_the_reason() {
     assert_eq!(greyed(&mut rig), "Pas connecté au serveur");
 }
 
-/// F541: "nobody" holds for the admins too.
+/// F541, F604: what the server says of the channel decides.
 #[test]
 fn without_the_right_it_is_greyed_with_the_reason() {
-    let refused = [
-        (Role::Member, PlaybackPolicy::Admins),
-        (Role::Member, PlaybackPolicy::Nobody),
-        (Role::Admin, PlaybackPolicy::Nobody),
-    ];
-    for (role, policy) in refused {
-        let mut rig = with_video(role);
-        right(&mut rig, policy);
-        let why = greyed(&mut rig);
-        assert!(why.starts_with("Le droit de ce canal vocal"), "{why}");
-    }
-    let mut rig = with_video(Role::Admin);
-    right(&mut rig, PlaybackPolicy::Admins);
+    let mut rig = with_video(Role::Member);
     assert_eq!(clicked(&mut rig).len(), 1);
+    let mut rig = with_video(Role::Member);
+    right_withdrawn(&mut rig);
+    let why = greyed(&mut rig);
+    assert!(why.starts_with("Le droit de ce canal vocal"), "{why}");
 }
 
 /// F542: absent, not greyed.

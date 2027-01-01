@@ -15,24 +15,55 @@ mod server_theme;
 mod storage;
 
 use std::collections::{BTreeSet, HashMap};
+use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
-    ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, RoleId, Timestamp,
-    UserId, VideoLimits,
+    AdminToken, BanExpiry, CategoryId, ChannelId, Id, Nickname, NicknameKey, Position, PublicKey,
+    RoleId, Timestamp, UserId, VideoLimits,
 };
 
 use super::StoreError;
 use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::login::{BanLookup, UserLookup, UserRecord, UserWriter};
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings, NewChannel};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::starting;
 use crate::config::MaxUsers;
 use crate::moderation::AdminKeys;
 use crate::rights::fixtures::{Rank, one_per_right};
-use crate::rights::{HistoryFloor, Roles};
+use crate::rights::{Channels, HistoryFloor, Roles};
 use crate::roles::{RolesReader, powers_in};
-use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
+use crate::server_info::{
+    Layout, LayoutStore, ServerSettings, SettingsStore, StoredCategory, StoredChannel,
+};
+
+/// Categories and channels, open to everyone unless a test says otherwise.
+#[derive(Debug, Clone)]
+struct MemoryLayout(Layout);
+
+impl Default for MemoryLayout {
+    fn default() -> Self {
+        Self(Layout {
+            defaults: starting(),
+            ..Layout::default()
+        })
+    }
+}
+
+impl Deref for MemoryLayout {
+    type Target = Layout;
+
+    fn deref(&self) -> &Layout {
+        &self.0
+    }
+}
+
+impl DerefMut for MemoryLayout {
+    fn deref_mut(&mut self) -> &mut Layout {
+        &mut self.0
+    }
+}
 
 /// In-memory database.
 #[derive(Debug, Clone, Default)]
@@ -49,7 +80,7 @@ pub(crate) struct MemoryStore {
     bans: Vec<(PublicKey, BanExpiry)>,
     settings: Option<ServerSettings>,
     admin_token: Option<AdminToken>,
-    layout: Layout,
+    layout: MemoryLayout,
     messages: Vec<chat::StoredMessage>,
     read_states: HashMap<(UserId, ChannelId), disvoice_protocol::MessageId>,
     /// Reactions, from oldest to newest.
@@ -123,18 +154,13 @@ impl MemoryStore {
     ) -> Result<(), StoreError> {
         for (index, channel) in channels.iter().enumerate() {
             let id: ChannelId = Self::next_id(self.layout.channels.len())?;
-            self.layout.channels.push(ChannelInfo {
+            self.layout.channels.push(StoredChannel {
                 id,
                 category_id: category,
                 name: channel.name.clone(),
-                kind: channel.kind,
+                channel_type: channel.channel_type,
                 position: Position(index as u32),
-                history: HistoryMode::default(),
-                audience: ChannelAudience::default(),
-                formatting: disvoice_protocol::ChannelFormatting::Enabled,
-                files: disvoice_protocol::FilePolicy::default(),
-                keep_files: disvoice_protocol::Retention::default(),
-                keep_messages: disvoice_protocol::Retention::default(),
+                own: OwnSettings::default(),
             });
         }
         Ok(())
@@ -235,7 +261,6 @@ impl BootstrapStore for MemoryStore {
             name: settings.name.clone(),
             password: settings.password.clone(),
             max_users: MaxUsers::DEFAULT,
-            default_bitrate: Bitrate::DEFAULT,
             video: VideoLimits::default(),
             priority_attenuation: disvoice_protocol::PriorityAttenuation::DEFAULT,
             limits: crate::files::default_limits(),
@@ -251,10 +276,11 @@ impl BootstrapStore for MemoryStore {
         self.push_channels(None, &layout.channels)?;
         for (index, category) in layout.categories.iter().enumerate() {
             let id: CategoryId = Self::next_id(self.layout.categories.len())?;
-            self.layout.categories.push(CategoryInfo {
+            self.layout.categories.push(StoredCategory {
                 id,
                 name: category.name.clone(),
                 position: Position(index as u32),
+                own: OwnSettings::default(),
             });
             self.push_channels(Some(id), &category.channels)?;
         }
@@ -270,6 +296,11 @@ impl SettingsStore for MemoryStore {
 
 impl LayoutStore for MemoryStore {
     fn layout(&self) -> Result<Layout, StoreError> {
-        Ok(self.layout.clone())
+        Ok(self.layout.0.clone())
+    }
+
+    fn channels_now(&self) -> Result<Arc<Channels>, StoreError> {
+        let roles = self.roles_now()?;
+        Ok(Arc::new(Channels::new(self.layout()?, &roles)))
     }
 }

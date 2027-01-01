@@ -2,11 +2,13 @@
 //! storage.
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, ChangeAction, ChannelAudience, ChannelId, ChannelKind, DeletionPolicy,
+    BanExpiry, Bitrate, ChangeAction, ChannelAction, ChannelId, ChannelType, DeletionPolicy,
     HistoryMode, ServerName, Timestamp,
 };
 
 use super::*;
+use crate::channel_settings::fixtures::full_draft;
+use crate::channel_settings::{Inherited, OwnSettings};
 use crate::config::{BanEntry, parse};
 use crate::provisioning::backup::{KEPT_BACKUPS, back_up};
 use crate::provisioning::{ProvisioningError, apply_text, current_config, plan_text, read_state};
@@ -34,17 +36,10 @@ fn reads_the_state<S: Store>(store: S) {
 /// comments rather than being refused.
 fn large_state_drops_comments<S: Store>(mut store: S) {
     for index in 0..80 {
+        let draft = full_draft(&format!("canal-{index}"), OwnSettings::default());
         let draft = crate::layout::ChannelDraft {
-            category_id: None,
-            name: disvoice_protocol::ChannelName::new(format!("canal-{index}")).unwrap(),
-            kind: ChannelKind::Text,
             position: disvoice_protocol::Position(index + 1),
-            history: HistoryMode::SinceJoin,
-            audience: ChannelAudience::Everyone,
-            formatting: disvoice_protocol::ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
+            ..draft
         };
         store.insert_channel(&draft).unwrap();
     }
@@ -115,20 +110,22 @@ fn plan_changes_nothing_in_sqlite() {
 /// moved, channel set, #discussion deleted.
 pub(super) fn full_target() -> String {
     format!(
-        "config_version = 2\nname = \"Après\"\nserver_photo = false\nmax_users = 3\n\
-         default_bitrate_kbps = 96\n\
+        "config_version = 3\nname = \"Après\"\nserver_photo = false\nmax_users = 3\n\
          admins = [\"{admin}\", \"{other}\"]\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{defaults}\
          [[bans]]\npublic_key = \"{banned}\"\n\
          [[channels]]\nid = 1\nname = \"bienvenue\"\ntype = \"text\"\nhistory = \"full\"\n\
          [[categories]]\nname = \"Jeux\"\n\
          [[categories.channels]]\nname = \"partie\"\ntype = \"voice\"\n\
          [[categories]]\nid = 1\nname = \"Général\"\n\
          [[categories.channels]]\nid = 2\nname = \"salon\"\ntype = \"voice\"\n\
-         bitrate_kbps = 64\naudience = \"admins\"\n",
+         bitrate_kbps = 64\nview = []\n",
         admin = admin().to_hex(),
         other = other().to_hex(),
         banned = banned().to_hex(),
+        defaults = STARTING_DEFAULTS
+            .replace("bitrate_kbps = 64", "bitrate_kbps = 96")
+            .replace("launch = [\"Membre\"]", "launch = []"),
     )
 }
 
@@ -147,7 +144,9 @@ fn applies_everything<S: Store>(mut store: S) {
     let settings = state.settings();
     assert_eq!(settings.name.as_str(), "Après");
     assert_eq!(settings.max_users.value(), 3);
-    assert_eq!(settings.default_bitrate.kbps(), 96);
+    assert_eq!(state.defaults().bitrate.kbps(), 96);
+    let launch = state.defaults().allowed.get(ChannelAction::Launch);
+    assert!(launch.as_slice().is_empty());
     assert_eq!(
         settings.server_photo,
         disvoice_protocol::FeatureState::Disabled
@@ -163,21 +162,19 @@ fn applies_everything<S: Store>(mut store: S) {
         (root.id, root.name.as_str()),
         (ChannelId::new(1).ok(), "bienvenue")
     );
-    assert_eq!(root.settings.history, HistoryMode::Full);
+    assert_eq!(root.settings.own.history, Inherited::Own(HistoryMode::Full));
     let names: Vec<&str> = state.categories().iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Jeux", "Général"]);
     let created = &state.categories()[0].channels[0];
     assert_eq!(created.name.as_str(), "partie");
-    let voice_96 = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        share: disvoice_protocol::SharePolicy::Everyone,
-        bitrate: Bitrate::from_kbps(96).unwrap(),
-        webcam: disvoice_protocol::SharePolicy::Everyone,
-    };
-    assert_eq!(created.settings.kind, voice_96);
+    assert_eq!(created.settings.channel_type, ChannelType::Voice);
+    assert_eq!(created.settings.own, Default::default());
     let salon = &state.categories()[1].channels;
     assert_eq!(salon.len(), 1);
-    assert_eq!(salon[0].settings.audience, ChannelAudience::Admins);
+    let salon = &salon[0].settings.own;
+    assert_eq!(salon.bitrate, Inherited::Own(Bitrate::DEFAULT));
+    let view = salon.allowed.get(ChannelAction::View);
+    assert_eq!(view, &Inherited::Own(Default::default()));
     // The renaming keeps the history, the deletion prevails.
     let one = ChannelId::new(1).unwrap();
     assert_eq!(store.message_counts().unwrap(), [(one, 1)]);
@@ -188,13 +185,15 @@ fn applies_everything<S: Store>(mut store: S) {
 fn check_effects(effects: &super::super::Effects) {
     assert_eq!(effects.server_name, ServerName::new("Après").ok());
     assert_eq!(effects.max_users.map(|max| max.value()), Some(3));
-    assert_eq!(effects.default_bitrate, Bitrate::from_kbps(96).ok());
     assert_eq!(effects.admins, [other()]);
     assert_eq!(effects.bans.len(), 1);
     let layout = effects.layout.as_ref().expect("layout changed");
-    let ids: Vec<u64> = layout.after.channels.iter().map(|c| c.id.get()).collect();
-    assert_eq!(ids, [1, 4, 2]);
-    assert_eq!(layout.before.channels.len(), 3);
+    let ids = |access: &crate::view::Access| -> Vec<u64> {
+        let channels = access.channels.iter();
+        channels.map(|(channel, _)| channel.id.get()).collect()
+    };
+    assert_eq!(ids(&layout.after), [1, 4, 2]);
+    assert_eq!(ids(&layout.before), [1, 2, 3]);
 }
 
 #[test]
@@ -259,11 +258,11 @@ fn refusals_before_writing<S: Store>(mut store: S) {
     let unknown = base_toml().replace("id = 3", "id = 99");
     let unknown = request(unknown, current.into(), DeletionPolicy::Allow);
     match apply_text(&mut store, &network(), &unknown) {
-        Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(22)),
+        Err(ProvisioningError::Invalid { line, .. }) => assert_eq!(line, Some(37)),
         other => panic!("unknown identifier expected: {other:?}"),
     }
     let broken = request(
-        "config_version = 2\nname =".to_owned(),
+        "config_version = 3\nname =".to_owned(),
         current.into(),
         DeletionPolicy::Allow,
     );

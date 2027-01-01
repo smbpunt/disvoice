@@ -10,6 +10,7 @@ mod raw_common;
 mod storage_common;
 mod support;
 
+use common::settings::OPEN_DEFAULTS;
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
     BanDuration, ClientMessage, DisconnectReason, ErrorCode, ServerMessage, Status, UserId,
@@ -195,9 +196,9 @@ async fn a_replaced_session_is_dated_through_the_new_one() {
 async fn a_refused_connection_is_not_dated() {
     let admin_client = Client::new();
     let text = format!(
-        "name = \"Plein\"\nmax_users = 2\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Plein\"\nmax_users = 2\nadmins = [\"{}\"]\n\
          {WITH_VOICE}\n[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\n\
-         audio_port = 0\n",
+         audio_port = 0\n{OPEN_DEFAULTS}",
         admin_client.identity.public_key().to_hex()
     );
     let config = Config::from_toml(&text).unwrap();

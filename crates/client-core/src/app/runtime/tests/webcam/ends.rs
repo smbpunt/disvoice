@@ -5,10 +5,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    BanDuration, ChannelId, ClientMessage, Nickname, SharePolicy, VideoDefinition, VideoLimits,
+    BanDuration, ChannelAction, ChannelId, ClientMessage, Nickname, VideoDefinition, VideoLimits,
     VideoRequest, WebcamDefinition, WebcamsPerChannel,
 };
 
+use super::super::raw_admin::listing;
 use super::super::share_faults::until;
 use super::super::voice::connected;
 use super::super::{WAIT, server_on, shown};
@@ -24,11 +25,9 @@ use crate::known_servers::KnownServers;
 use crate::media::fake::camera::FakeCameras;
 use crate::media::fake_backend::FakeShareSystem;
 
-fn webcam_right(stage: &Stage, policy: SharePolicy) -> ClientMessage {
-    ClientMessage::Video(VideoRequest::SetChannelWebcam {
-        channel_id: stage.salon,
-        policy,
-    })
+/// Everyone may turn a webcam on in the channel, or the admins alone.
+fn webcam_right(stage: &Stage, open: bool) -> ClientMessage {
+    listing(stage.salon, ChannelAction::Webcam, open)
 }
 
 /// Alice chooses her camera until she knows she has the right again.
@@ -67,14 +66,14 @@ async fn the_cameras_are_read_again_once_the_right_is_back() {
         .alice
         .wait("a camera", |view| cameras(view) == 1)
         .await;
-    let nobody = webcam_right(&stage, SharePolicy::Nobody);
-    stage.bob_asks(nobody).await;
+    let admins = webcam_right(&stage, false);
+    stage.bob_asks(admins).await;
     stage
         .alice
         .wait("no right", |view| cameras(view) == 0)
         .await;
     stage.cameras.plug(&[1, 2]);
-    let everyone = webcam_right(&stage, SharePolicy::Everyone);
+    let everyone = webcam_right(&stage, true);
     stage.bob_asks(everyone).await;
     stage.alice.wait("both", |view| cameras(view) == 2).await;
     assert!(stage.cameras.lights().is_empty());
@@ -103,8 +102,8 @@ async fn a_camera_of_the_launcher_is_released_when_its_use_ends() {
     stage.off(1).await;
 
     stage.preview(1).await;
-    let nobody = webcam_right(&stage, SharePolicy::Nobody);
-    stage.bob_asks(nobody).await;
+    let admins = webcam_right(&stage, false);
+    stage.bob_asks(admins).await;
     stage.off(1).await;
     // Without the right, it is not even opened.
     let openings = stage.openings();
@@ -117,7 +116,7 @@ async fn a_camera_of_the_launcher_is_released_when_its_use_ends() {
     stage.alice.wait("the right said", refused).await;
     assert_eq!(stage.openings(), openings);
 
-    let everyone = webcam_right(&stage, SharePolicy::Everyone);
+    let everyone = webcam_right(&stage, true);
     stage.bob_asks(everyone).await;
     right_given_back(&mut stage).await;
     stage.preview(1).await;
@@ -174,8 +173,8 @@ async fn a_webcam_releases_its_camera_however_it_ends() {
     assert_eq!(stage.openings(), openings, "never by itself");
 
     stage.film(1).await;
-    let nobody = webcam_right(&stage, SharePolicy::Nobody);
-    stage.bob_asks(nobody).await;
+    let admins = webcam_right(&stage, false);
+    stage.bob_asks(admins).await;
     stage.off(1).await;
     stage.end().await;
 }

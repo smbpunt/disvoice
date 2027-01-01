@@ -11,11 +11,12 @@ mod storage_common;
 
 use std::time::Duration;
 
+use common::settings::set_in;
 use common::{Client, config_with_admin};
 use config_common::backups;
 use disvoice_protocol::{
-    ChangeAction, CleanupAction, ClientMessage, ConfigText, DeletionPolicy, ErrorCode, FileRequest,
-    Retention, ServerMessage, StorageAlert,
+    ChangeAction, CleanupAction, ConfigText, DeletionPolicy, ErrorCode, Retention, ServerMessage,
+    SettingValue, StorageAlert,
 };
 use files_common::Session;
 use storage_common::{
@@ -25,7 +26,7 @@ use storage_common::{
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\nhistory = \"full\"\n\
-[[channels]]\nname = \"réservé\"\ntype = \"text\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"réservé\"\ntype = \"text\"\nview = []\n";
 
 const WEEK: (Retention, Retention) = (Retention::Days7, Retention::Days7);
 
@@ -94,12 +95,9 @@ async fn history_reset_only_to_readers() {
     // Applied at once: the resets may come before the acknowledgement.
     let mut seen = Vec::new();
     for channel_id in [general, reserved] {
-        let request = FileRequest::SetChannelRetention {
-            channel_id,
-            keep_files: Retention::Forever,
-            keep_messages: Retention::Days7,
-        };
-        let (result, before) = admin.ask(ClientMessage::Files(request)).await;
+        let keep_messages = Retention::Days7;
+        let request = set_in(channel_id, SettingValue::KeepMessages { keep_messages });
+        let (result, before) = admin.ask(request).await;
         result.unwrap();
         seen.extend(before);
     }
@@ -248,7 +246,7 @@ async fn shortened_retention_in_the_configuration() {
         .plan_config(shortened.clone(), current.revision)
         .await
         .unwrap();
-    let cut = "modifie #général : messages gardés 7 jours : supprime 3 messages";
+    let cut = "modifie tous les canaux : messages gardés 7 jours : supprime 3 messages";
     let found = plan.changes.iter().find(|c| c.summary.as_str() == cut);
     assert_eq!(
         found.map(|c| c.action),

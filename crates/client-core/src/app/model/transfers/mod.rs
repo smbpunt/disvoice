@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use disvoice_protocol::{AvatarId, FileId, GifId, ThemeId, UploadId};
 
-pub(crate) mod channel_files;
 pub(crate) mod downloads;
 pub(crate) mod edit_files;
 pub(crate) mod outbox;
@@ -265,7 +264,6 @@ impl AppModel {
     pub(crate) fn files_request_failed(&mut self, purpose: &Purpose, error: &RequestError) {
         match purpose {
             Purpose::RemoveFiles { last } => self.removal_failed(*last, error),
-            Purpose::ChannelFiles => self.channel_files_failed(error),
             Purpose::CancelUpload => tracing::debug!("upload not cancelled: {error}"),
             // Passed through `gif_answered`.
             Purpose::Gif(_) => {}

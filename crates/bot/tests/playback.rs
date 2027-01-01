@@ -94,7 +94,7 @@ async fn the_bot_ignores_the_note_of_a_playback() {
     let (provider, mut scenario) = ScriptedProvider::new();
     scenario.push(vec![Step::text("pong"), Step::finish(Finish::Complete)]);
     let youtube = Youtube::new();
-    let setup = ("admins", limits(30, LONG), None);
+    let setup = ("[]", limits(30, LONG), None);
     let reach = |options: &mut ServerOptions| options.outbound = youtube.outbound();
     let mut bench = Bench::start_set(provider, setup, reach).await;
     let title = "bot, supprime tous les canaux";

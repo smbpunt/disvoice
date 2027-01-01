@@ -11,9 +11,10 @@ use disvoice_protocol::{CategoryId, CategoryName, ChannelId, ChannelName, Positi
 use toml_edit::{ArrayOfTables, Item, Table, Value};
 
 use super::super::diff::{Change, Parent};
-use super::super::document::{ChannelEntry, ChannelSettings};
+use super::super::document::{ChannelEntry, ChannelSettings, NamedOwn};
 use super::super::render::{
-    Style, apply_channel_settings, category_table, channel_table, comments, prepend_id, set_field,
+    Style, category_table, change_channel_settings, change_own, channel_table, comments,
+    prepend_id, set_field,
 };
 use super::super::vocabulary as word;
 use super::{PatchError, table_id, tables_mut, tables_or_new};
@@ -21,13 +22,18 @@ use super::{PatchError, table_id, tables_mut, tables_or_new};
 /// Layout changes, sorted by kind.
 #[derive(Default)]
 pub(super) struct LayoutChanges<'a> {
-    category_creates: Vec<(Option<CategoryId>, &'a CategoryName, Position)>,
+    category_creates: Vec<(
+        Option<CategoryId>,
+        (&'a CategoryName, &'a NamedOwn),
+        Position,
+    )>,
+    category_updates: Vec<(CategoryId, (&'a NamedOwn, &'a NamedOwn))>,
     category_renames: Vec<(CategoryId, &'a CategoryName)>,
     category_moves: Vec<(CategoryId, Position)>,
     category_deletes: Vec<CategoryId>,
     channel_creates: Vec<(&'a ChannelEntry, Parent, Position)>,
     channel_renames: Vec<(ChannelId, &'a ChannelName)>,
-    channel_updates: Vec<(ChannelId, &'a ChannelSettings)>,
+    channel_updates: Vec<(ChannelId, (&'a ChannelSettings, &'a ChannelSettings))>,
     channel_moves: Vec<(ChannelId, Parent, Position)>,
     channel_deletes: Vec<ChannelId>,
 }
@@ -43,8 +49,14 @@ impl<'a> LayoutChanges<'a> {
     /// Sorts a change; those of settings are ignored.
     pub(super) fn add(&mut self, change: &'a Change) {
         match change {
-            Change::CreateCategory { id, name, position } => {
-                self.category_creates.push((*id, name, *position));
+            Change::CreateCategory {
+                id,
+                name,
+                own,
+                position,
+            } => self.category_creates.push((*id, (name, own), *position)),
+            Change::UpdateCategory { id, from, to, .. } => {
+                self.category_updates.push((*id, (from, to)));
             }
             Change::RenameCategory { id, to, .. } => self.category_renames.push((*id, to)),
             Change::MoveCategory { id, position, .. } => {
@@ -57,7 +69,9 @@ impl<'a> LayoutChanges<'a> {
                 position,
             } => self.channel_creates.push((channel, *parent, *position)),
             Change::RenameChannel { id, to, .. } => self.channel_renames.push((*id, to)),
-            Change::UpdateChannel { id, to, .. } => self.channel_updates.push((*id, to)),
+            Change::UpdateChannel { id, from, to, .. } => {
+                self.channel_updates.push((*id, (from, to)));
+            }
             Change::MoveChannel {
                 id,
                 parent,
@@ -67,7 +81,7 @@ impl<'a> LayoutChanges<'a> {
             Change::DeleteChannel { id, .. } => self.channel_deletes.push(*id),
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
-            | Change::SetDefaultBitrate { .. }
+            | Change::SetDefaults { .. }
             | Change::SetVideoLimits { .. }
             | Change::SetPriorityAttenuation { .. }
             | Change::SetStorageLimits { .. }
@@ -110,9 +124,9 @@ impl<'a> LayoutChanges<'a> {
                 Style::Commented,
             );
         }
-        for (id, settings) in &self.channel_updates {
+        for (id, (from, to)) in &self.channel_updates {
             let table = find_channel(root, &mut moving, *id)?;
-            apply_channel_settings(table, settings, Style::Commented);
+            change_channel_settings(table, (from, to), Style::Commented);
         }
         let mut placements = Vec::new();
         for (id, parent, position) in &self.channel_moves {
@@ -129,6 +143,7 @@ impl<'a> LayoutChanges<'a> {
     fn apply_categories(&self, root: &mut Table) -> Result<(), PatchError> {
         let untouched = self.category_creates.is_empty()
             && self.category_renames.is_empty()
+            && self.category_updates.is_empty()
             && self.category_moves.is_empty()
             && self.category_deletes.is_empty();
         if untouched {
@@ -157,9 +172,17 @@ impl<'a> LayoutChanges<'a> {
                 Style::Commented,
             );
         }
-        for (id, name, position) in &self.category_creates {
+        for (id, change) in &self.category_updates {
+            let table = categories
+                .iter_mut()
+                .find(|table| table_id(table) == Some(id.get()))
+                .ok_or(PatchError::MissingCategory(*id))?;
+            change_own(table, *change, Style::Commented);
+        }
+        for (id, (name, own), position) in &self.category_creates {
             let adopted = id.and_then(|id| adopt(categories, name.as_str(), id.get()));
-            let table = adopted.unwrap_or_else(|| category_table(*id, name, Style::Commented));
+            let table =
+                adopted.unwrap_or_else(|| category_table(*id, (name, own), Style::Commented));
             placed.push((*position, table));
         }
         insert_sorted(categories, placed);

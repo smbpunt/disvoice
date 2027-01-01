@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FileName, FilePolicy, FileSize,
-    HistoryMode, Nickname, Position, PublicKey, Timestamp, UploadContent, UploadId, UploadSpec,
+    FileName, FileSize, Nickname, PublicKey, Timestamp, UploadContent, UploadId, UploadSpec,
 };
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
 use super::*;
 use crate::auth::login::UserWriter;
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::full_draft;
 use crate::files::memory::MemoryBlobs;
 use crate::files::store::{UploadDraft, UploadReader};
-use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::layout::ChannelWriter;
 
 fn hash_of(bytes: &[u8]) -> BlobHash {
     let mut hasher = Sha256::new();
@@ -31,18 +32,7 @@ async fn database_with_upload(dir: &std::path::Path) -> (Database, UploadId) {
             let key = PublicKey::from_bytes([1; 32]);
             let user = store.create_user(&key, &nickname, Timestamp(0)).unwrap();
             let channel = store
-                .insert_channel(&ChannelDraft {
-                    category_id: None,
-                    name: ChannelName::new("salon").unwrap(),
-                    kind: ChannelKind::Text,
-                    position: Position(0),
-                    history: HistoryMode::Full,
-                    audience: ChannelAudience::Everyone,
-                    formatting: ChannelFormatting::Enabled,
-                    files: FilePolicy::Everyone,
-                    keep_files: disvoice_protocol::Retention::default(),
-                    keep_messages: disvoice_protocol::Retention::default(),
-                })
+                .insert_channel(&full_draft("salon", OwnSettings::default()))
                 .unwrap();
             let draft = UploadDraft {
                 owner: SessionKey {

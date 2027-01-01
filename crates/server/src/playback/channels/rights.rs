@@ -9,8 +9,8 @@ use disvoice_protocol::{ChannelId, ErrorCode, PlaybackEntryId};
 
 use super::Playbacks;
 use crate::playback::handle::{Asker, Order};
+use crate::rights::RightsTable;
 use crate::rights::playback::learns_channels;
-use crate::rights::{RightsTable, voice_channel};
 use crate::voice::Participant;
 
 impl Playbacks {
@@ -56,7 +56,7 @@ impl Playbacks {
             if !self.rights.sees_voice((who.user, seat), channel) {
                 return Err(ErrorCode::NotFound);
             }
-            voice_channel(self.rights.layout(), channel)?;
+            self.rights.voice_channel(channel)?;
         }
         Ok(asker)
     }

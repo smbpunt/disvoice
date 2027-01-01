@@ -17,6 +17,7 @@ use crate::link_preview::store::{
     PictureOwner, PreviewLookup, PreviewRemover, PreviewSubjects, PreviewWriter, Subject,
 };
 use crate::link_preview::stored::{PreviewState, StoredContent, StoredPicture, StoredPreview};
+use crate::server_info::LayoutStore;
 use crate::storage::StoreError;
 
 /// A preview row (alias `lp`) as one JSON object, its pictures with the
@@ -39,14 +40,6 @@ fn state_from_sql(state: &str) -> Result<PreviewState, StoreError> {
         other => Err(StoreError::Corrupt(format!(
             "unknown preview state: {other}"
         ))),
-    }
-}
-
-fn formatting_from_sql(text: &str) -> Result<ChannelFormatting, StoreError> {
-    match text {
-        "enabled" => Ok(ChannelFormatting::Enabled),
-        "disabled" => Ok(ChannelFormatting::Disabled),
-        other => Err(StoreError::Corrupt(format!("unknown formatting: {other}"))),
     }
 }
 
@@ -203,23 +196,28 @@ fn picture_params(picture: Option<&StoredPicture>) -> PictureColumns<'_> {
 
 impl PreviewSubjects for SqliteStore {
     fn preview_subject(&self, id: MessageId) -> Result<Option<Subject>, StoreError> {
-        let row: Option<(i64, String, String, Option<String>)> = self
+        let row: Option<(i64, String, Option<String>)> = self
             .connection
             .query_row(
-                "SELECT m.channel_id, m.body, c.formatting, lp.state
-                 FROM messages m JOIN channels c ON c.id = m.channel_id
+                "SELECT m.channel_id, m.body, lp.state FROM messages m
                  LEFT JOIN link_previews lp ON lp.message_id = m.id
                  WHERE m.id = ?1",
                 [id_to_sql(id)?],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
-        let Some((channel, body, formatting, state)) = row else {
+        let Some((channel, body, state)) = row else {
             return Ok(None);
         };
+        let channel = id_from_sql(channel)?;
+        // A conversation is always formatted.
+        let formatting = self
+            .channels_now()?
+            .rules(channel)
+            .map_or(ChannelFormatting::Enabled, |rules| rules.formatting);
         Ok(Some(Subject {
-            channel: id_from_sql(channel)?,
-            link: first_link_of(&body, formatting_from_sql(&formatting)?),
+            channel,
+            link: first_link_of(&body, formatting),
             preview: state.as_deref().map(state_from_sql).transpose()?,
         }))
     }

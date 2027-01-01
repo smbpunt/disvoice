@@ -10,9 +10,11 @@ use sha2::{Digest, Sha256};
 use super::*;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::full_draft;
 use crate::chat::{MessageDraft, MessageReader, MessageWriter};
 use crate::files::{BlobIndex, Part, Signature, UploadDraft, UsageReader};
-use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::layout::ChannelWriter;
 use crate::moderation::AdminKeys;
 use crate::profile::ProfileFeaturesWriter;
 use crate::roles::RolesReader;
@@ -315,18 +317,7 @@ fn removal_checks_the_right_then_the_picture_on_both_stores() {
 
 fn messages_carry_the_picture_of_their_author<S: Store>(mut store: S) {
     let alice = session(&mut store, 1);
-    let draft = ChannelDraft {
-        category_id: None,
-        name: disvoice_protocol::ChannelName::new("salon").unwrap(),
-        kind: disvoice_protocol::ChannelKind::Text,
-        position: disvoice_protocol::Position(0),
-        history: disvoice_protocol::HistoryMode::Full,
-        audience: disvoice_protocol::ChannelAudience::Everyone,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
+    let draft = full_draft("salon", OwnSettings::default());
     let channel_id = store.insert_channel(&draft).unwrap();
     let message = MessageDraft {
         channel_id,

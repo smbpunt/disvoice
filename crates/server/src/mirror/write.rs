@@ -1,6 +1,6 @@
 //! Mirror input/output: atomic write (temporary file then
 //! rename: nobody reads a truncated file), last synchronized version
-//! in the data folder, V1 file set aside. Everything
+//! in the data folder, file of an older version set aside. Everything
 //! is blocking: to be called through [`blocking`].
 
 use std::ffi::OsString;
@@ -9,9 +9,6 @@ use std::path::{Path, PathBuf};
 
 /// Name of the last synchronized version, in the data folder.
 pub(crate) const SYNCED_FILE: &str = "disvoice.synced.toml";
-
-/// Suffix of the V1 file set aside.
-const LEGACY_SUFFIX: &str = ".v1";
 
 /// Runs an input/output outside Tokio tasks.
 pub(crate) async fn blocking<R, F>(job: F) -> std::io::Result<R>
@@ -57,10 +54,11 @@ pub(crate) fn replace_if(path: &Path, expected: &str, text: &str) -> std::io::Re
     Ok(true)
 }
 
-/// Copies the V1 file aside (`disvoice.toml.v1`); returns the path of the
-/// copy. The original stays in place until its atomic replacement.
-pub(crate) fn set_aside(path: &Path) -> std::io::Result<PathBuf> {
-    let aside = sibling(path, "", LEGACY_SUFFIX);
+/// Copies a file of an older version aside, named after it
+/// (`disvoice.toml.v2`); returns the path of the copy. The original stays in
+/// place until its atomic replacement.
+pub(crate) fn set_aside(path: &Path, version: u32) -> std::io::Result<PathBuf> {
+    let aside = sibling(path, "", &format!(".v{version}"));
     std::fs::copy(path, &aside)?;
     Ok(aside)
 }
@@ -104,7 +102,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("disvoice.toml");
         write_atomic(&path, "v1").unwrap();
-        let aside = set_aside(&path).unwrap();
+        let aside = set_aside(&path, 1).unwrap();
         assert_eq!(aside, dir.path().join("disvoice.toml.v1"));
         assert_eq!(read_optional(&path).unwrap().as_deref(), Some("v1"));
         assert_eq!(read_optional(&aside).unwrap().as_deref(), Some("v1"));

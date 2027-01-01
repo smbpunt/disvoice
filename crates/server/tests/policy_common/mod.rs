@@ -8,7 +8,7 @@ use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, History, LinkPreviewEvent,
     MessageBody, MessageId, PlaybackEvent, PriorityEvent, ServerMessage, ServerSnapshot,
-    VideoEvent, Welcome,
+    SettingsEvent, SettingsScope, VideoEvent, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -157,7 +157,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::Settings(SettingsEvent::SettingsChanged)
         | ServerMessage::SdpOffer { .. }
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }
@@ -165,6 +165,9 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::ServerMuteChanged { .. }
         // Protocol 8: profiles name no channel.
         | ServerMessage::Profile(_) => false,
+        ServerMessage::Settings(SettingsEvent::Settings { scope, .. }) => {
+            *scope == SettingsScope::Channel { channel_id: channel }
+        }
         ServerMessage::Direct(event) => direct_mentions(event, channel),
         ServerMessage::LinkPreview(
             LinkPreviewEvent::LinkPreviewAdded { channel_id, .. }

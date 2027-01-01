@@ -4,9 +4,9 @@
 //! no link preview printed (F383).
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, DirectPeer, DirectPeers,
-    HistoryMode, Id, PeerMessages, Position, RolesView, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, UnreadCount,
+    ChannelActions, ChannelInfo, ChannelKind, ChannelName, DirectPeer, DirectPeers, HistoryMode,
+    Id, PeerMessages, Position, RolesView, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    UnreadCount,
 };
 use serde_json::{Value, json};
 
@@ -24,9 +24,9 @@ pub(crate) fn layout() -> Vec<ChannelInfo> {
         kind: ChannelKind::Text,
         position: Position(0),
         history: HistoryMode::default(),
-        audience: ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: ChannelActions::ALL,
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     }]
@@ -149,7 +149,6 @@ pub(crate) fn snapshot() -> ServerSnapshot {
         roles: roles(),
         name: ServerName::new("Test").unwrap(),
         access: ServerAccess::Public,
-        default_bitrate: Bitrate::DEFAULT,
         categories: Vec::new(),
         channels: layout(),
         users: Vec::new(),

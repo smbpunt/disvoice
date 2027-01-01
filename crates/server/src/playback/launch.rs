@@ -3,6 +3,8 @@
 //! (F519). What finds the titles and limits the launches comes before
 //! (`launches`, `find`).
 
+use std::sync::Arc;
+
 use disvoice_protocol::{
     ChannelId, ErrorCode, FeatureState, PlaybackFailure, PlaybackMedia, PlaybackRequester,
     Timestamp, UserId,
@@ -17,9 +19,9 @@ use crate::chat::ChannelLookup;
 use crate::moderation::UserDirectory;
 use crate::net::{Context, internal};
 use crate::rights::playback::{LaunchLost, LaunchRefusal, may_launch};
-use crate::rights::{Powers, voice_channel};
+use crate::rights::{Channels, Powers};
 use crate::roles::{RolesReader, powers_in};
-use crate::server_info::{Layout, LayoutStore, SettingsStore};
+use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::StoreError;
 
 /// Where someone asked for a launch.
@@ -191,15 +193,16 @@ struct Known {
     requester: PlaybackRequester,
     powers: Powers,
     state: FeatureState,
-    layout: Layout,
+    channels: Arc<Channels>,
     /// Do they write in the text channel?
     writes: bool,
 }
 
 impl Known {
     fn allows(&self, voice: ChannelId) -> Result<(), LaunchError> {
-        let place = voice_channel(&self.layout, voice).map_err(|_| LaunchError::NotInChannel)?;
-        may_launch(self.powers, self.state, place.kind)?;
+        let place = self.channels.voice_channel(voice);
+        let place = place.map_err(|_| LaunchError::NotInChannel)?;
+        may_launch(self.powers, self.state, place)?;
         if self.writes {
             Ok(())
         } else {
@@ -225,7 +228,7 @@ where
         },
         powers: powers_in(store, user_id)?,
         state: store.server_settings()?.playback.state,
-        layout: store.layout()?,
+        channels: store.channels_now()?,
         writes: may_write(store, (user_id, text_channel), now)?,
     })
 }

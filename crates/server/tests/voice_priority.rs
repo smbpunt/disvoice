@@ -5,9 +5,10 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use common::settings::{Whom, allow};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, ErrorCode, PriorityEvent, PriorityRequest,
+    ChannelAction, ChannelId, ClientMessage, ErrorCode, PriorityEvent, PriorityRequest,
     PriorityState, SelfVoice, ServerMessage, ServerMute, SpeakingState, UserId,
 };
 use voice_common::{Member, Speaker, VoiceServer, join, start_with_admin};
@@ -298,11 +299,11 @@ async fn an_arrival_and_a_guest_learn_the_ongoing_priority() {
     let ongoing = changed(boss_id, lobby, PriorityState::Priority);
     assert_eq!(received.last(), Some(&ongoing));
 
-    let admins = ChannelAudience::Admins;
+    let admins = Whom::Admins;
     let changed_audience = scene
         .second
         .connection
-        .set_channel_audience(reserved, admins);
+        .set_channel_setting(reserved, allow(ChannelAction::View, admins));
     changed_audience.await.unwrap();
     scene.boss.request(join(reserved)).await.unwrap();
     scene.bob_hears(PriorityState::Normal).await;

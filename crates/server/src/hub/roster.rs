@@ -207,7 +207,7 @@ impl Roster {
         let lost = entry.session.guest.is_some_and(|old| Some(old) != guest);
         entry.session.guest = guest;
         if lost {
-            let visible = rights::visible_layout(entry.session.viewer(), self.rights.layout());
+            let visible = rights::visible_layout(entry.session.viewer(), self.rights.channels());
             let message = ServerMessage::LayoutChanged {
                 categories: visible.categories,
                 channels: visible.channels,

@@ -16,6 +16,9 @@ use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 pub const WAIT: Duration = Duration::from_secs(20);
 
 pub const BINARY: &str = env!("CARGO_BIN_EXE_disvoice-mcp");
@@ -33,9 +36,9 @@ pub async fn server_clocked(
 ) -> RunningServer {
     let admins = admin.map_or(String::new(), |key| format!("admins = [\"{key}\"]\n"));
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\
+        "name = \"Test\"\nmax_users = 10\n{admins}\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
     ))
     .unwrap();
     let mut options = ServerOptions::new(config, data.path().to_path_buf());

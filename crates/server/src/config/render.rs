@@ -8,21 +8,22 @@ use super::document::{ConfigDocument, SUPPORTED_VERSION};
 use super::vocabulary as word;
 
 pub(crate) use blocks::{
-    Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_direct, apply_direct_keep,
-    apply_gif_library, apply_network, apply_priority_attenuation, apply_profile,
-    apply_server_photo, apply_storage, ban_table, category_table, channel_table, direct_table,
-    prepend_id, profile_table, set_field, storage_table,
+    Style, admins_value, apply_ban_expiry, apply_direct, apply_direct_keep, apply_gif_library,
+    apply_network, apply_priority_attenuation, apply_profile, apply_server_photo, apply_storage,
+    ban_table, category_table, channel_table, direct_table, prepend_id, profile_table, set_field,
+    storage_table,
 };
 
 mod blocks;
 pub(crate) mod comments;
-mod kind;
 mod playback;
 mod previews;
+mod settings;
 mod video;
 
 pub(crate) use playback::{apply_companion_key, apply_playback, playback_table};
 pub(crate) use previews::{apply_preview_domains, apply_previews, previews_table};
+pub(crate) use settings::{change_channel_settings, change_defaults, change_own, defaults_table};
 pub(crate) use video::change_video_limits;
 
 /// New file, fully commented.
@@ -44,6 +45,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     root_fields(root, document, style);
     let network = blocks::network_table(document.network(), style);
     root.insert(word::NETWORK, Item::Table(network));
+    let defaults = defaults_table(document.defaults(), style);
+    root.insert(word::DEFAULTS, Item::Table(defaults));
     let mut storage = storage_table(&document.settings().storage, style);
     apply_gif_library(&mut storage, document.settings().gif_library, style);
     root.insert(word::STORAGE, Item::Table(storage));
@@ -62,7 +65,7 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     let channels = channels.map(|channel| channel_table(channel, style, comments::ROOT_CHANNEL));
     insert_tables(root, word::CHANNELS, channels);
     let categories = document.categories().iter().map(|category| {
-        let mut table = category_table(category.id, &category.name, style);
+        let mut table = category_table(category.id, (&category.name, &category.own), style);
         let channels = category.channels.iter();
         let channels =
             channels.map(|channel| channel_table(channel, style, comments::CATEGORY_CHANNEL));
@@ -90,14 +93,6 @@ fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
     apply_server_photo(root, settings.server_photo, style);
     let max_users = integer(u64::try_from(settings.max_users.get()).unwrap_or(u64::MAX));
     set_field(root, word::MAX_USERS, max_users, comments::MAX_USERS, style);
-    let bitrate = toml_edit::Value::from(i64::from(settings.default_bitrate.kbps()));
-    set_field(
-        root,
-        word::DEFAULT_BITRATE,
-        bitrate,
-        comments::DEFAULT_BITRATE,
-        style,
-    );
     video::apply_video_limits(root, settings.video, style);
     apply_priority_attenuation(root, settings.priority_attenuation, style);
     let admins = admins_value(document.admins());

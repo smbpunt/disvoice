@@ -74,5 +74,5 @@ fn the_stored_rights_hold_everyone_and_no_conversation() {
     let stored = store.stored_rights().unwrap();
     let now = [alice, bob].map(|user| stored.roles.powers_of(user));
     assert_eq!(now, [Some(powers(Rank::Visitor)), Some(Powers::admin())]);
-    assert_eq!(stored.layout.channels, []);
+    assert_eq!(stored.channels.layout().channels, []);
 }

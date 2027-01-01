@@ -30,7 +30,10 @@ use crate::gifs::{library_state, pick, require_enabled};
 use crate::link_preview::readable_preview;
 use crate::net::Context;
 use crate::profile::readable_avatar;
+use crate::rights;
+use crate::server_info::LayoutStore;
 use crate::server_theme::readable_background;
+use crate::storage::{SqliteStore, StoreError};
 
 /// Size of a chunk read from the disk (T76).
 const CHUNK_BYTES: usize = 64 * 1024;
@@ -59,7 +62,8 @@ pub(crate) async fn download(
 }
 
 /// Serves part `part` of GIF `id` of the library; `404` for an unknown or
-/// removed GIF, and for any GIF while the library is disabled (F252).
+/// removed GIF, for any GIF while the library is disabled (F252), and for who
+/// may not browse it now (F250).
 pub(crate) async fn gif(
     context: &Context,
     grant: Grant,
@@ -69,7 +73,7 @@ pub(crate) async fn gif(
     let state = library_state(context)
         .await
         .map_err(|code| std::io::Error::other(format!("{code:?}")))?;
-    if require_enabled(state).is_err() {
+    if require_enabled(state).is_err() || !browses_gifs(context, &grant).await? {
         return Ok(response::refused(Refusal::NotFound));
     }
     let content = match pick(&context.gifs, id).await {
@@ -82,6 +86,21 @@ pub(crate) async fn gif(
         Part::Thumbnail => content.thumbnail,
     };
     serve(context, grant, hash, cut).await
+}
+
+/// May the session of `grant` browse the GIF library now (F250)?
+async fn browses_gifs(context: &Context, grant: &Grant) -> Result<bool, std::io::Error> {
+    let (user, guest) = (grant.session.key.user, grant.session.viewer.guest);
+    let job = move |store: &mut SqliteStore| {
+        let viewer = store.viewer_now(user, guest)?;
+        let channels = store.channels_now()?;
+        let allowed = rights::authorize_gif_browsing(viewer, &channels);
+        Ok::<_, StoreError>(allowed.is_ok())
+    };
+    let allowed = context.database.call(job).await;
+    allowed
+        .map_err(std::io::Error::other)?
+        .map_err(std::io::Error::other)
 }
 
 /// Serves picture `id`, of a member or of the server, to any connected

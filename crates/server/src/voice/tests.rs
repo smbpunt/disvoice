@@ -10,16 +10,14 @@ mod versions;
 mod videos;
 
 use crate::rights::fixtures::{Rank, standing_of};
-use disvoice_protocol::{
-    ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,
-    Position, ServerMessage, ServerMute,
-};
+use disvoice_protocol::{ChannelType, Nickname, OnlineUser, ServerMessage, ServerMute};
 
 use disvoice_protocol::{
     ChannelId, SelfVoice, SessionDescription, SpeakingState, VoiceLeaveReason, VoiceState,
 };
 
 use super::*;
+use crate::channel_settings::{OwnSettings, fixtures};
 use crate::hub::OnlineSession;
 use crate::rights::{HistoryFloor, table_of};
 use crate::server_info::Layout;
@@ -51,32 +49,12 @@ fn channel(id: u64) -> ChannelId {
 
 /// Public voice channels 5 and 6, and channel 7 reserved to admins.
 fn layout() -> Layout {
-    let voice = |id, audience| ChannelInfo {
-        id: channel(id),
-        category_id: None,
-        name: ChannelName::new(format!("c{id}")).unwrap(),
-        kind: ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            bitrate: disvoice_protocol::Bitrate::DEFAULT,
-            share: disvoice_protocol::SharePolicy::Everyone,
-            webcam: disvoice_protocol::SharePolicy::Everyone,
-        },
-        position: Position(0),
-        history: HistoryMode::SinceJoin,
-        audience,
-        formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
-        keep_files: disvoice_protocol::Retention::default(),
-        keep_messages: disvoice_protocol::Retention::default(),
-    };
-    Layout {
-        categories: Vec::new(),
-        channels: vec![
-            voice(5, ChannelAudience::Everyone),
-            voice(6, ChannelAudience::Everyone),
-            voice(7, ChannelAudience::Admins),
-        ],
-    }
+    let voice = |id, own| fixtures::channel(id, ChannelType::Voice, own);
+    fixtures::open_layout(vec![
+        voice(5, OwnSettings::default()),
+        voice(6, OwnSettings::default()),
+        voice(7, fixtures::reserved()),
+    ])
 }
 
 impl VoiceHandle {

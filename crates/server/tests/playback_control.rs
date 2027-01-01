@@ -7,10 +7,12 @@ mod play_common;
 mod raw_common;
 mod youtube_common;
 
+use common::roles::{MEMBER, grant};
+use common::settings::{Whom, allow, set_in};
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Nickname, PlaybackAction, PlaybackEntryId, PlaybackEvent,
-    PlaybackFailure, PlaybackMedia, PlaybackReport, PlaybackRequest, PlaybackSpeed, PlaybackState,
-    ProfileRequest,
+    ChannelAction, ClientMessage, ErrorCode, Nickname, PlaybackAction, PlaybackEntryId,
+    PlaybackEvent, PlaybackFailure, PlaybackMedia, PlaybackReport, PlaybackRequest, PlaybackSpeed,
+    PlaybackState, ProfileRequest,
 };
 use play_common::{
     Bench, Refused, ask, at, control, join, leave, playback_events, plays, unwatch, watch,
@@ -86,6 +88,55 @@ async fn an_admin_controls_from_outside_the_channel() {
     assert_eq!(bench.state(salon).await.titles(), ["un"]);
     ask(&mut bench.root, stop).await.unwrap();
     assert_eq!(bench.state(salon).await.current, None);
+    bench.server.shutdown().await;
+}
+
+/// F606, #22: « Contrôler celles des autres » is given to « Membre »: in the
+/// channel, they control what someone else launched, and its order; from
+/// outside, or without the role, nothing. Stopping everything is not theirs.
+#[tokio::test]
+async fn the_list_of_the_channel_lets_its_roles_control() {
+    let mut bench = Bench::start().await;
+    let salon = bench.channel("salon");
+    let mut alice = bench.seated("alice", salon).await;
+    let mut visitor = bench.seated("bob", salon).await;
+    let mut member = bench.seated("carole", salon).await;
+    let give = grant(member.user_id, MEMBER);
+    bench.root.ask(give).await.0.unwrap();
+    let entry = bench.play(&mut alice, salon, ("un", 600)).await;
+    for title in ["deux", "trois"] {
+        bench.launch(&mut alice, title).await.unwrap();
+    }
+    let seek = PlaybackAction::Seek {
+        position_ms: at(30),
+    };
+    assert_eq!(control(&mut member, entry, seek).await, FORBIDDEN);
+    let list = allow(ChannelAction::Control, Whom::Members);
+    bench.root.ask(set_in(salon, list)).await.0.unwrap();
+    assert_eq!(control(&mut member, entry, seek).await, Ok(()));
+    assert_eq!(control(&mut visitor, entry, seek).await, FORBIDDEN);
+    assert_eq!(bench.state(salon).await.at().1, 30);
+
+    let waiting = bench.state(salon).await.waiting;
+    let first = PlaybackRequest::MovePlaybackEntry {
+        entry_id: waiting[1].entry_id,
+        before: Some(waiting[0].entry_id),
+    };
+    assert_eq!(ask(&mut visitor, first.clone()).await, FORBIDDEN);
+    assert_eq!(ask(&mut member, first).await, Ok(()));
+    assert_eq!(bench.state(salon).await.titles(), ["un", "trois", "deux"]);
+    let (channel_id, media) = (salon, PlaybackMedia::Video);
+    let stop = PlaybackRequest::StopPlayback { channel_id, media };
+    assert_eq!(ask(&mut member, stop).await, FORBIDDEN);
+
+    leave(&mut member).await;
+    assert_eq!(control(&mut member, entry, seek).await, FORBIDDEN);
+    join(&mut member, salon).await.unwrap();
+    assert_eq!(
+        control(&mut member, entry, PlaybackAction::Skip).await,
+        Ok(())
+    );
+    assert_eq!(bench.state(salon).await.titles(), ["trois", "deux"]);
     bench.server.shutdown().await;
 }
 

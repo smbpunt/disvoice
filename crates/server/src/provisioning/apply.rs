@@ -6,22 +6,25 @@ use crate::direct::DirectFeaturesWriter;
 use std::collections::HashMap;
 
 mod features;
+mod target;
 
-use disvoice_protocol::{
-    CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, Timestamp, UserId,
-};
+use disvoice_protocol::{CategoryId, ChannelId, Position, Timestamp, UserId};
 
+use self::target::Target;
 use super::effects::Effects;
 use crate::administration::{LimitsWriter, SettingsWriter};
+use crate::channel_settings::OwnSettings;
 use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan};
-use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter, DefaultsWriter};
 use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::playback::settings::PlaybackSettingsWriter;
 use crate::profile::ProfileFeaturesWriter;
-use crate::server_info::{Layout, LayoutStore};
+use crate::roles::RolesReader;
+use crate::server_info::LayoutStore;
 use crate::server_photo::ServerPhotoSwitch;
 use crate::storage::StoreError;
+use crate::view;
 
 /// Execution of a job in one go: its writes are all
 /// kept if it succeeds, all cancelled if it fails.
@@ -37,8 +40,10 @@ pub(crate) trait Atomic: Sized {
 /// it re-reads before and after.
 pub(crate) trait ConfigWriter:
     LayoutStore
+    + RolesReader
     + CategoryWriter
     + ChannelWriter
+    + DefaultsWriter
     + AdminKeys
     + BanWriter
     + SettingsWriter
@@ -53,8 +58,10 @@ pub(crate) trait ConfigWriter:
 
 impl<S> ConfigWriter for S where
     S: LayoutStore
+        + RolesReader
         + CategoryWriter
         + ChannelWriter
+        + DefaultsWriter
         + AdminKeys
         + BanWriter
         + SettingsWriter
@@ -85,6 +92,9 @@ pub(crate) enum ApplyError {
     /// An element of the target document has neither identifier nor creation.
     #[error("document element without identifier after the creations")]
     MissingId,
+    /// A list quotes a role that the plan should have refused.
+    #[error("unknown role in a list")]
+    UnknownRole,
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -103,7 +113,7 @@ struct Created {
 /// partial writes that only the transaction cancels.
 ///
 /// Creations and settings first; then the whole layout is written
-/// as in `target` (names, places, channel settings: this is what
+/// as in `target` (names, places, settings of each level: this is what
 /// carries renamings, moves and modifications); deletions
 /// come last, channels before categories.
 pub(crate) fn apply<S: ConfigWriter>(
@@ -112,7 +122,7 @@ pub(crate) fn apply<S: ConfigWriter>(
     target: &ConfigDocument,
     stamp: Stamp,
 ) -> Result<Effects, ApplyError> {
-    let before = store.layout()?;
+    let before = view::Access::now(store)?;
     let mut effects = Effects::default();
     let mut created = Created::default();
     let (deletions, others): (Vec<&Change>, Vec<&Change>) = plan
@@ -122,14 +132,20 @@ pub(crate) fn apply<S: ConfigWriter>(
     for change in others {
         execute(store, change, stamp, &mut created, &mut effects)?;
     }
-    let layout = target_layout(target, &created)?;
+    let layout = Target {
+        roles: &before.roles,
+        created: &created,
+    }
+    .layout(target)?;
+    store.save_defaults(&layout.defaults)?;
     store.save_categories(&layout.categories)?;
     store.save_channels(&layout.channels)?;
     for change in deletions {
         execute(store, change, stamp, &mut created, &mut effects)?;
     }
-    let after = store.layout()?;
-    effects.layout = (before != after).then_some(Applied { before, after });
+    let after = view::Access::now(store)?;
+    let moved = before.channels.layout() != after.channels.layout();
+    effects.layout = moved.then_some(view::Change { before, after });
     Ok(effects)
 }
 
@@ -146,7 +162,6 @@ fn execute<S: ConfigWriter>(
     match change {
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
-        | Change::SetDefaultBitrate { .. }
         | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. } => execute_setting(store, change, effects)?,
@@ -176,7 +191,9 @@ fn execute<S: ConfigWriter>(
         } => create_channel(store, channel, *parent, *position, created)?,
         Change::DeleteCategory { id, .. } => store.delete_category(*id)?,
         Change::DeleteChannel { id, .. } => store.delete_channel(*id)?,
-        Change::RenameCategory { .. }
+        Change::SetDefaults { .. }
+        | Change::UpdateCategory { .. }
+        | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }
         | Change::MoveChannel { .. }
@@ -200,10 +217,6 @@ fn execute_setting<S: ConfigWriter>(
             store.set_max_users(*to)?;
             effects.max_users = Some(*to);
         }
-        Change::SetDefaultBitrate { to, .. } => {
-            store.set_default_bitrate(*to)?;
-            effects.default_bitrate = Some(*to);
-        }
         Change::SetVideoLimits { to, .. } => {
             store.set_video_limits(*to)?;
             effects.video_limits = Some(*to);
@@ -216,7 +229,8 @@ fn execute_setting<S: ConfigWriter>(
             store.set_storage_limits(*to)?;
             effects.storage_limits = Some(*to);
         }
-        Change::SetGifLibrary { .. }
+        Change::SetDefaults { .. }
+        | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
@@ -231,6 +245,7 @@ fn execute_setting<S: ConfigWriter>(
         | Change::Ban(_)
         | Change::Unban(_)
         | Change::CreateCategory { .. }
+        | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::DeleteCategory { .. }
@@ -274,7 +289,7 @@ fn execute_access<S: ConfigWriter>(
         }
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
-        | Change::SetDefaultBitrate { .. }
+        | Change::SetDefaults { .. }
         | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
@@ -289,6 +304,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetCompanionKey { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
+        | Change::UpdateCategory { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::DeleteCategory { .. }
@@ -313,76 +329,16 @@ fn create_channel<S: ConfigWriter>(
         Parent::Category(id) => Some(id),
         Parent::NewCategory(at) => Some(*created.categories.get(&at).ok_or(ApplyError::MissingId)?),
     };
+    // Its settings come with the whole layout.
     let draft = ChannelDraft {
         category_id,
         name: channel.name.clone(),
-        kind: channel.settings.kind,
+        channel_type: channel.settings.channel_type,
         position,
-        history: channel.settings.history,
-        audience: channel.settings.audience,
-        formatting: channel.settings.formatting,
-        files: channel.settings.files,
-        keep_files: channel.settings.keep_files,
-        keep_messages: channel.settings.keep_messages,
+        own: OwnSettings::default(),
     };
     let id = store.insert_channel(&draft)?;
     created.channels.insert((category_id, position), id);
-    Ok(())
-}
-
-/// Layout described by `target`, with the identifiers assigned to the
-/// creations; positions are the ranks in the document.
-fn target_layout(target: &ConfigDocument, created: &Created) -> Result<Layout, ApplyError> {
-    let mut layout = Layout::default();
-    push_channels(&mut layout, None, target.channels(), created)?;
-    for (index, category) in target.categories().iter().enumerate() {
-        let position = rank(index);
-        let id = match category.id {
-            Some(id) => id,
-            None => *created
-                .categories
-                .get(&position)
-                .ok_or(ApplyError::MissingId)?,
-        };
-        layout.categories.push(CategoryInfo {
-            id,
-            name: category.name.clone(),
-            position,
-        });
-        push_channels(&mut layout, Some(id), &category.channels, created)?;
-    }
-    Ok(layout)
-}
-
-fn push_channels(
-    layout: &mut Layout,
-    category_id: Option<CategoryId>,
-    channels: &[ChannelEntry],
-    created: &Created,
-) -> Result<(), ApplyError> {
-    for (index, channel) in channels.iter().enumerate() {
-        let position = rank(index);
-        let id = match channel.id {
-            Some(id) => id,
-            None => *created
-                .channels
-                .get(&(category_id, position))
-                .ok_or(ApplyError::MissingId)?,
-        };
-        layout.channels.push(ChannelInfo {
-            id,
-            category_id,
-            name: channel.name.clone(),
-            kind: channel.settings.kind,
-            position,
-            history: channel.settings.history,
-            audience: channel.settings.audience,
-            formatting: channel.settings.formatting,
-            files: channel.settings.files,
-            keep_files: channel.settings.keep_files,
-            keep_messages: channel.settings.keep_messages,
-        });
-    }
     Ok(())
 }
 

@@ -11,8 +11,9 @@ use toml_edit::{Array, Item, Key, Table, Value};
 
 use super::super::NetworkConfig;
 use super::super::datetime::from_timestamp;
-use super::super::document::{BanEntry, ChannelEntry, ChannelSettings};
+use super::super::document::{BanEntry, ChannelEntry, NamedOwn};
 use super::super::vocabulary as word;
+use super::settings::{apply_channel_settings, apply_own};
 use super::{comments, integer};
 
 /// With or without comments.
@@ -264,7 +265,7 @@ pub(super) fn write_switches<const N: usize>(
 }
 
 /// Retention as written in the file: « forever » or a number of days.
-fn retention_value(retention: Retention) -> Value {
+pub(super) fn retention_value(retention: Retention) -> Value {
     match word::retention_days(retention) {
         Some(days) => Value::from(days),
         None => Value::from(word::FOREVER),
@@ -307,50 +308,12 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Writes type, bitrate, rights to share and to send a webcam, history,
-/// access, formatting, file setting and retention of a channel.
-pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
-    super::kind::apply_kind(table, settings.kind, style);
-    let history = Value::from(word::history_word(settings.history));
-    set_field(
-        table,
-        word::HISTORY,
-        history,
-        comments::CHANNEL_HISTORY,
-        style,
-    );
-    let audience = Value::from(word::audience_word(settings.audience));
-    set_field(
-        table,
-        word::AUDIENCE,
-        audience,
-        comments::CHANNEL_AUDIENCE,
-        style,
-    );
-    let formatting = Value::from(word::formatting_word(settings.formatting));
-    set_field(
-        table,
-        word::FORMATTING,
-        formatting,
-        comments::CHANNEL_FORMATTING,
-        style,
-    );
-    let files = Value::from(word::files_word(settings.files));
-    set_field(table, word::FILES, files, comments::CHANNEL_FILES, style);
-    apply_retention(table, settings, style);
-}
-
-/// `keep_files` and `keep_messages`, always written (F258).
-fn apply_retention(table: &mut Table, settings: &ChannelSettings, style: Style) {
-    let files = retention_value(settings.keep_files);
-    set_field(table, word::KEEP_FILES, files, comments::KEEP_FILES, style);
-    let messages = retention_value(settings.keep_messages);
-    let comment = comments::KEEP_MESSAGES;
-    set_field(table, word::KEEP_MESSAGES, messages, comment, style);
-}
-
 /// `[[categories]]` block, without its channels.
-pub(crate) fn category_table(id: Option<CategoryId>, name: &CategoryName, style: Style) -> Table {
+pub(crate) fn category_table(
+    id: Option<CategoryId>,
+    (name, own): (&CategoryName, &NamedOwn),
+    style: Style,
+) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, comments::CATEGORY, style);
     if let Some(id) = id {
@@ -358,6 +321,7 @@ pub(crate) fn category_table(id: Option<CategoryId>, name: &CategoryName, style:
     }
     let name = Value::from(name.as_str());
     set_field(&mut table, word::NAME, name, comments::CATEGORY_NAME, style);
+    apply_own(&mut table, own, style);
     table
 }
 

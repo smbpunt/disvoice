@@ -12,6 +12,7 @@ mod youtube_common;
 use std::time::Duration;
 
 use common::Client;
+use common::settings::OPEN_DEFAULTS;
 use disvoice_client_core::{ConnectError, Connection};
 use disvoice_protocol::companion::{CompanionAuth, CompanionRefusal, FromCompanion, ToCompanion};
 use disvoice_protocol::{ErrorCode, FeatureState, PROTOCOL_VERSION, Signature};
@@ -158,9 +159,9 @@ async fn a_program_that_does_not_introduce_itself_is_let_go() {
 async fn the_program_is_no_member() {
     let data = tempfile::tempdir().unwrap();
     let text = format!(
-        "name = \"Serveur de test\"\nmax_users = 2\ndefault_bitrate_kbps = 64\n{CHANNELS}\
+        "name = \"Serveur de test\"\nmax_users = 2\n{CHANNELS}\
          [playback]\ncompanion_key = \"{KEY}\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}"
     );
     let config = Config::from_toml(&text).unwrap();
     let server = start(common::options(config, data.path())).await.unwrap();

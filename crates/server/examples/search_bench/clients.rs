@@ -96,7 +96,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::Settings(_)
         | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::LayoutChanged { .. }
         | ServerMessage::VoiceJoined { .. }

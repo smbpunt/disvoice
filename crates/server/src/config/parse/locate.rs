@@ -1,7 +1,7 @@
 //! Finds in the text the place of an element of the document, to locate
 //! an error discovered after parsing (duplicate, unknown identifier).
 
-use disvoice_protocol::{CategoryId, ChannelId, PublicKey};
+use disvoice_protocol::{CategoryId, ChannelId, PublicKey, RoleName, SettingKey};
 use toml_edit::{Document, Item, Table, Value};
 
 use super::super::document::DocumentError;
@@ -9,8 +9,10 @@ use super::super::vocabulary as word;
 use super::Location;
 
 /// Element of the file to find.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Element {
+    /// A role quoted by a list, by its name.
+    Role(RoleName),
     /// A key of the `admins` list.
     Admin(PublicKey),
     /// The `[[bans]]` block of a key.
@@ -42,6 +44,7 @@ pub(crate) fn locate(text: &str, element: &Element, occurrence: usize) -> Option
     let document = Document::parse(text).ok()?;
     let root = document.as_table();
     let span = match element {
+        Element::Role(name) => listed_role(root, name, occurrence),
         Element::Admin(key) => root
             .get(word::ADMINS)
             .and_then(Item::as_array)
@@ -74,6 +77,24 @@ pub(crate) fn locate(text: &str, element: &Element, occurrence: usize) -> Option
             .and_then(Item::span),
     };
     span.map(|span| Location::of(text, span.start))
+}
+
+/// Range of the `occurrence`-th quote of this role in the lists of the file.
+fn listed_role(root: &Table, name: &RoleName, occurrence: usize) -> Option<std::ops::Range<usize>> {
+    let defaults = root.get(word::DEFAULTS).and_then(Item::as_table);
+    let categories = tables(root, word::CATEGORIES);
+    let blocks = defaults.into_iter().chain(tables(root, word::CHANNELS));
+    let blocks = blocks
+        .chain(categories.flat_map(|category| {
+            std::iter::once(category).chain(tables(category, word::CHANNELS))
+        }));
+    let lists = blocks.flat_map(|block| {
+        SettingKey::all().filter_map(|key| block.get(word::setting_key(key))?.as_array())
+    });
+    let mut quotes = lists
+        .flat_map(|list| list.iter())
+        .filter(|value| value.as_str() == Some(name.as_str()));
+    quotes.nth(occurrence).and_then(Value::span)
 }
 
 /// `[[key]]` blocks of a table, or none.

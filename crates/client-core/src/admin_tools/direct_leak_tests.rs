@@ -28,6 +28,9 @@ use crate::known_servers::KnownServers;
 use crate::servers::files::SessionHold;
 use crate::servers::{FileAccess, ManagerOptions, ServerId, ServerManager};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(10);
 const DAY_SECONDS: i64 = 24 * 60 * 60;
 
@@ -225,10 +228,10 @@ async fn fill(server: &RunningServer, tool: UserId) -> [UserId; 3] {
 /// Server whose admins are the tool and the photographer.
 async fn server(data: &TempDir, admins: [&Identity; 2]) -> (RunningServer, Arc<ManualClock>) {
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        "name = \"Test\"\nmax_users = 10\n\
          admins = [\"{}\", \"{}\"]\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         admins[0].public_key().to_hex(),
         admins[1].public_key().to_hex()
     ))

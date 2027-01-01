@@ -2,22 +2,21 @@
 //! launches and the tables come in the same queue: a launch is judged by the
 //! last table before it.
 
-use disvoice_protocol::ErrorCode;
+use disvoice_protocol::{ChannelAction, ErrorCode};
 
 use super::*;
+use crate::rights::fixtures::EVERYONE;
 use crate::rights::playback::{LaunchLost, LaunchRefusal};
+use crate::server_info::Layout;
 
-const ALL: PlaybackPolicy = PlaybackPolicy::Everyone;
-const ADMINS: PlaybackPolicy = PlaybackPolicy::Admins;
+const ALL: &[u64] = &[EVERYONE];
+const ADMINS: &[u64] = &[];
 
 /// Table where Bob is an admin, channel 1 lets these people launch.
-fn table(revision: u64, policy: PlaybackPolicy) -> std::sync::Arc<crate::rights::RightsTable> {
+fn table(revision: u64, launch: &[u64]) -> std::sync::Arc<crate::rights::RightsTable> {
     let roles = [(ALICE, Rank::Member), (BOB, Rank::Admin)];
-    let channels = vec![voice_of(1, SharePolicy::Everyone, policy)];
-    let layout = Layout {
-        channels,
-        ..Layout::default()
-    };
+    let own = fixtures::lists(&[(ChannelAction::Launch, launch)]);
+    let layout = fixtures::open_layout(vec![fixtures::channel(1, ChannelType::Voice, own)]);
     table_of(revision, &roles, layout)
 }
 
@@ -50,7 +49,7 @@ fn a_lost_right_removes_the_entry_and_refuses_the_next() {
 #[test]
 fn nothing_remains_without_channel_or_identity() {
     let mut playbacks = alice_launched();
-    let nobody = table_of(2, &[], table(1, ALL).layout().clone());
+    let nobody = table_of(2, &[], table(1, ALL).channels().layout().clone());
     playbacks.follow(nobody, s(1));
     assert_eq!(requesters(&playbacks), []);
     let clear = Order::Clear(videos_of(1));

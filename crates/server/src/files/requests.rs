@@ -24,17 +24,6 @@ pub(crate) async fn handle(
         FileRequest::CancelUpload { upload_id } => {
             lifecycle::cancel(context, caller.session(), upload_id).await
         }
-        FileRequest::SetChannelFiles { channel_id, files } => {
-            crate::layout::set_files(context, caller, channel_id, files).await
-        }
-        FileRequest::SetChannelRetention {
-            channel_id,
-            keep_files,
-            keep_messages,
-        } => {
-            let kept = (keep_files, keep_messages);
-            crate::layout::set_retention(context, caller, channel_id, kept).await
-        }
         FileRequest::SetStorageLimits(limits) => {
             cleanup::set_storage_limits(context, caller, limits).await
         }

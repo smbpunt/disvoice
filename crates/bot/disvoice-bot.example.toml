@@ -10,7 +10,7 @@ address = "vocal.example.org:7443"
 # Pseudo du bot sur le serveur.
 nickname = "disvoice-bot"
 # Seul canal lu par le bot : son `id` dans disvoice.toml. Il doit être
-# réservé aux admins (audience = "admins"), sinon le bot refuse de servir.
+# réservé aux admins (view = []), sinon le bot refuse de servir.
 channel_id = 3
 
 [llm]

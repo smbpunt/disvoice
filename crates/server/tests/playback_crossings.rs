@@ -11,10 +11,10 @@ mod raw_common;
 mod youtube_common;
 
 use common::Client;
+use common::settings::{Whom, allow, set_in};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, PlaybackFailure, PlaybackPolicy, PlaybackTarget,
-    ServerMessage, UserId,
+    ChannelAction, ChannelId, ClientMessage, PlaybackFailure, PlaybackTarget, ServerMessage, UserId,
 };
 use files_common::Session;
 use play_common::{
@@ -59,9 +59,7 @@ async fn nothing_waits_for_a_slow_youtube() {
     plays(&mut alice, entry, 600, 0).await.unwrap();
     bench.advance(10).await;
     assert_eq!(bench.state(salon).await.at().1, 10);
-    set_right(&mut bench.root, jeu, PlaybackPolicy::Nobody)
-        .await
-        .unwrap();
+    set_right(&mut bench.root, jeu, Whom::Admins).await.unwrap();
     switch(&mut bench.root, ON).await.unwrap();
     alice.send(text, Some("je patiente"), &[]).await.unwrap();
     assert_eq!(answers(&bench.told(&mut alice).await), 0);
@@ -163,7 +161,7 @@ async fn happen(
     [salon, jeu, text]: [ChannelId; 3],
 ) {
     use Meanwhile::*;
-    let admins = PlaybackPolicy::Admins;
+    let admins = Whom::Admins;
     match meanwhile {
         Leaves => leave(alice).await,
         Moves => join(alice, jeu).await.unwrap(),
@@ -174,10 +172,7 @@ async fn happen(
         RightClosed => set_right(root, salon, admins).await.unwrap(),
         SwitchedOff => switch(root, OFF).await.unwrap(),
         TextReserved => {
-            let request = ClientMessage::SetChannelAudience {
-                channel_id: text,
-                audience: ChannelAudience::Admins,
-            };
+            let request = set_in(text, allow(ChannelAction::View, Whom::Admins));
             root.ask(request).await.0.unwrap();
         }
         TextDeleted | VoiceDeleted => {
@@ -209,7 +204,7 @@ async fn what_is_lost_meanwhile_launches_nothing() {
         let mut bench = Bench::with_channels(&format!("{CHANNELS}{ASIDE}")).await;
         let (salon, jeu) = (bench.channel("salon"), bench.channel("jeu"));
         let text = bench.channel("aparté");
-        let admins = PlaybackPolicy::Admins;
+        let admins = Whom::Admins;
         let mut alice = bench.seated("alice", salon).await;
         if matches!(meanwhile, Demoted) {
             let promoted = set_role(alice.user_id, Role::Admin);

@@ -1,13 +1,15 @@
-//! "Channels" tab of the administration menu (F13, F26, F57, F73, F119, F236):
+//! "Channels" tab of the administration menu (F13, F26, F57, F199):
 //! its forms, translated into requests; the moves are in [`super::moves`].
 
-use disvoice_protocol::{CategoryName, ChannelName, ChannelType, ClientMessage};
+use disvoice_protocol::{
+    CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, SettingValue,
+    SettingsRequest, SettingsScope,
+};
 
 use super::super::super::command::Command;
 use super::super::super::field_text::FieldText;
 use super::super::super::intent::{AdminChannelIntent, AdminTarget};
 use super::super::super::view::ChannelKindView;
-use super::super::{playback_admin, transfers::channel_files, video_admin};
 use super::{Form, Request, command, moves};
 use crate::i18n::{AdminAction, AdminLabel};
 use crate::state::ServerState;
@@ -56,76 +58,30 @@ pub(super) fn act(
         AdminChannelIntent::Push(moved, arrow) => {
             moves::push(&mut form.panel.channels, state, (moved, arrow))
         }
-        AdminChannelIntent::SetChannelFiles(channel, files) => {
-            return Some(channel_files::request(server, channel, files));
-        }
-        AdminChannelIntent::SetChannelBitrate(..)
-        | AdminChannelIntent::SetChannelHistory(..)
-        | AdminChannelIntent::SetChannelAudience(..)
-        | AdminChannelIntent::SetChannelShare(..)
-        | AdminChannelIntent::SetChannelWebcam(..)
-        | AdminChannelIntent::SetChannelPlayback(..)
-        | AdminChannelIntent::SetChannelFormatting(..) => setting(action),
+        AdminChannelIntent::SetChannelBitrate(channel, bitrate) => Some(setting(
+            channel,
+            SettingValue::Bitrate { bitrate },
+            AdminAction::Bitrate,
+        )),
+        AdminChannelIntent::SetChannelHistory(channel, history) => Some(setting(
+            channel,
+            SettingValue::History { history },
+            AdminAction::History,
+        )),
+        AdminChannelIntent::SetChannelFormatting(channel, formatting) => Some(setting(
+            channel,
+            SettingValue::Formatting { formatting },
+            AdminAction::Formatting,
+        )),
     };
     request.map(|request| command(server, request))
 }
 
-/// One setting of a channel, at its new value; `None` for any other action.
-fn setting(action: AdminChannelIntent) -> Option<Request> {
-    let request = match action {
-        AdminChannelIntent::SetChannelBitrate(channel_id, bitrate) => (
-            ClientMessage::SetChannelBitrate {
-                channel_id,
-                bitrate,
-            },
-            AdminAction::Bitrate,
-        ),
-        AdminChannelIntent::SetChannelHistory(channel_id, history) => (
-            ClientMessage::SetChannelHistory {
-                channel_id,
-                history,
-            },
-            AdminAction::History,
-        ),
-        AdminChannelIntent::SetChannelAudience(channel_id, audience) => (
-            ClientMessage::SetChannelAudience {
-                channel_id,
-                audience,
-            },
-            AdminAction::Audience,
-        ),
-        AdminChannelIntent::SetChannelShare(channel_id, share) => (
-            ClientMessage::SetChannelShare { channel_id, share },
-            AdminAction::SharePolicy,
-        ),
-        AdminChannelIntent::SetChannelWebcam(channel, policy) => {
-            video_admin::channel_webcam(channel, policy)
-        }
-        AdminChannelIntent::SetChannelPlayback(channel, policy) => {
-            playback_admin::channel_right(channel, policy)
-        }
-        AdminChannelIntent::SetChannelFormatting(channel_id, formatting) => (
-            ClientMessage::SetChannelFormatting {
-                channel_id,
-                formatting,
-            },
-            AdminAction::Formatting,
-        ),
-        AdminChannelIntent::CreateCategory
-        | AdminChannelIntent::SetNewChannelKind(_)
-        | AdminChannelIntent::SetNewChannelCategory(_)
-        | AdminChannelIntent::CreateChannel
-        | AdminChannelIntent::NewCategory
-        | AdminChannelIntent::CancelCategory
-        | AdminChannelIntent::OpenSettings(_)
-        | AdminChannelIntent::CloseSettings
-        | AdminChannelIntent::Lift
-        | AdminChannelIntent::Drop(..)
-        | AdminChannelIntent::Push(..)
-        | AdminChannelIntent::Delete(_)
-        | AdminChannelIntent::SetChannelFiles(..) => return None,
-    };
-    Some(request)
+/// One setting of a channel, at its new value, its own from now on.
+fn setting(channel_id: ChannelId, value: SettingValue, action: AdminAction) -> Request {
+    let scope = SettingsScope::Channel { channel_id };
+    let request = SettingsRequest::SetSetting { scope, value };
+    (ClientMessage::Settings(request), action)
 }
 
 /// What the second press of a trash sends (F574, F580).

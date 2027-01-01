@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 
-use super::{migrate, migrate_to};
+use super::migrate_to;
 
 fn count(connection: &Connection, sql: &str) -> i64 {
     connection.query_row(sql, [], |row| row.get(0)).unwrap()
@@ -30,7 +30,8 @@ fn migration_0004_on_a_populated_v1_1_database() {
              VALUES (1, 2, 1, 'bonjour @bob', 30);",
         )
         .unwrap();
-    migrate(&mut connection).unwrap();
+    // The settings of the channels leave their columns with 0030.
+    migrate_to(&mut connection, 29).unwrap();
     assert_eq!(
         count(
             &connection,

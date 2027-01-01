@@ -1,39 +1,13 @@
-//! Music and videos in the admin menu, as the server last told them: right to
-//! launch in a channel (F541), switch and music program in the "Server" tab
-//! (F542, F546).
+//! Music and videos in the admin menu, as the server last told them:
+//! switch and music program in the "Server" tab (F542, F546).
 
-use disvoice_protocol::{ChannelId, CompanionState, FeatureState, PlaybackPolicy};
+use disvoice_protocol::{CompanionState, FeatureState};
 
 use super::SelectView;
-use crate::app::intent::{AdminChannelIntent, AdminIntent, AdminServerIntent, Intent, SelectId};
+use crate::app::intent::{AdminIntent, AdminServerIntent, Intent, SelectId};
 use crate::app::model::AppModel;
 use crate::i18n::{AdminLabel, Lang, MusicProgramText};
 use crate::state::ServerState;
-
-/// Who may launch in this voice channel.
-pub(super) fn channel_right(
-    model: &AppModel,
-    channel: ChannelId,
-    policy: PlaybackPolicy,
-) -> SelectView {
-    let lang = model.lang();
-    model.select(
-        SelectId::new(format!("channel-playback-{channel}")),
-        AdminLabel::PlaybackTitle.text(lang),
-        &policy,
-        [
-            PlaybackPolicy::Everyone,
-            PlaybackPolicy::Admins,
-            PlaybackPolicy::Nobody,
-        ],
-        |policy| AdminLabel::PlaybackPolicy(*policy).text(lang).to_owned(),
-        |policy| {
-            Intent::Admin(AdminIntent::Channels(
-                AdminChannelIntent::SetChannelPlayback(channel, policy),
-            ))
-        },
-    )
-}
 
 /// Switch of the whole server.
 pub(super) fn switch(model: &AppModel, state: &ServerState) -> SelectView {

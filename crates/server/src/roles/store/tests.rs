@@ -68,8 +68,12 @@ fn take(
     hand(store, by, (to, Gesture::TakeRole(role)), Timestamp(5)).map_err(ErrorCode::from)
 }
 
+/// Those who receive a full state after this change, among the users created by
+/// these tests.
 fn change(store: &mut SqliteStore, by: UserId, change: RoleEdit) -> Result<Vec<UserId>, ErrorCode> {
-    edit(store, by, change).map_err(ErrorCode::from)
+    let change = edit(store, by, change).map_err(ErrorCode::from)?;
+    let users = (1..10).map(|id| UserId::new(id).unwrap());
+    Ok(users.filter(|user| change.calls_for_state(*user)).collect())
 }
 
 /// F594: promoted, demoted; giving a role that they have changes nothing, and

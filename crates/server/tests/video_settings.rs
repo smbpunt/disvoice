@@ -10,11 +10,12 @@ mod video_settings_common;
 
 use std::net::SocketAddr;
 
+use common::settings::Whom;
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, ServerMessage, ShareAudio, SharePolicy, ShareSource,
-    ShareStopReason, VideoLimits, VideoRequest, WebcamBitrate, WebcamsPerChannel,
+    ChannelId, ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareSource, ShareStopReason,
+    VideoLimits, VideoRequest, WebcamBitrate, WebcamsPerChannel,
 };
 use disvoice_server::RunningServer;
 use files_common::Session;
@@ -101,11 +102,11 @@ async fn a_member_sets_nothing() {
     let mut carol = setup.member("carol").await;
     let lobby = bob.channel("salon");
     assert_eq!(set(&mut bob, changed(6)).await, Err(ErrorCode::Forbidden));
-    let refused = set_webcam(&mut bob, lobby, SharePolicy::Nobody).await;
+    let refused = set_webcam(&mut bob, lobby, Whom::Admins).await;
     assert_eq!(refused, Err(ErrorCode::Forbidden));
     let state = welcomed(setup.address, "dave").await;
     assert_eq!(state.video_limits, VideoLimits::default());
-    assert_eq!(webcam_right(&state, "salon"), SharePolicy::Everyone);
+    assert!(webcam_right(&state, "salon"));
     let told = heard(&mut carol).await;
     let changes = told.iter().any(|message| {
         announced(message).is_some() || matches!(message, ServerMessage::LayoutChanged { .. })
@@ -132,30 +133,25 @@ async fn a_right_removed_turns_off_the_webcams() {
     };
     alice.ask(share).await.0.unwrap();
 
-    set_webcam(&mut setup.root, lobby, SharePolicy::Admins)
+    set_webcam(&mut setup.root, lobby, Whom::Admins)
         .await
         .unwrap();
     assert_eq!(webcam_lost(&mut alice).await, ShareStopReason::NotAllowed);
     assert_eq!(start_webcam(&mut alice).await, Err(ErrorCode::Forbidden));
     let state = welcomed(setup.address, "dave").await;
-    assert_eq!(webcam_right(&state, "salon"), SharePolicy::Admins);
+    assert!(!webcam_right(&state, "salon"));
     assert_eq!((state.webcams.len(), state.shares.len()), (1, 1));
 
-    set_webcam(&mut setup.root, lobby, SharePolicy::Nobody)
-        .await
-        .unwrap();
-    let reason = webcam_lost(&mut setup.root).await;
-    assert_eq!(reason, ShareStopReason::NotAllowed);
-    set_webcam(&mut setup.root, lobby, SharePolicy::Everyone)
+    set_webcam(&mut setup.root, lobby, Whom::Everyone)
         .await
         .unwrap();
     start_webcam(&mut alice).await.unwrap();
 
     let text = alice.channel("texte");
-    let on_text = set_webcam(&mut setup.root, text, SharePolicy::Admins).await;
+    let on_text = set_webcam(&mut setup.root, text, Whom::Admins).await;
     assert_eq!(on_text, Err(ErrorCode::InvalidState));
     let unknown = ChannelId::new(999).unwrap();
-    let on_nothing = set_webcam(&mut setup.root, unknown, SharePolicy::Admins).await;
+    let on_nothing = set_webcam(&mut setup.root, unknown, Whom::Admins).await;
     assert_eq!(on_nothing, Err(ErrorCode::NotFound));
     setup.server.shutdown().await;
 }
@@ -167,7 +163,7 @@ async fn a_demotion_turns_off_the_webcam() {
     let mut setup = setup().await;
     let mut alice = setup.member("alice").await;
     let lobby = alice.channel("salon");
-    set_webcam(&mut setup.root, lobby, SharePolicy::Admins)
+    set_webcam(&mut setup.root, lobby, Whom::Admins)
         .await
         .unwrap();
     setup.role(&alice, Role::Admin).await;

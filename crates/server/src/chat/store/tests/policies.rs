@@ -63,7 +63,7 @@ fn full_history_shows_everything<S: Setup>(mut store: S) {
         &mut store,
         "complet",
         HistoryMode::Full,
-        ChannelAudience::Everyone,
+        OwnSettings::default(),
     );
     let (old, carol) = newcomer_after(&mut store, full, alice, 3);
     let (page, state) = history(&store, as_member(&carol).viewer, full, None).unwrap();
@@ -107,7 +107,7 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
         &mut store,
         "complet",
         HistoryMode::Full,
-        ChannelAudience::Everyone,
+        OwnSettings::default(),
     );
     post(&mut store, member(alice), full, "ancien");
     let (_, carol) = newcomer_after(&mut store, channel, alice, 4);
@@ -131,12 +131,7 @@ fn unread_never_counts_messages_before_arrival<S: Setup>(mut store: S) {
 
 fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
     let (alice, bob, _, _) = prepare(&mut store);
-    let reserved = create_channel(
-        &mut store,
-        "admins",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "admins", HistoryMode::Full, reserved());
     let sent = post(&mut store, admin(alice), reserved, "entre admins");
     let draft = MessageDraft {
         channel_id: reserved,

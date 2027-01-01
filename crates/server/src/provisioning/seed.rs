@@ -5,7 +5,7 @@
 //! then rewrite the admin's file from it).
 
 use super::apply::{self, Atomic, ConfigWriter, Stamp};
-use super::state::ChannelCounts;
+use super::state::StoreFacts;
 use super::{ConfigStateStore, FileApplied, ProvisioningError, plan_for, read_state};
 use crate::bootstrap::{BootstrapStore, InitialSettings, SeedOutcome, seed_if_empty};
 use crate::config::ConfigDocument;
@@ -40,8 +40,8 @@ where
             }
         }
         let new = read_state(store, target.network())?;
-        let counts = ChannelCounts::read(store, (&new, target), stamp.now)?;
-        let plan = plan_for(&new, target, text, &counts)?;
+        let facts = StoreFacts::read(store, (&new, target), stamp.now)?;
+        let plan = plan_for(&new, target, text, &facts)?;
         let effects = apply::apply(store, &plan, target, stamp)?;
         Ok(FileApplied {
             summary: plan.text(),

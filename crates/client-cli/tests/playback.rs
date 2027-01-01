@@ -27,15 +27,18 @@ use support::{CLI, arguments, member, wait_for};
 use tempfile::TempDir;
 use youtube_common::{Youtube, oembed_path};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 /// A server with this admin, and a voice channel that shares its name with a
 /// text channel listed before it, whose YouTube is fake.
 async fn server(data: &TempDir, youtube: &Youtube, admin: &Path) -> RunningServer {
     let identity = Identity::load_or_create(admin).unwrap().0;
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [\"{}\"]\n\
          [[channels]]\nname = \"salon\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         identity.public_key()
     ))
     .unwrap();

@@ -1,21 +1,24 @@
 //! Webcams and viewers of the shares, as the server tells them (F460, F478).
 
 use disvoice_protocol::{
-    ChannelInfo, ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoEvent,
-    WebcamInfo,
+    ChannelAction, ChannelInfo, ChannelType, ShareAudio, ShareInfo, ShareSource, ShareStopReason,
+    VideoEvent, WebcamInfo,
 };
 
 use super::*;
+use crate::state::rights::fixtures::{starting, without};
 
-fn voice_channel(value: u64, webcam: SharePolicy) -> ChannelInfo {
-    let mut channel = channel(value);
-    channel.kind = ChannelKind::Voice {
-        playback: disvoice_protocol::PlaybackPolicy::default(),
-        bitrate: disvoice_protocol::Bitrate::from_kbps(64).unwrap(),
-        share: SharePolicy::Everyone,
-        webcam,
-    };
-    channel
+/// A voice channel; do I have the right to turn a webcam on there?
+fn voice_channel(value: u64, webcam: bool) -> ChannelInfo {
+    let starting = starting(Role::Member, ChannelType::Voice);
+    let closed = without(starting, &[ChannelAction::Webcam]);
+    ChannelInfo {
+        kind: ChannelKind::Voice {
+            bitrate: Bitrate::DEFAULT,
+        },
+        can: if webcam { starting } else { closed },
+        ..channel(value)
+    }
 }
 
 fn webcam(user: u64, channel: u64) -> WebcamInfo {
@@ -68,10 +71,7 @@ fn state() -> ServerState {
 }
 
 fn layout() -> Vec<ChannelInfo> {
-    vec![
-        voice_channel(10, SharePolicy::Everyone),
-        voice_channel(11, SharePolicy::Everyone),
-    ]
+    vec![voice_channel(10, true), voice_channel(11, true)]
 }
 
 /// Those of the snapshot, then each one turned on or off, a disconnection
@@ -146,26 +146,21 @@ fn the_videos_of_a_gone_channel_are_forgotten() {
     assert_eq!(state.share_watchers(id(3)), [id(5)]);
 }
 
-/// F469: the right of the channel, for a member and for an admin.
+/// F469, F604: what the server says of the channel decides, for an admin too.
 #[test]
 fn the_right_of_the_channel_says_who_may_film() {
     let films = |state: &ServerState, channel| {
-        state.may_in(
-            id(channel),
-            crate::state::rights::ChannelAction::TurnWebcamOn,
-        )
+        let action = crate::state::rights::ChannelAction::TurnWebcamOn;
+        state.may_in(id(channel), action)
     };
-    for (policy, member, admin) in [
-        (SharePolicy::Everyone, true, true),
-        (SharePolicy::Admins, false, true),
-        (SharePolicy::Nobody, false, false),
-    ] {
+    for listed in [true, false] {
         let mut welcome = welcome();
-        welcome.server.channels = vec![voice_channel(10, policy), channel(12)];
+        welcome.server.channels = vec![voice_channel(10, listed), channel(12)];
         let mut state = ServerState::from_welcome(&welcome);
-        assert_eq!(films(&state, 10), member, "{policy:?}");
-        assert!(!films(&state, 12) && !films(&state, 99));
-        state.apply(&crate::state::role::fixtures::my_role(Role::Admin));
-        assert_eq!(films(&state, 10), admin, "{policy:?}");
+        for role in [Role::Member, Role::Admin] {
+            state.apply(&crate::state::role::fixtures::my_role(role));
+            assert_eq!(films(&state, 10), listed, "{role:?}");
+            assert!(!films(&state, 12) && !films(&state, 99));
+        }
     }
 }

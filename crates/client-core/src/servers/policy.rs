@@ -208,6 +208,9 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::NotFound
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }

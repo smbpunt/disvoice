@@ -22,14 +22,17 @@ use disvoice_protocol::{
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tokio::sync::watch;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 pub const WAIT: Duration = Duration::from_secs(30);
 
 /// Text channel outside any category, then "Général" (text and voice); `admins`
 /// is the `admins = […]` line of the file, or nothing.
 pub fn config(port: u16, admins: &str) -> Config {
     let text = format!(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
+        "name = \"Chez nous\"\nmax_users = 10\n{admins}\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[categories]]\nname = \"Général\"\n\
          [[categories.channels]]\nname = \"discussion\"\ntype = \"text\"\n\

@@ -2,8 +2,8 @@
 //! message, for whom, and where it leads.
 
 use disvoice_protocol::{
-    ChannelAudience, ChatMessage, EntryNote, History, HistoryState, MessageContent, PinState,
-    PinnedMessages, PlaybackCount, PlaybackNote, PlaybackOutcome, PlaylistId, PlaylistNote,
+    ChatMessage, EntryNote, History, HistoryState, MessageContent, PinState, PinnedMessages,
+    PlaybackCount, PlaybackNote, PlaybackOutcome, PlaylistId, PlaylistNote,
 };
 
 use super::super::alerts::{JEUX, cues, with_voice_channel};
@@ -159,7 +159,7 @@ fn nothing_for_whoever_does_not_see_the_voice_channel() {
     let state = rig.harness.states.servers.get(&A).unwrap();
     let categories = state.categories().to_vec();
     let channels = state.channels().to_vec();
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     plays(&mut rig, JEUX, item(7, VIDEO, BOB), NOTE);
     let button = the_one(&rig);
     rig.message(ServerMessage::LayoutChanged {
@@ -189,7 +189,7 @@ fn it_leads_to_the_call() {
 #[test]
 fn out_of_the_channel_it_joins_it() {
     let mut rig = Rig::new(Role::Member);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     chat_of(&mut rig);
     plays(&mut rig, JEUX, item(7, VIDEO, BOB), NOTE);
     let button = the_one(&rig);
@@ -207,7 +207,7 @@ fn out_of_the_channel_it_joins_it() {
 #[test]
 fn a_button_of_a_video_that_is_over_does_nothing() {
     let mut rig = Rig::new(Role::Member);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     chat_of(&mut rig);
     plays(&mut rig, JEUX, item(7, VIDEO, BOB), NOTE);
     let button = the_one(&rig);

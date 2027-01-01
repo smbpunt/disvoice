@@ -6,11 +6,12 @@
 use std::net::SocketAddr;
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ChannelKind, ClientMessage, CompanionState, DirectEvent, ErrorCode,
-    FeatureState, PlaybackEvent, PlaybackPolicy, PlaybackRequest, ServerMessage, ServerSnapshot,
+    ChannelAction, ChannelId, ChannelInfo, ClientMessage, CompanionState, DirectEvent, ErrorCode,
+    FeatureState, PlaybackEvent, PlaybackRequest, ServerMessage, ServerSnapshot,
 };
 
 use crate::common::Client;
+use crate::common::settings::{Whom, allow, may, set_in};
 use crate::files_common::Session;
 
 pub const ON: FeatureState = FeatureState::Enabled;
@@ -30,14 +31,14 @@ pub async fn switch(session: &mut Session, state: FeatureState) -> Result<(), Er
     ask(session, PlaybackRequest::SetPlaybackEnabled { state }).await
 }
 
-/// `set_channel_playback`.
+/// Who launches in this channel.
 pub async fn set_right(
     session: &mut Session,
     channel_id: ChannelId,
-    policy: PlaybackPolicy,
+    whom: Whom,
 ) -> Result<(), ErrorCode> {
-    let request = PlaybackRequest::SetChannelPlayback { channel_id, policy };
-    ask(session, request).await
+    let request = set_in(channel_id, allow(ChannelAction::Launch, whom));
+    session.ask(request).await.0
 }
 
 /// Switch and music program this `playback_status` tells.
@@ -80,24 +81,18 @@ pub async fn next_switch(session: &mut Session) -> FeatureState {
 }
 
 /// Right to launch in the channel of this name.
-fn right_in(channels: &[ChannelInfo], name: &str) -> PlaybackPolicy {
-    let channel = channels
-        .iter()
-        .find(|channel| channel.name.as_str() == name);
-    match channel.unwrap().kind {
-        ChannelKind::Voice { playback, .. } => playback,
-        ChannelKind::Text => panic!("#{name} is a text channel"),
-    }
+fn right_in(channels: &[ChannelInfo], name: &str) -> bool {
+    may(channels, name, ChannelAction::Launch)
 }
 
 /// Right to launch in the channel of this name, for a newcomer.
-pub fn right(state: &ServerSnapshot, name: &str) -> PlaybackPolicy {
+pub fn right(state: &ServerSnapshot, name: &str) -> bool {
     right_in(&state.channels, name)
 }
 
 /// Right to launch in the channel of this name, in the next layout told to
 /// `session`.
-pub async fn next_right(session: &mut Session, name: &str) -> PlaybackPolicy {
+pub async fn next_right(session: &mut Session, name: &str) -> bool {
     let layout = |message: &ServerMessage| match message {
         ServerMessage::LayoutChanged { channels, .. } => Some(right_in(channels, name)),
         _ => None,

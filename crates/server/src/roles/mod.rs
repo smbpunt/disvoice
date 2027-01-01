@@ -94,8 +94,8 @@ pub(crate) async fn handle(
         RoleRequest::DeleteRole { role_id } => RoleEdit::Delete(role_id),
     };
     let by = caller.user_id;
-    let changed = context.run(move |db| store::edit(db, by, edit)).await?;
-    crate::view::follow_roles(context, &changed).await
+    let change = context.run(move |db| store::edit(db, by, edit)).await?;
+    crate::view::follow_roles(context, change).await
 }
 
 /// `grant_role` and `revoke_role`: `target` gets or loses a role. The rights

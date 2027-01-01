@@ -30,6 +30,9 @@ use image::{ImageFormat, Rgb, RgbImage};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(20);
 
 /// The cited site, and the public address the fake network gives it
@@ -133,9 +136,9 @@ fn site() -> Site {
 /// Server whose admin is the tool, its loads reaching the fake site.
 async fn server(data: &tempfile::TempDir, admin: &Identity) -> RunningServer {
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [\"{}\"]\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         admin.public_key().to_hex()
     ))
     .unwrap();

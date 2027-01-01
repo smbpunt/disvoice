@@ -1,16 +1,17 @@
 //! New rights (F74, F75): the registry takes a table whole, then tells each
 //! session what changed for it, already filtered by this table.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use disvoice_protocol::{
     ChangedMembers, DisconnectReason, MAX_CHANGED_MEMBERS, MemberStanding, RoleEvent,
-    ServerMessage, Standing, UserId,
+    ServerMessage, SettingsEvent, Standing, UserId,
 };
 
 use super::{Roster, deliver};
 use crate::hub::Repeated;
-use crate::rights::{self, Denied, Gesture, Powers, RightsRevision, RightsTable};
+use crate::rights::{self, Denied, Gesture, Powers, RightsRevision, RightsTable, VisibleLayout};
 
 impl Roster {
     /// What this identity may do, connected or not, and the roles that the
@@ -26,15 +27,17 @@ impl Roster {
     }
 
     /// Applies a table: roles and channels change together, then
-    /// `layout_changed`, `roles_changed` and `member_roles_changed` say what
-    /// did. An older table is ignored. A session whose identity it does not
+    /// `layout_changed`, `settings_changed`, `roles_changed` and
+    /// `member_roles_changed` say what did, each to those for whom something is
+    /// not what it was. An older table is ignored. A session whose identity it does not
     /// know is closed: it has no right left.
     pub(crate) fn follow(&mut self, table: Arc<RightsTable>) {
         if table.revision() <= self.rights.revision() {
             return;
         }
+        let seen = self.visible_layouts();
         let before = std::mem::replace(&mut self.rights, table);
-        self.policies.update(self.rights.layout());
+        self.policies.update(&before, &self.rights);
         for user in self.online() {
             match (self.standing_of(user), self.entries.get_mut(user)) {
                 (Some((powers, standing)), Some(entry)) => {
@@ -47,9 +50,8 @@ impl Roster {
                 (_, None) => {}
             }
         }
-        if before.layout() != self.rights.layout() {
-            self.announce_layout();
-        }
+        self.announce_layout(|user, layout| seen.get(&user) != Some(layout));
+        self.announce_settings(&before);
         if before.roles() != self.rights.roles() {
             self.announce_roles(&before);
         }
@@ -64,7 +66,7 @@ impl Roster {
     /// Tells again what a change without effect asked for.
     pub(crate) fn repeat(&mut self, repeated: Repeated) {
         match repeated {
-            Repeated::Layout => self.announce_layout(),
+            Repeated::Layout => self.announce_layout(|_, _| true),
             Repeated::Role(user) => {
                 let standing = self.rights.roles().standing_of(user);
                 let member = standing.map(|standing| MemberStanding {
@@ -83,15 +85,40 @@ impl Roster {
         users
     }
 
-    /// `layout_changed` to each session, with only the channels it sees.
-    fn announce_layout(&mut self) {
-        let layout = self.rights.layout();
-        deliver(&mut self.entries, |_, session| {
-            let visible = rights::visible_layout(session.viewer(), layout);
-            Some(ServerMessage::LayoutChanged {
+    /// What each session sees of the channels now.
+    fn visible_layouts(&self) -> HashMap<UserId, VisibleLayout> {
+        let channels = self.rights.channels();
+        let sessions = self.entries.iter();
+        let seen = sessions.map(|(user, entry)| {
+            let layout = rights::visible_layout(entry.session.viewer(), channels);
+            (*user, layout)
+        });
+        seen.collect()
+    }
+
+    /// `layout_changed` to each session for which `concerns` says so, with only
+    /// the channels it sees and what it may do there.
+    fn announce_layout(&mut self, concerns: impl Fn(UserId, &VisibleLayout) -> bool) {
+        let rights = Arc::clone(&self.rights);
+        deliver(&mut self.entries, |user, session| {
+            let visible = rights::visible_layout(session.viewer(), rights.channels());
+            concerns(user, &visible).then_some(ServerMessage::LayoutChanged {
                 categories: visible.categories,
                 channels: visible.channels,
             })
+        });
+    }
+
+    /// `settings_changed` to those who read the settings of the channels, if one
+    /// is not what it was: nothing in it says which (F611).
+    fn announce_settings(&mut self, before: &RightsTable) {
+        let (old, now) = (before.channels().layout(), self.rights.channels().layout());
+        if old.is_set_like(now) {
+            return;
+        }
+        deliver(&mut self.entries, |_, session| {
+            rights::sees_settings(session.powers)
+                .then_some(ServerMessage::Settings(SettingsEvent::SettingsChanged))
         });
     }
 

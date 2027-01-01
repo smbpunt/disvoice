@@ -46,6 +46,15 @@ impl<R: ListRule> BoundedList<R> {
         &self.items
     }
 
+    /// The same elements in ascending order; for a rule that requires no other.
+    pub(crate) fn in_order(mut self) -> Self
+    where
+        R::Item: Ord,
+    {
+        self.items.sort();
+        self
+    }
+
     /// Returns the elements.
     pub fn into_inner(self) -> Vec<R::Item> {
         self.items

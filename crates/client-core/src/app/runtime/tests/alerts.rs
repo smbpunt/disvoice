@@ -8,18 +8,20 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::state::Role;
-use disvoice_protocol::{ChannelAudience, ChannelId, UserId};
+use disvoice_protocol::{ChannelAction, ChannelId, UserId};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
+use super::raw_admin::{RawAdmin, listing};
 use super::voice::{Sound, join_salon, next_cue};
 use super::{Client, WAIT, card_voice, channel, open_card};
-use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, AdminMemberIntent, BanChoice, Intent, Moderation,
-};
+use crate::app::intent::{AdminIntent, AdminMemberIntent, BanChoice, Intent, Moderation};
 use crate::app::view::{AppView, MainView};
 use crate::audio::fake_device::FakeStream;
 use crate::audio::{CUE_SAMPLES, CueKind, CueVolume, PlaybackSource, waveform};
+
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
 
 /// Silence after a sound, the time a second one would have followed.
 const QUIET: Duration = Duration::from_millis(400);
@@ -27,11 +29,11 @@ const QUIET: Duration = Duration::from_millis(400);
 /// Server with a text channel and two voice channels.
 pub(super) async fn server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+        &format!("name = \"Chez nous\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
-         [[channels]]\nname = \"jeux\"\ntype = \"voice\"\n",
+         [[channels]]\nname = \"jeux\"\ntype = \"voice\"\n"),
     )
     .expect("configuration de test valide");
     start(ServerOptions::new(config, data.to_path_buf()))
@@ -319,10 +321,8 @@ async fn a_reserved_channel_and_roles_are_heard_and_shown() {
     );
 
     let salon = channel_id(&alice.views.borrow().clone(), "salon");
-    alice.send(Intent::Admin(AdminIntent::Open));
-    alice.send(Intent::Admin(AdminIntent::Channels(
-        AdminChannelIntent::SetChannelAudience(salon, ChannelAudience::Admins),
-    )));
+    let mut dora = RawAdmin::named_by(&mut alice, &server).await;
+    dora.asks(listing(salon, ChannelAction::View, false)).await;
     heard_once(&mut alice_sound, CueKind::Left).await;
     notice_is(
         &mut bob,

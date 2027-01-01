@@ -11,7 +11,7 @@ use std::time::Duration;
 use common::Client;
 use disvoice_protocol::{
     BanDuration, Bitrate, ClientMessage, ErrorCode, MessageBody, SelfVoice, ServerMessage,
-    SpeakingState, UserId, VoiceLeaveReason,
+    SettingValue, SpeakingState, UserId, VoiceLeaveReason,
 };
 use voice_common::{Member, Speaker, VoiceServer, WAIT, converse, left, start, start_with_admin};
 
@@ -171,7 +171,7 @@ async fn bitrate_set_by_admin_reaches_the_client_in_voice() {
     let bitrate = Bitrate::from_kbps(48).unwrap();
     admin
         .connection
-        .set_channel_bitrate(other, bitrate)
+        .set_channel_setting(other, SettingValue::Bitrate { bitrate })
         .await
         .unwrap();
     alice

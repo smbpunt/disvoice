@@ -7,19 +7,20 @@ mod files_common;
 mod raw_common;
 mod voice_common;
 
+use common::settings::{Whom, allow, set_in};
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, FileId, History, HistoryAnchor, SearchQuery,
-    SearchScope, ServerMessage,
+    ChannelAction, ChannelId, ChatMessage, ClientMessage, FileId, History, HistoryAnchor,
+    SearchQuery, SearchScope, ServerMessage,
 };
 use files_common::{Response, Session, get, image, put};
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\nhistory = \"full\"\n\
-[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\nhistory = \"full\"\n\
+[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\nhistory = \"full\"\n\
 [[channels]]\nname = \"récent\"\ntype = \"text\"\nhistory = \"since_join\"\n\
 [[channels]]\nname = \"hall\"\ntype = \"voice\"\n\
-[[channels]]\nname = \"coulisses\"\ntype = \"voice\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"coulisses\"\ntype = \"voice\"\nview = []\n";
 
 /// Posts one image with its thumbnail in `channel` and returns its file.
 async fn post_file(
@@ -98,10 +99,7 @@ async fn a_file_is_read_like_its_message() {
     let fresh = post_file(&mut chief, address, recent, "neuf.txt").await;
     assert_eq!(download(&alice, address, fresh).await.status, 200);
     // Read again at each request: once reserved, the file is gone for her.
-    let reserve = ClientMessage::SetChannelAudience {
-        channel_id: general,
-        audience: disvoice_protocol::ChannelAudience::Admins,
-    };
+    let reserve = set_in(general, allow(ChannelAction::View, Whom::Admins));
     assert_eq!(chief.ask(reserve).await.0, Ok(()));
     refused(&alice, address, public, &unknown).await;
     server.shutdown().await;

@@ -76,7 +76,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Roles(_)
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::Settings(_)
         | ServerMessage::LayoutChanged { .. }
         | ServerMessage::VoiceJoined { .. }
         | ServerMessage::VoiceLeft { .. }

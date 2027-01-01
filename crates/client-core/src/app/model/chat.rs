@@ -286,7 +286,6 @@ impl AppModel {
             }
             Purpose::Edit => ChatText::EditFailed,
             files @ (Purpose::RemoveFiles { .. }
-            | Purpose::ChannelFiles
             | Purpose::SendFiles(_)
             | Purpose::CancelUpload) => return self.files_request_failed(&files, error),
             Purpose::Delete => ChatText::DeleteFailed,

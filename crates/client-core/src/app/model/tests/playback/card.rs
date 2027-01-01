@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ChannelAudience, PlaybackAction, PlaybackDuration, PlaybackHold, PlaybackMedia,
-    PlaybackRequest, PlaybackState, RetryDelay,
+    PlaybackAction, PlaybackDuration, PlaybackHold, PlaybackMedia, PlaybackRequest, PlaybackState,
+    RetryDelay,
 };
 
 use super::super::alerts::{JEUX, with_voice_channel};
@@ -250,7 +250,7 @@ fn a_bar_held_is_let_go_when_the_music_is_held_back() {
 #[test]
 fn the_card_of_another_channel_is_only_read() {
     let mut rig = Rig::new(Role::Member);
-    with_voice_channel(&mut rig.harness, ChannelAudience::Everyone);
+    with_voice_channel(&mut rig.harness);
     plays(&mut rig, JEUX, BOB, (PlaybackState::Playing, None));
     rig.intent(click(JEUX));
     let shown = card(&rig);

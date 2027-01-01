@@ -234,7 +234,7 @@ impl RightsTable {
     /// Does this person see this channel, wherever they are?
     pub(super) fn sees_channel(&self, user: UserId, id: ChannelId) -> bool {
         let known = self.channel(id).zip(self.powers_of(user));
-        known.is_some_and(|(channel, powers)| can_see_channel(powers, channel.audience))
+        known.is_some_and(|(channel, powers)| can_see_channel(powers, &channel.policy))
     }
 }
 

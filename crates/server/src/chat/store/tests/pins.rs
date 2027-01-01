@@ -128,12 +128,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     assert_eq!(ids(&seen), [answer]);
     assert_eq!(seen.messages[0].reply, Some(Reply::Unavailable));
     assert_eq!(seen.state, HistoryState::Complete);
-    let reserved = create_channel(
-        &mut store,
-        "secret",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let hidden = pins(&store, member(alice), reserved, None).map(|_| ());
     assert_eq!(hidden.map_err(ErrorCode::from), Err(ErrorCode::NotFound));
 }

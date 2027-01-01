@@ -18,7 +18,7 @@ use gifs_common::{
 
 const CHANNELS: &str = "\
 [[channels]]\nname = \"général\"\ntype = \"text\"\n\
-[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n";
+[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n";
 
 /// F249: a GIF sent in an open channel enters, named after its file; sent
 /// again, under another name too, it stays one entry.

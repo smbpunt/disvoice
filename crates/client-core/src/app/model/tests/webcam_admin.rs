@@ -47,7 +47,7 @@ fn salon(harness: &Harness) -> ChannelItem {
 #[test]
 fn a_webcam_turned_on_is_heard_once_and_never_mine() {
     let mut harness = in_salon(Role::Member);
-    with_voice_channel(&mut harness, disvoice_protocol::ChannelAudience::Everyone);
+    with_voice_channel(&mut harness);
     assert_eq!(cues(&harness.message(A, on(BOB))), [CueKind::WebcamStarted]);
     assert_eq!(notice(&harness), None);
     assert_ne!(CueKind::WebcamStarted, CueKind::ShareStarted);

@@ -14,6 +14,7 @@ use disvoice_server::{RunningServer, ServerOptions, StartError, start};
 use tempfile::TempDir;
 
 use crate::common::Client;
+use crate::common::settings::OPEN_DEFAULTS;
 use crate::support::wait_for;
 
 /// Polling period in tests.
@@ -92,11 +93,10 @@ pub async fn start_mirrored(paths: &Paths) -> RunningServer {
 /// `[network]`.
 pub fn mirror_file(admin: &Client, blocks: &str) -> String {
     format!(
-        "# Notes de l'admin, à garder.\nconfig_version = 2\n# Le nom.\nname = \"Miroir\"\n\
-         # Le maximum.\nmax_users = 20\n# Le débit.\ndefault_bitrate_kbps = 64\n\
-         # Les admins.\nadmins = [\"{}\"]\n\
+        "# Notes de l'admin, à garder.\nconfig_version = 3\n# Le nom.\nname = \"Miroir\"\n\
+         # Le maximum.\nmax_users = 20\n# Les admins.\nadmins = [\"{}\"]\n\
          # Le réseau.\n[network]\n# Adresse.\nbind_address = \"127.0.0.1\"\n\
-         # Port WebSocket.\nwebsocket_port = 0\n# Port audio.\naudio_port = 0\n{blocks}",
+         # Port WebSocket.\nwebsocket_port = 0\n# Port audio.\naudio_port = 0\n{OPEN_DEFAULTS}{blocks}",
         admin.identity.public_key().to_hex()
     )
 }

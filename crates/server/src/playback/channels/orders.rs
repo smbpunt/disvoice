@@ -9,9 +9,7 @@ use super::Playbacks;
 use crate::playback::handle::{Asker, Deck, Order, Played};
 use crate::playback::model::Outcome;
 use crate::playback::reports::{Finding, Word};
-use crate::rights::playback::{
-    Clearing, may_clear, may_reorder, may_stop, passes_alone, sees_queue,
-};
+use crate::rights::playback::{Clearing, may_clear, may_stop, sees_queue};
 
 impl Playbacks {
     /// Runs a request.
@@ -86,11 +84,21 @@ impl Playbacks {
         entry_id: PlaybackEntryId,
         before: Option<PlaybackEntryId>,
     ) -> Result<(), ErrorCode> {
-        // First of all: a member learns nothing of the entries they name.
-        if !may_reorder(asker.powers) {
+        let found = self.find(entry_id).map(|(deck, _)| deck);
+        // The same answer for an entry that is nowhere and for one of a channel
+        // whose order they do not change: they learn nothing of it.
+        let allowed = match found {
+            Some(deck) => {
+                let seated = self.sits(asker, deck.channel);
+                let powers = asker.powers;
+                self.rights.controls_others(powers, seated, deck.channel)
+            }
+            None => asker.powers.is_admin(),
+        };
+        if !allowed {
             return Err(ErrorCode::Forbidden);
         }
-        if let Some((deck, _)) = self.find(entry_id) {
+        if let Some(deck) = found {
             self.change(deck, |queue| queue.move_before(entry_id, before));
         }
         Ok(())
@@ -145,7 +153,7 @@ impl Playbacks {
     }
 
     /// F536: only from someone who watches the entry; the word of its
-    /// requester or of an admin is enough.
+    /// requester or of whoever controls it is enough.
     fn refuses(
         &mut self,
         asker: Asker,
@@ -157,9 +165,10 @@ impl Playbacks {
             return Ok(());
         };
         let user = asker.who.user;
+        let rights = std::sync::Arc::clone(&self.rights);
         self.try_change(deck, |queue| {
             let requester = queue.current().shown.requester.user_id;
-            let word = match passes_alone(asker.powers, user, requester) {
+            let word = match rights.passes_alone(deck.channel, asker.powers, (user, requester)) {
                 true => Word::Decides,
                 false => Word::Counts,
             };

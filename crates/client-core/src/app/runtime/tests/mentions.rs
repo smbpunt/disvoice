@@ -16,14 +16,17 @@ use super::{Client, channel, open_card, shown};
 use crate::app::intent::{DesktopIntent, Field, Intent, Moderation};
 use crate::app::view::{AppView, Look, ModalView, ModerationView};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
+
 /// Server with a text channel and two voice channels.
 async fn server(data: &Path) -> RunningServer {
     let config = Config::from_toml(
-        "name = \"Chez nous\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+        &format!("name = \"Chez nous\"\nmax_users = 10\n\
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
          [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
-         [[channels]]\nname = \"jeux\"\ntype = \"voice\"\n",
+         [[channels]]\nname = \"jeux\"\ntype = \"voice\"\n"),
     )
     .expect("configuration de test valide");
     start(ServerOptions::new(config, data.to_path_buf()))

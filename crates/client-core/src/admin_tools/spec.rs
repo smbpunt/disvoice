@@ -114,10 +114,21 @@ impl ToolName {
 const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : TOML commenté (même \
     texte que son fichier disvoice.toml) et révision. À lire avant tout plan : \
     le TOML voulu se construit en modifiant ce texte, et la révision se passe \
-    à plan_config et apply_config. Il porte aussi, par canal, le droit \
-    d'envoyer des fichiers (files = \"everyone\", \"admins\" ou \"nobody\") et \
-    la rétention (keep_files, keep_messages = \"forever\", 7, 30, 90 ou 365 \
-    jours), et dans [storage] la taille maximale d'un fichier (max_file_mb), \
+    à plan_config et apply_config. [defaults] porte les réglages de \
+    tous les canaux, toutes ses lignes obligatoires ; une catégorie ou un \
+    canal peut avoir les siens, sinon il suit ce qui est au-dessus, et en \
+    retirer la ligne le fait suivre à nouveau. Qui peut : view (voir et \
+    rejoindre), write (écrire), react (réagir), send_files (envoyer des \
+    fichiers et des GIF), mention_everyone (@tous), et pour les vocaux speak \
+    (parler), share (partager son écran), webcam (allumer sa webcam), launch \
+    (lancer musique et vidéos), control (contrôler celles des autres) ; \
+    chacun est une liste de noms de rôles, qui vaut aussi pour les rôles qui \
+    en héritent : [\"Tout le monde\"] ouvre à tous, visiteurs compris, [] \
+    réserve aux admins, qui peuvent toujours tout ; Admin et Visiteur y sont \
+    refusés. Les autres réglages : history (\"since_join\" ou \"full\"), \
+    formatting (\"enabled\" ou \"disabled\"), la rétention (keep_files, \
+    keep_messages = \"forever\", 7, 30, 90 ou 365 jours) et bitrate_kbps \
+    (débit d'un vocal, de 32 à 128). [storage] porte la taille maximale d'un fichier (max_file_mb), \
     les quotas (total_quota_mb, member_quota_mb ; absents : aucun ; \
     total_quota_mb refusé s'il est fixé par la variable DISVOICE_TOTAL_QUOTA_MB \
     du serveur), le seuil de l'alerte de stockage (alert_percent, de 1 à 100) et la \
@@ -152,26 +163,22 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     voix et le son des partages sont baissés chez les auditeurs pendant la \
     parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de \
     leur niveau ; 0 n'a aucun effet ; 100 les coupe. \
-    Vidéos : par canal vocal, share (qui partage son écran) et webcam (qui \
-    allume sa webcam), chacun \"everyone\" (par défaut), \"admins\" ou \
-    \"nobody\" ; à la racine, facultatifs et appliqués à chaud, \
+    Vidéos : à la racine, facultatifs et appliqués à chaud, \
     share_max_definition (\"720p\", \"1080p\" ou \"1440p\", par défaut \
     \"1440p\"), share_max_frame_rate (30 ou 60, par défaut 60), \
     share_max_bitrate_kbps (de 1000 à 20000, par défaut 8000), \
     webcams_per_channel (de 1 à 16, par défaut 8), webcam_max_definition \
     (\"480p\", \"720p\" ou \"1080p\", par défaut \"1080p\") et \
     webcam_max_bitrate_kbps (de 500 à 6000, par défaut 3000). Retirer un \
-    droit arrête aussitôt les partages ou les webcams qui ne sont plus \
+    rôle de share ou de webcam arrête aussitôt les partages ou les webcams qui ne sont plus \
     permis ; baisser webcams_per_channel n'éteint aucune webcam. \
-    Musique et vidéos YouTube, appliqué à chaud : par canal vocal, playback \
-    (qui peut en lancer : \"everyone\" par défaut, \"admins\" ou \"nobody\", \
-    qui vaut aussi pour les admins) ; dans [playback], enabled (true ou \
-    false, pour tout le serveur ; désactivées, le droit de chaque canal est \
-    gardé) et companion_key (facultatif : clé publique Ed25519 du programme \
+    Musique et vidéos YouTube, appliqué à chaud : dans [playback], enabled \
+    (true ou false, pour tout le serveur ; désactivées, personne n'en lance, \
+    admins compris, et les listes launch et control sont gardées) et companion_key (facultatif : clé publique Ed25519 du programme \
     de musique, 64 caractères hexadécimaux, affichée par ce programme ; \
     absente, aucun programme n'est accepté et seules les vidéos par lien \
     marchent). Ne jamais inventer cette clé : la demander à l'utilisateur. \
-    Retirer un droit de lancer, ou désactiver, arrête aussitôt ce qui n'est \
+    Retirer un rôle de launch, ou désactiver, arrête aussitôt ce qui n'est \
     plus permis, lecture en cours et file comprises. \
     Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.";
 

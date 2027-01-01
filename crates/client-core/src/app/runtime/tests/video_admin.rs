@@ -13,13 +13,20 @@ use super::{Client, WAIT};
 use crate::app::intent::{AdminIntent, AdminTab, Intent, SelectIntent};
 use crate::app::view::{AppView, SelectView};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../../../server/tests/open_defaults.toml");
+
 const POLL: Duration = Duration::from_millis(20);
 
-const FILE: &str = "config_version = 2\nname = \"Miroir\"\nmax_users = 10\n\
-    default_bitrate_kbps = 64\nshare_max_bitrate_kbps = 7300\n\
-    [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
-    [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-    [[channels]]\nname = \"salon\"\ntype = \"voice\"\n";
+fn file() -> String {
+    format!(
+        "config_version = 3\nname = \"Miroir\"\nmax_users = 10\n\
+         share_max_bitrate_kbps = 7300\n{OPEN_DEFAULTS}\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
+         [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
+         [[channels]]\nname = \"salon\"\ntype = \"voice\"\n"
+    )
+}
 
 /// Dropdown of this name in the open menu, whichever the tab.
 fn dropdown(view: &AppView, name: &str) -> Option<SelectView> {
@@ -31,9 +38,8 @@ fn dropdown(view: &AppView, name: &str) -> Option<SelectView> {
         .flat_map(|view| &view.groups);
     let limits = limits.flat_map(|group| &group.selects);
     let open = admin.channels.settings.as_ref();
-    let voice = open.and_then(|settings| settings.voice.as_ref());
-    let rights = voice.map(|voice| &voice.webcam);
-    let mut all = limits.chain(rights);
+    let bitrate = open.and_then(|settings| settings.bitrate.as_ref());
+    let mut all = limits.chain(bitrate);
     all.find(|view| view.id.as_str().starts_with(name)).cloned()
 }
 
@@ -69,7 +75,7 @@ async fn file_with(file: &Path, lines: &[&str]) -> String {
 async fn the_menu_and_the_file_follow_each_other() {
     let dir = tempfile::tempdir().expect("temporary folder");
     let file = dir.path().join("disvoice.toml");
-    std::fs::write(&file, FILE).expect("configuration file");
+    std::fs::write(&file, self::file()).expect("configuration file");
     let options = ServerOptions {
         poll_interval: POLL,
         ..ServerOptions::mirrored(file.clone(), dir.path().join("data"))
@@ -100,16 +106,16 @@ async fn the_menu_and_the_file_follow_each_other() {
     value(&mut alice, "limit-share-bitrate", "5100 kbit/s").await;
     value(&mut alice, "limit-webcams-per-channel", "4").await;
 
-    // Right of the voice channel, both ways too.
+    // Bitrate of the voice channel, both ways too.
     alice.send(Intent::Admin(AdminIntent::ShowTab(AdminTab::Channels)));
     open_settings(&mut alice, "salon").await;
-    let right = value(&mut alice, "channel-webcam-", "Tout le monde").await;
-    choose(&alice, &right, "Personne");
-    value(&mut alice, "channel-webcam-", "Personne").await;
-    let nobody = "webcam = \"nobody\"";
-    let written = file_with(&file, &[nobody]).await;
-    std::fs::write(&file, written.replace(nobody, "webcam = \"admins\"")).expect("file write");
-    value(&mut alice, "channel-webcam-", "Admins seulement").await;
+    let bitrate = value(&mut alice, "channel-bitrate-", "64 kbit/s").await;
+    choose(&alice, &bitrate, "96 kbit/s");
+    value(&mut alice, "channel-bitrate-", "96 kbit/s").await;
+    let own = "bitrate_kbps = 96";
+    let written = file_with(&file, &[own]).await;
+    std::fs::write(&file, written.replace(own, "bitrate_kbps = 112")).expect("file write");
+    value(&mut alice, "channel-bitrate-", "112 kbit/s").await;
 
     alice.shutdown().await;
     server.shutdown().await;

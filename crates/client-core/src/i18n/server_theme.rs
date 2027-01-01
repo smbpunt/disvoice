@@ -287,6 +287,9 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidState
         | ErrorCode::RoleCycle
+        | ErrorCode::ChannelWouldOpen
+        | ErrorCode::HoldsHiddenChannel
+        | ErrorCode::ChannelWouldBeHidden
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::WebcamLimitReached

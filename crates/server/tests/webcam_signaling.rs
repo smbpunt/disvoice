@@ -6,10 +6,11 @@ mod common;
 mod video_common;
 mod voice_common;
 
+use common::settings::Whom;
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, ServerMessage, ShareEnd, SharePolicy, ShareStopReason, VideoEvent,
-    VideoLimits, WebcamInfo, WebcamsPerChannel,
+    ClientMessage, ErrorCode, ServerMessage, ShareEnd, ShareStopReason, VideoEvent, VideoLimits,
+    WebcamInfo, WebcamsPerChannel,
 };
 use video_common::{
     received, seated, server_and_admin, share_stopped, start_share, start_webcam, state_seen,
@@ -63,7 +64,7 @@ async fn the_ninth_webcam_is_refused() {
 /// refused, until the channel is below it.
 #[tokio::test]
 async fn a_lowered_number_turns_off_nothing() {
-    let (server, mut admin) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut admin) = server_and_admin(Whom::Everyone).await;
     let mut members = Vec::new();
     for name in ["un", "deux", "trois"] {
         members.push(seated(&server, name, server.lobby).await);
@@ -96,7 +97,7 @@ async fn a_lowered_number_turns_off_nothing() {
 /// stop, not their share.
 #[tokio::test]
 async fn a_webcam_needs_the_right_of_the_channel() {
-    let (server, mut admin) = server_and_admin(SharePolicy::Admins).await;
+    let (server, mut admin) = server_and_admin(Whom::Admins).await;
     let mut alice = seated(&server, "alice", server.lobby).await;
     let refused = alice.request(start_webcam()).await;
     assert_eq!(refused, Err(ErrorCode::Forbidden));
@@ -114,11 +115,6 @@ async fn a_webcam_needs_the_right_of_the_channel() {
     assert_eq!(refused, Err(ErrorCode::Forbidden));
     let state = state_seen(&server).await;
     assert_eq!((state.webcams.len(), state.shares.len()), (0, 1));
-
-    let (server, mut admin) = server_and_admin(SharePolicy::Nobody).await;
-    admin.request(join(server.lobby)).await.unwrap();
-    let refused = admin.request(start_webcam()).await;
-    assert_eq!(refused, Err(ErrorCode::Forbidden), "nobody");
 }
 
 /// Outside voice or already on, `invalid_state`; not on, `not_found`.
@@ -174,7 +170,7 @@ async fn a_share_and_a_webcam_stop_apart() {
 /// it on again; another member cannot.
 #[tokio::test]
 async fn an_admin_turns_off_the_webcam_of_another() {
-    let (server, mut admin) = server_and_admin(SharePolicy::Everyone).await;
+    let (server, mut admin) = server_and_admin(Whom::Everyone).await;
     let lobby = server.lobby;
     let mut alice = seated(&server, "alice", lobby).await;
     let mut bob = seated(&server, "bob", lobby).await;

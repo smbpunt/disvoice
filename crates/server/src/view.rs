@@ -4,18 +4,17 @@
 //! module assembles and notifies. What a change takes away was already applied
 //! when its write published the new rights (`storage::publication`).
 
-use disvoice_protocol::{
-    ChannelId, ChannelInfo, ErrorCode, OnlineUser, ServerMessage, ServerSnapshot, UserId,
-};
+use disvoice_protocol::{ChannelId, ErrorCode, OnlineUser, ServerMessage, ServerSnapshot, UserId};
+
+use std::sync::Arc;
 
 use crate::hub::{Repeated, StateSent};
-use crate::layout::Applied;
 use crate::net::{Context, internal};
 use crate::playback::Deck;
 use crate::profile::MemberCounter;
-use crate::rights::{self, Powers, RightsRevision, Viewer};
+use crate::rights::{Channels, RightsRevision, Roles, can_see_channel};
 use crate::roles::RolesReader;
-use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
+use crate::server_info::{self, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
 use crate::server_theme::ServerThemeReader;
 use crate::storage::StoreError;
@@ -28,13 +27,13 @@ pub(crate) async fn snapshot_for(
     (user, guest): (UserId, Option<ChannelId>),
     users: Vec<OnlineUser>,
 ) -> Result<ServerSnapshot, ErrorCode> {
-    let (viewer, roles, settings, layout, member_count, photo, theme) = context
+    let (viewer, roles, settings, channels, member_count, photo, theme) = context
         .run(move |store| {
             let read = (
                 store.viewer_now(user, guest)?,
                 store.roles_now()?,
                 store.server_settings()?,
-                store.layout()?,
+                store.channels_now()?,
                 store.member_count()?,
                 store.server_photo()?.map(|photo| photo.id),
                 store.server_theme_id()?,
@@ -53,7 +52,7 @@ pub(crate) async fn snapshot_for(
     let view = ServerView {
         settings,
         program: context.music.presence(),
-        layout,
+        channels,
         roles: roles.view_for(user).map_err(internal)?,
         photo,
         theme,
@@ -166,108 +165,116 @@ pub(crate) async fn follow_role(
     refreshed
 }
 
-/// What follows a change of the roles themselves, whose write already published
-/// the new rights: those of `changed`, whose rights on the server are not what
-/// they were, receive `view_refreshed` if they are connected, and those who
-/// list the members `members_changed`.
-pub(crate) async fn follow_roles(context: &Context, changed: &[UserId]) -> Result<(), ErrorCode> {
-    let refreshed = refresh_all(context, changed).await;
-    crate::members::changed(context).await?;
-    refreshed
+/// Who may do what where, read by the job that changes it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Access {
+    /// Roles, and those of each identity.
+    pub(crate) roles: Arc<Roles>,
+    /// Channels and what applies to them.
+    pub(crate) channels: Arc<Channels>,
 }
 
-async fn refresh_all(context: &Context, users: &[UserId]) -> Result<(), ErrorCode> {
-    for session in context.hub.sessions().await.map_err(internal)? {
-        let user = session.user.user_id;
-        if users.contains(&user) {
-            refresh(context, user).await?;
-        }
+impl Access {
+    /// That of this very moment.
+    pub(crate) fn now<S: RolesReader + LayoutStore>(store: &S) -> Result<Self, StoreError> {
+        Ok(Self {
+            roles: store.roles_now()?,
+            channels: store.channels_now()?,
+        })
     }
-    Ok(())
 }
 
-/// What follows a change of the channels, whose write already published the
-/// new rights: `layout_changed` filtered for each, seats and videos freed. The
-/// contents of the deleted channels are erased, then the sessions that gain
-/// access to an existing channel (opened to everyone) receive
-/// `view_refreshed`, but `moved`, whose roles changed too: they receive it with
-/// their roles.
+/// The rights before and after a written change, which already published the
+/// new ones.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Change {
+    /// What they were.
+    pub(crate) before: Access,
+    /// What they are.
+    pub(crate) after: Access,
+}
+
+impl Change {
+    /// Must this member receive a full state? If their rights on the server are
+    /// not what they were, or if they now see a channel that already existed but
+    /// was hidden from them: its messages and unread counts are new to them. A
+    /// created channel arrives through `layout_changed`.
+    pub(crate) fn calls_for_state(&self, user: UserId) -> bool {
+        let (before, after) = (&self.before, &self.after);
+        let powers = before
+            .roles
+            .powers_of(user)
+            .zip(after.roles.powers_of(user));
+        let Some((old, now)) = powers else {
+            return false;
+        };
+        let mut gained = after.channels.iter().filter(|(channel, rules)| {
+            let known = before.channels.policy(channel.id);
+            known.is_some_and(|known| !can_see_channel(old, &known))
+                && can_see_channel(now, &rules.policy)
+        });
+        !now.allows_like(old) || gained.next().is_some()
+    }
+
+    fn deletes_channels(&self) -> bool {
+        let mut before = self.before.channels.iter();
+        before.any(|(channel, _)| self.after.channels.rules(channel.id).is_none())
+    }
+
+    /// Does some channel keep its files or its messages for another time?
+    fn changes_retention(&self) -> bool {
+        self.after.channels.iter().any(|(channel, now)| {
+            let before = self.before.channels.rules(channel.id);
+            before.is_some_and(|before| {
+                (before.keep_files, before.keep_messages) != (now.keep_files, now.keep_messages)
+            })
+        })
+    }
+}
+
+/// What follows a change of the roles themselves, as [`follow`] says, and those
+/// who list the members receive `members_changed`.
+pub(crate) async fn follow_roles(context: &Context, change: Change) -> Result<(), ErrorCode> {
+    let followed = follow(context, &change, &[]).await;
+    crate::members::changed(context).await?;
+    followed
+}
+
+/// What follows a change of the channels or of their settings, as [`follow`]
+/// says; one without effect is told again all the same.
 pub(crate) async fn follow_layout(
     context: &Context,
-    applied: Applied,
+    change: Change,
     moved: &[UserId],
 ) -> Result<(), ErrorCode> {
-    let Applied { before, after } = applied;
-    if Effect::of(&before, &after) == Effect::Unchanged {
+    let (before, after) = (&change.before.channels, &change.after.channels);
+    if Effect::of(before.layout(), after.layout()) == Effect::Unchanged {
         let told = context.hub.repeat(Repeated::Layout).await;
         return told.map_err(internal);
     }
-    let gone = |channel: &ChannelInfo| !after.channels.iter().any(|kept| kept.id == channel.id);
-    if before.channels.iter().any(gone) {
+    follow(context, &change, moved).await
+}
+
+/// The registry already told `layout_changed` to each, and seats and videos are
+/// freed. The contents of the deleted channels are erased, a new retention is
+/// applied, whatever moved it: a setting, a category, a role never does. Then
+/// those who need a full state receive `view_refreshed`, but `moved`, whose
+/// roles changed too: they receive it with their roles.
+async fn follow(context: &Context, change: &Change, moved: &[UserId]) -> Result<(), ErrorCode> {
+    if change.deletes_channels() {
         crate::files::collect(context).await;
+    }
+    if change.changes_retention() {
+        context.retention.request();
     }
     for session in context.hub.sessions().await.map_err(internal)? {
         let user = session.user.user_id;
-        if !moved.contains(&user) && gains_access(session.powers, &before, &after) {
+        if !moved.contains(&user) && change.calls_for_state(user) {
             refresh(context, user).await?;
         }
     }
     Ok(())
 }
 
-/// Does someone with these powers now see a channel that already existed but was hidden from them?
-fn gains_access(powers: Powers, before: &Layout, after: &Layout) -> bool {
-    let viewer = Viewer::new(powers, Default::default());
-    let seen_before = rights::visible_channels(viewer, before);
-    rights::visible_channels(viewer, after)
-        .iter()
-        .any(|channel| {
-            !seen_before.contains(channel) && before.channels.iter().any(|old| old.id == *channel)
-        })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use disvoice_protocol::{
-        ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Position,
-    };
-
-    fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
-        ChannelInfo {
-            id: ChannelId::new(id).unwrap(),
-            category_id: None,
-            name: ChannelName::new(format!("c{id}")).unwrap(),
-            kind: ChannelKind::Text,
-            position: Position(0),
-            history: HistoryMode::SinceJoin,
-            audience,
-            formatting: disvoice_protocol::ChannelFormatting::Enabled,
-            files: disvoice_protocol::FilePolicy::default(),
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
-        }
-    }
-
-    fn layout(channels: Vec<ChannelInfo>) -> Layout {
-        Layout {
-            categories: Vec::new(),
-            channels,
-        }
-    }
-
-    #[test]
-    fn only_a_channel_made_public_is_a_gain() {
-        let reserved = layout(vec![channel(1, ChannelAudience::Admins)]);
-        let public = layout(vec![channel(1, ChannelAudience::Everyone)]);
-        assert!(gains_access(Powers::member(), &reserved, &public));
-        assert!(!gains_access(Powers::admin(), &reserved, &public));
-        assert!(!gains_access(Powers::member(), &public, &reserved));
-        // A created channel arrives through `layout_changed`, without full state.
-        let created = layout(vec![
-            channel(1, ChannelAudience::Admins),
-            channel(2, ChannelAudience::Everyone),
-        ]);
-        assert!(!gains_access(Powers::member(), &reserved, &created));
-    }
-}
+mod tests;

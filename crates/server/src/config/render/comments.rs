@@ -1,10 +1,12 @@
 //! Texts of the file comments: the header explains the rules, then
 //! each block and each field carries its own explanation (F51 extended).
 
+use disvoice_protocol::{ChannelAction, SettingKey};
+
 /// Header of the file: role of the file and rules to know.
 pub(crate) const HEADER: &str = "\
 # =============================================================================
-# Configuration d'un serveur Disvoice (format version 2)
+# Configuration d'un serveur Disvoice (format version 3)
 # =============================================================================
 #
 # Ce fichier décrit tout l'état administrable du serveur : réglages, réseau,
@@ -34,26 +36,27 @@ pub(crate) const HEADER: &str = "\
 # - [[channels]] : canal hors catégorie, affiché avant les catégories ;
 # - [[categories]] : id, name ; chaque bloc [[categories.channels]] qui suit
 #   ajoute un canal à cette catégorie ;
-# - champs d'un canal : id, name, type (\"voice\" ou \"text\"), bitrate_kbps
-#   (vocal seulement, 32 à 128 ; absent : débit par défaut), share (vocal
-#   seulement : \"everyone\", \"admins\" ou \"nobody\" ; absent :
-#   \"everyone\"), webcam (vocal seulement : mêmes valeurs que share ;
-#   absent : \"everyone\"), playback (qui lance musique et vidéos, vocal
-#   seulement : mêmes valeurs que share, \"nobody\" vaut aussi pour les
-#   admins ; absent : \"everyone\"), history (\"since_join\" ou \"full\" ;
-#   absent : \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
-#   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
-#   \"enabled\"), files (\"everyone\", \"admins\" ou \"nobody\" ; absent :
-#   \"everyone\"), keep_files et keep_messages (\"forever\", 7, 30, 90 ou 365
-#   jours ; absent : \"forever\"). Raccourcir une durée supprime tout de suite
-#   ce qui est plus vieux, sauf les messages épinglés.
+# - champs d'un canal : id, name, type (\"voice\" ou \"text\").
+#
+# Réglages des canaux, à trois niveaux : [defaults] vaut pour tous les canaux et
+# les a tous ; une catégorie ou un canal peut avoir les siens. Une ligne absente
+# suit ce qui est au-dessus (la catégorie, puis [defaults]). Clés :
+# - listes de noms de rôles : view (voir et rejoindre), write, react,
+#   send_files, mention_everyone, et pour les vocaux speak, share, webcam,
+#   launch (lancer musique et vidéos), control (contrôler celles des autres).
+#   Un rôle vaut aussi pour ceux qui en descendent. [] : admins seulement, ce
+#   n'est pas la même chose qu'une ligne absente ;
+# - history (\"since_join\" ou \"full\"), formatting (\"enabled\" ou
+#   \"disabled\"), keep_files et keep_messages (\"forever\", 7, 30, 90 ou 365
+#   jours), bitrate_kbps (vocaux, 32 à 128). Raccourcir une durée supprime tout
+#   de suite ce qui est plus vieux, sauf les messages épinglés.
 #
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
 
 ";
 
-pub(crate) const VERSION: &str = "Version du format de ce fichier : toujours 2, ne pas changer.";
+pub(crate) const VERSION: &str = "Version du format de ce fichier : toujours 3, ne pas changer.";
 pub(crate) const NAME: &str =
     "Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères.";
 pub(crate) const SERVER_PHOTO: &str = "Photo du serveur, choisie par un admin dans le client : true (activée) ou\n\
@@ -61,8 +64,6 @@ pub(crate) const SERVER_PHOTO: &str = "Photo du serveur, choisie par un admin da
      gardée et revient à la réactivation.";
 pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.\n\
      Au-delà, les nouvelles connexions sont refusées.";
-pub(crate) const DEFAULT_BITRATE: &str =
-    "Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128.";
 pub(crate) const SHARE_MAX_DEFINITION: &str = "Définition maximale d'un partage d'écran : « 720p », « 1080p » ou « 1440p ».\n\
      Appliquée à chaud.";
 pub(crate) const SHARE_MAX_FRAME_RATE: &str =
@@ -95,6 +96,10 @@ pub(crate) const AUDIO_PORT: &str =
 pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP ou\n\
      un nom d'hôte (résolu chaque minute), suivi de :port si le port vu de l'extérieur\n\
      diffère. Ligne absente : adresse d'écoute.";
+
+pub(crate) const DEFAULTS: &str = "Réglages de tous les canaux : ce que suit tout canal, sauf s'il a le sien ou si\n\
+     sa catégorie en a un. Toutes les lignes sont obligatoires. Les listes citent\n\
+     les rôles par leur nom ; [] : admins seulement. Appliqué à chaud.";
 
 pub(crate) const STORAGE: &str = "Stockage des fichiers des messages. Tailles en Mio (1 Mio = 1 048 576 octets),\n\
      entières ou décimales. Appliqué à chaud.";
@@ -174,24 +179,41 @@ pub(crate) const CHANNEL_NAME: &str = "Nom du canal, de 1 à 64 caractères.";
 pub(crate) const CATEGORY_NAME: &str = "Nom de la catégorie, de 1 à 64 caractères.";
 pub(crate) const CHANNEL_TYPE: &str =
     "« voice » : canal vocal, avec son chat ; « text » : canal texte seul.";
-pub(crate) const CHANNEL_BITRATE: &str = "Débit audio de ce canal vocal, en kbit/s, de 32 à 128.";
-pub(crate) const CHANNEL_SHARE: &str = "Qui peut partager son écran dans ce canal vocal : « everyone » (tout le\n\
-     monde), « admins » (admins seulement) ou « nobody » (personne).";
-pub(crate) const CHANNEL_WEBCAM: &str = "Qui peut allumer sa webcam dans ce canal vocal : « everyone » (tout le\n\
-     monde), « admins » (admins seulement) ou « nobody » (personne).";
-pub(crate) const CHANNEL_PLAYBACK: &str = "Qui peut lancer musique et vidéos dans ce canal vocal : « everyone » (tout le\n\
-     monde), « admins » (admins seulement) ou « nobody » (personne, pas même les\n\
-     admins).";
-pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
-     « full » : tout l'historique est lisible.";
-pub(crate) const CHANNEL_AUDIENCE: &str =
-    "« everyone » : tout le monde ; « admins » : réservé aux admins, invisible aux membres.";
-pub(crate) const CHANNEL_FORMATTING: &str = "« enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :\n\
-     texte brut, signes compris. Aucun message n'est modifié.";
-pub(crate) const KEEP_FILES: &str = "Durée de garde des fichiers de ce canal : « forever » (toujours) ou 7, 30, 90\n\
-     ou 365 jours. Les fichiers des messages plus vieux sont supprimés, sauf ceux\n\
-     des messages épinglés.";
-pub(crate) const KEEP_MESSAGES: &str = "Durée de garde des messages de ce canal : « forever » (toujours) ou 7, 30, 90\n\
-     ou 365 jours. Les messages plus vieux sont supprimés, sauf les épinglés.";
-pub(crate) const CHANNEL_FILES: &str = "Qui peut envoyer des fichiers dans ce canal : « everyone » (tout le monde),\n\
-     « admins » (admins seulement) ou « nobody » (personne).";
+
+/// Comment of a setting, the same for `[defaults]`, a category or a channel.
+pub(crate) fn setting(key: SettingKey) -> &'static str {
+    match key {
+        SettingKey::Allowed { action } => match action {
+            ChannelAction::View => "Rôles qui voient le canal et peuvent le rejoindre.",
+            ChannelAction::Write => "Rôles qui peuvent écrire.",
+            ChannelAction::React => "Rôles qui peuvent réagir aux messages.",
+            ChannelAction::SendFiles => "Rôles qui peuvent envoyer des fichiers et des GIF.",
+            ChannelAction::MentionEveryone => "Rôles qui peuvent mentionner @tous.",
+            ChannelAction::Speak => "Vocal : rôles qui peuvent parler ; les autres écoutent.",
+            ChannelAction::Share => "Vocal : rôles qui peuvent partager leur écran.",
+            ChannelAction::Webcam => "Vocal : rôles qui peuvent allumer leur webcam.",
+            ChannelAction::Launch => "Vocal : rôles qui peuvent lancer musique et vidéos.",
+            ChannelAction::Control => {
+                "Vocal : rôles qui peuvent contrôler la musique et les vidéos des autres."
+            }
+        },
+        SettingKey::History => {
+            "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
+             « full » : tout l'historique est lisible."
+        }
+        SettingKey::Formatting => {
+            "« enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :\n\
+             texte brut, signes compris. Aucun message n'est modifié."
+        }
+        SettingKey::KeepFiles => {
+            "Durée de garde des fichiers : « forever » (toujours) ou 7, 30, 90 ou 365\n\
+             jours. Les fichiers des messages plus vieux sont supprimés, sauf ceux des\n\
+             messages épinglés."
+        }
+        SettingKey::KeepMessages => {
+            "Durée de garde des messages : « forever » (toujours) ou 7, 30, 90 ou 365\n\
+             jours. Les messages plus vieux sont supprimés, sauf les épinglés."
+        }
+        SettingKey::Bitrate => "Vocal : débit audio, en kbit/s, de 32 à 128.",
+    }
+}

@@ -148,17 +148,14 @@ async fn refresh_readers(context: &Context, removed: &Removed) -> Result<(), Err
     if removed.emptied.is_empty() {
         return Ok(());
     }
-    let layout = context.database.call(|db| db.layout()).await;
-    let layout = layout.map_err(internal)?.map_err(internal)?;
-    let emptied: Vec<_> = layout
-        .channels
-        .iter()
-        .filter(|c| removed.emptied.contains(&c.id))
-        .collect();
+    let channels = context.database.call(|db| db.channels_now()).await;
+    let channels = channels.map_err(internal)?.map_err(internal)?;
+    let emptied = removed.emptied.iter();
+    let emptied: Vec<_> = emptied.filter_map(|id| channels.policy(*id)).collect();
     let sessions = context.hub.sessions().await.map_err(internal)?;
     for session in sessions {
         let viewer = session.viewer();
-        let reads = |c: &&_| rights::can_read_chat(viewer, ChannelPolicy::of(c));
+        let reads = |policy: &ChannelPolicy| rights::can_read_chat(viewer, *policy);
         if !emptied.iter().any(reads) {
             continue;
         }

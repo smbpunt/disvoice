@@ -7,9 +7,10 @@ mod common;
 mod voice_common;
 
 use common::Client;
+use common::settings::{Whom, allow};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ClientMessage, SelfVoice, ServerMessage, UserId, VoiceJoinReason,
+    ChannelAction, ChannelId, ClientMessage, SelfVoice, ServerMessage, UserId, VoiceJoinReason,
     VoiceLeaveReason,
 };
 use voice_common::{Member, VoiceServer, join, left, start, start_with_admin};
@@ -146,7 +147,7 @@ async fn losing_access_to_the_channel_is_restricted() {
 
     admin
         .connection
-        .set_channel_audience(lobby, ChannelAudience::Admins)
+        .set_channel_setting(lobby, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let restricted = left(alice_id, lobby, VoiceLeaveReason::Restricted);

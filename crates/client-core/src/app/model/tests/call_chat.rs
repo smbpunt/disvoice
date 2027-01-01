@@ -3,7 +3,7 @@
 //! without marking anything read during the call (F184).
 
 use crate::state::Role;
-use disvoice_protocol::{ChannelAudience, ChannelId, ServerMessage};
+use disvoice_protocol::{ChannelId, ServerMessage};
 
 use super::alerts::{JEUX, with_voice_channel};
 use super::call::{SERVER, chat_channel, in_call, marks_read, salon_item};
@@ -90,7 +90,7 @@ fn a_voice_chat_of_another_server_is_outside() {
 #[test]
 fn another_voice_chat_of_the_server_is_outside() {
     let mut harness = in_call();
-    with_voice_channel(&mut harness, ChannelAudience::default());
+    with_voice_channel(&mut harness);
     harness.intent(Intent::SelectChannel(channel(JEUX)));
     assert_eq!(
         shown_chat(&harness),

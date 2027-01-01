@@ -1,8 +1,8 @@
 //! Admin keys, bans and settings modified by admins.
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, GifLibraryState, PriorityAttenuation, PublicKey, QuotaBytes, ServerMute,
-    ServerName, StorageLimits, Timestamp, UserId, VideoLimits,
+    BanExpiry, GifLibraryState, PriorityAttenuation, PublicKey, QuotaBytes, ServerMute, ServerName,
+    StorageLimits, Timestamp, UserId, VideoLimits,
 };
 use rusqlite::params;
 
@@ -159,14 +159,6 @@ impl LimitsWriter for SqliteStore {
         self.connection.execute(
             "UPDATE settings SET max_users = ?1 WHERE id = 1",
             [max_users.value()],
-        )?;
-        Ok(())
-    }
-
-    fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError> {
-        self.connection.execute(
-            "UPDATE settings SET default_bitrate_kbps = ?1 WHERE id = 1",
-            [bitrate.kbps()],
         )?;
         Ok(())
     }

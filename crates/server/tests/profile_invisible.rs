@@ -11,6 +11,7 @@ mod raw_common;
 mod storage_common;
 mod support;
 
+use common::settings::OPEN_DEFAULTS;
 use common::{Client, config_with_admin};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
@@ -200,8 +201,8 @@ async fn an_invisible_session_replaced_stays_hidden() {
 async fn a_full_server_counts_invisible_members() {
     let data = tempfile::tempdir().unwrap();
     let text = format!(
-        "name = \"Plein\"\nmax_users = 2\ndefault_bitrate_kbps = 64\n{GENERAL}\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
+        "name = \"Plein\"\nmax_users = 2\n{GENERAL}\n\
+         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{OPEN_DEFAULTS}"
     );
     let config = disvoice_server::Config::from_toml(&text).unwrap();
     let (server, _clock) = start_server(config, data.path()).await;

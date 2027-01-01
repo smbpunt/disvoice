@@ -7,14 +7,16 @@
 
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use disvoice_client_core::{
-    ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, Role, ServerEvent,
-    ServerEventKind, ServerManager, ServerState,
+    ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, RequestError, Role,
+    ServerEvent, ServerEventKind, ServerManager,
 };
-use disvoice_protocol::{ChannelAudience, ChannelId, ChatMessage, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelAction, ChannelId, ChatMessage, ErrorCode, ScopeSettings, ServerMessage, UserId,
+};
 
 use crate::config::{ApiKey, Limits};
 use crate::confirm::{Answer, Confirmations};
@@ -46,22 +48,43 @@ pub struct BotSetup {
 /// Can the bot's channel be served?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Gate {
-    /// Not connected yet.
+    /// Not connected yet, or settings of the channel not read yet.
     Waiting,
-    /// Channel visible and reserved to admins.
+    /// Only the admins see the channel (F604).
     Ready,
-    /// Channel open to everyone: the bot refuses to serve.
+    /// Some role besides the admins sees the channel: the bot refuses to serve.
     NotReserved,
     /// Channel not found (deleted, or non-admin bot that cannot see it).
     Missing,
 }
 
-/// Channel state as seen in the server state.
-pub(crate) fn gate(state: &ServerState, channel: ChannelId) -> Gate {
-    match state.channel_audience(channel) {
-        Some(ChannelAudience::Admins) => Gate::Ready,
-        Some(ChannelAudience::Everyone) => Gate::NotReserved,
-        None => Gate::Missing,
+/// Whether the channel, which the bot sees, is served: the server tells who
+/// sees it, to an admin only. A bot that is not one and sees it is not alone.
+pub(crate) fn gate(settings: Result<&ScopeSettings, &RequestError>) -> Gate {
+    match settings {
+        Ok(settings) => {
+            let mut lists = settings.allowed.as_slice().iter();
+            let view = lists.find(|list| list.action == ChannelAction::View);
+            if view.is_some_and(|view| view.roles.state.value().as_slice().is_empty()) {
+                Gate::Ready
+            } else {
+                Gate::NotReserved
+            }
+        }
+        Err(RequestError::Rejected(ErrorCode::Forbidden)) => Gate::NotReserved,
+        Err(_) => Gate::Waiting,
+    }
+}
+
+/// Wait before the settings of the channel are asked again.
+const SETTINGS_RETRY: Duration = Duration::from_secs(5);
+
+/// When the settings are to be asked again: after an answer that did not come,
+/// which would otherwise leave the bot silent until the next change.
+pub(crate) fn next_read(gate: Gate, now: Instant) -> Option<Instant> {
+    match gate {
+        Gate::Waiting => Some(now + SETTINGS_RETRY),
+        Gate::Ready | Gate::NotReserved | Gate::Missing => None,
     }
 }
 
@@ -133,6 +156,8 @@ pub(crate) struct Bot<P> {
     pub(crate) limiter: RequestLimiter,
     pub(crate) api_key: Option<ApiKey>,
     pub(crate) gate: Gate,
+    /// When to read the gate again without waiting for a change.
+    pub(crate) next_read: Option<Instant>,
     pub(crate) turn_wanted: bool,
 }
 
@@ -159,11 +184,20 @@ pub async fn run<P: LlmProvider>(
         limiter: RequestLimiter::new(setup.limits.requests_per_minute),
         api_key: setup.api_key,
         gate: Gate::Waiting,
+        next_read: None,
         turn_wanted: false,
     };
     let result = bot.serve(shutdown).await;
     bot.session.shutdown().await;
     result
+}
+
+/// Waits until `instant`; forever without one.
+async fn at(instant: Option<Instant>) {
+    match instant {
+        Some(instant) => tokio::time::sleep_until(instant.into()).await,
+        None => std::future::pending().await,
+    }
 }
 
 impl<P: LlmProvider> Bot<P> {
@@ -172,12 +206,16 @@ impl<P: LlmProvider> Bot<P> {
         loop {
             let event = tokio::select! {
                 () = &mut shutdown => return Ok(()),
-                event = self.session.next_event() => event,
+                () = at(self.next_read) => None,
+                event = self.session.next_event() => match event {
+                    Some(event) => Some(event),
+                    None => return Ok(()),
+                },
             };
-            let Some(event) = event else {
-                return Ok(());
-            };
-            self.handle(event).await?;
+            match event {
+                Some(event) => self.handle(event).await?,
+                None => self.refresh_gate().await,
+            }
             // A turn reads the server while it waits for the LLM: what it
             // kept then goes through the same filter.
             while let Some(event) = self.session.stashed() {
@@ -275,17 +313,24 @@ impl<P: LlmProvider> Bot<P> {
 
     /// Rereads the channel state and explains any change.
     async fn refresh_gate(&mut self) {
+        self.next_read = None;
         let Some(state) = self.session.state() else {
             return;
         };
-        let gate = gate(state, self.channel);
+        let sees = |known: &disvoice_protocol::ChannelInfo| known.id == self.channel;
+        let gate = if state.channels().iter().any(sees) {
+            gate(self.session.channel_settings().await.as_deref())
+        } else {
+            Gate::Missing
+        };
+        self.next_read = next_read(gate, Instant::now());
         if gate == self.gate {
             return;
         }
         self.gate = gate;
         let channel = self.channel;
         match gate {
-            Gate::Waiting => {}
+            Gate::Waiting => tracing::warn!("settings of channel {channel} not read: no answer"),
             Gate::Ready => tracing::info!("channel {channel} reserved to admins: the bot answers"),
             Gate::Missing => tracing::error!(
                 "channel {channel} not found: check server.channel_id, and that the bot's key \
@@ -293,13 +338,13 @@ impl<P: LlmProvider> Bot<P> {
             ),
             Gate::NotReserved => {
                 tracing::error!(
-                    "channel {channel} open to everyone: the bot refuses to serve until it is \
-                     reserved to admins"
+                    "channel {channel} not reserved to admins: the bot refuses to serve until \
+                     only they see it"
                 );
                 self.session
                     .post(
                         "Je ne réponds pas dans ce canal : il n'est pas réservé aux admins. \
-                         Le régler sur « réservé aux admins » pour que je serve.",
+                         Régler « Voir et rejoindre » sur « Admin seulement » pour que je serve.",
                     )
                     .await;
             }

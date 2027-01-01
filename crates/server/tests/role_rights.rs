@@ -12,10 +12,11 @@ mod role_common;
 mod storage_common;
 
 use common::roles::{grant, new_role, set_role};
+use common::settings::{Whom, allow, set_in};
 use common::{Client, config_with_admin};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelName, ChannelType, ClientMessage, ErrorCode, MessageId,
+    CategoryId, ChannelAction, ChannelName, ChannelType, ClientMessage, ErrorCode, MessageId,
     ProfileRequest, RoleColor, RoleName, RoleRequest, ServerName, ServerRight, Status, UserId,
 };
 use files_common::Session;
@@ -75,7 +76,7 @@ fn on_the_server(seen: &Session) -> Vec<(Option<ServerRight>, ClientMessage)> {
         name: name.clone(),
         channel_type: ChannelType::Text,
     };
-    let audience = ChannelAudience::Everyone;
+    let audience = Whom::Everyone;
     let role = RoleRequest::CreateRole {
         name: RoleName::new("autre").unwrap(),
         color: RoleColor::Pink,
@@ -86,10 +87,7 @@ fn on_the_server(seen: &Session) -> Vec<(Option<ServerRight>, ClientMessage)> {
         (Some(ServerRight::ManageChannels), create),
         (
             None,
-            ClientMessage::SetChannelAudience {
-                channel_id,
-                audience,
-            },
+            set_in(channel_id, allow(ChannelAction::View, audience)),
         ),
         (None, ClientMessage::SetServerName { name: named }),
         (None, ClientMessage::Roles(role)),
@@ -281,10 +279,7 @@ async fn the_voice_is_moderated_where_it_is_seen() {
     let (salon, jeux) = (holder.channel("salon"), holder.channel("jeux"));
     let user_id = target.user_id;
     world
-        .does(ClientMessage::SetChannelAudience {
-            channel_id: jeux,
-            audience: ChannelAudience::Admins,
-        })
+        .does(set_in(jeux, allow(ChannelAction::View, Whom::Admins)))
         .await;
     target.ask(join_voice(&target, "salon")).await.0.unwrap();
     let to = |channel_id| ClientMessage::MoveVoice {
@@ -326,11 +321,8 @@ async fn the_channels_are_managed_where_they_are_seen() {
         channel_id,
         name: ChannelName::new("renommé").unwrap(),
     };
-    let audience = ChannelAudience::Admins;
-    let hide = ClientMessage::SetChannelAudience {
-        channel_id: jeux,
-        audience,
-    };
+    let audience = Whom::Admins;
+    let hide = set_in(jeux, allow(ChannelAction::View, audience));
     world.does(hide).await;
     assert_eq!(holder.ask(rename(salon)).await.0, Ok(()));
     let hidden = [

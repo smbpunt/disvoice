@@ -28,6 +28,7 @@ pub(crate) mod preview_text;
 pub(crate) mod priority;
 pub(crate) mod profile;
 pub(crate) mod roles;
+pub(crate) mod settings;
 pub(crate) mod share;
 pub(crate) mod spans;
 pub(crate) mod storage;

@@ -240,7 +240,7 @@ mod tests {
         );
         let call = ToolCall::parse(
             "apply_config",
-            json!({ "toml": "config_version = 2\n", "base_revision": REVISION }),
+            json!({ "toml": "config_version = 3\n", "base_revision": REVISION }),
         )
         .unwrap();
         let ToolCall::ApplyConfig { deletions, .. } = call else {

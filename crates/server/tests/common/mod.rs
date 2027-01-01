@@ -7,6 +7,7 @@ pub mod fake_net;
 pub mod fake_site;
 pub mod fake_tls;
 pub mod roles;
+pub mod settings;
 
 use std::net::SocketAddr;
 use std::path::Path;
@@ -17,6 +18,7 @@ use disvoice_client_core::{
 };
 use disvoice_protocol::{Nickname, ServerPassword};
 use disvoice_server::{Clock, Config, RunningServer, ServerOptions, start};
+use settings::OPEN_DEFAULTS;
 use tempfile::TempDir;
 
 /// Minimal configuration, listens on 127.0.0.1 free port. `extra` is
@@ -28,7 +30,7 @@ pub fn config(extra: &str) -> Config {
 /// Same configuration, WebSocket port given (0: free port).
 pub fn config_on_port(port: u16, extra: &str) -> Config {
     let text = format!(
-        "name = \"Serveur de test\"\nmax_users = 50\ndefault_bitrate_kbps = 64\n{extra}\n\
+        "name = \"Serveur de test\"\nmax_users = 50\n{extra}\n{OPEN_DEFAULTS}\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n"
     );
     Config::from_toml(&text).expect("valid test configuration")

@@ -23,7 +23,7 @@ Copier [`crates/bot/disvoice-bot.example.toml`](../crates/bot/disvoice-bot.examp
 | --- | --- |
 | `server.address` | Serveur Disvoice (`hôte:port`). |
 | `server.nickname` | Pseudo du bot (`disvoice-bot` par défaut). |
-| `server.channel_id` | Seul canal lu : son `id` dans `disvoice.toml`. Il doit être réservé aux admins (`audience = "admins"`). |
+| `server.channel_id` | Seul canal lu : son `id` dans `disvoice.toml`. Il doit être réservé aux admins (`view = []`). |
 | `llm.provider` | `anthropic` ou `openai` (toute API compatible). |
 | `llm.url` | URL de base, facultative (`https://api.anthropic.com`, `https://api.openai.com/v1` ; `http://localhost:11434/v1` pour Ollama). |
 | `llm.model` | Modèle, par exemple `claude-opus-5-5`. |
@@ -49,7 +49,7 @@ disvoice-bot init
 - Se connecte une fois pour épingler le certificat du serveur. Comparer l'empreinte affichée avec celle des logs du serveur.
 - Affiche la clé publique à ajouter à `admins` dans `disvoice.toml`, ou promouvoir le bot admin depuis le client pendant qu'il est connecté.
 
-Réserver ensuite son canal aux admins : `audience = "admins"` dans `disvoice.toml`, ou depuis le client (Administration). Sur un canal ouvert à tous, le bot refuse de servir et le dit dans le canal.
+Réserver ensuite son canal aux admins : `view = []` dans `disvoice.toml`, ou depuis le client (Administration). Sur un canal ouvert à tous, le bot refuse de servir et le dit dans le canal.
 
 ## Lancer
 

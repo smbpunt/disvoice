@@ -1,6 +1,6 @@
 use disvoice_protocol::{
-    ChannelAudience, ChannelKind, ChannelName, ChatMessage, HistoryMode, MessageBody, Nickname,
-    Position, ServerSnapshot, Timestamp, UnreadCount,
+    Bitrate, ChannelKind, ChannelName, ChatMessage, HistoryMode, MessageBody, Nickname, Position,
+    ServerSnapshot, Timestamp, UnreadCount,
 };
 
 use super::*;
@@ -34,9 +34,12 @@ fn channel(value: u64) -> ChannelInfo {
         kind: ChannelKind::Text,
         position: Position(0),
         history: HistoryMode::default(),
-        audience: ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
-        files: disvoice_protocol::FilePolicy::default(),
+        can: crate::state::rights::fixtures::starting(
+            crate::state::Role::Member,
+            disvoice_protocol::ChannelType::Text,
+        ),
+        own_settings: None,
         keep_files: disvoice_protocol::Retention::default(),
         keep_messages: disvoice_protocol::Retention::default(),
     }
@@ -74,7 +77,6 @@ fn welcome() -> Welcome {
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
-            default_bitrate: Bitrate::DEFAULT,
             categories: Vec::new(),
             channels: vec![channel(1), channel(2)],
             users: vec![user(1, Role::Member)],
@@ -160,9 +162,6 @@ fn users_roles_and_server_settings_follow_events() {
     });
     assert_eq!(state.name(), &name);
     assert_eq!(state.access(), ServerAccess::PasswordProtected);
-    let bitrate = Bitrate::from_kbps(96).unwrap();
-    state.apply(&ServerMessage::DefaultBitrateChanged { bitrate });
-    assert_eq!(state.default_bitrate(), bitrate);
 }
 
 #[test]
@@ -192,10 +191,7 @@ fn history_and_edits_update_loaded_messages() {
 fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
     ChannelInfo {
         kind: ChannelKind::Voice {
-            playback: disvoice_protocol::PlaybackPolicy::default(),
-            share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::from_kbps(kbps).unwrap(),
-            webcam: disvoice_protocol::SharePolicy::Everyone,
         },
         ..channel(value)
     }
@@ -270,7 +266,6 @@ fn view_refreshed_replaces_the_whole_state() {
         message: message(10, 1, 2),
     });
     let reserved = ChannelInfo {
-        audience: ChannelAudience::Admins,
         history: HistoryMode::Full,
         ..channel(3)
     };
@@ -295,7 +290,6 @@ fn view_refreshed_replaces_the_whole_state() {
     assert_eq!(state.role(), Role::Admin);
     assert_eq!(state.unread(id(1)), 0);
     assert_eq!(state.total_unread(), 2);
-    assert_eq!(state.channel_audience(id(3)), Some(ChannelAudience::Admins));
     assert_eq!(state.channel_history(id(3)), Some(HistoryMode::Full));
     assert_eq!(state.active_voice_channel(), Some(id(3)));
     assert!(state.messages(id(1)).is_empty());

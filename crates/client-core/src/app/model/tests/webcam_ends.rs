@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use crate::state::Role;
-use disvoice_protocol::{ErrorCode, SharePolicy, ShareStopReason};
+use disvoice_protocol::{ErrorCode, ShareStopReason};
 
 use super::launcher_menu::rights;
 use super::share::{A, go_live, in_voice, share_commands, share_request};
@@ -126,7 +126,7 @@ fn the_server_turns_the_webcam_off() {
 #[test]
 fn a_right_withdrawn_releases_the_camera_of_the_launcher() {
     let mut harness = with_camera(false);
-    let commands = rights(&mut harness, SharePolicy::Everyone, SharePolicy::Nobody);
+    let commands = rights(&mut harness, true, false);
     assert_eq!(effects(&commands), [WebcamCommand::EndPreview]);
     assert_eq!(state(&harness), OFF);
     previewed(&mut harness);

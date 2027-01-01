@@ -1,8 +1,8 @@
 //! Reading of the layout, of voice presence and of shares.
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, HistoryMode, SelfVoice,
-    ServerAccess, ShareInfo, UserId, VideoBitrate,
+    Bitrate, ChannelId, ChannelInfo, ChannelKind, HistoryMode, SelfVoice, ServerAccess, ShareInfo,
+    UserId, VideoBitrate,
 };
 
 use super::ServerState;
@@ -11,11 +11,6 @@ impl ServerState {
     /// Public or password-protected.
     pub fn access(&self) -> ServerAccess {
         self.access
-    }
-
-    /// Bitrate of new voice channels.
-    pub fn default_bitrate(&self) -> Bitrate {
-        self.default_bitrate
     }
 
     /// Is this user's microphone muted by an admin (F109)?
@@ -43,11 +38,6 @@ impl ServerState {
         self.channel(channel_id).map(|channel| channel.history)
     }
 
-    /// Access of a channel (F73); `None` for an unknown channel.
-    pub fn channel_audience(&self, channel_id: ChannelId) -> Option<ChannelAudience> {
-        self.channel(channel_id).map(|channel| channel.audience)
-    }
-
     /// Channel of my layout, if it is there.
     pub(crate) fn channel(&self, channel_id: ChannelId) -> Option<&ChannelInfo> {
         self.channels
@@ -58,7 +48,7 @@ impl ServerState {
     /// Bitrate of a voice channel; `None` for a text or unknown channel.
     pub fn channel_bitrate(&self, channel_id: ChannelId) -> Option<Bitrate> {
         match self.channel(channel_id)?.kind {
-            ChannelKind::Voice { bitrate, .. } => Some(bitrate),
+            ChannelKind::Voice { bitrate } => Some(bitrate),
             ChannelKind::Text => None,
         }
     }

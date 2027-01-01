@@ -1,10 +1,6 @@
-//! Actions of the "Channels" tab of the admin menu (F13, F26, F57, F73, F119,
-//! F199, F236, F469, F541).
+//! Actions of the "Channels" tab of the admin menu (F13, F26, F57, F199).
 
-use disvoice_protocol::{
-    Bitrate, CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FilePolicy, HistoryMode,
-    PlaybackPolicy, SharePolicy,
-};
+use disvoice_protocol::{Bitrate, CategoryId, ChannelFormatting, ChannelId, HistoryMode};
 
 use crate::app::view::ChannelKindView;
 
@@ -74,16 +70,6 @@ pub enum AdminChannelIntent {
     SetChannelBitrate(ChannelId, Bitrate),
     /// History of a channel: full or since arrival (F57).
     SetChannelHistory(ChannelId, HistoryMode),
-    /// Channel for everyone or reserved to admins (F73).
-    SetChannelAudience(ChannelId, ChannelAudience),
-    /// Right to share the screen in a voice channel (F119).
-    SetChannelShare(ChannelId, SharePolicy),
-    /// Right to turn on one's webcam in a voice channel (F469).
-    SetChannelWebcam(ChannelId, SharePolicy),
-    /// Right to launch music and videos in a voice channel (F541).
-    SetChannelPlayback(ChannelId, PlaybackPolicy),
     /// Formatting of a channel's chat: enabled or disabled (F199).
     SetChannelFormatting(ChannelId, ChannelFormatting),
-    /// Who may send files in a channel: everyone, admins, nobody (F236).
-    SetChannelFiles(ChannelId, FilePolicy),
 }

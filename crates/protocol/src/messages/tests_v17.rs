@@ -8,6 +8,9 @@ use crate::types::tests_v14::{assert_json, without};
 use crate::types::tests_v17::{admin, member, role, roles_json, roles_view, standing};
 use crate::*;
 
+mod settings;
+mod size;
+
 #[test]
 fn constants_of_version_seventeen() {
     assert_eq!(PROTOCOL_VERSION, 17);

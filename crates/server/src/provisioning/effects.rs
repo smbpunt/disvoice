@@ -1,35 +1,31 @@
 //! Announcement of an applied configuration: each session learns what
 //! changed through the usual events, filtered by the registry according to
-//! `rights` (name, default bitrates…), and the connected banned identities
+//! `rights` (name, limits…), and the connected banned identities
 //! are disconnected. The new rights, layout and roles, were already published
 //! by the write (`storage::publication`): only what follows them is done here.
 
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
-    Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
-    ProfileEvent, ProfileFeatures, PublicKey, ServerMessage, ServerName, StorageLimits, UserId,
-    VideoLimits,
+    DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation, ProfileEvent,
+    ProfileFeatures, PublicKey, ServerMessage, ServerName, StorageLimits, UserId, VideoLimits,
 };
 
 use crate::auth::login::UserLookup;
 use crate::config::BanEntry;
 use crate::hub::Scope;
-use crate::layout::Applied;
 use crate::net::{Context, internal};
 use crate::playback::Switch;
-use crate::view::Effect;
+use crate::view::{Change, Effect};
 
 /// What an application changed and that the sessions must learn.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Effects {
-    /// Layout before and after, if it changed.
-    pub(crate) layout: Option<Applied>,
+    /// Rights before and after, if the channels or their settings changed.
+    pub(crate) layout: Option<Change>,
     /// New server name.
     pub(crate) server_name: Option<ServerName>,
     /// New maximum number of users.
     pub(crate) max_users: Option<crate::config::MaxUsers>,
-    /// New default bitrate.
-    pub(crate) default_bitrate: Option<Bitrate>,
     /// New limits of the videos (F125, F470, F472, F473).
     pub(crate) video_limits: Option<VideoLimits>,
     /// New attenuation of the priority speaker (F438).
@@ -80,7 +76,6 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
         layout,
         server_name,
         max_users,
-        default_bitrate,
         video_limits,
         priority_attenuation,
         storage_limits,
@@ -99,9 +94,6 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     if let Some(name) = server_name {
         broadcast(context, ServerMessage::ServerRenamed { name }).await?;
     }
-    if let Some(bitrate) = default_bitrate {
-        broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
-    }
     publish_in_turn(context, video_limits, priority_attenuation).await?;
     if let Some(max_users) = max_users {
         // Re-read from the database at each connection: nobody is disconnected.
@@ -113,8 +105,9 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
     publish_features(context, (gif_library, profile_features)).await?;
     apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
     let moved = users_of(context, admins).await?;
-    if let Some(applied) = layout {
-        follow_layout(context, applied, &moved).await?;
+    if let Some(change) = layout {
+        note_openings(&change);
+        crate::view::follow_layout(context, change, &moved).await?;
     }
     for user in moved {
         crate::view::follow_role(context, user, Effect::Changed).await?;
@@ -228,24 +221,13 @@ async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), 
     Ok(())
 }
 
-/// What remains to do once the new layout is published; `moved`: those whose
-/// role changed with it. A changed retention applies right away (F258).
-async fn follow_layout(
-    context: &Context,
-    applied: Applied,
-    moved: &[UserId],
-) -> Result<(), ErrorCode> {
-    let retention_changed = applied.before.channels.iter().any(|before| {
-        let after = applied.after.channels.iter().find(|c| c.id == before.id);
-        after.is_some_and(|after| {
-            (after.keep_files, after.keep_messages) != (before.keep_files, before.keep_messages)
-        })
-    });
-    crate::view::follow_layout(context, applied, moved).await?;
-    if retention_changed {
-        context.retention.request();
+/// The log notes each channel that a configuration shows to more roles: nobody
+/// was asked about it (X212).
+fn note_openings(change: &Change) {
+    let (before, after) = (&change.before.channels, &change.after.channels);
+    for channel in after.opened_since(before) {
+        tracing::warn!("#{} now opens to more roles", channel.name);
     }
-    Ok(())
 }
 
 async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), ErrorCode> {

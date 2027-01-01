@@ -1,6 +1,6 @@
 //! A refusal, and what the client is told of it.
 
-use disvoice_protocol::ErrorCode;
+use disvoice_protocol::{ChannelAction, ErrorCode};
 
 use super::{Action, Decision, Gesture, Why, WhyNot};
 
@@ -56,8 +56,8 @@ impl From<Denied> for ErrorCode {
     /// is not on (F600).
     fn from(denied: Denied) -> Self {
         match (denied.asked, denied.why) {
-            (Asked::Action(Action::UseVoice(_) | Action::Chat(_)), _) => Self::NotFound,
-            (Asked::Action(Action::SendFiles(_)), _) => Self::FilesNotAllowed,
+            (Asked::Action(Action::In(ChannelAction::View, _)), _) => Self::NotFound,
+            (Asked::Action(Action::In(ChannelAction::SendFiles, _)), _) => Self::FilesNotAllowed,
             (Asked::Gesture(Gesture::StopVideo), WhyNot::NotInVoice) => Self::NotFound,
             (Asked::Action(_) | Asked::Gesture(_), why) => why.into(),
         }
@@ -70,6 +70,7 @@ impl From<WhyNot> for ErrorCode {
             WhyNot::UnknownIdentity
             | WhyNot::Right(_)
             | WhyNot::Either(..)
+            | WhyNot::NotListed { .. }
             | WhyNot::AdminsOnly
             | WhyNot::Nobody
             | WhyNot::Oneself

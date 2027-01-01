@@ -282,9 +282,8 @@ async fn replies_are_counted_for_the_quoted_author_offline() {
 async fn replies_skip_an_author_who_can_no_longer_read_the_channel() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
-    let channels = format!(
-        "{CHANNELS}[[channels]]\nname = \"secret\"\ntype = \"text\"\naudience = \"admins\"\n"
-    );
+    let channels =
+        format!("{CHANNELS}[[channels]]\nname = \"secret\"\ntype = \"text\"\nview = []\n");
     let server = start_server(config_with_admin(&admin, &channels), data.path()).await;
     let address = server.local_addr();
     let mut chief = admin.connect(address, "chef", None).await.unwrap();

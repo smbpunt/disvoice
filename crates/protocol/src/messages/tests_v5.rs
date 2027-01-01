@@ -69,18 +69,24 @@ fn version_5_constants() {
 
 #[test]
 fn channel_formatting_shape() {
-    let set = ClientMessage::SetChannelFormatting {
-        channel_id: channel(2),
-        formatting: ChannelFormatting::Disabled,
-    };
+    let set = ClientMessage::Settings(SettingsRequest::SetSetting {
+        scope: SettingsScope::Channel {
+            channel_id: channel(2),
+        },
+        value: SettingValue::Formatting {
+            formatting: ChannelFormatting::Disabled,
+        },
+    });
     assert_eq!(
         frame(set),
-        json!({"request_id": 1, "type": "set_channel_formatting", "channel_id": 2,
-               "formatting": "disabled"})
+        json!({"request_id": 1, "type": "set_setting",
+               "scope": {"kind": "channel", "channel_id": 2},
+               "setting": "formatting", "formatting": "disabled"})
     );
     assert_eq!(ChannelFormatting::default(), ChannelFormatting::Enabled);
-    let unknown = json!({"request_id": 1, "type": "set_channel_formatting",
-                         "channel_id": 2, "formatting": "markdown"});
+    let unknown = json!({"request_id": 1, "type": "set_setting",
+                         "scope": {"kind": "channel", "channel_id": 2},
+                         "setting": "formatting", "formatting": "markdown"});
     assert!(serde_json::from_value::<ClientFrame>(unknown).is_err());
 }
 

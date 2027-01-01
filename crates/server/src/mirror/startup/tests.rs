@@ -2,15 +2,16 @@
 //! without file or database.
 
 use super::*;
+use crate::channel_settings::fixtures::STARTING_DEFAULTS;
 use crate::config::Change;
 
 const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-fn v2(port: u16, blocks: &str) -> String {
+fn v3(port: u16, blocks: &str) -> String {
     format!(
-        "config_version = 2\nname = \"Serveur\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+        "config_version = 3\nname = \"Serveur\"\nmax_users = 10\n\
          admins = [\"{KEY}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
-         websocket_port = {port}\naudio_port = 2\n{blocks}"
+         websocket_port = {port}\naudio_port = 2\n{STARTING_DEFAULTS}{blocks}"
     )
 }
 
@@ -46,16 +47,16 @@ fn empty_base_without_file_starts_from_the_default_file() {
     assert!(write_default);
     assert_eq!(file.text, DEFAULT_CONFIG);
     let document = &file.document;
-    let channels = crate::config::all_channels(document.channels(), document.categories());
-    assert_eq!(channels.count(), 4);
+    let inside = document.categories().iter().map(|c| c.channels.len());
+    assert_eq!(document.channels().len() + inside.sum::<usize>(), 4);
 }
 
 /// Empty database: the database is created from the file; a synchronized version that
 /// lingers in the data folder is ignored.
 #[test]
 fn empty_base_is_created_from_the_file() {
-    let text = v2(1, "[[channels]]\nname = \"accueil\"\ntype = \"text\"\n");
-    let decision = decide(Base::Empty, present(&text), Some(synced(&v2(5, "")))).unwrap();
+    let text = v3(1, "[[channels]]\nname = \"accueil\"\ntype = \"text\"\n");
+    let decision = decide(Base::Empty, present(&text), Some(synced(&v3(5, "")))).unwrap();
     let Startup::Seed {
         file,
         write_default,
@@ -73,12 +74,12 @@ fn empty_base_is_created_from_the_file() {
 fn empty_base_refuses_a_legacy_file() {
     let error = decide(Base::Empty, present(&v1()), None).unwrap_err();
     assert_eq!(error, StartupError::LegacyOnEmptyBase);
-    assert!(error.to_string().contains("config_version = 2"));
+    assert!(error.to_string().contains("config_version = 3"));
 }
 
 #[test]
 fn empty_base_refuses_an_invalid_file() {
-    let error = decide(Base::Empty, present("config_version = 2\nname = "), None).unwrap_err();
+    let error = decide(Base::Empty, present("config_version = 3\nname = "), None).unwrap_err();
     assert!(matches!(error, StartupError::InvalidFile(_)));
 }
 
@@ -86,7 +87,7 @@ fn empty_base_refuses_an_invalid_file() {
 /// network of the last synchronized version, otherwise the default one.
 #[test]
 fn missing_file_is_written_from_the_base() {
-    let decision = decide(Base::Existing, OnDisk::Absent, Some(synced(&v2(5, "")))).unwrap();
+    let decision = decide(Base::Existing, OnDisk::Absent, Some(synced(&v3(5, "")))).unwrap();
     assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 5));
     let decision = decide(Base::Existing, OnDisk::Absent, None).unwrap();
     assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 7443));
@@ -104,9 +105,34 @@ fn legacy_file_on_an_existing_base_is_replaced() {
     assert_eq!(file.admins.len(), 1);
 }
 
+/// The file of a server in `0.15`, of the previous version: set aside, never
+/// read as invalid, which a server without its last synchronized version would
+/// not survive; that version, of the same age, is not one either.
+#[test]
+fn a_file_of_the_previous_version_is_replaced() {
+    let text = v3(9000, ACCUEIL).replace(STARTING_DEFAULTS, "");
+    let text = text.replace(
+        "config_version = 3\n",
+        "config_version = 2\ndefault_bitrate_kbps = 64\n",
+    );
+    let text = text.replace(
+        "type = \"text\"\n",
+        "type = \"text\"\naudience = \"admins\"\n",
+    );
+    assert!(Synced::read(text.clone()).is_err());
+    let decision = decide(Base::Existing, present(&text), None).unwrap();
+    let Startup::ReplaceLegacy(file) = decision else {
+        panic!("replacement expected: {decision:?}");
+    };
+    assert_eq!((file.version, file.network.websocket_port), (2, 9000));
+    assert_eq!(file.admins, [], "those of the database stay");
+    let error = decide(Base::Empty, present(&text), None).unwrap_err();
+    assert_eq!(error, StartupError::LegacyOnEmptyBase);
+}
+
 #[test]
 fn unchanged_file_needs_no_application() {
-    let text = v2(1, ACCUEIL);
+    let text = v3(1, ACCUEIL);
     let decision = decide(Base::Existing, present(&text), Some(synced(&text))).unwrap();
     assert_eq!(
         decision,
@@ -121,8 +147,8 @@ fn unchanged_file_needs_no_application() {
 /// synchronized version is applied at startup.
 #[test]
 fn file_edited_while_stopped_is_applied() {
-    let before = v2(1, ACCUEIL);
-    let after = v2(1, &ACCUEIL.replace("accueil", "bienvenue"));
+    let before = v3(1, ACCUEIL);
+    let after = v3(1, &ACCUEIL.replace("accueil", "bienvenue"));
     let decision = decide(Base::Existing, present(&after), Some(synced(&before))).unwrap();
     let Startup::Sync {
         change: Some(change),
@@ -136,22 +162,22 @@ fn file_edited_while_stopped_is_applied() {
 
 #[test]
 fn without_synced_version_the_base_wins() {
-    let text = v2(1, ACCUEIL);
+    let text = v3(1, ACCUEIL);
     let decision = decide(Base::Existing, present(&text), None).unwrap();
     assert_eq!(decision, Startup::Adopt(synced(&text)));
 }
 
 #[test]
 fn invalid_file_on_an_existing_base_is_kept_and_reported() {
-    let good = synced(&v2(1, ACCUEIL));
-    let broken = v2(1, ACCUEIL).replace("type = \"text\"", "type = 3");
+    let good = synced(&v3(1, ACCUEIL));
+    let broken = v3(1, ACCUEIL).replace("type = \"text\"", "type = 3");
     let decision = decide(Base::Existing, present(&broken), Some(good.clone())).unwrap();
     let Startup::KeepInvalid { synced, error } = decision else {
         panic!("kept file expected: {decision:?}");
     };
     assert_eq!(synced, good);
-    assert_eq!(error.line, Some(13));
-    let unknown = v2(1, &ACCUEIL.replace("id = 1", "id = 4"));
+    assert_eq!(error.line, Some(28));
+    let unknown = v3(1, &ACCUEIL.replace("id = 1", "id = 4"));
     let decision = decide(Base::Existing, present(&unknown), Some(good)).unwrap();
     assert!(matches!(decision, Startup::KeepInvalid { .. }));
     let error = decide(Base::Existing, present(&broken), None).unwrap_err();

@@ -1,5 +1,5 @@
 # =============================================================================
-# Configuration d'un serveur Disvoice (format version 2)
+# Configuration d'un serveur Disvoice (format version 3)
 # =============================================================================
 #
 # Disvoice est un serveur vocal auto-hébergé : canaux vocaux et canaux texte
@@ -37,8 +37,8 @@
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
 
-# Version du format de ce fichier : toujours 2, ne pas changer.
-config_version = 2
+# Version du format de ce fichier : toujours 3, ne pas changer.
+config_version = 3
 
 # Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères, sans
 # espace au début ni à la fin.
@@ -52,10 +52,6 @@ server_photo = true
 # Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.
 # Au-delà, les nouvelles connexions sont refusées.
 max_users = 50
-
-# Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128. 64 est un
-# bon compromis qualité / bande passante.
-default_bitrate_kbps = 64
 
 # Définition maximale d'un partage d'écran : "720p", "1080p" ou "1440p".
 share_max_definition = "1440p"
@@ -182,8 +178,8 @@ blocked_domains = []
 [playback]
 
 # Musique et vidéos : true (activées) ou false. Désactivées, plus personne ne
-# peut en lancer, admins compris ; le droit de chaque canal (« playback », plus
-# bas) est gardé et revient avec « true ».
+# peut en lancer, admins compris ; les listes « launch » et « control », plus
+# bas, sont gardées et reviennent avec « true ».
 enabled = true
 
 # Clé publique du programme de musique, 64 caractères hexadécimaux : il
@@ -202,6 +198,58 @@ enabled = true
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
+# Réglages de tous les canaux : qui peut quoi, historique, mise en forme, durées
+# de garde, débit. Un canal les suit, sauf ceux qu'il règle lui-même ou que sa
+# catégorie règle (plus bas). Toutes les lignes sont obligatoires. Appliqué à
+# chaud.
+#
+# Une liste cite les rôles autorisés par leur nom, tel qu'il est affiché dans le
+# client. Elle vaut aussi pour les rôles qui héritent des leurs. « Tout le
+# monde » est le rôle de tous, visiteurs compris ; « Membre » est donné par un
+# admin. Les admins peuvent toujours tout, et « Visiteur » ne se met dans aucune
+# liste. Liste vide, [] : admins seulement.
+# -----------------------------------------------------------------------------
+[defaults]
+
+# Rôles qui voient le canal et peuvent le rejoindre.
+view = ["Membre"]
+# Rôles qui peuvent écrire.
+write = ["Membre"]
+# Rôles qui peuvent réagir aux messages.
+react = ["Membre"]
+# Rôles qui peuvent envoyer des fichiers et des GIF.
+send_files = ["Membre"]
+# Rôles qui peuvent mentionner @tous.
+mention_everyone = []
+# Vocal : rôles qui peuvent parler ; les autres écoutent.
+speak = ["Membre"]
+# Vocal : rôles qui peuvent partager leur écran.
+share = ["Membre"]
+# Vocal : rôles qui peuvent allumer leur webcam.
+webcam = ["Membre"]
+# Vocal : rôles qui peuvent lancer musique et vidéos.
+launch = ["Membre"]
+# Vocal : rôles qui peuvent contrôler la musique et les vidéos des autres.
+control = []
+
+# « since_join » : chacun ne lit que les messages postés depuis son arrivée ;
+# « full » : tout l'historique est lisible.
+history = "since_join"
+# « enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :
+# texte brut, signes compris. Aucun message n'est modifié.
+formatting = "enabled"
+# Durée de garde des fichiers : « forever » (toujours) ou 7, 30, 90 ou 365
+# jours. Les fichiers des messages plus vieux sont supprimés, sauf ceux des
+# messages épinglés.
+keep_files = "forever"
+# Durée de garde des messages : « forever » (toujours) ou 7, 30, 90 ou 365
+# jours. Les messages plus vieux sont supprimés, sauf les épinglés.
+keep_messages = "forever"
+# Vocal : débit audio, en kbit/s, de 32 à 128. 64 est un bon compromis
+# qualité / bande passante.
+bitrate_kbps = 64
+
+# -----------------------------------------------------------------------------
 # Canaux et catégories, dans l'ordre d'affichage.
 # -----------------------------------------------------------------------------
 #
@@ -218,34 +266,24 @@ enabled = true
 #   name         nom, de 1 à 64 caractères (obligatoire)
 #   type         "voice" (vocal, avec son chat) ou "text" (texte seul) ;
 #                obligatoire, et ne change plus une fois le canal créé
-#   bitrate_kbps débit audio en kbit/s, de 32 à 128, canal "voice" seulement
-#                (absent : default_bitrate_kbps)
-#   share        qui peut partager son écran, canal "voice" seulement :
-#                "everyone" (tout le monde), "admins" ou "nobody"
-#                (absent : "everyone")
-#   webcam       qui peut allumer sa webcam, canal "voice" seulement :
-#                "everyone" (tout le monde), "admins" ou "nobody"
-#                (absent : "everyone")
-#   playback     qui peut lancer musique et vidéos, canal "voice" seulement :
-#                "everyone" (tout le monde), "admins" ou "nobody" (personne,
-#                pas même les admins) (absent : "everyone")
-#   history      "since_join" : chacun ne lit que les messages postés depuis
-#                son arrivée ; "full" : tout l'historique est lisible
-#                (absent : "since_join")
-#   audience     "everyone" : tout le monde ; "admins" : réservé aux admins,
-#                invisible aux membres (absent : "everyone")
-#   formatting   "enabled" : messages mis en forme (gras, code, spoiler…) ;
-#                "disabled" : texte brut, signes compris ; aucun message
-#                n'est modifié (absent : "enabled")
-#   files        qui peut envoyer des fichiers : "everyone" (tout le monde),
-#                "admins" ou "nobody" (absent : "everyone")
+# Une catégorie et un canal peuvent aussi porter chacune des lignes de
+# [defaults], sous le même nom. Une ligne absente suit ce qui est au-dessus : le
+# canal suit sa catégorie, la catégorie suit [defaults]. Une ligne présente
+# l'emporte, même vide : « view = [] » réserve le canal aux admins. Un canal
+# texte n'a ni débit, ni « speak », « share », « webcam », « launch » et
+# « control ».
 
-# Canal hors catégorie : un canal texte d'accueil.
+# Canal hors catégorie : un canal texte d'accueil, ouvert aux nouveaux venus, qui
+# sont « Visiteur » tant qu'un admin ne leur a pas donné de rôle.
 [[channels]]
 # Nom du canal.
 name = "accueil"
 # Type du canal : texte seul.
 type = "text"
+# Rôles qui voient le canal et peuvent le rejoindre.
+view = ["Tout le monde"]
+# Rôles qui peuvent écrire.
+write = ["Tout le monde"]
 
 # Première catégorie.
 [[categories]]

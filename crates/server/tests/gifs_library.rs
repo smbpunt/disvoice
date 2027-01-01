@@ -9,10 +9,12 @@ mod gifs_common;
 mod raw_common;
 mod storage_common;
 
+use common::roles::{grant, new_role};
+use common::settings::{Whom, allow, set};
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
-    ErrorCode, GIF_PAGE_SIZE, GifCursor, GifId, GifLibraryState, ImageFormat, ServerMessage,
-    UploadTarget,
+    ChannelAction, ErrorCode, GIF_PAGE_SIZE, GifCursor, GifId, GifLibraryState, ImageFormat,
+    ServerMessage, ServerRight, SettingsScope, UploadTarget,
 };
 use files_common::{Session, get};
 use gifs_common::{
@@ -57,6 +59,40 @@ async fn the_gif_routes_serve_the_library() {
     assert_eq!(get(address, token, &path).await.body, bytes);
     assert_eq!(remove(&mut admin, chat).await, Ok(()));
     assert_eq!(get(address, token, &path).await.status, 404);
+    server.shutdown().await;
+}
+
+/// F250, F604: whoever may send a file nowhere does not browse the library,
+/// unless they manage the GIFs; the list and the role count at once.
+#[tokio::test]
+async fn whoever_sends_no_file_does_not_browse() {
+    let data = tempfile::tempdir().unwrap();
+    let admin_client = Client::new();
+    let (server, _clock) =
+        start_server(config_with_admin(&admin_client, CHANNELS), data.path()).await;
+    let address = server.local_addr();
+    let mut admin = Session::open(address, &admin_client, "admin").await;
+    let mut alice = Session::open(address, &Client::new(), "alice").await;
+    let bytes = gif_bytes("chat");
+    assert_eq!(import(&mut admin, address, "chat", &bytes).await, Ok(()));
+    let chat = gif_named(&mut alice, "chat").await;
+    let path = format!("/gifs/{}", chat.as_str());
+    let token = alice.token;
+
+    let closed = allow(ChannelAction::SendFiles, Whom::Admins);
+    let closed = set(SettingsScope::Server, closed);
+    admin.ask(closed).await.0.unwrap();
+    let refused = fetch_page(&mut alice, None, None).await.map(|_| ());
+    assert_eq!(refused, Err(ErrorCode::Forbidden));
+    assert_eq!(get(address, Some(&token), &path).await.status, 404);
+    assert_eq!(names(&mut admin).await, ["chat"]);
+
+    for request in new_role(5, &[ServerRight::ManageGifs]) {
+        admin.ask(request).await.0.unwrap();
+    }
+    admin.ask(grant(alice.user_id, 5)).await.0.unwrap();
+    assert_eq!(names(&mut alice).await, ["chat"]);
+    assert_eq!(get(address, Some(&token), &path).await.status, 200);
     server.shutdown().await;
 }
 

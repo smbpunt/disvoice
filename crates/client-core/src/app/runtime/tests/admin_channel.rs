@@ -1,7 +1,10 @@
-//! History and access of a channel (F57, F73) chosen in their dropdowns,
-//! end to end.
+//! History of a channel (F57) chosen in its dropdown, and who sees it
+//! (F604), end to end.
+
+use disvoice_protocol::ChannelAction;
 
 use super::admin::{admin_settings, open_settings, redeem};
+use super::raw_admin::{RawAdmin, listing};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Field, Intent};
 use crate::app::view::{AppView, ChannelSettingsView, SelectView};
@@ -10,11 +13,7 @@ fn history(row: &ChannelSettingsView) -> &SelectView {
     &row.history
 }
 
-fn audience(row: &ChannelSettingsView) -> &SelectView {
-    &row.audience
-}
-
-/// Chooses a value in a channel setting's dropdown (F57, F73) and waits for
+/// Chooses a value in a channel setting's dropdown (F57) and waits for
 /// it in the menu.
 async fn choose_setting(
     alice: &mut Client,
@@ -40,11 +39,11 @@ fn chat_shows(view: &AppView, body: &str) -> bool {
         .is_some_and(|chat| chat.messages.iter().any(|message| message.body == body))
 }
 
-/// F57, F73: Alice sets the history and access of "accueil" from
-/// the application; Bob, who arrived after his message, reads it, then no longer
-/// sees the channel as long as it is reserved to admins.
+/// F57, F604: Alice sets the history of "accueil" from the application; Bob,
+/// who arrived after her message, reads it, then no longer sees the channel as
+/// long as it is reserved to the admins.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn channel_history_and_audience_set_from_the_app() {
+async fn channel_history_set_from_the_app_and_access_by_an_admin() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = server(data.path()).await;
     let token = server.admin_token().expect("first-start token");
@@ -70,12 +69,14 @@ async fn channel_history_and_audience_set_from_the_app() {
     })
     .await;
 
-    choose_setting(&mut alice, "accueil", audience, "Réservé aux admins").await;
+    let mut dora = RawAdmin::named_by(&mut alice, &server).await;
+    dora.asks(listing(accueil, ChannelAction::View, false))
+        .await;
     bob.wait("channel hidden from Bob", |view| {
         channel(view, "accueil").is_none()
     })
     .await;
-    choose_setting(&mut alice, "accueil", audience, "Pour tous").await;
+    dora.asks(listing(accueil, ChannelAction::View, true)).await;
     bob.wait("channel given back to Bob", |view| {
         channel(view, "accueil").is_some()
     })

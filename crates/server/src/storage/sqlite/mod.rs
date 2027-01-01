@@ -1,6 +1,7 @@
 //! SQLite implementation of the storage traits.
 
 mod avatars;
+mod channel_settings;
 mod chat;
 mod conversations;
 mod files;
@@ -37,7 +38,7 @@ use rusqlite::Connection;
 
 use super::StoreError;
 use super::migrations::migrate;
-use crate::rights::Roles;
+use crate::rights::{Channels, Roles};
 pub(super) use chat::insert_spans;
 pub(super) use rights::RightsTouch;
 
@@ -51,6 +52,8 @@ pub(crate) struct SqliteStore {
     /// The roles, as last read from the database; `None` once a write touched
     /// them. Every job needs them, and nobody else writes in this database.
     roles: RefCell<Option<Arc<Roles>>>,
+    /// The channels and what applies to them, in the same way.
+    channels: RefCell<Option<Arc<Channels>>>,
 }
 
 impl SqliteStore {
@@ -80,6 +83,7 @@ impl SqliteStore {
             connection,
             rights: RightsTouch::default(),
             roles: RefCell::default(),
+            channels: RefCell::default(),
         })
     }
 }

@@ -11,10 +11,11 @@ use super::*;
 use crate::administration::SettingsWriter;
 use crate::auth::login::UserWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::full_draft;
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::moderation::AdminKeys;
 use crate::provisioning::Atomic;
-use crate::rights::channel_of;
 
 /// A table, and who received it.
 type Received = (&'static str, Arc<RightsTable>);
@@ -89,19 +90,7 @@ fn create(store: &mut SqliteStore, n: u8) -> Result<UserId, StoreError> {
 }
 
 fn draft() -> ChannelDraft {
-    let model = channel_of(1);
-    ChannelDraft {
-        category_id: None,
-        name: model.name,
-        kind: model.kind,
-        position: model.position,
-        history: model.history,
-        audience: model.audience,
-        files: model.files,
-        formatting: model.formatting,
-        keep_files: model.keep_files,
-        keep_messages: model.keep_messages,
-    }
+    full_draft("salon", OwnSettings::default())
 }
 
 /// Each change goes to everyone in the same order, under a new number, before
@@ -153,7 +142,7 @@ async fn a_transaction_gives_a_single_table() {
     assert_eq!(tables.len(), NAMES.len());
     for (_, table) in tables {
         assert_eq!(table.powers_of(user), Some(Powers::admin()));
-        assert_eq!(table.layout().channels.len(), 1);
+        assert_eq!(table.channels().layout().channels.len(), 1);
     }
 }
 

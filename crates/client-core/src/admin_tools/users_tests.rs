@@ -25,6 +25,9 @@ use crate::known_servers::KnownServers;
 use crate::servers::files::SessionHold;
 use crate::servers::{FileAccess, ManagerOptions, ServerId, ServerManager};
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 const WAIT: Duration = Duration::from_secs(10);
 
 /// A file that starts like a PNG.
@@ -146,9 +149,9 @@ fn online(users: &[disvoice_protocol::OnlineUser], user: UserId) -> bool {
 /// Server whose only admin is the identity of the MCP.
 async fn server(data: &TempDir, admin: &Identity) -> RunningServer {
     let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\nadmins = [\"{}\"]\n\
+        "name = \"Test\"\nmax_users = 10\nadmins = [\"{}\"]\n\
          [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+         {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
         admin.public_key().to_hex()
     ))
     .unwrap();

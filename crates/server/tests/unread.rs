@@ -7,7 +7,7 @@ mod policy_common;
 mod support;
 
 use common::{Client, config_with_admin, start_server};
-use disvoice_protocol::{HistoryMode, UnreadCount};
+use disvoice_protocol::{HistoryMode, SettingValue, UnreadCount};
 use policy_common::{channel_named, post};
 
 const CHANNELS: &str = "[[channels]]\nname = \"depuis\"\ntype = \"text\"\n\
@@ -27,7 +27,12 @@ async fn a_newcomer_has_no_unread_whatever_the_setting() {
         channel_named(&chief, "complet"),
     );
     chief
-        .set_channel_history(full, HistoryMode::Full)
+        .set_channel_setting(
+            full,
+            SettingValue::History {
+                history: HistoryMode::Full,
+            },
+        )
         .await
         .unwrap();
     for index in 0..5 {

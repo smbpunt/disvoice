@@ -166,7 +166,7 @@ async fn one_typing_every_three_seconds() {
 const WITH_SECRET: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
                            [[channels]]\nname = \"salon\"\ntype = \"voice\"\n\
                            [[channels]]\nname = \"secret\"\ntype = \"text\"\n\
-                           audience = \"admins\"";
+                           view = []";
 
 /// F74, F330: outside a conversation one takes part in, "typing" gets the
 /// answer of an unknown identifier: a visible channel, a channel of the

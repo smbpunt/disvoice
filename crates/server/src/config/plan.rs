@@ -3,39 +3,71 @@
 
 use std::collections::HashSet;
 
-use disvoice_protocol::{CategoryId, ChannelId, CleanupCount};
+use disvoice_protocol::{CategoryId, ChannelId, CleanupCount, RoleKind, RoleName};
 
 use super::describe::describe;
 use super::diff::{Change, diff};
-use super::document::{ConfigDocument, all_channels};
+use super::document::{ConfigDocument, NamedOwn, all_channels};
 
-/// Number of messages of a channel, provided by the caller: a table in
-/// tests, the database in `provisioning/` (T13), which brings the second
-/// implementation.
-pub(crate) trait MessageCounts {
+/// What the plan needs to know of the server besides its configuration,
+/// provided by the caller: a table in tests, the database in `provisioning/`.
+pub(crate) trait ServerFacts {
+    /// Kind of the role of this name, whatever its case; `None` if there is
+    /// none.
+    fn role_kind(&self, name: &RoleName) -> Option<RoleKind>;
     /// Messages of the channel; 0 for an unknown channel.
     fn message_count(&self, channel: ChannelId) -> u64;
-    /// What the retention of the channel in the target document removes
-    /// right away when it differs from the current one (F258); nothing for
-    /// an unknown channel.
+    /// What the retention that applies to the channel in the target document
+    /// removes right away when it differs from the current one (F258), whatever
+    /// says so; nothing for an unknown channel.
     fn retention_cut(&self, channel: ChannelId) -> CleanupCount;
     /// What the retention of the direct messages in the target document
     /// removes right away when it differs from the current one (F368).
     fn direct_cut(&self) -> CleanupCount;
 }
 
+/// What the change of a retention removes right away: that of a channel, or of
+/// every channel that follows the category or the server that it is set for
+/// (F258, F611). A channel that changes place may take another one.
+pub(super) fn cut_by(
+    change: &Change,
+    target: &ConfigDocument,
+    facts: &dyn ServerFacts,
+) -> CleanupCount {
+    let kept = |own: &NamedOwn| (own.keep_files, own.keep_messages);
+    let total = |ids: Vec<ChannelId>| {
+        let cuts = ids.into_iter().map(|id| facts.retention_cut(id));
+        cuts.fold(CleanupCount::default(), |total, cut| CleanupCount {
+            messages: total.messages + cut.messages,
+            files: total.files + cut.files,
+            bytes: total.bytes + cut.bytes,
+        })
+    };
+    match change {
+        Change::UpdateChannel { id, from, to, .. } if kept(&from.own) != kept(&to.own) => {
+            facts.retention_cut(*id)
+        }
+        Change::MoveChannel { id, .. } => facts.retention_cut(*id),
+        Change::UpdateCategory { id, from, to, .. } if kept(from) != kept(to) => {
+            let mut categories = target.categories().iter();
+            let category = categories.find(|category| category.id == Some(*id));
+            let channels = category.into_iter().flat_map(|category| &category.channels);
+            total(channels.filter_map(|channel| channel.id).collect())
+        }
+        Change::SetDefaults { from, to }
+            if (from.keep_files, from.keep_messages) != (to.keep_files, to.keep_messages) =>
+        {
+            total(target.retentions().map(|(id, _)| id).collect())
+        }
+        Change::SetDirectKeep { .. } => facts.direct_cut(),
+        _ => CleanupCount::default(),
+    }
+}
+
 /// Does `change` lose data: a deleted channel or category, or a retention
 /// that removes messages or files right away (F258, F367)?
-fn loses_data(change: &Change, counts: &dyn MessageCounts) -> bool {
-    if let Change::UpdateChannel { id, from, to, .. } = change
-        && (from.keep_files, from.keep_messages) != (to.keep_files, to.keep_messages)
-    {
-        return counts.retention_cut(*id) != CleanupCount::default();
-    }
-    if let Change::SetDirectKeep { .. } = change {
-        return counts.direct_cut() != CleanupCount::default();
-    }
-    change.is_deletion()
+fn loses_data(change: &Change, target: &ConfigDocument, facts: &dyn ServerFacts) -> bool {
+    change.is_deletion() || cut_by(change, target, facts) != CleanupCount::default()
 }
 
 /// Refused plan. For an unknown identifier, the caller that has the text
@@ -55,6 +87,16 @@ pub(crate) enum PlanError {
          (le serveur l'écrira)"
     )]
     UnknownCategoryId(CategoryId),
+    /// A list quotes a role that does not exist.
+    #[error("aucun rôle ne s'appelle « {0} »")]
+    UnknownRole(RoleName),
+    /// A list quotes the role of the admins or that of the visitors, which no
+    /// list holds (X194, F618).
+    #[error(
+        "le rôle « {0} » ne se met pas dans une liste : les admins ont toujours le droit, \
+         [] veut dire « admins seulement »"
+    )]
+    NeverListed(RoleName),
     /// The target document removes the last admin.
     #[error("le dernier admin ne peut pas être retiré : garder au moins une clé dans admins")]
     LastAdminRemoved,
@@ -81,21 +123,22 @@ impl Plan {
     pub(crate) fn new(
         current: &ConfigDocument,
         target: &ConfigDocument,
-        counts: &dyn MessageCounts,
+        facts: &dyn ServerFacts,
     ) -> Result<Self, PlanError> {
         check_ids(current, target)?;
         if target.admins().is_empty() && !current.admins().is_empty() {
             return Err(PlanError::LastAdminRemoved);
         }
+        check_roles(target, facts)?;
         let changes = diff(current, target);
         check_types(&changes)?;
         let lines = changes
             .iter()
-            .map(|change| describe(change, target, counts))
+            .map(|change| describe(change, target, facts))
             .collect();
         let losses = changes
             .iter()
-            .map(|change| loses_data(change, counts))
+            .map(|change| loses_data(change, target, facts))
             .collect();
         Ok(Self {
             changes,
@@ -159,11 +202,28 @@ fn check_ids(current: &ConfigDocument, target: &ConfigDocument) -> Result<(), Pl
     unknown.map_or(Ok(()), |id| Err(PlanError::UnknownCategoryId(id)))
 }
 
+/// The lists only quote roles that may be in one.
+pub(crate) fn check_roles(
+    target: &ConfigDocument,
+    facts: &dyn ServerFacts,
+) -> Result<(), PlanError> {
+    for name in target.listed_roles() {
+        match facts.role_kind(name) {
+            Some(RoleKind::Everyone | RoleKind::Custom) => {}
+            Some(RoleKind::Admin | RoleKind::Visitor) => {
+                return Err(PlanError::NeverListed(name.clone()));
+            }
+            None => return Err(PlanError::UnknownRole(name.clone())),
+        }
+    }
+    Ok(())
+}
+
 /// No existing channel changes type.
 fn check_types(changes: &[Change]) -> Result<(), PlanError> {
     for change in changes {
         if let Change::UpdateChannel { id, from, to, .. } = change
-            && from.kind.channel_type() != to.kind.channel_type()
+            && from.channel_type != to.channel_type
         {
             return Err(PlanError::ChannelTypeChanged(*id));
         }

@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use crate::state::Role;
-use disvoice_protocol::{ChannelFormatting, ClientMessage, MessageBody, ServerMessage, Timestamp};
+use disvoice_protocol::{
+    ChannelFormatting, ClientMessage, MessageBody, ServerMessage, SettingValue, SettingsRequest,
+    SettingsScope, Timestamp,
+};
 
 use super::admin_channels::open_settings;
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, message, message_id};
@@ -214,10 +217,12 @@ fn an_admin_switches_the_channel_formatting() {
         matches!(
             command,
             Command::Request {
-                message: ClientMessage::SetChannelFormatting {
-                    channel_id,
-                    formatting: ChannelFormatting::Disabled,
-                },
+                message: ClientMessage::Settings(SettingsRequest::SetSetting {
+                    scope: SettingsScope::Channel { channel_id },
+                    value: SettingValue::Formatting {
+                        formatting: ChannelFormatting::Disabled,
+                    },
+                }),
                 ..
             } if *channel_id == channel(ANNONCES)
         )

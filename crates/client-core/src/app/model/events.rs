@@ -165,7 +165,7 @@ impl AppModel {
             | ServerMessage::UserDisconnected { .. }
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
-            | ServerMessage::DefaultBitrateChanged { .. }
+            | ServerMessage::Settings(_)
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
             // Sounds and banner: `message_alert` (profile: `nickname_event` too).

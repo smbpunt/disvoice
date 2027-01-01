@@ -32,6 +32,9 @@ use crate::common::{app, shown_server, wait};
 use fake_net::FakeWorld;
 use fake_site::Route;
 
+/// Settings of a server open to everyone.
+const OPEN_DEFAULTS: &str = include_str!("../../../server/tests/open_defaults.toml");
+
 /// Public address of the fake site: no test reaches it for real, the fake
 /// network answers in its place.
 pub const SITE_ADDRESS: &str = "93.184.216.34";
@@ -68,10 +71,10 @@ impl World {
             .map(|identity| format!("\"{}\"", identity.public_key().to_hex()))
             .collect();
         let text = format!(
-            "name = \"Aperçus\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n\
+            "name = \"Aperçus\"\nmax_users = 10\n\
              admins = [{}]\n\
              [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-             [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
+             {OPEN_DEFAULTS}[network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n",
             keys.join(", ")
         );
         let fake = FakeWorld::new();

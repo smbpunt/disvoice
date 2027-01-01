@@ -10,10 +10,11 @@ mod search_common;
 mod support;
 mod voice_common;
 
+use common::settings::{Whom, allow};
 use common::{Client, config_with_admin, start_server};
 use disvoice_client_core::Role;
 use disvoice_protocol::{
-    ChannelAudience, ClientMessage, ErrorCode, HistoryState, Reply, SEARCH_PAGE_SIZE, ServerMessage,
+    ChannelAction, ClientMessage, ErrorCode, HistoryState, Reply, SEARCH_PAGE_SIZE, ServerMessage,
 };
 use policy_common::{channel_named, post};
 use reaction_common::CHANNELS;
@@ -57,7 +58,7 @@ async fn a_guest_does_not_search_the_reserved_chat() {
     let mut chief = Member::connect_as(&server, admin_client.twin(), "chef").await;
     chief
         .connection
-        .set_channel_audience(reserved, ChannelAudience::Admins)
+        .set_channel_setting(reserved, allow(ChannelAction::View, Whom::Admins))
         .await
         .unwrap();
     let mut alice = Member::connect(&server, "alice").await;

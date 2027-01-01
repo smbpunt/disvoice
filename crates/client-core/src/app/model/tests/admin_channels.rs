@@ -206,10 +206,10 @@ fn the_gear_shows_the_settings() {
         (text.name.as_str(), text.place.as_str()),
         ("annonces", "Canal texte · Hors catégorie")
     );
-    assert!(text.voice.is_none());
+    assert!(text.bitrate.is_none());
     let voice = open_settings(&mut harness, SALON);
     assert_eq!(voice.place, "Canal vocal · Jeux");
-    assert!(voice.voice.is_some());
+    assert!(voice.bitrate.is_some());
     let view = panel(&harness);
     let open: Vec<_> = rows(&view).into_iter().filter(|row| row.open).collect();
     assert_eq!(open.len(), 1);

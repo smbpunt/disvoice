@@ -118,7 +118,7 @@ pub(super) fn direct_text(from: DirectFeatures, to: DirectFeatures) -> String {
 /// « messages privés gardés 7 jours : supprime 1240 messages et 85
 /// fichiers », what the new retention removes right away included (F368).
 pub(super) fn direct_keep_text(keep: Retention, cut: CleanupCount) -> String {
-    let kept = super::kept_text("messages privés", keep);
+    let kept = super::settings::kept_text("messages privés", keep);
     if cut == CleanupCount::default() {
         kept
     } else {

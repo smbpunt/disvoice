@@ -226,12 +226,7 @@ fn code<T>(result: Result<T, ChatError>) -> Result<(), ErrorCode> {
 /// written. The guest is seen in `message_rights`.
 fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     let (alice, bob, channel, _) = prepare(&mut store);
-    let reserved = create_channel(
-        &mut store,
-        "secret",
-        HistoryMode::Full,
-        ChannelAudience::Admins,
-    );
+    let reserved = create_channel(&mut store, "secret", HistoryMode::Full, reserved());
     let secret = post(&mut store, admin(bob), reserved, "secret").id;
     let old = post(&mut store, member(alice), channel, "avant carol").id;
     let carol = create_user(&mut store, 3, "carol");

@@ -13,7 +13,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelInfo, CleanupCount, CleanupTarget, ErrorCode};
+use disvoice_protocol::{CleanupCount, CleanupTarget, ErrorCode};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, MissedTickBehavior};
@@ -21,7 +21,8 @@ use tokio::time::{Instant, Interval, MissedTickBehavior};
 use super::apply::{self, Cleaner};
 use super::plan::{self, Reach};
 use crate::net::Context;
-use crate::server_info::{LayoutStore, SettingsStore};
+use crate::rights::ChannelRules;
+use crate::server_info::{LayoutStore, SettingsStore, StoredChannel};
 use crate::storage::StoreError;
 
 /// Asks the retention task for a pass.
@@ -105,11 +106,11 @@ async fn next_tick(ticks: &mut Option<Interval>) {
 }
 
 /// Retention target of a channel.
-fn target_of(channel: &ChannelInfo) -> CleanupTarget {
+fn target_of((channel, rules): (&StoredChannel, &ChannelRules)) -> CleanupTarget {
     CleanupTarget::Retention {
         channel_id: channel.id,
-        keep_files: channel.keep_files,
-        keep_messages: channel.keep_messages,
+        keep_files: rules.keep_files,
+        keep_messages: rules.keep_messages,
     }
 }
 
@@ -147,11 +148,11 @@ async fn retain(context: &Context, targets: Vec<CleanupTarget>) -> CleanupCount 
 async fn retention_pass(context: &Context) {
     let read = context
         .database
-        .call(|db| Ok::<_, StoreError>((db.layout()?, db.server_settings()?.direct_keep)))
+        .call(|db| Ok::<_, StoreError>((db.channels_now()?, db.server_settings()?.direct_keep)))
         .await;
     match read {
-        Ok(Ok((layout, keep))) => {
-            let channels = layout.channels.iter().map(target_of);
+        Ok(Ok((channels, keep))) => {
+            let channels = channels.iter().map(target_of);
             let targets = channels.chain(plan::direct_retention(keep)).collect();
             retain(context, targets).await;
         }

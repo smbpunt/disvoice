@@ -1,22 +1,20 @@
 //! Sending files (F236 to F238) and downloading them (F243), in the
 //! model: "Attach" where I may send, the send's steps, the draft given
-//! back, removing a file while editing, the "Files" setting of a channel.
+//! back, removing a file while editing.
 
 use std::path::PathBuf;
 
 use crate::state::Role;
 use disvoice_protocol::{
-    Attachment, ClientMessage, ErrorCode, FileId, FileKind, FileName, FilePolicy, FileRequest,
-    FileSize, MessageBody, ServerMessage, TextContent, UploadId,
+    Attachment, ClientMessage, ErrorCode, FileId, FileKind, FileName, FileRequest, FileSize,
+    MessageBody, ServerMessage, TextContent, UploadId,
 };
 
 use super::attach::{attach, files, notice, prepared, requests, set_files};
 use super::pins::{SERVER, chat, opened};
-use super::{ANNONCES, Harness, ME, channel, message, message_id};
+use super::{ANNONCES, Harness, ME, message, message_id};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{
-    AdminChannelIntent, AdminIntent, Field, FilesIntent, Intent, ReplyIntent,
-};
+use crate::app::intent::{Field, FilesIntent, Intent, ReplyIntent};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::view::ComposerFilesView;
 use crate::i18n::TransferWhy;
@@ -80,12 +78,10 @@ fn event(harness: &mut Harness, event: TransferEvent) -> Vec<Command> {
 fn attach_is_offered_only_where_i_may_send_files() {
     let mut harness = opened(Role::Member);
     assert_eq!(composer(&harness).attach.as_deref(), Some("Joindre"));
-    set_files(&mut harness, FilePolicy::Admins);
-    assert_eq!(composer(&harness).attach, None);
-    set_files(&mut harness, FilePolicy::Nobody);
+    set_files(&mut harness, false);
     assert_eq!(composer(&harness).attach, None);
     let mut admin = opened(Role::Admin);
-    set_files(&mut admin, FilePolicy::Admins);
+    set_files(&mut admin, true);
     assert_eq!(composer(&admin).attach.as_deref(), Some("Joindre"));
     // Not while editing a message.
     let mine = message(201, ANNONCES, ME);
@@ -378,24 +374,4 @@ fn download_goes_to_the_chosen_folder_once_at_a_time() {
             .intent(Intent::Files(FilesIntent::Download(file_id(999))))
             .is_empty()
     );
-}
-
-#[test]
-fn the_files_setting_of_a_channel_goes_to_the_server() {
-    let mut harness = opened(Role::Admin);
-    harness.intent(Intent::Admin(AdminIntent::Open));
-    let annonces = channel(ANNONCES);
-    let action = AdminChannelIntent::SetChannelFiles(annonces, FilePolicy::Admins);
-    let commands = harness.intent(Intent::Admin(AdminIntent::Channels(action)));
-    assert!(matches!(
-        commands.as_slice(),
-        [Command::Request {
-            server: SERVER,
-            message: ClientMessage::Files(FileRequest::SetChannelFiles {
-                channel_id,
-                files: FilePolicy::Admins,
-            }),
-            purpose: Purpose::ChannelFiles,
-        }] if *channel_id == annonces
-    ));
 }

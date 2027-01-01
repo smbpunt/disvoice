@@ -42,7 +42,7 @@ async fn a_renamed_member_is_read_with_the_new_nickname() {
     let (provider, mut scenario) = ScriptedProvider::new();
     scenario.push(vec![Step::text("vu"), Step::finish(Finish::Complete)]);
     scenario.push(vec![Step::text("ok"), Step::finish(Finish::Complete)]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let mut bob = connect_as(&bench.server, &Identity::generate().unwrap(), "bob").await;
 
     bench.say(bench.bot_channel, "@bob regarde").await;
@@ -78,7 +78,7 @@ async fn a_trapped_nickname_stays_a_quoted_datum() {
     let (provider, mut scenario) = ScriptedProvider::new();
     scenario.push(vec![Step::text("vu"), Step::finish(Finish::Complete)]);
     scenario.push(vec![Step::text("ok"), Step::finish(Finish::Complete)]);
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let mut bob = connect_as(&bench.server, &Identity::generate().unwrap(), "bob").await;
 
     bench
@@ -111,7 +111,7 @@ async fn a_rename_survives_a_reconnection() {
     for answer in ["vu", "noté", "ok"] {
         scenario.push(vec![Step::text(answer), Step::finish(Finish::Complete)]);
     }
-    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let mut bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     let mut bob = connect_as(&bench.server, &Identity::generate().unwrap(), "bob").await;
 
     bench.say(bench.bot_channel, "@bob regarde").await;

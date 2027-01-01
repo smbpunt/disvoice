@@ -2,7 +2,7 @@
 
 use rusqlite::Connection;
 
-use super::{migrate, migrate_to};
+use super::migrate_to;
 
 /// Existing channels, text as well as voice, formatted by default (F199);
 /// the constraint refuses a value outside the vocabulary; no message is
@@ -22,7 +22,8 @@ fn migration_0005_on_a_populated_v1_4_database() {
              VALUES (1, 2, 1, '**gras**', 30);",
         )
         .unwrap();
-    migrate(&mut connection).unwrap();
+    // The settings of the channels leave their columns with 0030.
+    migrate_to(&mut connection, 29).unwrap();
     let enabled: i64 = connection
         .query_row(
             "SELECT COUNT(*) FROM channels WHERE formatting = 'enabled'",

@@ -1,18 +1,17 @@
-//! Parsing of a version 2 configuration file into [`ConfigDocument`],
+//! Parsing of a version 3 configuration file into [`ConfigDocument`],
 //! with the line and column of each error (F82).
 
 use std::ops::Range;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, FeatureState, FilePolicy, GifLibraryState,
-    HistoryMode, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName,
-    StorageLimits,
+    FeatureState, GifLibraryState, PriorityAttenuation, ProfileFeatures, PublicKey, Retention,
+    ServerName, StorageLimits,
 };
 use toml_edit::{Document, Table};
 
 use super::document::{
-    BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentError,
-    DocumentParts, SUPPORTED_VERSION, ServerSettings,
+    BanEntry, CategoryEntry, ChannelEntry, ConfigDocument, DocumentError, DocumentParts,
+    SUPPORTED_VERSION, ServerSettings,
 };
 use super::vocabulary as word;
 use super::{MaxUsers, NetworkConfig};
@@ -20,15 +19,15 @@ use crate::server_info::DirectFeatures;
 use fields::{Fields, convert};
 
 mod fields;
-mod kind;
 mod legacy;
 mod locate;
 mod playback;
 mod previews;
+mod settings;
 mod video;
 
 pub(crate) use fields::{MIB, quota_from_mb};
-pub(crate) use legacy::{LegacyFile, legacy};
+pub(crate) use legacy::{LegacyFile, legacy, previous};
 pub(crate) use locate::{Element, locate};
 
 /// Position in the text, counted from 1.
@@ -77,10 +76,13 @@ pub(crate) enum Problem {
     #[error("TOML invalide : {0}")]
     Syntax(String),
     /// File without `config_version`: old format (V1).
-    #[error("« config_version = 2 » manquant : ce fichier est à l'ancien format")]
+    #[error("« config_version = 3 » manquant : ce fichier est à l'ancien format")]
     MissingVersion,
+    /// Version before this one, without the settings that are inherited.
+    #[error("config_version = 2 : ce fichier est au format précédent, seule la version 3 est lue")]
+    PreviousVersion,
     /// Unknown format version.
-    #[error("config_version = {0} n'est pas pris en charge, seule la version 2 l'est")]
+    #[error("config_version = {0} n'est pas pris en charge, seule la version 3 l'est")]
     UnsupportedVersion(String),
     /// `password` field: the password is no longer in the file (F78).
     #[error(
@@ -114,11 +116,11 @@ enum VersionRule {
     /// File on disk: the version is mandatory, a file without
     /// version is in the old format (V1).
     Required,
-    /// Text given by the code: the version, if written, is 2.
+    /// Text given by the code: the version, if written, is 3.
     Implied,
 }
 
-/// Parses and validates a version 2 file.
+/// Parses and validates a version 3 file.
 pub(crate) fn parse(text: &str) -> Result<ConfigDocument, ParseError> {
     parse_with(text, VersionRule::Required)
 }
@@ -154,7 +156,7 @@ fn parse_with(text: &str, rule: VersionRule) -> Result<ConfigDocument, ParseErro
     })
 }
 
-/// `config_version` equal to 2, present if the rule requires it.
+/// `config_version` equal to 3, present if the rule requires it.
 fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), ParseError> {
     let Some(item) = root.get(word::CONFIG_VERSION) else {
         return match rule {
@@ -167,6 +169,12 @@ fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), Pars
     };
     if item.as_integer() == Some(SUPPORTED_VERSION) {
         return Ok(());
+    }
+    if item.as_integer() == Some(SUPPORTED_VERSION - 1) {
+        return Err(ParseError {
+            location: Location::of_span(text, item.span()),
+            problem: Problem::PreviousVersion,
+        });
     }
     let shown = item
         .as_value()
@@ -186,7 +194,6 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         max_users: root.required(word::MAX_USERS, |item| {
             convert::<u32>(item).and_then(|n| MaxUsers::new(n).map_err(|e| e.to_string()))
         })?,
-        default_bitrate: root.required(word::DEFAULT_BITRATE, convert::<Bitrate>)?,
         video: video::video_limits(root)?,
         priority_attenuation: root
             .optional(word::PRIORITY_ATTENUATION, convert::<PriorityAttenuation>)?
@@ -200,7 +207,6 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         link_previews,
         playback: playback::playback(root)?,
     };
-    let default_bitrate = settings.default_bitrate;
     let admins = root
         .optional(word::ADMINS, convert::<Vec<PublicKey>>)?
         .unwrap_or_default();
@@ -211,14 +217,12 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         word::NETWORK_KEYS,
     )?)?;
     let bans = root.tables(word::BANS, word::BAN_KEYS, ban)?;
-    let channels = root.tables(word::CHANNELS, word::CHANNEL_KEYS, |fields| {
-        channel(fields, default_bitrate)
-    })?;
-    let categories = root.tables(word::CATEGORIES, word::CATEGORY_KEYS, |fields| {
-        category(fields, default_bitrate)
-    })?;
+    let channels = channels(root)?;
+    let allowed = [word::CATEGORY_KEYS, word::SETTING_KEYS].concat();
+    let categories = root.tables(word::CATEGORIES, &allowed, category)?;
     Ok(DocumentParts {
         settings,
+        defaults: settings::defaults(root)?,
         network,
         preview_domains,
         admins,
@@ -320,38 +324,25 @@ fn ban(fields: &Fields) -> Result<BanEntry, ParseError> {
     })
 }
 
-/// Channel block.
-fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, ParseError> {
-    let kind = kind::channel_kind(fields, default_bitrate)?;
-    let history = fields.optional(word::HISTORY, convert::<HistoryMode>)?;
-    let audience = fields.optional(word::AUDIENCE, convert::<ChannelAudience>)?;
-    let formatting = fields.optional(word::FORMATTING, convert::<ChannelFormatting>)?;
-    let files = fields.optional(word::FILES, convert::<FilePolicy>)?;
-    let keep_files = fields.optional(word::KEEP_FILES, convert::<Retention>)?;
-    let keep_messages = fields.optional(word::KEEP_MESSAGES, convert::<Retention>)?;
-    Ok(ChannelEntry {
-        id: fields.optional(word::ID, convert)?,
-        name: fields.required(word::NAME, convert)?,
-        settings: ChannelSettings {
-            kind,
-            history: history.unwrap_or_default(),
-            audience: audience.unwrap_or_default(),
-            formatting: formatting.unwrap_or_default(),
-            files: files.unwrap_or_default(),
-            keep_files: keep_files.unwrap_or_default(),
-            keep_messages: keep_messages.unwrap_or_default(),
-        },
+/// `[[channels]]` blocks of the root, or those of a category.
+fn channels(parent: &Fields) -> Result<Vec<ChannelEntry>, ParseError> {
+    let allowed = [word::CHANNEL_KEYS, word::SETTING_KEYS].concat();
+    parent.tables(word::CHANNELS, &allowed, |fields| {
+        Ok(ChannelEntry {
+            id: fields.optional(word::ID, convert)?,
+            name: fields.required(word::NAME, convert)?,
+            settings: settings::channel(fields)?,
+        })
     })
 }
 
 /// `[[categories]]` block and its `[[categories.channels]]`.
-fn category(fields: &Fields, default_bitrate: Bitrate) -> Result<CategoryEntry, ParseError> {
+fn category(fields: &Fields) -> Result<CategoryEntry, ParseError> {
     Ok(CategoryEntry {
         id: fields.optional(word::ID, convert)?,
         name: fields.required(word::NAME, convert)?,
-        channels: fields.tables(word::CHANNELS, word::CHANNEL_KEYS, |channel_fields| {
-            channel(channel_fields, default_bitrate)
-        })?,
+        own: settings::own(fields)?,
+        channels: channels(fields)?,
     })
 }
 

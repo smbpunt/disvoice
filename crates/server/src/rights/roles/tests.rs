@@ -1,6 +1,10 @@
 //! Tests of the roles: rights inherited, visitors, what is told of them.
 
+use crate::channel_settings::OwnSettings;
+use crate::channel_settings::fixtures::{channel, open_layout};
+use crate::rights::{Channels, decide};
 use disvoice_protocol::{Access, Protection, RoleIds};
+use disvoice_protocol::{ChannelAction, ChannelId, ChannelType};
 
 use super::fixtures::{ADMIN, EVERYONE, MEMBER, VISITOR, custom, id, initial, with_built_in};
 use super::*;
@@ -119,7 +123,10 @@ fn what_is_missing_gives_nothing() {
     let lost = holding(vec![custom(5, 99, &[])], &[5, 42]);
     assert_eq!(rights(&lost), []);
     let powers = lost.powers_of(user(1)).unwrap();
-    assert!(!powers.everybody().is_allowed());
+    let open = open_layout(vec![channel(1, ChannelType::Text, OwnSettings::default())]);
+    let channels = Channels::new(open, &lost);
+    let view = channels.policy(ChannelId::new(1).unwrap()).unwrap();
+    assert!(!decide(powers, view.action(ChannelAction::View)).is_allowed());
     assert!(!powers.admins_only().is_allowed());
     assert!(Roles::default().powers_of(user(1)).is_none());
     assert!(!lost.gives(id(42), ServerRight::SeeMembers));
