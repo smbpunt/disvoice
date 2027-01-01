@@ -66,3 +66,16 @@ Partie V1.16 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rien ici ne bloque une t�
 - **T276.3** — À deux admins, l'un déplie une liste, l'autre change la valeur : elle se met à jour en une seconde environ.
 - **T276.4** — Raccourcir la garde des messages du serveur : la fenêtre nomme les canaux touchés, « Annuler » ne change rien.
 - **T276.5** — Parcourir les deux volets avec Tab, Entrée et Échap : la sélection se voit partout, Échap ferme la liste puis le panneau.
+
+## Étape 157
+
+- **T277.1** — Se connecter avec une identité sans rôle, des membres en ligne : la liste ne montre que soi et l'équipe, et « N en ligne » sans nombre de membres.
+- **T277.2** — Un membre « Absent » entre puis sort d'un vocal que voit le visiteur : il apparaît « en ligne », puis disparaît.
+- **T277.3** — Donner puis retirer « Membre » au visiteur connecté : la liste arrive puis repart, sans reconnexion.
+- **T277.4** — Un admin écrit en privé au visiteur : il lit, mais ne peut pas répondre.
+- **T278.1** — Les cinq thèmes : pseudos lisibles, au survol et dans une mention aussi.
+- **T278.2** — Un thème importé avec une image de fond : pseudos toujours lisibles.
+- **T278.3** — À deux, discussion remontée : recolorer, déplacer, donner, retirer, supprimer un rôle. Les couleurs changent aussitôt, la lecture ne bouge pas.
+- **T278.4** — Le point du rôle, le choix de couleur et le pseudo ont la même teinte.
+- **T278.5** — Renommer mon rôle le plus haut : le nom change sous mon pseudo ; un nom long est coupé proprement.
+- **T278.6** — Défilement rapide d'une longue discussion : aussi fluide qu'avant.

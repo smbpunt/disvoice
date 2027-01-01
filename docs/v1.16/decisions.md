@@ -242,6 +242,13 @@ Non mesuré : la reconstruction de la table des droits, le calcul avant et aprè
 - **X241** (T275) — Sans « Écrire », un fichier est refusé pour cette raison, avant « Envoyer des fichiers ». Un fichier déjà reçu en entier mais pas encore joint n'est pas effacé : son envoi dans le canal est refusé.
 - **X242** (T276) — Décocher « Comme la catégorie » garde les mêmes rôles en valeur propre. Choisir une valeur égale à celle qu'on suit la rend propre.
 - **X243** (T276) — « Débit », « Historique » et « Mise en forme » perdent « du canal » : les textes servent aux trois niveaux.
+- **X244** (T277) — Quelqu'un que le visiteur ne croise qu'en vocal apparaît avec le seul rôle affiché à côté de son pseudo, « en ligne » quel que soit son statut.
+- **X245** (T277) — Gagner ou perdre « Voir les membres » renvoie toute la vue. Un modérateur nommé ou un vocal ouvert passe une personne à la fois.
+- **X246** (T277) — En privé, « est en train d'écrire » d'un visiteur est accepté sans être transmis. Désépingler lui est refusé.
+- **X247** (T277) — Un visiteur qui gérait un groupe en garde le titre, mais ne peut plus que le quitter. Le gérant suivant est choisi d'abord parmi ceux qui voient les membres.
+- **X248** (T277) — Bloquer quelqu'un dont on ne peut pas connaître le pseudo répond « introuvable ». Un bloqué garde son pseudo dans la liste, sans sa photo si on ne le connaît plus.
+- **X249** (T278) — Si aucune teinte n'est lisible sur un thème, le pseudo devient blanc ou noir, au plus lisible. Sur un thème clair, « Blanc » devient presque noir.
+- **X250** (T278) — La couleur du rôle vaut aussi en privé, dans les groupes et dans la colonne des participants. Un pseudo cité garde la sienne ; un rôle inconnu donne la couleur normale du texte.
 
 ## Arrêt prévu de T269 : taille de l'état de connexion
 

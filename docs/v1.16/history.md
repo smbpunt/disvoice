@@ -95,3 +95,17 @@ Partie V1.16 de [HISTORY.md](../HISTORY.md).
   - **F611 à F614, F604** : `each_setting_is_set_and_given_back_at_each_level` (quinze réglages, trois niveaux), `a_followed_value_says_where_it_comes_from`, `the_exceptions_are_named_or_counted`, `what_a_ticked_role_gives_is_greyed`, `the_roles_in_short`, `nothing_is_inherited_on_screen`, `a_moved_channel_follows_its_new_place`. **F576** : `the_two_parts_fit_at_any_width`, `the_keyboard_reaches_every_list`. Vrai serveur : `a_setting_goes_down_the_three_levels`, `who_sees_a_category_and_what_another_admin_changes`.
   - **Limite** : une liste dépliée se referme si un autre admin change ce réglage précis (F484).
   - **Revue** : `code-review medium`, trois remarques sur des coches rapprochées, corrigées.
+
+## Étape 157
+
+- [x] **T277** — Serveur : ce qu'apprend un visiteur, messages privés en lecture seule (dev senior, sensible).
+  - **Fait le 01/01/2027** : une seule décision (`rights/acquaintance.rs`) dit ce qu'on apprend de quelqu'un, pour l'état de connexion, les annonces, les réponses, les mentions, les gestes et les photos ; `members/traces.rs` cherche où on peut le lire. « Ce qu'apprend un visiteur » dans `PROTOCOL.md`. Côté client, « N en ligne » sans nombre de membres.
+  - **F602** : `a_visitor_hears_of_nobody_else_all_along` (toutes les trames d'un long scénario, classées sans cas oublié), `a_visitor_cannot_tell_an_invisible_member_from_one_who_left`, `tests/visitor_rights.rs`, courses `server/races/visitors.rs`, `the_shown_role_of_an_author_follows_wherever_they_are`.
+  - **F603** : `tests/visitor_conversations.rs` (à deux, en groupe, admin qui écrit, refus qui ne dit rien de la personne). **F112** : `a_visitor_designates_only_whom_they_know`. **F316** : `in_a_conversation_an_admin_removes_only_their_own`.
+  - **Limites** : des identifiants qui se suivent, un pseudo déjà pris ou un serveur plein laissent deviner qu'un membre existe, jamais qu'il est là ; temps de réponse non mesuré ; quelqu'un seulement cité ou qui a réagi, puis renommé, n'est à jour qu'à la page suivante.
+  - **Revue** : `code-review medium`, quatre remarques, corrigées ; décision, présences, annonces et conversations lues par l'orchestrateur.
+- [x] **T278** — Client : couleur des pseudos (dev senior, normale).
+  - **Fait le 01/01/2027** : neuf couleurs par thème, lisibles à 4,5:1 (`theme/src/contrast/roles.rs`), calculées une fois par thème et par image de fond ; les messages déjà chargés suivent les changements de rôle ; nom de mon rôle le plus haut sous mon pseudo (X216). `THEMES.md` à jour.
+  - **F617** : `the_roles_are_readable_on_the_themes_of_the_application`, `…_on_an_imported_theme`, `…_over_a_background_image`, `a_theme_nobody_can_read_gets_the_best_there_is`, `a_nickname_has_the_color_of_the_dot_of_its_role`, `model/tests/nickname_colors.rs` ; vrai serveur : `the_nickname_of_someone_gone_follows_their_roles`.
+  - **Limite** : dans un groupe, un participant absent et pas vu depuis la connexion n'a pas de couleur.
+  - **Revue** : `code-review medium`, deux remarques, corrigées.
