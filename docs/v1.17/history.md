@@ -73,3 +73,11 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Tests** : l'alerte de stockage ne dépend plus du disque de la machine ; la base au format 30 est un vrai fichier (`version_30.sqlite`), obtenu en défaisant la migration 31.
   - **Limites** : quand une liste change vraiment, ses commentaires intérieurs peuvent se perdre ou se décaler ; une borne abaissée n'est pas détectée à coup sûr ; l'API HTTP des fichiers n'est pas figée ; `annotated.toml` se complète à la main avant chaque stable.
   - **Revue** : `code-review medium`, aucune remarque ; code et scripts lus par l'orchestrateur.
+
+## Hors plan
+
+- [x] **Test du partage sous Windows** (dev senior, 02/01/2027). `both_versions_follow_a_new_source_without_the_viewers_doing_anything` a échoué deux fois dans la CI Windows : 960×540 au lieu de 1280×720.
+  - **Cause** : sur une machine chargée, le serveur croit la connexion du spectateur lente et lui sert la version légère, ce que F487 demande. Reproduit sur le Mac, avec le code de T288 aussi (2 fois sur 24) : pas une régression. Très probable pour la CI, non prouvé, ses journaux ne donnant que la taille.
+  - **Correction** : les deux spectateurs du test passent par `LossyProxy`, qui ne dit rien de leur connexion ; 24 réussites sur 24 sous la même charge. Trois pannes volontaires restent refusées.
+  - **À étudier** (F487) : sur un Mac saturé, l'image est revenue en 1 s, en 14 s, et pas encore après 38 s. Cause non cherchée.
+  - **Autre test exposé** : `a_viewer_sees_the_shared_screen_and_hears_it_in_stereo` (`chain.rs`), jamais vu en échec.

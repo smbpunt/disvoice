@@ -131,7 +131,10 @@ async fn sees_only_after(viewer: &Peer, tag: u8) {
 /// F456, F468, F486: Bob watches the full version, Carol the light one, both
 /// made on demand. Alice looks at another source, then shares it: each of them
 /// sees it on the same tracks, without asking for anything, and nothing of the
-/// first one after it. The sound goes on.
+/// first one after it. The sound goes on. Both watch through a proxy, which
+/// says nothing of their links: on a loaded machine, the server would otherwise
+/// serve Bob the light version on purpose (F487), and a wrong version could not
+/// be told from it.
 #[tokio::test(flavor = "multi_thread")]
 async fn both_versions_follow_a_new_source_without_the_viewers_doing_anything() {
     let data = tempfile::tempdir().unwrap();
@@ -139,6 +142,9 @@ async fn both_versions_follow_a_new_source_without_the_viewers_doing_anything() 
     let mut alice = Peer::join(&server, "alice").await;
     let mut bob = Peer::join(&server, "bob").await;
     let mut carol = Peer::join(&server, "carol").await;
+    for viewer in [&mut bob, &mut carol] {
+        viewer.proxy = Some(LossyProxy::start().await);
+    }
     let size = FrameSize::new(1280, 720).unwrap();
     alice
         .share_pattern(size, 1, Box::new(StereoBeep::default()))
