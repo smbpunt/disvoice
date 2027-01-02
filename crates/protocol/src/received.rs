@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -15,6 +16,7 @@ use crate::types::direct::ConversationKind;
 use crate::types::emoji::Emoji;
 use crate::types::link_preview::PreviewKind;
 use crate::types::playback::PlaybackMedia;
+use crate::types::values::RequestId;
 use crate::types::video::VideoKind;
 use crate::types::voice::MediaSession;
 
@@ -30,6 +32,22 @@ const MAX_NOTED: usize = 64;
 pub struct Malformed {
     message_type: &'static str,
     cause: serde_json::Error,
+}
+
+/// What the music program has to act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CompanionOrder {
+    /// A message of this version.
+    Known(ToCompanion),
+    /// A request that this version does not know: it is answered `failed`, so
+    /// that the server does not wait for nothing.
+    UnknownRequest(RequestId),
+}
+
+/// The number of an unknown message, when it waits for an answer.
+#[derive(Deserialize)]
+struct Numbered {
+    request_id: RequestId,
 }
 
 /// Reader of the messages of one connection.
@@ -48,9 +66,14 @@ impl MessageReader {
     }
 
     /// Reads a message sent to the music program, like
-    /// [`Self::read_server_message`].
-    pub fn read_to_companion(&mut self, text: &str) -> Result<Option<ToCompanion>, Malformed> {
-        self.read(text, &TO_COMPANION)
+    /// [`Self::read_server_message`], but for an unknown message that carries a
+    /// `request_id`: it waits for an answer.
+    pub fn read_to_companion(&mut self, text: &str) -> Result<Option<CompanionOrder>, Malformed> {
+        if let Some(message) = self.read(text, &TO_COMPANION)? {
+            return Ok(Some(CompanionOrder::Known(message)));
+        }
+        let numbered = serde_json::from_str::<Numbered>(text).ok();
+        Ok(numbered.map(|unknown| CompanionOrder::UnknownRequest(unknown.request_id)))
     }
 
     fn read<M: DeserializeOwned>(

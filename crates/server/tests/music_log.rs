@@ -13,8 +13,8 @@ mod youtube_common;
 use std::io::Write;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use disvoice_protocol::PlaybackMedia;
-use disvoice_protocol::companion::CompanionFailure;
+use disvoice_protocol::companion::{CompanionAuth, CompanionFailure};
+use disvoice_protocol::{OLDEST_PROTOCOL_VERSION, PlaybackMedia};
 use music_common::{
     Program, accepted, connected, failed, found, key, music, other_key, playlist, queued, results,
     search, start,
@@ -74,6 +74,13 @@ async fn the_logs_say_nothing_of_what_is_played() {
     queued(&mut alice, id).await.unwrap_err();
     let server = bench.server.local_addr();
     Program::refused(server, |program| program.proof(&other_key())).await;
+    for _ in 0..3 {
+        let outdated = |program: &Program| CompanionAuth {
+            protocol_version: OLDEST_PROTOCOL_VERSION - 1,
+            ..program.proof(&key())
+        };
+        Program::refused(server, outdated).await;
+    }
     drop(Program::connect(server, &key()).await);
     bench.server.shutdown().await;
 
@@ -89,6 +96,9 @@ async fn the_logs_say_nothing_of_what_is_played() {
         ours.iter()
             .any(|line| line.contains("music program connected"))
     );
+    // F623: which side to update, once.
+    let warned = |line: &&&str| line.contains(" WARN ") && line.contains("update the program");
+    assert_eq!(ours.iter().filter(warned).count(), 1);
     for secret in [SEARCHED, TITLE, VIDEO, OUT_OF_PLACE, "PLune-liste"] {
         let found: Vec<_> = ours.iter().filter(|line| line.contains(secret)).collect();
         assert!(found.is_empty(), "{secret} in the logs: {found:?}");

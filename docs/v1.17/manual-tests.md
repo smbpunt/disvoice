@@ -33,3 +33,7 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 - **T289.1** — Application trop ancienne pour le serveur : « mettez l'application à jour », sans nouvelle tentative.
 - **T289.2** — Serveur trop ancien (une bêta d'avant la `0.17.0`) : « demandez à son admin de le mettre à jour ».
 - **T289.3** — Deux admins dans l'onglet Stockage : l'un change la taille maximale, l'autre le quota par membre sans actualiser. Les deux valeurs restent.
+
+## Programme de musique entre versions
+
+- **T290.1** (à partir de la `0.18`) — Programme de musique laissé en `0.17.0` avec un serveur `0.18` : lancer une musique et une recherche. Les deux marchent ; le journal dit au plus `the server is newer, message ignored`.

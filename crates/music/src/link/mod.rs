@@ -23,7 +23,7 @@ mod tls;
 pub use backoff::Delays;
 
 use backoff::Backoff;
-use connection::{Connection, LinkError};
+use connection::{Connection, LinkError, Trouble};
 
 /// Longest wait to be connected and accepted.
 const CONNECT_LIMIT: Duration = Duration::from_secs(20);
@@ -55,36 +55,37 @@ impl Link {
 
     async fn stay<E: Extractor>(&self, sounds: &Arc<Sounds<E>>) -> Infallible {
         let mut backoff = Backoff::default();
-        let mut down = false;
+        // What the log said last: a server stopped for the night, or a side
+        // to update, is said once and does not fill it.
+        let mut said = None;
         loop {
             let (error, lasted) = self.once(sounds).await;
             if let Some(lasted) = lasted {
                 backoff.connected(lasted, &self.delays);
-                down = false;
+                said = None;
             }
-            let wait = match error {
-                LinkError::Replaced => {
+            let trouble = error.trouble();
+            let news = said.replace(trouble) != Some(trouble);
+            let wait = match trouble {
+                Trouble::Replaced => {
                     tracing::warn!("{error}: idle until this program is restarted");
                     std::future::pending().await
                 }
-                LinkError::Refused(_) | LinkError::OutdatedServer => {
+                Trouble::OldServer | Trouble::OldProgram => {
+                    if news {
+                        tracing::warn!("{error}; trying again by itself until then");
+                    }
+                    backoff.after_refusal(&self.delays)
+                }
+                Trouble::Refused => {
                     let wait = backoff.after_refusal(&self.delays);
                     tracing::warn!("{error}; next try in {} s", wait.as_secs());
                     wait
                 }
-                LinkError::Io(_)
-                | LinkError::Tls(_)
-                | LinkError::WebSocket(_)
-                | LinkError::Address(_)
-                | LinkError::Closed
-                | LinkError::Silent
-                | LinkError::Unexpected => {
-                    // Said once: a server stopped for the night does not
-                    // fill the log.
-                    if !down {
+                Trouble::Unreached => {
+                    if news {
                         tracing::warn!("server not reached, trying again until it is: {error}");
                     }
-                    down = true;
                     backoff.after_loss(&self.delays)
                 }
             };

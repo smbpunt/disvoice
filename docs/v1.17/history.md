@@ -53,3 +53,10 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Limites** : deux admins qui changent la même liste en même temps, la dernière écriture gagne ; requête inconnue non essayée par le bot, qui passe par les outils du MCP.
   - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur, un test resserré à sa demande.
   - **Vérification** : 7 661 tests verts, trois clippy, délai vocal 66,6 ms.
+- [x] **T290** — Le programme de musique devant un serveur d'une autre version (dev senior, sensible).
+  - **Fait le 02/01/2027** : un message inconnu avec un `request_id` reçoit aussitôt `failed` / `internal` (`CompanionOrder`, `protocol/src/received.rs`), au lieu de 65 s d'attente ; les morceaux en cours ne sont pas coupés. Le journal des deux côtés dit une fois quel côté mettre à jour.
+  - **Règles écrites** (`PROTOCOL.md`, « D'une version à l'autre ») : trames binaires, nouveau message sur un morceau, tri du programme dans `Connection::send`. `MUSIC.md` : même version conseillée, plus obligatoire.
+  - **F622** : `unknown_messages_do_not_cut_the_sound`, `an_unknown_request_gives_its_number`, `a_newer_program_adds_fields_but_no_values` (vrai serveur). **F623** : `a_newer_server_is_served`, `an_outdated_server_gets_no_proof`, `the_side_to_update_is_said_once`, `a_program_too_old_is_news_once`.
+  - **Limites** : serveur trop ancien pour le programme, seul le journal du programme le dit ; le tri de `Connection::send` n'existe pas encore, il n'y a rien à trier (T292).
+  - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur.
+  - **Vérification** : 7 667 tests verts, trois clippy, délai vocal 67,4 ms.

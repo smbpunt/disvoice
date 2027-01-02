@@ -20,6 +20,9 @@ use super::sound::{SoundAsk, SoundEvent, SoundInbox, SoundOutlet};
 use crate::clock::Timer;
 use crate::playback::settings::CompanionKey;
 
+/// Shortest time between two lines of the log on a program too old.
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// Why the music program did not answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum MusicError {
@@ -110,6 +113,9 @@ struct Place {
     program: Option<Program>,
     /// Until when YouTube refuses the address of this program (F564).
     refused_until: Option<Duration>,
+    /// When the log last said that a program is too old, unless another one
+    /// came in since.
+    outdated: Option<Duration>,
     /// The server stops: nobody comes in any more.
     closed: bool,
 }
@@ -232,6 +238,7 @@ impl Music {
                 None => Arrival::First,
             };
             place.last += 1;
+            place.outdated = None;
             place.refused_until = self.refusal_in(&program.health);
             self.tell_voice(SoundEvent::Arrived {
                 line: program.sounds.clone(),
@@ -241,6 +248,24 @@ impl Music {
             installed = Ok((Serial(place.last), arrival));
         });
         installed
+    }
+
+    /// A program too old was turned away; is it to be logged (F623)? It tries
+    /// again for hours: once is enough, until another one comes in. Said again
+    /// the next day: a stranger, whose key is not checked yet, would otherwise
+    /// hide the program of the admin.
+    pub(super) fn turned_outdated(&self) -> bool {
+        let now = self.timer.elapsed();
+        let mut news = false;
+        self.place.send_if_modified(|place| {
+            news = place.outdated.is_none_or(|said| now >= said + DAY);
+            if news {
+                place.outdated = Some(now);
+            }
+            // Nobody waits for it there.
+            false
+        });
+        news
     }
 
     /// Sends the program away unless its key is still the one `declared`,

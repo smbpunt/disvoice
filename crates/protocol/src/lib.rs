@@ -49,7 +49,7 @@ pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageRep
 pub use messages::theme::{ThemeEvent, ThemeRequest};
 pub use messages::video::{VideoEvent, VideoRequest};
 pub use messages::welcome::Welcome;
-pub use received::{Malformed, MessageReader};
+pub use received::{CompanionOrder, Malformed, MessageReader};
 pub use requested::{Unreadable, UnreadableFrame, read_client_frame};
 pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,

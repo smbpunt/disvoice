@@ -11,8 +11,9 @@ use common::program::{program, quick};
 use common::server::FakeServer;
 use common::{until, webm};
 use disvoice_music::link::Delays;
-use disvoice_protocol::MAX_MUSIC_MS;
-use disvoice_protocol::companion::CompanionFailure;
+use disvoice_protocol::companion::{CompanionFailure, FromCompanion};
+use disvoice_protocol::{MAX_MUSIC_MS, RequestId};
+use tokio_tungstenite::tungstenite::Message;
 
 /// F544: block after block, then the end, said each time it is reached.
 #[tokio::test]
@@ -77,6 +78,47 @@ async fn the_next_piece_is_ready_before_it_is_read() {
     program.extractor.release();
     session.frames(1, 150..200).await;
     session.end(1, 200).await;
+}
+
+/// F622: what a newer server adds does not touch the piece that plays, even
+/// when it names it or waits for an answer: same connection, same download,
+/// every frame in its place.
+#[tokio::test]
+async fn unknown_messages_do_not_cut_the_sound() {
+    let (_server, program, mut session) = connected().await;
+    program.extractor.sound_is(VIDEO, in_two(400));
+    session.open(1, VIDEO).await;
+    session.opened(1).await;
+    session.ask(1, 0, 50).await;
+    for unknown in [
+        r#"{"type": "from_the_future"}"#,
+        r#"{"type": "from_the_future", "stream": 1, "from": 0, "count": 50}"#,
+        r#"{"type": "another", "stream": 1, "request_id": "seven"}"#,
+    ] {
+        session.send_raw(Message::text(unknown)).await;
+    }
+    session.ask(1, 50, 50).await;
+    session.frames(1, 0..50).await;
+    session.frames(1, 50..100).await;
+    // Beyond the first half: this read waits while the request is answered.
+    session.ask(1, 300, 50).await;
+    let request = r#"{"type": "from_the_future", "request_id": 7, "stream": 1}"#;
+    session.send_raw(Message::text(request)).await;
+    let failed = FromCompanion::Failed {
+        request_id: RequestId(7),
+        reason: CompanionFailure::Internal,
+    };
+    assert_eq!(session.receive().await, failed);
+    // A field added to a known message is ignored.
+    let read = r#"{"type": "read", "stream": 1, "from": 100, "count": 50, "added": true}"#;
+    session.send_raw(Message::text(read)).await;
+    session.frames(1, 100..150).await;
+    program.extractor.release();
+    session.frames(1, 300..350).await;
+    session.ask(1, 350, 50).await;
+    session.frames(1, 350..400).await;
+    session.end(1, 400).await;
+    assert_eq!(program.extractor.downloads(), 1);
 }
 
 /// What is there is played, then the server is told; asked again, the piece

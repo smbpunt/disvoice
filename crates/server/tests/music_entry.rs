@@ -87,6 +87,34 @@ async fn a_newer_program_is_let_in() {
     bench.server.shutdown().await;
 }
 
+/// F622, F623: in front of this server, a newer program can add fields, which
+/// are ignored; a value that this version does not know ends the connection,
+/// which is why a program never sends one to an older server.
+#[tokio::test]
+async fn a_newer_program_adds_fields_but_no_values() {
+    let bench = Bench::with_channels(&declared()).await;
+    let mut program = Program::open(bench.server.local_addr()).await;
+    let auth = FromCompanion::Auth(program.proof_of(&key(), PROTOCOL_VERSION + 1));
+    let newer = |message: &FromCompanion| {
+        let mut message = serde_json::to_value(message).unwrap();
+        message["from_the_future"] = serde_json::json!({"kind": "anything"});
+        Message::text(message.to_string())
+    };
+    program.send_raw(newer(&auth)).await;
+    assert_eq!(program.next().await, ToCompanion::Accepted);
+    program
+        .send_raw(newer(&FromCompanion::Status(ready())))
+        .await;
+    program.alive().await;
+    assert_eq!(music(&bench, "alice").await, FeatureState::Enabled);
+
+    let unknown = r#"{"type":"status","state":"degraded","yt_dlp":null,
+                      "reason":{"kind":"from_the_future"}}"#;
+    program.send_raw(Message::text(unknown)).await;
+    program.closed().await;
+    bench.server.shutdown().await;
+}
+
 /// F545: without a declared key, no key is the right one.
 #[tokio::test]
 async fn nobody_is_let_in_without_a_declared_key() {

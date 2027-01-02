@@ -216,7 +216,8 @@ pub enum CompanionHealth {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CompanionRefusal {
-    /// Not the protocol version of the server.
+    /// Protocol version of the program under the oldest one that the server
+    /// accepts: the program is to be updated.
     UnsupportedVersion,
     /// This key is not the one the admin declared, or none is declared.
     UnknownKey,

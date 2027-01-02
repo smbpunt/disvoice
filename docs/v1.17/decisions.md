@@ -44,3 +44,5 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X272** (T289) — Un rôle d'un genre inconnu garde ses droits quand l'admin coche un autre rôle dans la même liste.
 - **X273** (T289) — Un message d'un type inconnu affiche « Message non pris en charge : mettez l'application à jour pour le lire », sans copie ni modification ; un statut inconnu s'affiche « En ligne ».
 - **X274** (T289) — Une fonction absente d'un serveur plus ancien se décidera dans `ServerState` ; aucune n'existe encore, seule la règle est écrite (`PROTOCOL.md`).
+- **X275** (T290) — Le programme répond `internal` à une demande inconnue plutôt qu'une raison nouvelle : le serveur connaît déjà sa version par `auth`.
+- **X276** (T290) — Seuls les cas de version sont dits une fois au journal ; une clé non déclarée l'est à chaque essai, l'admin étant en train d'installer.

@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use disvoice_protocol::companion::{CompanionFailure, FromCompanion, ListedVideos, ToCompanion};
 use disvoice_protocol::{
-    PLAYBACK_PAGE_SIZE, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, VideoId,
+    CompanionOrder, PLAYBACK_PAGE_SIZE, PlaybackCount, PlaybackSearch, PlaylistId, RequestId,
+    VideoId,
 };
 use tokio::task::JoinSet;
 use tokio::time::{MissedTickBehavior, interval, timeout};
@@ -40,9 +41,13 @@ pub(super) async fn serve<E: Extractor>(
     connection.send(&state).await?;
     loop {
         tokio::select! {
-            message = connection.receive() => {
-                take(message?, sounds.extractor(), &mut answers, &mut streams)?;
-            }
+            order = connection.receive() => match order? {
+                CompanionOrder::Known(message) => {
+                    take(message, sounds.extractor(), &mut answers, &mut streams)?;
+                }
+                // A newer server does not wait for nothing (F622).
+                CompanionOrder::UnknownRequest(request_id) => refuse(&mut answers, request_id),
+            },
             outgoing = streams.next() => match outgoing {
                 Outgoing::Text(message) => connection.send(&message).await?,
                 Outgoing::Block(block) => connection.send_block(block).await?,
@@ -85,8 +90,7 @@ fn take<E: Extractor>(
         | ToCompanion::List { request_id, .. }
             if full =>
         {
-            let refused = std::future::ready(Err(CompanionFailure::Internal));
-            answers.spawn(answer(request_id, refused));
+            refuse(answers, request_id);
         }
         ToCompanion::Describe {
             request_id: id,
@@ -119,6 +123,12 @@ fn take<E: Extractor>(
         ToCompanion::Hello { .. } | ToCompanion::Accepted => return Err(LinkError::Unexpected),
     }
     Ok(())
+}
+
+/// Answers at once that nothing is done for this request.
+fn refuse(answers: &mut JoinSet<Answer>, request_id: RequestId) {
+    let refused = std::future::ready(Err(CompanionFailure::Internal));
+    answers.spawn(answer(request_id, refused));
 }
 
 /// The server always gets an answer, in time.

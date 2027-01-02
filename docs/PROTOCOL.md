@@ -53,7 +53,7 @@ Un client, et le programme de musique, lisent ce qu'envoie un serveur plus réce
 | Ce que le client ne connaît pas | Ce qu'il en fait |
 | --- | --- |
 | champ | ignoré |
-| message (`type`) | ignoré, noté une fois au journal par connexion |
+| message (`type`) | ignoré, noté une fois au journal par connexion. Le programme de musique répond en plus `failed` (`internal`) à celui qui porte un `request_id` |
 | message sur une chose inconnue : média d'une lecture, emoji d'une réaction, session WebRTC, genre d'une conversation ouverte ou d'un aperçu ajouté | ignoré et noté, comme un type inconnu |
 | valeur : code d'erreur, raison, état, statut, couleur, durée, contenu d'un message ou d'une citation… | lue `Unknown`, sans ses champs |
 | élément d'une liste : droit, protection, réglage d'action, lien, genre de canal ou de rôle, genre de conversation, lecture, réaction, version ou vue d'une vidéo | retiré de la liste |
@@ -99,6 +99,7 @@ Le serveur reste strict : un type ou une valeur inconnus d'un client sont refus�
 - **Version de l'autre côté** : rien n'en dépend encore, la session ne la garde donc pas après `auth`. Le premier message à retenir l'ajoute à la session ouverte (`net::handshake::Authenticated`, et `OnlineSession` si le tri dépend du lieu), et au programme accepté (`music::handle::Program`).
 - **Fonction absente d'un serveur plus ancien** : aucune n'existe encore. La première ajoute au client un seul endroit, `ServerState` (`client-core::state`), qui garde la version lue dans `hello` et répond si une fonction existe sur ce serveur ; l'interface, le bot et le MCP l'interrogent, et ne comparent jamais une version eux-mêmes. L'interface ne propose pas la fonction, ou explique que le serveur doit être mis à jour. `unsupported_request` reste le filet pour ce qui passerait quand même.
 - **Rupture** : retirer ou renommer un message ou un champ, en changer le sens, rendre un champ obligatoire. `OLDEST_PROTOCOL_VERSION` augmente.
+- **Programme de musique** : ses règles propres sont dans « Programme de musique », « D'une version à l'autre ».
 
 ## Types partagés
 
@@ -1750,6 +1751,30 @@ Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channe
 Version 18 : `unsupported_request`.
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
+
+### D'une version à l'autre (F622, F623)
+
+Chaque côté connaît la version de l'autre, par `hello` et `auth`. Le plus récent n'envoie que ce que l'autre connaît. Ajouter un champ ne demande rien : l'autre côté l'ignore. C'est la première solution à chercher.
+
+**Serveur plus récent que le programme**
+
+- Il n'envoie pas à un programme plus ancien un message, une valeur, une borne ou une trame binaire que celui-ci ne connaît pas. Il se sert pour cela de la version lue dans `auth`, que le code ne retient pas encore après l'entrée (voir « Faire évoluer le protocole », « Version de l'autre côté »). Le tri se fera là où les demandes sont écrites : `Pending::ask` et `Streams::ask`, dans `crates/server/src/music`.
+- Un message inconnu reçu malgré tout ne coupe rien, ni la connexion ni les morceaux en cours. S'il porte un `request_id`, le programme répond aussitôt `failed` avec `internal` : la demande échoue tout de suite, au lieu d'attendre 65 secondes. Un nouveau message qui attend une réponse porte donc toujours un `request_id`.
+- Un nouveau message sur un morceau (`stream`) est ignoré sans réponse, et le serveur n'a aucun délai d'attente pour un morceau : rien ne doit en dépendre. Un morceau s'ouvre toujours par `open`, avec un champ de plus s'il le faut.
+
+**Programme plus récent que le serveur**
+
+- Le serveur lit strictement : un type ou une valeur qu'il ne connaît pas ferme la connexion, et coupe la musique.
+- Une raison d'échec nouvelle part en `internal`. Une panne nouvelle de `status` part sous la panne connue la plus proche, choisie et écrite ici en l'ajoutant, jamais `youtube_refuses`, qui arrête les demandes. Un message nouveau ne part pas.
+- Ce tri se fera à un seul endroit, `Connection::send` (`crates/music/src/link/connection.rs`), par où passent tous les messages texte, avec la version lue dans `hello`. Il n'existe pas encore : la version 18 est la plus ancienne acceptée, il n'y a rien à trier. Le premier ajout de valeur ou de message le crée, avec son test.
+
+**Bloc de musique**
+
+- Son en-tête n'a ni version ni place libre, et le serveur refuse tout octet de trop : il ne change pas dans une même version, même pour ajouter.
+- Il peut changer sans rupture d'une version à l'autre : le format est celui de la plus basse des deux versions, `hello` et `auth`. Le programme écrit l'ancien format pour un serveur plus ancien, le serveur lit l'ancien format d'un programme plus ancien. Chaque côté garde un format tant que `OLDEST_PROTOCOL_VERSION` l'accepte.
+- Une information sur un morceau passe de préférence par un champ de `opened` ou de `end`. Les bornes (50 trames, 1 000 octets, 20 ms) suivent la même règle que le format.
+
+**Journal** : le programme dit une fois quel côté mettre à jour, puis réessaie seul, après 30 secondes puis de moins en moins souvent, jusqu'à 5 minutes. Il le redit après une connexion réussie, une coupure, ou si c'est l'autre côté qui est en retard. Le serveur écrit qu'un programme est trop ancien une fois par jour au plus, tant qu'aucun n'entre.
 
 ## Versions du protocole
 

@@ -19,11 +19,11 @@ Le programme de musique (`disvoice-music`) est facultatif et à part du serveur.
 | Machine | Linux avec Docker, x86_64 ou arm64 ; de préférence chez vous. YouTube refuse souvent les serveurs loués |
 | Disque | 2 Go pour les sons et 500 Mo pour `yt-dlp` |
 | Mémoire | 768 Mo au plus (limite du conteneur) ; 458 Mo mesurés avec 5 téléchargements et 3 recherches en même temps |
-| Version | La même que celle du serveur : mettez les deux à jour ensemble |
+| Version | De préférence la même que celle du serveur, en mettant les deux à jour ensemble. Ce n'est pas obligatoire : à partir de la 0.17.0, une version stable d'écart marche, dans un sens comme dans l'autre |
 
 ## À côté du serveur
 
-1. Dans le `compose.yaml` du serveur, ajoutez le service sous `services:`, avec la version de votre serveur, et le volume à la fin :
+1. Dans le `compose.yaml` du serveur, ajoutez le service sous `services:`, de préférence avec la version de votre serveur, et le volume à la fin :
 
    ```yaml
    services:
@@ -238,8 +238,10 @@ Au démarrage, Docker peut dire que le noyau ne connaît pas la limite de proces
 | Dans le journal | Que faire |
 | --- | --- |
 | `key not declared` | La clé du fichier du serveur n'est pas celle affichée au démarrage : recopiez-la |
-| `too old for the server` | Mettez à jour l'image de musique |
-| `server too old for this program` | Mettez à jour l'image du serveur |
+| `too old for the server, update this program` | Mettez à jour l'image de musique. Écrit une seule fois ; le programme réessaie seul, toutes les 5 minutes au plus |
+| `for a reason of a newer version, update this program` | De même : le serveur est plus récent et donne une raison que ce programme ne connaît pas |
+| `server too old for this program, update the server` | Mettez à jour l'image du serveur. Écrit une seule fois ; le programme revient seul, en 5 minutes au plus |
+| `the server is newer, message ignored` | Rien : la musique marche. Le serveur a une nouveauté que ce programme ne connaît pas |
 | `server not reached` | Vérifiez `DISVOICE_MUSIC_SERVER`, le port TCP et le pare-feu |
 | `YouTube refuses the address of this machine` | Si c'est rare, rien : le programme attend seul. Sinon, voir [Quand YouTube refuse](#quand-youtube-refuse) |
 | `YouTube keeps refusing` | [Passez au réseau de la machine](#passer-au-réseau-de-la-machine). S'il est déjà en place, essayez une autre connexion |

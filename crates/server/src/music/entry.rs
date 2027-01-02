@@ -31,8 +31,8 @@ pub(super) enum Turned {
     /// It is told why.
     #[error("refused: {0:?}")]
     Away(CompanionRefusal),
-    /// It is no longer there: a program of another version leaves as soon as
-    /// it reads `hello`.
+    /// It is no longer there: a program for which this server is too old
+    /// leaves as soon as it reads `hello`, and says so in its own log.
     #[error("it left before proving its key: perhaps this server is too old for it")]
     Gone,
     /// What it sent is not of this protocol, or did not come in time.

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use crate::companion::StreamId;
 use crate::sources::variants;
 
 /// Source of each enumeration of messages sent by a server.
@@ -92,6 +93,25 @@ fn the_music_program_ignores_what_it_does_not_know() {
     let unknown = r#"{"type":"from_the_future","stream":3}"#;
     assert_eq!(reader.read_to_companion(unknown).unwrap(), None);
     let close = r#"{"type":"close","stream":3,"added":1}"#;
-    assert!(reader.read_to_companion(close).unwrap().is_some());
+    let known = CompanionOrder::Known(ToCompanion::Close {
+        stream: StreamId(3),
+    });
+    assert_eq!(reader.read_to_companion(close).unwrap(), Some(known));
     assert!(reader.read_to_companion(r#"{"type":"close"}"#).is_err());
+}
+
+/// F622: an unknown message that waits for an answer is told apart; a known
+/// one that is malformed is never taken for it.
+#[test]
+fn an_unknown_request_gives_its_number() {
+    let mut reader = MessageReader::default();
+    let unknown = r#"{"type":"from_the_future","request_id":7,"stream":3}"#;
+    let request = CompanionOrder::UnknownRequest(RequestId(7));
+    assert_eq!(reader.read_to_companion(unknown).unwrap(), Some(request));
+    for number in ["-1", "\"7\"", "null", "4294967296"] {
+        let text = format!(r#"{{"type":"from_the_future","request_id":{number}}}"#);
+        assert_eq!(reader.read_to_companion(&text).unwrap(), None, "{number}");
+    }
+    let malformed = r#"{"type":"describe","request_id":7}"#;
+    assert!(reader.read_to_companion(malformed).is_err());
 }

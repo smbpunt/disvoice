@@ -64,7 +64,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T286** — Dossier en lecture seule ([history.md](v1.17/history.md)).
 - [x] **T289** — Client, bot et MCP entre versions ([history.md](v1.17/history.md)).
 - [ ] **T291** — Fichier complété au démarrage (F627, F628, F630 pour le fichier ; **Sensible** : configuration). `mirror/`, `config/parse`. Branche `v1.17/t291`.
-- [ ] **T290** — Programme de musique (F622, F623 ; **Sensible** : liaison avec le serveur). `crates/music`. Branche `v1.17/t290`.
+- [x] **T290** — Programme de musique ([history.md](v1.17/history.md)).
 - [x] **T284** — Base de données ([history.md](v1.17/history.md)).
 - [ ] **T292** — Fichiers et messages figés (F626, F632 ; **Sensible** : c'est la garantie elle-même). Branche `v1.17/t292`. Aussi : `members_invisible` ne dépend plus du disque de la machine.
 - [ ] **T293** — `0.17.0-beta.1` (Normale) : recette, notes de version, `README.md`, `MUSIC.md`, essai réel du tag `beta`. Tag après l'accord de Bastien.

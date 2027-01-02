@@ -57,6 +57,24 @@ fn the_place_is_refused_for_what_it_is() {
     assert_eq!(music.presence(), Presence::Absent);
 }
 
+/// F623: a program too old is news once, until another one comes in or the
+/// next day.
+#[test]
+fn a_program_too_old_is_news_once() {
+    let timer = Arc::new(ManualTimer::default());
+    let (music, _heard) = Music::new([0; 32], timer.clone());
+    assert!(music.turned_outdated());
+    timer.advance(DAY - s(1));
+    assert!(!music.turned_outdated());
+    timer.advance(s(1));
+    assert!(music.turned_outdated());
+    assert!(!music.turned_outdated());
+    let declared = CompanionKey::new(key()).ok();
+    music.install(declared, program().0).unwrap();
+    assert!(music.turned_outdated());
+    assert!(!music.turned_outdated());
+}
+
 fn s(seconds: u64) -> Duration {
     Duration::from_secs(seconds)
 }

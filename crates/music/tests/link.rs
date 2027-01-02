@@ -289,7 +289,8 @@ async fn an_outdated_server_gets_no_proof() {
 }
 
 /// F623, F622: a newer server gets the proof of this version, and decides; what
-/// it says that this version does not know is ignored.
+/// it says that this version does not know is ignored, or answered at once if
+/// it waits for an answer.
 #[tokio::test]
 async fn a_newer_server_is_served() {
     for version in [
@@ -305,18 +306,25 @@ async fn a_newer_server_is_served() {
         let FromCompanion::Status(_) = session.receive().await else {
             panic!("status expected");
         };
-        let unknown = r#"{"type": "from_the_future", "request_id": 1}"#;
-        session.send_raw(Message::text(unknown)).await;
-        session.send(&search(2)).await;
-        let answer = session.receive().await;
-        assert!(
-            matches!(
-                answer,
-                FromCompanion::Found { request_id, .. } | FromCompanion::Failed { request_id, .. }
-                    if request_id.0 == 2
-            ),
-            "{answer:?}"
-        );
+        for (unknown, answered) in [
+            (r#"{"type": "from_the_future"}"#, None),
+            (r#"{"type": "from_the_future", "request_id": 1}"#, Some(1)),
+        ] {
+            session.send_raw(Message::text(unknown)).await;
+            if let Some(number) = answered {
+                let failed = FromCompanion::Failed {
+                    request_id: RequestId(number),
+                    reason: CompanionFailure::Internal,
+                };
+                assert_eq!(session.receive().await, failed);
+            }
+            session.send(&search(2)).await;
+            let answer = session.receive().await;
+            let FromCompanion::Found { request_id, .. } = answer else {
+                panic!("found expected: {answer:?}");
+            };
+            assert_eq!(request_id, RequestId(2));
+        }
     }
 }
 

@@ -48,6 +48,14 @@ pub(crate) async fn run(context: &Context, ws: &mut Ws, ip: IpAddr) {
             // The attempts are bounded, not those who leave, nor what comes
             // after too many attempts: they do not fill the log.
             match turned {
+                Turned::Away(CompanionRefusal::UnsupportedVersion)
+                    if context.music.turned_outdated() =>
+                {
+                    tracing::warn!("music program too old for this server, update the program");
+                }
+                Turned::Away(CompanionRefusal::UnsupportedVersion) => {
+                    tracing::debug!("music program not let in: {turned}");
+                }
                 Turned::Away(CompanionRefusal::TooManyAttempts)
                 | Turned::Gone
                 | Turned::Stranger

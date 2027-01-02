@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::companion::{CompanionRefusal, FromCompanion, ToCompanion};
-use disvoice_protocol::{COMPANION_PATH, MAX_FRAME_BYTES, MessageReader, is_accepted_version};
+use disvoice_protocol::{
+    COMPANION_PATH, CompanionOrder, MAX_FRAME_BYTES, MessageReader, is_accepted_version,
+};
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio::time::{Instant, timeout};
@@ -62,6 +64,45 @@ pub(super) enum LinkError {
     Replaced,
 }
 
+/// What goes wrong, as the program reacts to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Trouble {
+    /// The server is not there, or not any more.
+    Unreached,
+    /// The server is to be updated (F623).
+    OldServer,
+    /// This program is to be updated (F623).
+    OldProgram,
+    /// Refused for what the admin has to set right, or for a while.
+    Refused,
+    /// Another program took the place.
+    Replaced,
+}
+
+impl LinkError {
+    pub(super) fn trouble(&self) -> Trouble {
+        match self {
+            LinkError::Io(_)
+            | LinkError::Tls(_)
+            | LinkError::WebSocket(_)
+            | LinkError::Address(_)
+            | LinkError::Closed
+            | LinkError::Silent
+            | LinkError::Unexpected => Trouble::Unreached,
+            LinkError::OutdatedServer => Trouble::OldServer,
+            LinkError::Refused(
+                CompanionRefusal::UnsupportedVersion | CompanionRefusal::Unknown,
+            ) => Trouble::OldProgram,
+            LinkError::Refused(
+                CompanionRefusal::UnknownKey
+                | CompanionRefusal::InvalidSignature
+                | CompanionRefusal::TooManyAttempts,
+            ) => Trouble::Refused,
+            LinkError::Replaced => Trouble::Replaced,
+        }
+    }
+}
+
 /// What the admin has to do.
 fn explain(reason: CompanionRefusal) -> &'static str {
     match reason {
@@ -110,7 +151,7 @@ impl Connection {
 
     /// Answers the challenge of the server, and waits for its agreement.
     pub(super) async fn authenticate(&mut self, key: &CompanionKey) -> Result<(), LinkError> {
-        let challenge = match self.receive().await? {
+        let challenge = match self.receive_known().await? {
             // Nothing is signed for a server too old; a newer one decides by
             // itself if it takes this program.
             ToCompanion::Hello {
@@ -131,7 +172,7 @@ impl Connection {
         };
         let auth = key.prove(&challenge, &self.certificate, version()?);
         self.send(&FromCompanion::Auth(auth)).await?;
-        match self.receive().await? {
+        match self.receive_known().await? {
             ToCompanion::Accepted => Ok(()),
             ToCompanion::Refused { reason } => Err(LinkError::Refused(reason)),
             ToCompanion::Replaced => Err(LinkError::Replaced),
@@ -145,17 +186,29 @@ impl Connection {
         }
     }
 
-    /// Next message of the server that this version knows (F622). Can be
+    /// Next message that this version knows: before the program is accepted,
+    /// nothing else waits for an answer.
+    async fn receive_known(&mut self) -> Result<ToCompanion, LinkError> {
+        loop {
+            match self.receive().await? {
+                CompanionOrder::Known(message) => return Ok(message),
+                CompanionOrder::UnknownRequest(_) => {}
+            }
+        }
+    }
+
+    /// Next message of the server to act on: those that this version does not
+    /// know are passed over, unless they wait for an answer (F622). Can be
     /// abandoned without losing any.
-    pub(super) async fn receive(&mut self) -> Result<ToCompanion, LinkError> {
+    pub(super) async fn receive(&mut self) -> Result<CompanionOrder, LinkError> {
         loop {
             let message = self.ws.next().await.ok_or(LinkError::Closed)??;
             self.last_received = Instant::now();
             match message {
                 Message::Text(text) => {
                     let read = self.reader.read_to_companion(&text);
-                    if let Some(message) = read.map_err(|_| LinkError::Unexpected)? {
-                        return Ok(message);
+                    if let Some(order) = read.map_err(|_| LinkError::Unexpected)? {
+                        return Ok(order);
                     }
                 }
                 Message::Binary(_) => return Err(LinkError::Unexpected),
