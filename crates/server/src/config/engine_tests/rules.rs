@@ -4,6 +4,8 @@
 use super::super::document::DocumentError;
 use super::super::parse::{Element, Location, ParseError, Problem, locate, parse};
 use super::super::plan::{Plan, PlanError};
+use super::super::vocabulary as word;
+use super::complete::ANNOTATED;
 use super::{Counts, FIXTURE, channel_id, doc, edited};
 
 fn error(text: &str) -> ParseError {
@@ -58,6 +60,58 @@ fn version_must_be_present_and_equal_to_three() {
 fn the_previous_version_is_told_apart() {
     let text = FIXTURE.replace("config_version = 3", "config_version = 2");
     assert_eq!(error(&text).problem, Problem::PreviousVersion);
+}
+
+/// The line `line` right after the first header that is `header`.
+fn after_header(text: &str, header: &str, line: &str) -> String {
+    let text = text.replace("[ storage ]", "[storage]");
+    let header = text.find(&format!("\n{header}")).unwrap() + 1;
+    let end = header + text[header..].find('\n').unwrap() + 1;
+    format!("{}{line}\n{}", &text[..end], &text[end..])
+}
+
+/// The file of a more recent server says what to do, and every field to take
+/// out at once; a mistyped one is said the same way.
+#[test]
+fn unknown_fields_say_what_to_do() {
+    let one = after_header(ANNOTATED, "[network]", "proxy = true");
+    let line = line_of(&one, "", "proxy");
+    let expected = "champ inconnu « proxy » : faute de frappe, ou option d'un serveur plus récent ; \
+                    dans ce cas, la retirer ou remettre la version plus récente";
+    let expected = format!("ligne {line}, colonne 1 : {expected}");
+    assert_eq!(error(&one).to_string(), expected);
+
+    let several = after_header(&one, "[defaults]", "slow_mode = 0");
+    let several = after_header(&several, "[[channels]]", "slow_mode = 5");
+    let several = after_header(&several, "[storage]", "cold = true") + "\n[events]\nkeep = 7\n";
+    let refused = error(&several);
+    let line = line_of(&several, "", "[events]");
+    assert_eq!(refused.location.line, line, "{refused}");
+    let message = refused.to_string();
+    let named = "champs inconnus « events », « proxy », « slow_mode », « cold » : fautes de frappe";
+    assert!(message.contains(named), "{message}");
+    let end = "dans ce cas, les retirer ou remettre la version plus récente";
+    assert!(message.ends_with(end), "{message}");
+}
+
+/// Every table of the file is looked at; more names than a message can hold are
+/// cut.
+#[test]
+fn unknown_fields_are_found_in_every_table() {
+    let sections = word::SECTIONS.iter();
+    let mut headers: Vec<String> = sections.map(|(name, _)| format!("[{name}]")).collect();
+    let blocks = [word::BLOCKS, &["categories.channels"]].concat();
+    headers.extend(blocks.iter().map(|name| format!("[[{name}]]")));
+    // The reading stops at the root, before the others.
+    let first = ANNOTATED.replacen("config_version", "first = 1\nconfig_version", 1);
+    for header in headers {
+        let message = error(&after_header(&first, &header, "other = 1")).to_string();
+        let named = "champs inconnus « first », « other » :";
+        assert!(message.contains(named), "{header}: {message}");
+    }
+    let many: String = (0..5000).map(|n| format!("x{n} = 1\n")).collect();
+    let message = error(&(many + ANNOTATED)).to_string();
+    assert!(message.contains("« x8 », « x9 », … :"), "{message}");
 }
 
 #[test]

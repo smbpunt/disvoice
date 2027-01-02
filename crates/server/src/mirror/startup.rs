@@ -2,12 +2,14 @@
 //! file on disk and the last synchronized version, what to do
 //! before listening (F50, F52).
 
-use crate::config::{DEFAULT_CONFIG, LegacyFile, NetworkConfig, Problem, legacy, parse, previous};
+use crate::config::{
+    ConfigOption, DEFAULT_CONFIG, LegacyFile, NetworkConfig, ParseError, Problem, legacy, previous,
+};
 use crate::provisioning::InvalidConfig;
 
+use super::options::with_options;
 use super::record::Record;
-use super::settle::{FileState, Settled};
-use super::sync::{FileChange, FileDecision, Mirror, Synced};
+use super::sync::{FileChange, Synced, change_to};
 
 /// Has the database already been initialized?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,10 +50,12 @@ pub(crate) enum Startup {
         change: Option<FileChange>,
     },
     /// Existing database, valid file but no synchronized version
-    /// known: the database is authoritative, the file is rewritten from the state.
+    /// known: the database is authoritative, the file is rewritten from the
+    /// state. It comes here with the options that it lacked.
     Adopt(Synced),
-    /// Existing database, file absent: written from the database.
-    WriteFromBase(NetworkConfig),
+    /// Existing database, file absent: written from the database. The options
+    /// are those that the last one still had to receive.
+    WriteFromBase(NetworkConfig, Vec<ConfigOption>),
     /// Existing database, file in an older format: set aside, new mirror
     /// written from the database with its network and its admins.
     ReplaceLegacy(LegacyFile),
@@ -98,13 +102,18 @@ pub(super) enum Content {
 }
 
 /// Classifies a configuration text.
-pub(super) fn classify(text: String) -> Content {
-    match parse(&text) {
-        Ok(document) => Content::Current(Synced { text, document }),
+fn classify(text: &str) -> Content {
+    classify_read(text, Synced::parse(text))
+}
+
+/// The same, once read.
+pub(super) fn classify_read(text: &str, read: Result<Synced, ParseError>) -> Content {
+    match read {
+        Ok(synced) => Content::Current(synced),
         Err(error) => {
             let older = match error.problem {
-                Problem::MissingVersion => legacy(&text),
-                Problem::PreviousVersion => previous(&text),
+                Problem::MissingVersion => legacy(text),
+                Problem::PreviousVersion => previous(text),
                 _ => return Content::Invalid(error.into()),
             };
             older.map_or_else(|error| Content::Invalid(error.into()), Content::Legacy)
@@ -131,7 +140,7 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
         OnDisk::Absent => (DEFAULT_CONFIG.to_owned(), true),
         OnDisk::Present(text) => (text, false),
     };
-    match classify(text) {
+    match classify(&text) {
         Content::Current(file) => Ok(Startup::Seed {
             file,
             write_default,
@@ -146,43 +155,47 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
 fn resume(file: OnDisk, synced: Option<Record>) -> Result<Startup, StartupError> {
     let text = match file {
         OnDisk::Absent => {
-            let network = match synced {
-                Some(record) => record.synced.network().clone(),
-                None => default_network()?,
+            let (network, options) = match synced {
+                Some(record) => (record.synced.network().clone(), record.options),
+                None => (default_network()?, Vec::new()),
             };
-            return Ok(Startup::WriteFromBase(network));
+            return Ok(Startup::WriteFromBase(network, options));
         }
         OnDisk::Present(text) => text,
     };
-    match (classify(text), synced) {
-        (Content::Legacy(file), _) => Ok(Startup::ReplaceLegacy(file)),
-        (Content::Current(file), None) => Ok(Startup::Adopt(file)),
-        (Content::Invalid(error), None) => Err(StartupError::InvalidWithoutSynced(error)),
-        (Content::Invalid(error), Some(synced)) => Ok(Startup::KeepInvalid { synced, error }),
-        (Content::Current(file), Some(synced)) => match last_seen(&synced).on_file(&file.text) {
-            FileDecision::Ignore => Ok(Startup::Sync {
-                synced,
-                change: None,
-            }),
-            FileDecision::Apply(change) => Ok(Startup::Sync {
-                synced,
-                change: Some(change),
-            }),
-            FileDecision::Reject(error) => Ok(Startup::KeepInvalid { synced, error }),
-        },
-    }
+    let Some(synced) = synced else {
+        return match classify(&text) {
+            Content::Legacy(file) => Ok(Startup::ReplaceLegacy(file)),
+            Content::Current(file) => Ok(Startup::Adopt(file)),
+            Content::Invalid(error) => Err(StartupError::InvalidWithoutSynced(error)),
+        };
+    };
+    let read = with_options(&text, &synced.options, &synced.synced.document);
+    Ok(match classify_read(&text, read) {
+        Content::Legacy(file) => Startup::ReplaceLegacy(file),
+        Content::Invalid(error) => Startup::KeepInvalid { synced, error },
+        Content::Current(file) => sync(synced, file, &text),
+    })
 }
 
-/// The mirror as the server left it. Of a file that does not show every
-/// identifier, the content itself is not known: whatever it is, it is compared
-/// with what the server understood of it.
-fn last_seen(record: &Record) -> Mirror {
-    let complete = record.unwritten.is_empty();
-    Mirror::new(Settled {
-        disk: complete.then(|| record.synced.text.clone()),
-        record: record.clone(),
-        file: FileState::UpToDate,
-    })
+/// Valid file, whose content on disk is `text`, next to the last synchronized
+/// version. Of one that does not show every identifier, the content itself is
+/// not known: whatever it is, it is compared with what the server understood of
+/// it.
+fn sync(synced: Record, file: Synced, text: &str) -> Startup {
+    if synced.unwritten.is_empty() && file.text == synced.synced.text {
+        return Startup::Sync {
+            synced,
+            change: None,
+        };
+    }
+    match change_to(&synced, file, text) {
+        Ok(change) => Startup::Sync {
+            synced,
+            change: Some(change),
+        },
+        Err(error) => Startup::KeepInvalid { synced, error },
+    }
 }
 
 /// Network of the default file.

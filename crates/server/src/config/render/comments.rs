@@ -16,7 +16,12 @@ pub(crate) const HEADER: &str = "\
 # - une modification faite depuis un client est réécrite ici, commentaires
 #   conservés ;
 # - un fichier invalide est ignoré (ligne et raison dans les logs du serveur)
-#   et n'est jamais écrasé.
+#   et n'est jamais écrasé ;
+# - une nouvelle version du serveur ajoute ici elle-même ses nouvelles options,
+#   avec leur commentaire et la valeur déjà en place ; le reste ne bouge pas.
+#   Une option retirée à la main n'est pas remise : elle reprend sa valeur de
+#   départ. Si elle est obligatoire, comme celles de [defaults], le fichier est
+#   invalide.
 #
 # Règles à connaître avant de modifier :
 # - un élément absent du fichier est SUPPRIMÉ ; un canal supprimé perd tout son

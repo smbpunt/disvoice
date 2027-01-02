@@ -6,7 +6,7 @@ use toml_edit::{Document, Table};
 
 use super::super::document::RoleEntry;
 use super::fields::Fields;
-use super::{ParseError, VersionRule, check_version, roles, toml_of};
+use super::{ParseError, VersionRule, check_version, roles, toml_of, unknown};
 
 /// File of the current version, where lines may be missing.
 pub(in crate::config) struct PartialFile<'a> {
@@ -43,5 +43,6 @@ impl<'a> PartialFile<'a> {
     /// Its roles, by themselves.
     pub(in crate::config) fn roles(&self) -> Result<Vec<RoleEntry>, ParseError> {
         roles::roles(&Fields::any(self.text, self.root()))
+            .map_err(|error| unknown::with_others(error, self.root()))
     }
 }

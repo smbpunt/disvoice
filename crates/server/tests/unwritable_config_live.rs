@@ -88,7 +88,9 @@ async fn a_file_that_can_be_written_again_catches_up_by_itself() {
     assert_eq!(paths.read(), text, "left as the admin wrote it");
 
     blocked.lift();
-    let written = paths.file_until(|text| text.contains("client")).await;
+    let written = paths
+        .file_until(|text| text.contains("name = \"client\""))
+        .await;
     assert!(
         has_channel(&written, 2) && has_channel(&written, 3),
         "{written}"

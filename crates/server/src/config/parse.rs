@@ -7,16 +7,17 @@ use disvoice_protocol::{
     FeatureState, GifLibraryState, PriorityAttenuation, ProfileFeatures, PublicKey, Retention,
     ServerName, StorageLimits,
 };
-use toml_edit::{Document, Table};
+use toml_edit::Document;
 
 use super::document::{
     BanEntry, CategoryEntry, ChannelEntry, ConfigDocument, DocumentError, DocumentParts,
-    SUPPORTED_VERSION, ServerSettings,
+    ServerSettings,
 };
 use super::vocabulary as word;
 use super::{MaxUsers, NetworkConfig};
 use crate::server_info::DirectFeatures;
 use fields::{Fields, convert};
+use version::{VersionRule, check_version};
 
 mod fields;
 mod legacy;
@@ -26,12 +27,15 @@ mod playback;
 mod previews;
 mod roles;
 mod settings;
+mod unknown;
+mod version;
 mod video;
 
 pub(crate) use fields::{MIB, quota_from_mb};
-pub(crate) use legacy::{LegacyFile, legacy, previous};
+pub(crate) use legacy::{LegacyFile, legacy, network_of, previous};
 pub(crate) use locate::{Element, RoleAt, locate};
 pub(super) use partial::{PartialFile, partial};
+pub(crate) use version::newer_version;
 
 /// Position in the text, counted from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,7 +89,10 @@ pub(crate) enum Problem {
     #[error("config_version = 2 : ce fichier est au format précédent, seule la version 3 est lue")]
     PreviousVersion,
     /// Unknown format version.
-    #[error("config_version = {0} n'est pas pris en charge, seule la version 3 l'est")]
+    #[error(
+        "config_version = {0} n'est pas pris en charge, seule la version 3 l'est ; un numéro plus \
+         grand vient d'un serveur plus récent : mettre ce serveur à jour"
+    )]
     UnsupportedVersion(String),
     /// `password` field: the password is no longer in the file (F78).
     #[error(
@@ -94,9 +101,18 @@ pub(crate) enum Problem {
          (base vide)"
     )]
     Password,
-    /// Unknown field.
-    #[error("champ inconnu « {0} »")]
+    /// Unknown field: mistyped, or left by a more recent server.
+    #[error(
+        "champ inconnu « {0} » : faute de frappe, ou option d'un serveur plus récent ; dans ce \
+         cas, la retirer ou remettre la version plus récente"
+    )]
     UnknownField(String),
+    /// Several of them, the one located first.
+    #[error(
+        "champs inconnus {0} : fautes de frappe, ou options d'un serveur plus récent ; dans ce \
+         cas, les retirer ou remettre la version plus récente"
+    )]
+    UnknownFields(String),
     /// Required field missing.
     #[error("champ obligatoire « {0} » manquant")]
     MissingField(&'static str),
@@ -108,19 +124,25 @@ pub(crate) enum Problem {
         /// Explanation.
         reason: String,
     },
+    /// Engine defect: adding the new options would change the rest.
+    #[error(
+        "les options de cette version du serveur ne peuvent pas être ajoutées sans changer le \
+         reste : les écrire à la main, d'après le fichier d'un nouveau serveur"
+    )]
+    NotCompleted,
     /// Duplicate or identical ports (F77).
     #[error(transparent)]
     Document(#[from] DocumentError),
 }
 
-/// Rule for `config_version`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum VersionRule {
-    /// File on disk: the version is mandatory, a file without
-    /// version is in the old format (V1).
-    Required,
-    /// Text given by the code: the version, if written, is 3.
-    Implied,
+impl ParseError {
+    /// The file cannot receive the options that it lacks.
+    pub(crate) fn not_completed() -> Self {
+        Self {
+            location: Location::START,
+            problem: Problem::NotCompleted,
+        }
+    }
 }
 
 /// Parses and validates a version 3 file.
@@ -152,39 +174,12 @@ fn parse_with(text: &str, rule: VersionRule) -> Result<ConfigDocument, ParseErro
             problem: Problem::Password,
         });
     }
-    let parts = document_parts(&Fields::new(text, root, word::ROOT_KEYS)?)?;
+    let parts = Fields::new(text, root, word::ROOT_KEYS)
+        .and_then(|root| document_parts(&root))
+        .map_err(|error| unknown::with_others(error, root))?;
     ConfigDocument::new(parts).map_err(|error| ParseError {
         location: locate::of_error(text, &error).unwrap_or(Location::START),
         problem: Problem::Document(error),
-    })
-}
-
-/// `config_version` equal to 3, present if the rule requires it.
-fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), ParseError> {
-    let Some(item) = root.get(word::CONFIG_VERSION) else {
-        return match rule {
-            VersionRule::Implied => Ok(()),
-            VersionRule::Required => Err(ParseError {
-                location: Location::START,
-                problem: Problem::MissingVersion,
-            }),
-        };
-    };
-    if item.as_integer() == Some(SUPPORTED_VERSION) {
-        return Ok(());
-    }
-    if item.as_integer() == Some(SUPPORTED_VERSION - 1) {
-        return Err(ParseError {
-            location: Location::of_span(text, item.span()),
-            problem: Problem::PreviousVersion,
-        });
-    }
-    let shown = item
-        .as_value()
-        .map_or_else(|| item.type_name().to_owned(), |v| v.to_string());
-    Err(ParseError {
-        location: Location::of_span(text, item.span()),
-        problem: Problem::UnsupportedVersion(shown.trim().to_owned()),
     })
 }
 

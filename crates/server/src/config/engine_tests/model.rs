@@ -99,6 +99,19 @@ fn every_section_has_the_same_comment_in_the_provided_file() {
     }
 }
 
+/// F627: the header, written in two places, tells in both that the server adds
+/// its new options by itself.
+#[test]
+fn both_headers_say_that_new_options_are_added() {
+    let rendered = render(&doc(ANNOTATED));
+    let rule = |text: &str| {
+        let start = text.find("# - une nouvelle version du serveur ajoute ici");
+        let rest = &text[start.expect("rule missing")..];
+        rest[..rest.find("#\n").unwrap()].to_owned()
+    };
+    assert_eq!(rule(DEFAULT_CONFIG), rule(&rendered));
+}
+
 /// F632: the fields of the blocks are all explained, and every root field is an
 /// option, a section or a list of blocks.
 #[test]

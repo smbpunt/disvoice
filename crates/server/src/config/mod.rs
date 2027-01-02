@@ -25,13 +25,6 @@ pub fn parse_total_quota_mb(text: &str) -> Result<disvoice_protocol::QuotaBytes,
     parse::quota_from_mb(text).map_err(TotalQuotaError)
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called at startup from T291 on, which removes this"
-    )
-)]
 mod complete;
 mod datetime;
 mod describe;
@@ -48,15 +41,17 @@ mod render;
 mod revision;
 pub(crate) mod vocabulary;
 
+pub(crate) use complete::{CompleteError, ConfigOption, absent_options, complete, left_out};
 pub(crate) use datetime::from_timestamp;
 pub(crate) use describe::{exposure_text, more_exposures_text};
 pub(crate) use diff::{Change, Parent, RoleChange, diff};
 pub(crate) use document::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
-    RoleEntry, RoleNames, RoleSettings, ServerSettings, recognized,
+    RoleEntry, RoleNames, RoleSettings, SUPPORTED_VERSION, ServerSettings, recognized,
 };
 pub(crate) use parse::{
-    Element, LegacyFile, ParseError, Problem, RoleAt, legacy, locate, parse, previous,
+    Element, LegacyFile, ParseError, Problem, RoleAt, legacy, locate, network_of, newer_version,
+    parse, previous,
 };
 pub(crate) use patch::{PatchError, patch};
 pub(crate) use plan::{Plan, PlanError, ServerFacts};

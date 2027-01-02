@@ -1,7 +1,7 @@
 //! Mirror configuration file, watched (F52, F78 to F84): the file
 //! follows the state and the state follows the file, live.
 //!
-//! The decisions are pure (`startup`, `sync`, `identity`); the watching
+//! The decisions are pure (`startup`, `sync`, `identity`, `options`); the watching
 //! (`watch`) and the writes (`write`) are thin input/output layers, `settle`
 //! being the only one to write the file and `record` its last synchronized
 //! version;
@@ -11,6 +11,8 @@
 
 mod boot;
 mod identity;
+mod known;
+mod options;
 mod record;
 mod run;
 mod settle;
@@ -26,16 +28,18 @@ use disvoice_protocol::Timestamp;
 use tokio::sync::mpsc;
 
 pub(crate) use boot::{BootContext, Booted, boot};
+pub(crate) use known::refuse_newer;
 pub(crate) use run::{MirrorTask, spawn};
 
 use crate::bootstrap::{BootstrapStore, InitialSettings};
-use crate::config::{Change, ConfigDocument, NetworkConfig, render};
+use crate::config::{Change, ConfigDocument, ConfigOption, NetworkConfig, render};
 use crate::provisioning::{
     self, Atomic, BACKUP_DIR, ConfigStateStore, ConfigWriter, FileApplied, ProvisioningError,
     Snapshot, Stamp, apply_changes, read_state, seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
 use identity::{Ids, with_already_created, with_created, with_homonyms, with_kept, with_unwritten};
+use options::with_every_option;
 use record::Record;
 use settle::{Settled, recorded, settle};
 use sieve::{Kept, Sieve};
@@ -139,6 +143,8 @@ enum Work {
 /// A file once in the database.
 struct Done {
     outcome: FileApplied,
+    /// The file, with what the database adds to it.
+    file: Synced,
     /// What the file says, with the identifiers that the database gave.
     document: ConfigDocument,
     /// State of the database.
@@ -152,10 +158,12 @@ struct Done {
 }
 
 impl Work {
+    /// `file` is `disk`, the content of the configuration file, with the options
+    /// that it is to receive.
     fn run<S>(
         &self,
         store: &mut S,
-        file: &Synced,
+        (file, disk): (&Synced, &str),
         stamp: Stamp,
         backups: &Path,
     ) -> Result<Done, ProvisioningError>
@@ -168,8 +176,14 @@ impl Work {
                 let outcome = seed_and_apply(store, settings, target, stamp)?;
                 let state = read_state(store, file.network())?;
                 let document = with_created(&file.document, &Ids::default(), &state)?;
+                let file = with_every_option(&file.text, &state).unwrap_or_else(|error| {
+                    // The database is created: the server starts all the same.
+                    tracing::error!("options not added to the configuration file: {error}");
+                    file.clone()
+                });
                 Ok(Done {
                     outcome,
+                    file,
                     with_kept: document.clone(),
                     document,
                     state,
@@ -177,7 +191,7 @@ impl Work {
                     kept: Kept::default(),
                 })
             }
-            Work::Change(record) => change(store, record, file, stamp, backups),
+            Work::Change(record) => change(store, record, (file, disk), stamp, backups),
         }
     }
 }
@@ -187,7 +201,7 @@ impl Work {
 fn change<S>(
     store: &mut S,
     record: &Record,
-    file: &Synced,
+    (file, disk): (&Synced, &str),
     stamp: Stamp,
     backups: &Path,
 ) -> Result<Done, ProvisioningError>
@@ -201,7 +215,7 @@ where
     let document = with_unwritten(&file.document, synced, &record.unwritten)?;
     let document = with_already_created(&document, &known.without(&gone), &before)?;
     let sieve = Sieve {
-        text: &file.text,
+        text: disk,
         unwritten: &record.unwritten,
         gone: &gone,
     };
@@ -216,6 +230,7 @@ where
     let document = with_created(&document, &Ids::of(&before), &state)?;
     Ok(Done {
         outcome,
+        file: file.clone(),
         with_kept: with_kept(&document, synced, &kept.ids),
         document,
         state,
@@ -235,10 +250,11 @@ async fn apply_file(
     work: Work,
     now: Timestamp,
 ) -> Result<Applied, MirrorError> {
-    let (target, backups) = (file.clone(), paths.backups.clone());
+    let backups = paths.backups.clone();
     let stamp = Stamp { now, author: None };
+    let text = disk.clone().unwrap_or_else(|| file.text.clone());
     let done = database
-        .call(move |store| work.run(store, &target, stamp, &backups))
+        .call(move |store| work.run(store, (&file, &text), stamp, &backups))
         .await??;
     for kept in done.kept.names {
         tracing::warn!(
@@ -248,7 +264,8 @@ async fn apply_file(
             paths.file.display()
         );
     }
-    let record = recorded(&file, &[&done.document, &done.with_kept], &done.gone)?;
+    let documents = [&done.document, &done.with_kept];
+    let record = recorded((&done.file, disk.as_deref()), &documents, &done.gone)?;
     Ok(Applied {
         settled: settle(paths, record, disk, &done.state).await?,
         outcome: done.outcome,
@@ -268,28 +285,34 @@ async fn rewrite_from_base(
 }
 
 /// Rewrites from the state a file of which nothing is known: its settings give
-/// way to those of the database, and its new blocks are left as they are.
+/// way to those of the database, and its new blocks are left as they are. `disk`
+/// is its content, without the options added to it.
 async fn adopt(
     database: &Database,
     paths: &MirrorPaths,
     file: Synced,
+    disk: Option<String>,
 ) -> Result<Settled, MirrorError> {
     let state = state(database, file.network()).await?;
     let document = with_homonyms(&file.document, &state).map_err(ProvisioningError::from)?;
-    let record = recorded(&file, &[&document], &Ids::default())?;
-    settle(paths, record, Some(file.text), &state).await
+    let record = recorded((&file, disk.as_deref()), &[&document], &Ids::default())?;
+    settle(paths, record, disk, &state).await
 }
 
 /// Writes a new file, fully commented, from the state, in place of the one
-/// whose content is `disk`.
+/// whose content is `disk`. A file put back there, if this one cannot be
+/// written, is still to receive `options`.
 async fn render_from_base(
     database: &Database,
     paths: &MirrorPaths,
-    network: &NetworkConfig,
+    (network, options): (&NetworkConfig, Vec<ConfigOption>),
     disk: Option<String>,
 ) -> Result<Settled, MirrorError> {
     let document = state(database, network).await?;
-    let record = Record::from(described(document.clone()));
+    let record = Record {
+        options,
+        ..Record::from(described(document.clone()))
+    };
     settle(paths, record, disk, &document).await
 }
 

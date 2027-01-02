@@ -174,6 +174,14 @@ pub(crate) enum DocumentError {
     Roles(#[from] RolesError),
 }
 
+/// Refuses identical ports; 0 lets the system choose each one.
+pub(super) fn check_ports(network: &NetworkConfig) -> Result<(), DocumentError> {
+    if network.websocket_port != 0 && network.websocket_port == network.audio_port {
+        return Err(DocumentError::SamePorts);
+    }
+    Ok(())
+}
+
 /// Complete administrable state of the server, consistent by construction:
 /// no duplicate identifier, admin or ban, distinct ports, roles that make a
 /// whole and lists that only quote those that may be there.
@@ -187,10 +195,7 @@ pub(crate) struct ConfigDocument {
 impl ConfigDocument {
     /// Validates and builds the document.
     pub(crate) fn new(mut parts: DocumentParts) -> Result<Self, DocumentError> {
-        let network = &parts.network;
-        if network.websocket_port != 0 && network.websocket_port == network.audio_port {
-            return Err(DocumentError::SamePorts);
-        }
+        check_ports(&parts.network)?;
         first_duplicate(parts.admins.iter().copied())
             .map_or(Ok(()), |key| Err(DocumentError::DuplicateAdmin(key)))?;
         first_duplicate(parts.bans.iter().map(|ban| ban.public_key))

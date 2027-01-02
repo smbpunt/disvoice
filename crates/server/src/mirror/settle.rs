@@ -8,11 +8,12 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use super::identity::Ids;
+use super::options::unshown;
 use super::record::{Record, save};
-use super::sync::{Synced, rewrite};
+use super::sync::{RewriteError, Synced, rewrite};
 use super::write::{blocking, replace_if};
 use super::{MirrorError, MirrorPaths};
-use crate::config::ConfigDocument;
+use crate::config::{ConfigDocument, ConfigOption};
 
 /// Where a synchronization left things.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,10 +65,11 @@ impl Refusal {
         let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
         tracing::warn!(
             "{} cannot be written ({}): the server runs and still applies what is changed in it, \
-             but cannot write there the identifiers and the changes made from the clients, which \
-             stay safe in its data folder. To let it write, allow its user to write in the folder \
-             {} and remove the read-only attribute of the file; in a container, mount the whole \
-             folder, not the file alone, and not read-only. The file is then brought up to date",
+             but cannot write there the identifiers, the new options and the changes made from \
+             the clients, which stay safe in its data folder. To let it write, allow its user to \
+             write in the folder {} and remove the read-only attribute of the file; in a \
+             container, mount the whole folder, not the file alone, and not read-only. The file is \
+             then brought up to date",
             path.display(),
             self.reason,
             parent.unwrap_or(Path::new(".")).display(),
@@ -75,11 +77,12 @@ impl Refusal {
     }
 }
 
-/// Record of `file`, just handled: `documents` are what it says with the
-/// identifiers that it does not show, then that and what it should say. Among
-/// these identifiers, `gone` are those of elements that a client deleted.
+/// Record of `file`, just handled, which is its content `disk` with the options
+/// that it is to receive: `documents` are what it says with the identifiers that
+/// it does not show, then that and what it should say. Among these identifiers,
+/// `gone` are those of elements that a client deleted.
 pub(super) fn recorded(
-    file: &Synced,
+    (file, disk): (&Synced, Option<&str>),
     documents: &[&ConfigDocument],
     gone: &Ids,
 ) -> Result<Record, MirrorError> {
@@ -88,7 +91,9 @@ pub(super) fn recorded(
         synced = rewrite(&synced, document)?.unwrap_or(synced);
     }
     let ids = Ids::of(&synced.document);
+    let options = disk.map(|disk| unshown(disk, file).map_err(RewriteError::from));
     Ok(Record {
+        options: options.transpose()?.unwrap_or_default(),
         unwritten: ids.without(&Ids::of(&file.document)),
         gone: gone.among(&ids),
         synced,
@@ -121,6 +126,9 @@ pub(super) async fn settle(
         if file != FileState::UpToDate {
             return Ok(Settled { record, disk, file });
         }
+        if disk.is_some() {
+            tell_added(&paths.file, &record.options);
+        }
     }
     let record = Record::from(wanted);
     if let Err(error) = save(paths, &record, None).await {
@@ -132,6 +140,18 @@ pub(super) async fn settle(
         record,
         file: FileState::UpToDate,
     })
+}
+
+/// Says which options the file just received, once: it now has them.
+fn tell_added(path: &Path, options: &[ConfigOption]) {
+    if !options.is_empty() {
+        let names: Vec<String> = options.iter().map(ConfigOption::to_string).collect();
+        tracing::info!(
+            "options added to {}, as the server has them: {}",
+            path.display(),
+            names.join(", ")
+        );
+    }
 }
 
 /// Writes `text` if the file still contains `expected`.

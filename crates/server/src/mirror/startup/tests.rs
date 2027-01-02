@@ -94,9 +94,11 @@ fn missing_file_is_written_from_the_base() {
         Some(synced(&v3(5, "")).into()),
     )
     .unwrap();
-    assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 5));
+    assert!(matches!(decision, Startup::WriteFromBase(network, _) if network.websocket_port == 5));
     let decision = decide(Base::Existing, OnDisk::Absent, None).unwrap();
-    assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 7443));
+    assert!(
+        matches!(decision, Startup::WriteFromBase(network, _) if network.websocket_port == 7443)
+    );
 }
 
 /// V1 file on an existing database: set aside, network and admins

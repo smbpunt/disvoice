@@ -133,6 +133,11 @@ impl<'a> Insertions<'a> {
     }
 }
 
+/// Does a rendered file have this option?
+pub(super) fn has_value(rendered: &DocumentMut, option: ConfigOption) -> bool {
+    written(rendered, option).is_some()
+}
+
 /// An option of a rendered file, if it has it.
 fn written(rendered: &DocumentMut, option: ConfigOption) -> Option<(&Key, &Value)> {
     let root = rendered.as_table();

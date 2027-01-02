@@ -15,6 +15,7 @@ use super::MirrorPaths;
 use super::identity::Ids;
 use super::sync::Synced;
 use super::write::{blocking, read_optional, write_atomic};
+use crate::config::{ConfigOption, left_out};
 
 /// Start of the first line, before its JSON.
 const MARK: &str = "#disvoice-synced ";
@@ -26,6 +27,8 @@ pub(crate) struct Record {
     pub(crate) synced: Synced,
     /// Those that it does not show.
     pub(crate) unwritten: Ids,
+    /// Options that it does not show either, which it is to receive (F627).
+    pub(crate) options: Vec<ConfigOption>,
     /// Those of elements that a client deleted since, whose blocks are still in
     /// the file. The database may have given them to others.
     pub(crate) gone: Ids,
@@ -37,6 +40,7 @@ impl From<Synced> for Record {
         Self {
             synced,
             unwritten: Ids::default(),
+            options: Vec::new(),
             gone: Ids::default(),
         }
     }
@@ -47,6 +51,11 @@ impl From<Synced> for Record {
 pub(super) struct Header {
     /// Identifiers that the configuration file does not show.
     pub(super) unwritten: Ids,
+    /// Options that it does not show, and is to receive.
+    pub(super) options: Vec<ConfigOption>,
+    /// Options that the text has not, and that its admin does not want there: a
+    /// later version must not take them for new ones (F628).
+    pub(super) left_out: Vec<ConfigOption>,
     /// Identifiers whose elements a client deleted.
     pub(super) gone: Ids,
     /// Fingerprint of the content that the server was about to write there.
@@ -65,9 +74,19 @@ impl Header {
         self.next.as_deref() == Some(fingerprint(file).as_str())
     }
 
+    /// Header of the content that this one announced: it shows everything.
+    pub(super) fn once_written(self) -> Self {
+        Self {
+            left_out: self.left_out,
+            ..Self::default()
+        }
+    }
+
     fn line(&self) -> String {
         let content = json!({
             "unwritten": write_ids(&self.unwritten),
+            "options": write_options(&self.options),
+            "left_out": write_options(&self.left_out),
             "gone": write_ids(&self.gone),
             "next": self.next,
         });
@@ -82,10 +101,27 @@ impl Header {
         };
         Some(Self {
             unwritten: read_ids(content.get("unwritten")?)?,
+            options: read_options(content.get("options"))?,
+            left_out: read_options(content.get("left_out"))?,
             gone: read_ids(content.get("gone")?)?,
             next,
         })
     }
+}
+
+fn write_options(options: &[ConfigOption]) -> Vec<String> {
+    options.iter().map(ConfigOption::to_string).collect()
+}
+
+/// None of them if the line does not speak of it; `None` if it is not a list of
+/// names. A name unknown to this version is passed over.
+fn read_options(content: Option<&Value>) -> Option<Vec<ConfigOption>> {
+    let Some(content) = content else {
+        return Some(Vec::new());
+    };
+    let names = content.as_array()?.iter().map(Value::as_str);
+    let names: Vec<&str> = names.collect::<Option<_>>()?;
+    Some(names.into_iter().filter_map(ConfigOption::named).collect())
 }
 
 fn write_ids(ids: &Ids) -> Value {
@@ -145,8 +181,12 @@ pub(super) async fn save(
     record: &Record,
     next: Option<&str>,
 ) -> std::io::Result<()> {
+    let synced = &record.synced;
+    let left_out = left_out(&synced.text, &synced.document).map_err(std::io::Error::other)?;
     let header = Header {
         unwritten: record.unwritten.clone(),
+        options: record.options.clone(),
+        left_out,
         gone: record.gone.clone(),
         next: next.map(fingerprint),
     };
@@ -170,6 +210,10 @@ pub(super) async fn save(
 mod tests {
     use super::*;
 
+    fn named(name: &str) -> ConfigOption {
+        ConfigOption::named(name).unwrap()
+    }
+
     fn header() -> Header {
         Header {
             unwritten: Ids {
@@ -181,6 +225,8 @@ mod tests {
                 channels: [ChannelId::new(7).unwrap()].into(),
                 ..Ids::default()
             },
+            options: ["server_photo", "defaults.view"].map(named).into(),
+            left_out: vec![named("profile.links")],
             next: Some(fingerprint("suite")),
         }
     }
@@ -199,6 +245,16 @@ mod tests {
         assert_eq!(split(text.clone()), Ok((Header::default(), text)));
     }
 
+    /// A line of before the options says nothing of them.
+    #[test]
+    fn a_first_line_without_options_is_read() {
+        let line = format!(
+            "{MARK}{{\"gone\":{0},\"next\":null,\"unwritten\":{0}}}\n",
+            r#"{"roles":[],"categories":[],"channels":[]}"#
+        );
+        assert_eq!(split(line), Ok((Header::default(), String::new())));
+    }
+
     /// Nothing is guessed: without the identifiers that the file does not show,
     /// its blocks would be created again.
     #[test]
@@ -208,6 +264,7 @@ mod tests {
             format!("{MARK}{{}}\n"),
             header().line().replace("[5,6]", "[5,0]"),
             header().line().replace("[5,6]", "[5,\"6\"]"),
+            header().line().replace("[\"profile.links\"]", "[3]"),
         ];
         for text in damaged {
             assert_eq!(split(text.clone()), Err(BadHeader), "{text}");

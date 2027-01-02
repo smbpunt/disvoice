@@ -46,3 +46,7 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X274** (T289) — Une fonction absente d'un serveur plus ancien se décidera dans `ServerState` ; aucune n'existe encore, seule la règle est écrite (`PROTOCOL.md`).
 - **X275** (T290) — Le programme répond `internal` à une demande inconnue plutôt qu'une raison nouvelle : le serveur connaît déjà sa version par `auth`.
 - **X276** (T290) — Seuls les cas de version sont dits une fois au journal ; une clé non déclarée l'est à chaque essai, l'admin étant en train d'installer.
+- **X277** (T291) — Une option facultative retirée par l'admin est retenue, et jamais remise, même par une version suivante.
+- **X278** (T291) — Sans version synchronisée lisible, la base complète aussi les lignes absentes de `[defaults]` ; avant, le serveur refusait de démarrer.
+- **X279** (T291) — L'adresse d'écoute et les deux ports absents restent refusés ; une option sans valeur (quotas, clé de la musique, adresse annoncée) n'est pas écrite.
+- **X280** (T291) — Un champ inconnu reste refusé, même laissé par un serveur plus récent : la lecture stricte attrape les fautes de frappe. Le message dit quoi faire.

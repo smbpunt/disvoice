@@ -26,6 +26,9 @@ use playback_common::{
 };
 use support::rejection;
 
+/// The switch, on, as `file_with` writes it: other sections have one too.
+const SWITCH: &str = "[playback]\nenabled = true\n";
+
 /// The mirror file of `admin` with a voice channel, "salon", and these lines
 /// in `[playback]`.
 fn file_with(admin: &Client, lines: &str) -> String {
@@ -76,7 +79,7 @@ async fn the_key_of_the_file_is_applied_live() {
     let without = paths.file_until(|text| has_channel(text, 1)).await;
 
     let line = format!("enabled = true\n# Sur le NAS.\ncompanion_key = \"{KEY}\"\n");
-    let declared = without.replace("enabled = true\n", &line);
+    let declared = without.replace(SWITCH, &format!("[playback]\n{line}"));
     paths.write(&declared);
     assert_eq!(next_status(&mut root).await, (ON, CompanionState::Absent));
     // The switch of a client leaves the key and its comment.
@@ -114,7 +117,7 @@ async fn an_admin_named_with_the_key_hears_the_status() {
     let line = format!("enabled = true\ncompanion_key = \"{KEY}\"\n");
     let changed = written
         .replace(&root_key, &format!("{root_key}, {bob_key}"))
-        .replace("enabled = true\n", &line);
+        .replace(SWITCH, &format!("[playback]\n{line}"));
     paths.write(&changed);
     assert_eq!(next_status(&mut bob).await, (ON, CompanionState::Absent));
     server.shutdown().await;

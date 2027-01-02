@@ -126,9 +126,13 @@ struct Prepared {
     blobs: DiskBlobs,
 }
 
-/// Blocking startup operations: database, folders, certificate. The database
-/// comes first: nothing is written beside one that is refused (F630).
-fn prepare(data_dir: &Path, now: Timestamp) -> Result<Prepared, StartError> {
+/// Blocking startup operations: database, folders, certificate. The version of
+/// the configuration file comes first, then the database: nothing is written
+/// beside one that is refused (F630).
+fn prepare(data_dir: &Path, config: &ConfigSource, now: Timestamp) -> Result<Prepared, StartError> {
+    if let ConfigSource::Mirror(file) = config {
+        mirror::refuse_newer(file)?;
+    }
     std::fs::create_dir_all(data_dir)?;
     let database = Database::open(&data_dir.join(DATABASE_FILE), now)?;
     std::fs::create_dir_all(data_dir.join(DROP_FOLDER))?;
@@ -310,9 +314,9 @@ fn spawn_listener(
 /// the configuration file, then listens.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
     let prepared = {
-        let data_dir = options.data_dir.clone();
+        let (data_dir, config) = (options.data_dir.clone(), options.config.clone());
         let now = options.clock.now();
-        tokio::task::spawn_blocking(move || prepare(&data_dir, now)).await??
+        tokio::task::spawn_blocking(move || prepare(&data_dir, &config, now)).await??
     };
     let (network, mirror) = configure(&prepared.database, &options).await?;
     let quota = environment::impose_total_quota(&prepared.database, options.total_quota).await?;

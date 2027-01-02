@@ -4,11 +4,13 @@
 //! would erase the channels created from the clients).
 
 use disvoice_protocol::PublicKey;
+use toml_edit::Table;
 
 use super::super::NetworkConfig;
+use super::super::document::check_ports;
 use super::super::vocabulary as word;
 use super::fields::{Fields, convert};
-use super::{ParseError, network, toml_of};
+use super::{Location, ParseError, Problem, locate, network, toml_of};
 
 /// Fields allowed at the root of a V1 file.
 const LEGACY_ROOT_KEYS: &[&str] = &[
@@ -38,7 +40,7 @@ pub(crate) fn legacy(text: &str) -> Result<LegacyFile, ParseError> {
     let toml = toml_of(text)?;
     let root = Fields::new(text, toml.as_table(), LEGACY_ROOT_KEYS)?;
     let network_table = root.required_table(word::NETWORK)?;
-    let network = network(&Fields::new(text, network_table, word::NETWORK_KEYS)?)?;
+    let network = usable(text, network_table)?;
     let admins = root
         .optional(word::ADMINS, convert::<Vec<PublicKey>>)?
         .unwrap_or_default();
@@ -52,15 +54,30 @@ pub(crate) fn legacy(text: &str) -> Result<LegacyFile, ParseError> {
 /// Network of a file of the version before: the database already holds the
 /// rest, and what the file says of the channels no longer means anything.
 pub(crate) fn previous(text: &str) -> Result<LegacyFile, ParseError> {
+    Ok(LegacyFile {
+        version: 2,
+        network: network_of(text)?,
+        admins: Vec::new(),
+    })
+}
+
+/// Network of a file, whatever its version and whatever else it lacks.
+pub(crate) fn network_of(text: &str) -> Result<NetworkConfig, ParseError> {
     let toml = toml_of(text)?;
     let root = Fields::any(text, toml.as_table());
     let network_table = root.required_table(word::NETWORK)?;
-    let network = network(&Fields::new(text, network_table, word::NETWORK_KEYS)?)?;
-    Ok(LegacyFile {
-        version: 2,
-        network,
-        admins: Vec::new(),
-    })
+    usable(text, network_table)
+}
+
+/// `[network]` section that can go with the state of the database: what it has
+/// wrong is said of the file, not of the database.
+fn usable(text: &str, table: &Table) -> Result<NetworkConfig, ParseError> {
+    let network = network(&Fields::new(text, table, word::NETWORK_KEYS)?)?;
+    check_ports(&network).map_err(|error| ParseError {
+        location: locate::of_error(text, &error).unwrap_or(Location::START),
+        problem: Problem::Document(error),
+    })?;
+    Ok(network)
 }
 
 #[cfg(test)]

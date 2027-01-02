@@ -13,7 +13,7 @@ use super::document::{ConfigDocument, Renames, recognized};
 use super::parse::{ParseError, PartialFile, parse, partial};
 use super::render::{Style, build};
 use super::vocabulary as word;
-use insert::Insertions;
+use insert::{Insertions, has_value};
 
 mod check;
 mod insert;
@@ -35,6 +35,18 @@ impl fmt::Display for ConfigOption {
             Some(section) => write!(f, "{section}.{}", self.key),
             None => f.write_str(self.key),
         }
+    }
+}
+
+impl ConfigOption {
+    /// Every option that the server reads.
+    pub(crate) fn all() -> Vec<Self> {
+        options().collect()
+    }
+
+    /// The option of this name, as [`fmt::Display`] writes it.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        options().find(|option| option.to_string() == name)
     }
 }
 
@@ -97,6 +109,19 @@ fn absent(file: &PartialFile<'_>) -> Result<Vec<ConfigOption>, ParseError> {
             absent.push(option);
         }
     }
+    Ok(absent)
+}
+
+/// The options that a file, which says `document`, could write and does not:
+/// each has the value that its absence means. Those without a value are not
+/// among them.
+pub(crate) fn left_out(
+    text: &str,
+    document: &ConfigDocument,
+) -> Result<Vec<ConfigOption>, ParseError> {
+    let rendered = build(document, Style::Bare);
+    let mut absent = absent_options(text)?;
+    absent.retain(|option| has_value(&rendered, *option));
     Ok(absent)
 }
 

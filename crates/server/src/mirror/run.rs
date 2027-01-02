@@ -161,13 +161,13 @@ impl Runner {
                 );
                 self.mirror.reject();
             }
-            FileDecision::Apply(change) => self.apply(change).await,
+            FileDecision::Apply(change) => self.apply(change, text.to_owned()).await,
         }
     }
 
-    /// Applies the changes of the file, announces their effects to the
-    /// sessions, then rewrites the file from the state.
-    async fn apply(&mut self, change: FileChange) {
+    /// Applies the changes of the file, whose content is `disk`, announces
+    /// their effects to the sessions, then rewrites the file from the state.
+    async fn apply(&mut self, change: FileChange, disk: String) {
         let path = self.paths.file.display().to_string();
         if change.network_changed {
             tracing::warn!(
@@ -185,8 +185,8 @@ impl Runner {
         let now = self.context.clock.now();
         let database = self.context.database.clone();
         let work = Work::Change(Box::new(self.mirror.record().clone()));
-        let disk = Some(change.file.text.clone());
-        match apply_file(&database, &self.paths, (change.file, disk), work, now).await {
+        let file = (change.file, Some(disk));
+        match apply_file(&database, &self.paths, file, work, now).await {
             Ok(applied) => {
                 if has_changes {
                     tracing::info!(

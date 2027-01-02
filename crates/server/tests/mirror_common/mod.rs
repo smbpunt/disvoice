@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+pub mod options;
 pub mod unwritable;
 
 use std::io::Write;

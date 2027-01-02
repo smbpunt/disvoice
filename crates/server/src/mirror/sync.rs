@@ -14,9 +14,10 @@ use crate::config::{
     Change, ConfigDocument, NetworkConfig, ParseError, PatchError, RoleChange, ServerFacts, diff,
     parse, patch,
 };
-use crate::provisioning::{InvalidConfig, parse_text, plan_for};
+use crate::provisioning::{InvalidConfig, plan_for};
 
 use super::identity::with_unwritten;
+use super::options::with_options;
 use super::record::Record;
 use super::settle::{FileState, Refusal, Settled};
 
@@ -30,10 +31,18 @@ pub(crate) struct Synced {
 }
 
 impl Synced {
-    /// Reads a version 2 text.
+    /// Reads a version 3 text.
     pub(crate) fn read(text: String) -> Result<Self, InvalidConfig> {
-        let document = parse_text(&text)?;
-        Ok(Self { text, document })
+        Ok(Self::parse(&text)?)
+    }
+
+    /// The same, with the kind of problem.
+    pub(super) fn parse(text: &str) -> Result<Self, ParseError> {
+        let document = parse(text)?;
+        Ok(Self {
+            text: text.to_owned(),
+            document,
+        })
     }
 
     /// Network described by the file.
@@ -45,7 +54,7 @@ impl Synced {
 /// Changes of a file to apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FileChange {
-    /// The file read.
+    /// The file read, with the options that it is to receive.
     pub(crate) file: Synced,
     /// Its difference with the last synchronized version; empty if only
     /// the comments changed.
@@ -199,7 +208,16 @@ impl Mirror {
 /// Changes of `text` since `record`, validated: syntax, known
 /// identifiers, last admin, unchanged channel type; each refusal located.
 pub(super) fn change_from(record: &Record, text: &str) -> Result<FileChange, InvalidConfig> {
-    let file = Synced::read(text.to_owned())?;
+    let file = with_options(text, &record.options, &record.synced.document)?;
+    change_to(record, file, text)
+}
+
+/// Changes of `file` since `record`; `text` is its content on disk.
+pub(super) fn change_to(
+    record: &Record,
+    file: Synced,
+    text: &str,
+) -> Result<FileChange, InvalidConfig> {
     let synced = &record.synced.document;
     let document = with_unwritten(&file.document, synced, &record.unwritten)?;
     let plan = plan_for(synced, &document, text, &NoFacts)?;

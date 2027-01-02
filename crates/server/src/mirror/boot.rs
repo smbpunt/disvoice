@@ -6,12 +6,13 @@ use std::sync::Arc;
 use disvoice_protocol::ServerPassword;
 
 use super::identity::Ids;
-use super::record::{Header, Record, save, split};
+use super::known::{filled, last_record, read_files};
+use super::record::{Record, save};
 use super::settle::{FileState, Settled, replace};
-use super::startup::{Base, Content, OnDisk, Startup, StartupError, classify, decide};
+use super::startup::{Base, OnDisk, Startup, StartupError, decide};
 use super::sync::{Mirror, Synced};
 use super::watch::Watcher;
-use super::write::{blocking, read_optional, replace_if, set_aside};
+use super::write::{blocking, replace_if, set_aside};
 use super::{
     MirrorError, MirrorPaths, Work, adopt, apply_file, apply_only, described, render_from_base,
     rewrite_from_base, state,
@@ -60,14 +61,14 @@ pub(crate) async fn boot(context: BootContext<'_>) -> Result<Booted, StartError>
     }
     let (file, synced) = read_files(context.paths).await?;
     let synced = match (synced, base) {
-        (Some(Last::Current(record)), _) => Some(record),
-        (Some(Last::Older(network)), Base::Existing) => {
-            let document = state(database, &network).await?;
-            Some(Record::from(described(document)))
-        }
-        (Some(Last::Older(_)), Base::Empty) | (None, _) => None,
+        (Some(text), Base::Existing) => last_record(database, text, file.as_deref()).await?,
+        (Some(_), Base::Empty) | (None, _) => None,
     };
-    let on_disk = file.clone().map_or(OnDisk::Absent, OnDisk::Present);
+    let on_disk = match (&file, &synced, base) {
+        (Some(text), None, Base::Existing) => OnDisk::Present(filled(database, text).await?),
+        (Some(text), _, _) => OnDisk::Present(text.clone()),
+        (None, _, _) => OnDisk::Absent,
+    };
     let decision = decide(base, on_disk, synced).map_err(|e| StartError::Config(e.to_string()))?;
     let mirror = execute(&context, decision, file).await?;
     if let Some(refusal) = mirror.refusal() {
@@ -78,51 +79,6 @@ pub(crate) async fn boot(context: BootContext<'_>) -> Result<Booted, StartError>
         watcher: Watcher::new(context.paths.file.clone(), mirror.disk()),
         mirror,
     })
-}
-
-/// Last synchronized version, as the data folder holds it.
-enum Last {
-    Current(Record),
-    /// Of an older format: only its network still says something, and the
-    /// database stands for the rest, which nothing but the clients and that
-    /// version changed.
-    Older(NetworkConfig),
-}
-
-/// Configuration file and last synchronized version; an
-/// unreadable synchronized version is ignored.
-async fn read_files(paths: &MirrorPaths) -> Result<(Option<String>, Option<Last>), StartError> {
-    let (file, synced) = (paths.file.clone(), paths.synced.clone());
-    let (file, synced) =
-        blocking(move || Ok((read_optional(&file)?, read_optional(&synced)?))).await?;
-    let synced = synced.and_then(|text| {
-        read_last(text, file.as_deref())
-            .inspect_err(|error| {
-                tracing::warn!("last synchronized version unreadable, ignored: {error}");
-            })
-            .ok()
-    });
-    Ok((file, synced))
-}
-
-/// Reads the last synchronized version, next to the content `file` of the
-/// configuration file: the one that the server was about to write, if it was
-/// stopped just after.
-fn read_last(text: String, file: Option<&str>) -> Result<Last, String> {
-    let (header, text) = split(text).map_err(|error| error.to_string())?;
-    let (header, text) = match file.filter(|file| header.announced(file)) {
-        Some(file) => (Header::default(), file.to_owned()),
-        None => (header, text),
-    };
-    match classify(text) {
-        Content::Current(synced) => Ok(Last::Current(Record {
-            synced,
-            unwritten: header.unwritten,
-            gone: header.gone,
-        })),
-        Content::Legacy(older) => Ok(Last::Older(older.network)),
-        Content::Invalid(error) => Err(error.to_string()),
-    }
 }
 
 /// Runs the decision; returns the mirror. `file` is the content on disk.
@@ -161,16 +117,16 @@ async fn execute(
             synced,
             change: None,
         } => rewrite_from_base(database, paths, synced, file).await?,
-        Startup::Adopt(file) => {
+        Startup::Adopt(adopted) => {
             tracing::warn!(
                 "no synchronized version of {path}: the database is authoritative, the file is \
                  rewritten from it"
             );
-            adopt(database, paths, file).await?
+            adopt(database, paths, adopted, file).await?
         }
-        Startup::WriteFromBase(network) => {
+        Startup::WriteFromBase(network, options) => {
             tracing::info!("{path} absent: written from the database");
-            render_from_base(database, paths, &network, None).await?
+            render_from_base(database, paths, (&network, options), None).await?
         }
         Startup::ReplaceLegacy(legacy) => return replace_legacy(context, legacy, file).await,
         Startup::KeepInvalid { synced, error } => {
@@ -283,7 +239,7 @@ async fn replace_legacy(
     let admins = legacy.admins.iter().copied().map(Change::AddAdmin);
     let now = context.clock.now();
     apply_only(database, paths, &legacy.network, admins.collect(), now).await?;
-    let settled = render_from_base(database, paths, &legacy.network, file).await?;
+    let settled = render_from_base(database, paths, (&legacy.network, Vec::new()), file).await?;
     Ok(Mirror::new(settled))
 }
 
