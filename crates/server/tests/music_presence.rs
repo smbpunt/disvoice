@@ -53,6 +53,12 @@ fn told(messages: &[ServerMessage]) -> (Vec<FeatureState>, usize) {
     (music, messages.iter().filter_map(status_of).count())
 }
 
+/// The `[playback]` section of this file: others have a switch too.
+fn playback(text: &str) -> &str {
+    let (_, section) = text.split_once("[playback]\n").unwrap();
+    section.split("\n[").next().unwrap()
+}
+
 /// F546: everyone learns that music becomes possible, then no longer; only
 /// the admins learn why, and each state of the program once.
 #[tokio::test]
@@ -119,7 +125,8 @@ async fn a_key_withdrawn_live_disconnects_the_program() {
     assert_eq!(next_status(&mut root).await, (ON, working()));
 
     let next = PublicKey::from_bytes(other_key().verifying_key().to_bytes());
-    paths.write(&paths.read().replace(KEY, &next.to_hex()));
+    let mut file = paths.read().replace(KEY, &next.to_hex());
+    paths.write(&file);
     assert_eq!(program.refusal().await, CompanionRefusal::UnknownKey);
     assert_eq!(next_status(&mut root).await, (ON, CompanionState::Absent));
     let refused = Program::refused(address, |program| program.proof(&key())).await;
@@ -127,13 +134,14 @@ async fn a_key_withdrawn_live_disconnects_the_program() {
 
     let mut program = Program::connect(address, &other_key()).await;
     assert_eq!(next_status(&mut root).await, (ON, working()));
-    // What changes nothing about the key leaves it there.
-    switch(&mut root, OFF).await.unwrap();
-    switch(&mut root, ON).await.unwrap();
+    // What changes nothing about the key leaves it there. The file follows each
+    // time: once it has, the server has nothing left to write there.
+    for (state, line) in [(OFF, "enabled = false"), (ON, "enabled = true")] {
+        switch(&mut root, state).await.unwrap();
+        file = paths.file_until(|text| playback(text).contains(line)).await;
+    }
     program.alive().await;
     let declared = format!("companion_key = \"{}\"\n", next.to_hex());
-    let file = paths.file_until(|text| text.contains("enabled = true"));
-    let file = file.await;
     paths.write(&file.replace(&declared, ""));
     assert_eq!(program.refusal().await, CompanionRefusal::UnknownKey);
     let none = (ON, CompanionState::NotConfigured);

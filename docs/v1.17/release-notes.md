@@ -16,6 +16,7 @@ Rien de nouveau à l'écran : cette version prépare la première version stable
 ## Corrections
 
 - Avec un fichier de configuration impossible à écrire, le serveur pouvait créer un canal de plus à chaque démarrage.
+- Une modification du fichier de configuration enregistrée pendant que le serveur l'écrivait pouvait disparaître.
 - Un fichier de configuration réservé à un compte le reste quand le serveur le réécrit.
 - Deux admins qui changent en même temps deux limites différentes ne s'effacent plus l'une l'autre.
 

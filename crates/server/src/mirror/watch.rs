@@ -1,7 +1,9 @@
 //! Watching of the file by polling: size and date first, then
 //! content fingerprint. A content is returned only after two identical
 //! reads (a half-written file deletes nothing), and never
-//! when it is the server's own write. Without a crate: reliable on a Docker
+//! when it is the server's own write. An edit that changes neither the size nor
+//! the date, which some file systems count in seconds, is seen too: a content is
+//! read again at the poll that follows. Without a crate: reliable on a Docker
 //! volume and with editors that replace the file.
 
 use std::io::ErrorKind;
@@ -89,6 +91,9 @@ impl Stability {
 pub(crate) struct Watcher {
     path: PathBuf,
     probe: Option<Probe>,
+    /// The content was read again at a later poll than the one that found this
+    /// probe: from then on, an edit has another date.
+    probe_is_old: bool,
     stability: Stability,
 }
 
@@ -101,6 +106,7 @@ impl Watcher {
         Self {
             path,
             probe: None,
+            probe_is_old: false,
             stability,
         }
     }
@@ -125,14 +131,18 @@ impl Watcher {
 
     fn poll_blocking(&mut self) -> std::io::Result<Event> {
         let probe = probe(&self.path)?;
-        if self.probe == Some(probe) && self.stability.settled() {
+        let same = self.probe == Some(probe);
+        if same && self.probe_is_old && self.stability.settled() {
             return Ok(Event::Quiet);
         }
-        self.probe = Some(probe);
         let text = match probe {
             Probe::Missing => None,
             Probe::Present { .. } => read_optional(&self.path)?,
         };
+        // Once read only: a file that could not be is tried again, its date not
+        // moving when it is opened to the server.
+        self.probe_is_old = same;
+        self.probe = Some(probe);
         let seen = text
             .as_deref()
             .map_or(Seen::Missing, |text| Seen::Content(Fingerprint::of(text)));
@@ -210,6 +220,79 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Missing);
+    }
+
+    /// Writes a content of the same size, without the date of the file moving:
+    /// the clock of the file system did not advance since the last write.
+    fn write_at_the_same_date(path: &std::path::Path, text: &str) {
+        let before = std::fs::metadata(path).unwrap();
+        assert_eq!(before.len(), text.len() as u64);
+        std::fs::write(path, text).unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(before.modified().unwrap()).unwrap();
+        drop(file);
+        assert_eq!(
+            probe(path).unwrap(),
+            Probe::Present {
+                len: before.len(),
+                modified: before.modified().unwrap(),
+            }
+        );
+    }
+
+    /// The server has just written the file and read it again when the admin
+    /// writes there.
+    #[test]
+    fn an_edit_of_the_same_size_at_the_same_date_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        std::fs::write(&path, "a").unwrap();
+        let mut watcher = Watcher::new(path.clone(), None);
+        watcher.accept_own("a");
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        write_at_the_same_date(&path, "b");
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Changed("b".into()));
+    }
+
+    /// Saved closed to the server, then opened to it: its date does not move.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_could_not_be_read_is_tried_again() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        std::fs::write(&path, "b").unwrap();
+        let mode = |mode| std::fs::set_permissions(&path, PermissionsExt::from_mode(mode)).unwrap();
+        mode(0);
+        if std::fs::read(&path).is_ok() {
+            eprintln!("skipped: root reads everything");
+            return;
+        }
+        let mut watcher = Watcher::new(path.clone(), Some("a"));
+        for _ in 0..3 {
+            assert!(watcher.poll_blocking().is_err());
+        }
+        mode(0o600);
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Changed("b".into()));
+    }
+
+    /// Only its size and its date are: an edit that changes neither, later than
+    /// any real one could, goes unseen.
+    #[test]
+    fn a_file_at_rest_is_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        std::fs::write(&path, "a").unwrap();
+        let mut watcher = Watcher::new(path.clone(), Some("a"));
+        for _ in 0..2 {
+            assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        }
+        write_at_the_same_date(&path, "b");
+        for _ in 0..3 {
+            assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        }
     }
 
     #[test]

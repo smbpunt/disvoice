@@ -53,3 +53,4 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X281** (T292) — L'ordre des droits d'un rôle ne dit rien : le serveur garde celui de l'admin.
 - **X282** (T292) — Les fichiers figés d'une stable ne changent plus après son tag ; jusque-là, on relance `scripts/freeze.sh` autant qu'il faut.
 - **X283** (hors plan) — Un `disvoice.toml` réservé le reste, même si son propriétaire ne peut plus le lire parce que le serveur n'a pas pu le lui laisser : un avertissement dit quoi faire.
+- **X284** (hors plan) — La dernière milliseconde entre la relecture de `disvoice.toml` et son remplacement reste ouverte : trop rare pour un échange de fichiers propre à chaque système.

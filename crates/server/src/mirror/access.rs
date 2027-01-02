@@ -19,7 +19,7 @@ mod unix {
     const OWN: u32 = 0o600;
 
     /// Access to give to a file.
-    #[derive(Debug, Clone, Copy)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(in crate::mirror) enum Access {
         /// A new file, without the permissions that are not among these.
         New(u32),
@@ -233,7 +233,7 @@ mod elsewhere {
     use std::path::Path;
 
     /// Nothing to keep nor to give.
-    #[derive(Debug, Clone, Copy)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(in crate::mirror) struct Access;
 
     impl Access {

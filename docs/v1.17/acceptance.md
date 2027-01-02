@@ -64,4 +64,4 @@ Un serveur refuse un fichier qui porte une option inconnue (X280) : il les cite,
 ## À finir avant la publication
 
 - Les commandes complètes (`fmt`, trois `clippy`, tests du workspace) sur l'arbre en version `0.17.0-beta.1`.
-- Les choix X258 à X283 à valider ([decisions.md](decisions.md#choix-pris-pendant-le-développement)) ; aucun ne bloque.
+- Les choix X258 à X284 à valider ([decisions.md](decisions.md#choix-pris-pendant-le-développement)) ; aucun ne bloque.

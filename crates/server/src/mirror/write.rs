@@ -34,31 +34,66 @@ pub(crate) fn read_optional(path: &Path) -> std::io::Result<Option<String>> {
     }
 }
 
-/// Replaces the content of `path` in one go; the file keeps its access, and a
-/// link still leads to it.
-pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
-    let Some(target) = link_target(path)? else {
-        create_folder(path)?;
-        return replace_content(path, text);
-    };
-    replace_content(&target, text).map_err(|error| {
-        let reason = format!("it is a link to {}: {error}", target.display());
-        std::io::Error::new(error.kind(), reason)
-    })
+/// New content of the configuration file, whole on the disk beside it: only the
+/// renaming is left. The writing takes long, a slow disk being waited for; the
+/// file is therefore checked after it, not before.
+struct Replacement<'a> {
+    /// The configuration file.
+    path: &'a Path,
+    /// The same, or the file that it is a link to.
+    target: PathBuf,
+    access: Access,
+    prepared: Prepared,
 }
 
-fn replace_content(path: &Path, text: &str) -> std::io::Result<()> {
-    let access = Access::of(path)?;
-    put(path, text.as_bytes(), access)?;
-    if access.is_lost_by_owner(path) {
-        tracing::warn!(
-            "{} now belongs to the user that runs the server, which could not leave it to its \
-             owner; its permissions are the same. To read it again, its owner must join its \
-             group, or take it back (chown)",
-            path.display()
-        );
+impl<'a> Replacement<'a> {
+    /// The file will keep its access, and a link will still lead to it.
+    fn prepare(path: &'a Path, text: &str) -> std::io::Result<Self> {
+        let link = link_target(path)?;
+        if link.is_none() {
+            create_folder(path)?;
+        }
+        let target = link.unwrap_or_else(|| path.to_path_buf());
+        let told = |error| through_link(path, &target, error);
+        let access = Access::of(&target).map_err(told)?;
+        let prepared = Prepared::new(&target, text.as_bytes(), access).map_err(told)?;
+        Ok(Self {
+            path,
+            target,
+            access,
+            prepared,
+        })
     }
-    Ok(())
+
+    /// Puts it in place if the disk still shows `expected`, with the same
+    /// access; returns true if done. What an admin does between this last look
+    /// and the renaming that follows it at once is all that can be lost.
+    fn install_over(self, expected: Option<&str>) -> std::io::Result<bool> {
+        if !shows(self.path, expected)? || Access::of(&self.target)? != self.access {
+            return Ok(false);
+        }
+        self.prepared
+            .install(&self.target)
+            .map_err(|error| through_link(self.path, &self.target, error))?;
+        if self.access.is_lost_by_owner(&self.target) {
+            tracing::warn!(
+                "{} now belongs to the user that runs the server, which could not leave it to \
+                 its owner; its permissions are the same. To read it again, its owner must join \
+                 its group, or take it back (chown)",
+                self.target.display()
+            );
+        }
+        Ok(true)
+    }
+}
+
+/// The same error, that says where the link `path` leads, if it is one.
+fn through_link(path: &Path, target: &Path, error: std::io::Error) -> std::io::Error {
+    if path == target {
+        return error;
+    }
+    let reason = format!("it is a link to {}: {error}", target.display());
+    std::io::Error::new(error.kind(), reason)
 }
 
 /// Replaces the content of a file of the server, `path`, with that of
@@ -72,7 +107,7 @@ pub(crate) fn write_copy(path: &Path, text: &str, original: &Path) -> std::io::R
         return Ok(());
     }
     create_folder(path)?;
-    put(path, text.as_bytes(), access)
+    Prepared::new(path, text.as_bytes(), access)?.install(path)
 }
 
 /// Creates the folder of `path`.
@@ -104,21 +139,36 @@ fn link_target(_: &Path) -> std::io::Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// Puts a file with this content at `path`, in one go.
-fn put(path: &Path, content: &[u8], access: Access) -> std::io::Result<()> {
-    let temporary = sibling(path, ".", ".tmp");
-    let mut file = create(&temporary, access)?;
-    let written = access
-        .give(&file, &temporary)
-        .and_then(|()| file.write_all(content))
-        .and_then(|()| file.sync_all());
-    drop(file);
-    let replaced = written.and_then(|()| std::fs::rename(&temporary, path));
-    if replaced.is_err() {
-        // The failure to report is the first one.
-        let _ = std::fs::remove_file(&temporary);
+/// Whole file under a temporary name, which does not outlive it.
+struct Prepared {
+    temporary: PathBuf,
+}
+
+impl Prepared {
+    /// Writes this content beside `path`.
+    fn new(path: &Path, content: &[u8], access: Access) -> std::io::Result<Self> {
+        let prepared = Self {
+            temporary: sibling(path, ".", ".tmp"),
+        };
+        let mut file = create(&prepared.temporary, access)?;
+        access.give(&file, &prepared.temporary)?;
+        file.write_all(content)?;
+        file.sync_all()?;
+        Ok(prepared)
     }
-    replaced
+
+    /// Puts it at `path`, in one go.
+    fn install(self, path: &Path) -> std::io::Result<()> {
+        std::fs::rename(&self.temporary, path)
+    }
+}
+
+impl Drop for Prepared {
+    fn drop(&mut self) {
+        // Once installed, there is nothing left to remove; otherwise, the next
+        // writing removes what stays.
+        let _ = std::fs::remove_file(&self.temporary);
+    }
 }
 
 /// Creates the file. One that a server stopped on the way left there is not
@@ -135,20 +185,24 @@ fn create(path: &Path, access: Access) -> std::io::Result<File> {
     }
 }
 
+/// Does the disk show this content (`None`: no file)?
+fn shows(path: &Path, expected: Option<&str>) -> std::io::Result<bool> {
+    Ok(read_optional(path)?.as_deref() == expected)
+}
+
 /// Writes `text` if the disk still shows `expected` (`None`: no file): an edit
 /// in progress, not yet stable, is not overwritten. Returns true if written. A
 /// read-only file is refused, though its folder would let it be replaced: it is
 /// its admin who wants it so.
 pub(crate) fn replace_if(path: &Path, expected: Option<&str>, text: &str) -> std::io::Result<bool> {
-    if read_optional(path)?.as_deref() != expected {
+    if !shows(path, expected)? {
         return Ok(false);
     }
     if expected.is_some() && std::fs::metadata(path)?.permissions().readonly() {
         let error = "the file is read-only";
         return Err(std::io::Error::new(ErrorKind::PermissionDenied, error));
     }
-    write_atomic(path, text)?;
-    Ok(true)
+    Replacement::prepare(path, text)?.install_over(expected)
 }
 
 /// Copies a file of an older version aside, named after it
@@ -156,7 +210,7 @@ pub(crate) fn replace_if(path: &Path, expected: Option<&str>, text: &str) -> std
 /// original stays in place until its atomic replacement.
 pub(crate) fn set_aside(path: &Path, version: u32) -> std::io::Result<PathBuf> {
     let aside = sibling(path, "", &format!(".v{version}"));
-    put(&aside, &std::fs::read(path)?, Access::of(path)?)?;
+    Prepared::new(&aside, &std::fs::read(path)?, Access::of(path)?)?.install(&aside)?;
     Ok(aside)
 }
 
@@ -171,6 +225,13 @@ fn sibling(path: &Path, prefix: &str, suffix: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Writes `text` over whatever is there.
+    fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+        let current = read_optional(path)?;
+        assert!(Replacement::prepare(path, text)?.install_over(current.as_deref())?);
+        Ok(())
+    }
 
     #[test]
     fn atomic_write_replaces_without_leftovers() {
@@ -192,6 +253,49 @@ mod tests {
         assert_eq!(read_optional(&path).unwrap().as_deref(), Some("édité"));
         assert!(replace_if(&path, Some("édité"), "serveur").unwrap());
         assert_eq!(read_optional(&path).unwrap().as_deref(), Some("serveur"));
+    }
+
+    /// The admin saves the file while the server waits for the disk to have
+    /// its own version: theirs stays, whether their editor writes in the file or
+    /// replaces it.
+    #[test]
+    fn an_edit_made_while_the_server_writes_is_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        let in_place = || std::fs::write(&path, "admin").unwrap();
+        let replaced = || {
+            let new = dir.path().join("new");
+            std::fs::write(&new, "admin").unwrap();
+            std::fs::rename(&new, &path).unwrap();
+        };
+        let edits: [&dyn Fn(); 2] = [&in_place, &replaced];
+        for edit in edits {
+            std::fs::write(&path, "connu").unwrap();
+            let replacement = Replacement::prepare(&path, "serveur").unwrap();
+            edit();
+            assert!(!replacement.install_over(Some("connu")).unwrap());
+            assert_eq!(read_optional(&path).unwrap().as_deref(), Some("admin"));
+            let names: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+            assert_eq!(names.len(), 1, "no temporary file left");
+        }
+    }
+
+    /// The same, for an admin who closes the file to the others.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_closed_while_the_server_writes_is_not_opened_again() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        let mode = |mode| std::fs::set_permissions(&path, PermissionsExt::from_mode(mode)).unwrap();
+        std::fs::write(&path, "connu").unwrap();
+        mode(0o644);
+        let replacement = Replacement::prepare(&path, "serveur").unwrap();
+        mode(0o600);
+        assert!(!replacement.install_over(Some("connu")).unwrap());
+        assert!(replace_if(&path, Some("connu"), "serveur").unwrap());
+        let file = std::fs::metadata(&path).unwrap();
+        assert_eq!(file.permissions().mode() & 0o777, 0o600);
     }
 
     #[test]
