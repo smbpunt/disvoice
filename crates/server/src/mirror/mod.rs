@@ -2,13 +2,14 @@
 //! follows the state and the state follows the file, live.
 //!
 //! The decisions are pure (`startup`, `sync`, `identity`, `options`); the watching
-//! (`watch`) and the writes (`write`) are thin input/output layers, `settle`
+//! (`watch`) and the writes (`write`, `access`) are thin input/output layers, `settle`
 //! being the only one to write the file and `record` its last synchronized
 //! version;
 //! parsing, difference, plan and application stay in
 //! `config` and `provisioning`. `boot` prepares the startup, `run` is the
 //! loop that runs afterwards.
 
+mod access;
 mod boot;
 mod identity;
 mod known;

@@ -14,7 +14,7 @@ use disvoice_protocol::{CategoryId, ChannelId, RoleId};
 use super::MirrorPaths;
 use super::identity::Ids;
 use super::sync::Synced;
-use super::write::{blocking, read_optional, write_atomic};
+use super::write::{blocking, write_copy};
 use crate::config::{ConfigOption, left_out};
 
 /// Start of the first line, before its JSON.
@@ -195,19 +195,15 @@ pub(super) async fn save(
     let bare = header == Header::default() && !record.synced.text.starts_with(MARK);
     let line = if bare { String::new() } else { header.line() };
     let (path, text) = (paths.synced.clone(), line + &record.synced.text);
-    blocking(move || {
-        // Tried again and again while the file cannot be written: the disk is
-        // left alone.
-        if read_optional(&path)?.as_ref() == Some(&text) {
-            return Ok(());
-        }
-        write_atomic(&path, &text)
-    })
-    .await
+    let file = paths.file.clone();
+    // Tried again and again while the file cannot be written: the disk is left
+    // alone if nothing changes.
+    blocking(move || write_copy(&path, &text, &file)).await
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::write::read_optional;
     use super::*;
 
     fn named(name: &str) -> ConfigOption {

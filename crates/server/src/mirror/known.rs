@@ -14,7 +14,9 @@ use crate::storage::Database;
 /// Refuses the configuration file of a more recent server (F630). To be called
 /// before the database is opened: it would be copied and migrated for nothing.
 pub(crate) fn refuse_newer(file: &Path) -> Result<(), StartError> {
-    let text = read_optional(file)?;
+    let text = read_optional(file).map_err(|error| {
+        StartError::Config(format!("{} cannot be read: {error}", file.display()))
+    })?;
     match text.as_deref().and_then(newer_version) {
         None => Ok(()),
         Some(version) => Err(StartError::Config(format!(

@@ -85,8 +85,11 @@ fn too_recent(
         Some(copy) => format!(
             "{refusal}. To stay on this version instead: stop the server, keep a copy of the \
              whole data folder, remove {database}, {database}-wal and {database}-shm, then copy \
-             {} to {database}, with the same owner (cp -p). Everything written since that copy is lost, messages and files \
-             included; its name gives its date, in UTC",
+             {} to {database}, with the same owner (cp -p), and \
+             remove from the configuration file (disvoice.toml) the options that the more recent \
+             server added: this one refuses those that it does not know, and names them. \
+             Everything written since that copy is lost, messages and files included; its name \
+             gives its date, in UTC",
             copy.display()
         ),
         None => format!(

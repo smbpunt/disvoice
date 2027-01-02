@@ -1,6 +1,6 @@
 # Disvoice V1.17 — Essais à la main
 
-Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 02/01/2027 par T293 : 17 essais, aucun fait. Trois sont essentiels avant la stable.
+Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 02/01/2027 par T293 : 18 essais, aucun fait. Trois sont essentiels avant la stable.
 
 ## Préparation
 
@@ -39,6 +39,7 @@ Ils ne bloquent pas la stable.
 ### Serveur
 
 - **T286.1** (Docker) — Ajouter un bloc `[[channels]]` sans `id`, `disvoice.toml` monté seul, puis son dossier monté en `:ro` avec les données ailleurs ; redémarrer trois fois. Le serveur démarre, un avertissement par démarrage, un seul canal.
+- **T286.2** (Docker, Linux) — `disvoice.toml` en `0600` appartenant à l'utilisateur du conteneur, puis une limite changée depuis l'application : le fichier est réécrit, toujours en `0600` et au même propriétaire.
 - **T283.3** — Seulement si un proxy est devant le serveur : la connexion passe en TCP direct (X263).
 
 ### Plus tard, quand une version le permettra

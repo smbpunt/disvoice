@@ -81,3 +81,8 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Correction** : les deux spectateurs du test passent par `LossyProxy`, qui ne dit rien de leur connexion ; 24 réussites sur 24 sous la même charge. Trois pannes volontaires restent refusées.
   - **À étudier** (F487) : sur un Mac saturé, l'image est revenue en 1 s, en 14 s, et pas encore après 38 s. Cause non cherchée.
   - **Autre test exposé** : `a_viewer_sees_the_shared_screen_and_hears_it_in_stereo` (`chain.rs`), jamais vu en échec.
+- [x] **Permissions de `disvoice.toml`** (dev senior, 02/01/2027). Chaque réécriture ouvrait à tous un fichier réservé (0600 devenait 0644) et remplaçait un lien symbolique par un fichier ; T291 rendait ces réécritures plus fréquentes.
+  - **Correction** : `mirror/access.rs`, `mirror/write.rs`. Permissions gardées, propriétaire et groupe aussi quand le système le permet ; la cible d'un lien est remplacée, pas le lien ; `disvoice.synced.toml` et `disvoice.toml.v2` ne sont pas plus ouverts que l'original. Le refus d'une base trop récente dit aussi de retirer les options nouvelles du fichier.
+  - **Tests** : `config_permissions.rs` (`a_reserved_file_stays_reserved`, `a_link_stays_a_link`, `a_broken_link_is_told_and_left`, `a_loop_of_links_stops_the_startup`, `the_copy_of_an_older_file_is_as_reserved`) et `going_back.rs` (`the_advice_followed_gives_a_server_that_starts`), vus en échec sur l'ancien code.
+  - **Limites** : les ACL sont perdues, comme avant ; si le serveur ne peut pas laisser le fichier à son propriétaire, il en devient propriétaire et l'avertit. Serveur root et vrai conteneur non essayés.
+  - **Revue** : `code-review medium`, cinq remarques, trois corrigées, deux écartées (ACL, fichier supprimé recréé en 0644) ; code final lu par l'orchestrateur.
