@@ -92,3 +92,10 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Tests** : `an_edit_made_while_the_server_writes_is_not_overwritten`, `an_edit_of_the_same_size_at_the_same_date_is_seen`, `a_file_that_could_not_be_read_is_tried_again`, `a_file_closed_while_the_server_writes_is_not_opened_again`, `a_file_at_rest_is_not_read`.
   - **Limite** : il reste une fenêtre d'environ 1 ms entre la dernière lecture et le remplacement ; la fermer demanderait un code propre à chaque système. Linux et Windows : vus par la CI seulement.
   - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur.
+
+## Étape 165
+
+- [x] **T293** — `0.17.0-beta.1` (normale).
+  - **Publiée le 02/01/2027**, tag sur `6e92747f`, après l'accord de Bastien : deux passages à blanc (le second vert), puis la publication, verte du premier coup.
+  - **Vérifié en ligne** : pour le serveur et la musique, `0.17.0-beta.1` et `beta` ont la même empreinte (amd64 et arm64) ; les deux préversions GitHub ont le même `.zip` et le même `.dmg` ; le tag git `beta`, créé par le workflow, est sur le même commit. Ni `stable` ni `latest`.
+  - **Reste à voir** : le tag git `beta` déplacé, et non créé, à la prochaine bêta (T287.3) ; la file d'attente entre deux publications.

@@ -13,9 +13,9 @@ Le travail en cours, et rien d'autre : 200 lignes au plus ([règles](WORKFLOW.md
 
 ## Reprise — état au 02/01/2027
 
-- **Publiée** : `0.16.0-beta.1`, le 01/01/2027 ([page](https://github.com/smbpunt/disvoice/releases/tag/v0.16.0-beta.1), [recette](v1.16/acceptance.md), [plan](v1.16/plan.md)) : serveur, musique, Windows et macOS. T265 à T281 faites, CI verte. Avant elle, la `0.15.0-beta.1` n'a pas eu de `.dmg`.
+- **Publiée** : `0.17.0-beta.1`, le 02/01/2027 ([page](https://github.com/smbpunt/disvoice/releases/tag/v0.17.0-beta.1), [recette](v1.17/acceptance.md)) : serveur, musique, Windows et macOS, et les tags mobiles `beta`. T282 à T293 faites, CI verte. Avant elle, la `0.16.0-beta.1`, le 01/01/2027.
 - **Essais de la V1.16, commencés le 01/01/2027** sous Windows : onze faits et un en partie, sans défaut bloquant ; onze choix validés, aucun refusé.
-- **V1.17 codée** : T282 à T292 faites, version `0.17.0-beta.1` sur `main` ([recette](v1.17/acceptance.md), [notes de version](v1.17/release-notes.md)). **Suite : le tag `v0.17.0-beta.1`, qui attend l'accord de Bastien** ; puis ses [trois essais](v1.17/manual-tests.md#essentiels-avant-la-stable) et quelques jours d'usage avant la stable (T294).
+- **Suite : la stable `0.17.0` (T294)**, après les [trois essais essentiels](v1.17/manual-tests.md#essentiels-avant-la-stable) de Bastien, quelques jours d'usage sans défaut bloquant, et son accord.
 - **Ensuite** : corriger le nom du serveur coupé sans « … » ([retours](v1.16/manual-tests.md#retours-de-la-séance-du-01012027)), puis préparer la V1.18, avec le déplacement de quelqu'un en le glissant ([feuille de route](ROADMAP.md#118--invitations-et-suivi-du-serveur)), à ajouter à sa [spec](v1.18/spec.md).
 - **V1.16, attend Bastien**, sans rien bloquer : 52 essais à faire et un à finir ([liste](v1.16/manual-tests.md)) ; 27 choix ouverts ([decisions.md](v1.16/decisions.md#choix-pris-pendant-le-développement)).
 - L'état de connexion peut faire 128 Kio ([D83](v1.16/decisions.md#arrêt-prévu-de-t269--taille-de-létat-de-connexion)). Les cas X193 à X219 sont acquis ([liste](v1.16/decisions.md#cas-non-prévus-tranchés-en-préparant-acquis-le-31122026)).
@@ -67,7 +67,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T290** — Programme de musique ([history.md](v1.17/history.md)).
 - [x] **T284** — Base de données ([history.md](v1.17/history.md)).
 - [x] **T292** — Fichiers et messages figés ([history.md](v1.17/history.md)).
-- [ ] **T293** — `0.17.0-beta.1` (Normale) : documents et version faits. Restent le passage à blanc, le tag après l'accord de Bastien, et l'essai réel du tag `beta`.
+- [x] **T293** — `0.17.0-beta.1`, publiée le 02/01/2027 ([history.md](v1.17/history.md)).
 - [ ] **T294** — `0.17.0` (Normale) : branche `stable` et sa protection, tag, liens fixes du README, ancien client contre serveur courant en CI (F626). Après les essais de Bastien et son accord.
 - [ ] **T295** — Après la `0.17.0` : un canal ou une catégorie supprimés ne redonnent plus leur numéro (**Sensible** : migration `AUTOINCREMENT`). Contourné par T286 pour le fichier seulement.
 

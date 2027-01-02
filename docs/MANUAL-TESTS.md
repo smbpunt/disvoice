@@ -490,7 +490,7 @@ Les trois essais essentiels sont [en haut de cette page](#essentiels-avant-la-st
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
-| T287.1 à T287.4 | À chaque publication : passage à blanc, `beta`, puis `stable` et `latest`. | |
+| T287.1 à T287.4 | À chaque publication : passage à blanc, `beta`, puis `stable` et `latest`. | T287.1 et T287.2 faits le 02/01 |
 | T289.2 | Nouvelle application devant un serveur `0.16` : le serveur est à mettre à jour, et c'est dit. | |
 | T288.1, T289.3, T288.2 | Réglages changés un par un, puis à deux admins : rien d'autre ne bouge. | |
 | T286.1 | Docker, fichier impossible à écrire : le serveur démarre, avertit, un seul canal. | |

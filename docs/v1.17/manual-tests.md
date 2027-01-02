@@ -1,6 +1,6 @@
 # Disvoice V1.17 — Essais à la main
 
-Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 02/01/2027 par T293 : 18 essais, aucun fait. Trois sont essentiels avant la stable.
+Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Rangée le 02/01/2027 par T293 : 18 essais, dont T287.1 et T287.2 faits à la publication de la `0.17.0-beta.1`. Trois sont essentiels avant la stable.
 
 ## Préparation
 
@@ -20,9 +20,9 @@ Une séance, dans cet ordre. Avec quelques jours d'usage sans défaut bloquant, 
 
 L'orchestrateur les fait avec Bastien, au moment de chaque version.
 
-- **T287.1** — Avant le tag, lancer « Release » à la main sur `main` : « Channels (dry run) » vert, décision dans le résumé, rien de publié.
-- **T287.2** — À la `0.17.0-beta.1` : les deux images `:beta`, la préversion `beta` avec ses deux fichiers et sa version, le tag git `beta`.
-- **T287.3** — À la `0.17.0-beta.2`, s'il y en a une : fichiers et texte de `beta` remplacés.
+- **T287.1** — Avant le tag, lancer « Release » à la main sur `main` : « Channels (dry run) » vert, décision dans le résumé, rien de publié. **Fait le 02/01/2027** pour la `0.17.0-beta.1`.
+- **T287.2** — À la `0.17.0-beta.1` : les deux images `:beta`, la préversion `beta` avec ses deux fichiers et sa version, le tag git `beta`. **Fait le 02/01/2027**.
+- **T287.3** — À la `0.17.0-beta.2`, s'il y en a une : fichiers et texte de `beta` remplacés, tag git `beta` déplacé par le workflow.
 - **T287.4** — À la `0.17.0` : `stable` et `latest` sur Docker Hub, les deux liens `releases/latest/download/…`.
 
 ## Les autres

@@ -6,7 +6,7 @@ Préparée le 02/01/2027 par T293, sur `main` après T292 (T282 à T292), avant 
 
 - **F619 à F632 sont faites, et chacune a ses tests.**
 - **Une part de F626 attend T294** : l'ancien client contre le serveur courant, possible après la première stable.
-- **La publication elle-même n'a jamais tourné en vrai** : ses scripts sont testés avec de faux `gh` et `docker`.
+- **La publication a tourné en vrai pour le canal `beta`**, à la `0.17.0-beta.1` ([détail](history.md#étape-165)). Le canal `stable` attend la `0.17.0`.
 - **Rien n'a été vu à l'écran ni essayé dans un vrai conteneur** ([essais](manual-tests.md)).
 - **Un manque trouvé** : après un ajout d'options, revenir à la version d'avant demande de les retirer du fichier ([détail](#retour-en-arrière-et-options-ajoutées)).
 
@@ -18,9 +18,9 @@ Chaque test cité existe sous ce nom dans le fichier cité et n'est pas ignoré.
 
 | Exigence | État | Tests | À la main |
 | --- | --- | --- | --- |
-| **F619** tags mobiles | Faite, jamais lancée en vrai | `scripts/release/test_channels.py` `test_semver_order`, `test_each_channel_follows_its_highest_version`, `test_a_channel_never_goes_back`, `test_a_late_lower_stable_version_is_finished`, `test_an_incomplete_version_neither_moves_nor_blocks_a_channel` ; `scripts/release/test_publication.py` `test_stopped_anywhere_then_run_again_it_ends_right`, `test_a_version_without_its_dmg_moves_nothing`, `test_a_missing_image_moves_nothing`. La file d'attente entre deux publications n'a pas de test | T287.1 à T287.4 |
+| **F619** tags mobiles | Faite, lancée en vrai pour `beta` | `scripts/release/test_channels.py` `test_semver_order`, `test_each_channel_follows_its_highest_version`, `test_a_channel_never_goes_back`, `test_a_late_lower_stable_version_is_finished`, `test_an_incomplete_version_neither_moves_nor_blocks_a_channel` ; `scripts/release/test_publication.py` `test_stopped_anywhere_then_run_again_it_ends_right`, `test_a_version_without_its_dmg_moves_nothing`, `test_a_missing_image_moves_nothing`. La file d'attente entre deux publications n'a pas de test | T287.1 à T287.4 |
 | **F620** origine | Faite | `scripts/release/test_channels.py` `test_a_stable_version_comes_from_stable`, `test_a_beta_comes_from_main`, `test_another_suffix_is_refused`. La CI sur les deux branches et les caches se lisent dans `ci.yml` et `ci-macos.yml` | |
-| **F621** liens fixes | Faite, jamais lancée en vrai | `scripts/release/test_publication.py` `test_a_beta_then_a_stable_then_the_next_beta`, `test_a_file_of_beta_is_missing_only_between_two_requests`, `test_a_file_with_another_name_is_refused` | T287.2, T287.4 |
+| **F621** liens fixes | Faite, lancée en vrai pour `beta` | `scripts/release/test_publication.py` `test_a_beta_then_a_stable_then_the_next_beta`, `test_a_file_of_beta_is_missing_only_between_two_requests`, `test_a_file_with_another_name_is_refused` | T287.2, T287.4 |
 
 ### Protocole (§ 2 et 5)
 
