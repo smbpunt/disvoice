@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError};
 
+use disvoice_protocol::Timestamp;
 use tokio::sync::oneshot;
 
 use super::publication::{Publisher, RightsFollower};
@@ -39,11 +40,12 @@ pub(crate) struct Database {
 }
 
 impl Database {
-    /// Opens (and migrates) the database, then starts its thread. The thread stops
+    /// Opens (and migrates) the database, then starts its thread; `now` dates
+    /// the copy made before a migration. The thread stops
     /// at [`close`](Self::close), or when the last copy of `Database`
     /// disappears.
-    pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
-        Self::spawn(SqliteStore::open(path)?)
+    pub(crate) fn open(path: &Path, now: Timestamp) -> Result<Self, StoreError> {
+        Self::spawn(SqliteStore::open(path, now)?)
     }
 
     /// In-memory database on its thread, for tests.
@@ -171,7 +173,7 @@ mod tests {
     #[tokio::test]
     async fn a_closed_database_leaves_only_its_file() {
         let data = tempfile::tempdir().unwrap();
-        let database = Database::open(&data.path().join("base.sqlite")).unwrap();
+        let database = Database::open(&data.path().join("base.sqlite"), Timestamp(0)).unwrap();
         let files = || {
             let entries = std::fs::read_dir(data.path()).unwrap();
             entries.map(|e| e.unwrap().file_name()).collect::<Vec<_>>()

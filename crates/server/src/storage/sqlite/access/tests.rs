@@ -205,7 +205,7 @@ fn a_ban_before_the_first_visit_ends_with_it() {
 fn the_floors_stay_across_a_restart() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("base.sqlite");
-    let mut store = SqliteStore::open(&path).unwrap();
+    let mut store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     store.add_admin_key(&key(1), Timestamp(0)).unwrap();
     let root = create(&mut store, 1);
     let mut draft = full_draft("salon", OwnSettings::default());
@@ -214,7 +214,7 @@ fn the_floors_stay_across_a_restart() {
     say(&mut store, salon, root);
     let before = Accesses::clone(&store.access);
     drop(store);
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     assert_eq!(floor(&store, salon, root), Some(0));
     assert_eq!(*store.access, before);
 }

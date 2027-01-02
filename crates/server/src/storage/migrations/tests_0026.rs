@@ -3,7 +3,7 @@
 //! the notes of the chat hold the values of the protocol only, and leave with
 //! their message (F540, F541, F542, F545).
 
-use disvoice_protocol::MAX_PREVIEW_TITLE_CHARS;
+use disvoice_protocol::{MAX_PREVIEW_TITLE_CHARS, Timestamp};
 use rusqlite::Connection;
 
 use super::migrate_to;
@@ -56,7 +56,7 @@ fn an_existing_database_reads_with_the_default_values() {
     );
     drop(connection);
 
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     let settings = store.server_settings().unwrap();
     assert_eq!(settings.playback, PlaybackSettings::default());
     assert_eq!(settings.max_users.get(), 12);

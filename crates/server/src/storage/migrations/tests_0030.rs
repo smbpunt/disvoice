@@ -2,7 +2,7 @@
 //! message is lost, every channel follows the settings of a new server, and
 //! channels of both types are still created, written in and deleted.
 
-use disvoice_protocol::{ChannelName, ChannelType, UserId};
+use disvoice_protocol::{ChannelName, ChannelType, Timestamp, UserId};
 use rusqlite::Connection;
 
 use super::migrate_to;
@@ -71,7 +71,7 @@ fn no_message_is_lost_and_everything_follows_the_server() {
     assert_eq!(before.len(), 4 + 1 + 1 + 1 + 3 + 1);
     drop(connection);
 
-    let mut store = SqliteStore::open(&path).unwrap();
+    let mut store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     let layout = store.layout().unwrap();
     let mut defaults = starting();
     defaults.bitrate = disvoice_protocol::Bitrate::from_kbps(96).unwrap();

@@ -3,7 +3,7 @@
 //! every channel lets everyone send a webcam, and the columns hold the values
 //! of the requirements only (F469, F470, F472, F473).
 
-use disvoice_protocol::{VideoBitrate, VideoLimits};
+use disvoice_protocol::{Timestamp, VideoBitrate, VideoLimits};
 use rusqlite::Connection;
 
 use super::migrate_to;
@@ -46,7 +46,7 @@ fn an_existing_database_reads_with_the_default_values() {
         [("nobody".to_owned(), everyone()), (everyone(), everyone())]
     );
     drop(connection);
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     let limits = VideoLimits {
         share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
         ..VideoLimits::default()

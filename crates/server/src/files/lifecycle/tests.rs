@@ -25,7 +25,7 @@ fn hash_of(bytes: &[u8]) -> BlobHash {
 
 /// A database in `dir` holding one pending upload of 3 bytes.
 async fn database_with_upload(dir: &std::path::Path) -> (Database, UploadId) {
-    let database = Database::open(&dir.join("test.db")).unwrap();
+    let database = Database::open(&dir.join("test.db"), Timestamp(0)).unwrap();
     let id = database
         .call(|store| {
             let nickname = Nickname::new("alice").unwrap();

@@ -26,7 +26,7 @@ fn members_already_there_have_no_date_and_new_ones_do() {
         .unwrap();
     drop(connection);
 
-    let mut store = SqliteStore::open(&path).unwrap();
+    let mut store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     let alice = store.user_by_key(&PublicKey::from_bytes([0; 32])).unwrap();
     let alice = alice.unwrap();
     assert_eq!((alice.id.get(), alice.nickname.as_str()), (7, "Alice"));

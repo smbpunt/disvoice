@@ -66,7 +66,7 @@ impl DiskBlobs {
 /// Space of the disk that carries `path`, as `statvfs` tells it: free bytes
 /// are those available to the server, not to `root`. Blocking.
 #[cfg(unix)]
-fn disk_space(path: &Path) -> io::Result<DiskSpace> {
+pub(crate) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
     let stats = rustix::fs::statvfs(path)?;
     Ok(DiskSpace {
         free: stats.f_bavail.saturating_mul(stats.f_frsize),
@@ -76,7 +76,7 @@ fn disk_space(path: &Path) -> io::Result<DiskSpace> {
 
 /// Outside Unix, the space of the disk is unknown: no disk alert.
 #[cfg(not(unix))]
-fn disk_space(_path: &Path) -> io::Result<DiskSpace> {
+pub(crate) fn disk_space(_path: &Path) -> io::Result<DiskSpace> {
     Err(io::ErrorKind::Unsupported.into())
 }
 

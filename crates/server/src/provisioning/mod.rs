@@ -27,7 +27,7 @@ use disvoice_protocol::{
 };
 
 pub(crate) use apply::{Atomic, ConfigWriter, Stamp};
-pub(crate) use backup::{BackupError, Snapshot, back_up};
+pub(crate) use backup::{BackupError, Snapshot, back_up, file_names, free_path, moment};
 pub(crate) use effects::Effects;
 pub(crate) use effects::publish;
 pub(crate) use quota_lock::check_total_quota;

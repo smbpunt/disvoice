@@ -35,3 +35,5 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X263** (T283) — Un proxy qui déchiffre le TLS avec un autre certificat que celui du serveur empêche toute connexion (F625). Il doit laisser passer le TCP tel quel, ou porter le certificat et la clé du serveur.
 - **X264** (T283) — Une valeur à deux états (activé ou non, coupé ou non…) n'en reçoit jamais une troisième : on ajoute un champ à côté. Liste dans `PROTOCOL.md`.
 - **X265** (T283) — Conséquences d'un changement inconnues du client : il ne propose pas de confirmer.
+- **X266** (T284) — Le refus d'une base trop récente propose la copie la plus récente que ce serveur sait ouvrir, jamais une sauvegarde `disvoice-*`.
+- **X267** (T284) — Remettre une copie efface du disque, au premier démarrage, les fichiers envoyés depuis : le message et le README demandent de copier d'abord tout le dossier de données.

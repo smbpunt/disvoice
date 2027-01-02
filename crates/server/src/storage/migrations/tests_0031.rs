@@ -2,7 +2,7 @@
 //! keeps their old date in the channels that they see, nobody has any in the
 //! others, and no message is lost.
 
-use disvoice_protocol::{ChannelId, UserId};
+use disvoice_protocol::{ChannelId, Timestamp, UserId};
 use rusqlite::Connection;
 
 use super::migrate_to;
@@ -56,7 +56,7 @@ fn everyone_keeps_their_date_where_they_see() {
     assert_eq!(before.len(), 4);
     drop(connection);
 
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     for (user, expected) in [
         (1, [Some(0), Some(0), Some(0), None]),
         (2, [Some(2), Some(2), None, None]),

@@ -5,7 +5,7 @@ use std::sync::mpsc as blocking;
 use std::time::Duration;
 
 use crate::rights::fixtures::{Rank, standing_of};
-use disvoice_protocol::{Nickname, OnlineUser, PublicKey, ServerMessage, Status};
+use disvoice_protocol::{Nickname, OnlineUser, PublicKey, ServerMessage, Status, Timestamp};
 use tempfile::TempDir;
 
 use super::*;
@@ -34,7 +34,7 @@ struct World {
 impl World {
     async fn new(count: u8) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let database = Database::open(&folder.path().join(FILE)).unwrap();
+        let database = Database::open(&folder.path().join(FILE), Timestamp(0)).unwrap();
         let create = move |store: &mut crate::storage::SqliteStore| -> Vec<UserId> {
             let create = |n: u8| {
                 let nickname = Nickname::new(format!("user{n}")).unwrap();

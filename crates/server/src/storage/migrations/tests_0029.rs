@@ -2,7 +2,7 @@
 //! admins stay admins, those who never connected included, the others become
 //! visitors, and nothing else moves.
 
-use disvoice_protocol::{PublicKey, RoleKind, ServerRight, UserId};
+use disvoice_protocol::{PublicKey, RoleKind, ServerRight, Timestamp, UserId};
 use rusqlite::Connection;
 
 use super::migrate_to;
@@ -47,7 +47,7 @@ fn the_admins_stay_and_the_others_become_visitors() {
     assert_eq!(before.len(), 1);
     drop(connection);
 
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     let roles = store.roles_now().unwrap();
     let [alice, bob] = [7, 8].map(|id| UserId::new(id).unwrap());
     assert!(roles.powers_of(alice).unwrap().is_admin());

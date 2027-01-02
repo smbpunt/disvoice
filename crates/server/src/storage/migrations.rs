@@ -77,14 +77,31 @@ pub(crate) fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
     migrate_to(connection, MIGRATIONS.len())
 }
 
+/// Same, telling `applied` after each migration.
+pub(super) fn migrate_noting(
+    connection: &mut Connection,
+    applied: impl FnMut(&Connection),
+) -> rusqlite::Result<()> {
+    migrate_with(connection, MIGRATIONS.len(), applied)
+}
+
 /// Applies the missing migrations up to version `target` included.
-/// The duration of each goes to the log: on a large database, the indexing
+pub(super) fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()> {
+    migrate_with(connection, target, |_| {})
+}
+
+/// Applies the missing migrations up to version `target` included, telling
+/// `applied` after each. The duration of each goes to the log: on a large database, the indexing
 /// of 0008 takes a few seconds at startup.
-fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()> {
+fn migrate_with(
+    connection: &mut Connection,
+    target: usize,
+    mut applied: impl FnMut(&Connection),
+) -> rusqlite::Result<()> {
     let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    let applied = usize::try_from(current).unwrap_or(0);
+    let done = usize::try_from(current).unwrap_or(0);
     let pending = MIGRATIONS.iter().take(target);
-    for (version, migration) in (1_i64..).zip(pending).skip(applied) {
+    for (version, migration) in (1_i64..).zip(pending).skip(done) {
         let started = Instant::now();
         let transaction = connection.transaction()?;
         transaction.execute_batch(migration.sql)?;
@@ -95,12 +112,12 @@ fn migrate_to(connection: &mut Connection, target: usize) -> rusqlite::Result<()
         transaction.commit()?;
         let elapsed = started.elapsed().as_millis();
         tracing::info!("migration {version} applied in {elapsed} ms");
+        applied(connection);
     }
     Ok(())
 }
 
-/// Schema version expected after migration.
-#[cfg(test)]
+/// Schema version expected after migration, the most recent one known.
 pub(crate) fn latest_version() -> i64 {
     i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX)
 }

@@ -38,6 +38,12 @@ pub(crate) enum BackupError {
 /// Name of the copy made at `now`; `sequence` tells apart two copies of the
 /// same millisecond. The alphabetical order of the names is the order of the dates.
 pub(crate) fn backup_name(now: Timestamp, sequence: u32) -> String {
+    format!("{PREFIX}{}{SUFFIX}", moment(now, sequence))
+}
+
+/// Date of a copy in its name, in UTC, and its `sequence` within the same
+/// millisecond; their alphabetical order is the one of the dates.
+pub(crate) fn moment(now: Timestamp, sequence: u32) -> String {
     let datetime = from_timestamp(now);
     let (date, time) = (datetime.date, datetime.time);
     let (year, month, day) = date.map_or((0, 0, 0), |d| (d.year, d.month, d.day));
@@ -51,9 +57,24 @@ pub(crate) fn backup_name(now: Timestamp, sequence: u32) -> String {
     });
     let millis = nanos / 1_000_000;
     format!(
-        "{PREFIX}{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}.{millis:03}Z-\
-         {sequence:03}{SUFFIX}"
+        "{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}.{millis:03}Z-{sequence:03}"
     )
+}
+
+/// First path of `dir` that is free, among the names of each sequence number.
+pub(crate) fn free_path(
+    dir: &Path,
+    name: impl Fn(u32) -> String,
+) -> Result<PathBuf, std::io::Error> {
+    (0..MAX_SEQUENCE)
+        .map(|sequence| dir.join(name(sequence)))
+        .find(|path| !path.exists())
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "too many backups within the same millisecond",
+            )
+        })
 }
 
 /// Copies to delete to keep only `keep`, the oldest
@@ -77,15 +98,7 @@ pub(crate) fn back_up<S: Snapshot>(
     now: Timestamp,
 ) -> Result<PathBuf, BackupError> {
     std::fs::create_dir_all(dir)?;
-    let path = (0..MAX_SEQUENCE)
-        .map(|sequence| dir.join(backup_name(now, sequence)))
-        .find(|path| !path.exists())
-        .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::AlreadyExists,
-                "too many backups within the same millisecond",
-            )
-        })?;
+    let path = free_path(dir, |sequence| backup_name(now, sequence))?;
     store.snapshot_into(&path)?;
     tracing::info!("database backed up before deletion into {}", path.display());
     for stale in stale_backups(&file_names(dir)?, KEPT_BACKUPS) {
@@ -96,7 +109,7 @@ pub(crate) fn back_up<S: Snapshot>(
 }
 
 /// Names of the files of a folder.
-fn file_names(dir: &Path) -> Result<Vec<String>, std::io::Error> {
+pub(crate) fn file_names(dir: &Path) -> Result<Vec<String>, std::io::Error> {
     let mut names = Vec::new();
     for entry in std::fs::read_dir(dir)? {
         if let Ok(name) = entry?.file_name().into_string() {

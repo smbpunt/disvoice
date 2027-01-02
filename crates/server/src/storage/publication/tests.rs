@@ -174,7 +174,7 @@ async fn neither_a_failure_nor_another_write_is_published() {
 async fn rights_that_could_not_be_read_are_published_later() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("server.db");
-    let database = Database::open(&path).unwrap();
+    let database = Database::open(&path, Timestamp(0)).unwrap();
     let log = follow(&database).await;
     let user = database.call(|store| create(store, 1)).await;
     let user = user.unwrap().unwrap();

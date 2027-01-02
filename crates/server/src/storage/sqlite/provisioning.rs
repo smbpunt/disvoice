@@ -9,6 +9,7 @@ use disvoice_protocol::ChannelId;
 use super::{SqliteStore, decode, id_from_sql};
 use crate::provisioning::{Atomic, ConfigStateStore, Snapshot};
 use crate::storage::StoreError;
+use crate::storage::upgrade::copy_into;
 
 impl ConfigStateStore for SqliteStore {
     fn message_counts(&self) -> Result<Vec<(ChannelId, u64)>, StoreError> {
@@ -83,11 +84,7 @@ impl SqliteStore {
 impl Snapshot for SqliteStore {
     /// Consistent copy even in WAL mode, in one statement.
     fn snapshot_into(&self, path: &Path) -> Result<(), StoreError> {
-        let target = path
-            .to_str()
-            .ok_or_else(|| StoreError::Corrupt(format!("non-UTF-8 path: {}", path.display())))?;
-        self.connection.execute("VACUUM INTO ?1", [target])?;
-        Ok(())
+        copy_into(&self.connection, path)
     }
 }
 

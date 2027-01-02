@@ -26,7 +26,7 @@ use std::path::Path;
 pub(crate) use alert::{current_alert, refresh_alert};
 pub(crate) use blob::{BlobHash, BlobStore, BlobWriter};
 pub(crate) use cuts::{UploadCuts, erase_freed};
-pub(crate) use disk::DiskBlobs;
+pub(crate) use disk::{DiskBlobs, disk_space};
 pub(crate) use lifecycle::{
     Files, Received, SettleError, cancel, collect, complete_part, end_session, expire,
     forget_uploads, place, start,

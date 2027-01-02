@@ -14,3 +14,7 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 - **T283.1** — Mettre à jour serveur et client, se connecter avec un compte existant : même identité, mêmes rôles.
 - **T283.2** — Lancer un client `0.16.0-beta.1` sur ce serveur : il annonce une version incompatible et n'insiste pas.
 - **T283.3** — Seulement si un proxy est devant le serveur : la connexion passe en TCP direct (X263).
+
+## Base de données
+
+- **T284.1** (NAS, Docker) — Mettre à jour un serveur dont la base est plus ancienne, puis relancer l'image d'avant (`0.17` ou plus) : copie dans `data/backups/`, refus clair dans `docker logs`. Le suivre à la lettre fait redémarrer l'ancien serveur.

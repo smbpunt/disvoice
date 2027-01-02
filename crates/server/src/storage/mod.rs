@@ -8,6 +8,7 @@ pub(crate) mod memory;
 mod migrations;
 mod publication;
 mod sqlite;
+mod upgrade;
 
 pub(crate) use database::Database;
 pub(crate) use publication::RightsFollower;
@@ -19,6 +20,10 @@ pub enum StoreError {
     /// SQLite error.
     #[error("SQLite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+    /// Database left as it is at startup: more recent than the server, or
+    /// not copied before its migrations (F630, F631).
+    #[error(transparent)]
+    Upgrade(#[from] upgrade::UpgradeError),
     /// Invalid data read from the database.
     #[error("invalid data in the database: {0}")]
     Corrupt(String),

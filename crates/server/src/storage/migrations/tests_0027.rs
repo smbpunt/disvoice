@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{
     EntryNote, MAX_PREVIEW_TITLE_CHARS, MessageContent, MessageId, PlaybackMedia, PlaybackNote,
-    PlaybackOutcome, PreviewTitle, VideoId,
+    PlaybackOutcome, PreviewTitle, Timestamp, VideoId,
 };
 use rusqlite::Connection;
 use rusqlite::types::Value;
@@ -58,7 +58,7 @@ fn the_notes_already_left_are_kept() {
         .unwrap();
     drop(connection);
 
-    let store = SqliteStore::open(&path).unwrap();
+    let store = SqliteStore::open(&path, Timestamp(0)).unwrap();
     for (id, media, title, outcome) in [
         (1, PlaybackMedia::Music, "Un", PlaybackOutcome::Launched),
         (2, PlaybackMedia::Video, "Deux", PlaybackOutcome::Blocked),

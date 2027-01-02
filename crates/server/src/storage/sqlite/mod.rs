@@ -36,10 +36,12 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::sync::Arc;
 
+use disvoice_protocol::Timestamp;
 use rusqlite::Connection;
 
 use super::StoreError;
 use super::migrations::migrate;
+use super::upgrade;
 use crate::rights::{Accesses, Channels, Roles};
 use access::Reconciliation;
 pub(super) use chat::insert_spans;
@@ -64,27 +66,28 @@ pub(crate) struct SqliteStore {
 }
 
 impl SqliteStore {
-    /// Opens the database file, creates it if needed and applies the migrations.
-    pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
-        Self::prepare(Connection::open(path)?)
+    /// Opens the database file, creates it if needed and applies the
+    /// migrations, once the database is copied beside it, in a copy dated
+    /// `now`. A database more recent than the server is refused untouched.
+    pub(crate) fn open(path: &Path, now: Timestamp) -> Result<Self, StoreError> {
+        let upgrade = upgrade::check(path)?;
+        let mut connection = Connection::open(path)?;
+        configure(&connection)?;
+        if let Some(upgrade) = upgrade {
+            upgrade.run(&mut connection, path, now)?;
+        }
+        Self::prepare(connection)
     }
 
     /// In-memory database, for tests.
     #[cfg(test)]
     pub(crate) fn open_in_memory() -> Result<Self, StoreError> {
-        Self::prepare(Connection::open_in_memory()?)
+        let connection = Connection::open_in_memory()?;
+        configure(&connection)?;
+        Self::prepare(connection)
     }
 
     fn prepare(mut connection: Connection) -> Result<Self, StoreError> {
-        connection.pragma_update(None, "foreign_keys", true)?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-        connection.pragma_update(None, "synchronous", "NORMAL")?;
-        // Statement journals, savepoints and temporary tables stay in
-        // memory: a server without a writable temporary folder (the Docker
-        // image is built `FROM scratch`) would otherwise fail, with a disk
-        // I/O error that ends the transaction, as soon as one of them
-        // outgrows its in-memory buffer (B1 of 18/12/2026).
-        connection.pragma_update(None, "temp_store", "MEMORY")?;
         migrate(&mut connection)?;
         let access = Arc::new(access::load(&connection)?);
         let mut store = Self {
@@ -99,6 +102,19 @@ impl SqliteStore {
         store.settle_access()?;
         Ok(store)
     }
+}
+
+/// Settings of the connection, which SQLite does not all keep in the file.
+fn configure(connection: &Connection) -> rusqlite::Result<()> {
+    connection.pragma_update(None, "foreign_keys", true)?;
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    connection.pragma_update(None, "synchronous", "NORMAL")?;
+    // Statement journals, savepoints and temporary tables stay in
+    // memory: a server without a writable temporary folder (the Docker
+    // image is built `FROM scratch`) would otherwise fail, with a disk
+    // I/O error that ends the transaction, as soon as one of them
+    // outgrows its in-memory buffer (B1 of 18/12/2026).
+    connection.pragma_update(None, "temp_store", "MEMORY")
 }
 
 /// Converts a value read from the database to a validated type.

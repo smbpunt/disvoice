@@ -11,7 +11,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
-use disvoice_protocol::AdminToken;
+use disvoice_protocol::{AdminToken, Timestamp};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -126,12 +126,13 @@ struct Prepared {
     blobs: DiskBlobs,
 }
 
-/// Blocking startup operations: folders, certificate, database.
-fn prepare(data_dir: &Path) -> Result<Prepared, StartError> {
+/// Blocking startup operations: database, folders, certificate. The database
+/// comes first: nothing is written beside one that is refused (F630).
+fn prepare(data_dir: &Path, now: Timestamp) -> Result<Prepared, StartError> {
     std::fs::create_dir_all(data_dir)?;
+    let database = Database::open(&data_dir.join(DATABASE_FILE), now)?;
     std::fs::create_dir_all(data_dir.join(DROP_FOLDER))?;
     let tls = TlsIdentity::load_or_create(data_dir)?;
-    let database = Database::open(&data_dir.join(DATABASE_FILE))?;
     let blobs = DiskBlobs::prepare(data_dir)?;
     Ok(Prepared {
         database,
@@ -310,7 +311,8 @@ fn spawn_listener(
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
     let prepared = {
         let data_dir = options.data_dir.clone();
-        tokio::task::spawn_blocking(move || prepare(&data_dir)).await??
+        let now = options.clock.now();
+        tokio::task::spawn_blocking(move || prepare(&data_dir, now)).await??
     };
     let (network, mirror) = configure(&prepared.database, &options).await?;
     let quota = environment::impose_total_quota(&prepared.database, options.total_quota).await?;
