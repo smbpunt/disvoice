@@ -56,6 +56,7 @@ pub(super) fn quote(
             excerpt: match content {
                 QuotedContent::Text(text) => quoted_text(model, state, *message_id, text),
                 QuotedContent::Playback(note) => note_parts(note, model.lang()),
+                QuotedContent::Unknown => Vec::new(),
             },
             jump: Intent::JumpToMessage(message.channel_id, *message_id),
         },

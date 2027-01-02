@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::known::known_list;
 use crate::types::binary::ImpactId;
 use crate::types::explain::{AccessSubject, ExplainedActions};
 use crate::types::ids::ChannelId;
@@ -81,6 +82,7 @@ pub enum SettingsEvent {
         /// Role or member.
         subject: AccessSubject,
         /// Each action that exists there: yes or no, and why.
+        #[serde(deserialize_with = "known_list")]
         actions: ExplainedActions,
     },
     /// Something changed in the settings of a scope, or in what it follows:

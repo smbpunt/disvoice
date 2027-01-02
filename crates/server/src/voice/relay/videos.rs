@@ -23,7 +23,7 @@ use crate::voice::views::{LoweredView, VideoId, ViewsLowered};
 fn plausible_reason(source: ShareSource, reason: ShareStopReason) -> ShareStopReason {
     match (source, reason) {
         (ShareSource::Screen, ShareStopReason::SourceClosed) => ShareStopReason::Stopped,
-        (ShareSource::Screen | ShareSource::Window, reason) => reason,
+        (ShareSource::Screen | ShareSource::Window | ShareSource::Unknown, reason) => reason,
     }
 }
 

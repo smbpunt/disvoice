@@ -58,7 +58,8 @@ impl Music {
             CompanionFault::ExtractorMissing
             | CompanionFault::ExtractorBroken
             | CompanionFault::UpdateFailed
-            | CompanionFault::DiskFull => None,
+            | CompanionFault::DiskFull
+            | CompanionFault::Unknown => None,
         }
     }
 

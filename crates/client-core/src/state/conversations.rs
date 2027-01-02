@@ -151,9 +151,14 @@ impl Conversations {
     }
 
     /// A page received: what it says of the older conversations, and
-    /// its oldest conversation, the bound of the next page.
+    /// its oldest conversation, the bound of the next page. Nothing in it
+    /// that this version knows (F622): there is no bound to go on from.
     pub(crate) fn paged(&mut self, state: HistoryState, page: &[Conversation]) {
-        self.pages = Some(state);
+        self.pages = Some(if page.is_empty() {
+            HistoryState::Complete
+        } else {
+            state
+        });
         let rank = |cursor: &ConversationCursor| (cursor.activity_at, cursor.channel_id);
         let received = page.iter().map(|conversation| {
             let parts = conversation.parts();

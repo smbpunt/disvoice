@@ -157,11 +157,13 @@ impl ServerState {
         };
         match conversation.state() {
             ConversationState::ReadOnly => Entry::ReadOnly(other.user_id),
-            ConversationState::Open | ConversationState::Refused if self.blocks(other.user_id) => {
+            ConversationState::Open | ConversationState::Refused | ConversationState::Unknown
+                if self.blocks(other.user_id) =>
+            {
                 Entry::Blocked(other.user_id)
             }
             ConversationState::Refused => Entry::Refused(other.user_id),
-            ConversationState::Open => Entry::Open,
+            ConversationState::Open | ConversationState::Unknown => Entry::Open,
         }
     }
 
@@ -174,7 +176,7 @@ impl ServerState {
             MessageContent::Text(_) => {
                 self.channel(message.channel_id).is_some() || !self.blocks(message.author_id)
             }
-            MessageContent::Playback(_) => false,
+            MessageContent::Playback(_) | MessageContent::Unknown => false,
         }
     }
 

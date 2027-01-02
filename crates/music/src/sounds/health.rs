@@ -61,7 +61,8 @@ fn combine(extractor: CompanionHealth, refused: Option<RetryDelay>, full: bool) 
         Some(
             CompanionFault::ExtractorBroken
             | CompanionFault::YoutubeRefuses { .. }
-            | CompanionFault::DiskFull,
+            | CompanionFault::DiskFull
+            | CompanionFault::Unknown,
         ) => refused.or(own),
         Some(CompanionFault::UpdateFailed) | None => refused.or(full).or(own),
     };

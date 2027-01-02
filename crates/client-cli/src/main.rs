@@ -344,7 +344,11 @@ async fn follow(connection: &mut Connection, state: &mut ServerState) -> anyhow:
 fn print_event(state: &mut ServerState, message: ServerMessage) -> anyhow::Result<()> {
     state.apply(&message);
     if let Some(message) = conversations::shown(message, state.channels()) {
-        println!("{}", serde_json::to_string(&message)?);
+        match serde_json::to_string(&message) {
+            Ok(text) => println!("{text}"),
+            // It holds something of a newer version, which has no name here.
+            Err(_) => println!("{message:?}"),
+        }
     }
     Ok(())
 }

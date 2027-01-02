@@ -37,7 +37,7 @@ const SHOWN: [(&str, &str, &[&str]); 7] = [
         "lists the roles and what an admin set on them, to show it",
         &[
             "Access::Admin { settings } => settings.as_slice(),",
-            "Access::Member { .. } => &[],",
+            "Access::Member { .. } | Access::Unknown => &[],",
             "RoleKind::Admin => Nature::Admin,",
             "RoleKind::Visitor => Nature::Visitor,",
             "RoleKind::Custom => Nature::Created,",
@@ -50,7 +50,7 @@ const SHOWN: [(&str, &str, &[&str]); 7] = [
         &[
             "if standing.has(Protection::Admin) {",
             "Access::Admin { .. } => Self::Admin,",
-            "Access::Member { .. } => Self::Member,",
+            "Access::Member { .. } | Access::Unknown => Self::Member,",
             "let role_id = known.find(|role| role.kind == RoleKind::Admin)?.id;",
             "Role::mine(&self.roles)",
         ],

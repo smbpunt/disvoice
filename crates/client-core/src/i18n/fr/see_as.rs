@@ -57,6 +57,7 @@ pub(crate) fn reason(reason: &SeeAsReason) -> String {
                 format!("Ne voit pas le canal : il faut {roles}, {}.", place(from))
             }
         },
+        SeeAsReason::Unknown => "Pour une raison que cette version ne connaît pas.".to_owned(),
         SeeAsReason::SwitchedOff => {
             "La musique et les vidéos sont coupées sur tout le serveur.".to_owned()
         }

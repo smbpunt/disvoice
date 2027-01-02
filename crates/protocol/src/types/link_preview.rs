@@ -8,6 +8,7 @@ use crate::constants::{
     MAX_PREVIEW_PICTURE_ID_CHARS, MAX_PREVIEW_PICTURE_PIXELS, MAX_PREVIEW_THUMBNAIL_PIXELS,
 };
 use crate::error::ValidationError;
+use crate::known::Named;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::preview_address::{PreviewAddress, PreviewUrl};
 use crate::types::preview_host::PreviewHost;
@@ -102,6 +103,21 @@ pub enum PreviewContent {
         /// Displayed picture, in the viewer.
         picture: PreviewPicture,
     },
+}
+
+/// Words of the field `kind` of a [`PreviewContent`].
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PreviewKind {
+    Page,
+    Video,
+    Image,
+}
+
+/// A message whose preview shows something unknown is read without it.
+impl Named for LinkPreview {
+    type Word = PreviewKind;
+    const AT: &'static str = "/content/kind";
 }
 
 impl PreviewContent {

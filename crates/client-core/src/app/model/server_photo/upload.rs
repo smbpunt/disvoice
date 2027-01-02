@@ -229,7 +229,8 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::BlockLimitReached
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal => return None,
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => return None,
     };
     Some(Translated::new(move |lang| label.text(lang).to_owned()))
 }

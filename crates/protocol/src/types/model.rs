@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::known::{Named, known_elements, known_or_none};
 use crate::types::avatar::AvatarId;
 use crate::types::binary::ThemeId;
 use crate::types::chat::{PinState, Reply};
@@ -21,7 +22,7 @@ use crate::types::share::ShareInfo;
 use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
-use crate::types::video::{VideoLimits, WebcamInfo};
+use crate::types::video::{VideoLimits, WebcamInfo, received_limits};
 use crate::types::voice::{SelfVoice, ServerMute, SpeechRight};
 
 /// Access to the server. In JSON: `"public"` or `"password_protected"`.
@@ -32,6 +33,9 @@ pub enum ServerAccess {
     Public,
     /// A server password is asked at connection.
     PasswordProtected,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Channel type requested at creation (F11). In JSON: `"voice"` or `"text"`.
@@ -78,6 +82,9 @@ pub enum HistoryMode {
     /// (F54); default value.
     #[default]
     SinceJoin,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Formatting of a channel's chat (F199). In JSON: `"enabled"` or
@@ -138,6 +145,11 @@ pub struct ChannelInfo {
     /// admin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_settings: Option<OwnSettings>,
+}
+
+impl Named for ChannelInfo {
+    type Word = ChannelType;
+    const AT: &'static str = "/kind/type";
 }
 
 /// User currently connected to the server and visible to the session
@@ -202,6 +214,7 @@ pub struct ServerSnapshot {
     /// Categories, in position order.
     pub categories: Vec<CategoryInfo>,
     /// Channels, sorted by category then position.
+    #[serde(deserialize_with = "known_elements")]
     pub channels: Vec<ChannelInfo>,
     /// Roles of the server, and the rights of the session (F592 to F598).
     pub roles: RolesView,
@@ -219,8 +232,10 @@ pub struct ServerSnapshot {
     pub webcams: Vec<WebcamInfo>,
     /// What the visible voice channels play (F543); a channel where nothing
     /// plays is absent.
+    #[serde(deserialize_with = "known_elements")]
     pub playbacks: Vec<ChannelPlayback>,
     /// Limits of the shares and webcams (F125, F470, F472, F473).
+    #[serde(deserialize_with = "received_limits")]
     pub video_limits: VideoLimits,
     /// How much a priority speaker lowers the others (F437). Who speaks
     /// with priority is not here (F440).
@@ -289,7 +304,7 @@ pub struct ChatMessage {
     pub pin: PinState,
     /// Preview of its first link (F381); `null`: none, or not yet. The
     /// field is required. Never in a quote (F383).
-    #[serde(deserialize_with = "Option::deserialize")]
+    #[serde(deserialize_with = "known_or_none")]
     pub link_preview: Option<LinkPreview>,
 }
 
@@ -332,4 +347,7 @@ pub enum DisconnectReason {
     SessionReplaced,
     /// The server is shutting down.
     ServerShutdown,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

@@ -254,6 +254,7 @@ impl Transport {
                         payload,
                     }),
                     TrackSource::Music => VoiceFrame::Music(MusicFrame { rtp_time, payload }),
+                    TrackSource::Unknown => return,
                 };
                 // Late consumer: the frame is lost rather than
                 // blocking the transport.

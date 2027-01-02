@@ -130,6 +130,7 @@ impl ServerRight {
         match &roles.access {
             Access::Admin { .. } => true,
             Access::Member { rights, .. } => rights.as_slice().contains(&right),
+            Access::Unknown => false,
         }
     }
 }
@@ -137,7 +138,7 @@ impl ServerRight {
 fn is_admin(roles: &RolesView) -> bool {
     match roles.access {
         Access::Admin { .. } => true,
-        Access::Member { .. } => false,
+        Access::Member { .. } | Access::Unknown => false,
     }
 }
 
@@ -276,6 +277,7 @@ impl ServerState {
                 })
             }
             Access::Member { may_give, .. } => may_give.as_slice().contains(&role),
+            Access::Unknown => false,
         }
     }
 

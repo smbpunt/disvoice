@@ -287,7 +287,7 @@ fn joined(user: UserId, channel: ChannelId, reason: VoiceJoinReason, known: &Kno
         return Alert::default();
     }
     Alert::cue(match reason {
-        VoiceJoinReason::Joined => CueKind::Joined,
+        VoiceJoinReason::Joined | VoiceJoinReason::Unknown => CueKind::Joined,
         VoiceJoinReason::Moved => CueKind::MovedIn,
     })
 }
@@ -304,7 +304,8 @@ fn left(user: UserId, channel: ChannelId, reason: VoiceLeaveReason, known: &Know
         VoiceLeaveReason::Left
         | VoiceLeaveReason::Disconnected
         | VoiceLeaveReason::Restricted
-        | VoiceLeaveReason::Deleted => CueKind::Left,
+        | VoiceLeaveReason::Deleted
+        | VoiceLeaveReason::Unknown => CueKind::Left,
         VoiceLeaveReason::Moved => CueKind::MovedOut,
         VoiceLeaveReason::Removed => CueKind::Removed,
         VoiceLeaveReason::Kicked => CueKind::Kicked,
@@ -338,7 +339,8 @@ fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) ->
         | VoiceLeaveReason::Kicked
         | VoiceLeaveReason::Banned
         | VoiceLeaveReason::Disconnected
-        | VoiceLeaveReason::Deleted => Alert::default(),
+        | VoiceLeaveReason::Deleted
+        | VoiceLeaveReason::Unknown => Alert::default(),
     }
 }
 

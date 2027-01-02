@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ValidationError;
+use crate::known::{Named, known_list};
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::ids::{CategoryId, ChannelId};
 use crate::types::lists::{BoundedList, ListRule, unique_by};
@@ -75,10 +76,10 @@ impl ChannelAction {
 
 /// Set of actions allowed in a channel. In JSON: a number, the sum of 2^n for
 /// each action, n being its rank in [`ChannelAction::ALL`]; the state of a
-/// server has one per channel, so it is kept short. A number that names an
-/// unknown action is refused.
+/// server has one per channel, so it is kept short. The actions that this
+/// version does not know are left out: they are never allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
+#[serde(from = "u64", into = "u16")]
 pub struct ChannelActions(u16);
 
 impl ChannelActions {
@@ -109,20 +110,10 @@ impl FromIterator<ChannelAction> for ChannelActions {
     }
 }
 
-impl TryFrom<u16> for ChannelActions {
-    type Error = ValidationError;
-
-    fn try_from(bits: u16) -> Result<Self, ValidationError> {
-        if bits <= Self::ALL.0 {
-            Ok(Self(bits))
-        } else {
-            Err(ValidationError::OutOfRange {
-                field: "can",
-                min: 0,
-                max: Self::ALL.0.into(),
-                actual: bits.into(),
-            })
-        }
+impl From<u64> for ChannelActions {
+    fn from(bits: u64) -> Self {
+        // The mask fits in the type: what it keeps does too.
+        Self((bits & u64::from(Self::ALL.0)) as u16)
     }
 }
 
@@ -132,13 +123,14 @@ impl From<ChannelActions> for u16 {
     }
 }
 
-/// Rule for a number of own values: at most the fifteen settings.
+/// Rule for a number of own values. It is only shown: a newer version, with
+/// more settings than the fifteen of this one, can count more.
 #[derive(Debug)]
 pub enum OwnSettingsRule {}
 impl RangeRule for OwnSettingsRule {
     const FIELD: &'static str = "own_settings";
     const MIN: u64 = 0;
-    const MAX: u64 = 15;
+    const MAX: u64 = u32::MAX as u64;
 }
 
 /// How many settings a channel or a category has a value of its own for.
@@ -344,6 +336,11 @@ pub struct ActionSetting {
     pub roles: Setting<RoleIds>,
 }
 
+impl Named for ActionSetting {
+    type Word = ChannelAction;
+    const AT: &'static str = "/action";
+}
+
 /// Rule for the lists of a scope: each action once.
 #[derive(Debug)]
 pub enum ActionSettingsRule {}
@@ -364,6 +361,7 @@ pub type ActionSettings = BoundedList<ActionSettingsRule>;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScopeSettings {
     /// « Who can? »: ten lists, five for a text channel.
+    #[serde(deserialize_with = "known_list")]
     pub allowed: ActionSettings,
     /// Whole history, or since the arrival.
     pub history: Setting<HistoryMode>,

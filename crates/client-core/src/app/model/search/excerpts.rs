@@ -80,6 +80,7 @@ fn source(
             let title = marked(title, &NO_SPANS);
             (title, ChannelFormatting::Disabled)
         }
+        MessageContent::Unknown => (Cow::Borrowed(""), ChannelFormatting::Disabled),
     }
 }
 

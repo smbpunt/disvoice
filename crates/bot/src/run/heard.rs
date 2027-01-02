@@ -35,11 +35,11 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         // YouTube, not from an admin.
         ServerMessage::MessageCreated { message } => match message.content {
             MessageContent::Text(_) => Heard::Created(message),
-            MessageContent::Playback(_) => Heard::Ignored,
+            MessageContent::Playback(_) | MessageContent::Unknown => Heard::Ignored,
         },
         ServerMessage::MessageEdited { message } => match message.content {
             MessageContent::Text(_) => Heard::Edited(message),
-            MessageContent::Playback(_) => Heard::Ignored,
+            MessageContent::Playback(_) | MessageContent::Unknown => Heard::Ignored,
         },
         ServerMessage::MessageDeleted {
             channel_id,

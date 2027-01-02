@@ -46,7 +46,7 @@ pub(super) fn status(presence: Presence) -> CallStatus {
     match presence.self_voice {
         Some(SelfVoice::Deafened) => return CallStatus::Deafened,
         Some(SelfVoice::Muted) => return CallStatus::Muted,
-        Some(SelfVoice::Open) | None => {}
+        Some(SelfVoice::Open | SelfVoice::Unknown) | None => {}
     }
     if presence.sharing {
         CallStatus::Sharing

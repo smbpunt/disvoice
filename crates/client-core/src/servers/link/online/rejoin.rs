@@ -159,7 +159,8 @@ impl Online<'_> {
             | ErrorCode::ServerPhotoDisabled
             | ErrorCode::InvalidTheme
             | ErrorCode::BackgroundTooLarge
-            | ErrorCode::TotalQuotaLocked => {
+            | ErrorCode::TotalQuotaLocked
+            | ErrorCode::Unknown => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

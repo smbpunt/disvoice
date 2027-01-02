@@ -6,6 +6,7 @@ use std::time::Duration;
 use disvoice_protocol::{
     AuthRequest, AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
     PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Status, Welcome,
+    is_accepted_version,
 };
 use tokio::sync::mpsc;
 
@@ -74,8 +75,8 @@ async fn authenticate(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Outc
             settle_attempt(context, ip, result.as_ref().err(), true).await;
             Some((Some(request_id), result))
         }
-        FirstFrame::OtherVersion(request_id) => {
-            Some((Some(request_id), Err(other_version(context, ip).await)))
+        FirstFrame::Outdated(request_id) => {
+            Some((Some(request_id), Err(outdated(context, ip).await)))
         }
         FirstFrame::Refused(request_id, error) => {
             settle_attempt(context, ip, Some(&error), false).await;
@@ -84,11 +85,11 @@ async fn authenticate(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Outc
     }
 }
 
-/// Refusal of an `auth` of another version, unreadable in this one: the
+/// Refusal of an `auth` of a version no longer accepted, unreadable here: the
 /// attempt is opened first, as for a readable `auth` (a blocked address
 /// gets `too_many_attempts`), then counted like `malformed_message`,
 /// whatever version it claims.
-async fn other_version(context: &Context, ip: IpAddr) -> ErrorCode {
+async fn outdated(context: &Context, ip: IpAddr) -> ErrorCode {
     if let Err(error) = begin_attempt(context, ip).await {
         return error;
     }
@@ -102,8 +103,8 @@ async fn other_version(context: &Context, ip: IpAddr) -> ErrorCode {
 enum FirstFrame {
     /// A readable `auth`.
     Auth(RequestId, AuthRequest),
-    /// An `auth` of another protocol version, unreadable in this one.
-    OtherVersion(RequestId),
+    /// An `auth` of a protocol version no longer accepted, unreadable here.
+    Outdated(RequestId),
     /// Anything else, refused before an attempt is opened.
     Refused(Option<RequestId>, ErrorCode),
 }
@@ -123,7 +124,7 @@ async fn prepare(context: &Context) -> Result<(ServerSettings, Challenge), Error
 async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
     let frame = match tokio::time::timeout(AUTH_TIMEOUT, receive_auth(ws)).await {
         Err(_) => return Some(FirstFrame::Refused(None, ErrorCode::HandshakeTimeout)),
-        Ok(Err(request_id)) => return Some(FirstFrame::OtherVersion(request_id)),
+        Ok(Err(request_id)) => return Some(FirstFrame::Outdated(request_id)),
         Ok(Ok(Incoming::Closed)) => return None,
         Ok(Ok(Incoming::Malformed)) => {
             return Some(FirstFrame::Refused(None, ErrorCode::MalformedMessage));
@@ -146,13 +147,19 @@ async fn admit(
     challenge: &Challenge,
     mut request: AuthRequest,
 ) -> Result<Authenticated, ErrorCode> {
-    if request.protocol_version != PROTOCOL_VERSION {
+    if !is_accepted_version(request.protocol_version) {
         return Err(ErrorCode::UnsupportedVersion {
             server_version: PROTOCOL_VERSION,
         });
     }
-    verify_challenge(&request.public_key, challenge, &request.signature)
-        .map_err(|_| ErrorCode::AuthenticationFailed)?;
+    let certificate = context.music.certificate();
+    verify_challenge(
+        &request.public_key,
+        challenge,
+        certificate,
+        &request.signature,
+    )
+    .map_err(|_| ErrorCode::AuthenticationFailed)?;
     check_password(settings, request.password.take()).await?;
     let (session, welcome) = enter(context, settings.max_users, request).await?;
     let user = &session.user;

@@ -79,7 +79,7 @@ fn color_text(color: RoleColor) -> &'static str {
         RoleColor::Orange => "orange",
         RoleColor::Turquoise => "turquoise",
         RoleColor::Yellow => "jaune",
-        RoleColor::Gray => "grise",
+        RoleColor::Gray | RoleColor::Unknown => "grise",
     }
 }
 

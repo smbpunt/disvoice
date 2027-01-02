@@ -124,7 +124,8 @@ pub enum ValidationError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum ErrorCode {
-    /// The client announces a protocol version different from the server's.
+    /// The client announces a protocol version that the server no longer
+    /// speaks: it is the one to update (F623).
     UnsupportedVersion {
         /// Version spoken by the server.
         server_version: u32,
@@ -292,4 +293,7 @@ pub enum ErrorCode {
     },
     /// Internal server error.
     Internal,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

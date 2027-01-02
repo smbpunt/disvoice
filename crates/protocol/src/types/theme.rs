@@ -13,6 +13,7 @@ use crate::constants::{
     MAX_THEME_BYTES,
 };
 use crate::error::ValidationError;
+use crate::known::{Named, known_or_none};
 use crate::types::binary::ThemeId;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::files::ImageFormat;
@@ -206,6 +207,11 @@ pub struct ThemeBackground {
     pub dimensions: BackgroundDimensions,
 }
 
+impl Named for ThemeBackground {
+    type Word = BackgroundFormat;
+    const AT: &'static str = "/format";
+}
+
 /// Theme of the server. The client checks its values again before applying
 /// them (F507).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,7 +220,8 @@ pub struct ServerTheme {
     pub id: ThemeId,
     /// Values.
     pub values: ThemeValues,
-    /// Background image; `null`: none. The field is required.
-    #[serde(deserialize_with = "Option::deserialize")]
+    /// Background image; `null`: none. The field is required. One in a format
+    /// that this version does not know is left out.
+    #[serde(deserialize_with = "known_or_none")]
     pub background: Option<ThemeBackground>,
 }

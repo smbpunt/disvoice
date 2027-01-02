@@ -55,7 +55,9 @@ pub(crate) fn notice_of(state: &ServerState, update: &ConversationUpdate) -> Opt
         ConversationChange::Renamed => group
             .name()
             .map(|name| GroupText::Renamed(name.to_string())),
-        ConversationChange::ManagerChanged | ConversationChange::StateChanged => None,
+        ConversationChange::ManagerChanged
+        | ConversationChange::StateChanged
+        | ConversationChange::Unknown => None,
     }
 }
 

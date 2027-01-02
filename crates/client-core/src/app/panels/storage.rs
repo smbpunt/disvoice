@@ -182,7 +182,7 @@ impl StoragePanel {
             .map(|report| report.total_quota_source)
         {
             Some(QuotaSource::Environment) => TotalQuotaEntry::Locked,
-            Some(QuotaSource::Settings) | None => TotalQuotaEntry::Typed,
+            Some(QuotaSource::Settings | QuotaSource::Unknown) | None => TotalQuotaEntry::Typed,
         }
     }
 

@@ -149,11 +149,25 @@ impl Program {
 
     /// The same, by a program that saw this certificate.
     pub fn proof_over(&self, key: &SigningKey, certificate: &[u8; 32]) -> CompanionAuth {
+        self.signed(key, certificate, PROTOCOL_VERSION)
+    }
+
+    /// The same, by a program that speaks this version of the protocol.
+    pub fn proof_of(&self, key: &SigningKey, protocol_version: u32) -> CompanionAuth {
+        self.signed(key, &self.certificate, protocol_version)
+    }
+
+    fn signed(
+        &self,
+        key: &SigningKey,
+        certificate: &[u8; 32],
+        protocol_version: u32,
+    ) -> CompanionAuth {
         let version = version("0.14.0");
         let payload =
-            companion_auth_payload(&self.challenge, certificate, PROTOCOL_VERSION, &version);
+            companion_auth_payload(&self.challenge, certificate, protocol_version, &version);
         CompanionAuth {
-            protocol_version: PROTOCOL_VERSION,
+            protocol_version,
             public_key: PublicKey::from_bytes(key.verifying_key().to_bytes()),
             signature: Signature::from_bytes(key.sign(&payload).to_bytes()),
             version,

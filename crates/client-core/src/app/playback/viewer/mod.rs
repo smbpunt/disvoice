@@ -288,7 +288,7 @@ impl Viewer {
             PlaybackState::Playing | PlaybackState::Loading | PlaybackState::Waiting => {
                 self.shown == PlayerShown::Shown && !self.alone
             }
-            PlaybackState::Paused => false,
+            PlaybackState::Paused | PlaybackState::Unknown => false,
         };
         // Playing again what is over would start it from zero.
         let over = state == PlayerState::Ended && !self.orders.seeking();

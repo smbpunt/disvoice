@@ -30,7 +30,7 @@ const MIB: u64 = 1024 * 1024;
 fn threshold(alert: StorageAlert) -> Option<u64> {
     match alert {
         StorageAlert::NearLimit(near) => Some(near.threshold().get()),
-        StorageAlert::None => None,
+        StorageAlert::None | StorageAlert::Unknown => None,
     }
 }
 
@@ -41,7 +41,7 @@ fn quota_alerts(alert: StorageAlert) -> bool {
         StorageAlert::NearLimit(near) => near
             .quota()
             .is_some_and(|share| share.get() >= near.threshold().get()),
-        StorageAlert::None => false,
+        StorageAlert::None | StorageAlert::Unknown => false,
     }
 }
 

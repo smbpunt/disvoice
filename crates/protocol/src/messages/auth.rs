@@ -19,7 +19,7 @@ pub struct AuthRequest {
     /// Server password; `null` or absent for a public server.
     #[serde(default)]
     pub password: Option<ServerPassword>,
-    /// Ed25519 signature of `auth_payload(challenge)`.
+    /// Ed25519 signature of [`auth_payload`](crate::auth_payload).
     pub signature: Signature,
     /// Status of the session from its opening (F287).
     pub status: Status,

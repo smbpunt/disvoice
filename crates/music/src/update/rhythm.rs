@@ -106,7 +106,9 @@ fn calls_for_an_update(health: &CompanionHealth) -> bool {
             CompanionFault::ExtractorMissing
             | CompanionFault::ExtractorBroken
             | CompanionFault::UpdateFailed => true,
-            CompanionFault::YoutubeRefuses { .. } | CompanionFault::DiskFull => false,
+            CompanionFault::YoutubeRefuses { .. }
+            | CompanionFault::DiskFull
+            | CompanionFault::Unknown => false,
         },
     }
 }

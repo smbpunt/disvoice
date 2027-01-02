@@ -109,7 +109,7 @@ fn allowed_text(action: ChannelAction, roles: &RoleNames) -> String {
 fn history_text(history: HistoryMode) -> String {
     match history {
         HistoryMode::Full => "historique complet",
-        HistoryMode::SinceJoin => "historique depuis l'arrivée seulement",
+        HistoryMode::SinceJoin | HistoryMode::Unknown => "historique depuis l'arrivée seulement",
     }
     .to_owned()
 }

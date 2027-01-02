@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ValidationError;
+use crate::known::Named;
 use crate::types::ids::{RoleId, UserId};
 use crate::types::lists::{BoundedList, ListRule, unique_by};
 use crate::types::roles::RoleIds;
@@ -44,6 +45,9 @@ pub enum AccessGrant {
     /// Moved into a voice channel that they do not see: they speak there for
     /// as long as they stay (F110).
     Moved,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// What is missing for an action. In JSON, tagged by `kind`.
@@ -68,6 +72,9 @@ pub enum AccessLack {
     /// Music and videos are switched off for the whole server, admins included
     /// (F542).
     SwitchedOff,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Yes or no, and why. In JSON: `{"answer":"yes","why":…}` or
@@ -90,6 +97,11 @@ pub struct ExplainedAction {
     /// Yes or no, and why.
     #[serde(flatten)]
     pub answer: AccessAnswer,
+}
+
+impl Named for ExplainedAction {
+    type Word = ChannelAction;
+    const AT: &'static str = "/action";
 }
 
 /// Rule for the explained actions: each once.

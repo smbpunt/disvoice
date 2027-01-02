@@ -64,6 +64,7 @@ fn french(text: &MusicProgramText) -> String {
             "La dernière mise à jour de yt-dlp a échoué : la version précédente sert encore"
         }
         T::Fault(CompanionFault::DiskFull) => "Plus de place pour les sons",
+        T::Fault(CompanionFault::Unknown) => "État que cette version ne connaît pas",
     }
     .to_owned()
 }
@@ -95,6 +96,7 @@ fn english(text: &MusicProgramText) -> String {
             "The last update of yt-dlp failed: the previous version is still used"
         }
         T::Fault(CompanionFault::DiskFull) => "No room left for the sounds",
+        T::Fault(CompanionFault::Unknown) => "State that this version does not know",
     }
     .to_owned()
 }

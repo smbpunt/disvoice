@@ -15,7 +15,7 @@ pub(crate) fn role_color_word(color: RoleColor) -> &'static str {
         RoleColor::Orange => "orange",
         RoleColor::Turquoise => "turquoise",
         RoleColor::Yellow => "yellow",
-        RoleColor::Gray => "gray",
+        RoleColor::Gray | RoleColor::Unknown => "gray",
     }
 }
 

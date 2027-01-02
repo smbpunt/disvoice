@@ -1,10 +1,12 @@
 //! Profile of a member (F277 to F314): status, tagline, links, the parts
 //! enabled by the server and the profile read by `fetch_profile`.
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::constants::{MAX_LINK_HANDLE_CHARS, MAX_PROFILE_LINKS, MAX_TAGLINE_CHARS};
 use crate::error::ValidationError;
+use crate::known::{Named, known_elements};
 use crate::types::avatar::AvatarId;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::direct_members::DirectAvailability;
@@ -27,6 +29,9 @@ pub enum Status {
     DoNotDisturb,
     /// Seen as offline by the others, except in voice (F286).
     Invisible,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Rule for taglines: 1 to 100 characters, one line, no edge whitespace
@@ -113,6 +118,11 @@ impl ProfileLink {
     }
 }
 
+impl Named for ProfileLink {
+    type Word = LinkSite;
+    const AT: &'static str = "/site";
+}
+
 /// Links of a profile: 0 to `MAX_PROFILE_LINKS`, without duplicates (same
 /// site and same account name, case ignored), in the order chosen by the
 /// member. In JSON: a list.
@@ -158,6 +168,11 @@ impl From<ProfileLinks> for Vec<ProfileLink> {
     fn from(links: ProfileLinks) -> Self {
         links.0
     }
+}
+
+/// The links to a site that this version knows.
+fn known_links<'de, D: Deserializer<'de>>(deserializer: D) -> Result<ProfileLinks, D::Error> {
+    ProfileLinks::new(known_elements(deserializer)?).map_err(D::Error::custom)
 }
 
 /// Rule for counts of members or messages: 0 to 2³²−1.
@@ -210,6 +225,9 @@ pub enum ProfileModeration {
     LinkRemoved,
     /// My profile picture was removed.
     AvatarRemoved,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Profile of a member, in answer to `fetch_profile` (F307).
@@ -230,6 +248,7 @@ pub struct Profile {
     #[serde(deserialize_with = "Option::deserialize")]
     pub tagline: Option<Tagline>,
     /// Links; empty when links are disabled for a member.
+    #[serde(deserialize_with = "known_links")]
     pub links: ProfileLinks,
     /// Profile picture; `null`: none.
     #[serde(deserialize_with = "Option::deserialize")]

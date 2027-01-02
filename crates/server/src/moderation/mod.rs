@@ -73,9 +73,9 @@ fn leave_reason(reason: DisconnectReason) -> VoiceLeaveReason {
     match reason {
         DisconnectReason::Kicked => VoiceLeaveReason::Kicked,
         DisconnectReason::Banned { .. } => VoiceLeaveReason::Banned,
-        DisconnectReason::SessionReplaced | DisconnectReason::ServerShutdown => {
-            VoiceLeaveReason::Disconnected
-        }
+        DisconnectReason::SessionReplaced
+        | DisconnectReason::ServerShutdown
+        | DisconnectReason::Unknown => VoiceLeaveReason::Disconnected,
     }
 }
 

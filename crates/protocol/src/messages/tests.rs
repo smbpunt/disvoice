@@ -67,7 +67,7 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
     (categories, channels)
 }
 
-fn all_client_messages() -> Vec<ClientMessage> {
+pub(in crate::messages) fn all_client_messages() -> Vec<ClientMessage> {
     use ClientMessage::*;
     let name = || CategoryName::new("Jeux").unwrap();
     let body = || MessageBody::new("texte").unwrap();
@@ -210,7 +210,8 @@ fn all_client_messages() -> Vec<ClientMessage> {
 
 pub(super) mod server_messages;
 
-use server_messages::{all_server_messages, config_text, disvoice_mute};
+pub(in crate::messages) use server_messages::all_server_messages;
+use server_messages::{config_text, disvoice_mute};
 
 #[test]
 fn every_client_message_round_trips_inside_a_frame() {

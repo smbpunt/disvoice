@@ -5,7 +5,7 @@
 use disvoice_protocol::companion::{
     CompanionAuth, CompanionRefusal, FromCompanion, companion_auth_payload,
 };
-use disvoice_protocol::{Challenge, PROTOCOL_VERSION};
+use disvoice_protocol::{Challenge, is_accepted_version};
 use ed25519_dalek::{Signature, VerifyingKey};
 
 use crate::playback::settings::CompanionKey;
@@ -23,7 +23,7 @@ pub(super) struct Expected<'a> {
 
 /// Lets the program in, or says why not.
 pub(super) fn check(auth: &CompanionAuth, expected: &Expected<'_>) -> Result<(), CompanionRefusal> {
-    if auth.protocol_version != PROTOCOL_VERSION {
+    if !is_accepted_version(auth.protocol_version) {
         return Err(CompanionRefusal::UnsupportedVersion);
     }
     let declared = expected.declared.map(CompanionKey::get);
@@ -47,8 +47,8 @@ pub(super) fn check(auth: &CompanionAuth, expected: &Expected<'_>) -> Result<(),
 pub(super) enum First {
     /// A readable `auth`.
     Auth(Box<CompanionAuth>),
-    /// An `auth` of another protocol version, that this one cannot read.
-    OtherVersion,
+    /// An `auth` of a protocol version no longer accepted, unreadable here.
+    Outdated,
     /// Anything else.
     Unreadable,
 }
@@ -67,24 +67,25 @@ pub(super) fn first(text: &str) -> First {
             | FromCompanion::End { .. }
             | FromCompanion::StreamFailed { .. },
         ) => First::Unreadable,
-        Err(_) if is_other_version(text) => First::OtherVersion,
+        Err(_) if is_outdated(text) => First::Outdated,
         Err(_) => First::Unreadable,
     }
 }
 
-fn is_other_version(text: &str) -> bool {
+fn is_outdated(text: &str) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return false;
     };
     let version = value.get("protocol_version").and_then(|v| v.as_u64());
+    let version = version.and_then(|version| u32::try_from(version).ok());
     value.get("type").is_some_and(|kind| kind == "auth")
-        && version.is_some_and(|version| version != u64::from(PROTOCOL_VERSION))
+        && version.is_some_and(|version| !is_accepted_version(version))
 }
 
 #[cfg(test)]
 mod tests {
     use disvoice_protocol::companion::CompanionVersion;
-    use disvoice_protocol::{PublicKey, auth_payload};
+    use disvoice_protocol::{OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, PublicKey, auth_payload};
     use ed25519_dalek::{Signer, SigningKey};
 
     use super::*;
@@ -148,7 +149,7 @@ mod tests {
             payload(&challenge(), &[8; 32], "1.0"),
             payload(&challenge(), &CERTIFICATE, "1.1"),
             // What a member signs proves nothing here.
-            auth_payload(&challenge()).to_vec(),
+            auth_payload(&challenge(), &CERTIFICATE),
         ];
         let wrong = wrong.iter().map(|signed| auth(&ours, &ours, signed));
         for refused in wrong.chain([forged]) {
@@ -157,12 +158,30 @@ mod tests {
         }
     }
 
+    /// F623: a newer program is let in, and its proof covers its own version.
+    #[test]
+    fn a_newer_program_is_let_in() {
+        let ours = key(9);
+        let version = CompanionVersion::new("1.0").unwrap();
+        for protocol_version in [
+            OLDEST_PROTOCOL_VERSION,
+            PROTOCOL_VERSION,
+            PROTOCOL_VERSION + 1,
+        ] {
+            let signed =
+                companion_auth_payload(&challenge(), &CERTIFICATE, protocol_version, &version);
+            let mut newer = auth(&ours, &ours, &signed);
+            newer.protocol_version = protocol_version;
+            assert_eq!(checked(&newer, Some(&ours)), Ok(()), "{protocol_version}");
+        }
+    }
+
     /// The version is told first: it is what the admin has to change.
     #[test]
-    fn another_version_is_told_as_such() {
+    fn an_outdated_version_is_told_as_such() {
         let ours = key(9);
         let mut old = auth(&ours, &ours, b"anything");
-        old.protocol_version = PROTOCOL_VERSION - 1;
+        old.protocol_version = OLDEST_PROTOCOL_VERSION - 1;
         let refused = Err(CompanionRefusal::UnsupportedVersion);
         assert_eq!(checked(&old, None), refused);
         let text = serde_json::to_string(&FromCompanion::Auth(old)).unwrap();
@@ -171,10 +190,11 @@ mod tests {
         let unreadable = |version: u32| {
             format!(r#"{{"type":"auth","protocol_version":{version},"proof":"another"}}"#)
         };
-        let other = first(&unreadable(PROTOCOL_VERSION + 1));
-        assert!(matches!(other, First::OtherVersion));
+        let outdated = first(&unreadable(OLDEST_PROTOCOL_VERSION - 1));
+        assert!(matches!(outdated, First::Outdated));
         for text in [
             &unreadable(PROTOCOL_VERSION),
+            &unreadable(PROTOCOL_VERSION + 1),
             r#"{"type":"status","protocol_version":2}"#,
             r#"{"type":"status","state":"ready","yt_dlp":"1"}"#,
             "{",

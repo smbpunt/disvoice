@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::MAX_PINS_PER_CHANNEL;
 use crate::error::ValidationError;
+use crate::known::Named;
 use crate::types::content::QuotedContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{ChannelId, MessageId, UserId};
@@ -86,6 +87,11 @@ pub struct MessageReaction {
     pub count: ReactionCount,
     /// Did the requester add it?
     pub own: OwnReaction,
+}
+
+impl Named for MessageReaction {
+    type Word = Emoji;
+    const AT: &'static str = "/emoji";
 }
 
 /// Person who reacted (F208).

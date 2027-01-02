@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::{MAX_SHARES_PER_CHANNEL, MAX_VIDEO_VIEWS};
 use crate::error::ValidationError;
+use crate::known::Named;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::ids::UserId;
 use crate::types::lists::{BoundedList, ListRule, unique_by};
@@ -126,6 +127,11 @@ pub struct ServedView {
     pub version: ViewVersion,
 }
 
+impl Named for ServedView {
+    type Word = ViewVersion;
+    const AT: &'static str = "/version";
+}
+
 /// Rule for the served views: at most 19, one per slot.
 #[derive(Debug)]
 pub enum ServedViewsRule {}
@@ -141,6 +147,11 @@ impl ListRule for ServedViewsRule {
 
 /// What the server serves to a viewer, slot by slot.
 pub type ServedViews = BoundedList<ServedViewsRule>;
+
+impl Named for VideoVersion {
+    type Word = Self;
+    const AT: &'static str = "";
+}
 
 /// Rule for the versions wanted from a sender: at most one of each.
 #[derive(Debug)]

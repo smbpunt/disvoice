@@ -18,7 +18,7 @@ use crate::storage::StoreError;
 fn history_to_sql(history: HistoryMode) -> &'static str {
     match history {
         HistoryMode::Full => "full",
-        HistoryMode::SinceJoin => "since_join",
+        HistoryMode::SinceJoin | HistoryMode::Unknown => "since_join",
     }
 }
 
@@ -49,7 +49,7 @@ fn formatting_from_sql(text: &str) -> Result<ChannelFormatting, StoreError> {
 /// Retention as written in the columns `keep_files` and `keep_messages`.
 pub(super) fn retention_to_sql(retention: Retention) -> &'static str {
     match retention {
-        Retention::Forever => "forever",
+        Retention::Forever | Retention::Unknown => "forever",
         Retention::Days7 => "days_7",
         Retention::Days30 => "days_30",
         Retention::Days90 => "days_90",

@@ -21,6 +21,11 @@ impl Fingerprint {
     pub fn of_certificate(der: &[u8]) -> Self {
         Self(Sha256::digest(der).into())
     }
+
+    /// Its bytes, as signed at the authentication (F625).
+    pub(crate) fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
 }
 
 impl fmt::Display for Fingerprint {

@@ -34,6 +34,9 @@ pub(crate) fn text(text: &AgreementText) -> String {
             "ne sera plus visible par certains",
             "ne seront plus visibles par certains",
         ),
+        AgreementText::Unknown => "Cette version ne sait pas montrer les conséquences de ce \
+             changement. Mettez Disvoice à jour pour le faire."
+            .to_owned(),
         AgreementText::DeleteRole(role) => format!("Supprimer le rôle « {role} » ?"),
         AgreementText::Holders(1) => "1 membre perd ce rôle.".to_owned(),
         AgreementText::Holders(count) => format!("{count} membres perdent ce rôle."),

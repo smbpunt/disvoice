@@ -15,7 +15,7 @@ use crate::storage::StoreError;
 fn policy_to_sql(policy: DirectPolicy) -> &'static str {
     match policy {
         DirectPolicy::Everyone => "everyone",
-        DirectPolicy::Nobody => "nobody",
+        DirectPolicy::Nobody | DirectPolicy::Unknown => "nobody",
     }
 }
 

@@ -30,7 +30,7 @@ impl Role {
     pub fn mine(roles: &RolesView) -> Self {
         match roles.access {
             Access::Admin { .. } => Self::Admin,
-            Access::Member { .. } => Self::Member,
+            Access::Member { .. } | Access::Unknown => Self::Member,
         }
     }
 

@@ -256,7 +256,7 @@ fn no_message_tells_about_a_loading() {
         assert!(serde_json::from_value::<ServerMessage>(frame).is_err());
     }
     let error = json!({"type": "error", "request_id": null, "error": {"code": "preview_failed"}});
-    assert!(serde_json::from_value::<ServerMessage>(error).is_err());
+    assert!(only_known(serde_json::from_value::<ServerMessage>(error).unwrap()).is_err());
 }
 
 /// The heaviest preview: longest four-byte link, longest address and

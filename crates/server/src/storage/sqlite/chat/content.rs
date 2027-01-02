@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{
     Attachment, FileName, MentionSpans, MessageBody, MessageContent, PlaybackNote, QuotedContent,
-    QuotedText, TextContent,
+    QuotedText, TextContent, only_known,
 };
 
 use crate::storage::StoreError;
@@ -56,12 +56,25 @@ pub(super) fn quoted(
 
 /// Note of a playback read as a JSON object (F539).
 pub(super) fn note(note: &str) -> Result<PlaybackNote, StoreError> {
-    decode(serde_json::from_str(note))
+    let note: PlaybackNote = decode(serde_json::from_str(note))?;
+    decode(only_known(note))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// F622: only what a server sends is read with tolerance, not the base.
+    #[test]
+    fn a_note_with_an_unknown_outcome_is_corrupt() {
+        let json = |outcome: &str| {
+            format!(
+                r#"{{"media":"music","video_id":"dQw4w9WgXcQ","title":"a","outcome":"{outcome}"}}"#
+            )
+        };
+        assert!(note(&json("launched")).is_ok());
+        assert!(note(&json("from_the_future")).is_err());
+    }
 
     #[test]
     fn files_are_read_from_their_json_list() {

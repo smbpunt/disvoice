@@ -1,6 +1,7 @@
 //! Music and videos in the admin menu, as the server last told them:
 //! switch and music program in the "Server" tab (F542, F546).
 
+use disvoice_protocol::companion::CompanionFault;
 use disvoice_protocol::{CompanionState, FeatureState};
 
 use super::SelectView;
@@ -42,6 +43,9 @@ pub(super) fn music_program(state: &ServerState, lang: Lang) -> MusicProgramView
     let mut fault = None;
     let lines = match state.music_program() {
         None => vec![MusicProgramText::Reading],
+        Some(CompanionState::Unknown) => {
+            vec![MusicProgramText::Fault(CompanionFault::Unknown)]
+        }
         Some(CompanionState::NotConfigured) => vec![MusicProgramText::NotConfigured],
         Some(CompanionState::Absent) => vec![MusicProgramText::Absent],
         Some(CompanionState::Ready { version, yt_dlp }) => {

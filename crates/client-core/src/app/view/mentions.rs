@@ -19,7 +19,7 @@ use super::SuggestionView;
 pub(super) fn is_mentioned(mentions: &MentionSet, user_id: UserId) -> bool {
     match mentions {
         MentionSet::Users { users } => users.as_slice().contains(&user_id),
-        MentionSet::Everyone => false,
+        MentionSet::Everyone | MentionSet::Unknown => false,
     }
 }
 

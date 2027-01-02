@@ -128,7 +128,9 @@ impl Shown<'_> {
 
     fn sources(&self, kind: ShareSource) -> LauncherBodyView {
         let (none, choose) = match kind {
-            ShareSource::Screen => (LauncherLabel::NoScreen, LauncherLabel::ChooseScreen),
+            ShareSource::Screen | ShareSource::Unknown => {
+                (LauncherLabel::NoScreen, LauncherLabel::ChooseScreen)
+            }
             ShareSource::Window => (LauncherLabel::NoWindow, LauncherLabel::ChooseWindow),
         };
         let sources = match &self.launcher.listing {
@@ -248,7 +250,9 @@ impl Shown<'_> {
         let name = match (title, chosen.map(|chosen| chosen.source)) {
             (Some(title), _) => self.title(title),
             (None, Some(ShareSource::Window)) => self.text(LauncherLabel::SystemWindow),
-            (None, Some(ShareSource::Screen) | None) => self.text(LauncherLabel::SystemSource),
+            (None, Some(ShareSource::Screen | ShareSource::Unknown) | None) => {
+                self.text(LauncherLabel::SystemSource)
+            }
         };
         let opening = self
             .launcher

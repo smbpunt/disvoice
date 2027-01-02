@@ -173,7 +173,9 @@ fn direct(card: &MemberCard, nickname: &str, lang: Lang) -> CardDirectView {
     let why = match direct_availability(card) {
         DirectAvailability::Available => None,
         DirectAvailability::Refused => Some(DirectText::Refuses(nickname.to_owned())),
-        DirectAvailability::Banned => Some(DirectText::CannotWrite(nickname.to_owned())),
+        DirectAvailability::Banned | DirectAvailability::Unknown => {
+            Some(DirectText::CannotWrite(nickname.to_owned()))
+        }
     };
     CardDirectView {
         label: DirectLabel::SendDirect.text(lang).to_owned(),

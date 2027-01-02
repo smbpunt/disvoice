@@ -98,7 +98,8 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::TotalQuotaLocked => "refus inattendu du serveur",
+        | ErrorCode::TotalQuotaLocked
+        | ErrorCode::Unknown => "refus inattendu du serveur",
     };
     format!("{text}. Rien n'a été fait.")
 }

@@ -40,6 +40,7 @@ pub(super) fn write(
     let (everyone, users) = match &resolution.mentions {
         MentionSet::Everyone => (true, &[][..]),
         MentionSet::Users { users } => (false, users.as_slice()),
+        MentionSet::Unknown => (false, &[][..]),
     };
     transaction.execute(
         "UPDATE messages SET mentions_everyone = ?2 WHERE id = ?1",

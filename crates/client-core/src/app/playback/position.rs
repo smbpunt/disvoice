@@ -21,7 +21,10 @@ pub(crate) fn position(
             let elapsed = now.saturating_duration_since(heard.heard_at);
             start.saturating_add(elapsed.saturating_mul(heard.clock.speed.percent()) / 100)
         }
-        PlaybackState::Waiting | PlaybackState::Loading | PlaybackState::Paused => start,
+        PlaybackState::Waiting
+        | PlaybackState::Loading
+        | PlaybackState::Paused
+        | PlaybackState::Unknown => start,
     };
     match duration {
         Some(duration) => position.min(Duration::from_millis(duration.get())),
@@ -57,7 +60,8 @@ fn moves_in(
         PlaybackState::Playing
         | PlaybackState::Waiting
         | PlaybackState::Loading
-        | PlaybackState::Paused => None,
+        | PlaybackState::Paused
+        | PlaybackState::Unknown => None,
     }
 }
 

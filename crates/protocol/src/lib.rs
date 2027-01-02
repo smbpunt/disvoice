@@ -12,12 +12,15 @@ pub mod companion;
 mod constants;
 mod error;
 pub mod h264;
+mod known;
 mod messages;
+mod received;
 mod types;
 
-pub use auth::{AUTH_DOMAIN, auth_payload};
+pub use auth::{AUTH_DOMAIN, auth_payload, is_accepted_version};
 pub use constants::*;
 pub use error::{ErrorCode, ValidationError};
+pub use known::{UnknownValue, only_known};
 pub use messages::auth::AuthRequest;
 pub use messages::client::ClientMessage;
 pub use messages::config_events::ConfigEvent;
@@ -42,6 +45,7 @@ pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageRep
 pub use messages::theme::{ThemeEvent, ThemeRequest};
 pub use messages::video::{VideoEvent, VideoRequest};
 pub use messages::welcome::Welcome;
+pub use received::{Malformed, MessageReader};
 pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
     AvatarSizeRule,

@@ -135,7 +135,8 @@ impl AppModel {
                 }
                 ShareStopReason::Stopped
                 | ShareStopReason::SourceClosed
-                | ShareStopReason::LeftVoice => {}
+                | ShareStopReason::LeftVoice
+                | ShareStopReason::Unknown => {}
             }
         }
         commands

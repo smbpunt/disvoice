@@ -16,7 +16,9 @@ use common::settings::OPEN_DEFAULTS;
 use common::start;
 use disvoice_client_core::{ConnectError, Connection};
 use disvoice_protocol::companion::{CompanionAuth, CompanionRefusal, FromCompanion, ToCompanion};
-use disvoice_protocol::{ErrorCode, FeatureState, PROTOCOL_VERSION, Signature};
+use disvoice_protocol::{
+    ErrorCode, FeatureState, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, Signature,
+};
 use disvoice_server::Config;
 use files_common::Session;
 use music_common::{KEY, Program, connected, declared, key, other_key, ready};
@@ -29,10 +31,10 @@ const VERSION: CompanionRefusal = CompanionRefusal::UnsupportedVersion;
 const FORGED: CompanionRefusal = CompanionRefusal::InvalidSignature;
 const TOO_MANY: CompanionRefusal = CompanionRefusal::TooManyAttempts;
 
-/// The declared key, by a program of another version.
-fn of_another_version(program: &Program) -> CompanionAuth {
+/// The declared key, by a program under the minimum (F623).
+fn outdated(program: &Program) -> CompanionAuth {
     CompanionAuth {
-        protocol_version: PROTOCOL_VERSION + 1,
+        protocol_version: OLDEST_PROTOCOL_VERSION - 1,
         ..program.proof(&key())
     }
 }
@@ -51,7 +53,7 @@ async fn a_program_set_up_wrong_is_told_why_and_blocks_nobody() {
     for _ in 0..2 {
         let wrong_key = Program::refused(server, |p| p.proof(&other_key())).await;
         assert_eq!(wrong_key, UNKNOWN);
-        assert_eq!(Program::refused(server, of_another_version).await, VERSION);
+        assert_eq!(Program::refused(server, outdated).await, VERSION);
         let unsigned = |program: &Program| CompanionAuth {
             signature: Signature::from_bytes([1; 64]),
             ..program.proof(&key())
@@ -64,6 +66,24 @@ async fn a_program_set_up_wrong_is_told_why_and_blocks_nobody() {
     assert_eq!(music(&bench, "alice").await, FeatureState::Disabled);
     let _program = Program::connect(server, &key()).await;
     assert_eq!(music(&bench, "bob").await, FeatureState::Enabled);
+    bench.server.shutdown().await;
+}
+
+/// F623: a program of an accepted or newer version is let in, its proof made
+/// for its own version.
+#[tokio::test]
+async fn a_newer_program_is_let_in() {
+    let bench = Bench::with_channels(&declared()).await;
+    for version in [
+        OLDEST_PROTOCOL_VERSION,
+        PROTOCOL_VERSION,
+        PROTOCOL_VERSION + 1,
+    ] {
+        let mut program = Program::open(bench.server.local_addr()).await;
+        let proof = program.proof_of(&key(), version);
+        program.send(&FromCompanion::Auth(proof)).await;
+        assert_eq!(program.next().await, ToCompanion::Accepted, "{version}");
+    }
     bench.server.shutdown().await;
 }
 

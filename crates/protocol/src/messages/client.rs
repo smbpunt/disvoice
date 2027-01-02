@@ -1,7 +1,9 @@
 //! Messages sent by the client.
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::known::only_known;
 use crate::messages::auth::AuthRequest;
 use crate::messages::config_requests::ConfigRequest;
 use crate::messages::direct_requests::DirectRequest;
@@ -33,7 +35,7 @@ use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
 
 /// Message from the client to the server, tagged by the `type` field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", remote = "Self")]
 pub enum ClientMessage {
     // --- Connection ---
     /// Answer to the `hello` challenge: first and only message accepted
@@ -368,4 +370,17 @@ pub enum ClientMessage {
     /// Settings of the channels (F604, F611); in JSON, tagged by `type`.
     #[serde(untagged)]
     Settings(SettingsRequest),
+}
+
+impl Serialize for ClientMessage {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// Strict (F622): the server refuses what it does not know.
+impl<'de> Deserialize<'de> for ClientMessage {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        only_known(Self::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
 }

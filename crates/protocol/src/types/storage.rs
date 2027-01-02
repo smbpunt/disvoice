@@ -31,6 +31,9 @@ pub enum Retention {
     /// 365 days.
     #[serde(rename = "days_365")]
     Days365,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Which quota is reached (F259). In JSON: `"server"` or `"member"`.
@@ -41,6 +44,9 @@ pub enum QuotaScope {
     Server,
     /// Quota of the member.
     Member,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Rule for an age in days: 1 to 3,650.
@@ -127,6 +133,9 @@ pub enum QuotaSource {
     /// Set by an environment variable of the server: not modifiable by
     /// the protocol nor by the configuration file.
     Environment,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Storage alert shown to admins (F260).
@@ -141,6 +150,9 @@ pub enum StorageAlert {
     None,
     /// Total quota or disk at the threshold or more.
     NearLimit(NearLimit),
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Shares of the total quota and of the disk used, at least one of them at

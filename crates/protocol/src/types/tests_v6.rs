@@ -5,8 +5,9 @@ use serde_json::json;
 
 use crate::*;
 
-fn rejects<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> bool {
-    serde_json::from_value::<T>(value).is_err()
+/// Unreadable, or holding something unknown to this version (F622).
+fn rejects<T: serde::de::DeserializeOwned + serde::Serialize>(value: serde_json::Value) -> bool {
+    !serde_json::from_value::<T>(value).is_ok_and(|read| only_known(read).is_ok())
 }
 
 fn file_id(id: u64) -> FileId {
@@ -290,7 +291,7 @@ fn file_name_refuses_misleading_characters() {
 }
 
 /// Values at the bounds are read, values just outside are refused.
-fn check_bounds<T: serde::de::DeserializeOwned>(
+fn check_bounds<T: serde::de::DeserializeOwned + serde::Serialize>(
     inside: &[serde_json::Value],
     outside: &[serde_json::Value],
 ) {

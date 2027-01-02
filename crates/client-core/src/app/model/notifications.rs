@@ -289,6 +289,7 @@ impl AppModel {
         let (named, everyone) = match &message.mentions {
             MentionSet::Users { users } => (users.contains(me), false),
             MentionSet::Everyone => (false, place == MessagePlace::Channel),
+            MentionSet::Unknown => (false, false),
         };
         let prefs = &self.notifications.prefs;
         Some(Incoming {

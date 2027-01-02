@@ -1,12 +1,15 @@
 //! Files attached to messages: names, sizes and kinds (F231 to
 //! F239).
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::constants::{
     DEFAULT_MAX_FILE_BYTES, MAX_FILE_BYTES, MAX_FILE_NAME_CHARS, MAX_PIXEL_SIZE,
     MAX_THUMBNAIL_BYTES, MIN_MAX_FILE_BYTES,
 };
+use crate::known::is_known;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::ids::FileId;
 use crate::types::text::{Alphabet, BoundedText, Edges, Lines, TextRule};
@@ -115,6 +118,27 @@ pub enum FileKind {
     },
 }
 
+/// Words of the field `type` of a [`FileKind`].
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum FileKindWord {
+    File,
+    Image,
+}
+
+/// Reads the kind of a file of a message: a kind or an image format that this
+/// version does not know is any file, to download (F243).
+fn known_kind<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FileKind, D::Error> {
+    let kind = Value::deserialize(deserializer)?;
+    let word = |field| kind.get(field).and_then(Value::as_str);
+    let newer = word("type").is_some_and(|word| !is_known::<FileKindWord>(word))
+        || word("format").is_some_and(|word| !is_known::<ImageFormat>(word));
+    if newer {
+        return Ok(FileKind::File);
+    }
+    FileKind::deserialize(kind).map_err(D::Error::custom)
+}
+
 /// File attached to a message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attachment {
@@ -125,6 +149,7 @@ pub struct Attachment {
     /// Size of the file.
     pub size: FileSize,
     /// Image or other file.
+    #[serde(deserialize_with = "known_kind")]
     pub kind: FileKind,
 }
 

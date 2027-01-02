@@ -162,7 +162,7 @@ pub(crate) static NO_SPANS: LazyLock<MentionSpans> = LazyLock::new(MentionSpans:
 pub(crate) fn written(content: &MessageContent) -> (&str, &MentionSpans) {
     match content {
         MessageContent::Text(content) => (content.body_text(), content.mention_spans()),
-        MessageContent::Playback(_) => ("", &NO_SPANS),
+        MessageContent::Playback(_) | MessageContent::Unknown => ("", &NO_SPANS),
     }
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn written(content: &MessageContent) -> (&str, &MentionSpans) {
 pub(crate) fn written_quote(content: &QuotedContent) -> (&str, &MentionSpans) {
     match content {
         QuotedContent::Text(content) => (content.body_text(), content.mention_spans()),
-        QuotedContent::Playback(_) => ("", &NO_SPANS),
+        QuotedContent::Playback(_) | QuotedContent::Unknown => ("", &NO_SPANS),
     }
 }
 

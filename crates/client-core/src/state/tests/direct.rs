@@ -97,6 +97,32 @@ fn welcome_unread_of_a_conversation_are_not_doubled_by_its_page() {
     assert!(!state.conversations().awaits_announced());
 }
 
+/// F622: a page that holds nothing this version knows gives no bound to go on
+/// from: it is not asked again without end.
+#[test]
+fn a_page_of_unknown_conversations_is_the_last_one() {
+    let mut welcome = welcome();
+    welcome.server.unread.push(UnreadCount {
+        channel_id: place(BOB_PLACE),
+        count: 2,
+        mentions: 0,
+        everyone_mentions: 0,
+        replies: 0,
+    });
+    let answer = |conversations| {
+        ServerMessage::Direct(DirectEvent::Conversations {
+            request_id: RequestId(1),
+            conversations: ConversationList::new(conversations).unwrap(),
+            state: HistoryState::More,
+        })
+    };
+    let mut state = ServerState::from_welcome(&welcome);
+    state.apply(&answer(vec![direct(41, with_bob(), 2_000, (None, 0))]));
+    assert!(state.conversations().awaits_announced());
+    state.apply(&answer(Vec::new()));
+    assert!(!state.conversations().awaits_announced());
+}
+
 /// F325: hidden, the conversation leaves the list with what was loaded;
 /// it comes back, with its unread, at the next message.
 #[test]

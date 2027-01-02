@@ -48,7 +48,11 @@ impl Candidate {
     pub(crate) fn tickable(&self) -> bool {
         match self.direct {
             None | Some(DirectAvailability::Available) => true,
-            Some(DirectAvailability::Refused | DirectAvailability::Banned) => false,
+            Some(
+                DirectAvailability::Refused
+                | DirectAvailability::Banned
+                | DirectAvailability::Unknown,
+            ) => false,
         }
     }
 }

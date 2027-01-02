@@ -24,6 +24,9 @@ pub enum MessageContent {
     Text(TextContent),
     /// Music or video launched in a voice channel (F539).
     Playback(PlaybackNote),
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl MessageContent {
@@ -32,19 +35,19 @@ impl MessageContent {
         Self::Text(TextContent::text(body))
     }
 
-    /// What a person wrote; `None` for a note.
+    /// What a person wrote; `None` for a note or something unknown.
     pub fn as_text(&self) -> Option<&TextContent> {
         match self {
             Self::Text(content) => Some(content),
-            Self::Playback(_) => None,
+            Self::Playback(_) | Self::Unknown => None,
         }
     }
 
-    /// Files, in the order of sending; a note has none.
+    /// Files, in the order of sending; only a text has some.
     pub fn attachments(&self) -> &[Attachment] {
         match self {
             Self::Text(content) => content.attachments(),
-            Self::Playback(_) => &[],
+            Self::Playback(_) | Self::Unknown => &[],
         }
     }
 }
@@ -217,6 +220,9 @@ pub enum QuotedContent {
     Text(QuotedText),
     /// Note of a playback, whole.
     Playback(PlaybackNote),
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl QuotedContent {
@@ -225,11 +231,11 @@ impl QuotedContent {
         Self::Text(QuotedText::text(body))
     }
 
-    /// The quoted text; `None` for a note.
+    /// The quoted text; `None` for a note or something unknown.
     pub fn as_text(&self) -> Option<&QuotedText> {
         match self {
             Self::Text(content) => Some(content),
-            Self::Playback(_) => None,
+            Self::Playback(_) | Self::Unknown => None,
         }
     }
 
@@ -238,6 +244,7 @@ impl QuotedContent {
         match content {
             MessageContent::Text(content) => Self::Text(QuotedText::of(content)),
             MessageContent::Playback(note) => Self::Playback(note.clone()),
+            MessageContent::Unknown => Self::Unknown,
         }
     }
 }

@@ -11,8 +11,7 @@ license.workspace = true
 emojis.workspace = true
 hex.workspace = true
 serde.workspace = true
-thiserror.workspace = true
-unicode-general-category.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-general-category.workspace = true

@@ -204,6 +204,7 @@ impl ChannelChat {
             }
             MentionSet::Users { .. } => false,
             MentionSet::Everyone => self.everyone_ids.insert(message.id),
+            MentionSet::Unknown => false,
         };
         let latest = self
             .last_mentioned

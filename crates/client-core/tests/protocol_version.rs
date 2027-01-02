@@ -1,7 +1,6 @@
-//! T119, T141, T153, T166, T197, T204, T237, T257, T267: a version 17 client refuses a server
-//! that announces the previous version in its `hello`, before sending anything. The server
-//! side (an older client refused by the server) is in
-//! `crates/server/tests/protocol_v17.rs`.
+//! T119, T141, T153, T166, T197, T204, T237, T257, T267, T283: a client refuses a server
+//! whose `hello` announces a version under its minimum, before sending anything, and no
+//! other (F623). The server side is in `crates/server/tests/protocol_v18.rs`.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,7 +9,8 @@ use disvoice_client_core::{
     ConnectError, ConnectRequest, Identity, KnownServers, ServerAddress, connect,
 };
 use disvoice_protocol::{
-    Challenge, Nickname, PROTOCOL_VERSION, ServerAccess, ServerMessage, ServerName,
+    Challenge, ErrorCode, Nickname, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, ServerAccess,
+    ServerMessage, ServerName,
 };
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use futures_util::{SinkExt, StreamExt};
@@ -22,6 +22,9 @@ use tokio_tungstenite::tungstenite::Message;
 
 /// Settings of a server open to everyone.
 const OPEN_DEFAULTS: &str = include_str!("../../server/tests/open_defaults.toml");
+
+/// Refusal of a server that is full.
+const FULL: &str = r#"{"type":"error","request_id":1,"error":{"code":"server_full"}}"#;
 
 /// A real server: it writes the certificate the old server reuses.
 async fn real_server(data: &Path) -> RunningServer {
@@ -35,10 +38,12 @@ async fn real_server(data: &Path) -> RunningServer {
         .unwrap()
 }
 
-/// A server speaking version 16: TLS with the real certificate, WebSocket,
-/// `hello` with version 16, then whatever the client sends is kept.
-async fn version_sixteen_server(
+/// A server speaking this version: TLS with the real certificate, WebSocket,
+/// `hello`, then the frames of the client are counted. The first one gets a
+/// message of no version, then a refusal.
+async fn server_of_version(
     data: &Path,
+    protocol_version: u32,
 ) -> (std::net::SocketAddr, tokio::task::JoinHandle<usize>) {
     let certificate = CertificateDer::from_pem_file(data.join("cert.pem")).unwrap();
     let key = PrivateKeyDer::from_pem_file(data.join("key.pem")).unwrap();
@@ -57,18 +62,21 @@ async fn version_sixteen_server(
         let tls = acceptor.accept(tcp).await.unwrap();
         let mut ws = tokio_tungstenite::accept_async(tls).await.unwrap();
         let hello = ServerMessage::Hello {
-            protocol_version: 16,
+            protocol_version,
             server_name: ServerName::new("Ancien").unwrap(),
             access: ServerAccess::Public,
             challenge: Challenge::from_bytes([5; 32]),
         };
         let text = serde_json::to_string(&hello).unwrap();
         ws.send(Message::text(text)).await.unwrap();
-        // Frames of the client until it closes: it must send none.
+        // Frames of the client until it closes.
         let mut frames = 0;
         while let Some(Ok(message)) = ws.next().await {
             if matches!(message, Message::Text(_)) {
                 frames += 1;
+                for answer in [r#"{"type":"from_the_future","user_id":4}"#, FULL] {
+                    ws.send(Message::text(answer)).await.unwrap();
+                }
             }
         }
         frames
@@ -76,12 +84,10 @@ async fn version_sixteen_server(
     (address, serving)
 }
 
-#[tokio::test]
-async fn a_version_sixteen_server_is_refused() {
-    assert_eq!(PROTOCOL_VERSION, 17);
-    let data = tempfile::tempdir().unwrap();
-    let real = real_server(data.path()).await;
-    let (address, serving) = version_sixteen_server(data.path()).await;
+/// What a client gets from a server of this version, and how many frames it
+/// sent.
+async fn attempt(data: &Path, protocol_version: u32) -> (Option<ConnectError>, usize) {
+    let (address, serving) = server_of_version(data, protocol_version).await;
     let dir = tempfile::tempdir().unwrap();
     let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
     let request = ConnectRequest {
@@ -91,17 +97,40 @@ async fn a_version_sixteen_server_is_refused() {
     };
     let mut known = KnownServers::load(dir.path()).unwrap();
     let refused = connect(&request, &identity, &mut known).await.err();
+    (refused, serving.await.unwrap())
+}
+
+#[tokio::test]
+async fn a_server_under_the_minimum_is_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let real = real_server(data.path()).await;
+    let outdated = OLDEST_PROTOCOL_VERSION - 1;
+    let (refused, sent) = attempt(data.path(), outdated).await;
     assert!(
-        matches!(
-            refused,
-            Some(ConnectError::UnsupportedVersion { server: 16 })
-        ),
+        matches!(refused, Some(ConnectError::UnsupportedVersion { server }) if server == outdated),
         "{refused:?}"
     );
-    assert_eq!(
-        serving.await.unwrap(),
-        0,
-        "no `auth` sent to the old server"
-    );
+    assert_eq!(sent, 0, "no `auth` sent to the old server");
+    real.shutdown().await;
+}
+
+/// F623: a newer server gets the `auth`, and its answer counts; F622: what it
+/// says before that the client does not know is ignored.
+#[tokio::test]
+async fn a_newer_server_decides_by_itself() {
+    let data = tempfile::tempdir().unwrap();
+    let real = real_server(data.path()).await;
+    for version in [
+        OLDEST_PROTOCOL_VERSION,
+        PROTOCOL_VERSION,
+        PROTOCOL_VERSION + 1,
+    ] {
+        let (refused, sent) = attempt(data.path(), version).await;
+        assert!(
+            matches!(refused, Some(ConnectError::Rejected(ErrorCode::ServerFull))),
+            "{version}: {refused:?}"
+        );
+        assert_eq!(sent, 1, "{version}");
+    }
     real.shutdown().await;
 }

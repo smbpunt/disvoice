@@ -176,7 +176,7 @@ fn said(playing: &PlayingNow, left: Option<Duration>, lang: Lang) -> Option<Stri
         (Some(PlaybackHold::Refused { .. }), None) => PlaybackLabel::HeldRefused,
         (Some(PlaybackHold::Lost), _) => PlaybackLabel::HeldLost,
         (Some(PlaybackHold::Ready), _) => PlaybackLabel::HeldReady,
-        (None, _) => banner::state_label(playing.clock.clock.state)?,
+        (None | Some(PlaybackHold::Unknown), _) => banner::state_label(playing.clock.clock.state)?,
     };
     Some(label.text(lang).to_owned())
 }

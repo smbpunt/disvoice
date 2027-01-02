@@ -23,7 +23,7 @@ impl LauncherTab {
     /// The tab of a kind of share.
     pub(crate) fn of(source: ShareSource) -> Self {
         match source {
-            ShareSource::Screen => Self::Screens,
+            ShareSource::Screen | ShareSource::Unknown => Self::Screens,
             ShareSource::Window => Self::Windows,
         }
     }

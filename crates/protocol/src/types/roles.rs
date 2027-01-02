@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::{MAX_CHANGED_MEMBERS, MAX_ROLE_NAME_CHARS, MAX_ROLES};
 use crate::error::ValidationError;
+use crate::known::{Named, known_list};
 use crate::types::ids::{RoleId, UserId};
 use crate::types::lists::{BoundedList, ListRule, unique_by};
 use crate::types::text::{BoundedText, Edges, Lines, TextRule};
@@ -66,6 +67,9 @@ pub enum RoleColor {
     Yellow,
     /// Gray.
     Gray,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl RoleColor {
@@ -132,6 +136,11 @@ impl ServerRight {
     ];
 }
 
+impl Named for ServerRight {
+    type Word = Self;
+    const AT: &'static str = "";
+}
+
 /// Rule for a set of rights: each once.
 #[derive(Debug)]
 pub enum ServerRightsRule {}
@@ -170,6 +179,11 @@ pub enum Protection {
     ManageMembers,
     /// They give roles: none of theirs can be taken back.
     GiveRoles,
+}
+
+impl Named for Protection {
+    type Word = Self;
+    const AT: &'static str = "";
 }
 
 /// Rule for the protections of a member: each once.
@@ -236,6 +250,7 @@ pub struct Standing {
     /// Their roles, the highest first: the first one is shown with them.
     pub roles: HeldRoles,
     /// What protects them from those who are not admins.
+    #[serde(deserialize_with = "known_list")]
     pub protections: Protections,
 }
 
@@ -285,6 +300,11 @@ pub struct RoleInfo {
     pub kind: RoleKind,
 }
 
+impl Named for RoleInfo {
+    type Word = RoleKind;
+    const AT: &'static str = "/kind";
+}
+
 /// Rule for the roles of a server: each once.
 #[derive(Debug)]
 pub enum RoleListRule {}
@@ -310,6 +330,7 @@ pub struct RoleSettings {
     #[serde(deserialize_with = "Option::deserialize")]
     pub parent_id: Option<RoleId>,
     /// Rights it gives by itself, without those of its parent.
+    #[serde(deserialize_with = "known_list")]
     pub rights: ServerRights,
 }
 
@@ -345,16 +366,21 @@ pub enum Access {
     /// What their roles give.
     Member {
         /// Their rights on the server, parents included.
+        #[serde(deserialize_with = "known_list")]
         rights: ServerRights,
         /// Roles they may give now (F594), the highest first.
         may_give: RoleIds,
     },
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Roles of the server as the session sees them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RolesView {
     /// Every role, the highest first.
+    #[serde(deserialize_with = "known_list")]
     pub list: RoleList,
     /// What the session may do.
     pub access: Access,

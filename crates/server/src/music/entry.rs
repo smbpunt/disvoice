@@ -33,7 +33,7 @@ pub(super) enum Turned {
     Away(CompanionRefusal),
     /// It is no longer there: a program of another version leaves as soon as
     /// it reads `hello`.
-    #[error("it left before proving its key: perhaps not the version of the server")]
+    #[error("it left before proving its key: perhaps this server is too old for it")]
     Gone,
     /// What it sent is not of this protocol, or did not come in time.
     #[error("not a music program")]
@@ -114,7 +114,7 @@ async fn prove(
     }
     let auth = match first {
         First::Auth(auth) => *auth,
-        First::OtherVersion => return Err(Turned::Away(CompanionRefusal::UnsupportedVersion)),
+        First::Outdated => return Err(Turned::Away(CompanionRefusal::UnsupportedVersion)),
         First::Unreadable => return Err(Turned::Stranger),
     };
     let expected = Expected {

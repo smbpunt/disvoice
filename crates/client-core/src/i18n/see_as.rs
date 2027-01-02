@@ -85,6 +85,8 @@ pub(crate) enum SeeAsReason {
     Unseen(Vec<String>, SeeAsPlace),
     /// Music and videos are off for the whole server.
     SwitchedOff,
+    /// For a reason that only a newer version knows.
+    Unknown,
 }
 
 impl SeeAsReason {

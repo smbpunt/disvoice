@@ -7,9 +7,11 @@ use crate::i18n::{ErrorText, Lang};
 
 pub(crate) fn label(label: ShareLabel) -> &'static str {
     match label {
-        ShareLabel::Own(ShareSource::Screen) => "You are sharing your screen",
+        ShareLabel::Own(ShareSource::Screen | ShareSource::Unknown) => {
+            "You are sharing your screen"
+        }
         ShareLabel::Own(ShareSource::Window) => "You are sharing a window",
-        ShareLabel::OwnTitle(ShareSource::Screen) => "Your screen",
+        ShareLabel::OwnTitle(ShareSource::Screen | ShareSource::Unknown) => "Your screen",
         ShareLabel::OwnTitle(ShareSource::Window) => "Your window",
         ShareLabel::Announcing => "Announcing the share…",
         ShareLabel::SilentWhileWatching => "No sound while you watch the video",
@@ -80,12 +82,16 @@ pub(crate) fn text(text: &ShareText) -> String {
             )
         }
         ShareText::SharedBy(Some(ShareSource::Window), name) => format!("{name}'s window"),
-        ShareText::SharedBy(Some(ShareSource::Screen) | None, name) => format!("{name}'s screen"),
+        ShareText::SharedBy(Some(ShareSource::Screen | ShareSource::Unknown) | None, name) => {
+            format!("{name}'s screen")
+        }
         ShareText::WindowTitle(name) => format!("{name} — screen share"),
         ShareText::OpenInWindow(name) => format!("{name}'s share is open in a window"),
         ShareText::Watching(name) => format!("Watching {name}'s share"),
         ShareText::WatchingSeveral(count) => format!("Watching {count} shares"),
-        ShareText::Sharing(name, ShareSource::Screen) => format!("{name} is sharing their screen"),
+        ShareText::Sharing(name, ShareSource::Screen | ShareSource::Unknown) => {
+            format!("{name} is sharing their screen")
+        }
         ShareText::Sharing(name, ShareSource::Window) => format!("{name} is sharing a window"),
         ShareText::Watchers(names) => match names.as_slice() {
             [] => "Nobody is watching".to_owned(),

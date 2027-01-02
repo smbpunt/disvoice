@@ -94,7 +94,8 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal => false,
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => false,
     }
 }
 

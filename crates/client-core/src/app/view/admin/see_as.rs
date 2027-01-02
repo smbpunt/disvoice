@@ -196,6 +196,7 @@ impl Page<'_> {
                 SeeAsReason::Thanks(self.role_name(*role_id), self.place(*from))
             }
             AccessGrant::Moved => SeeAsReason::Moved,
+            AccessGrant::Unknown => SeeAsReason::Unknown,
         }
     }
 
@@ -209,6 +210,7 @@ impl Page<'_> {
                 SeeAsReason::Unseen(named(roles.as_slice()), self.place(*from))
             }
             AccessLack::SwitchedOff => SeeAsReason::SwitchedOff,
+            AccessLack::Unknown => SeeAsReason::Unknown,
         }
     }
 

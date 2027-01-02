@@ -20,6 +20,9 @@ pub(crate) fn text(text: &AgreementText) -> String {
         AgreementText::Opened(shown) => channels(shown, "will be visible to more people"),
         AgreementText::Shortened(shown) => channels(shown, "will be kept for less time"),
         AgreementText::Closed(shown) => channels(shown, "will no longer be visible to some"),
+        AgreementText::Unknown => "This version cannot show the consequences of this change. \
+             Update Disvoice to make it."
+            .to_owned(),
         AgreementText::DeleteRole(role) => format!("Delete the role “{role}”?"),
         AgreementText::Holders(1) => "1 member loses this role.".to_owned(),
         AgreementText::Holders(count) => format!("{count} members lose this role."),

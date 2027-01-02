@@ -24,7 +24,7 @@ fn outcome_to_sql(outcome: PlaybackOutcome) -> &'static str {
         PlaybackOutcome::Launched => "launched",
         PlaybackOutcome::Blocked => "blocked",
         PlaybackOutcome::Live => "live",
-        PlaybackOutcome::Failed => "failed",
+        PlaybackOutcome::Failed | PlaybackOutcome::Unknown => "failed",
     }
 }
 

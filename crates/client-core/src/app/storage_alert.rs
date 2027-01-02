@@ -38,7 +38,7 @@ pub(crate) fn banner_shown(
     now: Timestamp,
 ) -> bool {
     match alert {
-        StorageAlert::None => false,
+        StorageAlert::None | StorageAlert::Unknown => false,
         StorageAlert::NearLimit(near) => !closed
             .is_some_and(|closed| closed.threshold == near.threshold() && closed.hides_at(now)),
     }

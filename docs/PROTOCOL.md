@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **17** (`PROTOCOL_VERSION`, V1.16). La version 17 remplace « membre ou admin » par des rôles : leur liste, leurs droits, qui les porte (F592 à F600 ; « Rôles »). Elle retire `set_role`, `role_changed` et le champ `role`. Un client en version 16 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 16 a ajouté pour les admins les membres hors ligne, avec la date de leur dernier passage, et les bannissements (F584, F586 ; « Membres hors ligne et bannissements »). La version 15 a séparé la musique et les vidéos d'un canal vocal, chacune avec sa file de 200 éléments, annoncé les files par différences, retiré le volume commun et préparé la musique retenue, la note d'une playlist et les refus de YouTube (F514 à F564 ; « Musique et vidéos », « Programme de musique ») ; `history` nomme aussi les épinglés. La version 14 a ajouté la musique et les vidéos YouTube dans un canal vocal (F514 à F549) et la connexion du programme de musique ; depuis, un message du chat dit son genre, texte ou note de lecture, et une piste vocale dit si elle porte un membre ou la musique. La version 13 a ajouté le thème du serveur, avec son image de fond (F506 à F513 ; « Thème du serveur »). La version 12 a ajouté de quoi recevoir plusieurs vidéos à la fois : liste des vues, rôle de chaque piste, version légère, webcams, spectateurs d'un partage et limites des vidéos (F456 à F487 ; « Partage d'écran », « Vidéos »). Elle a retiré `watch_share`, `unwatch_share`, `share_bitrate_changed` et `share_max_bitrate`. La version 11 a ajouté la parole prioritaire d'un admin et son atténuation (F429 à F441 ; « Parole prioritaire »). La version 10 a ajouté les aperçus de liens : l'aperçu porté par un message, son ajout et son retrait en direct, et leurs réglages (F381 à F428 ; « Aperçus de liens »). La version 9 a ajouté les messages privés et les groupes, le blocage et le refus des messages privés, la recherche de membres, la photo du serveur et la désactivation de ces fonctions par le serveur (F315 à F378 ; « Messages privés », « Photo du serveur »). La version 8 a ajouté le profil des membres : pseudo modifiable, statut et visibilité, accroche, liens, photo de profil, fiche, nombre de membres, et les plages de mention qui suivent les renommages (F277 à F314 ; « Profil », « Plages de mention »). La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **18** (`PROTOCOL_VERSION`, V1.17), la plus ancienne acceptée : **18** (`OLDEST_PROTOCOL_VERSION`). Règles d'une version à l'autre : « Compatibilité entre versions ». Ce que chaque version a apporté : « Versions du protocole ».
 
 ## Transport
 
@@ -29,9 +29,56 @@ Après `welcome`, chaque requête reçoit exactement une réponse portant son `r
 {"type": "ack", "request_id": 12}
 ```
 
+## Compatibilité entre versions
+
+Depuis la version 18, un client, un bot, un MCP ou un programme de musique parle avec un serveur plus récent, et l'inverse, tant qu'aucun n'est sous le minimum de l'autre.
+
+### Versions acceptées (F623)
+
+- `PROTOCOL_VERSION` augmente à chaque changement du protocole, même quand il ne fait qu'ajouter. `OLDEST_PROTOCOL_VERSION` est la plus ancienne encore acceptée ; elle n'augmente qu'à une rupture.
+- Une seule règle des deux côtés (`is_accepted_version`) : chacun refuse ce qui est **sous son minimum**, et jamais une version plus récente que la sienne. Le plus récent des deux sait ce que l'autre comprend ; c'est donc lui qui tranche.
+- Le client lit la version du serveur dans `hello`. Trop ancienne : il ferme sans rien signer, et c'est le serveur qu'il faut mettre à jour. Le serveur lit celle du client dans `auth`. Trop ancienne : `unsupported_version`, et c'est le client qu'il faut mettre à jour.
+- Le programme de musique suit la même règle, avec son `hello`, son `auth` et le refus `unsupported_version`. Sa signature couvre la version qu'il annonce : le serveur la vérifie avec cette version, pas avec la sienne.
+- Personne n'essaie de nouveau dans une version plus basse.
+
+### Premières trames, figées
+
+`hello`, `auth` et le refus `unsupported_version` se lisent entre **toutes** les versions à venir, rupture comprise : sans eux, aucun côté ne peut dire à l'autre de se mettre à jour. Leurs champs actuels gardent leur nom, leur forme et leurs bornes ; on peut seulement en ajouter, que l'autre côté ignore. Dans `auth`, un client n'écrit que des valeurs connues de la version lue dans `hello` (un statut ajouté plus tard, par exemple). Cela vaut aussi pour le programme de musique. Le test `the_first_frames_are_read_by_every_version` garde ces trames telles quelles.
+
+### Ce que lit un client (F622)
+
+Un client, et le programme de musique, lisent ce qu'envoie un serveur plus récent sans se déconnecter :
+
+| Ce que le client ne connaît pas | Ce qu'il en fait |
+| --- | --- |
+| champ | ignoré |
+| message (`type`) | ignoré, noté une fois au journal par connexion |
+| message sur une chose inconnue : média d'une lecture, emoji d'une réaction, session WebRTC, genre d'une conversation ouverte ou d'un aperçu ajouté | ignoré et noté, comme un type inconnu |
+| valeur : code d'erreur, raison, état, statut, couleur, durée, contenu d'un message ou d'une citation… | lue `Unknown`, sans ses champs |
+| élément d'une liste : droit, protection, réglage d'action, lien, genre de canal ou de rôle, genre de conversation, lecture, réaction, version ou vue d'une vidéo | retiré de la liste |
+| action dans `ChannelActions` | retirée : jamais permise |
+| `access` des rôles | aucun droit |
+| genre d'un fichier, format d'une image | fichier quelconque, à télécharger |
+| format de l'image de fond, genre d'un aperçu porté par un message | comme s'il n'y en avait pas |
+| définition inconnue, ou plus grande que les siennes, et cadence inconnue dans `video_limits` | la plus proche qu'il connaît, en dessous |
+
+Un message d'un type connu mais **mal formé** (champ absent, mauvais type JSON, valeur hors bornes) ferme toujours la connexion. Un seul endroit fait la différence : `MessageReader`, dans `crates/protocol`.
+
+### Ce que lit le serveur
+
+Le serveur reste strict : un type ou une valeur inconnus d'un client, ou du programme de musique, sont refusés en entier (`malformed_message`) et rien ne change. `Unknown` n'a pas de forme écrite : aucun côté ne peut l'envoyer. Seul un champ inconnu est ignoré.
+
+### Faire évoluer le protocole
+
+- **Ajout** : un message, un champ avec une valeur par défaut, ou une valeur d'une liste ci-dessus. `PROTOCOL_VERSION` augmente, `OLDEST_PROTOCOL_VERSION` ne bouge pas.
+- **Valeurs fermées** : celles qui n'ont que deux états (`FeatureState`, `GifLibraryState`, `PinState`, `ServerMute`, `SpeechRight`, `ShareAudio`, `ChannelFormatting`, parole en cours, page complète ou non…), ainsi que `BanExpiry`, `SettingsScope` et le média d'une note de lecture. Une valeur de plus y serait mal formée pour un ancien client : on ajoute un champ, un type ou un genre de message à côté.
+- **Genre de canal ou de conversation** : le client retire le canal ou la conversation de ses listes, mais ne reconnaît pas ce qui s'y passe ensuite (messages, non-lus, `conversation_updated`, qui ne dit pas le genre). Un serveur qui ajoute un genre n'envoie donc rien de ces lieux à un client plus ancien, dont il connaît la version par `auth`.
+- **Bornes** : une longueur, un nombre ou une taille de liste au-dessus du maximum connu reste mal formé. Un serveur qui relève un maximum ne l'envoie pas à un client plus ancien, dont il connaît la version par `auth` ; sinon, c'est une rupture.
+- **Rupture** : retirer ou renommer un message ou un champ, en changer le sens, rendre un champ obligatoire. `OLDEST_PROTOCOL_VERSION` augmente.
+
 ## Types partagés
 
-Toutes les valeurs sont validées à la désérialisation, côté client comme côté serveur. Une valeur hors bornes rend la trame entière invalide (`malformed_message`).
+Toutes les valeurs sont validées à la désérialisation, côté client comme côté serveur. Une valeur hors bornes rend la trame entière invalide : `malformed_message` du serveur, connexion fermée par le client. Une valeur inconnue dans ce qu'envoie le serveur suit « Compatibilité entre versions ».
 
 | Type | JSON | Règle |
 | --- | --- | --- |
@@ -64,8 +111,8 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `HistoryState` | chaîne | `"more"` (il reste des messages de ce côté de la page) ou `"complete"` |
 | `HistoryMode` | chaîne | `"full"` (historique complet) ou `"since_join"` (depuis l'arrivée, par défaut) (F53) |
 | `ChannelAction` | chaîne | ce qu'on fait dans un canal (F604) : `"view"` (voir et rejoindre), `"write"`, `"react"`, `"send_files"`, `"mention_everyone"`, puis, dans un canal vocal seulement, `"speak"`, `"share"`, `"webcam"`, `"launch"` (lancer musique et vidéos) et `"control"` (contrôler celles des autres) |
-| `ChannelActions` | entier | actions permises, 0 à 1 023 : la somme de 2^n pour chacune, n étant son rang dans la liste de `ChannelAction` (`view` vaut 1, `write` 2, `control` 512) |
-| `OwnSettings` | entier | 0 à 15 : nombre de réglages qui ont une valeur propre (F611) |
+| `ChannelActions` | entier | actions permises, 0 à 1 023 : la somme de 2^n pour chacune, n étant son rang dans la liste de `ChannelAction` (`view` vaut 1, `write` 2, `control` 512). Un client retire les actions qu'il ne connaît pas |
+| `OwnSettings` | entier | nombre de réglages qui ont une valeur propre (F611) : 0 à 15 dans cette version ; une version plus récente peut en compter plus |
 | `RoleIds` | liste | numéros de rôles sans doublon, 50 au plus |
 | `ConfigText` | chaîne | configuration TOML, 1 à 32 768 octets, sans caractère de contrôle autre que saut de ligne, retour chariot et tabulation (elle tient dans une trame, échappement JSON compris) |
 | `ImpactId` | chaîne | SHA-256 de ce qu'une demande ferait, 64 caractères hexadécimaux (F596, F609, F614) |
@@ -284,7 +331,7 @@ Il n'y a pas de compte : l'utilisateur est identifié par une paire de clés Ed2
 
 1. Le client ouvre le WebSocket TLS.
 2. Le serveur envoie `hello` avec un défi aléatoire propre à la connexion.
-3. Le client répond par `auth` : sa clé publique, son pseudo, le mot de passe serveur éventuel, la signature du défi et son statut. Le contenu signé est `"disvoice-auth-v1:"` (octets ASCII) suivi des 32 octets bruts du défi (`auth_payload`).
+3. Le client répond par `auth` : sa clé publique, son pseudo, le mot de passe serveur éventuel, la signature du défi et son statut. Le contenu signé est `"disvoice-auth-v2:"` (octets ASCII), suivi des 32 octets bruts du défi, puis des 32 octets de l'empreinte SHA-256 du certificat que sa connexion TLS a reçu (`auth_payload`, F625).
 4. Le serveur vérifie, dans l'ordre : version de protocole, signature, mot de passe, pseudo (F04, identité nouvelle seulement), bannissement (F41), nombre maximum d'utilisateurs. En cas de succès il répond `welcome`, sinon `error` puis ferme.
 
 Avant `welcome`, seul `auth` est accepté (sinon `auth_required`). Le client a 10 secondes pour répondre au défi (sinon `handshake_timeout`).
@@ -293,7 +340,8 @@ Règles :
 
 - **Pseudo (F04, F279)** : `auth.nickname` ne sert qu'à la première connexion d'une identité ; il est refusé (`nickname_taken`) s'il est déjà lié à une autre identité, connectée ou non, sans tenir compte de la casse. Pour une identité que le serveur connaît, il est ignoré, même s'il est pris par quelqu'un d'autre : une connexion ne renomme personne, et seul le bannissement est vérifié. On change de pseudo par `set_nickname` (« Pseudo »).
 - **Statut (F287)** : `auth.status` est le statut de la session dès son ouverture. Une session ouverte en `invisible` n'est annoncée à personne (« Statut et visibilité »).
-- **Version** : un `auth` d'une autre version qui ne se lit pas dans la version courante (celui de la version 7 n'a pas `status`) reçoit quand même `unsupported_version` avec son `request_id` ; il compte comme un échec dans la limite par IP.
+- **Certificat signé (F625)** : le serveur vérifie la signature avec l'empreinte de son propre certificat. Un serveur hostile qui relaie le défi d'un autre à un membre obtient une signature faite pour le certificat hostile : l'autre serveur la refuse (`authentication_failed`). **Limite** : un proxy qui termine le TLS devant le serveur avec un autre certificat est refusé de la même façon ; un proxy placé devant doit laisser passer le TLS tel quel (TCP), ou utiliser le certificat et la clé du serveur.
+- **Version** : un `auth` sous le minimum qui ne se lit pas dans la version courante (celui de la version 7 n'a pas `status`) reçoit quand même `unsupported_version` avec son `request_id` ; il compte comme un échec dans la limite par IP. Un `auth` plus récent qui ne se lit pas est mal formé.
 - **Mot de passe** : un serveur protégé exige `password` ; absent, il répond `password_required` (F66) ; faux, `wrong_password`. Le serveur ne garde qu'un haché Argon2.
 - **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. `password_required` n'en est pas un : ne rien saisir n'est pas une tentative d'intrusion (F67). Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
 - **Nombre maximum d'utilisateurs** : au-delà, `server_full`. La limite est relue à chaque connexion : un changement s'applique sans redémarrage, sans déconnecter personne.
@@ -306,7 +354,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 13,
+{"request_id": 1, "type": "auth", "protocol_version": 18,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02", "status": "online"}
 ```
@@ -316,7 +364,7 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 13, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 18, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
 {"type": "welcome", "user_id": 7, "nickname": "Alice",
@@ -1504,7 +1552,7 @@ Textes en JSON, typés par `type`, sans `request_id` commun ; trames de 64 Kio a
 | `BlockLength` | entier | 1 à 50 trames : une seconde au plus |
 | `CompanionFailure` | objet | `{"kind": …}` : `"not_found"`, `"not_playable"`, `"live"`, `"adults_only"`, `"too_long"`, `"unsupported_audio"` (aucun son, ou pas d'Opus en trames de 20 ms), `"address_refused"` avec `"retry_in_ms": <RetryDelay>` (YouTube refuse l'adresse de cette machine, F564 : aucune demande ne part avant ce délai), `"youtube_unavailable"` ou `"internal"` |
 | `CompanionFault` | objet | `{"kind": …}` : `"extractor_missing"`, `"extractor_broken"`, `"youtube_refuses"` avec `"retry_in_ms": <RetryDelay>` (ce qui reste à attendre quand le message part), `"update_failed"` ou `"disk_full"` : ce qui ne va pas, pour l'admin |
-| `CompanionRefusal` | chaîne | `"unsupported_version"`, `"unknown_key"`, `"invalid_signature"` ou `"too_many_attempts"` |
+| `CompanionRefusal` | chaîne | `"unsupported_version"` (version du programme sous le minimum du serveur : c'est le programme qu'il faut mettre à jour), `"unknown_key"`, `"invalid_signature"` ou `"too_many_attempts"` |
 
 Un champ qui peut valoir `null` doit être présent.
 
@@ -1609,8 +1657,8 @@ Règles :
 
 | `code` | Champs | Sens |
 | --- | --- | --- |
-| `unsupported_version` | `server_version` | version de protocole différente |
-| `malformed_message` | | JSON invalide, type inconnu, valeur hors bornes |
+| `unsupported_version` | `server_version` | version du client sous le minimum du serveur : c'est le client qu'il faut mettre à jour |
+| `malformed_message` | | JSON invalide, type inconnu, valeur inconnue ou hors bornes |
 | `auth_required` | | message autre que `auth` avant l'authentification |
 | `already_authenticated` | | `auth` reçu après `welcome` |
 | `authentication_failed` | | signature ou clé publique invalide |
@@ -1676,7 +1724,28 @@ Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channe
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
+## Versions du protocole
+
+- **18** : ajoute la compatibilité entre versions (F622, F623 ; « Compatibilité entre versions ») et lie la signature d'un membre au certificat du serveur (F625). Aucun message n'est ajouté ni retiré. C'est aussi la version la plus ancienne acceptée : tout ce qui est en version 17 ou moins reçoit `unsupported_version`.
+- **17** : remplace « membre ou admin » par des rôles : leur liste, leurs droits, qui les porte (F592 à F600 ; « Rôles »). Elle retire `set_role`, `role_changed` et le champ `role`.
+- **16** : a ajouté pour les admins les membres hors ligne, avec la date de leur dernier passage, et les bannissements (F584, F586 ; « Membres hors ligne et bannissements »).
+- **15** : a séparé la musique et les vidéos d'un canal vocal, chacune avec sa file de 200 éléments, annoncé les files par différences, retiré le volume commun et préparé la musique retenue, la note d'une playlist et les refus de YouTube (F514 à F564 ; « Musique et vidéos », « Programme de musique ») ; `history` nomme aussi les épinglés.
+- **14** : a ajouté la musique et les vidéos YouTube dans un canal vocal (F514 à F549) et la connexion du programme de musique ; depuis, un message du chat dit son genre, texte ou note de lecture, et une piste vocale dit si elle porte un membre ou la musique.
+- **13** : a ajouté le thème du serveur, avec son image de fond (F506 à F513 ; « Thème du serveur »).
+- **12** : a ajouté de quoi recevoir plusieurs vidéos à la fois : liste des vues, rôle de chaque piste, version légère, webcams, spectateurs d'un partage et limites des vidéos (F456 à F487 ; « Partage d'écran », « Vidéos »). Elle a retiré `watch_share`, `unwatch_share`, `share_bitrate_changed` et `share_max_bitrate`.
+- **11** : a ajouté la parole prioritaire d'un admin et son atténuation (F429 à F441 ; « Parole prioritaire »).
+- **10** : a ajouté les aperçus de liens : l'aperçu porté par un message, son ajout et son retrait en direct, et leurs réglages (F381 à F428 ; « Aperçus de liens »).
+- **9** : a ajouté les messages privés et les groupes, le blocage et le refus des messages privés, la recherche de membres, la photo du serveur et la désactivation de ces fonctions par le serveur (F315 à F378 ; « Messages privés », « Photo du serveur »).
+- **8** : a ajouté le profil des membres : pseudo modifiable, statut et visibilité, accroche, liens, photo de profil, fiche, nombre de membres, et les plages de mention qui suivent les renommages (F277 à F314 ; « Profil », « Plages de mention »).
+- **7** : a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »).
+- **6** : a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »).
+- **5** : a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224).
+
+Le détail par tâche est dans « État d'implémentation ».
+
 ## État d'implémentation
+
+La version 18 (V1.17) a sa règle de versions, sa lecture tolérante et sa signature des deux côtés (T283).
 
 La version 17 (V1.16) sert les rôles et leurs droits sur le serveur (T267). `see_members` a son effet (T277).
 

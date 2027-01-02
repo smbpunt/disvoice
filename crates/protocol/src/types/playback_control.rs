@@ -171,6 +171,9 @@ pub enum PlaybackFailure {
     /// answered: the requester left the voice channel, lost the right to
     /// launch there or to write in the text channel, or one of them is gone.
     NoLongerAllowed,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Why a playback stopped by itself (F549). In JSON: `"music_lost"`.
@@ -180,4 +183,7 @@ pub enum PlaybackStopReason {
     /// The music program has been away for 10 minutes: all the music of the
     /// queue was removed.
     MusicLost,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

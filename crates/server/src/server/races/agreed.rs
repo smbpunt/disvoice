@@ -135,7 +135,7 @@ async fn a_role_given_while_it_is_deleted_is_asked_again() {
     assert_eq!(ask(&mut first, view(&[CREATED])).await, Ok(()));
     let holders = |impact: &Impact| match &impact.kind {
         ImpactKind::RoleDeleted { holders, .. } => holders.get(),
-        other @ ImpactKind::Channels { .. } => panic!("{other:?}"),
+        other @ (ImpactKind::Channels { .. } | ImpactKind::Unknown) => panic!("{other:?}"),
     };
     let old = asked(ask(&mut second, delete(CREATED)).await);
     assert_eq!(holders(&old), 1);

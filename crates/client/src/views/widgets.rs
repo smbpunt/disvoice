@@ -261,7 +261,7 @@ pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
 /// see on myself, is a hollow grey ring.
 pub(crate) fn status_badge(status: Status, t: &Theme) -> Div {
     match status {
-        Status::Online => status_dot(t.color.online, t),
+        Status::Online | Status::Unknown => status_dot(t.color.online, t),
         Status::Away => status_dot(t.color.pending, t),
         Status::DoNotDisturb => status_dot(t.color.danger, t),
         Status::Invisible => status_dot(t.color.background, t).border_color(t.color.muted),

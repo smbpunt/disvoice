@@ -67,7 +67,7 @@ impl Link {
                     tracing::warn!("{error}: idle until this program is restarted");
                     std::future::pending().await
                 }
-                LinkError::Refused(_) => {
+                LinkError::Refused(_) | LinkError::OutdatedServer => {
                     let wait = backoff.after_refusal(&self.delays);
                     tracing::warn!("{error}; next try in {} s", wait.as_secs());
                     wait

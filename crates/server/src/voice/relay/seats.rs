@@ -65,7 +65,7 @@ impl Relay {
         }
         match state {
             SelfVoice::Open => {}
-            SelfVoice::Muted | SelfVoice::Deafened => {
+            SelfVoice::Muted | SelfVoice::Deafened | SelfVoice::Unknown => {
                 self.end_priority(user);
                 self.end_speaking(user);
             }
@@ -209,7 +209,7 @@ impl Relay {
     fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason, now: Instant) {
         if let Some(previous) = self.presence.join(user, seat) {
             let left = match reason {
-                VoiceJoinReason::Joined => VoiceLeaveReason::Left,
+                VoiceJoinReason::Joined | VoiceJoinReason::Unknown => VoiceLeaveReason::Left,
                 VoiceJoinReason::Moved => VoiceLeaveReason::Moved,
             };
             self.depart(user, previous, left, now);

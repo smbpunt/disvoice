@@ -16,6 +16,9 @@ pub enum ShareSource {
     Screen,
     /// A window.
     Window,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Does the share carry sound (F122)? In JSON: `"with_audio"` or
@@ -58,6 +61,9 @@ pub enum ShareStopReason {
     NotAllowed,
     /// An admin stopped it.
     StoppedByAdmin,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Maximum bitrate of a share, in kbit/s, from 1,000 to 20,000 (F125). In

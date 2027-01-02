@@ -51,6 +51,9 @@ pub enum ImpactKind {
         /// Channels that some member would see no more; never empty.
         closed: ViewChanges,
     },
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Who sees a channel, before and after: roles, those that have the rights of

@@ -8,12 +8,13 @@ use crate::*;
 
 mod preview;
 
-fn rejects<T: serde::de::DeserializeOwned>(value: Value) -> bool {
-    serde_json::from_value::<T>(value).is_err()
+fn rejects<T: serde::de::DeserializeOwned + serde::Serialize>(value: Value) -> bool {
+    !accepts::<T>(value)
 }
 
-fn accepts<T: serde::de::DeserializeOwned>(value: Value) -> bool {
-    serde_json::from_value::<T>(value).is_ok()
+/// Read, and holding nothing unknown to this version (F622).
+fn accepts<T: serde::de::DeserializeOwned + serde::Serialize>(value: Value) -> bool {
+    serde_json::from_value::<T>(value).is_ok_and(|read| only_known(read).is_ok())
 }
 
 #[test]

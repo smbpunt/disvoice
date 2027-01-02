@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, PROTOCOL_VERSION, RequestId, ServerMessage, Signature,
+    ClientMessage, ErrorCode, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, RequestId, ServerMessage,
+    Signature,
 };
 use raw_common::{Raw, Received};
 use tokio_tungstenite::tungstenite::Message;
@@ -27,15 +28,19 @@ async fn refused_then_closed(raw: &mut Raw) -> (Option<RequestId>, ErrorCode) {
     (request_id, error)
 }
 
-/// A version 1 client receives `unsupported_version` with the version of the
-/// server.
+/// F623: a client under the minimum receives `unsupported_version` with the
+/// version of the server.
 #[tokio::test]
 async fn an_older_protocol_version_is_refused() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(""), data.path()).await;
     let mut raw = Raw::open(server.local_addr()).await;
-    raw.auth(&Client::new().identity, "ancien", PROTOCOL_VERSION - 1)
-        .await;
+    raw.auth(
+        &Client::new().identity,
+        "ancien",
+        OLDEST_PROTOCOL_VERSION - 1,
+    )
+    .await;
     let refused = refused_then_closed(&mut raw).await;
     let expected = ErrorCode::UnsupportedVersion {
         server_version: PROTOCOL_VERSION,

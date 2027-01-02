@@ -23,6 +23,9 @@ pub enum PlaybackOutcome {
     Live,
     /// The music could not be fetched.
     Failed,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// What the message is about. In JSON, the fields of [`EntryNote`] or those of

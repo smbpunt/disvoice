@@ -28,7 +28,7 @@ fn version_seven_auth(raw: &Raw) -> String {
             public_key: identity.public_key(),
             nickname: Nickname::new("ancien").unwrap(),
             password: None,
-            signature: identity.sign_challenge(&raw.challenge),
+            signature: identity.sign_challenge(&raw.challenge, &raw.certificate),
             status: Status::Online,
         }),
     };

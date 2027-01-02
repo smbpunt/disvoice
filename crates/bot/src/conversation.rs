@@ -224,7 +224,7 @@ fn render(entry: &Entry, reading: &impl Reading) -> String {
     let text = match &entry.message.content {
         MessageContent::Text(content) => context_text(content, reading),
         // Never retained (`heard_event`): its title is not an admin's text.
-        MessageContent::Playback(_) => String::new(),
+        MessageContent::Playback(_) | MessageContent::Unknown => String::new(),
     };
     match entry.speaker {
         Speaker::Admin => format!("{} : {text}", quoted(reading.author(&entry.message))),

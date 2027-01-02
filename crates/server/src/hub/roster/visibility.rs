@@ -59,7 +59,9 @@ pub(crate) fn presence(status: Status, in_voice: bool, watcher: Watcher) -> Pres
         (Watcher::Other(Acquaintance::Known), Status::Invisible) if in_voice => {
             Presence::Shown(Status::Online)
         }
-        (Watcher::Other(Acquaintance::Known), Status::Invisible) => Presence::Hidden,
+        (Watcher::Other(Acquaintance::Known), Status::Invisible | Status::Unknown) => {
+            Presence::Hidden
+        }
         (
             Watcher::Other(Acquaintance::Known),
             status @ (Status::Online | Status::Away | Status::DoNotDisturb),

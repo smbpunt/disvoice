@@ -187,7 +187,8 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal => return None,
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => return None,
     };
     Some(label.text(lang).to_owned())
 }

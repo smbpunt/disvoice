@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use crate::*;
 
-fn accepts<T: serde::de::DeserializeOwned>(value: Value) -> bool {
-    serde_json::from_value::<T>(value).is_ok()
+/// Read, and holding nothing unknown to this version (F622).
+fn accepts<T: serde::de::DeserializeOwned + serde::Serialize>(value: Value) -> bool {
+    serde_json::from_value::<T>(value).is_ok_and(|read| only_known(read).is_ok())
 }
 
 #[test]
@@ -238,7 +239,7 @@ fn hostile_server_themes_are_refused() {
         ("/background/size", json!(0)),
         ("/background/size", json!(MAX_THEME_BACKGROUND_BYTES + 1)),
         ("/background/size", json!(-1)),
-        ("/background/format", json!("webp")),
+        ("/background/format", json!(3)),
         ("/background/width", json!(0)),
         ("/background/width", json!(MAX_THEME_BACKGROUND_PIXELS + 1)),
         ("/background/height", json!(0)),

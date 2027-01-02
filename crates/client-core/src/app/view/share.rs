@@ -76,7 +76,7 @@ fn menu(model: &AppModel, states: &dyn ServerStates) -> Vec<ShareMenuRow> {
     let sharing = model.share.outgoing.shared().map(|shared| shared.source);
     let stop = Intent::Share(ShareIntent::Stop);
     match sharing {
-        Some(ShareSource::Screen) => row(LauncherLabel::StopScreen, stop),
+        Some(ShareSource::Screen | ShareSource::Unknown) => row(LauncherLabel::StopScreen, stop),
         Some(ShareSource::Window) => row(LauncherLabel::StopWindow, stop),
         None => {}
     }

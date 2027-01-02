@@ -8,15 +8,17 @@ use ed25519_dalek::VerifyingKey;
 #[error("invalid challenge signature")]
 pub(crate) struct BadSignature;
 
-/// Checks that `signature` is the signature of the challenge by the key `public_key`.
+/// Checks that `signature` is the one of this challenge, sent on a connection
+/// that showed this `certificate` (F625), by the key `public_key`.
 pub(crate) fn verify_challenge(
     public_key: &PublicKey,
     challenge: &Challenge,
+    certificate: &[u8; 32],
     signature: &Signature,
 ) -> Result<(), BadSignature> {
     let key = VerifyingKey::from_bytes(public_key.as_bytes()).map_err(|_| BadSignature)?;
     let signature = ed25519_dalek::Signature::from_bytes(signature.as_bytes());
-    key.verify_strict(&auth_payload(challenge), &signature)
+    key.verify_strict(&auth_payload(challenge, certificate), &signature)
         .map_err(|_| BadSignature)
 }
 
@@ -25,8 +27,10 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
 
+    const CERTIFICATE: [u8; 32] = [7; 32];
+
     fn signed(key: &SigningKey, challenge: &Challenge) -> Signature {
-        Signature::from_bytes(key.sign(&auth_payload(challenge)).to_bytes())
+        Signature::from_bytes(key.sign(&auth_payload(challenge, &CERTIFICATE)).to_bytes())
     }
 
     #[test]
@@ -34,7 +38,13 @@ mod tests {
         let key = SigningKey::from_bytes(&[9; 32]);
         let public = PublicKey::from_bytes(key.verifying_key().to_bytes());
         let challenge = Challenge::from_bytes([1; 32]);
-        assert!(verify_challenge(&public, &challenge, &signed(&key, &challenge)).is_ok());
+        let signature = signed(&key, &challenge);
+        assert!(verify_challenge(&public, &challenge, &CERTIFICATE, &signature).is_ok());
+        // F625: the same answer, to a server with another certificate.
+        assert_eq!(
+            verify_challenge(&public, &challenge, &[8; 32], &signature),
+            Err(BadSignature)
+        );
     }
 
     #[test]
@@ -45,12 +55,12 @@ mod tests {
         let challenge = Challenge::from_bytes([1; 32]);
         let replayed = signed(&key, &Challenge::from_bytes([2; 32]));
         assert_eq!(
-            verify_challenge(&public, &challenge, &replayed),
+            verify_challenge(&public, &challenge, &CERTIFICATE, &replayed),
             Err(BadSignature)
         );
         let forged = signed(&other, &challenge);
         assert_eq!(
-            verify_challenge(&public, &challenge, &forged),
+            verify_challenge(&public, &challenge, &CERTIFICATE, &forged),
             Err(BadSignature)
         );
     }

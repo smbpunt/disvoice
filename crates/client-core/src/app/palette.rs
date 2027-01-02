@@ -57,7 +57,7 @@ impl From<RoleColor> for NamedColor {
             RoleColor::Orange => Self::Orange,
             RoleColor::Turquoise => Self::Turquoise,
             RoleColor::Yellow => Self::Yellow,
-            RoleColor::Gray => Self::Gray,
+            RoleColor::Gray | RoleColor::Unknown => Self::Gray,
         }
     }
 }

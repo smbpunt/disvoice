@@ -71,7 +71,9 @@ pub(super) fn view(
             .collect(),
         channels,
         agree: agree(asked.change.action, lang).to_owned(),
-        confirm: (!waits).then(|| Intent::Admin(asked.yes())),
+        // Nobody agrees to what is not shown.
+        confirm: (!waits && asked.impact.kind != ImpactKind::Unknown)
+            .then(|| Intent::Admin(asked.yes())),
     })
 }
 
@@ -98,6 +100,7 @@ impl Named<'_> {
     /// The title, what is said first, then the channels.
     fn impact(self, impact: &Impact) -> Told {
         match &impact.kind {
+            ImpactKind::Unknown => (self.say(AgreementText::Unknown), Vec::new(), Vec::new()),
             ImpactKind::Channels {
                 opened,
                 shortened,

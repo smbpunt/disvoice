@@ -10,7 +10,7 @@ use screencapturekit::error::SCStreamErrorCode;
 pub(super) fn ends_when_inactive(kind: ShareSource) -> bool {
     match kind {
         ShareSource::Window => true,
-        ShareSource::Screen => false,
+        ShareSource::Screen | ShareSource::Unknown => false,
     }
 }
 
@@ -20,7 +20,9 @@ pub(super) fn ends_when_inactive(kind: ShareSource) -> bool {
 pub(super) fn end_on_error(kind: ShareSource, code: Option<SCStreamErrorCode>) -> SourceEnd {
     match (kind, code) {
         (ShareSource::Window, Some(SCStreamErrorCode::NoCaptureSource)) => SourceEnd::Closed,
-        (ShareSource::Window | ShareSource::Screen, _) => SourceEnd::Interrupted,
+        (ShareSource::Window | ShareSource::Screen | ShareSource::Unknown, _) => {
+            SourceEnd::Interrupted
+        }
     }
 }
 

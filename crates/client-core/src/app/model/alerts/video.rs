@@ -61,6 +61,7 @@ pub(super) fn share_stopped(
         | ShareStopReason::SourceClosed
         | ShareStopReason::Stopped
         | ShareStopReason::LeftVoice
-        | ShareStopReason::NotAllowed => Alert::default(),
+        | ShareStopReason::NotAllowed
+        | ShareStopReason::Unknown => Alert::default(),
     }
 }

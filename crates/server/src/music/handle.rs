@@ -172,8 +172,9 @@ impl Music {
         }
     }
 
-    /// Fingerprint of the certificate that a program must have seen.
-    pub(super) fn certificate(&self) -> &[u8; 32] {
+    /// Fingerprint of the certificate of the server: what a program, like a
+    /// client, must have seen (F545, F625).
+    pub(crate) fn certificate(&self) -> &[u8; 32] {
         &self.certificate
     }
 

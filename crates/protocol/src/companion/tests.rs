@@ -289,3 +289,16 @@ fn the_signed_bytes_cover_everything() {
     assert!(!signed.starts_with(AUTH_DOMAIN));
     assert!(!AUTH_DOMAIN.starts_with(COMPANION_AUTH_DOMAIN));
 }
+
+/// F622: the server stays strict with the program, which is a client of its
+/// connection; the program reads a newer reason.
+#[test]
+fn only_the_program_reads_what_it_does_not_know() {
+    let degraded = |kind: &str| json!({"type": "status", "state": "degraded", "yt_dlp": null, "reason": {"kind": kind}});
+    assert!(serde_json::from_value::<FromCompanion>(degraded("disk_full")).is_ok());
+    assert!(serde_json::from_value::<FromCompanion>(degraded("newer")).is_err());
+    let refused = json!({"type": "refused", "reason": "newer"});
+    let read = serde_json::from_value::<ToCompanion>(refused).unwrap();
+    let reason = CompanionRefusal::Unknown;
+    assert_eq!(read, ToCompanion::Refused { reason });
+}

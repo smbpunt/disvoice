@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use crate::*;
 
-fn accepts<T: serde::de::DeserializeOwned>(value: Value) -> bool {
-    serde_json::from_value::<T>(value).is_ok()
+/// Read, and holding nothing unknown to this version (F622).
+fn accepts<T: serde::de::DeserializeOwned + serde::Serialize>(value: Value) -> bool {
+    serde_json::from_value::<T>(value).is_ok_and(|read| only_known(read).is_ok())
 }
 
 fn view(slot: u64) -> VideoView {

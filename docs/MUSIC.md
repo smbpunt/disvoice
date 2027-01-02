@@ -238,7 +238,8 @@ Au démarrage, Docker peut dire que le noyau ne connaît pas la limite de proces
 | Dans le journal | Que faire |
 | --- | --- |
 | `key not declared` | La clé du fichier du serveur n'est pas celle affichée au démarrage : recopiez-la |
-| `not the version of the server` | Mettez les deux images à la même version |
+| `too old for the server` | Mettez à jour l'image de musique |
+| `server too old for this program` | Mettez à jour l'image du serveur |
 | `server not reached` | Vérifiez `DISVOICE_MUSIC_SERVER`, le port TCP et le pare-feu |
 | `YouTube refuses the address of this machine` | Si c'est rare, rien : le programme attend seul. Sinon, voir [Quand YouTube refuse](#quand-youtube-refuse) |
 | `YouTube keeps refusing` | [Passez au réseau de la machine](#passer-au-réseau-de-la-machine). S'il est déjà en place, essayez une autre connexion |

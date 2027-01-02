@@ -239,6 +239,6 @@ async fn a_deleted_role_leaves_its_children_to_its_parent() {
 fn rights(roles: RolesView) -> Vec<ServerRight> {
     match roles.access {
         Access::Member { rights, .. } => rights.as_slice().to_vec(),
-        Access::Admin { .. } => panic!("not an admin"),
+        Access::Admin { .. } | Access::Unknown => panic!("not an admin"),
     }
 }

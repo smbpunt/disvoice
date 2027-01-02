@@ -27,14 +27,14 @@ fn finish() -> Step {
     Step::finish(Finish::Complete)
 }
 
-/// T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257, T267: the
-/// bot speaks protocol version 17.
-/// The server refuses any other version (`crates/server/tests/handshake.rs`);
+/// T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257, T267,
+/// T283: the bot speaks protocol version 18.
+/// The server refuses an older version (`crates/server/tests/protocol_v18.rs`);
 /// `Bench::start` waits for the bot's `user_connected`, hence its handshake
-/// in 17.
+/// in 18.
 #[tokio::test]
-async fn bot_connects_in_protocol_version_seventeen() {
-    assert_eq!(PROTOCOL_VERSION, 17);
+async fn bot_connects_in_protocol_version_eighteen() {
+    assert_eq!(PROTOCOL_VERSION, 18);
     let (provider, _scenario) = ScriptedProvider::new();
     let bench = Bench::start(provider, "[]", limits(30, LONG), None).await;
     bench.stop().await;

@@ -8,3 +8,9 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 - **T287.2** — À la `0.17.0-beta.1` : les deux images `:beta`, la préversion `beta` avec ses deux fichiers et sa version, le tag git `beta`.
 - **T287.3** — À la `0.17.0-beta.2` : fichiers et texte de `beta` remplacés.
 - **T287.4** — À la `0.17.0` : `stable` et `latest` sur Docker Hub, les deux liens `releases/latest/download/…`.
+
+## Protocole 18
+
+- **T283.1** — Mettre à jour serveur et client, se connecter avec un compte existant : même identité, mêmes rôles.
+- **T283.2** — Lancer un client `0.16.0-beta.1` sur ce serveur : il annonce une version incompatible et n'insiste pas.
+- **T283.3** — Seulement si un proxy est devant le serveur : la connexion passe en TCP direct (X263).

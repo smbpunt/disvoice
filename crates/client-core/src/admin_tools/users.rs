@@ -156,7 +156,7 @@ fn push_user(text: &mut String, presence: &Presence, profile: &Profile) {
 /// shows an Invisible member to anyone else (F286).
 pub fn status_text(status: Status) -> &'static str {
     match status {
-        Status::Online => "en ligne",
+        Status::Online | Status::Unknown => "en ligne",
         Status::Away => "absent",
         Status::DoNotDisturb => "ne pas déranger",
         Status::Invisible => "invisible",

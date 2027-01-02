@@ -21,6 +21,7 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         }
         AdminLabel::Access(ServerAccess::Public) => "Public server",
         AdminLabel::Access(ServerAccess::PasswordProtected) => "Password-protected server",
+        AdminLabel::Access(ServerAccess::Unknown) => "Unknown access to the server",
         AdminLabel::NoCategory => "No category",
         AdminLabel::HistoryTitle => "History",
         AdminLabel::FormattingTitle => "Formatting",
@@ -29,6 +30,7 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::MoveHint => "Drag to reorder, or arrows ↑ ↓",
         AdminLabel::HistoryMode(HistoryMode::Full) => "Full",
         AdminLabel::HistoryMode(HistoryMode::SinceJoin) => "Since joining",
+        AdminLabel::HistoryMode(HistoryMode::Unknown) => "Unknown",
         AdminLabel::PlaybackTitle => "Music and videos",
         AdminLabel::PlaybackSwitch(FeatureState::Enabled) => "On",
         AdminLabel::PlaybackSwitch(FeatureState::Disabled) => "Off",

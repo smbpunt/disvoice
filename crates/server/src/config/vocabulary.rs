@@ -218,7 +218,7 @@ pub(crate) fn channel_type_from(word: &str) -> Option<ChannelType> {
 pub(crate) fn history_word(history: HistoryMode) -> &'static str {
     match history {
         HistoryMode::Full => "full",
-        HistoryMode::SinceJoin => "since_join",
+        HistoryMode::SinceJoin | HistoryMode::Unknown => "since_join",
     }
 }
 

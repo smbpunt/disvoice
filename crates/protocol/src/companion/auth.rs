@@ -13,7 +13,9 @@ pub const COMPANION_AUTH_DOMAIN: &[u8] = b"disvoice-music-auth-v1:";
 /// admin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompanionAuth {
-    /// Protocol version of the program: the same as that of the server.
+    /// Protocol version of the program: the server
+    /// checks the signature with it, and refuses it only under its minimum
+    /// (F623).
     pub protocol_version: u32,
     /// Ed25519 public key of the program.
     pub public_key: PublicKey,

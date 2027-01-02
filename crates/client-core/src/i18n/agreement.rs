@@ -49,6 +49,8 @@ pub(crate) enum AgreementText {
     Shortened(Shown),
     /// Some members would no longer see these channels (F596).
     Closed(Shown),
+    /// Consequences that only a newer version can show.
+    Unknown,
     /// Title of the deletion of this role.
     DeleteRole(String),
     /// How many members lose the role.

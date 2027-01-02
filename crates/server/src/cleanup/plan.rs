@@ -96,7 +96,7 @@ pub(crate) fn add(total: &mut CleanupCount, count: CleanupCount) {
 /// Days kept by a retention; `None`: forever.
 pub(crate) fn retention_days(retention: Retention) -> Option<i64> {
     match retention {
-        Retention::Forever => None,
+        Retention::Forever | Retention::Unknown => None,
         Retention::Days7 => Some(7),
         Retention::Days30 => Some(30),
         Retention::Days90 => Some(90),

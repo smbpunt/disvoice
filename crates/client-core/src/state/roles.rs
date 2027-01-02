@@ -47,7 +47,7 @@ impl ServerState {
     pub(crate) fn roles(&self) -> Roles<'_> {
         let settings: &[RoleSettings] = match &self.roles.access {
             Access::Admin { settings } => settings.as_slice(),
-            Access::Member { .. } => &[],
+            Access::Member { .. } | Access::Unknown => &[],
         };
         Roles {
             list: self.roles.list.as_slice(),

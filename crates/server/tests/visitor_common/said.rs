@@ -77,7 +77,9 @@ impl Said {
     fn status(self, user: UserId, status: Status) -> Self {
         let facet = match status {
             Status::Online => Facet::There,
-            Status::Away | Status::DoNotDisturb | Status::Invisible => Facet::Status,
+            Status::Away | Status::DoNotDisturb | Status::Invisible | Status::Unknown => {
+                Facet::Status
+            }
         };
         self.facet(user, facet)
     }
@@ -109,7 +111,7 @@ impl Said {
                 let said = said.name(*author_id, author_nickname, None);
                 match content {
                     QuotedContent::Text(quoted) => said.spans(Some(quoted.mention_spans())),
-                    QuotedContent::Playback(_) => said,
+                    QuotedContent::Playback(_) | QuotedContent::Unknown => said,
                 }
             }
             Some(Reply::Unavailable) | None => said,
@@ -209,7 +211,7 @@ pub fn said_in(message: &ServerMessage) -> Said {
         | ServerMessage::ReactionChanged { user_id, .. } => said.id(*user_id),
         ServerMessage::VoiceTrack { source, .. } => match source {
             TrackSource::Member { user_id } => said.id(*user_id),
-            TrackSource::Music => said,
+            TrackSource::Music | TrackSource::Unknown => said,
         },
         ServerMessage::ShareStarted { share } => said.id(share.user_id),
         ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } => {
@@ -332,7 +334,8 @@ fn in_direct(said: Said, event: &DirectEvent) -> Said {
                 | ConversationChange::Removed { user_id } => said.id(user_id),
                 ConversationChange::Renamed
                 | ConversationChange::ManagerChanged
-                | ConversationChange::StateChanged => said,
+                | ConversationChange::StateChanged
+                | ConversationChange::Unknown => said,
             }
         }
         DirectEvent::Typing { user_id, .. } | DirectEvent::ReadReceipt { user_id, .. } => {
@@ -378,7 +381,9 @@ fn in_playback(said: Said, event: &PlaybackEvent) -> Said {
             PlaybackQueueChange::Replaced { entries } | PlaybackQueueChange::Added { entries } => {
                 entries.as_slice().iter().fold(said, Said::entry)
             }
-            PlaybackQueueChange::Removed { .. } | PlaybackQueueChange::Moved { .. } => said,
+            PlaybackQueueChange::Removed { .. }
+            | PlaybackQueueChange::Moved { .. }
+            | PlaybackQueueChange::Unknown => said,
         },
         PlaybackEvent::PlaybackStopped { .. }
         | PlaybackEvent::PlaybackQueued { .. }

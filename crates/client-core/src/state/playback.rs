@@ -43,7 +43,7 @@ impl PlayingNow {
     pub(crate) fn is_stuck(&self) -> bool {
         match self.hold {
             Some(PlaybackHold::Refused { .. } | PlaybackHold::Lost) => true,
-            Some(PlaybackHold::Ready) | None => false,
+            Some(PlaybackHold::Ready | PlaybackHold::Unknown) | None => false,
         }
     }
 

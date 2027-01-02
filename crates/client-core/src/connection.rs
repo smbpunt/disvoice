@@ -8,8 +8,8 @@ use std::time::Duration;
 use crate::state::Role;
 use disvoice_protocol::{
     AdminToken, AuthRequest, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken,
-    MAX_STATE_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage, ServerPassword,
-    ServerSnapshot, Status, UserId,
+    MAX_STATE_FRAME_BYTES, Nickname, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, RequestId,
+    ServerMessage, ServerPassword, ServerSnapshot, Status, UserId, is_accepted_version,
 };
 use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
@@ -78,8 +78,9 @@ pub enum ConnectError {
     /// The server refused the connection (password, nickname, ban...).
     #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),
-    /// The server speaks another protocol version.
-    #[error("server protocol version {server}, expected {PROTOCOL_VERSION}")]
+    /// The server speaks a protocol version too old for this client: it is
+    /// the one to update (F623).
+    #[error("server protocol version {server}, {OLDEST_PROTOCOL_VERSION} at least expected")]
     UnsupportedVersion {
         /// Server version.
         server: u32,
@@ -182,7 +183,7 @@ pub(crate) async fn connect_pinned(
     let connecting = async {
         let (ws, fingerprint) = open(&request.address, pinned).await?;
         let mut channel = Channel::new(ws);
-        let welcome = authenticate(&mut channel, request, identity, status).await?;
+        let welcome = authenticate(&mut channel, request, (identity, &fingerprint), status).await?;
         Ok(Connection {
             channel,
             pending: VecDeque::new(),
@@ -235,11 +236,12 @@ async fn open(
     Ok((ws, fingerprint))
 }
 
-/// Answers the server's challenge and waits for the welcome.
+/// Answers the server's challenge, for the certificate it showed, and waits
+/// for the welcome.
 async fn authenticate(
     channel: &mut Channel,
     request: &ConnectRequest,
-    identity: &Identity,
+    (identity, certificate): (&Identity, &Fingerprint),
     status: Status,
 ) -> Result<Welcome, ConnectError> {
     let challenge = match channel.receive().await? {
@@ -248,7 +250,8 @@ async fn authenticate(
             challenge,
             ..
         } => {
-            if protocol_version != PROTOCOL_VERSION {
+            // A newer server decides by itself if it takes this client.
+            if !is_accepted_version(protocol_version) {
                 return Err(ConnectError::UnsupportedVersion {
                     server: protocol_version,
                 });
@@ -266,7 +269,7 @@ async fn authenticate(
             public_key: identity.public_key(),
             nickname: request.nickname.clone(),
             password: request.password.clone(),
-            signature: identity.sign_challenge(&challenge),
+            signature: identity.sign_challenge(&challenge, certificate),
             status,
         }))
         .await?;

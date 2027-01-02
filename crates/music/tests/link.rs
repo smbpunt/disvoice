@@ -14,8 +14,8 @@ use disvoice_protocol::companion::{
     CompanionFailure, CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, ToCompanion,
 };
 use disvoice_protocol::{
-    Challenge, MAX_FRAME_BYTES, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId,
-    RequestId, RetryDelay, VideoId,
+    Challenge, MAX_FRAME_BYTES, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, PlaybackCount,
+    PlaybackSearch, PlaylistId, RequestId, RetryDelay, VideoId,
 };
 use tokio_tungstenite::tungstenite::Message;
 
@@ -273,19 +273,51 @@ async fn a_replaced_program_stays_idle() {
     assert!(!program.task.is_finished());
 }
 
-/// Nothing is signed for a server of another version.
+/// F623: nothing is signed for a server under the minimum.
 #[tokio::test]
-async fn another_version_of_the_protocol_gets_no_proof() {
+async fn an_outdated_server_gets_no_proof() {
     let server = FakeServer::start().await;
     let _program = program(&server, quick());
     let mut session = server.connection().await;
     let hello = ToCompanion::Hello {
-        protocol_version: PROTOCOL_VERSION + 1,
+        protocol_version: OLDEST_PROTOCOL_VERSION - 1,
         challenge: Challenge::from_bytes([1; 32]),
     };
     session.send(&hello).await;
     assert_eq!(session.next().await, None);
     nobody(&server, Duration::from_millis(300)).await;
+}
+
+/// F623, F622: a newer server gets the proof of this version, and decides; what
+/// it says that this version does not know is ignored.
+#[tokio::test]
+async fn a_newer_server_is_served() {
+    for version in [
+        OLDEST_PROTOCOL_VERSION,
+        PROTOCOL_VERSION,
+        PROTOCOL_VERSION + 1,
+    ] {
+        let server = FakeServer::start().await;
+        let _program = program(&server, quick());
+        let mut session = server.connection().await;
+        session.check_key_as(version).await;
+        session.send(&ToCompanion::Accepted).await;
+        let FromCompanion::Status(_) = session.receive().await else {
+            panic!("status expected");
+        };
+        let unknown = r#"{"type": "from_the_future", "request_id": 1}"#;
+        session.send_raw(Message::text(unknown)).await;
+        session.send(&search(2)).await;
+        let answer = session.receive().await;
+        assert!(
+            matches!(
+                answer,
+                FromCompanion::Found { request_id, .. } | FromCompanion::Failed { request_id, .. }
+                    if request_id.0 == 2
+            ),
+            "{answer:?}"
+        );
+    }
 }
 
 /// Out of the protocol: the connection is closed, and a new one opened.

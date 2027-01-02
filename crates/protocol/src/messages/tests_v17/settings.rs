@@ -62,7 +62,13 @@ fn the_ten_actions_have_these_names_and_places() {
     }
     assert_json(ChannelActions::ALL, json!(1023));
     assert_json(ChannelActions::default(), json!(0));
-    assert!(serde_json::from_value::<ChannelActions>(json!(1024)).is_err());
+    // The actions of a newer version are left out, never allowed (F622).
+    let read = |bits: u64| serde_json::from_value::<ChannelActions>(json!(bits)).unwrap();
+    assert_eq!(read(1024), ChannelActions::default());
+    assert_eq!(read(u64::MAX), ChannelActions::ALL);
+    for wrong in [json!(-1), json!(1.5), json!("view"), json!(null)] {
+        assert!(serde_json::from_value::<ChannelActions>(wrong).is_err());
+    }
     assert_eq!(ChannelActions::ALL.iter().count(), 10);
 }
 

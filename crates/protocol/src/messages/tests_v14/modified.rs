@@ -73,10 +73,12 @@ fn a_track_says_whose_sound_it_is() {
         without(&member, "user_id"),
         without(&member, "mid"),
         without(&music, "mid"),
-        json!({"type": "voice_track", "source": "bot", "user_id": 5, "mid": "3"}),
     ] {
         assert!(read_server(wrong.clone()).is_err(), "{wrong}");
     }
+    // A source of a newer version is read, and is neither of these (F622).
+    let newer = json!({"type": "voice_track", "source": "bot", "user_id": 5, "mid": "3"});
+    assert_eq!(read_server(newer).unwrap(), track(TrackSource::Unknown));
 }
 
 /// F541, F604: what the session may launch is said apart from what it may share.

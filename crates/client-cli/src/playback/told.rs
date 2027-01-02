@@ -107,7 +107,9 @@ fn full(change: &PlaybackQueueChange) -> bool {
         PlaybackQueueChange::Replaced { entries } | PlaybackQueueChange::Added { entries } => {
             entries.as_slice().len() == PLAYBACK_PAGE_SIZE
         }
-        PlaybackQueueChange::Removed { .. } | PlaybackQueueChange::Moved { .. } => false,
+        PlaybackQueueChange::Removed { .. }
+        | PlaybackQueueChange::Moved { .. }
+        | PlaybackQueueChange::Unknown => false,
     }
 }
 

@@ -223,6 +223,7 @@ fn failed(failure: PlaybackFailure) -> String {
             };
         }
         PlaybackFailure::YoutubeUnavailable => "YouTube ne répond pas : réessayez plus tard",
+        PlaybackFailure::Unknown => "Requête refusée par le serveur",
         PlaybackFailure::NoLongerAllowed => {
             "Rien n'est lancé : vous avez quitté le canal vocal, ou perdu le droit d'y lancer"
         }

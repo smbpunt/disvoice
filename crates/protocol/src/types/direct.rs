@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::{CONVERSATION_PAGE_SIZE, MAX_CONVERSATION_PARTICIPANTS, MAX_NAME_CHARS};
 use crate::error::ValidationError;
+use crate::known::Named;
 use crate::types::avatar::AvatarId;
 use crate::types::ids::{ChannelId, MessageId, UserId};
 use crate::types::lists::{BoundedList, ListRule, ordered_by, unique_by};
@@ -35,6 +36,9 @@ pub enum ConversationState {
     /// Direct message whose other member refuses direct messages, for a
     /// session that is not admin: it reads, but does not write (F339).
     Refused,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Rule for group names: 1 to 64 characters, one line, no edge whitespace,
@@ -226,7 +230,7 @@ fn check_shape(
             if !managed {
                 return Err(ValidationError::Inconsistent { field: "manager" });
             }
-            if state != ConversationState::Open {
+            if !matches!(state, ConversationState::Open | ConversationState::Unknown) {
                 return Err(ValidationError::Inconsistent { field: "state" });
             }
             let arrival = |participant: &Participant| (participant.joined_at, participant.user_id);
@@ -266,19 +270,24 @@ pub enum ConversationChange {
     ManagerChanged,
     /// The direct message became read only, or open again.
     StateChanged,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl ConversationChange {
-    /// Kind of conversation this change can happen to: state changes
-    /// belong to direct messages, everything else to groups.
-    fn conversation_kind(self) -> ConversationKind {
+    /// Can it happen to a conversation of this kind? State changes belong to
+    /// direct messages, everything else to groups; nothing is known of an
+    /// unknown one.
+    fn can_happen_to(self, kind: ConversationKind) -> bool {
         match self {
             ConversationChange::Joined { .. }
             | ConversationChange::Left { .. }
             | ConversationChange::Removed { .. }
             | ConversationChange::Renamed
-            | ConversationChange::ManagerChanged => ConversationKind::Group,
-            ConversationChange::StateChanged => ConversationKind::Direct,
+            | ConversationChange::ManagerChanged => kind == ConversationKind::Group,
+            ConversationChange::StateChanged => kind == ConversationKind::Direct,
+            ConversationChange::Unknown => true,
         }
     }
 }
@@ -324,7 +333,7 @@ impl ConversationUpdate {
             &parts.participants,
             parts.state,
         )?;
-        if parts.change.conversation_kind() != kind {
+        if !parts.change.can_happen_to(kind) {
             return Err(ValidationError::Inconsistent { field: "change" });
         }
         Ok(Self(parts))
@@ -352,6 +361,11 @@ impl From<ConversationUpdate> for ConversationUpdateParts {
     fn from(update: ConversationUpdate) -> Self {
         update.0
     }
+}
+
+impl Named for Conversation {
+    type Word = ConversationKind;
+    const AT: &'static str = "/kind";
 }
 
 /// Rule of [`ConversationList`]: at most 50, each conversation once, by

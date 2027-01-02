@@ -42,6 +42,9 @@ pub(crate) async fn ask_agreeing(
         println!("Le serveur a changé depuis ce code.");
     }
     println!("{}", impact_text(impact, &connection.welcome().server));
+    if impact.kind == ImpactKind::Unknown {
+        bail!("confirmation required, consequences unknown to this version");
+    }
     println!("Rien n'a été modifié. Pour accepter, relancer la commande avec :");
     println!("  --confirm {}", impact.id.to_hex());
     bail!("confirmation required");
@@ -56,6 +59,9 @@ fn impact_text(impact: &Impact, server: &ServerSnapshot) -> String {
         (more > 0).then(|| format!("  … et {more} de plus"))
     };
     match &impact.kind {
+        ImpactKind::Unknown => lines.push(
+            "Conséquences inconnues de cette version : rien n'a été modifié, mettre à jour pour le faire.".to_owned(),
+        ),
         ImpactKind::Channels {
             opened,
             shortened,
@@ -149,5 +155,6 @@ fn retention_text(retention: Retention) -> &'static str {
         Retention::Days30 => "30 jours",
         Retention::Days90 => "90 jours",
         Retention::Days365 => "365 jours",
+        Retention::Unknown => "durée inconnue",
     }
 }

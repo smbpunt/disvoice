@@ -208,7 +208,7 @@ fn may_have_link(message: &ChatMessage) -> bool {
     match &message.content {
         MessageContent::Text(content) => content.body_text().to_ascii_lowercase().contains("http"),
         // The link of a note is not in a text: no preview (F539).
-        MessageContent::Playback(_) => false,
+        MessageContent::Playback(_) | MessageContent::Unknown => false,
     }
 }
 

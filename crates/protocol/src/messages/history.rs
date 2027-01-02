@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::known::known_elements;
 use crate::types::chat::{MessageReaction, PinnedMessages};
 use crate::types::ids::ChannelId;
 use crate::types::model::{ChatMessage, HistoryState};
@@ -19,6 +20,7 @@ pub struct History {
     pub newer: HistoryState,
     /// Reactions of the messages of the page, as seen by the requester; for a
     /// message, by the oldest reaction still present.
+    #[serde(deserialize_with = "known_elements")]
     pub reactions: Vec<MessageReaction>,
     /// Pinned messages of the channel or of the conversation that the
     /// requester can read, on this page or not (F218).

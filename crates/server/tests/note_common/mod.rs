@@ -121,7 +121,9 @@ fn entries(event: &PlaybackEvent) -> Vec<&PlaybackEntry> {
             PlaybackQueueChange::Replaced { entries } | PlaybackQueueChange::Added { entries } => {
                 entries.as_slice().iter().collect()
             }
-            PlaybackQueueChange::Removed { .. } | PlaybackQueueChange::Moved { .. } => Vec::new(),
+            PlaybackQueueChange::Removed { .. }
+            | PlaybackQueueChange::Moved { .. }
+            | PlaybackQueueChange::Unknown => Vec::new(),
         },
         _ => Vec::new(),
     }

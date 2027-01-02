@@ -104,7 +104,8 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
+        | ErrorCode::TotalQuotaLocked
+        | ErrorCode::Unknown => format!("refus inattendu du serveur ({code:?})."),
     }
 }
 
@@ -271,6 +272,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

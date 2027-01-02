@@ -8,7 +8,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_client_core::Identity;
+use disvoice_client_core::{Fingerprint, Identity};
 use disvoice_protocol::{
     AuthRequest, Challenge, ClientFrame, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId,
     ServerMessage, Signature, Status,
@@ -38,6 +38,8 @@ pub enum Received {
 pub struct Raw {
     ws: WebSocketStream<TlsStream<TcpStream>>,
     pub challenge: Challenge,
+    /// Certificate that the server showed.
+    pub certificate: Fingerprint,
 }
 
 impl Raw {
@@ -45,6 +47,8 @@ impl Raw {
     /// server answers) and WebSocket, then reads `hello`.
     pub async fn open(server: SocketAddr) -> Self {
         let tls = tls(server).await;
+        let shown = tls.get_ref().1.peer_certificates().expect("certificate");
+        let certificate = Fingerprint::of_certificate(&shown[0]);
         let url = format!("wss://{server}/");
         let (ws, _) = tokio_tungstenite::client_async(url, tls)
             .await
@@ -52,6 +56,7 @@ impl Raw {
         let mut raw = Self {
             ws,
             challenge: Challenge::from_bytes([0; 32]),
+            certificate,
         };
         match raw.receive().await {
             Received::Message(message) => match *message {
@@ -80,7 +85,7 @@ impl Raw {
 
     /// `auth` signed by `identity`, with the given protocol version.
     pub async fn auth(&mut self, identity: &Identity, nickname: &str, protocol_version: u32) {
-        let signature = identity.sign_challenge(&self.challenge);
+        let signature = identity.sign_challenge(&self.challenge, &self.certificate);
         self.auth_signed(identity, nickname, protocol_version, signature)
             .await;
     }
@@ -112,7 +117,7 @@ impl Raw {
             public_key: identity.public_key(),
             nickname: Nickname::new(nickname).expect("valid nickname"),
             password: None,
-            signature: identity.sign_challenge(&self.challenge),
+            signature: identity.sign_challenge(&self.challenge, &self.certificate),
             status,
         });
         self.send(1, message).await;

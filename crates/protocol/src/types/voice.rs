@@ -43,6 +43,9 @@ pub enum SelfVoice {
     Muted,
     /// Microphone and headset off.
     Deafened,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// May a user speak where they are in voice (F605)? In JSON: `"allowed"` or
@@ -69,6 +72,9 @@ pub enum VoiceJoinReason {
     Joined,
     /// Moved by an admin (`move_voice`).
     Moved,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Reason for leaving a voice channel (F136). In JSON: `"left"`,
@@ -94,4 +100,7 @@ pub enum VoiceLeaveReason {
     Disconnected,
     /// Channel deleted.
     Deleted,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

@@ -109,6 +109,9 @@ pub enum ChangeAction {
     /// What the other changes do to a channel: more roles see it. Nothing to
     /// apply by itself (X212).
     Expose,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// A change of a configuration plan.

@@ -123,7 +123,7 @@ async fn history_reset_only_to_readers() {
 fn quota_share(alert: StorageAlert) -> Option<u64> {
     match alert {
         StorageAlert::NearLimit(near) => near.quota().map(|p| p.get()),
-        StorageAlert::None => None,
+        StorageAlert::None | StorageAlert::Unknown => None,
     }
 }
 

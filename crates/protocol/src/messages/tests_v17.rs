@@ -16,7 +16,6 @@ mod speech;
 
 #[test]
 fn constants_of_version_seventeen() {
-    assert_eq!(PROTOCOL_VERSION, 17);
     assert_eq!(MAX_ROLES, 50, "F592");
 }
 

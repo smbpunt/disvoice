@@ -51,9 +51,10 @@ impl EntryClock {
                 let elapsed = now.saturating_sub(self.since);
                 self.position + elapsed.saturating_mul(self.speed.percent()) / 100
             }
-            PlaybackState::Waiting | PlaybackState::Loading | PlaybackState::Paused => {
-                self.position
-            }
+            PlaybackState::Waiting
+            | PlaybackState::Loading
+            | PlaybackState::Paused
+            | PlaybackState::Unknown => self.position,
         }
     }
 
@@ -93,7 +94,10 @@ impl EntryClock {
                 let left = position.saturating_sub(self.position);
                 Some(self.since + left.saturating_mul(100) / self.speed.percent())
             }
-            PlaybackState::Waiting | PlaybackState::Loading | PlaybackState::Paused => None,
+            PlaybackState::Waiting
+            | PlaybackState::Loading
+            | PlaybackState::Paused
+            | PlaybackState::Unknown => None,
         }
     }
 

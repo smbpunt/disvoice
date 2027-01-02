@@ -116,7 +116,7 @@ fn log(alert: StorageAlert) {
             percent(near.quota()),
             percent(near.disk())
         ),
-        StorageAlert::None => tracing::info!("storage alert lifted"),
+        StorageAlert::None | StorageAlert::Unknown => tracing::info!("storage alert lifted"),
     }
 }
 

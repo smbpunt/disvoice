@@ -44,7 +44,7 @@ pub(crate) fn show(kind: Option<ShareSource>, done: PickDone) {
     };
     let style = match kind {
         None => return SCContentSharingPicker::show(&config, answer),
-        Some(ShareSource::Screen) => SCShareableContentStyle::Display,
+        Some(ShareSource::Screen | ShareSource::Unknown) => SCShareableContentStyle::Display,
         Some(ShareSource::Window) => SCShareableContentStyle::Window,
     };
     SCContentSharingPicker::show_using_style(&config, style, answer);
@@ -62,7 +62,7 @@ fn configuration(
     let mut config = SCContentSharingPickerConfiguration::new()?;
     let modes: &[_] = match kind {
         None => &[SingleDisplay, SingleWindow],
-        Some(ShareSource::Screen) => &[SingleDisplay],
+        Some(ShareSource::Screen | ShareSource::Unknown) => &[SingleDisplay],
         Some(ShareSource::Window) => &[SingleWindow],
     };
     config.set_allowed_picker_modes(modes);

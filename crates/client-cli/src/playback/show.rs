@@ -46,6 +46,7 @@ fn current_line(media: PlaybackMedia, current: &CurrentPlayback) -> String {
         PlaybackState::Loading => "chargement",
         PlaybackState::Paused => "en pause",
         PlaybackState::Playing => "en lecture",
+        PlaybackState::Unknown => "état inconnu",
     };
     let duration = current.entry.duration_ms;
     let duration = duration.map_or_else(|| "?".to_owned(), |length| time(length.get()));

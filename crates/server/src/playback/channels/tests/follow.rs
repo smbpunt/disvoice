@@ -108,6 +108,7 @@ impl Rig {
             PlaybackQueueChange::Added { .. } => "added",
             PlaybackQueueChange::Removed { .. } => "removed",
             PlaybackQueueChange::Moved { .. } => "moved",
+            PlaybackQueueChange::Unknown => "unknown",
         };
         *self.told.entry(kind).or_default() += 1;
     }

@@ -1,6 +1,8 @@
 //! WebSocket frames: JSON serialization of the protocol messages.
 
-use disvoice_protocol::{ClientFrame, MAX_FRAME_BYTES, PROTOCOL_VERSION, RequestId, ServerMessage};
+use disvoice_protocol::{
+    ClientFrame, MAX_FRAME_BYTES, RequestId, ServerMessage, is_accepted_version,
+};
 use futures_util::{SinkExt, StreamExt};
 use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
@@ -37,14 +39,14 @@ pub(crate) fn decode(text: &str) -> Incoming {
     }
 }
 
-/// `auth` of another protocol version, which may not decode as a frame of
-/// this one (a field added or removed since): the number of its request.
-pub(crate) fn other_version(text: &str) -> Option<RequestId> {
+/// `auth` of a protocol version that is no longer accepted, which may not
+/// decode as a frame of this one: the number of its request.
+pub(crate) fn outdated_auth(text: &str) -> Option<RequestId> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let auth = value.get("type")?.as_str()? == "auth";
-    let version = value.get("protocol_version")?.as_u64()?;
+    let version = u32::try_from(value.get("protocol_version")?.as_u64()?).ok()?;
     let request_id = u32::try_from(value.get("request_id")?.as_u64()?).ok()?;
-    (auth && version != u64::from(PROTOCOL_VERSION)).then_some(RequestId(request_id))
+    (auth && !is_accepted_version(version)).then_some(RequestId(request_id))
 }
 
 /// Next text of the client, not decoded yet: the bytes of the WebSocket
@@ -77,13 +79,13 @@ pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
 }
 
 /// Waits for the first frame of a session, the `auth`. `Err`: an `auth` of
-/// another protocol version that does not decode in this one, answered by
+/// a version no longer accepted that does not decode in this one, answered by
 /// `unsupported_version` rather than `malformed_message`.
 pub(crate) async fn receive_auth(ws: &mut Ws) -> Result<Incoming, RequestId> {
     match next_text(ws).await {
         Received::Text(text) => match decode(text.as_str()) {
             Incoming::Malformed => {
-                other_version(text.as_str()).map_or(Ok(Incoming::Malformed), Err)
+                outdated_auth(text.as_str()).map_or(Ok(Incoming::Malformed), Err)
             }
             incoming => Ok(incoming),
         },
@@ -106,6 +108,7 @@ pub(crate) struct SendError;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use disvoice_protocol::{OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION};
 
     /// Beyond 64 KiB, tungstenite refuses the message and the session
     /// closes (`Incoming::Closed`).
@@ -131,24 +134,33 @@ mod tests {
     }
 
     /// An `auth` of version 7 (no `status`) gives its request; the same
-    /// frame in version 8, or another request, gives nothing.
+    /// frame in an accepted or newer version, or another request, gives
+    /// nothing (F623).
     #[test]
-    fn other_versions_are_recognised_in_auth_only() {
+    fn outdated_versions_are_recognised_in_auth_only() {
         let auth = |version: u32| {
             format!(
                 r#"{{"request_id":3,"type":"auth","protocol_version":{version},"nickname":"a"}}"#
             )
         };
-        assert_eq!(other_version(&auth(7)), Some(RequestId(3)));
-        assert_eq!(other_version(&auth(PROTOCOL_VERSION)), None);
+        assert_eq!(outdated_auth(&auth(7)), Some(RequestId(3)));
+        let under = auth(OLDEST_PROTOCOL_VERSION - 1);
+        assert_eq!(outdated_auth(&under), Some(RequestId(3)));
+        for version in [
+            OLDEST_PROTOCOL_VERSION,
+            PROTOCOL_VERSION,
+            PROTOCOL_VERSION + 1,
+        ] {
+            assert_eq!(outdated_auth(&auth(version)), None, "{version}");
+        }
         assert_eq!(
-            other_version(r#"{"request_id":3,"type":"leave","protocol_version":7}"#),
+            outdated_auth(r#"{"request_id":3,"type":"leave","protocol_version":7}"#),
             None
         );
         assert_eq!(
-            other_version(r#"{"type":"auth","protocol_version":7}"#),
+            outdated_auth(r#"{"type":"auth","protocol_version":7}"#),
             None
         );
-        assert_eq!(other_version("{"), None);
+        assert_eq!(outdated_auth("{"), None);
     }
 }

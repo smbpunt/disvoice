@@ -118,10 +118,10 @@ async fn eight_clients_on_two_channels_pass_the_load_test() {
         "3",
     ];
     let stdout = loadtest(client.path(), &server, &options).await;
-    // T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257, T267: the 8
-    // clients connected with version 17 (the server refuses any other version, see
-    // `crates/server/tests/handshake.rs`).
-    assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 17);
+    // T59, T77, T89, T101, T119, T141, T153, T166, T197, T204, T237, T257, T267, T283: the
+    // 8 clients connected with version 18 (the server refuses an older one, see
+    // `crates/server/tests/protocol_v18.rs`).
+    assert_eq!(disvoice_protocol::PROTOCOL_VERSION, 18);
     // 2 channels of 4: 3 speakers each, 150 measured frames per speaker.
     assert!(stdout.contains("Clients : 8 dont 6 locuteurs"), "{stdout}");
     assert!(stdout.contains("0 mal attribuées"), "{stdout}");

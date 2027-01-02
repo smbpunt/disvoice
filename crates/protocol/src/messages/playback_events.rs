@@ -113,4 +113,7 @@ pub enum CompanionState {
         /// What is wrong.
         reason: CompanionFault,
     },
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

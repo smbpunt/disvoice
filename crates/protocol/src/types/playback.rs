@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::constants::{MAX_PLAYBACK_MS, MAX_YOUTUBE_WAIT_MS};
+use crate::known::Named;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::ids::{ChannelId, Id, MessageId, UserId};
 use crate::types::preview_text::PreviewTitle;
@@ -53,16 +54,20 @@ pub enum PlaybackSpeed {
     /// 2.
     #[serde(rename = "2")]
     Double,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl PlaybackSpeed {
     /// The four speeds, from the slowest.
     pub const ALL: [Self; 4] = [Self::Normal, Self::Faster, Self::Fast, Self::Double];
 
-    /// Speed in percent: 100, 125, 150 or 200.
+    /// Speed in percent: 100, 125, 150 or 200; 100 for an unknown one, which
+    /// the next position told by the server corrects.
     pub fn percent(self) -> u32 {
         match self {
-            Self::Normal => 100,
+            Self::Normal | Self::Unknown => 100,
             Self::Faster => 125,
             Self::Fast => 150,
             Self::Double => 200,
@@ -110,6 +115,9 @@ pub enum PlaybackState {
     Paused,
     /// Playing.
     Playing,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Clock of the current entry, held by the server (F534). The position is
@@ -186,6 +194,9 @@ pub enum PlaybackHold {
     Lost,
     /// Nothing prevents it any more: someone has to resume it.
     Ready,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Entry being played, or about to be. In JSON, the fields of
@@ -216,4 +227,9 @@ pub struct ChannelPlayback {
     pub media: PlaybackMedia,
     /// Its current entry.
     pub current: CurrentPlayback,
+}
+
+impl Named for ChannelPlayback {
+    type Word = PlaybackMedia;
+    const AT: &'static str = "/media";
 }

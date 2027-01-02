@@ -150,7 +150,9 @@ fn pick_rows(model: &AppModel, picker: &MemberPicker, state: &ServerState) -> Ve
             let why = match candidate.direct {
                 None | Some(DirectAvailability::Available) => None,
                 Some(DirectAvailability::Refused) => Some(DirectText::Refuses(name.clone())),
-                Some(DirectAvailability::Banned) => Some(DirectText::CannotWrite(name.clone())),
+                Some(DirectAvailability::Banned | DirectAvailability::Unknown) => {
+                    Some(DirectText::CannotWrite(name.clone()))
+                }
             };
             PickRowView {
                 user: candidate.user,

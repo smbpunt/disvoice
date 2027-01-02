@@ -178,6 +178,8 @@ fn after_disconnect(reason: &DisconnectReason) -> Decision {
         DisconnectReason::Kicked => Decision::Stop(StopReason::Kicked),
         DisconnectReason::Banned { expiry } => Decision::Stop(StopReason::Banned(*expiry)),
         DisconnectReason::SessionReplaced => Decision::Stop(StopReason::SessionReplaced),
+        // It may be for good: the user connects again if they want to.
+        DisconnectReason::Unknown => Decision::Stop(StopReason::Refused(ErrorCode::Unknown)),
     }
 }
 
@@ -242,7 +244,8 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::TotalQuotaLocked => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::TotalQuotaLocked
+        | ErrorCode::Unknown => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

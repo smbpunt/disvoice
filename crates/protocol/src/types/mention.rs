@@ -69,6 +69,9 @@ pub enum MentionSet {
     },
     /// Everyone who can read the channel (`@tous`, written by an admin).
     Everyone,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl MentionSet {
@@ -86,6 +89,7 @@ impl MentionSet {
         match self {
             MentionSet::Users { users } => users.contains(user),
             MentionSet::Everyone => true,
+            MentionSet::Unknown => false,
         }
     }
 }

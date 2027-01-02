@@ -201,7 +201,8 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal => {
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => {
             return match lang {
                 Lang::Fr => format!("refusé par le serveur ({})", code_name(code)),
                 Lang::En => format!("refused by the server ({})", code_name(code)),
@@ -214,8 +215,12 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
 /// Texts of F259, word for word.
 fn quota(scope: QuotaScope, lang: Lang) -> &'static str {
     match (scope, lang) {
-        (QuotaScope::Server, Lang::Fr) => "Le serveur n'a plus de place pour les fichiers.",
-        (QuotaScope::Server, Lang::En) => "The server has no more room for files.",
+        (QuotaScope::Server | QuotaScope::Unknown, Lang::Fr) => {
+            "Le serveur n'a plus de place pour les fichiers."
+        }
+        (QuotaScope::Server | QuotaScope::Unknown, Lang::En) => {
+            "The server has no more room for files."
+        }
         (QuotaScope::Member, Lang::Fr) => {
             "Vous avez atteint votre quota de fichiers sur ce serveur."
         }

@@ -8,6 +8,7 @@ use ed25519_dalek::{Signer, SigningKey};
 use serde::{Deserialize, Serialize};
 
 use crate::files::{Visibility, write_atomic};
+use crate::fingerprint::Fingerprint;
 
 /// Name of the identity file in the client folder.
 pub const IDENTITY_FILE: &str = "identity.json";
@@ -79,9 +80,11 @@ impl Identity {
         PublicKey::from_bytes(self.key.verifying_key().to_bytes())
     }
 
-    /// Signs a server's authentication challenge.
-    pub fn sign_challenge(&self, challenge: &Challenge) -> Signature {
-        Signature::from_bytes(self.key.sign(&auth_payload(challenge)).to_bytes())
+    /// Signs a server's authentication challenge, for the connection that
+    /// showed this certificate and no other (F625).
+    pub fn sign_challenge(&self, challenge: &Challenge, certificate: &Fingerprint) -> Signature {
+        let payload = auth_payload(challenge, certificate.as_bytes());
+        Signature::from_bytes(self.key.sign(&payload).to_bytes())
     }
 
     /// Loads the identity from the folder, or creates it at first launch (F02).

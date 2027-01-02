@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
+use crate::known::known_elements;
 use crate::messages::config_events::ConfigEvent;
 use crate::messages::direct_events::DirectEvent;
 use crate::messages::history::History;
@@ -109,6 +110,7 @@ pub enum ServerMessage {
         /// Categories, in position order.
         categories: Vec<CategoryInfo>,
         /// Channels, sorted by category then position.
+        #[serde(deserialize_with = "known_elements")]
         channels: Vec<ChannelInfo>,
     },
 

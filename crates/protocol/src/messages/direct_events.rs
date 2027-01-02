@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::known::known_list;
 use crate::types::avatar::AvatarId;
 use crate::types::direct::{Conversation, ConversationList, ConversationUpdate};
 use crate::types::direct_members::{BlockedUsers, MemberMatches, ServerFeatures};
@@ -31,6 +32,7 @@ pub enum DirectEvent {
         /// Answered request.
         request_id: RequestId,
         /// Conversations, by decreasing activity.
+        #[serde(deserialize_with = "known_list")]
         conversations: ConversationList,
         /// Are there older conversations left?
         state: HistoryState,

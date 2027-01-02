@@ -139,6 +139,7 @@ mod tests {
                 ("removed", ids.map(|id| id.get()).collect())
             }
             PlaybackQueueChange::Moved { entry_id, .. } => ("moved", vec![entry_id.get()]),
+            PlaybackQueueChange::Unknown => ("unknown", Vec::new()),
         }
     }
 

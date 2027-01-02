@@ -183,6 +183,7 @@ fn describe(message: &ChatMessage, state: &ServerState) -> String {
             state.shown_text(content.body_text(), content.mention_spans())
         }
         MessageContent::Playback(note) => note_title(note).into(),
+        MessageContent::Unknown => "(contenu inconnu de cette version)".into(),
     };
     format!(
         "[canal {}] #{} {} {} : {}{edited}",

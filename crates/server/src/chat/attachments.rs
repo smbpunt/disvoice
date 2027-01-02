@@ -182,7 +182,9 @@ fn check_uploads<S: UploadReader>(
 pub(super) fn check_change(message: &ChatMessage, change: &MessageChange) -> Result<(), ChatError> {
     let files = match &message.content {
         MessageContent::Text(content) => content.attachments(),
-        MessageContent::Playback(_) => return Err(ChatError::InvalidState),
+        MessageContent::Playback(_) | MessageContent::Unknown => {
+            return Err(ChatError::InvalidState);
+        }
     };
     let foreign = |id: &FileId| !files.iter().any(|file| file.id == *id);
     if change.remove.iter().any(foreign) {
@@ -203,6 +205,7 @@ pub(crate) fn searchable_text(content: &MessageContent) -> String {
             let title = note.title().map(PreviewTitle::as_str);
             return title.unwrap_or_default().to_owned();
         }
+        MessageContent::Unknown => return String::new(),
     };
     let names = content.attachments().iter().map(|file| file.name.as_str());
     let body = content.body().map(MessageBody::as_str);

@@ -144,7 +144,8 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::GroupsDisabled
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
-        | ErrorCode::BackgroundTooLarge => "Requête refusée par le serveur",
+        | ErrorCode::BackgroundTooLarge
+        | ErrorCode::Unknown => "Requête refusée par le serveur",
     };
     text.to_owned()
 }

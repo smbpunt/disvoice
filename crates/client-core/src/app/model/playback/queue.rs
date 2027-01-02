@@ -100,7 +100,11 @@ impl AppModel {
                 let lost = &mut self.playback.lost;
                 lost.take_if(|(place, _)| *place == (server, *channel_id));
             }
-            PlaybackEvent::PlaybackChanged { .. }
+            PlaybackEvent::PlaybackStopped {
+                reason: PlaybackStopReason::Unknown,
+                ..
+            }
+            | PlaybackEvent::PlaybackChanged { .. }
             | PlaybackEvent::PlaybackQueueChanged { .. }
             | PlaybackEvent::PlaybackQueued { .. }
             | PlaybackEvent::PlaybackFailed { .. }

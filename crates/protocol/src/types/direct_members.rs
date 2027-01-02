@@ -27,6 +27,9 @@ pub enum DirectPolicy {
     /// Only admins can write to them in a direct message, one already open
     /// included; the groups already shared stay open.
     Nobody,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// What the requester can do from the profile of a member (F378). In
@@ -42,6 +45,9 @@ pub enum DirectAvailability {
     Refused,
     /// The member is banned.
     Banned,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Rule for a member search: 1 to 32 characters, one line, not

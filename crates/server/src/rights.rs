@@ -236,7 +236,7 @@ pub(crate) fn readable_floor(policy: ChannelPolicy) -> Option<HistoryFloor> {
     match (policy.place, policy.history) {
         (Place::Conversation(floor), _) => Some(floor),
         (Place::Layout, HistoryMode::Full) => policy.access.map(|_| HistoryFloor::BEGINNING),
-        (Place::Layout, HistoryMode::SinceJoin) => policy.access,
+        (Place::Layout, HistoryMode::SinceJoin | HistoryMode::Unknown) => policy.access,
     }
 }
 

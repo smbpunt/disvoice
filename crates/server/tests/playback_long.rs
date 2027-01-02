@@ -164,6 +164,7 @@ fn size(change: &PlaybackQueueChange) -> usize {
         }
         PlaybackQueueChange::Removed { entry_ids } => entry_ids.as_slice().len(),
         PlaybackQueueChange::Moved { .. } => 1,
+        PlaybackQueueChange::Unknown => 0,
     }
 }
 

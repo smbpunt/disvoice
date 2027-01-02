@@ -32,3 +32,6 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X260** (T287) — Les notes générées partent de la version précédente du même genre. La `0.17.0` n'en a pas : son texte s'écrit à la main (T294).
 - **X261** (T285) — Une liste de `[defaults]` ajoutée ne cite que les rôles présents dans le fichier, sous leur nom du fichier. Un rôle absent n'est pas cité : la liste se ferme plutôt que d'ouvrir un droit à un autre.
 - **X262** (T285) — Une option sans valeur de départ (quota, clé du programme de musique, adresse annoncée) n'est jamais ajoutée seule : le commentaire de sa section la cite.
+- **X263** (T283) — Un proxy qui déchiffre le TLS avec un autre certificat que celui du serveur empêche toute connexion (F625). Il doit laisser passer le TCP tel quel, ou porter le certificat et la clé du serveur.
+- **X264** (T283) — Une valeur à deux états (activé ou non, coupé ou non…) n'en reçoit jamais une troisième : on ajoute un champ à côté. Liste dans `PROTOCOL.md`.
+- **X265** (T283) — Conséquences d'un changement inconnues du client : il ne propose pas de confirmer.

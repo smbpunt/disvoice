@@ -55,7 +55,7 @@ pub(crate) fn sorted(mut friends: Vec<Friend<'_>>) -> Vec<Friend<'_>> {
 /// Invisible (F286).
 fn listed(status: Status) -> bool {
     match status {
-        Status::Online | Status::Away | Status::DoNotDisturb => true,
+        Status::Online | Status::Away | Status::DoNotDisturb | Status::Unknown => true,
         Status::Invisible => false,
     }
 }

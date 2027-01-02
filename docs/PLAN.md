@@ -57,7 +57,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 ### Tâches
 
 - [x] **T282** — Règle, spec, exigences, méthode (orchestrateur).
-- [ ] **T283** — Protocole 18 (F622, F623, F625 ; **Sensible** : protocole, connexion). `crates/protocol` : minimum accepté, décodage des messages du serveur à part, variantes `Unknown`, listes tolérantes, signature avec l'empreinte du certificat. Les autres crates sont adaptés au plus court pour compiler et garder leurs tests verts ; serveur et client signent et vérifient déjà la nouvelle charge. `PROTOCOL.md` à jour. Branche `v1.17/t283`.
+- [x] **T283** — Protocole 18 ([history.md](v1.17/history.md)).
 - [x] **T287** — Publication et CI ([history.md](v1.17/history.md)).
 - [x] **T285** — Options absentes du fichier ([history.md](v1.17/history.md)).
 - [ ] **T288** — Serveur entre versions (F623, F624 ; **Sensible** : serveur). `net/`, `music/`. Branche `v1.17/t288`.

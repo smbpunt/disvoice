@@ -4,9 +4,13 @@ mod playback;
 
 pub use playback::*;
 
-/// Protocol version. The client announces it in `auth`; the server rejects
-/// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 17;
+/// Protocol version, one more at each change of the protocol: what each side
+/// says of itself, in `hello` and in `auth`.
+pub const PROTOCOL_VERSION: u32 = 18;
+
+/// Oldest protocol version this one still talks with (F623): see
+/// [`is_accepted_version`](crate::is_accepted_version).
+pub const OLDEST_PROTOCOL_VERSION: u32 = 18;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;

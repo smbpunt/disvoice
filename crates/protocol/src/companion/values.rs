@@ -187,6 +187,9 @@ pub enum CompanionFault {
     UpdateFailed,
     /// No room left for the sounds.
     DiskFull,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// Is the program able to work (F546)? In JSON, tagged by `state`: `"ready"`
@@ -221,4 +224,7 @@ pub enum CompanionRefusal {
     InvalidSignature,
     /// Too many failures from this address.
     TooManyAttempts,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }

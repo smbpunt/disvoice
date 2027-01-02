@@ -144,9 +144,14 @@ impl Session {
     /// Sends a challenge and checks the answer like the real server will:
     /// with the fingerprint of its own certificate.
     pub async fn check_key(&mut self) -> CompanionAuth {
+        self.check_key_as(PROTOCOL_VERSION).await
+    }
+
+    /// The same, by a server that speaks this version.
+    pub async fn check_key_as(&mut self, protocol_version: u32) -> CompanionAuth {
         let challenge = Challenge::from_bytes([42; 32]);
         self.send(&ToCompanion::Hello {
-            protocol_version: PROTOCOL_VERSION,
+            protocol_version,
             challenge,
         })
         .await;

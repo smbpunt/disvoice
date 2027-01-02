@@ -1,13 +1,15 @@
 //! Text messages of the connection of the music program, in both
 //! directions.
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::companion::auth::CompanionAuth;
 use crate::companion::values::{
     BlockLength, CompanionFailure, CompanionHealth, CompanionRefusal, FoundVideos, ListedVideos,
     MusicFrameIndex, SourceText, StreamId,
 };
+use crate::known::only_known;
 use crate::types::binary::Challenge;
 use crate::types::playback::PlaybackDuration;
 use crate::types::playback_control::PlaybackSearch;
@@ -97,7 +99,7 @@ pub enum ToCompanion {
 /// field. The server believes none of it: an answer it did not ask for is
 /// ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", remote = "Self")]
 pub enum FromCompanion {
     /// Answer to `hello`.
     Auth(CompanionAuth),
@@ -164,4 +166,17 @@ pub enum FromCompanion {
         /// Why.
         reason: CompanionFailure,
     },
+}
+
+impl Serialize for FromCompanion {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// Strict (F622): the server refuses what it does not know.
+impl<'de> Deserialize<'de> for FromCompanion {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        only_known(Self::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
 }

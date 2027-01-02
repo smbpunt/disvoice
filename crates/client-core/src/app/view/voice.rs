@@ -136,7 +136,7 @@ pub(super) fn participant_icons(
     let own = match self_voice {
         Some(SelfVoice::Deafened) => Some(muted(VoiceIcon::HeadphoneOff)),
         Some(SelfVoice::Muted) if mic_lock.is_none() => Some(muted(VoiceIcon::MicOff)),
-        Some(SelfVoice::Muted | SelfVoice::Open) | None => None,
+        Some(SelfVoice::Muted | SelfVoice::Open | SelfVoice::Unknown) | None => None,
     };
     let locked = mic_lock.map(|lock| ParticipantIcon {
         icon: VoiceIcon::MicOff,

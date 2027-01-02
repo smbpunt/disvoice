@@ -131,7 +131,7 @@ impl AppModel {
             return Vec::new();
         };
         let policy = match state.direct_policy() {
-            DirectPolicy::Everyone => DirectPolicy::Nobody,
+            DirectPolicy::Everyone | DirectPolicy::Unknown => DirectPolicy::Nobody,
             DirectPolicy::Nobody => DirectPolicy::Everyone,
         };
         let Some(mine) = profile_page(&mut self.panel).and_then(|page| page.mine_on(server)) else {

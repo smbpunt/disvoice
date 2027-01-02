@@ -91,6 +91,9 @@ pub enum PlaybackQueueChange {
         #[serde(deserialize_with = "Option::deserialize")]
         before: Option<PlaybackEntryId>,
     },
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 impl PlaybackQueue {
@@ -119,19 +122,21 @@ impl PlaybackQueue {
             PlaybackQueueChange::Moved { entry_id, before } => {
                 move_to(&mut items, entry_id, before)
             }
+            PlaybackQueueChange::Unknown => {}
         }
         Self::new(items).expect("no change goes past the bounds, nor repeats an entry")
     }
 
     /// The queue as someone who follows it by the messages alone knows it once
     /// told this change; `None`: it was never told, and a difference with it
-    /// says nothing.
+    /// says nothing, or something unknown happened to it.
     pub fn followed(known: Option<Self>, change: PlaybackQueueChange) -> Option<Self> {
         let known = match change {
             PlaybackQueueChange::Replaced { .. } => Some(Self::default()),
             PlaybackQueueChange::Added { .. }
             | PlaybackQueueChange::Removed { .. }
             | PlaybackQueueChange::Moved { .. } => known,
+            PlaybackQueueChange::Unknown => None,
         };
         known.map(|known| known.changed(change))
     }

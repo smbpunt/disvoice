@@ -264,7 +264,7 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         ErrorCode::Forbidden => Some(FORBIDDEN),
         ErrorCode::NotFound => Some(NOT_FOUND),
         ErrorCode::StorageQuotaReached { scope } => Some(match scope {
-            QuotaScope::Server => SERVER_QUOTA,
+            QuotaScope::Server | QuotaScope::Unknown => SERVER_QUOTA,
             QuotaScope::Member => MEMBER_QUOTA,
         }),
         ErrorCode::BackgroundTooLarge => Some(TOO_LARGE),
@@ -315,7 +315,8 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
-        | ErrorCode::Internal => None,
+        | ErrorCode::Internal
+        | ErrorCode::Unknown => None,
     }
 }
 

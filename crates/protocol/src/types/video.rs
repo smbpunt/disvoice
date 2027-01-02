@@ -1,7 +1,9 @@
 //! Video of a voice channel (F468 to F473): shares and webcams, their
 //! versions, and the limits an admin sets.
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::constants::{
     DEFAULT_WEBCAM_BITRATE_KBPS, DEFAULT_WEBCAMS_PER_CHANNEL, MAX_WEBCAM_BITRATE_KBPS,
@@ -252,6 +254,40 @@ pub struct VideoLimits {
     pub webcam_bitrate: WebcamBitrate,
     /// Maximum number of webcams in a channel.
     pub webcams_per_channel: WebcamsPerChannel,
+}
+
+/// Reads the limits told by the server: a definition that this version does
+/// not know, or not that large, is the largest one it has there; an unknown
+/// frame rate is the closest one under it. The user chooses among those.
+pub(crate) fn received_limits<'de, D>(deserializer: D) -> Result<VideoLimits, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let mut limits = Value::deserialize(deserializer)?;
+    let largest = [
+        ("share_definition", ShareDefinition::MAX.get()),
+        ("webcam_definition", WebcamDefinition::MAX.get()),
+    ];
+    for (field, largest) in largest {
+        let Some(told) = limits.get(field).filter(|told| told.is_string()) else {
+            continue;
+        };
+        let known = VideoDefinition::deserialize(told);
+        if known.map_or(true, |known| known > largest) {
+            limits[field] = serde_json::to_value(largest).map_err(D::Error::custom)?;
+        }
+    }
+    let rate = limits.get("share_frame_rate").and_then(Value::as_u64);
+    let closest = match rate {
+        Some(60..) => Some(FrameRate::Fps60),
+        Some(30..60) => Some(FrameRate::Fps30),
+        // Under the smallest one: malformed.
+        Some(0..30) | None => None,
+    };
+    if let Some(closest) = closest {
+        limits["share_frame_rate"] = closest.fps().into();
+    }
+    VideoLimits::deserialize(limits).map_err(D::Error::custom)
 }
 
 /// Limits of a server never set.

@@ -64,7 +64,7 @@ pub(crate) fn notice(
         MentionSet::Everyone => Notice::Everyone,
         MentionSet::Users { users } if users.contains(reader) => Notice::Mention,
         MentionSet::Users { .. } if quoted_author == Some(reader) => Notice::Reply,
-        MentionSet::Users { .. } => Notice::Nothing,
+        MentionSet::Users { .. } | MentionSet::Unknown => Notice::Nothing,
     }
 }
 

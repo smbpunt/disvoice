@@ -240,7 +240,7 @@ pub(super) fn state_label(state: PlaybackState) -> Option<PlaybackLabel> {
         PlaybackState::Waiting => Some(PlaybackLabel::Waiting),
         PlaybackState::Loading => Some(PlaybackLabel::Loading),
         PlaybackState::Paused => Some(PlaybackLabel::Paused),
-        PlaybackState::Playing => None,
+        PlaybackState::Playing | PlaybackState::Unknown => None,
     }
 }
 

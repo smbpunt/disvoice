@@ -78,6 +78,7 @@ pub(super) fn message_parts(
             or_file(parts, content.body_text(), first_file(message))
         }
         MessageContent::Playback(note) => note_parts(note, lang),
+        MessageContent::Unknown => Vec::new(),
     }
 }
 

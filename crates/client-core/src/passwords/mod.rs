@@ -93,7 +93,13 @@ fn effect(event: PasswordEvent<'_>) -> Effect<'_> {
             access: ServerAccess::PasswordProtected,
             sent: None,
         }
-        | PasswordEvent::AccessChanged(ServerAccess::PasswordProtected) => Effect::Nothing,
+        | PasswordEvent::Welcomed {
+            access: ServerAccess::Unknown,
+            ..
+        }
+        | PasswordEvent::AccessChanged(ServerAccess::PasswordProtected | ServerAccess::Unknown) => {
+            Effect::Nothing
+        }
     }
 }
 
@@ -110,10 +116,10 @@ pub(crate) fn next_sent(event: PasswordEvent<'_>) -> Option<Option<ServerPasswor
         | PasswordEvent::AccessChanged(ServerAccess::Public) => Some(None),
         PasswordEvent::Changed(password) => Some(password.cloned()),
         PasswordEvent::Welcomed {
-            access: ServerAccess::PasswordProtected,
+            access: ServerAccess::PasswordProtected | ServerAccess::Unknown,
             ..
         }
-        | PasswordEvent::AccessChanged(ServerAccess::PasswordProtected)
+        | PasswordEvent::AccessChanged(ServerAccess::PasswordProtected | ServerAccess::Unknown)
         | PasswordEvent::Removed => None,
     }
 }

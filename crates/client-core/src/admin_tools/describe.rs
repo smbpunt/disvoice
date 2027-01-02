@@ -102,6 +102,7 @@ fn push_changes(text: &mut String, changes: &[ConfigChange]) {
             ChangeAction::Delete => "suppression",
             ChangeAction::Restart => "au redémarrage du serveur seulement",
             ChangeAction::Expose => "ouverture",
+            ChangeAction::Unknown => "changement",
         };
         // Writing into a `String` cannot fail.
         let _ = writeln!(text, "- [{action}] {}", change.summary.as_str());

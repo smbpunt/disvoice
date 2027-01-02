@@ -132,7 +132,7 @@ impl AppModel {
                 let address = PreviewAddress::new(note_address(note)).ok()?;
                 Some((server, address))
             }
-            MessageContent::Text(_) => None,
+            MessageContent::Text(_) | MessageContent::Unknown => None,
         }
     }
 

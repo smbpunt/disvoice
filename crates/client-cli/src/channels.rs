@@ -313,6 +313,7 @@ fn print_server(state: &ServerState) {
         let history = match channel.history {
             HistoryMode::Full => "historique complet",
             HistoryMode::SinceJoin => "depuis l'arrivée",
+            HistoryMode::Unknown => "historique inconnu",
         };
         println!(
             "  [{category}] #{} {} ({kind}, {history}) — {} non-lu(s)",

@@ -104,7 +104,7 @@ async fn the_bot_ignores_the_note_of_a_playback() {
     let left = wait_for(&mut bench.admin, |message| match message {
         ServerMessage::MessageCreated { message } => match message.content {
             MessageContent::Playback(_) => Some(message.id),
-            MessageContent::Text(_) => None,
+            MessageContent::Text(_) | MessageContent::Unknown => None,
         },
         _ => None,
     })

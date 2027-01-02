@@ -3,9 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::known::known_list;
 use crate::types::ids::{ChannelId, UserId};
 use crate::types::share::{ShareAudio, ShareInfo, ShareSource, ShareStopReason};
-use crate::types::video::{VideoKind, VideoLimits};
+use crate::types::video::{VideoKind, VideoLimits, received_limits};
 use crate::types::views::{ServedViews, VideoViews, WantedVersions};
 
 /// Message of the server of protocol 12, tagged by the `type` field;
@@ -41,6 +42,7 @@ pub enum VideoEvent {
         /// Share or webcam.
         kind: VideoKind,
         /// Versions to encode and send; empty: none, and no sound.
+        #[serde(deserialize_with = "known_list")]
         versions: WantedVersions,
     },
     /// The server lowers or raises the videos of a viewer whose connection
@@ -48,6 +50,7 @@ pub enum VideoEvent {
     VideoViewsServed {
         /// The views served with less than they ask; a view that is not here
         /// is served as asked, all of them if it is empty.
+        #[serde(deserialize_with = "known_list")]
         views: ServedViews,
     },
     /// Who watches a share (F460), sent to its sharer and to the admins who
@@ -61,6 +64,7 @@ pub enum VideoEvent {
     /// The limits of the videos changed, sent to everyone.
     VideoLimitsChanged {
         /// New limits.
+        #[serde(deserialize_with = "received_limits")]
         limits: VideoLimits,
     },
 }

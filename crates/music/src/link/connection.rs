@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::companion::{CompanionRefusal, FromCompanion, ToCompanion};
-use disvoice_protocol::{COMPANION_PATH, MAX_FRAME_BYTES, PROTOCOL_VERSION};
+use disvoice_protocol::{COMPANION_PATH, MAX_FRAME_BYTES, MessageReader, is_accepted_version};
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio::time::{Instant, timeout};
@@ -51,6 +51,9 @@ pub(super) enum LinkError {
     /// Not a message of the protocol, or not at this moment.
     #[error("unexpected message")]
     Unexpected,
+    /// The server speaks a protocol version too old for this program (F623).
+    #[error("server too old for this program, update the server")]
+    OutdatedServer,
     /// The server refuses this program.
     #[error("refused: {}", explain(*.0))]
     Refused(CompanionRefusal),
@@ -62,9 +65,7 @@ pub(super) enum LinkError {
 /// What the admin has to do.
 fn explain(reason: CompanionRefusal) -> &'static str {
     match reason {
-        CompanionRefusal::UnsupportedVersion => {
-            "not the version of the server, update them together"
-        }
+        CompanionRefusal::UnsupportedVersion => "too old for the server, update this program",
         CompanionRefusal::UnknownKey => {
             "key not declared, put it in companion_key, section [playback] of the server file"
         }
@@ -72,6 +73,7 @@ fn explain(reason: CompanionRefusal) -> &'static str {
             "wrong signature, something stands between this program and the server"
         }
         CompanionRefusal::TooManyAttempts => "too many attempts, the server wants a pause",
+        CompanionRefusal::Unknown => "for a reason of a newer version, update this program",
     }
 }
 
@@ -79,6 +81,7 @@ fn explain(reason: CompanionRefusal) -> &'static str {
 pub(super) struct Connection {
     ws: WebSocketStream<TlsStream<TcpStream>>,
     certificate: [u8; 32],
+    reader: MessageReader,
     last_received: Instant,
 }
 
@@ -100,6 +103,7 @@ impl Connection {
         Ok(Self {
             ws,
             certificate,
+            reader: MessageReader::default(),
             last_received: Instant::now(),
         })
     }
@@ -107,11 +111,12 @@ impl Connection {
     /// Answers the challenge of the server, and waits for its agreement.
     pub(super) async fn authenticate(&mut self, key: &CompanionKey) -> Result<(), LinkError> {
         let challenge = match self.receive().await? {
-            // Nothing is signed for a server of another version.
+            // Nothing is signed for a server too old; a newer one decides by
+            // itself if it takes this program.
             ToCompanion::Hello {
                 protocol_version, ..
-            } if protocol_version != PROTOCOL_VERSION => {
-                return Err(LinkError::Refused(CompanionRefusal::UnsupportedVersion));
+            } if !is_accepted_version(protocol_version) => {
+                return Err(LinkError::OutdatedServer);
             }
             ToCompanion::Hello { challenge, .. } => challenge,
             ToCompanion::Refused { reason } => return Err(LinkError::Refused(reason)),
@@ -140,14 +145,18 @@ impl Connection {
         }
     }
 
-    /// Next message of the server. Can be abandoned without losing any.
+    /// Next message of the server that this version knows (F622). Can be
+    /// abandoned without losing any.
     pub(super) async fn receive(&mut self) -> Result<ToCompanion, LinkError> {
         loop {
             let message = self.ws.next().await.ok_or(LinkError::Closed)??;
             self.last_received = Instant::now();
             match message {
                 Message::Text(text) => {
-                    return serde_json::from_str(&text).map_err(|_| LinkError::Unexpected);
+                    let read = self.reader.read_to_companion(&text);
+                    if let Some(message) = read.map_err(|_| LinkError::Unexpected)? {
+                        return Ok(message);
+                    }
                 }
                 Message::Binary(_) => return Err(LinkError::Unexpected),
                 Message::Close(_) => return Err(LinkError::Closed),

@@ -24,6 +24,9 @@ pub enum TrackSource {
     },
     /// Music of the channel (F544): nobody's voice.
     Music,
+    /// Said by a newer version: read, never written (F622).
+    #[serde(other, skip_serializing)]
+    Unknown,
 }
 
 /// What a track of the `screen` session carries. In JSON, the field `role`,
