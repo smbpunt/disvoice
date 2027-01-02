@@ -1,0 +1,444 @@
+# =============================================================================
+# Configuration d'un serveur Disvoice (format version 3)
+# =============================================================================
+#
+# Disvoice est un serveur vocal auto-hébergé : canaux vocaux et canaux texte
+# regroupés par catégories, chat persistant, administration depuis le client.
+#
+# Ce fichier décrit tout l'état administrable du serveur : réglages, réseau,
+# admins, rôles, bannissements, catégories et canaux. C'est un miroir vivant :
+# - au premier démarrage (base vide), le serveur est créé d'après ce fichier ;
+# - ensuite, une modification de ce fichier est appliquée à chaud, sans
+#   redémarrage, sauf la section [network], lue au démarrage seulement ;
+# - une modification faite depuis un client est réécrite ici, commentaires
+#   conservés ;
+# - un fichier invalide est ignoré (ligne et raison dans les logs du serveur)
+#   et n'est jamais écrasé : corriger l'erreur suffit ;
+# - une nouvelle version du serveur ajoute ici elle-même ses nouvelles options,
+#   avec leur commentaire et la valeur déjà en place ; le reste ne bouge pas.
+#   Une option retirée à la main n'est pas remise : elle reprend sa valeur de
+#   départ. Si elle est obligatoire, comme celles de [defaults], le fichier est
+#   invalide.
+#
+# Règles à connaître avant de modifier :
+# - un élément absent du fichier est SUPPRIMÉ ; un canal supprimé perd tout son
+#   historique, un rôle supprimé est retiré à ceux qui l'ont. La base est
+#   sauvegardée avant (dossier de données, « backups », 10 copies gardées) ;
+# - chaque rôle, catégorie et canal porte un « id » écrit par le serveur : ne
+#   jamais le changer ni le recopier sur un autre bloc. Garder l'id et changer
+#   le nom renomme sans rien perdre ; un bloc sans id est créé, et le serveur y
+#   écrit son id. Les blocs ci-dessous n'en ont pas encore : le serveur les
+#   ajoute au premier démarrage ;
+# - l'ordre des blocs dans le fichier est l'ordre d'affichage ;
+# - le mot de passe du serveur n'est pas ici : il se change dans le client, ou
+#   vient de la variable d'environnement DISVOICE_INITIAL_PASSWORD au premier
+#   démarrage (base vide). Un champ « password » rend le fichier invalide.
+#
+# Au premier démarrage, le serveur affiche aussi dans ses logs un jeton admin à
+# usage unique : le premier utilisateur qui le saisit dans son client devient
+# admin. C'est la façon normale d'obtenir le premier admin si la liste
+# « admins » ci-dessous est vide.
+#
+# Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
+# guillemets, un nombre sans guillemets, une liste entre crochets.
+
+# Version du format de ce fichier, tenue par le serveur : ne pas la changer.
+config_version = 3
+
+# Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères, sans
+# espace au début ni à la fin.
+name = "Mon serveur Disvoice"
+
+# Photo du serveur, choisie par un admin dans le client : true (activée) ou
+# false. Désactivée, elle n'est plus affichée ni modifiable, mais elle est
+# gardée et revient à la réactivation.
+server_photo = true
+
+# Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.
+# Au-delà, les nouvelles connexions sont refusées.
+max_users = 50
+
+# Définition maximale d'un partage d'écran : "720p", "1080p" ou "1440p".
+share_max_definition = "1440p"
+
+# Images par seconde d'un partage d'écran, au plus : 30 ou 60.
+share_max_frame_rate = 60
+
+# Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 : au-delà, le
+# serveur ignore le surplus. 8000 permet du 1080p fluide ; à baisser si la
+# connexion montante du serveur est faible (chaque spectateur reçoit ce débit).
+share_max_bitrate_kbps = 8000
+
+# Nombre maximum de webcams allumées en même temps dans un canal vocal, de 1 à
+# 16. Le baisser n'éteint aucune webcam : les suivantes sont refusées.
+webcams_per_channel = 8
+
+# Définition maximale d'une webcam : "480p", "720p" ou "1080p".
+webcam_max_definition = "1080p"
+
+# Débit maximal d'une webcam, en kbit/s, de 500 à 6000 : au-delà, le serveur
+# ignore le surplus. À baisser si la connexion montante du serveur est faible
+# (chaque participant reçoit ce débit pour chaque webcam qu'il affiche).
+webcam_max_bitrate_kbps = 3000
+
+# Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de
+# 10. Quand quelqu'un prend la parole prioritaire, les autres voix et le son des
+# partages sont baissés d'autant chez ceux qui l'écoutent. 0 : aucun effet ;
+# 100 : les autres sont coupés.
+priority_attenuation_percent = 70
+
+# Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées
+# dans l'onglet Identité du client (ou par « disvoice-cli identity show »).
+# Une clé peut être ajoutée avant la première connexion de son utilisateur.
+# Retirer une clé rétrograde cet admin ; retirer le dernier admin est refusé.
+# Liste vide : utiliser le jeton admin du premier démarrage.
+# Exemple : admins = ["3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"]
+admins = []
+
+# -----------------------------------------------------------------------------
+# Réseau : lu au démarrage du serveur seulement. Une modification faite
+# pendant qu'il tourne est signalée dans les logs et prend effet au prochain
+# redémarrage. Le serveur ouvre exactement deux ports. Derrière une box ou sous
+# Docker, public_audio_address = "…" donne l'adresse à annoncer aux clients.
+# -----------------------------------------------------------------------------
+[network]
+
+# Adresse IP d'écoute : « 0.0.0.0 » pour toutes les interfaces IPv4, « :: » en
+# IPv6 (et souvent IPv4 aussi).
+bind_address = "0.0.0.0"
+
+# Port TCP du WebSocket chiffré (TLS) : connexion, canaux, chat. De 1 à 65535,
+# à ouvrir dans le pare-feu et à rediriger sur la box. C'est ce port que les
+# utilisateurs saisissent dans l'adresse du serveur.
+websocket_port = 7443
+
+# Port UDP de l'audio (WebRTC), de 1 à 65535, différent du port WebSocket, à
+# ouvrir aussi dans le pare-feu et à rediriger sur la box. Sous Docker, changer
+# l'un de ces deux ports demande aussi de changer la section « ports » de
+# docker-compose.yml.
+audio_port = 7444
+
+# Adresse audio annoncée aux clients, à renseigner seulement si le serveur est
+# derrière une box (NAT) ou dans un conteneur Docker : une IP (« 203.0.113.7 »)
+# ou un nom d'hôte (« vocal.exemple.org », DNS dynamique compris), suivi de
+# :port (« 203.0.113.7:7444 ») si le port vu de l'extérieur diffère. Un nom est
+# résolu au démarrage puis chaque minute : un changement d'IP de la box est
+# suivi sans redémarrer. Il doit pointer directement vers l'IP publique (pas
+# de proxy type Cloudflare). Ligne absente : adresse d'écoute. La variable
+# d'environnement DISVOICE_PUBLIC_AUDIO_ADDRESS l'emporte sur ce fichier.
+# public_audio_address = "203.0.113.7"
+
+# -----------------------------------------------------------------------------
+# Stockage des fichiers des messages. Tailles en Mio (1 Mio = 1 048 576 octets),
+# entières ou décimales. Aucun quota au départ : total_quota_mb = … limite la
+# place de tous les fichiers, member_quota_mb = … celle des fichiers de chaque
+# membre. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[storage]
+
+# Taille maximale d'un fichier envoyé, de 1 à 1024 Mio.
+max_file_mb = 10
+
+# Place totale des fichiers sur le disque, miniatures comprises. Au-delà, les
+# envois sont refusés. Ligne absente : aucun quota. La variable d'environnement
+# DISVOICE_TOTAL_QUOTA_MB l'emporte sur ce fichier.
+# total_quota_mb = 20480
+
+# Taille totale des fichiers des messages de chaque membre ; les admins n'en ont
+# pas. Ligne absente : aucun quota.
+# member_quota_mb = 1024
+
+# Seuil de l'alerte de stockage chez les admins, en pourcentage du quota total ou
+# du disque, de 1 à 100.
+alert_percent = 80
+
+# Banque de GIF du serveur : "enabled" (activée) ou "disabled" (désactivée : rien
+# n'y entre, son contenu est gardé).
+gif_library = "enabled"
+
+# -----------------------------------------------------------------------------
+# Parties du profil des membres que le serveur autorise. « false » : les membres
+# ne peuvent plus changer ni retirer la leur, et ne lisent plus celles des
+# autres ; ce qui est enregistré est gardé, et revient avec « true ». Les admins
+# lisent et retirent toujours. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[profile]
+
+# Photos de profil : true (autorisées) ou false.
+photos = true
+
+# Liens du profil (5 au plus, sites de la liste du client) : true ou false.
+links = true
+
+# Accroche du profil (texte court) : true ou false.
+taglines = true
+
+# -----------------------------------------------------------------------------
+# Messages privés entre membres et groupes (3 à 10 membres). « false » : ils
+# disparaissent des clients et toute requête est refusée ; rien n'est effacé,
+# tout revient avec « true ». Appliqué à chaud. Ils ne sont pas chiffrés :
+# celui qui héberge le serveur peut les lire sur le disque.
+# -----------------------------------------------------------------------------
+[direct_messages]
+
+# Messages privés, groupes compris : true (activés) ou false.
+enabled = true
+
+# Groupes de messages privés : true (activés) ou false.
+groups = true
+
+# Durée de garde des messages privés, la même pour toutes les conversations :
+# « forever » (toujours) ou 7, 30, 90 ou 365 jours. Les messages plus vieux
+# sont supprimés avec leurs fichiers, sauf les épinglés, même quand les
+# messages privés sont désactivés.
+keep = "forever"
+
+# -----------------------------------------------------------------------------
+# Aperçus des liens écrits dans le chat (titre, texte et image du site cité).
+# Quand les aperçus sont activés, le serveur contacte les sites cités dans les
+# messages, messages privés compris. Ces sites voient l'adresse du serveur,
+# jamais celle des membres. Le serveur, ou le programme de musique qui lui est
+# relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou
+# lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.
+# « false » : les aperçus disparaissent des clients et plus aucun n'est chargé ;
+# rien n'est effacé, tout revient avec « true ».
+# Appliqué à chaud ; une liste changée vaut pour les aperçus chargés ensuite.
+# -----------------------------------------------------------------------------
+[link_previews]
+
+# Aperçus de liens : true (activés) ou false.
+enabled = true
+
+# Domaines autorisés, 100 au plus, par exemple ["youtube.com", "wikipedia.org"].
+# Un domaine couvre aussi ses sous-domaines. Vide : tous les sites ont un
+# aperçu ; sinon, seuls les liens de ces domaines en ont un. Un lien écrit
+# avec une adresse IP n'appartient à aucun domaine.
+allowed_domains = []
+
+# Domaines bloqués, 100 au plus : jamais contactés, ni pour le lien, ni pour
+# une redirection, ni pour une image. Un domaine couvre aussi ses
+# sous-domaines ; la liste des bloqués l'emporte sur celle des autorisés.
+blocked_domains = []
+
+# -----------------------------------------------------------------------------
+# Musique et vidéos YouTube lancées dans les canaux vocaux. Avec un lien, les
+# vidéos ne demandent rien de plus : chaque client les affiche dans le lecteur
+# de YouTube. La musique, la recherche et les playlists demandent le programme
+# de musique, facultatif et installé à part : companion_key = "…" déclare sa clé
+# publique. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[playback]
+
+# Musique et vidéos : true (activées) ou false. Désactivées, plus personne ne
+# peut en lancer, admins compris ; les listes « launch » et « control » sont
+# gardées et reviennent avec « true ».
+enabled = true
+
+# Clé publique du programme de musique, 64 caractères hexadécimaux : il
+# l'affiche à son premier démarrage. Un seul programme par serveur. Ligne
+# absente : aucun n'est accepté.
+# companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+
+# -----------------------------------------------------------------------------
+# Bannissements : un bloc [[bans]] par clé bannie, par exemple :
+#
+#   [[bans]]
+#   public_key = "9a1f…0b02"          # clé publique, 64 caractères hexadécimaux
+#   expires = 2026-12-05T18:00:00Z     # date UTC de fin ; absente : définitif
+#
+# Retirer le bloc lève le bannissement.
+# -----------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------
+# Rôles, du plus haut au plus bas : un bloc [[roles]] chacun, 50 au plus. L'ordre
+# ne donne aucun droit : il choisit le rôle affiché à côté d'un pseudo, et sa
+# couleur. Appliqué à chaud.
+#
+# Trois rôles d'office sont toujours là, reconnus à leur « kind ». Ils se
+# renomment et changent de couleur, mais ne se suppriment pas :
+# - "admin", le premier bloc : peut tout. Ses membres sont dans « admins », plus
+#   haut ;
+# - "visitor", l'avant-dernier : qui n'a reçu aucun rôle, comme un nouveau venu.
+#   Il n'a aucun droit à lui ;
+# - "everyone", le dernier : tout le monde, visiteurs compris.
+#
+# Champs d'un autre rôle, tous obligatoires sauf « id » :
+#   id           écrit par le serveur, ne pas changer
+#   name         nom, de 1 à 32 caractères, unique sans tenir compte des
+#                majuscules. Les listes et « parent » citent ce nom : le changer
+#                ici demande de le changer aussi dans ces lignes. Renommé dans le
+#                client, tout suit
+#   color        "white", "blue", "green", "purple", "pink", "orange",
+#                "turquoise", "yellow" ou "gray"
+#   parent       rôle dont celui-ci a aussi les droits, souvent « Tout le
+#                monde » ; ni Admin, ni Visiteur, ni un rôle qui en descend
+#   rights       droits sur le serveur, en plus de ceux du parent, [] pour
+#                aucun : "manage_channels" (gérer les canaux),
+#                "moderate_messages" (modérer les messages), "moderate_voice"
+#                (modérer le vocal), "manage_members" (gérer les membres),
+#                "give_roles" (donner des rôles), "manage_gifs" (gérer les GIF),
+#                "see_members" (voir les membres et leur écrire)
+#
+# Retirer un bloc supprime le rôle : ceux qui l'ont le perdent, et il faut aussi
+# l'ôter des listes. Ce fichier ne dit pas qui a quel rôle, sauf les admins :
+# cela se règle dans le client, page « Membres ».
+# -----------------------------------------------------------------------------
+
+# Rôle d'office des admins.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "admin"
+# Nom du rôle.
+name = "Admin"
+# Couleur du rôle.
+color = "orange"
+
+# Rôle que les admins donnent aux habitués.
+[[roles]]
+# Nom du rôle.
+name = "Membre"
+# Couleur du rôle.
+color = "blue"
+# Rôle dont celui-ci a aussi les droits.
+parent = "Tout le monde"
+# Droits sur le serveur : voir les membres et leur écrire.
+rights = ["see_members"]
+
+# Rôle d'office de qui n'en a reçu aucun.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "visitor"
+# Nom du rôle.
+name = "Visiteur"
+# Couleur du rôle.
+color = "gray"
+
+# Rôle d'office de tout le monde.
+[[roles]]
+# Reconnu à cette ligne.
+kind = "everyone"
+# Nom du rôle.
+name = "Tout le monde"
+# Couleur du rôle.
+color = "white"
+# Droits sur le serveur de tous, visiteurs compris : aucun.
+rights = []
+
+# -----------------------------------------------------------------------------
+# Réglages de tous les canaux : qui peut quoi, historique, mise en forme, durées
+# de garde, débit. Un canal les suit, sauf ceux qu'il règle lui-même ou que sa
+# catégorie règle. Toutes les lignes sont obligatoires. Appliqué à chaud.
+#
+# Une liste cite les rôles autorisés par leur nom, celui de leur bloc [[roles]].
+# Elle vaut aussi pour les rôles qui en descendent. Les admins peuvent toujours
+# tout, et ni leur rôle ni « Visiteur » ne se met dans une liste. Liste vide,
+# [] : admins seulement.
+# -----------------------------------------------------------------------------
+[defaults]
+
+# Rôles qui voient le canal et peuvent le rejoindre.
+view = ["Membre"]
+# Rôles qui peuvent écrire.
+write = ["Membre"]
+# Rôles qui peuvent réagir aux messages.
+react = ["Membre"]
+# Rôles qui peuvent envoyer des fichiers et des GIF.
+send_files = ["Membre"]
+# Rôles qui peuvent mentionner @tous.
+mention_everyone = []
+# Vocal : rôles qui peuvent parler ; les autres écoutent.
+speak = ["Membre"]
+# Vocal : rôles qui peuvent partager leur écran.
+share = ["Membre"]
+# Vocal : rôles qui peuvent allumer leur webcam.
+webcam = ["Membre"]
+# Vocal : rôles qui peuvent lancer musique et vidéos.
+launch = ["Membre"]
+# Vocal : rôles qui peuvent contrôler la musique et les vidéos des autres.
+control = []
+
+# « since_join » : chacun ne lit que les messages postés depuis son arrivée ;
+# « full » : tout l'historique est lisible.
+history = "since_join"
+# « enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :
+# texte brut, signes compris. Aucun message n'est modifié.
+formatting = "enabled"
+# Durée de garde des fichiers : « forever » (toujours) ou 7, 30, 90 ou 365
+# jours. Les fichiers des messages plus vieux sont supprimés, sauf ceux des
+# messages épinglés.
+keep_files = "forever"
+# Durée de garde des messages : « forever » (toujours) ou 7, 30, 90 ou 365
+# jours. Les messages plus vieux sont supprimés, sauf les épinglés.
+keep_messages = "forever"
+# Vocal : débit audio, en kbit/s, de 32 à 128. 64 est un bon compromis
+# qualité / bande passante.
+bitrate_kbps = 64
+
+# -----------------------------------------------------------------------------
+# Canaux et catégories, dans l'ordre d'affichage.
+# -----------------------------------------------------------------------------
+#
+# Un bloc [[channels]] (sans « categories. ») est un canal hors catégorie,
+# affiché avant les catégories. Chaque bloc [[categories]] ouvre une catégorie ;
+# chaque bloc [[categories.channels]] qui le suit ajoute un canal à cette
+# catégorie.
+#
+# Champs d'une catégorie :
+#   id           écrit par le serveur, ne pas changer
+#   name         nom, de 1 à 64 caractères (obligatoire)
+# Champs d'un canal :
+#   id           écrit par le serveur, ne pas changer
+#   name         nom, de 1 à 64 caractères (obligatoire)
+#   type         "voice" (vocal, avec son chat) ou "text" (texte seul) ;
+#                obligatoire, et ne change plus une fois le canal créé
+# Une catégorie et un canal peuvent aussi porter chacune des lignes de
+# [defaults], sous le même nom. Une ligne absente suit ce qui est au-dessus : le
+# canal suit sa catégorie, la catégorie suit [defaults]. Une ligne présente
+# l'emporte, même vide : « view = [] » réserve le canal aux admins. Un canal
+# texte n'a ni débit, ni « speak », « share », « webcam », « launch » et
+# « control ».
+
+# Canal hors catégorie : un canal texte d'accueil, ouvert aux nouveaux venus, qui
+# sont « Visiteur » tant qu'un admin ne leur a pas donné de rôle.
+[[channels]]
+# Nom du canal.
+name = "accueil"
+# Type du canal : texte seul.
+type = "text"
+# Rôles qui voient le canal et peuvent le rejoindre.
+view = ["Tout le monde"]
+# Rôles qui peuvent écrire.
+write = ["Tout le monde"]
+
+# Première catégorie.
+[[categories]]
+# Nom de la catégorie.
+name = "Général"
+
+# Canal texte de la catégorie « Général ».
+[[categories.channels]]
+# Nom du canal.
+name = "discussion"
+# Type du canal : texte seul.
+type = "text"
+
+# Canal vocal de la catégorie « Général ».
+[[categories.channels]]
+# Nom du canal.
+name = "Salon vocal"
+# Type du canal : vocal.
+type = "voice"
+
+# Deuxième catégorie.
+[[categories]]
+# Nom de la catégorie.
+name = "Jeux"
+
+# Canal vocal avec un débit plus élevé que le débit par défaut.
+[[categories.channels]]
+# Nom du canal.
+name = "Partie en cours"
+# Type du canal : vocal.
+type = "voice"
+# Débit audio de ce canal, en kbit/s.
+bitrate_kbps = 96

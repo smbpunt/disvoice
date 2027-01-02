@@ -13,8 +13,8 @@ use disvoice_protocol::{ErrorCode, MessageBody};
 use disvoice_server::{DEFAULT_CONFIG, StartError};
 use mirror_common::{Paths, channel_block, has_channel, mirror_file, start_mirrored, try_start};
 
-/// The file provided with the `0.15`, as is.
-const FILE_OF_0_15: &str = include_str!("file_of_0_15.toml");
+/// The file provided with the `0.15`, which is still that of the `0.14`.
+const FILE_OF_0_15: &str = include_str!("frozen/betas/0.14.0-beta.1.toml");
 
 fn free_port() -> u16 {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("free port");

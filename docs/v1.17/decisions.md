@@ -50,3 +50,5 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X278** (T291) — Sans version synchronisée lisible, la base complète aussi les lignes absentes de `[defaults]` ; avant, le serveur refusait de démarrer.
 - **X279** (T291) — L'adresse d'écoute et les deux ports absents restent refusés ; une option sans valeur (quotas, clé de la musique, adresse annoncée) n'est pas écrite.
 - **X280** (T291) — Un champ inconnu reste refusé, même laissé par un serveur plus récent : la lecture stricte attrape les fautes de frappe. Le message dit quoi faire.
+- **X281** (T292) — L'ordre des droits d'un rôle ne dit rien : le serveur garde celui de l'admin.
+- **X282** (T292) — Les fichiers figés d'une stable ne changent plus après son tag ; jusque-là, on relance `scripts/freeze.sh` autant qu'il faut.

@@ -66,7 +66,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T291** — Fichier complété au démarrage ([history.md](v1.17/history.md)).
 - [x] **T290** — Programme de musique ([history.md](v1.17/history.md)).
 - [x] **T284** — Base de données ([history.md](v1.17/history.md)).
-- [ ] **T292** — Fichiers et messages figés (F626, F632 ; **Sensible** : c'est la garantie elle-même). Branche `v1.17/t292`. Aussi : `members_invisible` ne dépend plus du disque de la machine.
+- [x] **T292** — Fichiers et messages figés ([history.md](v1.17/history.md)).
 - [ ] **T293** — `0.17.0-beta.1` (Normale) : recette, notes de version, `README.md`, `MUSIC.md`, essai réel du tag `beta`. Tag après l'accord de Bastien.
 - [ ] **T294** — `0.17.0` (Normale) : branche `stable` et sa protection, tag, liens fixes du README, ancien client contre serveur courant en CI (F626). Après les essais de Bastien et son accord.
 - [ ] **T295** — Après la `0.17.0` : un canal ou une catégorie supprimés ne redonnent plus leur numéro (**Sensible** : migration `AUTOINCREMENT`). Contourné par T286 pour le fichier seulement.

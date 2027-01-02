@@ -254,8 +254,10 @@ async fn refusals() {
 async fn the_storage_report() {
     let data = tempfile::tempdir().unwrap();
     let admin_client = Client::new();
-    let (server, _clock) =
-        start_server(config_with_admin(&admin_client, CHANNELS), data.path()).await;
+    // Without a threshold: the limits of a new server.
+    let extra = format!("{CHANNELS}[storage]\nmax_file_mb = 10\n");
+    let config = config_with_admin(&admin_client, &extra);
+    let (server, _clock) = start_server(config, data.path()).await;
     let address = server.local_addr();
     let mut admin = Session::open(address, &admin_client, "admin").await;
     let general = admin.channel("général");

@@ -249,7 +249,7 @@ async fn a_missing_file_that_cannot_be_written_does_not_stop_the_server() {
 async fn an_older_file_that_cannot_be_replaced_does_not_stop_the_server() {
     let admin = Client::new();
     let paths = with_base(&admin).await;
-    let old = include_str!("file_of_0_15.toml")
+    let old = include_str!("frozen/betas/0.14.0-beta.1.toml")
         .replace("websocket_port = 7443", "websocket_port = 0")
         .replace("audio_port = 7444", "audio_port = 0")
         .replace("bind_address = \"0.0.0.0\"", "bind_address = \"127.0.0.1\"");
@@ -277,7 +277,7 @@ async fn a_read_only_older_file_is_converted_once_writable() {
     use mirror_common::unwritable::set_mode;
     let admin = Client::new();
     let paths = with_base(&admin).await;
-    let old = include_str!("file_of_0_15.toml")
+    let old = include_str!("frozen/betas/0.14.0-beta.1.toml")
         .replace("websocket_port = 7443", "websocket_port = 0")
         .replace("audio_port = 7444", "audio_port = 0")
         .replace("bind_address = \"0.0.0.0\"", "bind_address = \"127.0.0.1\"");

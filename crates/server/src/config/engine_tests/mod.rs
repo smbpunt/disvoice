@@ -16,6 +16,7 @@ mod complete_shapes;
 mod diff;
 mod direct;
 mod gifs;
+mod kept;
 mod meanwhile;
 mod model;
 mod patch;

@@ -1,0 +1,5874 @@
+{
+  "protocol_version": 18,
+  "messages": {
+    "hello: public": {
+      "type": "hello",
+      "protocol_version": 18,
+      "server_name": "Chez nous",
+      "access": "public",
+      "challenge": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+    },
+    "hello: protected": {
+      "type": "hello",
+      "protocol_version": 18,
+      "server_name": "Chez nous",
+      "access": "password_protected",
+      "challenge": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+    },
+    "welcome: full": {
+      "type": "welcome",
+      "user_id": 7,
+      "nickname": "camille",
+      "server": {
+        "name": "Chez nous",
+        "access": "password_protected",
+        "categories": [
+          {
+            "id": 3,
+            "name": "Salons",
+            "position": 0
+          },
+          {
+            "id": 2,
+            "name": "Jeux",
+            "position": 1,
+            "own_settings": 2
+          }
+        ],
+        "channels": [
+          {
+            "id": 5,
+            "category_id": null,
+            "name": "Salon vocal",
+            "kind": {
+              "type": "voice",
+              "bitrate": 96
+            },
+            "position": 0,
+            "history": "full",
+            "formatting": "disabled",
+            "keep_files": "days_365",
+            "keep_messages": "days_7",
+            "can": 1023,
+            "own_settings": 3
+          },
+          {
+            "id": 10,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 0,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "forever",
+            "keep_messages": "forever",
+            "can": 1
+          },
+          {
+            "id": 11,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 1,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_7",
+            "keep_messages": "forever",
+            "can": 2
+          },
+          {
+            "id": 12,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 2,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_30",
+            "keep_messages": "forever",
+            "can": 4
+          },
+          {
+            "id": 13,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 3,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_90",
+            "keep_messages": "forever",
+            "can": 8
+          },
+          {
+            "id": 14,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 4,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_365",
+            "keep_messages": "forever",
+            "can": 16
+          },
+          {
+            "id": 15,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 5,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "forever",
+            "keep_messages": "forever",
+            "can": 32
+          },
+          {
+            "id": 16,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 6,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_7",
+            "keep_messages": "forever",
+            "can": 64
+          },
+          {
+            "id": 17,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 7,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_30",
+            "keep_messages": "forever",
+            "can": 128
+          },
+          {
+            "id": 18,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 8,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_90",
+            "keep_messages": "forever",
+            "can": 256
+          },
+          {
+            "id": 19,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 9,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_365",
+            "keep_messages": "forever",
+            "can": 512
+          }
+        ],
+        "roles": {
+          "list": [
+            {
+              "id": 1,
+              "name": "Rôle 1",
+              "color": "white",
+              "kind": "admin"
+            },
+            {
+              "id": 2,
+              "name": "Rôle 2",
+              "color": "blue",
+              "kind": "visitor"
+            },
+            {
+              "id": 3,
+              "name": "Rôle 3",
+              "color": "green",
+              "kind": "everyone"
+            },
+            {
+              "id": 4,
+              "name": "Rôle 4",
+              "color": "purple",
+              "kind": "custom"
+            },
+            {
+              "id": 5,
+              "name": "Rôle 5",
+              "color": "pink",
+              "kind": "custom"
+            },
+            {
+              "id": 6,
+              "name": "Rôle 6",
+              "color": "orange",
+              "kind": "custom"
+            },
+            {
+              "id": 7,
+              "name": "Rôle 7",
+              "color": "turquoise",
+              "kind": "custom"
+            },
+            {
+              "id": 8,
+              "name": "Rôle 8",
+              "color": "yellow",
+              "kind": "custom"
+            },
+            {
+              "id": 9,
+              "name": "Rôle 9",
+              "color": "gray",
+              "kind": "custom"
+            }
+          ],
+          "access": {
+            "kind": "admin",
+            "settings": [
+              {
+                "role_id": 3,
+                "parent_id": null,
+                "rights": []
+              },
+              {
+                "role_id": 4,
+                "parent_id": 3,
+                "rights": [
+                  "manage_channels",
+                  "moderate_messages",
+                  "moderate_voice",
+                  "manage_members",
+                  "give_roles",
+                  "manage_gifs",
+                  "see_members"
+                ]
+              }
+            ]
+          }
+        },
+        "users": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "roles": [
+              1,
+              6,
+              3
+            ],
+            "protections": [
+              "admin",
+              "manage_members",
+              "give_roles"
+            ],
+            "status": "online",
+            "avatar": "a7"
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "roles": [
+              3
+            ],
+            "protections": [],
+            "status": "away",
+            "avatar": null
+          }
+        ],
+        "voice_states": [
+          {
+            "user_id": 7,
+            "channel_id": 5,
+            "server_mute": "muted",
+            "self_voice": "deafened",
+            "speech": "listen_only"
+          }
+        ],
+        "unread": [
+          {
+            "channel_id": 4,
+            "count": 9,
+            "mentions": 3,
+            "everyone_mentions": 0,
+            "replies": 2
+          }
+        ],
+        "shares": [
+          {
+            "user_id": 7,
+            "channel_id": 5,
+            "source": "screen",
+            "audio": "with_audio"
+          }
+        ],
+        "webcams": [
+          {
+            "user_id": 8,
+            "channel_id": 5
+          }
+        ],
+        "playbacks": [
+          {
+            "channel_id": 5,
+            "media": "music",
+            "current": {
+              "entry_id": 70,
+              "video_id": "abcdefghijk",
+              "title": "Une valse",
+              "requester": {
+                "user_id": 7,
+                "nickname": "camille"
+              },
+              "duration_ms": 212000,
+              "clock": {
+                "state": "playing",
+                "position_ms": 61500,
+                "speed": "1"
+              },
+              "note": 90,
+              "hold": null
+            }
+          }
+        ],
+        "video_limits": {
+          "share_definition": "p1440",
+          "share_frame_rate": 60,
+          "share_bitrate": 8000,
+          "webcam_definition": "p1080",
+          "webcam_bitrate": 3000,
+          "webcams_per_channel": 8
+        },
+        "priority_attenuation_percent": 70,
+        "file_limits": {
+          "max_file_bytes": 10485760
+        },
+        "gif_library": "enabled",
+        "storage_alert": {
+          "kind": "near_limit",
+          "quota": 91,
+          "disk": 40,
+          "threshold": 80
+        },
+        "member_count": 41,
+        "profile_features": {
+          "photos": "enabled",
+          "links": "enabled",
+          "taglines": "disabled"
+        },
+        "photo": "s1",
+        "theme": "17171717171717171717171717171717",
+        "features": {
+          "direct_messages": "enabled",
+          "groups": "enabled",
+          "server_photo": "enabled",
+          "link_previews": "enabled",
+          "playback": "enabled",
+          "music": "disabled"
+        },
+        "direct_peers": [
+          {
+            "user_id": 8,
+            "messages": 340
+          }
+        ]
+      },
+      "file_token": "bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW0",
+      "direct_policy": "nobody",
+      "blocked": [
+        8,
+        9
+      ]
+    },
+    "welcome: bare": {
+      "type": "welcome",
+      "user_id": 7,
+      "nickname": "camille",
+      "server": {
+        "name": "Chez nous",
+        "access": "public",
+        "categories": [],
+        "channels": [],
+        "roles": {
+          "list": [
+            {
+              "id": 1,
+              "name": "Rôle 1",
+              "color": "white",
+              "kind": "admin"
+            },
+            {
+              "id": 2,
+              "name": "Rôle 2",
+              "color": "blue",
+              "kind": "visitor"
+            },
+            {
+              "id": 3,
+              "name": "Rôle 3",
+              "color": "green",
+              "kind": "everyone"
+            },
+            {
+              "id": 4,
+              "name": "Rôle 4",
+              "color": "purple",
+              "kind": "custom"
+            },
+            {
+              "id": 5,
+              "name": "Rôle 5",
+              "color": "pink",
+              "kind": "custom"
+            },
+            {
+              "id": 6,
+              "name": "Rôle 6",
+              "color": "orange",
+              "kind": "custom"
+            },
+            {
+              "id": 7,
+              "name": "Rôle 7",
+              "color": "turquoise",
+              "kind": "custom"
+            },
+            {
+              "id": 8,
+              "name": "Rôle 8",
+              "color": "yellow",
+              "kind": "custom"
+            },
+            {
+              "id": 9,
+              "name": "Rôle 9",
+              "color": "gray",
+              "kind": "custom"
+            }
+          ],
+          "access": {
+            "kind": "member",
+            "rights": [
+              "see_members",
+              "give_roles"
+            ],
+            "may_give": [
+              4
+            ]
+          }
+        },
+        "users": [],
+        "voice_states": [],
+        "unread": [],
+        "shares": [],
+        "webcams": [],
+        "playbacks": [],
+        "video_limits": {
+          "share_definition": "p1440",
+          "share_frame_rate": 60,
+          "share_bitrate": 8000,
+          "webcam_definition": "p1080",
+          "webcam_bitrate": 3000,
+          "webcams_per_channel": 8
+        },
+        "priority_attenuation_percent": 70,
+        "file_limits": {
+          "max_file_bytes": 10485760
+        },
+        "gif_library": "disabled",
+        "storage_alert": {
+          "kind": "none"
+        },
+        "member_count": null,
+        "profile_features": {
+          "photos": "enabled",
+          "links": "enabled",
+          "taglines": "disabled"
+        },
+        "photo": null,
+        "theme": null,
+        "features": {
+          "direct_messages": "enabled",
+          "groups": "enabled",
+          "server_photo": "enabled",
+          "link_previews": "enabled",
+          "playback": "enabled",
+          "music": "disabled"
+        },
+        "direct_peers": []
+      },
+      "file_token": "bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW0",
+      "direct_policy": "everyone",
+      "blocked": []
+    },
+    "ack": {
+      "type": "ack",
+      "request_id": 12
+    },
+    "disconnected: kicked": {
+      "type": "disconnected",
+      "reason": {
+        "kind": "kicked"
+      }
+    },
+    "disconnected: banned": {
+      "type": "disconnected",
+      "reason": {
+        "kind": "banned",
+        "expiry": {
+          "kind": "permanent"
+        }
+      }
+    },
+    "disconnected: banned for a time": {
+      "type": "disconnected",
+      "reason": {
+        "kind": "banned",
+        "expiry": {
+          "kind": "until",
+          "at": 1798761600000
+        }
+      }
+    },
+    "disconnected: replaced": {
+      "type": "disconnected",
+      "reason": {
+        "kind": "session_replaced"
+      }
+    },
+    "disconnected: shutdown": {
+      "type": "disconnected",
+      "reason": {
+        "kind": "server_shutdown"
+      }
+    },
+    "error: malformed_message": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "malformed_message"
+      }
+    },
+    "error: unsupported_request": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "unsupported_request"
+      }
+    },
+    "error: auth_required": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "auth_required"
+      }
+    },
+    "error: already_authenticated": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "already_authenticated"
+      }
+    },
+    "error: authentication_failed": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "authentication_failed"
+      }
+    },
+    "error: wrong_password": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "wrong_password"
+      }
+    },
+    "error: password_required": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "password_required"
+      }
+    },
+    "error: nickname_taken": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "nickname_taken"
+      }
+    },
+    "error: server_full": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "server_full"
+      }
+    },
+    "error: handshake_timeout": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "handshake_timeout"
+      }
+    },
+    "error: forbidden": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "forbidden"
+      }
+    },
+    "error: not_found": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "not_found"
+      }
+    },
+    "error: invalid_state": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "invalid_state"
+      }
+    },
+    "error: invalid_admin_token": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "invalid_admin_token"
+      }
+    },
+    "error: share_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "share_limit_reached"
+      }
+    },
+    "error: webcam_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "webcam_limit_reached"
+      }
+    },
+    "error: deletions_not_allowed": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "deletions_not_allowed"
+      }
+    },
+    "error: config_too_large": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "config_too_large"
+      }
+    },
+    "error: reaction_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "reaction_limit_reached"
+      }
+    },
+    "error: pin_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "pin_limit_reached"
+      }
+    },
+    "error: files_not_allowed": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "files_not_allowed"
+      }
+    },
+    "error: too_many_uploads": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "too_many_uploads"
+      }
+    },
+    "error: unknown_upload": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "unknown_upload"
+      }
+    },
+    "error: upload_incomplete": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "upload_incomplete"
+      }
+    },
+    "error: gif_library_disabled": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "gif_library_disabled"
+      }
+    },
+    "error: not_a_gif": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "not_a_gif"
+      }
+    },
+    "error: total_quota_locked": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "total_quota_locked"
+      }
+    },
+    "error: profile_part_disabled": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "profile_part_disabled"
+      }
+    },
+    "error: not_an_image": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "not_an_image"
+      }
+    },
+    "error: direct_unavailable": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "direct_unavailable"
+      }
+    },
+    "error: conversation_read_only": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "conversation_read_only"
+      }
+    },
+    "error: direct_messages_disabled": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "direct_messages_disabled"
+      }
+    },
+    "error: groups_disabled": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "groups_disabled"
+      }
+    },
+    "error: conversation_full": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "conversation_full"
+      }
+    },
+    "error: conversation_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "conversation_limit_reached"
+      }
+    },
+    "error: block_limit_reached": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "block_limit_reached"
+      }
+    },
+    "error: server_photo_disabled": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "server_photo_disabled"
+      }
+    },
+    "error: invalid_theme": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "invalid_theme"
+      }
+    },
+    "error: background_too_large": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "background_too_large"
+      }
+    },
+    "error: role_cycle": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "role_cycle"
+      }
+    },
+    "error: channel_would_open": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "channel_would_open"
+      }
+    },
+    "error: holds_hidden_channel": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "holds_hidden_channel"
+      }
+    },
+    "error: channel_would_be_hidden": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "channel_would_be_hidden"
+      }
+    },
+    "error: internal": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "internal"
+      }
+    },
+    "error: unsupported version, before any request": {
+      "type": "error",
+      "request_id": null,
+      "error": {
+        "code": "unsupported_version",
+        "server_version": 18
+      }
+    },
+    "error: banned": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "banned",
+        "expiry": {
+          "kind": "permanent"
+        }
+      }
+    },
+    "error: banned for a time": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "banned",
+        "expiry": {
+          "kind": "until",
+          "at": 1798761600000
+        }
+      }
+    },
+    "error: too many attempts": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "too_many_attempts",
+        "retry_after_secs": 30
+      }
+    },
+    "error: invalid configuration, line known": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "invalid_config",
+        "line": 12,
+        "message": "champ inconnu"
+      }
+    },
+    "error: invalid configuration": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "invalid_config",
+        "line": null,
+        "message": "champ inconnu"
+      }
+    },
+    "error: configuration changed meanwhile": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "config_conflict",
+        "revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+      }
+    },
+    "error: file too large": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "file_too_large",
+        "max_bytes": 10485760
+      }
+    },
+    "error: quota of the server": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "storage_quota_reached",
+        "scope": "server"
+      }
+    },
+    "error: quota of the member": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "storage_quota_reached",
+        "scope": "member"
+      }
+    },
+    "error: avatar too large": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "avatar_too_large",
+        "max_bytes": 1000
+      }
+    },
+    "error: channels to confirm": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "confirmation_required",
+        "impact": {
+          "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+          "kind": "channels",
+          "opened": {
+            "channels": [
+              {
+                "channel_id": 4,
+                "before": [
+                  4
+                ],
+                "after": [
+                  3,
+                  4
+                ]
+              }
+            ],
+            "total": 12
+          },
+          "shortened": {
+            "channels": [
+              {
+                "channel_id": 4,
+                "before": {
+                  "keep_files": "forever",
+                  "keep_messages": "days_365"
+                },
+                "after": {
+                  "keep_files": "days_30",
+                  "keep_messages": "days_90"
+                }
+              }
+            ],
+            "total": 5
+          },
+          "leaving": {
+            "messages": 340,
+            "files": 12,
+            "bytes": 5000000
+          }
+        }
+      }
+    },
+    "error: deletion of a role to confirm": {
+      "type": "error",
+      "request_id": 12,
+      "error": {
+        "code": "confirmation_required",
+        "impact": {
+          "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+          "kind": "role_deleted",
+          "role_id": 6,
+          "holders": 3,
+          "closed": {
+            "channels": [
+              {
+                "channel_id": 4,
+                "before": [
+                  4
+                ],
+                "after": [
+                  3,
+                  4
+                ]
+              }
+            ],
+            "total": 12
+          }
+        }
+      }
+    },
+    "user_connected: full": {
+      "type": "user_connected",
+      "user": {
+        "user_id": 7,
+        "nickname": "camille",
+        "roles": [
+          1,
+          6,
+          3
+        ],
+        "protections": [
+          "admin",
+          "manage_members",
+          "give_roles"
+        ],
+        "status": "online",
+        "avatar": "a7"
+      }
+    },
+    "user_connected: bare": {
+      "type": "user_connected",
+      "user": {
+        "user_id": 8,
+        "nickname": "sacha",
+        "roles": [
+          3
+        ],
+        "protections": [],
+        "status": "away",
+        "avatar": null
+      }
+    },
+    "user_disconnected": {
+      "type": "user_disconnected",
+      "user_id": 8
+    },
+    "server_renamed": {
+      "type": "server_renamed",
+      "name": "Chez nous"
+    },
+    "server_access_changed: public": {
+      "type": "server_access_changed",
+      "access": "public"
+    },
+    "server_access_changed: protected": {
+      "type": "server_access_changed",
+      "access": "password_protected"
+    },
+    "view_refreshed: full": {
+      "type": "view_refreshed",
+      "server": {
+        "name": "Chez nous",
+        "access": "password_protected",
+        "categories": [
+          {
+            "id": 3,
+            "name": "Salons",
+            "position": 0
+          },
+          {
+            "id": 2,
+            "name": "Jeux",
+            "position": 1,
+            "own_settings": 2
+          }
+        ],
+        "channels": [
+          {
+            "id": 5,
+            "category_id": null,
+            "name": "Salon vocal",
+            "kind": {
+              "type": "voice",
+              "bitrate": 96
+            },
+            "position": 0,
+            "history": "full",
+            "formatting": "disabled",
+            "keep_files": "days_365",
+            "keep_messages": "days_7",
+            "can": 1023,
+            "own_settings": 3
+          },
+          {
+            "id": 10,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 0,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "forever",
+            "keep_messages": "forever",
+            "can": 1
+          },
+          {
+            "id": 11,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 1,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_7",
+            "keep_messages": "forever",
+            "can": 2
+          },
+          {
+            "id": 12,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 2,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_30",
+            "keep_messages": "forever",
+            "can": 4
+          },
+          {
+            "id": 13,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 3,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_90",
+            "keep_messages": "forever",
+            "can": 8
+          },
+          {
+            "id": 14,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 4,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_365",
+            "keep_messages": "forever",
+            "can": 16
+          },
+          {
+            "id": 15,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 5,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "forever",
+            "keep_messages": "forever",
+            "can": 32
+          },
+          {
+            "id": 16,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 6,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_7",
+            "keep_messages": "forever",
+            "can": 64
+          },
+          {
+            "id": 17,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 7,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_30",
+            "keep_messages": "forever",
+            "can": 128
+          },
+          {
+            "id": 18,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 8,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_90",
+            "keep_messages": "forever",
+            "can": 256
+          },
+          {
+            "id": 19,
+            "category_id": 3,
+            "name": "discussion",
+            "kind": {
+              "type": "text"
+            },
+            "position": 9,
+            "history": "since_join",
+            "formatting": "enabled",
+            "keep_files": "days_365",
+            "keep_messages": "forever",
+            "can": 512
+          }
+        ],
+        "roles": {
+          "list": [
+            {
+              "id": 1,
+              "name": "Rôle 1",
+              "color": "white",
+              "kind": "admin"
+            },
+            {
+              "id": 2,
+              "name": "Rôle 2",
+              "color": "blue",
+              "kind": "visitor"
+            },
+            {
+              "id": 3,
+              "name": "Rôle 3",
+              "color": "green",
+              "kind": "everyone"
+            },
+            {
+              "id": 4,
+              "name": "Rôle 4",
+              "color": "purple",
+              "kind": "custom"
+            },
+            {
+              "id": 5,
+              "name": "Rôle 5",
+              "color": "pink",
+              "kind": "custom"
+            },
+            {
+              "id": 6,
+              "name": "Rôle 6",
+              "color": "orange",
+              "kind": "custom"
+            },
+            {
+              "id": 7,
+              "name": "Rôle 7",
+              "color": "turquoise",
+              "kind": "custom"
+            },
+            {
+              "id": 8,
+              "name": "Rôle 8",
+              "color": "yellow",
+              "kind": "custom"
+            },
+            {
+              "id": 9,
+              "name": "Rôle 9",
+              "color": "gray",
+              "kind": "custom"
+            }
+          ],
+          "access": {
+            "kind": "admin",
+            "settings": [
+              {
+                "role_id": 3,
+                "parent_id": null,
+                "rights": []
+              },
+              {
+                "role_id": 4,
+                "parent_id": 3,
+                "rights": [
+                  "manage_channels",
+                  "moderate_messages",
+                  "moderate_voice",
+                  "manage_members",
+                  "give_roles",
+                  "manage_gifs",
+                  "see_members"
+                ]
+              }
+            ]
+          }
+        },
+        "users": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "roles": [
+              1,
+              6,
+              3
+            ],
+            "protections": [
+              "admin",
+              "manage_members",
+              "give_roles"
+            ],
+            "status": "online",
+            "avatar": "a7"
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "roles": [
+              3
+            ],
+            "protections": [],
+            "status": "away",
+            "avatar": null
+          }
+        ],
+        "voice_states": [
+          {
+            "user_id": 7,
+            "channel_id": 5,
+            "server_mute": "muted",
+            "self_voice": "deafened",
+            "speech": "listen_only"
+          }
+        ],
+        "unread": [
+          {
+            "channel_id": 4,
+            "count": 9,
+            "mentions": 3,
+            "everyone_mentions": 0,
+            "replies": 2
+          }
+        ],
+        "shares": [
+          {
+            "user_id": 7,
+            "channel_id": 5,
+            "source": "screen",
+            "audio": "with_audio"
+          }
+        ],
+        "webcams": [
+          {
+            "user_id": 8,
+            "channel_id": 5
+          }
+        ],
+        "playbacks": [
+          {
+            "channel_id": 5,
+            "media": "music",
+            "current": {
+              "entry_id": 70,
+              "video_id": "abcdefghijk",
+              "title": "Une valse",
+              "requester": {
+                "user_id": 7,
+                "nickname": "camille"
+              },
+              "duration_ms": 212000,
+              "clock": {
+                "state": "playing",
+                "position_ms": 61500,
+                "speed": "1"
+              },
+              "note": 90,
+              "hold": null
+            }
+          }
+        ],
+        "video_limits": {
+          "share_definition": "p1440",
+          "share_frame_rate": 60,
+          "share_bitrate": 8000,
+          "webcam_definition": "p1080",
+          "webcam_bitrate": 3000,
+          "webcams_per_channel": 8
+        },
+        "priority_attenuation_percent": 70,
+        "file_limits": {
+          "max_file_bytes": 10485760
+        },
+        "gif_library": "enabled",
+        "storage_alert": {
+          "kind": "near_limit",
+          "quota": 91,
+          "disk": 40,
+          "threshold": 80
+        },
+        "member_count": 41,
+        "profile_features": {
+          "photos": "enabled",
+          "links": "enabled",
+          "taglines": "disabled"
+        },
+        "photo": "s1",
+        "theme": "17171717171717171717171717171717",
+        "features": {
+          "direct_messages": "enabled",
+          "groups": "enabled",
+          "server_photo": "enabled",
+          "link_previews": "enabled",
+          "playback": "enabled",
+          "music": "disabled"
+        },
+        "direct_peers": [
+          {
+            "user_id": 8,
+            "messages": 340
+          }
+        ]
+      }
+    },
+    "view_refreshed: bare": {
+      "type": "view_refreshed",
+      "server": {
+        "name": "Chez nous",
+        "access": "public",
+        "categories": [],
+        "channels": [],
+        "roles": {
+          "list": [
+            {
+              "id": 1,
+              "name": "Rôle 1",
+              "color": "white",
+              "kind": "admin"
+            },
+            {
+              "id": 2,
+              "name": "Rôle 2",
+              "color": "blue",
+              "kind": "visitor"
+            },
+            {
+              "id": 3,
+              "name": "Rôle 3",
+              "color": "green",
+              "kind": "everyone"
+            },
+            {
+              "id": 4,
+              "name": "Rôle 4",
+              "color": "purple",
+              "kind": "custom"
+            },
+            {
+              "id": 5,
+              "name": "Rôle 5",
+              "color": "pink",
+              "kind": "custom"
+            },
+            {
+              "id": 6,
+              "name": "Rôle 6",
+              "color": "orange",
+              "kind": "custom"
+            },
+            {
+              "id": 7,
+              "name": "Rôle 7",
+              "color": "turquoise",
+              "kind": "custom"
+            },
+            {
+              "id": 8,
+              "name": "Rôle 8",
+              "color": "yellow",
+              "kind": "custom"
+            },
+            {
+              "id": 9,
+              "name": "Rôle 9",
+              "color": "gray",
+              "kind": "custom"
+            }
+          ],
+          "access": {
+            "kind": "member",
+            "rights": [
+              "see_members",
+              "give_roles"
+            ],
+            "may_give": [
+              4
+            ]
+          }
+        },
+        "users": [],
+        "voice_states": [],
+        "unread": [],
+        "shares": [],
+        "webcams": [],
+        "playbacks": [],
+        "video_limits": {
+          "share_definition": "p1440",
+          "share_frame_rate": 60,
+          "share_bitrate": 8000,
+          "webcam_definition": "p1080",
+          "webcam_bitrate": 3000,
+          "webcams_per_channel": 8
+        },
+        "priority_attenuation_percent": 70,
+        "file_limits": {
+          "max_file_bytes": 10485760
+        },
+        "gif_library": "disabled",
+        "storage_alert": {
+          "kind": "none"
+        },
+        "member_count": null,
+        "profile_features": {
+          "photos": "enabled",
+          "links": "enabled",
+          "taglines": "disabled"
+        },
+        "photo": null,
+        "theme": null,
+        "features": {
+          "direct_messages": "enabled",
+          "groups": "enabled",
+          "server_photo": "enabled",
+          "link_previews": "enabled",
+          "playback": "enabled",
+          "music": "disabled"
+        },
+        "direct_peers": []
+      }
+    },
+    "layout_changed": {
+      "type": "layout_changed",
+      "categories": [
+        {
+          "id": 3,
+          "name": "Salons",
+          "position": 0
+        },
+        {
+          "id": 2,
+          "name": "Jeux",
+          "position": 1,
+          "own_settings": 2
+        }
+      ],
+      "channels": [
+        {
+          "id": 5,
+          "category_id": null,
+          "name": "Salon vocal",
+          "kind": {
+            "type": "voice",
+            "bitrate": 96
+          },
+          "position": 0,
+          "history": "full",
+          "formatting": "disabled",
+          "keep_files": "days_365",
+          "keep_messages": "days_7",
+          "can": 1023,
+          "own_settings": 3
+        },
+        {
+          "id": 10,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 0,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "forever",
+          "keep_messages": "forever",
+          "can": 1
+        },
+        {
+          "id": 11,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 1,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_7",
+          "keep_messages": "forever",
+          "can": 2
+        },
+        {
+          "id": 12,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 2,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_30",
+          "keep_messages": "forever",
+          "can": 4
+        },
+        {
+          "id": 13,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 3,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_90",
+          "keep_messages": "forever",
+          "can": 8
+        },
+        {
+          "id": 14,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 4,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_365",
+          "keep_messages": "forever",
+          "can": 16
+        },
+        {
+          "id": 15,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 5,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "forever",
+          "keep_messages": "forever",
+          "can": 32
+        },
+        {
+          "id": 16,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 6,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_7",
+          "keep_messages": "forever",
+          "can": 64
+        },
+        {
+          "id": 17,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 7,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_30",
+          "keep_messages": "forever",
+          "can": 128
+        },
+        {
+          "id": 18,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 8,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_90",
+          "keep_messages": "forever",
+          "can": 256
+        },
+        {
+          "id": 19,
+          "category_id": 3,
+          "name": "discussion",
+          "kind": {
+            "type": "text"
+          },
+          "position": 9,
+          "history": "since_join",
+          "formatting": "enabled",
+          "keep_files": "days_365",
+          "keep_messages": "forever",
+          "can": 512
+        }
+      ]
+    },
+    "voice_joined: joined": {
+      "type": "voice_joined",
+      "user_id": 7,
+      "channel_id": 5,
+      "server_mute": "unmuted",
+      "self_voice": "open",
+      "speech": "allowed",
+      "reason": "joined"
+    },
+    "voice_joined: moved": {
+      "type": "voice_joined",
+      "user_id": 7,
+      "channel_id": 5,
+      "server_mute": "muted",
+      "self_voice": "muted",
+      "speech": "listen_only",
+      "reason": "moved"
+    },
+    "self_voice_changed: open": {
+      "type": "self_voice_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "open"
+    },
+    "self_voice_changed: muted": {
+      "type": "self_voice_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "muted"
+    },
+    "self_voice_changed: deafened": {
+      "type": "self_voice_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "deafened"
+    },
+    "speech_right_changed: allowed": {
+      "type": "speech_right_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "allowed"
+    },
+    "speech_right_changed: listen only": {
+      "type": "speech_right_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "listen_only"
+    },
+    "speaking_changed: speaking": {
+      "type": "speaking_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "speaking"
+    },
+    "speaking_changed: silent": {
+      "type": "speaking_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "silent"
+    },
+    "server_mute_changed: muted": {
+      "type": "server_mute_changed",
+      "user_id": 7,
+      "state": "muted"
+    },
+    "server_mute_changed: unmuted": {
+      "type": "server_mute_changed",
+      "user_id": 7,
+      "state": "unmuted"
+    },
+    "voice_moved": {
+      "type": "voice_moved",
+      "channel_id": 5
+    },
+    "share_started": {
+      "type": "share_started",
+      "share": {
+        "user_id": 7,
+        "channel_id": 5,
+        "source": "screen",
+        "audio": "with_audio"
+      }
+    },
+    "voice_left: left": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "left"
+    },
+    "voice_left: moved": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "moved"
+    },
+    "voice_left: removed": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "removed"
+    },
+    "voice_left: kicked": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "kicked"
+    },
+    "voice_left: banned": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "banned"
+    },
+    "voice_left: restricted": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "restricted"
+    },
+    "voice_left: disconnected": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "disconnected"
+    },
+    "voice_left: deleted": {
+      "type": "voice_left",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "deleted"
+    },
+    "share_stopped: stopped": {
+      "type": "share_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "stopped"
+    },
+    "share_stopped: source closed": {
+      "type": "share_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "source_closed"
+    },
+    "share_stopped: left voice": {
+      "type": "share_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "left_voice"
+    },
+    "share_stopped: not allowed": {
+      "type": "share_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "not_allowed"
+    },
+    "share_stopped: by an admin": {
+      "type": "share_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "stopped_by_admin"
+    },
+    "sdp_offer": {
+      "type": "sdp_offer",
+      "session": "voice",
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+    },
+    "sdp_answer": {
+      "type": "sdp_answer",
+      "session": "screen",
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+    },
+    "ice_candidate": {
+      "type": "ice_candidate",
+      "session": "voice",
+      "candidate": "candidate:1 1 udp 2130706431 127.0.0.1 50000 typ host"
+    },
+    "voice_track: a member": {
+      "type": "voice_track",
+      "source": "member",
+      "user_id": 7,
+      "mid": "3"
+    },
+    "voice_track: the music": {
+      "type": "voice_track",
+      "source": "music",
+      "mid": "3"
+    },
+    "message_created: plain": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: full": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": "a7",
+        "author_role": 4,
+        "kind": "text",
+        "body": "@sacha regarde",
+        "attachments": [
+          {
+            "id": 41,
+            "name": "notes.txt",
+            "size": 123456,
+            "kind": {
+              "type": "file"
+            }
+          },
+          {
+            "id": 42,
+            "name": "a.png",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "png",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 43,
+            "name": "b.jpg",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "jpeg",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 44,
+            "name": "c.webp",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "webp",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 45,
+            "name": "d.gif",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "gif",
+              "width": 640,
+              "height": 480
+            }
+          }
+        ],
+        "mention_spans": [
+          {
+            "start": 0,
+            "length": 6,
+            "user_id": 8,
+            "nickname": "sacha"
+          }
+        ],
+        "created_at": 1798761600000,
+        "edited_at": 1798761605000,
+        "mentions": {
+          "kind": "users",
+          "users": [
+            8
+          ]
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": "Alors ?",
+          "attachment": null,
+          "mention_spans": []
+        },
+        "pin": "pinned",
+        "link_preview": {
+          "url": "https://exemple.example/article?n=1",
+          "address": "https://exemple.example/article",
+          "host": "exemple.example",
+          "content": {
+            "kind": "page",
+            "site_name": "Exemple",
+            "title": "Un article",
+            "description": "Ce qu'il raconte.",
+            "thumbnail": {
+              "id": "p1",
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      }
+    },
+    "message_created: a file alone": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": null,
+        "attachments": [
+          {
+            "id": 41,
+            "name": "notes.txt",
+            "size": 1,
+            "kind": {
+              "type": "file"
+            }
+          }
+        ],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: for everyone": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "everyone"
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: launched": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "outcome": "launched",
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: blocked": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "video",
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "outcome": "blocked",
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: live": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "video",
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "outcome": "live",
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: failed": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "outcome": "failed",
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: launched, with everything": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": "a7",
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "outcome": "launched",
+        "created_at": 1798761600000,
+        "edited_at": 1798761605000,
+        "mentions": {
+          "kind": "users",
+          "users": [
+            8
+          ]
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": "Alors ?",
+          "attachment": null,
+          "mention_spans": []
+        },
+        "pin": "pinned",
+        "link_preview": {
+          "url": "https://exemple.example/article?n=1",
+          "address": "https://exemple.example/article",
+          "host": "exemple.example",
+          "content": {
+            "kind": "page",
+            "site_name": "Exemple",
+            "title": "Un article",
+            "description": "Ce qu'il raconte.",
+            "thumbnail": {
+              "id": "p1",
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      }
+    },
+    "message_created: playlist": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "playlist_id": "PL0123456789",
+        "title": "Mes valses",
+        "added": 12,
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: playlist, with everything": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": "a7",
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "playlist_id": "PL0123456789",
+        "title": "Mes valses",
+        "added": 12,
+        "created_at": 1798761600000,
+        "edited_at": 1798761605000,
+        "mentions": {
+          "kind": "users",
+          "users": [
+            8
+          ]
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": "Alors ?",
+          "attachment": null,
+          "mention_spans": []
+        },
+        "pin": "pinned",
+        "link_preview": {
+          "url": "https://exemple.example/article?n=1",
+          "address": "https://exemple.example/article",
+          "host": "exemple.example",
+          "content": {
+            "kind": "page",
+            "site_name": "Exemple",
+            "title": "Un article",
+            "description": "Ce qu'il raconte.",
+            "thumbnail": {
+              "id": "p1",
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      }
+    },
+    "message_created: playlist without title": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "playback",
+        "media": "music",
+        "playlist_id": "PL0123456789",
+        "title": null,
+        "added": 12,
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": null,
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a lost message": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "unavailable"
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a mention": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": "@sacha ?",
+          "attachment": null,
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ]
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a file": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": null,
+          "attachment": "notes.txt",
+          "mention_spans": []
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a piece of music": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "playback",
+          "media": "music",
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "outcome": "launched"
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a playlist": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "playback",
+          "media": "music",
+          "playlist_id": "PL0123456789",
+          "title": "Mes valses",
+          "added": 12
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_created: reply to a playlist without title": {
+      "type": "message_created",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": null,
+        "author_role": 4,
+        "kind": "text",
+        "body": "Bonjour !",
+        "attachments": [],
+        "mention_spans": [],
+        "created_at": 1798761600000,
+        "edited_at": null,
+        "mentions": {
+          "kind": "users",
+          "users": []
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "playback",
+          "media": "music",
+          "playlist_id": "PL0123456789",
+          "title": null,
+          "added": 12
+        },
+        "pin": "unpinned",
+        "link_preview": null
+      }
+    },
+    "message_edited": {
+      "type": "message_edited",
+      "message": {
+        "id": 90,
+        "channel_id": 4,
+        "author_id": 7,
+        "author_nickname": "camille",
+        "author_avatar": "a7",
+        "author_role": 4,
+        "kind": "text",
+        "body": "@sacha regarde",
+        "attachments": [
+          {
+            "id": 41,
+            "name": "notes.txt",
+            "size": 123456,
+            "kind": {
+              "type": "file"
+            }
+          },
+          {
+            "id": 42,
+            "name": "a.png",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "png",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 43,
+            "name": "b.jpg",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "jpeg",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 44,
+            "name": "c.webp",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "webp",
+              "width": 640,
+              "height": 480
+            }
+          },
+          {
+            "id": 45,
+            "name": "d.gif",
+            "size": 123456,
+            "kind": {
+              "type": "image",
+              "format": "gif",
+              "width": 640,
+              "height": 480
+            }
+          }
+        ],
+        "mention_spans": [
+          {
+            "start": 0,
+            "length": 6,
+            "user_id": 8,
+            "nickname": "sacha"
+          }
+        ],
+        "created_at": 1798761600000,
+        "edited_at": 1798761605000,
+        "mentions": {
+          "kind": "users",
+          "users": [
+            8
+          ]
+        },
+        "reply": {
+          "state": "available",
+          "message_id": 88,
+          "author_id": 8,
+          "author_nickname": "sacha",
+          "kind": "text",
+          "body": "Alors ?",
+          "attachment": null,
+          "mention_spans": []
+        },
+        "pin": "pinned",
+        "link_preview": {
+          "url": "https://exemple.example/article?n=1",
+          "address": "https://exemple.example/article",
+          "host": "exemple.example",
+          "content": {
+            "kind": "page",
+            "site_name": "Exemple",
+            "title": "Un article",
+            "description": "Ce qu'il raconte.",
+            "thumbnail": {
+              "id": "p1",
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      }
+    },
+    "message_deleted": {
+      "type": "message_deleted",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "history_reset": {
+      "type": "history_reset",
+      "channel_id": 4
+    },
+    "history: middle": {
+      "type": "history",
+      "channel_id": 4,
+      "messages": [
+        {
+          "id": 89,
+          "channel_id": 4,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": null,
+          "author_role": 4,
+          "kind": "text",
+          "body": "Bonjour !",
+          "attachments": [],
+          "mention_spans": [],
+          "created_at": 1798761600000,
+          "edited_at": null,
+          "mentions": {
+            "kind": "users",
+            "users": []
+          },
+          "reply": null,
+          "pin": "unpinned",
+          "link_preview": null
+        },
+        {
+          "id": 90,
+          "channel_id": 4,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": "a7",
+          "author_role": 4,
+          "kind": "text",
+          "body": "@sacha regarde",
+          "attachments": [
+            {
+              "id": 41,
+              "name": "notes.txt",
+              "size": 123456,
+              "kind": {
+                "type": "file"
+              }
+            },
+            {
+              "id": 42,
+              "name": "a.png",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "png",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 43,
+              "name": "b.jpg",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "jpeg",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 44,
+              "name": "c.webp",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "webp",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 45,
+              "name": "d.gif",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "gif",
+                "width": 640,
+                "height": 480
+              }
+            }
+          ],
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ],
+          "created_at": 1798761600000,
+          "edited_at": 1798761605000,
+          "mentions": {
+            "kind": "users",
+            "users": [
+              8
+            ]
+          },
+          "reply": {
+            "state": "available",
+            "message_id": 88,
+            "author_id": 8,
+            "author_nickname": "sacha",
+            "kind": "text",
+            "body": "Alors ?",
+            "attachment": null,
+            "mention_spans": []
+          },
+          "pin": "pinned",
+          "link_preview": {
+            "url": "https://exemple.example/article?n=1",
+            "address": "https://exemple.example/article",
+            "host": "exemple.example",
+            "content": {
+              "kind": "page",
+              "site_name": "Exemple",
+              "title": "Un article",
+              "description": "Ce qu'il raconte.",
+              "thumbnail": {
+                "id": "p1",
+                "width": 320,
+                "height": 180
+              }
+            }
+          }
+        }
+      ],
+      "older": "more",
+      "newer": "complete",
+      "reactions": [
+        {
+          "message_id": 90,
+          "emoji": "👍",
+          "count": 4,
+          "own": "reacted"
+        },
+        {
+          "message_id": 90,
+          "emoji": "🎉",
+          "count": 4,
+          "own": "none"
+        }
+      ],
+      "pins": [
+        90
+      ]
+    },
+    "history: empty": {
+      "type": "history",
+      "channel_id": 4,
+      "messages": [],
+      "older": "complete",
+      "newer": "complete",
+      "reactions": [],
+      "pins": []
+    },
+    "pins: more": {
+      "type": "pins",
+      "channel_id": 4,
+      "messages": [
+        {
+          "id": 90,
+          "channel_id": 4,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": "a7",
+          "author_role": 4,
+          "kind": "text",
+          "body": "@sacha regarde",
+          "attachments": [
+            {
+              "id": 41,
+              "name": "notes.txt",
+              "size": 123456,
+              "kind": {
+                "type": "file"
+              }
+            },
+            {
+              "id": 42,
+              "name": "a.png",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "png",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 43,
+              "name": "b.jpg",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "jpeg",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 44,
+              "name": "c.webp",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "webp",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 45,
+              "name": "d.gif",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "gif",
+                "width": 640,
+                "height": 480
+              }
+            }
+          ],
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ],
+          "created_at": 1798761600000,
+          "edited_at": 1798761605000,
+          "mentions": {
+            "kind": "users",
+            "users": [
+              8
+            ]
+          },
+          "reply": {
+            "state": "available",
+            "message_id": 88,
+            "author_id": 8,
+            "author_nickname": "sacha",
+            "kind": "text",
+            "body": "Alors ?",
+            "attachment": null,
+            "mention_spans": []
+          },
+          "pin": "pinned",
+          "link_preview": {
+            "url": "https://exemple.example/article?n=1",
+            "address": "https://exemple.example/article",
+            "host": "exemple.example",
+            "content": {
+              "kind": "page",
+              "site_name": "Exemple",
+              "title": "Un article",
+              "description": "Ce qu'il raconte.",
+              "thumbnail": {
+                "id": "p1",
+                "width": 320,
+                "height": 180
+              }
+            }
+          }
+        }
+      ],
+      "state": "more"
+    },
+    "pins: none": {
+      "type": "pins",
+      "channel_id": 4,
+      "messages": [],
+      "state": "complete"
+    },
+    "search_results": {
+      "type": "search_results",
+      "messages": [
+        {
+          "id": 90,
+          "channel_id": 4,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": "a7",
+          "author_role": 4,
+          "kind": "text",
+          "body": "@sacha regarde",
+          "attachments": [
+            {
+              "id": 41,
+              "name": "notes.txt",
+              "size": 123456,
+              "kind": {
+                "type": "file"
+              }
+            },
+            {
+              "id": 42,
+              "name": "a.png",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "png",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 43,
+              "name": "b.jpg",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "jpeg",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 44,
+              "name": "c.webp",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "webp",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 45,
+              "name": "d.gif",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "gif",
+                "width": 640,
+                "height": 480
+              }
+            }
+          ],
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ],
+          "created_at": 1798761600000,
+          "edited_at": 1798761605000,
+          "mentions": {
+            "kind": "users",
+            "users": [
+              8
+            ]
+          },
+          "reply": {
+            "state": "available",
+            "message_id": 88,
+            "author_id": 8,
+            "author_nickname": "sacha",
+            "kind": "text",
+            "body": "Alors ?",
+            "attachment": null,
+            "mention_spans": []
+          },
+          "pin": "pinned",
+          "link_preview": {
+            "url": "https://exemple.example/article?n=1",
+            "address": "https://exemple.example/article",
+            "host": "exemple.example",
+            "content": {
+              "kind": "page",
+              "site_name": "Exemple",
+              "title": "Un article",
+              "description": "Ce qu'il raconte.",
+              "thumbnail": {
+                "id": "p1",
+                "width": 320,
+                "height": 180
+              }
+            }
+          }
+        },
+        {
+          "id": 89,
+          "channel_id": 4,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": null,
+          "author_role": 4,
+          "kind": "text",
+          "body": "Bonjour !",
+          "attachments": [],
+          "mention_spans": [],
+          "created_at": 1798761600000,
+          "edited_at": null,
+          "mentions": {
+            "kind": "users",
+            "users": []
+          },
+          "reply": null,
+          "pin": "unpinned",
+          "link_preview": null
+        }
+      ],
+      "state": "more"
+    },
+    "reaction_changed: added": {
+      "type": "reaction_changed",
+      "channel_id": 4,
+      "message_id": 90,
+      "emoji": "👍",
+      "user_id": 7,
+      "change": "added",
+      "count": 5
+    },
+    "reaction_changed: removed": {
+      "type": "reaction_changed",
+      "channel_id": 4,
+      "message_id": 90,
+      "emoji": "👍",
+      "user_id": 7,
+      "change": "removed",
+      "count": 0
+    },
+    "reaction_cleared": {
+      "type": "reaction_cleared",
+      "channel_id": 4,
+      "message_id": 90,
+      "emoji": "👍"
+    },
+    "reactors": {
+      "type": "reactors",
+      "message_id": 90,
+      "emoji": "👍",
+      "users": [
+        {
+          "user_id": 7,
+          "nickname": "camille"
+        }
+      ],
+      "total": 51
+    },
+    "message_pinned": {
+      "type": "message_pinned",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "message_unpinned": {
+      "type": "message_unpinned",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "upload_ready": {
+      "type": "upload_ready",
+      "request_id": 12,
+      "upload_id": 31
+    },
+    "gifs: more": {
+      "type": "gifs",
+      "request_id": 12,
+      "items": [
+        {
+          "id": "g12",
+          "name": "chat qui tombe",
+          "size": 123456,
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "next": "c34"
+    },
+    "gifs: last page": {
+      "type": "gifs",
+      "request_id": 12,
+      "items": [
+        {
+          "id": "g12",
+          "name": "chat qui tombe",
+          "size": 123456,
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "next": null
+    },
+    "file_limits_changed": {
+      "type": "file_limits_changed",
+      "limits": {
+        "max_file_bytes": 20971520
+      }
+    },
+    "gif_library_changed: enabled": {
+      "type": "gif_library_changed",
+      "state": "enabled"
+    },
+    "gif_library_changed: disabled": {
+      "type": "gif_library_changed",
+      "state": "disabled"
+    },
+    "storage: quotas": {
+      "type": "storage",
+      "request_id": 12,
+      "database_bytes": 1001,
+      "files_bytes": 1002,
+      "gif_library_bytes": 1003,
+      "avatars_bytes": 1004,
+      "server_photo_bytes": 1005,
+      "server_theme_bytes": 1006,
+      "link_previews_bytes": 1007,
+      "direct_messages": {
+        "conversations": 21,
+        "messages": 22,
+        "files": 23,
+        "bytes": 24
+      },
+      "disk_free_bytes": 1008,
+      "disk_total_bytes": 1009,
+      "max_file_bytes": 10485760,
+      "total_quota_bytes": 9000000000,
+      "member_quota_bytes": 500000000,
+      "alert_percent": 80,
+      "total_quota_source": "environment",
+      "channels": [
+        {
+          "channel_id": 4,
+          "messages": 31,
+          "files": 32,
+          "bytes": 33
+        }
+      ],
+      "largest": [
+        {
+          "file_id": 41,
+          "channel_id": 4,
+          "message_id": 90,
+          "name": "film.mkv",
+          "size": 900,
+          "author_nickname": "camille",
+          "created_at": 1798761600000
+        }
+      ]
+    },
+    "storage: no quota": {
+      "type": "storage",
+      "request_id": 12,
+      "database_bytes": 1001,
+      "files_bytes": 1002,
+      "gif_library_bytes": 1003,
+      "avatars_bytes": 1004,
+      "server_photo_bytes": 1005,
+      "server_theme_bytes": 1006,
+      "link_previews_bytes": 1007,
+      "direct_messages": {
+        "conversations": 21,
+        "messages": 22,
+        "files": 23,
+        "bytes": 24
+      },
+      "disk_free_bytes": 1008,
+      "disk_total_bytes": 1009,
+      "max_file_bytes": 10485760,
+      "total_quota_bytes": null,
+      "member_quota_bytes": null,
+      "alert_percent": 80,
+      "total_quota_source": "settings",
+      "channels": [
+        {
+          "channel_id": 4,
+          "messages": 31,
+          "files": 32,
+          "bytes": 33
+        }
+      ],
+      "largest": [
+        {
+          "file_id": 41,
+          "channel_id": 4,
+          "message_id": 90,
+          "name": "film.mkv",
+          "size": 900,
+          "author_nickname": "camille",
+          "created_at": 1798761600000
+        }
+      ]
+    },
+    "cleanup_plan": {
+      "type": "cleanup_plan",
+      "request_id": 12,
+      "target": {
+        "kind": "files_older_than",
+        "days": 30
+      },
+      "count": {
+        "messages": 340,
+        "files": 12,
+        "bytes": 5000000
+      }
+    },
+    "cleanup_applied": {
+      "type": "cleanup_applied",
+      "request_id": 12,
+      "target": {
+        "kind": "files_older_than",
+        "days": 30
+      },
+      "count": {
+        "messages": 340,
+        "files": 12,
+        "bytes": 5000000
+      }
+    },
+    "storage_alert: none": {
+      "type": "storage_alert",
+      "alert": {
+        "kind": "none"
+      }
+    },
+    "storage_alert: quota": {
+      "type": "storage_alert",
+      "alert": {
+        "kind": "near_limit",
+        "quota": 91,
+        "disk": null,
+        "threshold": 80
+      }
+    },
+    "storage_alert: disk": {
+      "type": "storage_alert",
+      "alert": {
+        "kind": "near_limit",
+        "quota": null,
+        "disk": 85,
+        "threshold": 80
+      }
+    },
+    "config": {
+      "type": "config",
+      "toml": "config_version = 3\n",
+      "revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+    },
+    "config_plan": {
+      "type": "config_plan",
+      "revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+      "changes": [
+        {
+          "action": "create",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "modify",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "delete",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "restart",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "expose",
+          "summary": "canal « accueil »"
+        }
+      ]
+    },
+    "config_applied": {
+      "type": "config_applied",
+      "revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+      "changes": [
+        {
+          "action": "create",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "modify",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "delete",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "restart",
+          "summary": "canal « accueil »"
+        },
+        {
+          "action": "expose",
+          "summary": "canal « accueil »"
+        }
+      ]
+    },
+    "nickname_changed": {
+      "type": "nickname_changed",
+      "user_id": 7,
+      "nickname": "camille"
+    },
+    "status_changed: online": {
+      "type": "status_changed",
+      "user_id": 7,
+      "status": "online"
+    },
+    "status_changed: away": {
+      "type": "status_changed",
+      "user_id": 7,
+      "status": "away"
+    },
+    "status_changed: do not disturb": {
+      "type": "status_changed",
+      "user_id": 7,
+      "status": "do_not_disturb"
+    },
+    "status_changed: invisible": {
+      "type": "status_changed",
+      "user_id": 7,
+      "status": "invisible"
+    },
+    "profile_changed": {
+      "type": "profile_changed",
+      "user_id": 7
+    },
+    "profile_moderated: nickname": {
+      "type": "profile_moderated",
+      "action": "nickname_changed"
+    },
+    "profile_moderated: tagline": {
+      "type": "profile_moderated",
+      "action": "tagline_cleared"
+    },
+    "profile_moderated: link": {
+      "type": "profile_moderated",
+      "action": "link_removed"
+    },
+    "profile_moderated: avatar": {
+      "type": "profile_moderated",
+      "action": "avatar_removed"
+    },
+    "avatar_changed: chosen": {
+      "type": "avatar_changed",
+      "user_id": 7,
+      "avatar": "a7"
+    },
+    "avatar_changed: removed": {
+      "type": "avatar_changed",
+      "user_id": 7,
+      "avatar": null
+    },
+    "profile: full": {
+      "type": "profile",
+      "request_id": 12,
+      "profile": {
+        "user_id": 8,
+        "nickname": "sacha",
+        "roles": [
+          1,
+          6,
+          3
+        ],
+        "protections": [
+          "admin",
+          "manage_members",
+          "give_roles"
+        ],
+        "status": "do_not_disturb",
+        "tagline": "de retour lundi",
+        "links": [
+          {
+            "site": "github",
+            "handle": "camille.exemple"
+          }
+        ],
+        "avatar": "a7",
+        "member_since": 1798761600000,
+        "message_count": 340,
+        "direct": "available"
+      }
+    },
+    "profile: bare": {
+      "type": "profile",
+      "request_id": 12,
+      "profile": {
+        "user_id": 8,
+        "nickname": "sacha",
+        "roles": [
+          3
+        ],
+        "protections": [],
+        "status": null,
+        "tagline": null,
+        "links": [],
+        "avatar": null,
+        "member_since": 1798761600000,
+        "message_count": 0,
+        "direct": "refused"
+      }
+    },
+    "profile: banned": {
+      "type": "profile",
+      "request_id": 12,
+      "profile": {
+        "user_id": 8,
+        "nickname": "sacha",
+        "roles": [
+          3
+        ],
+        "protections": [],
+        "status": null,
+        "tagline": null,
+        "links": [],
+        "avatar": null,
+        "member_since": 1798761600000,
+        "message_count": 0,
+        "direct": "banned"
+      }
+    },
+    "profile_features_changed": {
+      "type": "profile_features_changed",
+      "features": {
+        "photos": "disabled",
+        "links": "enabled",
+        "taglines": "enabled"
+      }
+    },
+    "member_count_changed": {
+      "type": "member_count_changed",
+      "count": 41
+    },
+    "conversation: group": {
+      "type": "conversation",
+      "request_id": 12,
+      "conversation": {
+        "channel_id": 50,
+        "kind": "group",
+        "name": "Le raid",
+        "manager": 7,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "open",
+        "created_at": 1798761600000,
+        "activity_at": 1798761609000,
+        "last_message": {
+          "id": 90,
+          "channel_id": 50,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": "a7",
+          "author_role": 4,
+          "kind": "text",
+          "body": "@sacha regarde",
+          "attachments": [
+            {
+              "id": 41,
+              "name": "notes.txt",
+              "size": 123456,
+              "kind": {
+                "type": "file"
+              }
+            },
+            {
+              "id": 42,
+              "name": "a.png",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "png",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 43,
+              "name": "b.jpg",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "jpeg",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 44,
+              "name": "c.webp",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "webp",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 45,
+              "name": "d.gif",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "gif",
+                "width": 640,
+                "height": 480
+              }
+            }
+          ],
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ],
+          "created_at": 1798761600000,
+          "edited_at": 1798761605000,
+          "mentions": {
+            "kind": "users",
+            "users": [
+              8
+            ]
+          },
+          "reply": {
+            "state": "available",
+            "message_id": 88,
+            "author_id": 8,
+            "author_nickname": "sacha",
+            "kind": "text",
+            "body": "Alors ?",
+            "attachment": null,
+            "mention_spans": []
+          },
+          "pin": "pinned",
+          "link_preview": {
+            "url": "https://exemple.example/article?n=1",
+            "address": "https://exemple.example/article",
+            "host": "exemple.example",
+            "content": {
+              "kind": "page",
+              "site_name": "Exemple",
+              "title": "Un article",
+              "description": "Ce qu'il raconte.",
+              "thumbnail": {
+                "id": "p1",
+                "width": 320,
+                "height": 180
+              }
+            }
+          }
+        },
+        "unread": {
+          "channel_id": 50,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversation: open": {
+      "type": "conversation",
+      "request_id": 12,
+      "conversation": {
+        "channel_id": 51,
+        "kind": "direct",
+        "name": null,
+        "manager": null,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "open",
+        "created_at": 1798761600000,
+        "activity_at": 1798761608000,
+        "last_message": null,
+        "unread": {
+          "channel_id": 51,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversation: read only": {
+      "type": "conversation",
+      "request_id": 12,
+      "conversation": {
+        "channel_id": 51,
+        "kind": "direct",
+        "name": null,
+        "manager": null,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "read_only",
+        "created_at": 1798761600000,
+        "activity_at": 1798761608000,
+        "last_message": null,
+        "unread": {
+          "channel_id": 51,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversation: refused": {
+      "type": "conversation",
+      "request_id": 12,
+      "conversation": {
+        "channel_id": 51,
+        "kind": "direct",
+        "name": null,
+        "manager": null,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "refused",
+        "created_at": 1798761600000,
+        "activity_at": 1798761608000,
+        "last_message": null,
+        "unread": {
+          "channel_id": 51,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversations": {
+      "type": "conversations",
+      "request_id": 12,
+      "conversations": [
+        {
+          "channel_id": 50,
+          "kind": "group",
+          "name": "Le raid",
+          "manager": 7,
+          "participants": [
+            {
+              "user_id": 7,
+              "nickname": "camille",
+              "avatar": "a7",
+              "joined_at": 1798761600007,
+              "seen": 90
+            },
+            {
+              "user_id": 8,
+              "nickname": "sacha",
+              "avatar": null,
+              "joined_at": 1798761600008,
+              "seen": null
+            }
+          ],
+          "state": "open",
+          "created_at": 1798761600000,
+          "activity_at": 1798761609000,
+          "last_message": {
+            "id": 90,
+            "channel_id": 50,
+            "author_id": 7,
+            "author_nickname": "camille",
+            "author_avatar": "a7",
+            "author_role": 4,
+            "kind": "text",
+            "body": "@sacha regarde",
+            "attachments": [
+              {
+                "id": 41,
+                "name": "notes.txt",
+                "size": 123456,
+                "kind": {
+                  "type": "file"
+                }
+              },
+              {
+                "id": 42,
+                "name": "a.png",
+                "size": 123456,
+                "kind": {
+                  "type": "image",
+                  "format": "png",
+                  "width": 640,
+                  "height": 480
+                }
+              },
+              {
+                "id": 43,
+                "name": "b.jpg",
+                "size": 123456,
+                "kind": {
+                  "type": "image",
+                  "format": "jpeg",
+                  "width": 640,
+                  "height": 480
+                }
+              },
+              {
+                "id": 44,
+                "name": "c.webp",
+                "size": 123456,
+                "kind": {
+                  "type": "image",
+                  "format": "webp",
+                  "width": 640,
+                  "height": 480
+                }
+              },
+              {
+                "id": 45,
+                "name": "d.gif",
+                "size": 123456,
+                "kind": {
+                  "type": "image",
+                  "format": "gif",
+                  "width": 640,
+                  "height": 480
+                }
+              }
+            ],
+            "mention_spans": [
+              {
+                "start": 0,
+                "length": 6,
+                "user_id": 8,
+                "nickname": "sacha"
+              }
+            ],
+            "created_at": 1798761600000,
+            "edited_at": 1798761605000,
+            "mentions": {
+              "kind": "users",
+              "users": [
+                8
+              ]
+            },
+            "reply": {
+              "state": "available",
+              "message_id": 88,
+              "author_id": 8,
+              "author_nickname": "sacha",
+              "kind": "text",
+              "body": "Alors ?",
+              "attachment": null,
+              "mention_spans": []
+            },
+            "pin": "pinned",
+            "link_preview": {
+              "url": "https://exemple.example/article?n=1",
+              "address": "https://exemple.example/article",
+              "host": "exemple.example",
+              "content": {
+                "kind": "page",
+                "site_name": "Exemple",
+                "title": "Un article",
+                "description": "Ce qu'il raconte.",
+                "thumbnail": {
+                  "id": "p1",
+                  "width": 320,
+                  "height": 180
+                }
+              }
+            }
+          },
+          "unread": {
+            "channel_id": 50,
+            "count": 9,
+            "mentions": 3,
+            "everyone_mentions": 0,
+            "replies": 2
+          }
+        },
+        {
+          "channel_id": 51,
+          "kind": "direct",
+          "name": null,
+          "manager": null,
+          "participants": [
+            {
+              "user_id": 7,
+              "nickname": "camille",
+              "avatar": "a7",
+              "joined_at": 1798761600007,
+              "seen": 90
+            },
+            {
+              "user_id": 8,
+              "nickname": "sacha",
+              "avatar": null,
+              "joined_at": 1798761600008,
+              "seen": null
+            }
+          ],
+          "state": "open",
+          "created_at": 1798761600000,
+          "activity_at": 1798761608000,
+          "last_message": null,
+          "unread": {
+            "channel_id": 51,
+            "count": 9,
+            "mentions": 3,
+            "everyone_mentions": 0,
+            "replies": 2
+          }
+        }
+      ],
+      "state": "more"
+    },
+    "conversation_opened: group": {
+      "type": "conversation_opened",
+      "conversation": {
+        "channel_id": 50,
+        "kind": "group",
+        "name": "Le raid",
+        "manager": 7,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "open",
+        "created_at": 1798761600000,
+        "activity_at": 1798761609000,
+        "last_message": {
+          "id": 90,
+          "channel_id": 50,
+          "author_id": 7,
+          "author_nickname": "camille",
+          "author_avatar": "a7",
+          "author_role": 4,
+          "kind": "text",
+          "body": "@sacha regarde",
+          "attachments": [
+            {
+              "id": 41,
+              "name": "notes.txt",
+              "size": 123456,
+              "kind": {
+                "type": "file"
+              }
+            },
+            {
+              "id": 42,
+              "name": "a.png",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "png",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 43,
+              "name": "b.jpg",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "jpeg",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 44,
+              "name": "c.webp",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "webp",
+                "width": 640,
+                "height": 480
+              }
+            },
+            {
+              "id": 45,
+              "name": "d.gif",
+              "size": 123456,
+              "kind": {
+                "type": "image",
+                "format": "gif",
+                "width": 640,
+                "height": 480
+              }
+            }
+          ],
+          "mention_spans": [
+            {
+              "start": 0,
+              "length": 6,
+              "user_id": 8,
+              "nickname": "sacha"
+            }
+          ],
+          "created_at": 1798761600000,
+          "edited_at": 1798761605000,
+          "mentions": {
+            "kind": "users",
+            "users": [
+              8
+            ]
+          },
+          "reply": {
+            "state": "available",
+            "message_id": 88,
+            "author_id": 8,
+            "author_nickname": "sacha",
+            "kind": "text",
+            "body": "Alors ?",
+            "attachment": null,
+            "mention_spans": []
+          },
+          "pin": "pinned",
+          "link_preview": {
+            "url": "https://exemple.example/article?n=1",
+            "address": "https://exemple.example/article",
+            "host": "exemple.example",
+            "content": {
+              "kind": "page",
+              "site_name": "Exemple",
+              "title": "Un article",
+              "description": "Ce qu'il raconte.",
+              "thumbnail": {
+                "id": "p1",
+                "width": 320,
+                "height": 180
+              }
+            }
+          }
+        },
+        "unread": {
+          "channel_id": 50,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversation_opened: direct": {
+      "type": "conversation_opened",
+      "conversation": {
+        "channel_id": 51,
+        "kind": "direct",
+        "name": null,
+        "manager": null,
+        "participants": [
+          {
+            "user_id": 7,
+            "nickname": "camille",
+            "avatar": "a7",
+            "joined_at": 1798761600007,
+            "seen": 90
+          },
+          {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null,
+            "joined_at": 1798761600008,
+            "seen": null
+          }
+        ],
+        "state": "open",
+        "created_at": 1798761600000,
+        "activity_at": 1798761608000,
+        "last_message": null,
+        "unread": {
+          "channel_id": 51,
+          "count": 9,
+          "mentions": 3,
+          "everyone_mentions": 0,
+          "replies": 2
+        }
+      }
+    },
+    "conversation_closed": {
+      "type": "conversation_closed",
+      "channel_id": 50
+    },
+    "typing": {
+      "type": "typing",
+      "channel_id": 50,
+      "user_id": 8
+    },
+    "read_receipt": {
+      "type": "read_receipt",
+      "channel_id": 50,
+      "user_id": 8,
+      "message_id": 90
+    },
+    "conversation_updated: joined": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": "Le raid",
+      "manager": 7,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "open",
+      "change": {
+        "kind": "joined",
+        "user_id": 8
+      }
+    },
+    "conversation_updated: left": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": "Le raid",
+      "manager": 7,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "open",
+      "change": {
+        "kind": "left",
+        "user_id": 8
+      }
+    },
+    "conversation_updated: removed": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": "Le raid",
+      "manager": 7,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "open",
+      "change": {
+        "kind": "removed",
+        "user_id": 8
+      }
+    },
+    "conversation_updated: renamed": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": "Le raid",
+      "manager": 7,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "open",
+      "change": {
+        "kind": "renamed"
+      }
+    },
+    "conversation_updated: manager changed": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": "Le raid",
+      "manager": 7,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "open",
+      "change": {
+        "kind": "manager_changed"
+      }
+    },
+    "conversation_updated: state changed": {
+      "type": "conversation_updated",
+      "channel_id": 50,
+      "name": null,
+      "manager": null,
+      "participants": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "joined_at": 1798761600007,
+          "seen": 90
+        },
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": null,
+          "joined_at": 1798761600008,
+          "seen": null
+        }
+      ],
+      "state": "read_only",
+      "change": {
+        "kind": "state_changed"
+      }
+    },
+    "blocked_users": {
+      "type": "blocked_users",
+      "request_id": 12,
+      "users": [
+        {
+          "user_id": 8,
+          "nickname": "sacha",
+          "avatar": "a8"
+        },
+        {
+          "user_id": 9,
+          "nickname": "sacha",
+          "avatar": null
+        }
+      ]
+    },
+    "members": {
+      "type": "members",
+      "request_id": 12,
+      "members": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "direct": "available"
+        },
+        {
+          "user_id": 8,
+          "nickname": "camille",
+          "avatar": null,
+          "direct": "refused"
+        }
+      ]
+    },
+    "server_photo_changed: chosen": {
+      "type": "server_photo_changed",
+      "photo": "s1"
+    },
+    "server_photo_changed: removed": {
+      "type": "server_photo_changed",
+      "photo": null
+    },
+    "server_features_changed": {
+      "type": "server_features_changed",
+      "features": {
+        "direct_messages": "enabled",
+        "groups": "enabled",
+        "server_photo": "enabled",
+        "link_previews": "enabled",
+        "playback": "enabled",
+        "music": "disabled"
+      }
+    },
+    "link_preview_added: page": {
+      "type": "link_preview_added",
+      "channel_id": 4,
+      "message_id": 90,
+      "preview": {
+        "url": "https://exemple.example/article?n=1",
+        "address": "https://exemple.example/article",
+        "host": "exemple.example",
+        "content": {
+          "kind": "page",
+          "site_name": "Exemple",
+          "title": "Un article",
+          "description": "Ce qu'il raconte.",
+          "thumbnail": {
+            "id": "p1",
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "link_preview_added: bare page": {
+      "type": "link_preview_added",
+      "channel_id": 4,
+      "message_id": 90,
+      "preview": {
+        "url": "https://exemple.example/article?n=1",
+        "address": "https://exemple.example/article",
+        "host": "exemple.example",
+        "content": {
+          "kind": "page",
+          "site_name": null,
+          "title": "Un article",
+          "description": null,
+          "thumbnail": null
+        }
+      }
+    },
+    "link_preview_added: video": {
+      "type": "link_preview_added",
+      "channel_id": 4,
+      "message_id": 90,
+      "preview": {
+        "url": "https://exemple.example/article?n=1",
+        "address": "https://exemple.example/article",
+        "host": "exemple.example",
+        "content": {
+          "kind": "video",
+          "title": "Une vidéo",
+          "author": "Une chaîne",
+          "thumbnail": {
+            "id": "p2",
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "link_preview_added: bare video": {
+      "type": "link_preview_added",
+      "channel_id": 4,
+      "message_id": 90,
+      "preview": {
+        "url": "https://exemple.example/article?n=1",
+        "address": "https://exemple.example/article",
+        "host": "exemple.example",
+        "content": {
+          "kind": "video",
+          "title": "Une vidéo",
+          "author": null,
+          "thumbnail": null
+        }
+      }
+    },
+    "link_preview_added: image": {
+      "type": "link_preview_added",
+      "channel_id": 4,
+      "message_id": 90,
+      "preview": {
+        "url": "https://exemple.example/article?n=1",
+        "address": "https://exemple.example/article",
+        "host": "exemple.example",
+        "content": {
+          "kind": "image",
+          "thumbnail": {
+            "id": "p3",
+            "width": 320,
+            "height": 180
+          },
+          "picture": {
+            "id": "p4",
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "link_preview_removed": {
+      "type": "link_preview_removed",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "link_preview_moderated": {
+      "type": "link_preview_moderated",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "link_preview_settings": {
+      "type": "link_preview_settings",
+      "state": "enabled",
+      "allowed_domains": [
+        "permis.example"
+      ],
+      "blocked_domains": [
+        "refuse.example"
+      ]
+    },
+    "priority_speaker_changed: priority": {
+      "type": "priority_speaker_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "priority"
+    },
+    "priority_speaker_changed: normal": {
+      "type": "priority_speaker_changed",
+      "user_id": 7,
+      "channel_id": 5,
+      "state": "normal"
+    },
+    "priority_attenuation_changed": {
+      "type": "priority_attenuation_changed",
+      "percent": 50
+    },
+    "share_updated": {
+      "type": "share_updated",
+      "share": {
+        "user_id": 7,
+        "channel_id": 5,
+        "source": "window",
+        "audio": "silent"
+      }
+    },
+    "webcam_started": {
+      "type": "webcam_started",
+      "user_id": 7,
+      "channel_id": 5
+    },
+    "webcam_stopped": {
+      "type": "webcam_stopped",
+      "user_id": 7,
+      "channel_id": 5,
+      "reason": "left_voice"
+    },
+    "video_versions_wanted: both": {
+      "type": "video_versions_wanted",
+      "kind": "share",
+      "versions": [
+        "full",
+        "light"
+      ]
+    },
+    "video_versions_wanted: none": {
+      "type": "video_versions_wanted",
+      "kind": "webcam",
+      "versions": []
+    },
+    "video_views_served": {
+      "type": "video_views_served",
+      "views": [
+        {
+          "slot": 0,
+          "mark": 3,
+          "version": "full"
+        },
+        {
+          "slot": 1,
+          "mark": 3,
+          "version": "light"
+        },
+        {
+          "slot": 2,
+          "mark": 3,
+          "version": "paused"
+        }
+      ]
+    },
+    "share_watchers": {
+      "type": "share_watchers",
+      "user_id": 7,
+      "watchers": [
+        8,
+        9
+      ]
+    },
+    "video_limits_changed": {
+      "type": "video_limits_changed",
+      "limits": {
+        "share_definition": "p720",
+        "share_frame_rate": 30,
+        "share_bitrate": 8000,
+        "webcam_definition": "p480",
+        "webcam_bitrate": 3000,
+        "webcams_per_channel": 8
+      }
+    },
+    "server_theme: none": {
+      "type": "server_theme",
+      "request_id": 12,
+      "theme": null
+    },
+    "server_theme: without background": {
+      "type": "server_theme",
+      "request_id": 12,
+      "theme": {
+        "id": "17171717171717171717171717171717",
+        "values": "name = \"Nuit\"\n",
+        "background": null
+      }
+    },
+    "server_theme: png": {
+      "type": "server_theme",
+      "request_id": 12,
+      "theme": {
+        "id": "17171717171717171717171717171717",
+        "values": "name = \"Nuit\"\n",
+        "background": {
+          "size": 123456,
+          "format": "png",
+          "width": 1920,
+          "height": 1080
+        }
+      }
+    },
+    "server_theme: jpeg": {
+      "type": "server_theme",
+      "request_id": 12,
+      "theme": {
+        "id": "17171717171717171717171717171717",
+        "values": "name = \"Nuit\"\n",
+        "background": {
+          "size": 123456,
+          "format": "jpeg",
+          "width": 1920,
+          "height": 1080
+        }
+      }
+    },
+    "server_theme_changed: chosen": {
+      "type": "server_theme_changed",
+      "theme": "17171717171717171717171717171717"
+    },
+    "server_theme_changed: removed": {
+      "type": "server_theme_changed",
+      "theme": null
+    },
+    "playback_changed: nothing": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": null
+    },
+    "playback_changed: loading": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "music",
+      "current": {
+        "entry_id": 70,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": 212000,
+        "clock": {
+          "state": "loading",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: paused": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": {
+        "entry_id": 70,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": 212000,
+        "clock": {
+          "state": "paused",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: playing": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": {
+        "entry_id": 71,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": null,
+        "clock": {
+          "state": "playing",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: faster": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": {
+        "entry_id": 71,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": null,
+        "clock": {
+          "state": "playing",
+          "position_ms": 61500,
+          "speed": "1.25"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: fast": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": {
+        "entry_id": 71,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": null,
+        "clock": {
+          "state": "playing",
+          "position_ms": 61500,
+          "speed": "1.5"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: double speed": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "video",
+      "current": {
+        "entry_id": 71,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": null,
+        "clock": {
+          "state": "playing",
+          "position_ms": 61500,
+          "speed": "2"
+        },
+        "note": 90,
+        "hold": null
+      }
+    },
+    "playback_changed: refused": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "music",
+      "current": {
+        "entry_id": 70,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": 212000,
+        "clock": {
+          "state": "waiting",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": null,
+        "hold": {
+          "kind": "refused",
+          "retry_in_ms": 900000
+        }
+      }
+    },
+    "playback_changed: lost": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "music",
+      "current": {
+        "entry_id": 70,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": 212000,
+        "clock": {
+          "state": "waiting",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": null,
+        "hold": {
+          "kind": "lost"
+        }
+      }
+    },
+    "playback_changed: ready": {
+      "type": "playback_changed",
+      "channel_id": 5,
+      "media": "music",
+      "current": {
+        "entry_id": 70,
+        "video_id": "abcdefghijk",
+        "title": "Une valse",
+        "requester": {
+          "user_id": 7,
+          "nickname": "camille"
+        },
+        "duration_ms": 212000,
+        "clock": {
+          "state": "waiting",
+          "position_ms": 61500,
+          "speed": "1"
+        },
+        "note": null,
+        "hold": {
+          "kind": "ready"
+        }
+      }
+    },
+    "playback_failed: music not installed": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "music_not_installed"
+      }
+    },
+    "playback_failed: music unavailable": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "music_unavailable"
+      }
+    },
+    "playback_failed: not found": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "not_found"
+      }
+    },
+    "playback_failed: not playable": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "not_playable"
+      }
+    },
+    "playback_failed: live": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "live"
+      }
+    },
+    "playback_failed: adults only": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "adults_only"
+      }
+    },
+    "playback_failed: too long": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "too_long"
+      }
+    },
+    "playback_failed: queue full": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "queue_full"
+      }
+    },
+    "playback_failed: rate limited": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "rate_limited"
+      }
+    },
+    "playback_failed: youtube refuses": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "youtube_refuses",
+        "retry_in_ms": 900000
+      }
+    },
+    "playback_failed: youtube unavailable": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "youtube_unavailable"
+      }
+    },
+    "playback_failed: no longer allowed": {
+      "type": "playback_failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "no_longer_allowed"
+      }
+    },
+    "playback_queue_changed: replaced": {
+      "type": "playback_queue_changed",
+      "channel_id": 5,
+      "media": "music",
+      "change": {
+        "kind": "replaced",
+        "entries": [
+          {
+            "entry_id": 72,
+            "video_id": "abcdefghijk",
+            "title": "Une valse",
+            "requester": {
+              "user_id": 7,
+              "nickname": "camille"
+            },
+            "duration_ms": 212000
+          },
+          {
+            "entry_id": 73,
+            "video_id": "abcdefghijk",
+            "title": "Une valse",
+            "requester": {
+              "user_id": 7,
+              "nickname": "camille"
+            },
+            "duration_ms": null
+          }
+        ]
+      }
+    },
+    "playback_queue_changed: added": {
+      "type": "playback_queue_changed",
+      "channel_id": 5,
+      "media": "music",
+      "change": {
+        "kind": "added",
+        "entries": [
+          {
+            "entry_id": 74,
+            "video_id": "abcdefghijk",
+            "title": "Une valse",
+            "requester": {
+              "user_id": 7,
+              "nickname": "camille"
+            },
+            "duration_ms": 212000
+          }
+        ]
+      }
+    },
+    "playback_queue_changed: removed": {
+      "type": "playback_queue_changed",
+      "channel_id": 5,
+      "media": "music",
+      "change": {
+        "kind": "removed",
+        "entry_ids": [
+          72,
+          73
+        ]
+      }
+    },
+    "playback_queue_changed: moved": {
+      "type": "playback_queue_changed",
+      "channel_id": 5,
+      "media": "music",
+      "change": {
+        "kind": "moved",
+        "entry_id": 70,
+        "before": 72
+      }
+    },
+    "playback_queue_changed: moved to the end": {
+      "type": "playback_queue_changed",
+      "channel_id": 5,
+      "media": "music",
+      "change": {
+        "kind": "moved",
+        "entry_id": 70,
+        "before": null
+      }
+    },
+    "playback_stopped": {
+      "type": "playback_stopped",
+      "channel_id": 5,
+      "reason": "music_lost",
+      "removed": 3
+    },
+    "playback_queued": {
+      "type": "playback_queued",
+      "request_id": 12,
+      "position": 2,
+      "added": 12,
+      "requested": 340
+    },
+    "playback_search_results": {
+      "type": "playback_search_results",
+      "request_id": 12,
+      "results": [
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "channel": "Une chaîne",
+          "duration_ms": 212000
+        }
+      ]
+    },
+    "playback_status: not configured": {
+      "type": "playback_status",
+      "state": "disabled",
+      "companion": {
+        "state": "not_configured"
+      }
+    },
+    "playback_status: absent": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "absent"
+      }
+    },
+    "playback_status: ready": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "ready",
+        "version": "0.17.0",
+        "yt_dlp": "2026.12.01"
+      }
+    },
+    "playback_status: extractor missing": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "degraded",
+        "version": "0.17.0",
+        "yt_dlp": null,
+        "reason": {
+          "kind": "extractor_missing"
+        }
+      }
+    },
+    "playback_status: extractor broken": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "degraded",
+        "version": "0.17.0",
+        "yt_dlp": "2026.12.01",
+        "reason": {
+          "kind": "extractor_broken"
+        }
+      }
+    },
+    "playback_status: youtube refuses": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "degraded",
+        "version": "0.17.0",
+        "yt_dlp": "2026.12.01",
+        "reason": {
+          "kind": "youtube_refuses",
+          "retry_in_ms": 900000
+        }
+      }
+    },
+    "playback_status: update failed": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "degraded",
+        "version": "0.17.0",
+        "yt_dlp": "2026.12.01",
+        "reason": {
+          "kind": "update_failed"
+        }
+      }
+    },
+    "playback_status: disk full": {
+      "type": "playback_status",
+      "state": "enabled",
+      "companion": {
+        "state": "degraded",
+        "version": "0.17.0",
+        "yt_dlp": "2026.12.01",
+        "reason": {
+          "kind": "disk_full"
+        }
+      }
+    },
+    "offline_members": {
+      "type": "offline_members",
+      "request_id": 12,
+      "members": [
+        {
+          "user_id": 7,
+          "nickname": "camille",
+          "avatar": "a7",
+          "roles": [
+            1,
+            6,
+            3
+          ],
+          "protections": [
+            "admin",
+            "manage_members",
+            "give_roles"
+          ],
+          "last_seen": 1798761600000
+        },
+        {
+          "user_id": 8,
+          "nickname": "camille",
+          "avatar": null,
+          "roles": [
+            3
+          ],
+          "protections": [],
+          "last_seen": null
+        }
+      ],
+      "total": 41,
+      "state": "more"
+    },
+    "bans": {
+      "type": "bans",
+      "request_id": 12,
+      "bans": [
+        {
+          "public_key": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+          "member": {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": "a8"
+          },
+          "banned_at": 1798761600163,
+          "expiry": {
+            "kind": "until",
+            "at": 1798761609000
+          }
+        },
+        {
+          "public_key": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+          "member": {
+            "user_id": 8,
+            "nickname": "sacha",
+            "avatar": null
+          },
+          "banned_at": 1798761600162,
+          "expiry": {
+            "kind": "permanent"
+          }
+        },
+        {
+          "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "member": null,
+          "banned_at": 1798761600161,
+          "expiry": {
+            "kind": "permanent"
+          }
+        }
+      ],
+      "total": 3,
+      "state": "complete"
+    },
+    "members_changed": {
+      "type": "members_changed"
+    },
+    "roles_changed: to an admin": {
+      "type": "roles_changed",
+      "roles": {
+        "list": [
+          {
+            "id": 1,
+            "name": "Rôle 1",
+            "color": "white",
+            "kind": "admin"
+          },
+          {
+            "id": 2,
+            "name": "Rôle 2",
+            "color": "blue",
+            "kind": "visitor"
+          },
+          {
+            "id": 3,
+            "name": "Rôle 3",
+            "color": "green",
+            "kind": "everyone"
+          },
+          {
+            "id": 4,
+            "name": "Rôle 4",
+            "color": "purple",
+            "kind": "custom"
+          },
+          {
+            "id": 5,
+            "name": "Rôle 5",
+            "color": "pink",
+            "kind": "custom"
+          },
+          {
+            "id": 6,
+            "name": "Rôle 6",
+            "color": "orange",
+            "kind": "custom"
+          },
+          {
+            "id": 7,
+            "name": "Rôle 7",
+            "color": "turquoise",
+            "kind": "custom"
+          },
+          {
+            "id": 8,
+            "name": "Rôle 8",
+            "color": "yellow",
+            "kind": "custom"
+          },
+          {
+            "id": 9,
+            "name": "Rôle 9",
+            "color": "gray",
+            "kind": "custom"
+          }
+        ],
+        "access": {
+          "kind": "admin",
+          "settings": [
+            {
+              "role_id": 3,
+              "parent_id": null,
+              "rights": []
+            },
+            {
+              "role_id": 4,
+              "parent_id": 3,
+              "rights": [
+                "manage_channels",
+                "moderate_messages",
+                "moderate_voice",
+                "manage_members",
+                "give_roles",
+                "manage_gifs",
+                "see_members"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "roles_changed: to a member": {
+      "type": "roles_changed",
+      "roles": {
+        "list": [
+          {
+            "id": 1,
+            "name": "Rôle 1",
+            "color": "white",
+            "kind": "admin"
+          },
+          {
+            "id": 2,
+            "name": "Rôle 2",
+            "color": "blue",
+            "kind": "visitor"
+          },
+          {
+            "id": 3,
+            "name": "Rôle 3",
+            "color": "green",
+            "kind": "everyone"
+          },
+          {
+            "id": 4,
+            "name": "Rôle 4",
+            "color": "purple",
+            "kind": "custom"
+          },
+          {
+            "id": 5,
+            "name": "Rôle 5",
+            "color": "pink",
+            "kind": "custom"
+          },
+          {
+            "id": 6,
+            "name": "Rôle 6",
+            "color": "orange",
+            "kind": "custom"
+          },
+          {
+            "id": 7,
+            "name": "Rôle 7",
+            "color": "turquoise",
+            "kind": "custom"
+          },
+          {
+            "id": 8,
+            "name": "Rôle 8",
+            "color": "yellow",
+            "kind": "custom"
+          },
+          {
+            "id": 9,
+            "name": "Rôle 9",
+            "color": "gray",
+            "kind": "custom"
+          }
+        ],
+        "access": {
+          "kind": "member",
+          "rights": [
+            "see_members",
+            "give_roles"
+          ],
+          "may_give": [
+            4
+          ]
+        }
+      }
+    },
+    "member_roles_changed": {
+      "type": "member_roles_changed",
+      "members": [
+        {
+          "user_id": 7,
+          "roles": [
+            1,
+            6,
+            3
+          ],
+          "protections": [
+            "admin",
+            "manage_members",
+            "give_roles"
+          ]
+        }
+      ]
+    },
+    "settings: server": {
+      "type": "settings",
+      "scope": {
+        "kind": "server"
+      },
+      "settings": {
+        "allowed": [
+          {
+            "action": "view",
+            "roles": {
+              "state": {
+                "kind": "own",
+                "value": [
+                  3,
+                  4
+                ],
+                "above": null
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          }
+        ],
+        "history": {
+          "state": {
+            "kind": "own",
+            "value": "full",
+            "above": null
+          },
+          "exceptions": {
+            "kind": "one",
+            "channel_id": 4
+          }
+        },
+        "formatting": {
+          "state": {
+            "kind": "own",
+            "value": "enabled",
+            "above": null
+          },
+          "exceptions": {
+            "kind": "several",
+            "count": 5
+          }
+        },
+        "keep_files": {
+          "state": {
+            "kind": "own",
+            "value": "days_30",
+            "above": null
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "keep_messages": {
+          "state": {
+            "kind": "own",
+            "value": "forever",
+            "above": null
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "bitrate": {
+          "state": {
+            "kind": "own",
+            "value": 64,
+            "above": null
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        }
+      }
+    },
+    "settings: text channel": {
+      "type": "settings",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "settings": {
+        "allowed": [
+          {
+            "action": "view",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "write",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "react",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "send_files",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "mention_everyone",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "speak",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "share",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "webcam",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "launch",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          },
+          {
+            "action": "control",
+            "roles": {
+              "state": {
+                "kind": "followed",
+                "value": [
+                  3
+                ],
+                "from": {
+                  "kind": "server"
+                }
+              },
+              "exceptions": {
+                "kind": "none"
+              }
+            }
+          }
+        ],
+        "history": {
+          "state": {
+            "kind": "own",
+            "value": "full",
+            "above": {
+              "value": "since_join",
+              "from": {
+                "kind": "category",
+                "category_id": 3
+              }
+            }
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "formatting": {
+          "state": {
+            "kind": "followed",
+            "value": "disabled",
+            "from": {
+              "kind": "category",
+              "category_id": 3
+            }
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "keep_files": {
+          "state": {
+            "kind": "followed",
+            "value": "days_90",
+            "from": {
+              "kind": "server"
+            }
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "keep_messages": {
+          "state": {
+            "kind": "followed",
+            "value": "days_7",
+            "from": {
+              "kind": "server"
+            }
+          },
+          "exceptions": {
+            "kind": "none"
+          }
+        },
+        "bitrate": null
+      }
+    },
+    "settings_changed": {
+      "type": "settings_changed"
+    },
+    "access_explained: a member": {
+      "type": "access_explained",
+      "channel_id": 4,
+      "subject": {
+        "kind": "member",
+        "user_id": 8
+      },
+      "actions": [
+        {
+          "action": "view",
+          "answer": "yes",
+          "why": {
+            "kind": "admin"
+          }
+        },
+        {
+          "action": "write",
+          "answer": "yes",
+          "why": {
+            "kind": "role",
+            "role_id": 4,
+            "from": {
+              "kind": "category",
+              "category_id": 3
+            }
+          }
+        },
+        {
+          "action": "react",
+          "answer": "yes",
+          "why": {
+            "kind": "moved"
+          }
+        }
+      ]
+    },
+    "access_explained: a role": {
+      "type": "access_explained",
+      "channel_id": 4,
+      "subject": {
+        "kind": "role",
+        "role_id": 4
+      },
+      "actions": [
+        {
+          "action": "view",
+          "answer": "no",
+          "why": {
+            "kind": "roles",
+            "roles": [
+              3,
+              4
+            ],
+            "from": {
+              "kind": "server"
+            }
+          }
+        },
+        {
+          "action": "write",
+          "answer": "no",
+          "why": {
+            "kind": "hidden",
+            "roles": [
+              3,
+              4
+            ],
+            "from": {
+              "kind": "channel",
+              "channel_id": 4
+            }
+          }
+        },
+        {
+          "action": "react",
+          "answer": "no",
+          "why": {
+            "kind": "switched_off"
+          }
+        }
+      ]
+    }
+  },
+  "left_out": {
+    "conversation: group": {
+      "/conversation/last_message/edited_at": null,
+      "/conversation/last_message/reply": null,
+      "/conversation/last_message/reply/attachment": null
+    },
+    "conversation_opened: group": {
+      "/conversation/last_message/edited_at": null,
+      "/conversation/last_message/reply": null,
+      "/conversation/last_message/reply/attachment": null
+    },
+    "conversations": {
+      "/conversations/0/last_message/edited_at": null,
+      "/conversations/0/last_message/reply": null,
+      "/conversations/0/last_message/reply/attachment": null
+    },
+    "error: invalid configuration, line known": {
+      "/error/line": null
+    },
+    "error: malformed_message": {
+      "/request_id": null
+    },
+    "gifs: more": {
+      "/next": null
+    },
+    "history: middle": {
+      "/messages/0/edited_at": null,
+      "/messages/0/reply": null,
+      "/messages/1/reply/attachment": null
+    },
+    "layout_changed": {
+      "/channels/0/category_id": null
+    },
+    "message_created: a file alone": {
+      "/message/body": null
+    },
+    "message_created: full": {
+      "/message/reply/attachment": null
+    },
+    "message_created: plain": {
+      "/message/edited_at": null,
+      "/message/reply": null
+    },
+    "message_created: reply to a file": {
+      "/message/reply/body": null
+    },
+    "message_edited": {
+      "/message/edited_at": null,
+      "/message/reply": null,
+      "/message/reply/attachment": null
+    },
+    "pins: more": {
+      "/messages/0/edited_at": null,
+      "/messages/0/reply": null,
+      "/messages/0/reply/attachment": null
+    },
+    "search_results": {
+      "/messages/0/edited_at": null,
+      "/messages/0/reply": null,
+      "/messages/0/reply/attachment": null
+    },
+    "settings: server": {
+      "/settings/allowed/0/roles/state/above": null,
+      "/settings/bitrate/state/above": null,
+      "/settings/formatting/state/above": null,
+      "/settings/history/state/above": null,
+      "/settings/keep_files/state/above": null,
+      "/settings/keep_messages/state/above": null
+    },
+    "storage: quotas": {
+      "/member_quota_bytes": null,
+      "/total_quota_bytes": null
+    },
+    "storage_alert: disk": {
+      "/alert/quota": null
+    },
+    "storage_alert: quota": {
+      "/alert/disk": null
+    },
+    "view_refreshed: full": {
+      "/server/channels/0/category_id": null,
+      "/server/storage_alert/disk": null
+    },
+    "welcome: full": {
+      "/server/channels/0/category_id": null,
+      "/server/storage_alert/disk": null
+    }
+  }
+}

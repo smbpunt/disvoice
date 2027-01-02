@@ -1,0 +1,19 @@
+{
+  "member": {
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "challenge": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+    "certificate": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+    "program": null,
+    "signature": "cf3bf96b888f348396a174e51ecf6a8764746a9ec9e50649aeb6e39bb07be8c5ebda349e214686e4ca916f1c877c6ddf74399515dc63208851ccbcbeaa13a80d"
+  },
+  "music program": {
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "challenge": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+    "certificate": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+    "program": [
+      18,
+      "0.17.0"
+    ],
+    "signature": "4c5db05fa264526ba9197c8a09320ca5193a8d4040f4227a840eef7c1e5fcc3b2d39242722ca93a71fd828694de58448ca1e24d92c6520a22aff2925b2df5f06"
+  }
+}

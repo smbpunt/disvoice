@@ -1,11 +1,11 @@
 //! `[[roles]]` block (F618): every key that the role has, and no other.
 
 use disvoice_protocol::{RoleColor, RoleKind, RoleName};
-use toml_edit::{Array, Table, Value};
+use toml_edit::{Array, Item, Table, Value};
 
 use super::super::document::{RoleEntry, RoleSettings, has_own_rights};
 use super::super::vocabulary as word;
-use super::blocks::{Style, header_decor, set_field};
+use super::blocks::{Style, header_decor, same_value, set_field};
 use super::{comments, integer};
 use crate::rights::OwnRights;
 
@@ -77,7 +77,16 @@ fn write_parent(table: &mut Table, parent: &RoleName, style: Style) {
 }
 
 fn write_rights(table: &mut Table, rights: OwnRights, style: Style) {
-    let words = rights.iter().map(word::server_right_word);
-    let rights = Value::Array(words.collect::<Array>());
+    let words: Array = rights.iter().map(word::server_right_word).collect();
+    // Their order says nothing: the admin keeps theirs (F632).
+    let written = table.get(word::RIGHTS).and_then(Item::as_array);
+    let said = |old: &Array| {
+        let has = |new: &Value| old.iter().any(|old| same_value(old, new));
+        old.len() == words.len() && words.iter().all(has)
+    };
+    if written.is_some_and(said) {
+        return;
+    }
+    let rights = Value::Array(words);
     set_field(table, word::RIGHTS, rights, comments::ROLE_RIGHTS, style);
 }

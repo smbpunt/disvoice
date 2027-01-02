@@ -3,6 +3,7 @@
 //! `upgrade.rs`.
 
 mod common;
+mod frozen_common;
 mod mirror_common;
 mod support;
 
@@ -11,14 +12,8 @@ use std::path::{Path, PathBuf};
 
 use common::Client;
 use disvoice_server::StartError;
+use frozen_common::{VERSION_30, someone};
 use mirror_common::{Paths, channel_block, log_until, mirror_file, start_mirrored, try_start};
-use rusqlite::Connection;
-
-/// Takes a database back to version 30, which a startup copies, then migrates.
-const BACK_TO_30: &str = "DROP TABLE channel_access;
-     ALTER TABLE users ADD COLUMN history_floor INTEGER NOT NULL DEFAULT 0;
-     ALTER TABLE bans DROP COLUMN ended;
-     PRAGMA user_version = 30;";
 
 /// Every file and folder under `folder`, with the content of the files.
 fn content(folder: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
@@ -52,11 +47,10 @@ async fn refusal(paths: &Paths) -> String {
 async fn a_more_recent_file_stops_the_startup_before_any_write() {
     let paths = Paths::new();
     let block = channel_block(None, "accueil", "text");
-    paths.write(&mirror_file(&Client::new(), &block));
+    paths.write(&mirror_file(&someone(1), &block));
     start_mirrored(&paths).await.shutdown().await;
-    let database = Connection::open(paths.data.join("disvoice.sqlite")).unwrap();
-    database.execute_batch(BACK_TO_30).unwrap();
-    database.close().unwrap();
+    // A startup would copy this one, then migrate it.
+    std::fs::copy(VERSION_30, paths.data.join("disvoice.sqlite")).unwrap();
     let text = paths.read();
     paths.write(&text.replace("config_version = 3", "config_version = 4\nlater = true"));
     let before = content(paths.dir.path());

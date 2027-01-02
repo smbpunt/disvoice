@@ -100,6 +100,7 @@ Le serveur reste strict : un type ou une valeur inconnus d'un client sont refus�
 - **Fonction absente d'un serveur plus ancien** : aucune n'existe encore. La première ajoute au client un seul endroit, `ServerState` (`client-core::state`), qui garde la version lue dans `hello` et répond si une fonction existe sur ce serveur ; l'interface, le bot et le MCP l'interrogent, et ne comparent jamais une version eux-mêmes. L'interface ne propose pas la fonction, ou explique que le serveur doit être mis à jour. `unsupported_request` reste le filet pour ce qui passerait quand même.
 - **Rupture** : retirer ou renommer un message ou un champ, en changer le sens, rendre un champ obligatoire. `OLDEST_PROTOCOL_VERSION` augmente.
 - **Programme de musique** : ses règles propres sont dans « Programme de musique », « D'une version à l'autre ».
+- **Exemples figés** (F626) : chaque message, chaque valeur et chaque champ facultatif a son exemple dans `crates/protocol/tests/frozen_messages/catalog/`, et chaque stable garde les siens dans `crates/protocol/tests/frozen/`. Un ajout y ajoute le sien, et le test échoue sans lui ; une rupture fait échouer la relecture des anciens. Quand les figer : « Publier », dans `docs/WORKFLOW.md`.
 
 ## Types partagés
 

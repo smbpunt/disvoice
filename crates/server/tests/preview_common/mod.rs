@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::common::start;
+use crate::common::{quiet_disk, start};
 use disvoice_protocol::{
     ClientMessage, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, LinkPreviewRequest,
     LinkPreviewSettings, MessageId, PreviewContent, PreviewDomain, PreviewDomains, ServerMessage,
@@ -64,9 +64,10 @@ impl Previews {
         let admin = Client::new();
         let text = format!(
             "name = \"Serveur de test\"\nmax_users = 50\n\
-             admins = [\"{}\"]\n{OPEN_DEFAULTS}{CHANNELS}\n{extra}\n\
+             admins = [\"{}\"]\n{OPEN_DEFAULTS}{CHANNELS}\n{extra}\n{}\
              [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n{network}\n",
-            admin.identity.public_key().to_hex()
+            admin.identity.public_key().to_hex(),
+            quiet_disk(extra)
         );
         let world = FakeWorld::new();
         let data = tempfile::tempdir().unwrap();

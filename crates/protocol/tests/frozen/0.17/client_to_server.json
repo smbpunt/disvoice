@@ -1,0 +1,2024 @@
+{
+  "protocol_version": 18,
+  "messages": {
+    "auth: online": {
+      "request_id": 12,
+      "type": "auth",
+      "protocol_version": 18,
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "nickname": "camille",
+      "password": null,
+      "signature": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "status": "online"
+    },
+    "auth: away, with a password": {
+      "request_id": 12,
+      "type": "auth",
+      "protocol_version": 18,
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "nickname": "camille",
+      "password": "sésame",
+      "signature": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "status": "away"
+    },
+    "auth: do not disturb": {
+      "request_id": 12,
+      "type": "auth",
+      "protocol_version": 18,
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "nickname": "camille",
+      "password": null,
+      "signature": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "status": "do_not_disturb"
+    },
+    "auth: invisible": {
+      "request_id": 12,
+      "type": "auth",
+      "protocol_version": 18,
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "nickname": "camille",
+      "password": null,
+      "signature": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "status": "invisible"
+    },
+    "redeem_admin_token": {
+      "request_id": 12,
+      "type": "redeem_admin_token",
+      "token": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+    },
+    "create_category": {
+      "request_id": 12,
+      "type": "create_category",
+      "name": "Salons"
+    },
+    "rename_category": {
+      "request_id": 12,
+      "type": "rename_category",
+      "category_id": 3,
+      "name": "Jeux"
+    },
+    "move_category": {
+      "request_id": 12,
+      "type": "move_category",
+      "category_id": 3,
+      "position": 0
+    },
+    "delete_category: asked": {
+      "request_id": 12,
+      "type": "delete_category",
+      "category_id": 3,
+      "confirmed": null
+    },
+    "delete_category: confirmed": {
+      "request_id": 12,
+      "type": "delete_category",
+      "category_id": 3,
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "create_channel: text, in a category": {
+      "request_id": 12,
+      "type": "create_channel",
+      "category_id": 3,
+      "name": "discussion",
+      "channel_type": "text"
+    },
+    "create_channel: voice, out of any category": {
+      "request_id": 12,
+      "type": "create_channel",
+      "category_id": null,
+      "name": "discussion",
+      "channel_type": "voice"
+    },
+    "rename_channel": {
+      "request_id": 12,
+      "type": "rename_channel",
+      "channel_id": 4,
+      "name": "général"
+    },
+    "move_channel: into a category": {
+      "request_id": 12,
+      "type": "move_channel",
+      "channel_id": 4,
+      "category_id": 3,
+      "position": 2,
+      "confirmed": null
+    },
+    "move_channel: out of its category, confirmed": {
+      "request_id": 12,
+      "type": "move_channel",
+      "channel_id": 4,
+      "category_id": null,
+      "position": 2,
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "delete_channel": {
+      "request_id": 12,
+      "type": "delete_channel",
+      "channel_id": 4
+    },
+    "join_voice: open": {
+      "request_id": 12,
+      "type": "join_voice",
+      "channel_id": 5,
+      "self_voice": "open"
+    },
+    "join_voice: muted": {
+      "request_id": 12,
+      "type": "join_voice",
+      "channel_id": 5,
+      "self_voice": "muted"
+    },
+    "join_voice: deafened": {
+      "request_id": 12,
+      "type": "join_voice",
+      "channel_id": 5,
+      "self_voice": "deafened"
+    },
+    "leave_voice": {
+      "request_id": 12,
+      "type": "leave_voice"
+    },
+    "set_self_voice": {
+      "request_id": 12,
+      "type": "set_self_voice",
+      "state": "muted"
+    },
+    "set_speaking: speaking": {
+      "request_id": 12,
+      "type": "set_speaking",
+      "state": "speaking"
+    },
+    "set_speaking: silent": {
+      "request_id": 12,
+      "type": "set_speaking",
+      "state": "silent"
+    },
+    "server_mute: muted": {
+      "request_id": 12,
+      "type": "server_mute",
+      "user_id": 8,
+      "state": "muted"
+    },
+    "server_mute: unmuted": {
+      "request_id": 12,
+      "type": "server_mute",
+      "user_id": 8,
+      "state": "unmuted"
+    },
+    "move_voice": {
+      "request_id": 12,
+      "type": "move_voice",
+      "user_id": 8,
+      "channel_id": 5
+    },
+    "remove_from_voice": {
+      "request_id": 12,
+      "type": "remove_from_voice",
+      "user_id": 8
+    },
+    "start_share: screen with sound": {
+      "request_id": 12,
+      "type": "start_share",
+      "source": "screen",
+      "audio": "with_audio"
+    },
+    "start_share: window without sound": {
+      "request_id": 12,
+      "type": "start_share",
+      "source": "window",
+      "audio": "silent"
+    },
+    "stop_share: requested": {
+      "request_id": 12,
+      "type": "stop_share",
+      "user_id": 7,
+      "reason": "requested"
+    },
+    "stop_share: source closed": {
+      "request_id": 12,
+      "type": "stop_share",
+      "user_id": 7,
+      "reason": "source_closed"
+    },
+    "sdp_offer: voice": {
+      "request_id": 12,
+      "type": "sdp_offer",
+      "session": "voice",
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+    },
+    "sdp_offer: screen": {
+      "request_id": 12,
+      "type": "sdp_offer",
+      "session": "screen",
+      "tracks": [
+        {
+          "mid": "0",
+          "role": "share_full"
+        },
+        {
+          "mid": "1",
+          "role": "share_light"
+        },
+        {
+          "mid": "2",
+          "role": "share_audio"
+        },
+        {
+          "mid": "3",
+          "role": "webcam_full"
+        },
+        {
+          "mid": "4",
+          "role": "webcam_light"
+        },
+        {
+          "mid": "5",
+          "role": "view",
+          "slot": 0
+        },
+        {
+          "mid": "6",
+          "role": "view_audio",
+          "slot": 0
+        }
+      ],
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+    },
+    "sdp_answer": {
+      "request_id": 12,
+      "type": "sdp_answer",
+      "session": "voice",
+      "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+    },
+    "ice_candidate": {
+      "request_id": 12,
+      "type": "ice_candidate",
+      "session": "screen",
+      "candidate": "candidate:1 1 udp 2130706431 127.0.0.1 50000 typ host"
+    },
+    "send_message: text": {
+      "request_id": 12,
+      "type": "send_message",
+      "channel_id": 4,
+      "body": "Bonjour !\nÇa va ?",
+      "attachments": [],
+      "reply_to": null
+    },
+    "send_message: files, in reply": {
+      "request_id": 12,
+      "type": "send_message",
+      "channel_id": 4,
+      "body": null,
+      "attachments": [
+        31,
+        32
+      ],
+      "reply_to": 88
+    },
+    "send_message: text and a file": {
+      "request_id": 12,
+      "type": "send_message",
+      "channel_id": 4,
+      "body": "voilà",
+      "attachments": [
+        33
+      ],
+      "reply_to": null
+    },
+    "edit_message: text": {
+      "request_id": 12,
+      "type": "edit_message",
+      "message_id": 90,
+      "body": "Bonsoir !",
+      "remove_attachments": []
+    },
+    "edit_message: without text, a file removed": {
+      "request_id": 12,
+      "type": "edit_message",
+      "message_id": 90,
+      "body": null,
+      "remove_attachments": [
+        41
+      ]
+    },
+    "delete_message": {
+      "request_id": 12,
+      "type": "delete_message",
+      "message_id": 90
+    },
+    "fetch_history: latest": {
+      "request_id": 12,
+      "type": "fetch_history",
+      "channel_id": 4,
+      "anchor": {
+        "kind": "latest"
+      }
+    },
+    "fetch_history: before": {
+      "request_id": 12,
+      "type": "fetch_history",
+      "channel_id": 4,
+      "anchor": {
+        "kind": "before",
+        "message_id": 90
+      }
+    },
+    "fetch_history: after": {
+      "request_id": 12,
+      "type": "fetch_history",
+      "channel_id": 4,
+      "anchor": {
+        "kind": "after",
+        "message_id": 90
+      }
+    },
+    "fetch_history: around": {
+      "request_id": 12,
+      "type": "fetch_history",
+      "channel_id": 4,
+      "anchor": {
+        "kind": "around",
+        "message_id": 90
+      }
+    },
+    "mark_read": {
+      "request_id": 12,
+      "type": "mark_read",
+      "channel_id": 4,
+      "message_id": 90
+    },
+    "search_messages: in a channel": {
+      "request_id": 12,
+      "type": "search_messages",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "query": "réunion",
+      "before": null
+    },
+    "search_messages: everywhere": {
+      "request_id": 12,
+      "type": "search_messages",
+      "scope": {
+        "kind": "server"
+      },
+      "query": "réunion",
+      "before": 90
+    },
+    "add_reaction": {
+      "request_id": 12,
+      "type": "add_reaction",
+      "message_id": 90,
+      "emoji": "👍"
+    },
+    "remove_reaction": {
+      "request_id": 12,
+      "type": "remove_reaction",
+      "message_id": 90,
+      "emoji": "👍"
+    },
+    "clear_reaction": {
+      "request_id": 12,
+      "type": "clear_reaction",
+      "message_id": 90,
+      "emoji": "👍"
+    },
+    "fetch_reactors": {
+      "request_id": 12,
+      "type": "fetch_reactors",
+      "message_id": 90,
+      "emoji": "👍"
+    },
+    "pin_message": {
+      "request_id": 12,
+      "type": "pin_message",
+      "message_id": 90
+    },
+    "unpin_message": {
+      "request_id": 12,
+      "type": "unpin_message",
+      "message_id": 90
+    },
+    "fetch_pins: latest": {
+      "request_id": 12,
+      "type": "fetch_pins",
+      "channel_id": 4,
+      "before": null
+    },
+    "fetch_pins: before": {
+      "request_id": 12,
+      "type": "fetch_pins",
+      "channel_id": 4,
+      "before": 90
+    },
+    "kick": {
+      "request_id": 12,
+      "type": "kick",
+      "user_id": 8
+    },
+    "ban: permanent": {
+      "request_id": 12,
+      "type": "ban",
+      "user_id": 8,
+      "duration": {
+        "kind": "permanent"
+      }
+    },
+    "ban: temporary": {
+      "request_id": 12,
+      "type": "ban",
+      "user_id": 8,
+      "duration": {
+        "kind": "temporary",
+        "seconds": 3600
+      }
+    },
+    "unban": {
+      "request_id": 12,
+      "type": "unban",
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    },
+    "set_server_name": {
+      "request_id": 12,
+      "type": "set_server_name",
+      "name": "Chez nous"
+    },
+    "set_server_password: protected": {
+      "request_id": 12,
+      "type": "set_server_password",
+      "password": "sésame"
+    },
+    "set_server_password: public": {
+      "request_id": 12,
+      "type": "set_server_password",
+      "password": null
+    },
+    "get_config": {
+      "request_id": 12,
+      "type": "get_config"
+    },
+    "plan_config": {
+      "request_id": 12,
+      "type": "plan_config",
+      "toml": "config_version = 3\nname = \"Chez nous\"\n",
+      "base_revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+    },
+    "apply_config: deletions refused": {
+      "request_id": 12,
+      "type": "apply_config",
+      "toml": "config_version = 3\nname = \"Chez nous\"\n",
+      "base_revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+      "deletions": "refuse"
+    },
+    "apply_config: deletions allowed": {
+      "request_id": 12,
+      "type": "apply_config",
+      "toml": "config_version = 3\nname = \"Chez nous\"\n",
+      "base_revision": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+      "deletions": "allow"
+    },
+    "begin_upload: file": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "file"
+        },
+        "thumbnail_size": null
+      }
+    },
+    "begin_upload: png": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "png",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": 2345
+      }
+    },
+    "begin_upload: jpeg": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "jpeg",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": 2345
+      }
+    },
+    "begin_upload: webp": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "webp",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": 2345
+      }
+    },
+    "begin_upload: gif for the library": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "gif_library"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "gif",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": 2345
+      }
+    },
+    "begin_upload: png avatar": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "avatar"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "png",
+          "width": 256,
+          "height": 256
+        },
+        "thumbnail_size": null
+      }
+    },
+    "begin_upload: jpeg avatar": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "avatar"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "jpeg",
+          "width": 256,
+          "height": 256
+        },
+        "thumbnail_size": null
+      }
+    },
+    "begin_upload: webp picture of the server": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "server_photo"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "webp",
+          "width": 256,
+          "height": 256
+        },
+        "thumbnail_size": null
+      }
+    },
+    "begin_upload: png background": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "theme_background"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "png",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": null
+      }
+    },
+    "begin_upload: jpeg background": {
+      "request_id": 12,
+      "type": "begin_upload",
+      "target": {
+        "kind": "theme_background"
+      },
+      "file": {
+        "name": "photo de vacances.png",
+        "size": 123456,
+        "kind": {
+          "type": "image",
+          "format": "jpeg",
+          "width": 1920,
+          "height": 1080
+        },
+        "thumbnail_size": null
+      }
+    },
+    "cancel_upload": {
+      "request_id": 12,
+      "type": "cancel_upload",
+      "upload_id": 31
+    },
+    "fetch_gifs: first page": {
+      "request_id": 12,
+      "type": "fetch_gifs",
+      "query": null,
+      "cursor": null
+    },
+    "fetch_gifs: next page of a search": {
+      "request_id": 12,
+      "type": "fetch_gifs",
+      "query": "chat",
+      "cursor": "c34"
+    },
+    "send_gif: alone": {
+      "request_id": 12,
+      "type": "send_gif",
+      "channel_id": 4,
+      "gif_id": "g12",
+      "reply_to": null
+    },
+    "send_gif: in reply": {
+      "request_id": 12,
+      "type": "send_gif",
+      "channel_id": 4,
+      "gif_id": "g12",
+      "reply_to": 88
+    },
+    "import_gif": {
+      "request_id": 12,
+      "type": "import_gif",
+      "upload_id": 31,
+      "name": "chat qui tombe"
+    },
+    "rename_gif": {
+      "request_id": 12,
+      "type": "rename_gif",
+      "gif_id": "g12",
+      "name": "chat qui saute"
+    },
+    "remove_gif": {
+      "request_id": 12,
+      "type": "remove_gif",
+      "gif_id": "g12"
+    },
+    "set_gif_library: enabled": {
+      "request_id": 12,
+      "type": "set_gif_library",
+      "state": "enabled"
+    },
+    "set_gif_library: disabled": {
+      "request_id": 12,
+      "type": "set_gif_library",
+      "state": "disabled"
+    },
+    "set_storage_limits: every setting": {
+      "request_id": 12,
+      "type": "set_storage_limits",
+      "max_file_bytes": 20971520,
+      "total_quota_bytes": 9000000000,
+      "member_quota_bytes": 500000000,
+      "alert_percent": 90
+    },
+    "set_storage_limits: no quota, the rest unchanged": {
+      "request_id": 12,
+      "type": "set_storage_limits",
+      "total_quota_bytes": null,
+      "member_quota_bytes": null
+    },
+    "set_storage_limits: nothing": {
+      "request_id": 12,
+      "type": "set_storage_limits"
+    },
+    "fetch_storage": {
+      "request_id": 12,
+      "type": "fetch_storage"
+    },
+    "plan_cleanup: messages of a channel": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "channel_messages",
+        "channel_id": 4
+      }
+    },
+    "plan_cleanup: files of a channel": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "channel_files",
+        "channel_id": 4
+      }
+    },
+    "plan_cleanup: old files": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "files_older_than",
+        "days": 30
+      }
+    },
+    "plan_cleanup: one file": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "file",
+        "file_id": 41
+      }
+    },
+    "plan_cleanup: old direct messages": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "direct_messages_older_than",
+        "days": 365
+      }
+    },
+    "plan_cleanup: shorter retention": {
+      "request_id": 12,
+      "type": "plan_cleanup",
+      "target": {
+        "kind": "retention",
+        "channel_id": 4,
+        "keep_files": "days_7",
+        "keep_messages": "forever"
+      }
+    },
+    "apply_cleanup: messages of a channel": {
+      "request_id": 12,
+      "type": "apply_cleanup",
+      "target": {
+        "kind": "channel_messages",
+        "channel_id": 4
+      },
+      "deletions": "allow"
+    },
+    "apply_cleanup: files of a channel": {
+      "request_id": 12,
+      "type": "apply_cleanup",
+      "target": {
+        "kind": "channel_files",
+        "channel_id": 4
+      },
+      "deletions": "refuse"
+    },
+    "apply_cleanup: old files": {
+      "request_id": 12,
+      "type": "apply_cleanup",
+      "target": {
+        "kind": "files_older_than",
+        "days": 30
+      },
+      "deletions": "allow"
+    },
+    "apply_cleanup: one file": {
+      "request_id": 12,
+      "type": "apply_cleanup",
+      "target": {
+        "kind": "file",
+        "file_id": 41
+      },
+      "deletions": "allow"
+    },
+    "apply_cleanup: old direct messages": {
+      "request_id": 12,
+      "type": "apply_cleanup",
+      "target": {
+        "kind": "direct_messages_older_than",
+        "days": 365
+      },
+      "deletions": "allow"
+    },
+    "set_nickname": {
+      "request_id": 12,
+      "type": "set_nickname",
+      "user_id": 7,
+      "nickname": "camille"
+    },
+    "set_status": {
+      "request_id": 12,
+      "type": "set_status",
+      "status": "do_not_disturb"
+    },
+    "set_tagline: written": {
+      "request_id": 12,
+      "type": "set_tagline",
+      "tagline": "de retour lundi"
+    },
+    "set_tagline: removed": {
+      "request_id": 12,
+      "type": "set_tagline",
+      "tagline": null
+    },
+    "set_links: none": {
+      "request_id": 12,
+      "type": "set_links",
+      "links": []
+    },
+    "set_links: first sites": {
+      "request_id": 12,
+      "type": "set_links",
+      "links": [
+        {
+          "site": "github",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "gitlab",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "twitch",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "youtube",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "x",
+          "handle": "camille.exemple"
+        }
+      ]
+    },
+    "set_links: other sites": {
+      "request_id": 12,
+      "type": "set_links",
+      "links": [
+        {
+          "site": "bluesky",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "instagram",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "tiktok",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "steam",
+          "handle": "camille.exemple"
+        },
+        {
+          "site": "reddit",
+          "handle": "camille.exemple"
+        }
+      ]
+    },
+    "clear_tagline": {
+      "request_id": 12,
+      "type": "clear_tagline",
+      "user_id": 7
+    },
+    "remove_link": {
+      "request_id": 12,
+      "type": "remove_link",
+      "user_id": 7,
+      "link": {
+        "site": "linkedin",
+        "handle": "camille.exemple"
+      }
+    },
+    "set_avatar": {
+      "request_id": 12,
+      "type": "set_avatar",
+      "upload_id": 31
+    },
+    "remove_avatar": {
+      "request_id": 12,
+      "type": "remove_avatar",
+      "user_id": 7
+    },
+    "fetch_profile": {
+      "request_id": 12,
+      "type": "fetch_profile",
+      "user_id": 7
+    },
+    "open_direct": {
+      "request_id": 12,
+      "type": "open_direct",
+      "user_id": 8
+    },
+    "create_group: without name": {
+      "request_id": 12,
+      "type": "create_group",
+      "user_ids": [
+        7,
+        8
+      ],
+      "name": null
+    },
+    "create_group: named": {
+      "request_id": 12,
+      "type": "create_group",
+      "user_ids": [
+        7,
+        8
+      ],
+      "name": "Le raid"
+    },
+    "add_participant": {
+      "request_id": 12,
+      "type": "add_participant",
+      "channel_id": 50,
+      "user_id": 8
+    },
+    "remove_participant": {
+      "request_id": 12,
+      "type": "remove_participant",
+      "channel_id": 50,
+      "user_id": 8
+    },
+    "rename_conversation: named": {
+      "request_id": 12,
+      "type": "rename_conversation",
+      "channel_id": 50,
+      "name": "Le raid"
+    },
+    "rename_conversation: name removed": {
+      "request_id": 12,
+      "type": "rename_conversation",
+      "channel_id": 50,
+      "name": null
+    },
+    "leave_conversation": {
+      "request_id": 12,
+      "type": "leave_conversation",
+      "channel_id": 50
+    },
+    "hide_conversation": {
+      "request_id": 12,
+      "type": "hide_conversation",
+      "channel_id": 50
+    },
+    "fetch_conversations: first page": {
+      "request_id": 12,
+      "type": "fetch_conversations",
+      "before": null
+    },
+    "fetch_conversations: next page": {
+      "request_id": 12,
+      "type": "fetch_conversations",
+      "before": {
+        "activity_at": 1798761600000,
+        "channel_id": 50
+      }
+    },
+    "typing": {
+      "request_id": 12,
+      "type": "typing",
+      "channel_id": 50
+    },
+    "block_user": {
+      "request_id": 12,
+      "type": "block_user",
+      "user_id": 8
+    },
+    "unblock_user": {
+      "request_id": 12,
+      "type": "unblock_user",
+      "user_id": 8
+    },
+    "fetch_blocked": {
+      "request_id": 12,
+      "type": "fetch_blocked"
+    },
+    "set_direct_policy: everyone": {
+      "request_id": 12,
+      "type": "set_direct_policy",
+      "policy": "everyone"
+    },
+    "set_direct_policy: nobody": {
+      "request_id": 12,
+      "type": "set_direct_policy",
+      "policy": "nobody"
+    },
+    "search_members": {
+      "request_id": 12,
+      "type": "search_members",
+      "query": "cam"
+    },
+    "set_server_photo": {
+      "request_id": 12,
+      "type": "set_server_photo",
+      "upload_id": 31
+    },
+    "remove_server_photo": {
+      "request_id": 12,
+      "type": "remove_server_photo"
+    },
+    "remove_link_preview": {
+      "request_id": 12,
+      "type": "remove_link_preview",
+      "message_id": 90
+    },
+    "get_link_preview_settings": {
+      "request_id": 12,
+      "type": "get_link_preview_settings"
+    },
+    "set_link_preview_settings: every setting": {
+      "request_id": 12,
+      "type": "set_link_preview_settings",
+      "state": "disabled",
+      "allowed_domains": [
+        "permis.example"
+      ],
+      "blocked_domains": [
+        "refuse.example"
+      ]
+    },
+    "set_link_preview_settings: one list emptied": {
+      "request_id": 12,
+      "type": "set_link_preview_settings",
+      "allowed_domains": []
+    },
+    "set_link_preview_settings: nothing": {
+      "request_id": 12,
+      "type": "set_link_preview_settings"
+    },
+    "set_priority_speaker: priority": {
+      "request_id": 12,
+      "type": "set_priority_speaker",
+      "state": "priority"
+    },
+    "set_priority_speaker: normal": {
+      "request_id": 12,
+      "type": "set_priority_speaker",
+      "state": "normal"
+    },
+    "set_priority_attenuation": {
+      "request_id": 12,
+      "type": "set_priority_attenuation",
+      "percent": 50
+    },
+    "update_share": {
+      "request_id": 12,
+      "type": "update_share",
+      "source": "window",
+      "audio": "with_audio"
+    },
+    "start_webcam": {
+      "request_id": 12,
+      "type": "start_webcam"
+    },
+    "stop_webcam": {
+      "request_id": 12,
+      "type": "stop_webcam",
+      "user_id": 7
+    },
+    "set_video_views": {
+      "request_id": 12,
+      "type": "set_video_views",
+      "views": [
+        {
+          "slot": 0,
+          "mark": 3,
+          "user_id": 7,
+          "kind": "share",
+          "version": "full",
+          "audio": "on"
+        },
+        {
+          "slot": 1,
+          "mark": 3,
+          "user_id": 7,
+          "kind": "webcam",
+          "version": "light",
+          "audio": "off"
+        },
+        {
+          "slot": 2,
+          "mark": 3,
+          "user_id": 7,
+          "kind": "webcam",
+          "version": "paused",
+          "audio": "off"
+        }
+      ]
+    },
+    "set_video_limits: every setting": {
+      "request_id": 12,
+      "type": "set_video_limits",
+      "limits": {
+        "share_definition": "p720",
+        "share_frame_rate": 30,
+        "share_bitrate": 4000,
+        "webcam_definition": "p480",
+        "webcam_bitrate": 900,
+        "webcams_per_channel": 4
+      }
+    },
+    "set_video_limits: some settings": {
+      "request_id": 12,
+      "type": "set_video_limits",
+      "limits": {
+        "share_definition": "p1440",
+        "share_frame_rate": 60,
+        "webcam_definition": "p1080"
+      }
+    },
+    "set_video_limits: one setting": {
+      "request_id": 12,
+      "type": "set_video_limits",
+      "limits": {
+        "webcams_per_channel": 2
+      }
+    },
+    "set_video_limits: nothing": {
+      "request_id": 12,
+      "type": "set_video_limits",
+      "limits": {}
+    },
+    "set_server_theme: without background": {
+      "request_id": 12,
+      "type": "set_server_theme",
+      "values": "name = \"Nuit\"\n",
+      "background": null
+    },
+    "set_server_theme: with a background": {
+      "request_id": 12,
+      "type": "set_server_theme",
+      "values": "name = \"Nuit\"\n",
+      "background": 31
+    },
+    "remove_server_theme": {
+      "request_id": 12,
+      "type": "remove_server_theme"
+    },
+    "fetch_server_theme": {
+      "request_id": 12,
+      "type": "fetch_server_theme"
+    },
+    "start_playback: a piece of music": {
+      "request_id": 12,
+      "type": "start_playback",
+      "text_channel_id": 4,
+      "media": "music",
+      "target": {
+        "kind": "video",
+        "video_id": "abcdefghijk"
+      }
+    },
+    "start_playback: a playlist": {
+      "request_id": 12,
+      "type": "start_playback",
+      "text_channel_id": 4,
+      "media": "music",
+      "target": {
+        "kind": "playlist",
+        "playlist_id": "PL0123456789"
+      }
+    },
+    "start_playback: the link of a message": {
+      "request_id": 12,
+      "type": "start_playback",
+      "text_channel_id": 4,
+      "media": "video",
+      "target": {
+        "kind": "message",
+        "message_id": 90
+      }
+    },
+    "search_playback": {
+      "request_id": 12,
+      "type": "search_playback",
+      "text": "valse"
+    },
+    "clear_playback_queue": {
+      "request_id": 12,
+      "type": "clear_playback_queue",
+      "channel_id": 5,
+      "media": "video"
+    },
+    "stop_playback": {
+      "request_id": 12,
+      "type": "stop_playback",
+      "channel_id": 5,
+      "media": "video"
+    },
+    "fetch_playback": {
+      "request_id": 12,
+      "type": "fetch_playback",
+      "channel_id": 5
+    },
+    "set_playback_enabled: enabled": {
+      "request_id": 12,
+      "type": "set_playback_enabled",
+      "state": "enabled"
+    },
+    "set_playback_enabled: disabled": {
+      "request_id": 12,
+      "type": "set_playback_enabled",
+      "state": "disabled"
+    },
+    "get_playback_status": {
+      "request_id": 12,
+      "type": "get_playback_status"
+    },
+    "control_playback: pause": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "pause",
+        "position_ms": 61500
+      }
+    },
+    "control_playback: resume": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "resume",
+        "position_ms": 61500
+      }
+    },
+    "control_playback: seek": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "seek",
+        "position_ms": 61500
+      }
+    },
+    "control_playback: skip": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "skip"
+      }
+    },
+    "control_playback: remove": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "remove"
+      }
+    },
+    "control_playback: normal speed": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "set_speed",
+        "speed": "1"
+      }
+    },
+    "control_playback: faster": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "set_speed",
+        "speed": "1.25"
+      }
+    },
+    "control_playback: fast": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "set_speed",
+        "speed": "1.5"
+      }
+    },
+    "control_playback: double speed": {
+      "request_id": 12,
+      "type": "control_playback",
+      "entry_id": 70,
+      "action": {
+        "kind": "set_speed",
+        "speed": "2"
+      }
+    },
+    "move_playback_entry: to the end": {
+      "request_id": 12,
+      "type": "move_playback_entry",
+      "entry_id": 70,
+      "before": null
+    },
+    "move_playback_entry: before another": {
+      "request_id": 12,
+      "type": "move_playback_entry",
+      "entry_id": 70,
+      "before": 71
+    },
+    "watch_playback": {
+      "request_id": 12,
+      "type": "watch_playback",
+      "entry_id": 70
+    },
+    "unwatch_playback": {
+      "request_id": 12,
+      "type": "unwatch_playback",
+      "entry_id": 70
+    },
+    "report_playback: playing": {
+      "request_id": 12,
+      "type": "report_playback",
+      "entry_id": 70,
+      "report": {
+        "kind": "playing",
+        "duration_ms": 212000,
+        "position_ms": 61500
+      }
+    },
+    "report_playback: blocked": {
+      "request_id": 12,
+      "type": "report_playback",
+      "entry_id": 70,
+      "report": {
+        "kind": "blocked"
+      }
+    },
+    "report_playback: live": {
+      "request_id": 12,
+      "type": "report_playback",
+      "entry_id": 70,
+      "report": {
+        "kind": "live"
+      }
+    },
+    "fetch_offline_members: first page": {
+      "request_id": 12,
+      "type": "fetch_offline_members",
+      "query": null,
+      "filter": {
+        "kind": "everyone"
+      },
+      "after": null
+    },
+    "fetch_offline_members: visitors searched, next page": {
+      "request_id": 12,
+      "type": "fetch_offline_members",
+      "query": "cam",
+      "filter": {
+        "kind": "visitors"
+      },
+      "after": {
+        "last_seen": 1798761600000,
+        "user_id": 8
+      }
+    },
+    "fetch_offline_members: a role, after someone of unknown date": {
+      "request_id": 12,
+      "type": "fetch_offline_members",
+      "query": null,
+      "filter": {
+        "kind": "role",
+        "role_id": 4
+      },
+      "after": {
+        "last_seen": null,
+        "user_id": 8
+      }
+    },
+    "fetch_bans: first page": {
+      "request_id": 12,
+      "type": "fetch_bans",
+      "query": null,
+      "after": null
+    },
+    "fetch_bans: searched, next page": {
+      "request_id": 12,
+      "type": "fetch_bans",
+      "query": "cam",
+      "after": {
+        "banned_at": 1798761600000,
+        "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      }
+    },
+    "set_role_color: white": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "white"
+    },
+    "set_role_color: blue": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "blue"
+    },
+    "set_role_color: green": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "green"
+    },
+    "set_role_color: purple": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "purple"
+    },
+    "set_role_color: pink": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "pink"
+    },
+    "set_role_color: orange": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "orange"
+    },
+    "set_role_color: turquoise": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "turquoise"
+    },
+    "set_role_color: yellow": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "yellow"
+    },
+    "set_role_color: gray": {
+      "request_id": 12,
+      "type": "set_role_color",
+      "role_id": 6,
+      "color": "gray"
+    },
+    "create_role": {
+      "request_id": 12,
+      "type": "create_role",
+      "name": "Modo",
+      "color": "green",
+      "parent_id": 3
+    },
+    "rename_role": {
+      "request_id": 12,
+      "type": "rename_role",
+      "role_id": 6,
+      "name": "Habitués"
+    },
+    "move_role": {
+      "request_id": 12,
+      "type": "move_role",
+      "role_id": 6,
+      "position": 1
+    },
+    "set_role_parent: asked": {
+      "request_id": 12,
+      "type": "set_role_parent",
+      "role_id": 6,
+      "parent_id": 3,
+      "confirmed": null
+    },
+    "set_role_parent: confirmed": {
+      "request_id": 12,
+      "type": "set_role_parent",
+      "role_id": 6,
+      "parent_id": 3,
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "delete_role: asked": {
+      "request_id": 12,
+      "type": "delete_role",
+      "role_id": 6,
+      "confirmed": null
+    },
+    "delete_role: confirmed": {
+      "request_id": 12,
+      "type": "delete_role",
+      "role_id": 6,
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "set_role_right: manage channels": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "manage_channels",
+      "state": "given"
+    },
+    "set_role_right: moderate messages": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "moderate_messages",
+      "state": "given"
+    },
+    "set_role_right: moderate voice": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "moderate_voice",
+      "state": "given"
+    },
+    "set_role_right: manage members": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "manage_members",
+      "state": "given"
+    },
+    "set_role_right: give roles": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "give_roles",
+      "state": "given"
+    },
+    "set_role_right: manage gifs": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "manage_gifs",
+      "state": "given"
+    },
+    "set_role_right: see members": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "see_members",
+      "state": "given"
+    },
+    "set_role_right: taken back": {
+      "request_id": 12,
+      "type": "set_role_right",
+      "role_id": 6,
+      "right": "see_members",
+      "state": "not_given"
+    },
+    "grant_role": {
+      "request_id": 12,
+      "type": "grant_role",
+      "user_id": 8,
+      "role_id": 6
+    },
+    "revoke_role": {
+      "request_id": 12,
+      "type": "revoke_role",
+      "user_id": 8,
+      "role_id": 6
+    },
+    "set_setting: view": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "view",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: write": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "write",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: react": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "react",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: send files": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "send_files",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: mention everyone": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "mention_everyone",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: speak": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "speak",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: share": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "share",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: webcam": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "webcam",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: launch": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "launch",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: control": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "control",
+      "roles": [
+        3,
+        4
+      ],
+      "confirmed": null
+    },
+    "set_setting: files: forever": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "category",
+        "category_id": 3
+      },
+      "setting": "keep_files",
+      "keep_files": "forever",
+      "confirmed": null
+    },
+    "set_setting: files: 7": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "category",
+        "category_id": 3
+      },
+      "setting": "keep_files",
+      "keep_files": "days_7",
+      "confirmed": null
+    },
+    "set_setting: files: 30": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "category",
+        "category_id": 3
+      },
+      "setting": "keep_files",
+      "keep_files": "days_30",
+      "confirmed": null
+    },
+    "set_setting: files: 90": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "category",
+        "category_id": 3
+      },
+      "setting": "keep_files",
+      "keep_files": "days_90",
+      "confirmed": null
+    },
+    "set_setting: files: 365": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "category",
+        "category_id": 3
+      },
+      "setting": "keep_files",
+      "keep_files": "days_365",
+      "confirmed": null
+    },
+    "set_setting: nobody, confirmed": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "allowed",
+      "action": "view",
+      "roles": [],
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "set_setting: whole history": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "history",
+      "history": "full",
+      "confirmed": null
+    },
+    "set_setting: history since the arrival": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "history",
+      "history": "since_join",
+      "confirmed": null
+    },
+    "set_setting: formatting enabled": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "formatting",
+      "formatting": "enabled",
+      "confirmed": null
+    },
+    "set_setting: formatting disabled": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "formatting",
+      "formatting": "disabled",
+      "confirmed": null
+    },
+    "set_setting: messages": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "keep_messages",
+      "keep_messages": "days_90",
+      "confirmed": null
+    },
+    "set_setting: bitrate": {
+      "request_id": 12,
+      "type": "set_setting",
+      "scope": {
+        "kind": "server"
+      },
+      "setting": "bitrate",
+      "bitrate": 96,
+      "confirmed": null
+    },
+    "fetch_settings": {
+      "request_id": 12,
+      "type": "fetch_settings",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      }
+    },
+    "reset_setting: an action, confirmed": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "allowed",
+      "action": "speak",
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "reset_setting: history": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "history",
+      "confirmed": null
+    },
+    "reset_setting: formatting": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "formatting",
+      "confirmed": null
+    },
+    "reset_setting: files": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "keep_files",
+      "confirmed": null
+    },
+    "reset_setting: messages": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "keep_messages",
+      "confirmed": null
+    },
+    "reset_setting: bitrate": {
+      "request_id": 12,
+      "type": "reset_setting",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "setting": "bitrate",
+      "confirmed": null
+    },
+    "reset_settings: asked": {
+      "request_id": 12,
+      "type": "reset_settings",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "confirmed": null
+    },
+    "reset_settings: confirmed": {
+      "request_id": 12,
+      "type": "reset_settings",
+      "scope": {
+        "kind": "channel",
+        "channel_id": 4
+      },
+      "confirmed": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+    },
+    "explain_access: a role": {
+      "request_id": 12,
+      "type": "explain_access",
+      "channel_id": 4,
+      "subject": {
+        "kind": "role",
+        "role_id": 4
+      }
+    },
+    "explain_access: a member": {
+      "request_id": 12,
+      "type": "explain_access",
+      "channel_id": 4,
+      "subject": {
+        "kind": "member",
+        "user_id": 8
+      }
+    }
+  },
+  "left_out": {
+    "auth: online": {
+      "/password": null
+    },
+    "begin_upload: file": {
+      "/file/thumbnail_size": null
+    },
+    "create_channel: text, in a category": {
+      "/category_id": null
+    },
+    "edit_message: text": {
+      "/remove_attachments": []
+    },
+    "fetch_gifs: first page": {
+      "/cursor": null,
+      "/query": null
+    },
+    "fetch_pins: latest": {
+      "/before": null
+    },
+    "search_messages: in a channel": {
+      "/before": null
+    },
+    "send_gif: alone": {
+      "/reply_to": null
+    },
+    "send_message: files, in reply": {
+      "/body": null
+    },
+    "send_message: text": {
+      "/attachments": [],
+      "/reply_to": null
+    }
+  }
+}

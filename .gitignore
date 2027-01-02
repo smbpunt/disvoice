@@ -6,6 +6,8 @@
 # Données locales du serveur et du client (base SQLite, certificats, identités)
 /data/
 *.sqlite
+# Databases of other versions, read by the tests.
+!/crates/server/tests/**/*.sqlite
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm

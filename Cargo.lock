@@ -2593,6 +2593,7 @@ dependencies = [
 name = "disvoice-protocol"
 version = "0.16.0-beta.1"
 dependencies = [
+ "ed25519-dalek",
  "emojis",
  "hex",
  "serde",

@@ -28,6 +28,11 @@ Deux branches : `main` (développement, versions `-beta.N`, tag mobile `beta`) e
 - **Bêta** : commit « Version 0.17.0-beta.N » sur `main`, tag.
 - **Passage en stable** : essais essentiels de Bastien faits sur la dernière bêta, et quelques jours d'usage sans défaut bloquant. Commit « Version 0.17.0 » sur `main`, `git push origin main:stable` (avance simple), tag. Si `main` a déjà avancé, partir du tag de cette bêta, puis fusionner `stable` dans `main`.
 - **Correctif urgent** : branche depuis `origin/stable`, version `0.17.1`, poussée sur `stable`, tag ; puis **fusion** de `stable` dans `main`, jamais de cherry-pick, en gardant la version de `main`.
+- **Fichiers figés** (F626, F632) : avant une stable, `scripts/freeze.sh 0.17` écrit ce que les versions suivantes devront relire, à commiter au plus tard avec « Version 0.17.0 » :
+  - `crates/protocol/tests/frozen/0.17/` : tous les messages, les blocs de musique et les signatures ;
+  - `crates/server/tests/frozen/0.17/` : le `disvoice.toml` fourni, la base d'un petit serveur, et `annotated.toml`, repris de la version d'avant puis complété à la main avec les options nouvelles, avant de relancer le script.
+  - Jusqu'au tag, on relance le script autant qu'il faut. Après, ces fichiers ne changent plus jamais : la CI les compare aux tags (`scripts/release/check-frozen.sh`). Si un test qui les relit échoue, c'est le code qu'on corrige.
+  - Correctif urgent : rien à figer, sauf si le protocole, le modèle ou la base change ; un test le dit (`scripts/freeze.sh 0.17.1`).
 - **Notes de version** : ce qui change, ce que l'admin doit faire, et toute rupture prévue dans la stable suivante.
 
 ## Ranger les documents

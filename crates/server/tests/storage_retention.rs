@@ -15,8 +15,8 @@ use common::settings::{agreeing, set_in};
 use common::{Client, config_with_admin};
 use config_common::backups;
 use disvoice_protocol::{
-    ChangeAction, CleanupAction, ConfigText, DeletionPolicy, ErrorCode, Retention, ServerMessage,
-    SettingValue, StorageAlert,
+    ChangeAction, CleanupAction, ConfigText, DeletionPolicy, ErrorCode, Percent, Retention,
+    ServerMessage, SettingValue, StorageAlert,
 };
 use files_common::Session;
 use storage_common::{
@@ -127,7 +127,18 @@ fn quota_share(alert: StorageAlert) -> Option<u64> {
     }
 }
 
-/// Alerts received until one satisfies `wanted`, which is last.
+/// Is this alert about the disk of the machine alone? One may come at any time.
+fn of_the_disk(alert: StorageAlert) -> bool {
+    let StorageAlert::NearLimit(near) = alert else {
+        return false;
+    };
+    let reached =
+        |share: Option<Percent>| share.is_some_and(|share| share.get() >= near.threshold().get());
+    reached(near.disk()) && !reached(near.quota())
+}
+
+/// Alerts received until one satisfies `wanted`, which is last, without those
+/// of the disk.
 async fn alerts_until(
     admin: &mut Session,
     wanted: impl Fn(Option<u64>) -> bool,
@@ -140,7 +151,9 @@ async fn alerts_until(
     received
         .iter()
         .filter_map(|m| match m {
-            ServerMessage::StorageAlert { alert } => Some(quota_share(*alert)),
+            ServerMessage::StorageAlert { alert } if !of_the_disk(*alert) => {
+                Some(quota_share(*alert))
+            }
             _ => None,
         })
         .collect()

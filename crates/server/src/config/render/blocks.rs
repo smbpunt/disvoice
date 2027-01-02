@@ -51,9 +51,9 @@ fn commented_key(name: &str, comment: &str, style: Style) -> Key {
     key
 }
 
-/// Gives a field its value: an existing field keeps its formatting
-/// and its end-of-line comment, a new field is added with
-/// its comment.
+/// Gives a field its value: an existing field keeps its end-of-line comment,
+/// and stays as it is written if it already says this value (F632); a new
+/// field is added with its comment.
 pub(crate) fn set_field(
     table: &mut Table,
     name: &str,
@@ -64,6 +64,9 @@ pub(crate) fn set_field(
     match table.get_mut(name) {
         Some(item) => {
             if let Some(old) = item.as_value() {
+                if same_value(old, &new) {
+                    return;
+                }
                 *new.decor_mut() = old.decor().clone();
             }
             *item = Item::Value(new);
@@ -72,6 +75,23 @@ pub(crate) fn set_field(
             let key = commented_key(name, comment, style);
             table.insert_formatted(&key, Item::Value(new));
         }
+    }
+}
+
+/// Do two values say the same thing, however each is written: quotes, spaces,
+/// line breaks and comments inside a list? In doubt, no.
+pub(super) fn same_value(old: &Value, new: &Value) -> bool {
+    match (old, new) {
+        (Value::String(old), Value::String(new)) => old.value() == new.value(),
+        (Value::Integer(old), Value::Integer(new)) => old.value() == new.value(),
+        (Value::Float(old), Value::Float(new)) => old.value() == new.value(),
+        (Value::Boolean(old), Value::Boolean(new)) => old.value() == new.value(),
+        (Value::Datetime(old), Value::Datetime(new)) => old.value() == new.value(),
+        (Value::Array(old), Value::Array(new)) => {
+            let mut pairs = old.iter().zip(new);
+            old.len() == new.len() && pairs.all(|(old, new)| same_value(old, new))
+        }
+        _ => false,
     }
 }
 

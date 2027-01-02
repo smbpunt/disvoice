@@ -1,0 +1,64 @@
+{
+  "protocol_version": 18,
+  "messages": {
+    "hello": {
+      "type": "hello",
+      "protocol_version": 18,
+      "challenge": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+    },
+    "accepted": {
+      "type": "accepted"
+    },
+    "refused: unsupported version": {
+      "type": "refused",
+      "reason": "unsupported_version"
+    },
+    "refused: unknown key": {
+      "type": "refused",
+      "reason": "unknown_key"
+    },
+    "refused: invalid signature": {
+      "type": "refused",
+      "reason": "invalid_signature"
+    },
+    "refused: too many attempts": {
+      "type": "refused",
+      "reason": "too_many_attempts"
+    },
+    "replaced": {
+      "type": "replaced"
+    },
+    "describe": {
+      "type": "describe",
+      "request_id": 12,
+      "video_id": "abcdefghijk"
+    },
+    "search": {
+      "type": "search",
+      "request_id": 12,
+      "text": "valse"
+    },
+    "list": {
+      "type": "list",
+      "request_id": 12,
+      "playlist_id": "PL0123456789",
+      "limit": 50
+    },
+    "open": {
+      "type": "open",
+      "stream": 9,
+      "video_id": "abcdefghijk"
+    },
+    "read": {
+      "type": "read",
+      "stream": 9,
+      "from": 150,
+      "count": 50
+    },
+    "close": {
+      "type": "close",
+      "stream": 9
+    }
+  },
+  "left_out": {}
+}

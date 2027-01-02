@@ -1,0 +1,253 @@
+{
+  "protocol_version": 18,
+  "messages": {
+    "auth": {
+      "type": "auth",
+      "protocol_version": 18,
+      "public_key": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "signature": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "version": "0.17.0"
+    },
+    "described": {
+      "type": "described",
+      "request_id": 12,
+      "title": "Une valse",
+      "duration_ms": 212000
+    },
+    "found": {
+      "type": "found",
+      "request_id": 12,
+      "results": [
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "channel": "Une chaîne",
+          "duration_ms": 212000
+        }
+      ]
+    },
+    "listed: first page": {
+      "type": "listed",
+      "request_id": 12,
+      "title": "Mes valses",
+      "videos": [
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "duration_ms": 212000
+        },
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "duration_ms": null
+        }
+      ],
+      "total": 340,
+      "last": false
+    },
+    "listed: last page, without title": {
+      "type": "listed",
+      "request_id": 12,
+      "title": null,
+      "videos": [
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "duration_ms": 212000
+        },
+        {
+          "video_id": "abcdefghijk",
+          "title": "Une valse",
+          "duration_ms": null
+        }
+      ],
+      "total": 340,
+      "last": true
+    },
+    "opened": {
+      "type": "opened",
+      "stream": 9,
+      "duration_ms": 212000
+    },
+    "end": {
+      "type": "end",
+      "stream": 9,
+      "frames": 10600
+    },
+    "status: ready": {
+      "type": "status",
+      "state": "ready",
+      "yt_dlp": "2026.12.01"
+    },
+    "status: extractor missing": {
+      "type": "status",
+      "state": "degraded",
+      "yt_dlp": null,
+      "reason": {
+        "kind": "extractor_missing"
+      }
+    },
+    "status: extractor broken": {
+      "type": "status",
+      "state": "degraded",
+      "yt_dlp": "2026.12.01",
+      "reason": {
+        "kind": "extractor_broken"
+      }
+    },
+    "status: youtube refuses": {
+      "type": "status",
+      "state": "degraded",
+      "yt_dlp": "2026.12.01",
+      "reason": {
+        "kind": "youtube_refuses",
+        "retry_in_ms": 900000
+      }
+    },
+    "status: update failed": {
+      "type": "status",
+      "state": "degraded",
+      "yt_dlp": "2026.12.01",
+      "reason": {
+        "kind": "update_failed"
+      }
+    },
+    "status: disk full": {
+      "type": "status",
+      "state": "degraded",
+      "yt_dlp": "2026.12.01",
+      "reason": {
+        "kind": "disk_full"
+      }
+    },
+    "failed: not found": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "not_found"
+      }
+    },
+    "failed: not playable": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "not_playable"
+      }
+    },
+    "failed: live": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "live"
+      }
+    },
+    "failed: adults only": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "adults_only"
+      }
+    },
+    "failed: too long": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "too_long"
+      }
+    },
+    "failed: unsupported audio": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "unsupported_audio"
+      }
+    },
+    "failed: address refused": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "address_refused",
+        "retry_in_ms": 900000
+      }
+    },
+    "failed: youtube unavailable": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "youtube_unavailable"
+      }
+    },
+    "failed: internal": {
+      "type": "failed",
+      "request_id": 12,
+      "reason": {
+        "kind": "internal"
+      }
+    },
+    "stream_failed: not found": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "not_found"
+      }
+    },
+    "stream_failed: not playable": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "not_playable"
+      }
+    },
+    "stream_failed: live": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "live"
+      }
+    },
+    "stream_failed: adults only": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "adults_only"
+      }
+    },
+    "stream_failed: too long": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "too_long"
+      }
+    },
+    "stream_failed: unsupported audio": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "unsupported_audio"
+      }
+    },
+    "stream_failed: address refused": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "address_refused",
+        "retry_in_ms": 900000
+      }
+    },
+    "stream_failed: youtube unavailable": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "youtube_unavailable"
+      }
+    },
+    "stream_failed: internal": {
+      "type": "stream_failed",
+      "stream": 9,
+      "reason": {
+        "kind": "internal"
+      }
+    }
+  },
+  "left_out": {}
+}

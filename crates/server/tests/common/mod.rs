@@ -31,11 +31,23 @@ pub fn config(extra: &str) -> Config {
 
 /// Same configuration, WebSocket port given (0: free port).
 pub fn config_on_port(port: u16, extra: &str) -> Config {
+    let storage = quiet_disk(extra);
     let text = format!(
-        "name = \"Serveur de test\"\nmax_users = 50\n{extra}\n{OPEN_DEFAULTS}\
+        "name = \"Serveur de test\"\nmax_users = 50\n{extra}\n{OPEN_DEFAULTS}{storage}\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = {port}\naudio_port = 0\n"
     );
     Config::from_toml(&text).expect("valid test configuration")
+}
+
+/// `[storage]` section that keeps quiet about the disk of the machine: past
+/// the threshold, an alert reaches the admins at any time, among the messages
+/// that a test compares (F260). Nothing if `extra` has its own.
+pub fn quiet_disk(extra: &str) -> &'static str {
+    if extra.contains("[storage]") {
+        ""
+    } else {
+        "[storage]\nalert_percent = 100\n"
+    }
 }
 
 /// Configuration where `admin` is admin through the file (F50).

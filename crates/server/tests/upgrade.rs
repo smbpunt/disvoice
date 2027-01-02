@@ -3,6 +3,7 @@
 //! (F631).
 
 mod common;
+mod frozen_common;
 mod mirror_common;
 mod support;
 
@@ -12,14 +13,9 @@ use std::path::{Path, PathBuf};
 use common::Client;
 use disvoice_protocol::{ChannelId, MessageBody};
 use disvoice_server::StartError;
+use frozen_common::{VERSION_30, someone};
 use mirror_common::{Paths, channel_block, mirror_file, start_mirrored, try_start};
 use rusqlite::Connection;
-
-/// Takes a database back to version 30.
-const BACK_TO_30: &str = "DROP TABLE channel_access;
-     ALTER TABLE users ADD COLUMN history_floor INTEGER NOT NULL DEFAULT 0;
-     ALTER TABLE bans DROP COLUMN ended;
-     PRAGMA user_version = 30;";
 
 fn base(paths: &Paths) -> PathBuf {
     paths.data.join("disvoice.sqlite")
@@ -35,6 +31,12 @@ fn version(database: &Path) -> i64 {
 fn execute(paths: &Paths, sql: &str) {
     let connection = Connection::open(base(paths)).unwrap();
     connection.execute_batch(sql).unwrap();
+}
+
+/// The version of this server.
+async fn current_version() -> i64 {
+    let (paths, _) = used_server(&Client::new()).await;
+    version(&base(&paths))
 }
 
 /// Copies made before a migration.
@@ -86,6 +88,15 @@ async fn used_server(admin: &Client) -> (Paths, ChannelId) {
     (paths, channel)
 }
 
+/// A server of version 30, stopped, and its admin.
+fn older_server() -> (Paths, Client) {
+    let (paths, admin) = (Paths::new(), someone(1));
+    paths.write(&mirror_file(&admin, ""));
+    std::fs::create_dir(&paths.data).unwrap();
+    std::fs::copy(VERSION_30, base(&paths)).unwrap();
+    (paths, admin)
+}
+
 async fn refusal(paths: &Paths) -> String {
     match try_start(paths, None).await {
         Err(StartError::Store(error)) => error.to_string(),
@@ -119,16 +130,15 @@ async fn a_more_recent_database_stops_the_startup_before_any_write() {
 /// starts with its messages, and the copy is the database as it was.
 #[tokio::test]
 async fn an_older_database_is_copied_then_migrated() {
-    let admin = Client::new();
-    let (paths, channel) = used_server(&admin).await;
-    let current = version(&base(&paths));
-    execute(&paths, BACK_TO_30);
+    let current = current_version().await;
+    let (paths, admin) = older_server();
 
     let server = start_mirrored(&paths).await;
     let mut chief = admin
         .connect(server.local_addr(), "chef", None)
         .await
         .unwrap();
+    let channel = chief.welcome().server.channels[0].id;
     let page = chief.fetch_history(channel, None).await.unwrap();
     assert_eq!(page.messages.len(), 1);
     chief.close().await.unwrap();
@@ -158,8 +168,7 @@ async fn an_older_database_is_copied_then_migrated() {
 /// put back, it gives the database as it was.
 #[tokio::test]
 async fn a_startup_that_fails_again_and_again_makes_one_copy() {
-    let (paths, _) = used_server(&Client::new()).await;
-    execute(&paths, BACK_TO_30);
+    let (paths, _) = older_server();
     // Migration 0031 creates this table.
     execute(&paths, "CREATE TABLE channel_access (id INTEGER)");
     for _ in 0..4 {
@@ -173,8 +182,7 @@ async fn a_startup_that_fails_again_and_again_makes_one_copy() {
 /// No copy, no migration.
 #[tokio::test]
 async fn a_database_that_cannot_be_copied_is_not_migrated() {
-    let (paths, _) = used_server(&Client::new()).await;
-    execute(&paths, BACK_TO_30);
+    let (paths, _) = older_server();
     let folder = paths.data.join("backups");
     std::fs::write(&folder, b"not a folder").unwrap();
     let refused = refusal(&paths).await;

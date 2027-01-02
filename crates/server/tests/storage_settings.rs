@@ -54,12 +54,17 @@ fn limits_at(percent: u64) -> StorageLimits {
 }
 
 /// `set_storage_limits`, then the alert it spreads (before or after the
-/// answer).
+/// answer). One with another threshold was computed before: the disk of the
+/// machine gives some at any time.
 async fn alert_after(admin: &mut Session, limits: StorageLimits) -> StorageAlert {
     let request = ClientMessage::Files(FileRequest::SetStorageLimits(limits.into()));
     let (result, mut seen) = admin.ask(request).await;
     result.unwrap();
-    let spread = |m: &ServerMessage| matches!(m, ServerMessage::StorageAlert { .. });
+    let set = limits.alert_percent.get();
+    let spread = |m: &ServerMessage| {
+        matches!(m, ServerMessage::StorageAlert { alert }
+            if threshold(*alert).is_none_or(|percent| percent == set))
+    };
     if !seen.iter().any(spread) {
         seen.extend(until(admin, spread).await);
     }
@@ -115,7 +120,9 @@ async fn the_threshold_is_set_by_the_admins() {
 async fn threshold_bounds_on_the_server() {
     let data = tempfile::tempdir().unwrap();
     let admin_client = Client::new();
-    let config = config_with_admin(&admin_client, CHANNELS);
+    // Without a threshold: 80 %.
+    let extra = format!("{CHANNELS}[storage]\nmax_file_mb = 10\n");
+    let config = config_with_admin(&admin_client, &extra);
     let (server, _clock) = start_server(config, data.path()).await;
     let address = server.local_addr();
     let mut admin = Session::open(address, &admin_client, "admin").await;

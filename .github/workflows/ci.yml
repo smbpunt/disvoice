@@ -126,7 +126,7 @@ jobs:
 
   # Which version each channel points to, and what an interrupted or repeated
   # publication leaves behind (F619 to F621): fake `gh` and `docker`, nothing
-  # is contacted.
+  # is contacted. Then the frozen files of the published versions (F626).
   release-scripts:
     name: release scripts
     runs-on: ubuntu-24.04
@@ -134,12 +134,17 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Whole history: the frozen files are compared with the tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Tests
         run: python3 -m unittest discover --start-directory scripts/release --verbose
+
+      - name: Frozen files unchanged since their stable version
+        run: scripts/release/check-frozen.sh
 
   # `disvoice-mcp` and `disvoice-bot` build without the audio chain (`audio`
   # feature of `client-core` disabled), and `disvoice-music` without

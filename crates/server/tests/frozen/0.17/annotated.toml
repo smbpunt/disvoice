@@ -1,0 +1,155 @@
+   # ~~~ serveur de la maison ~~~  (ne pas toucher sans demander)
+#pas d'espace après ce dièse
+
+
+max_users=12     # on est peu nombreux
+config_version   =   3
+	# une tabulation devant ce commentaire
+name = 'Chez "nous"'   # guillemets simples exprès
+"server_photo" = false	# clé entre guillemets
+
+#######################
+##  la box monte mal  ##
+#######################
+webcam_max_bitrate_kbps = 1_500
+webcams_per_channel = 3
+webcam_max_definition = '480p'
+share_max_bitrate_kbps = 4_000     # 4 Mbit/s
+share_max_frame_rate = 30
+share_max_definition = "\u0037\u00320p"
+# fin de la vidéo
+
+priority_attenuation_percent = 0x28   # 40, pour rire
+
+admins = [   # nous deux
+    # la première
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    , "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",   # la seconde
+    # "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",   partie
+]
+# Une note sous les admins.
+
+# --- les bannis d'abord, pour les avoir sous les yeux ---
+[[bans]]   # celui du spam
+expires = 2126-12-05 18:00:00Z   # dans longtemps
+public_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+[ playback ]   # des espaces dans les crochets
+enabled = false
+# sa clé, au cas où :
+companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+
+[link_previews]
+blocked_domains = ["pub.exemple.net",]
+allowed_domains = [
+	"exemple.org",
+	"wikipedia.org",   # le plus utile
+]
+enabled = false
+
+# les canaux avant les rôles : ça marche aussi
+
+# L'entrée : elle suit tout.
+[[channels]]
+type = "text"
+name = "entrée"
+
+# Une catégorie, puis ses canaux.
+[[categories]]
+name = "Salons"
+keep_files = 7   # pour toute la catégorie
+react = [
+    "Tous",        # tout le monde réagit
+    "Habitués",
+]
+  # commentaire décalé
+
+  [[categories.channels]]
+  name = "salon"
+  type = "voice"
+  bitrate_kbps = 128   # le seul réglage à lui
+
+  [[categories.channels]]
+  # le nom vient après le type, ici
+  type = "text"
+  name = "réservé"
+  view = [   # presque personne
+    # "Habitués",   pas encore
+  ]
+  history = "since_join"
+
+[[categories]]   # vide pour l'instant
+name = "Archives"
+
+# ---- rôles ----
+[[roles]]
+color = "purple"   # couleur d'abord
+name = "Chefs"
+kind = "admin"
+
+[[roles]]
+name = "Habitués"   # avant : Membre
+rights = [
+    "see_members",    # voir les autres
+    "manage_gifs",
+]
+parent = "Tous"
+color = "turquoise"
+
+[[roles]]
+kind = "visitor"
+name = "De passage"
+color = "gray"
+[[roles]]
+kind = "everyone"
+name = "Tous"
+color = "pink"
+rights = [ ]   # rien
+
+[direct_messages]
+keep = 30
+groups = false
+enabled = false
+
+[defaults]
+bitrate_kbps = 96
+keep_messages = 365
+keep_files = "forever"   # on verra
+formatting = "disabled"
+history = "full"
+control = ["Habitués"]
+launch = ["Tous"]
+webcam = ["Habitués"]
+share = []
+speak = ["Habitués"]
+mention_everyone = ["Habitués"]
+send_files = []                # nous deux
+react = [
+    "Tous",   # même les visiteurs
+]
+write = ["Habitués"]
+view = ["Tous"]                # ouvert
+
+[profile]
+taglines = false
+links = false
+photos = false
+
+# Le stockage est presque à la fin.
+[storage]
+gif_library = "disabled"   # trop de GIF
+alert_percent = 90
+member_quota_mb = 50
+total_quota_mb = 5_00
+max_file_mb = 1.25
+
+# Un vieux réglage gardé sous la main :
+# max_file_mb = 50
+
+[network]  # redémarrer après un changement
+public_audio_address = "203.0.113.7:9443"   # la box
+audio_port = 9001
+websocket_port = 9000   # ouvert sur la box
+bind_address = "127.0.0.1"
+
+# Fin. Merci d'avoir lu.
