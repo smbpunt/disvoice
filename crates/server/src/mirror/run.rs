@@ -10,11 +10,14 @@ use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 
 use super::boot::Booted;
+use super::settle::{FileState, Settled};
 use super::sync::{BaseDecision, FileChange, FileDecision, Mirror};
 use super::watch::{Event, Watcher};
-use super::write::{blocking, write_atomic};
 use super::{MirrorPaths, Work, apply_file, rewrite_from_base};
 use crate::net::Context;
+
+/// Polls between two tries to write a file that could not be: 30 seconds.
+const POLLS_BEFORE_RETRY: u32 = 15;
 
 /// Mirror loop in progress.
 pub(crate) struct MirrorTask {
@@ -42,6 +45,10 @@ struct Runner {
     watcher: Option<Watcher>,
     /// Last read error reported, so as not to repeat it.
     last_io_error: Option<String>,
+    /// The admin was told that the file cannot be written, and it still was not.
+    refusal_told: bool,
+    /// Polls since the last try to write the file.
+    polls: u32,
 }
 
 /// Starts the loop: polling every `period`, signals of the sessions.
@@ -55,9 +62,11 @@ pub(crate) fn spawn(
     let runner = Runner {
         context,
         paths,
+        refusal_told: booted.mirror.refusal().is_some(),
         mirror: booted.mirror,
         watcher: Some(booted.watcher),
         last_io_error: None,
+        polls: 0,
     };
     let (stop, stopped) = oneshot::channel();
     let task = tokio::spawn(runner.run(signals, stopped, period));
@@ -112,7 +121,18 @@ impl Runner {
             }
             Err(error) => self.report_io(&error),
         }
+        self.retry().await;
         true
+    }
+
+    /// Tries again to write a file that could not be, from time to time: its
+    /// folder may have become writable (F629).
+    async fn retry(&mut self) {
+        self.polls = self.polls.saturating_add(1);
+        if self.polls >= POLLS_BEFORE_RETRY && self.mirror.is_owed() {
+            self.polls = 0;
+            self.rewrite().await;
+        }
     }
 
     fn report_io(&mut self, error: &std::io::Error) {
@@ -164,8 +184,9 @@ impl Runner {
         }
         let now = self.context.clock.now();
         let database = self.context.database.clone();
-        let work = Work::Change(Box::new(self.mirror.synced().document.clone()));
-        match apply_file(&database, &self.paths, change.file, work, now).await {
+        let work = Work::Change(Box::new(self.mirror.record().clone()));
+        let disk = Some(change.file.text.clone());
+        match apply_file(&database, &self.paths, (change.file, disk), work, now).await {
             Ok(applied) => {
                 if has_changes {
                     tracing::info!(
@@ -173,8 +194,7 @@ impl Runner {
                         applied.outcome.summary
                     );
                 }
-                self.written(applied.written.as_deref());
-                self.mirror.settle(applied.synced);
+                self.settle(applied.settled);
                 let effects = applied.outcome.effects;
                 if let Err(error) = crate::provisioning::publish(&self.context, effects).await {
                     tracing::warn!("announcing the configuration of the file: {error:?}");
@@ -194,44 +214,54 @@ impl Runner {
                 "{} invalid: configuration change rewritten once the file is fixed",
                 self.paths.file.display()
             ),
-            BaseDecision::Rewrite => {
-                let database = self.context.database.clone();
-                let synced = self.mirror.synced().clone();
-                match rewrite_from_base(&database, &self.paths, &synced).await {
-                    Ok(Some(rewritten)) => {
-                        self.written(Some(&rewritten.text));
-                        self.mirror.settle(rewritten);
-                    }
-                    Ok(None) => {}
-                    Err(error) => {
-                        tracing::error!("rewriting {}: {error}", self.paths.file.display())
-                    }
-                }
+            BaseDecision::Rewrite => self.rewrite().await,
+        }
+    }
+
+    /// Brings the file up to the state.
+    async fn rewrite(&mut self) {
+        let disk = self.mirror.disk().map(str::to_owned);
+        let database = self.context.database.clone();
+        let record = self.mirror.record().clone();
+        match rewrite_from_base(&database, &self.paths, record, disk).await {
+            Ok(settled) => self.settle(settled),
+            Err(error) => {
+                tracing::error!("rewriting {}: {error}", self.paths.file.display());
             }
         }
     }
 
-    /// File deleted: put back as synchronized, then up to date with the state.
+    /// File deleted: put back, up to date with the state.
     async fn on_missing(&mut self) {
-        let synced = self.mirror.synced().clone();
         tracing::warn!(
             "{} deleted: rewritten from the server state",
             self.paths.file.display()
         );
-        let (path, text) = (self.paths.file.clone(), synced.text.clone());
-        if let Err(error) = blocking(move || write_atomic(&path, &text)).await {
-            tracing::error!("rewriting {}: {error}", self.paths.file.display());
-            return;
-        }
-        self.written(Some(&synced.text));
-        self.mirror.settle(synced);
-        self.on_base_change().await;
+        self.mirror.file_gone();
+        self.rewrite().await;
     }
 
-    /// The server wrote `text`: the watching will not read it again.
-    fn written(&mut self, text: Option<&str>) {
-        if let (Some(watcher), Some(text)) = (self.watcher.as_mut(), text) {
-            watcher.accept_own(text);
+    /// Takes note of a synchronization. What the server wrote is not read
+    /// again; a file that it cannot write is told once, until it can (F629).
+    fn settle(&mut self, settled: Settled) {
+        self.polls = 0;
+        let path = &self.paths.file;
+        match &settled.file {
+            FileState::UpToDate => {
+                if std::mem::take(&mut self.refusal_told) {
+                    tracing::info!("{} can be written again: up to date", path.display());
+                }
+                if let (Some(watcher), Some(text)) = (self.watcher.as_mut(), &settled.disk) {
+                    watcher.accept_own(text);
+                }
+            }
+            FileState::Refused(refusal) => {
+                if !std::mem::replace(&mut self.refusal_told, true) {
+                    refusal.warn(path);
+                }
+            }
+            FileState::Edited => {}
         }
+        self.mirror.settle(settled);
     }
 }

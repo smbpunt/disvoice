@@ -93,15 +93,16 @@ pub(crate) struct Watcher {
 }
 
 impl Watcher {
-    /// Watches `path`, whose content `known` is already handled.
-    pub(crate) fn new(path: PathBuf, known: &str) -> Self {
-        let mut watcher = Self {
+    /// Watches `path`, whose content `known` is already handled; `None`: its
+    /// absence is.
+    pub(crate) fn new(path: PathBuf, known: Option<&str>) -> Self {
+        let mut stability = Stability::default();
+        stability.accept(known.map_or(Seen::Missing, |text| Seen::Content(Fingerprint::of(text))));
+        Self {
             path,
             probe: None,
-            stability: Stability::default(),
-        };
-        watcher.accept_own(known);
-        watcher
+            stability,
+        }
     }
 
     /// The server just wrote `text`: this content will not be returned.
@@ -196,7 +197,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("disvoice.toml");
         std::fs::write(&path, "a").unwrap();
-        let mut watcher = Watcher::new(path.clone(), "a");
+        let mut watcher = Watcher::new(path.clone(), Some("a"));
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
         std::fs::write(&path, "b").unwrap();
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
@@ -209,5 +210,18 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
         assert_eq!(watcher.poll_blocking().unwrap(), Event::Missing);
+    }
+
+    #[test]
+    fn a_known_absence_is_not_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("disvoice.toml");
+        let mut watcher = Watcher::new(path.clone(), None);
+        for _ in 0..3 {
+            assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        }
+        std::fs::write(&path, "a").unwrap();
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Quiet);
+        assert_eq!(watcher.poll_blocking().unwrap(), Event::Changed("a".into()));
     }
 }

@@ -294,10 +294,12 @@ pub(crate) struct FileApplied {
 }
 
 /// Applies to the current state the changes of the mirror file since `synced`,
-/// its last synchronized version (F81).
+/// its last synchronized version (F81), or what `sift` leaves of them, next to
+/// the current state (F629).
 pub(crate) fn apply_file<S>(
     store: &mut S,
     (synced, file): (&ConfigDocument, &ConfigDocument),
+    sift: impl FnOnce(Vec<Change>, &ConfigDocument) -> Result<Vec<Change>, InvalidConfig>,
     stamp: Stamp,
     backup_dir: &std::path::Path,
 ) -> Result<FileApplied, ProvisioningError>
@@ -307,6 +309,7 @@ where
     let network = file.network();
     let state = read_state(store, network)?;
     let changes = since((synced, file), &state).map_err(conflict)?;
+    let changes = sift(changes, &state)?;
     apply_changes(store, network, &changes, stamp, backup_dir)
 }
 

@@ -11,9 +11,14 @@ use disvoice_protocol::{ChannelId, RoleId};
 use toml_edit::DocumentMut;
 
 use crate::config::{
-    Change, ConfigDocument, NetworkConfig, ParseError, PatchError, ServerFacts, diff, parse, patch,
+    Change, ConfigDocument, NetworkConfig, ParseError, PatchError, RoleChange, ServerFacts, diff,
+    parse, patch,
 };
 use crate::provisioning::{InvalidConfig, parse_text, plan_for};
+
+use super::identity::with_unwritten;
+use super::record::Record;
+use super::settle::{FileState, Refusal, Settled};
 
 /// Content of the file: its text, comments included, and what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,19 +75,19 @@ pub(crate) enum BaseDecision {
     Wait,
 }
 
-/// Does the file follow the state?
+/// Was the last content of the file accepted?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FileStatus {
-    /// The file is the last synchronized version.
-    InSync,
-    /// Its last content was refused.
+    /// It was applied.
+    Accepted,
+    /// It was refused: the file stays as it is.
     Rejected,
 }
 
 /// Memory of the mirror: last synchronized version, state of the file.
 #[derive(Debug, Clone)]
 pub(crate) struct Mirror {
-    synced: Synced,
+    settled: Settled,
     status: FileStatus,
 }
 
@@ -109,25 +114,57 @@ impl ServerFacts for NoFacts {
 }
 
 impl Mirror {
-    /// Synchronized mirror.
-    pub(crate) fn new(synced: Synced) -> Self {
+    /// Mirror whose last synchronization gave this.
+    pub(crate) fn new(settled: Settled) -> Self {
         Self {
-            synced,
-            status: FileStatus::InSync,
+            settled,
+            status: FileStatus::Accepted,
         }
     }
 
+    /// Mirror of a file whose content `disk` is refused, as is any that is not
+    /// of the current version.
+    pub(crate) fn rejecting(record: Record, disk: Option<String>, file: FileState) -> Self {
+        let mut mirror = Self::new(Settled { record, disk, file });
+        mirror.reject();
+        mirror
+    }
+
     /// Last synchronized version.
-    pub(crate) fn synced(&self) -> &Synced {
-        &self.synced
+    pub(crate) fn record(&self) -> &Record {
+        &self.settled.record
+    }
+
+    /// Last known content of the file; `None`: there is none.
+    pub(crate) fn disk(&self) -> Option<&str> {
+        self.settled.disk.as_deref()
+    }
+
+    /// Why the file could not be written, if the last try failed.
+    pub(crate) fn refusal(&self) -> Option<&Refusal> {
+        match &self.settled.file {
+            FileState::Refused(refusal) => Some(refusal),
+            FileState::UpToDate | FileState::Edited => None,
+        }
+    }
+
+    /// Is the writing of the file to be tried again, without waiting for a
+    /// change?
+    pub(crate) fn is_owed(&self) -> bool {
+        let late = match &self.settled.file {
+            FileState::UpToDate => false,
+            FileState::Edited => true,
+            FileState::Refused(refusal) => !refusal.lasting,
+        };
+        late && self.status == FileStatus::Accepted
     }
 
     /// Decision on the content `text` of the file.
     pub(crate) fn on_file(&self, text: &str) -> FileDecision {
-        if self.status == FileStatus::InSync && text == self.synced.text {
+        if self.status == FileStatus::Accepted && Some(text) == self.disk() {
             return FileDecision::Ignore;
         }
-        match change_from(&self.synced.document, text) {
+        match change_from(self.record(), text) {
             Ok(change) => FileDecision::Apply(change),
             Err(error) => FileDecision::Reject(error),
         }
@@ -136,7 +173,7 @@ impl Mirror {
     /// Decision when the database changed.
     pub(crate) fn on_base_change(&self) -> BaseDecision {
         match self.status {
-            FileStatus::InSync => BaseDecision::Rewrite,
+            FileStatus::Accepted => BaseDecision::Rewrite,
             FileStatus::Rejected => BaseDecision::Wait,
         }
     }
@@ -146,21 +183,26 @@ impl Mirror {
         self.status = FileStatus::Rejected;
     }
 
-    /// File and database agree again on `synced`.
-    pub(crate) fn settle(&mut self, synced: Synced) {
-        self.synced = synced;
-        self.status = FileStatus::InSync;
+    /// There is no file any more: it is to be written, whatever it was.
+    pub(crate) fn file_gone(&mut self) {
+        self.settled.disk = None;
+        self.settled.file = FileState::Edited;
+        self.status = FileStatus::Accepted;
+    }
+
+    /// A synchronization was done.
+    pub(crate) fn settle(&mut self, settled: Settled) {
+        *self = Self::new(settled);
     }
 }
 
-/// Changes of `text` since `synced`, validated: syntax, known
+/// Changes of `text` since `record`, validated: syntax, known
 /// identifiers, last admin, unchanged channel type; each refusal located.
-pub(crate) fn change_from(
-    synced: &ConfigDocument,
-    text: &str,
-) -> Result<FileChange, InvalidConfig> {
+pub(super) fn change_from(record: &Record, text: &str) -> Result<FileChange, InvalidConfig> {
     let file = Synced::read(text.to_owned())?;
-    let plan = plan_for(synced, &file.document, text, &NoFacts)?;
+    let synced = &record.synced.document;
+    let document = with_unwritten(&file.document, synced, &record.unwritten)?;
+    let plan = plan_for(synced, &document, text, &NoFacts)?;
     Ok(FileChange {
         network_changed: file.network() != synced.network(),
         changes: plan.changes().to_vec(),
@@ -184,12 +226,19 @@ pub(crate) enum RewriteError {
 
 /// File `file` patched to describe `state`, comments kept and
 /// identifiers of the created elements written (F80); `None` if it already
-/// describes it. `state` must be read with the network of the file.
+/// describes it. `state` must be read with the network of the file; what has no
+/// identifier there has no more one in the file, and is left as it is.
 pub(crate) fn rewrite(
     file: &Synced,
     state: &ConfigDocument,
 ) -> Result<Option<Synced>, RewriteError> {
-    let changes = diff(&file.document, state);
+    let mut changes = diff(&file.document, state);
+    changes.retain(|change| match change {
+        Change::CreateChannel { channel, .. } => channel.id.is_some(),
+        Change::CreateCategory { id, .. } => id.is_some(),
+        Change::Role(RoleChange::Create { role, .. }) => role.id.is_some(),
+        _ => true,
+    });
     if changes.is_empty() {
         return Ok(None);
     }

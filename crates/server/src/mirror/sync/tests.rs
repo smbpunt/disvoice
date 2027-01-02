@@ -24,8 +24,16 @@ fn synced(text: &str) -> Synced {
     Synced::read(text.to_owned()).unwrap()
 }
 
+fn settled(synced: Synced) -> Settled {
+    Settled {
+        disk: Some(synced.text.clone()),
+        record: synced.into(),
+        file: FileState::UpToDate,
+    }
+}
+
 fn mirror() -> Mirror {
-    Mirror::new(synced(&file("accueil", 1, "")))
+    Mirror::new(settled(synced(&file("accueil", 1, ""))))
 }
 
 fn apply(decision: FileDecision) -> FileChange {
@@ -113,8 +121,29 @@ fn base_changes_wait_while_the_file_is_rejected() {
     // meantime must still be rewritten.
     let change = apply(mirror.on_file(&file("accueil", 1, "")));
     assert!(change.changes.is_empty());
-    mirror.settle(change.file);
+    mirror.settle(settled(change.file));
     assert_eq!(mirror.on_base_change(), BaseDecision::Rewrite);
+}
+
+/// F629: a file that could not be written is tried again, unless it is refused,
+/// where the admin has the last word, or can never be written.
+#[test]
+fn a_file_that_could_not_be_written_is_owed() {
+    let owed = |kind: std::io::ErrorKind| {
+        let mut settled = settled(synced(&file("accueil", 1, "")));
+        settled.file = FileState::Refused(std::io::Error::from(kind).into());
+        let mut mirror = Mirror::new(settled);
+        assert!(mirror.refusal().is_some());
+        assert_eq!(mirror.on_base_change(), BaseDecision::Rewrite);
+        let owed = mirror.is_owed();
+        mirror.reject();
+        assert!(!mirror.is_owed());
+        owed
+    };
+    assert!(!mirror().is_owed());
+    assert!(owed(std::io::ErrorKind::PermissionDenied));
+    assert!(owed(std::io::ErrorKind::ReadOnlyFilesystem));
+    assert!(!owed(std::io::ErrorKind::ResourceBusy), "mounted alone");
 }
 
 /// F80: the identifier of a created channel is written, the comments stay.
@@ -166,4 +195,26 @@ fn a_client_change_made_while_the_file_was_invalid_survives() {
             .collect::<Vec<_>>(),
         [ChannelId::new(1).unwrap(), ChannelId::new(5).unwrap()]
     );
+}
+
+/// Without a known synchronized version, a new block of the file is not in the
+/// database either: it is left there, once.
+#[test]
+fn a_block_that_the_state_does_not_have_is_not_written_twice() {
+    let new = "[[channels]]\nname = \"neuf\"\ntype = \"voice\"\n";
+    let read = synced(&file("accueil", 1, new));
+    assert_eq!(rewrite(&read, &read.document).unwrap(), None);
+    let state = synced(&file("bienvenue", 1, "")).document;
+    let rewritten = rewrite(&read, &state).unwrap().unwrap();
+    assert_eq!(rewritten.text.matches("name = \"neuf\"").count(), 1);
+}
+
+/// The file disappears while its last content is refused: it is to be written.
+#[test]
+fn a_file_that_disappeared_is_owed() {
+    let mut mirror = mirror();
+    mirror.reject();
+    mirror.file_gone();
+    assert_eq!(mirror.disk(), None);
+    assert!(mirror.is_owed());
 }

@@ -5,6 +5,8 @@
 use crate::config::{DEFAULT_CONFIG, LegacyFile, NetworkConfig, Problem, legacy, parse, previous};
 use crate::provisioning::InvalidConfig;
 
+use super::record::Record;
+use super::settle::{FileState, Settled};
 use super::sync::{FileChange, FileDecision, Mirror, Synced};
 
 /// Has the database already been initialized?
@@ -41,7 +43,7 @@ pub(crate) enum Startup {
     /// file is rewritten from the state.
     Sync {
         /// Last synchronized version.
-        synced: Synced,
+        synced: Record,
         /// Changes made in the file during the shutdown.
         change: Option<FileChange>,
     },
@@ -57,7 +59,7 @@ pub(crate) enum Startup {
     /// server starts on the last synchronized version.
     KeepInvalid {
         /// Last synchronized version.
-        synced: Synced,
+        synced: Record,
         /// Reason for the refusal.
         error: InvalidConfig,
     },
@@ -114,7 +116,7 @@ pub(super) fn classify(text: String) -> Content {
 pub(crate) fn decide(
     base: Base,
     file: OnDisk,
-    synced: Option<Synced>,
+    synced: Option<Record>,
 ) -> Result<Startup, StartupError> {
     match base {
         Base::Empty => seed(file),
@@ -141,11 +143,11 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
 }
 
 /// Existing database.
-fn resume(file: OnDisk, synced: Option<Synced>) -> Result<Startup, StartupError> {
+fn resume(file: OnDisk, synced: Option<Record>) -> Result<Startup, StartupError> {
     let text = match file {
         OnDisk::Absent => {
             let network = match synced {
-                Some(synced) => synced.network().clone(),
+                Some(record) => record.synced.network().clone(),
                 None => default_network()?,
             };
             return Ok(Startup::WriteFromBase(network));
@@ -157,21 +159,30 @@ fn resume(file: OnDisk, synced: Option<Synced>) -> Result<Startup, StartupError>
         (Content::Current(file), None) => Ok(Startup::Adopt(file)),
         (Content::Invalid(error), None) => Err(StartupError::InvalidWithoutSynced(error)),
         (Content::Invalid(error), Some(synced)) => Ok(Startup::KeepInvalid { synced, error }),
-        (Content::Current(file), Some(synced)) => {
-            let mirror = Mirror::new(synced.clone());
-            match mirror.on_file(&file.text) {
-                FileDecision::Ignore => Ok(Startup::Sync {
-                    synced,
-                    change: None,
-                }),
-                FileDecision::Apply(change) => Ok(Startup::Sync {
-                    synced,
-                    change: Some(change),
-                }),
-                FileDecision::Reject(error) => Ok(Startup::KeepInvalid { synced, error }),
-            }
-        }
+        (Content::Current(file), Some(synced)) => match last_seen(&synced).on_file(&file.text) {
+            FileDecision::Ignore => Ok(Startup::Sync {
+                synced,
+                change: None,
+            }),
+            FileDecision::Apply(change) => Ok(Startup::Sync {
+                synced,
+                change: Some(change),
+            }),
+            FileDecision::Reject(error) => Ok(Startup::KeepInvalid { synced, error }),
+        },
     }
+}
+
+/// The mirror as the server left it. Of a file that does not show every
+/// identifier, the content itself is not known: whatever it is, it is compared
+/// with what the server understood of it.
+fn last_seen(record: &Record) -> Mirror {
+    let complete = record.unwritten.is_empty();
+    Mirror::new(Settled {
+        disk: complete.then(|| record.synced.text.clone()),
+        record: record.clone(),
+        file: FileState::UpToDate,
+    })
 }
 
 /// Network of the default file.

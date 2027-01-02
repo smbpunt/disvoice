@@ -18,3 +18,7 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 ## Base de données
 
 - **T284.1** (NAS, Docker) — Mettre à jour un serveur dont la base est plus ancienne, puis relancer l'image d'avant (`0.17` ou plus) : copie dans `data/backups/`, refus clair dans `docker logs`. Le suivre à la lettre fait redémarrer l'ancien serveur.
+
+## Dossier en lecture seule
+
+- **T286.1** (Docker) — Ajouter un bloc `[[channels]]` sans `id`, `disvoice.toml` monté seul, puis son dossier monté en `:ro` avec les données ailleurs ; redémarrer trois fois. Le serveur démarre, un avertissement par démarrage, un seul canal.

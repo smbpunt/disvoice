@@ -407,6 +407,7 @@ fn a_client_renames_while_the_file_changes<S: Store>(mut store: S) {
     let applied = apply_file(
         &mut store,
         (&synced, &file),
+        |changes, _| Ok(changes),
         stamp,
         std::path::Path::new(""),
     );

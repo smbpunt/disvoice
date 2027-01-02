@@ -32,3 +32,10 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Limites** : vrai disque plein non essayé ; une horloge fausse donne une date fausse aux copies ; `BACK_TO_30` (`tests/upgrade.rs`) à compléter à la prochaine migration.
   - **Revue** : `code-review medium`, trois remarques corrigées, une écartée (trier les copies par version) ; code lu par l'orchestrateur.
   - **Vérification** : 5 échecs sur 7 580, disque du Mac plein pendant le passage ; les cinq verts relancés. `members_invisible` échoue dès que le vrai disque dépasse 80 % (une `StorageAlert` s'ajoute aux messages comparés) : défaut du test, confié à T292.
+- [x] **T286** — Fichier de configuration impossible à écrire (dev senior, sensible).
+  - **Cause** : `disvoice.synced.toml` n'était enregistré qu'après l'écriture du fichier ; en échec, chaque démarrage recalculait les mêmes créations.
+  - **Fait le 02/01/2027** : ordre base, version synchronisée, fichier (`mirror/settle.rs`). La version synchronisée garde les identifiants que le fichier n'a pas reçus, dans une première ligne de commentaire (`record.rs`) ; un bloc sans `id` est reconnu (`identity.rs`), les changements qui ne valent plus sont écartés (`sieve.rs`).
+  - **F629** : `three_startups_in_a_read_only_folder_create_a_single_channel`, `every_block_without_identifier_is_recognized`, `changes_of_the_clients_survive_the_startups`, `the_warning_says_what_to_do`, `a_file_that_can_be_written_again_catches_up_by_itself`, et les cinq arrêts nets de `unwritable_config_stops.rs` (vrai serveur).
+  - **Limites** : vrai conteneur non essayé (T286.1) ; SQLite redonne le numéro du dernier canal supprimé, contourné dans `mirror/` seulement (T295) ; un fichier d'ancien format n'est converti qu'au démarrage suivant.
+  - **Revue** : `code-review medium`, six remarques corrigées ; code lu par l'orchestrateur.
+  - **Vérification** : 7 622 tests verts, trois clippy, délai vocal 76,0 ms.

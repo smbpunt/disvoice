@@ -4,6 +4,7 @@
 use super::*;
 use crate::channel_settings::fixtures::STARTING_DEFAULTS;
 use crate::config::Change;
+use crate::mirror::identity::Ids;
 
 const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -56,7 +57,7 @@ fn empty_base_without_file_starts_from_the_default_file() {
 #[test]
 fn empty_base_is_created_from_the_file() {
     let text = v3(1, "[[channels]]\nname = \"accueil\"\ntype = \"text\"\n");
-    let decision = decide(Base::Empty, present(&text), Some(synced(&v3(5, "")))).unwrap();
+    let decision = decide(Base::Empty, present(&text), Some(synced(&v3(5, "")).into())).unwrap();
     let Startup::Seed {
         file,
         write_default,
@@ -87,7 +88,12 @@ fn empty_base_refuses_an_invalid_file() {
 /// network of the last synchronized version, otherwise the default one.
 #[test]
 fn missing_file_is_written_from_the_base() {
-    let decision = decide(Base::Existing, OnDisk::Absent, Some(synced(&v3(5, "")))).unwrap();
+    let decision = decide(
+        Base::Existing,
+        OnDisk::Absent,
+        Some(synced(&v3(5, "")).into()),
+    )
+    .unwrap();
     assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 5));
     let decision = decide(Base::Existing, OnDisk::Absent, None).unwrap();
     assert!(matches!(decision, Startup::WriteFromBase(network) if network.websocket_port == 7443));
@@ -133,11 +139,11 @@ fn a_file_of_the_previous_version_is_replaced() {
 #[test]
 fn unchanged_file_needs_no_application() {
     let text = v3(1, ACCUEIL);
-    let decision = decide(Base::Existing, present(&text), Some(synced(&text))).unwrap();
+    let decision = decide(Base::Existing, present(&text), Some(synced(&text).into())).unwrap();
     assert_eq!(
         decision,
         Startup::Sync {
-            synced: synced(&text),
+            synced: synced(&text).into(),
             change: None
         }
     );
@@ -149,7 +155,12 @@ fn unchanged_file_needs_no_application() {
 fn file_edited_while_stopped_is_applied() {
     let before = v3(1, ACCUEIL);
     let after = v3(1, &ACCUEIL.replace("accueil", "bienvenue"));
-    let decision = decide(Base::Existing, present(&after), Some(synced(&before))).unwrap();
+    let decision = decide(
+        Base::Existing,
+        present(&after),
+        Some(synced(&before).into()),
+    )
+    .unwrap();
     let Startup::Sync {
         change: Some(change),
         ..
@@ -158,6 +169,28 @@ fn file_edited_while_stopped_is_applied() {
         panic!("synchronization expected: {decision:?}");
     };
     assert!(matches!(change.changes[..], [Change::RenameChannel { .. }]));
+}
+
+/// F629: the identifier of #accueil could not be written into the file. The
+/// same file changes nothing, whatever its comments became.
+#[test]
+fn a_file_without_the_identifiers_it_should_have_is_unchanged() {
+    let known = synced(&v3(1, ACCUEIL));
+    let record = Record {
+        unwritten: Ids::of(&known.document),
+        ..Record::from(known)
+    };
+    let text = v3(1, &ACCUEIL.replace("id = 1\n", "# Une note.\n"));
+    let decision = decide(Base::Existing, present(&text), Some(record)).unwrap();
+    let Startup::Sync {
+        change: Some(change),
+        ..
+    } = decision
+    else {
+        panic!("synchronization expected: {decision:?}");
+    };
+    assert_eq!(change.changes, []);
+    assert_eq!(change.file.text, text);
 }
 
 #[test]
@@ -169,7 +202,7 @@ fn without_synced_version_the_base_wins() {
 
 #[test]
 fn invalid_file_on_an_existing_base_is_kept_and_reported() {
-    let good = synced(&v3(1, ACCUEIL));
+    let good = Record::from(synced(&v3(1, ACCUEIL)));
     let broken = v3(1, ACCUEIL).replace("type = \"text\"", "type = 3");
     let decision = decide(Base::Existing, present(&broken), Some(good.clone())).unwrap();
     let Startup::KeepInvalid { synced, error } = decision else {

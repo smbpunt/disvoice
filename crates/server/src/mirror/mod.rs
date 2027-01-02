@@ -1,14 +1,20 @@
 //! Mirror configuration file, watched (F52, F78 to F84): the file
 //! follows the state and the state follows the file, live.
 //!
-//! The decisions are pure (`startup`, `sync`); the watching (`watch`)
-//! and the writes (`write`) are thin input/output layers;
+//! The decisions are pure (`startup`, `sync`, `identity`); the watching
+//! (`watch`) and the writes (`write`) are thin input/output layers, `settle`
+//! being the only one to write the file and `record` its last synchronized
+//! version;
 //! parsing, difference, plan and application stay in
 //! `config` and `provisioning`. `boot` prepares the startup, `run` is the
 //! loop that runs afterwards.
 
 mod boot;
+mod identity;
+mod record;
 mod run;
+mod settle;
+mod sieve;
 mod startup;
 mod sync;
 mod watch;
@@ -22,15 +28,19 @@ use tokio::sync::mpsc;
 pub(crate) use boot::{BootContext, Booted, boot};
 pub(crate) use run::{MirrorTask, spawn};
 
-use crate::bootstrap::InitialSettings;
+use crate::bootstrap::{BootstrapStore, InitialSettings};
 use crate::config::{Change, ConfigDocument, NetworkConfig, render};
 use crate::provisioning::{
-    self, BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state,
-    seed_and_apply,
+    self, Atomic, BACKUP_DIR, ConfigStateStore, ConfigWriter, FileApplied, ProvisioningError,
+    Snapshot, Stamp, apply_changes, read_state, seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
-use sync::{RewriteError, Synced, rewrite};
-use write::{SYNCED_FILE, blocking, replace_if, write_atomic};
+use identity::{Ids, with_already_created, with_created, with_homonyms, with_kept, with_unwritten};
+use record::Record;
+use settle::{Settled, recorded, settle};
+use sieve::{Kept, Sieve};
+use sync::{RewriteError, Synced};
+use write::SYNCED_FILE;
 
 /// Link from the sessions to the mirror: "a client changed the
 /// configuration, rewrite the file".
@@ -110,10 +120,8 @@ impl From<MirrorError> for crate::server::StartError {
 /// File applied then rewritten.
 #[derive(Debug)]
 struct Applied {
-    /// New synchronized version.
-    synced: Synced,
-    /// Text written to the file, if it was rewritten.
-    written: Option<String>,
+    /// Synchronized version and state of the file.
+    settled: Settled,
     /// Plan text and effects to announce.
     outcome: FileApplied,
 }
@@ -125,91 +133,172 @@ enum Work {
     /// the file says, in the same transaction.
     Seed(InitialSettings),
     /// Its changes since this one, the last synchronized version.
-    Change(Box<ConfigDocument>),
+    Change(Box<Record>),
+}
+
+/// A file once in the database.
+struct Done {
+    outcome: FileApplied,
+    /// What the file says, with the identifiers that the database gave.
+    document: ConfigDocument,
+    /// State of the database.
+    state: ConfigDocument,
+    /// Identifiers of blocks whose elements a client deleted.
+    gone: Ids,
+    /// What stays though its block was removed.
+    kept: Kept,
+    /// What the file says, and what was kept.
+    with_kept: ConfigDocument,
+}
+
+impl Work {
+    fn run<S>(
+        &self,
+        store: &mut S,
+        file: &Synced,
+        stamp: Stamp,
+        backups: &Path,
+    ) -> Result<Done, ProvisioningError>
+    where
+        S: ConfigStateStore + ConfigWriter + Atomic + Snapshot + BootstrapStore,
+    {
+        match self {
+            Work::Seed(settings) => {
+                let target = (&file.document, file.text.as_str());
+                let outcome = seed_and_apply(store, settings, target, stamp)?;
+                let state = read_state(store, file.network())?;
+                let document = with_created(&file.document, &Ids::default(), &state)?;
+                Ok(Done {
+                    outcome,
+                    with_kept: document.clone(),
+                    document,
+                    state,
+                    gone: Ids::default(),
+                    kept: Kept::default(),
+                })
+            }
+            Work::Change(record) => change(store, record, file, stamp, backups),
+        }
+    }
+}
+
+/// Applies the changes of `file` since `record`, but for what the file could not
+/// know, not having been written (F629).
+fn change<S>(
+    store: &mut S,
+    record: &Record,
+    file: &Synced,
+    stamp: Stamp,
+    backups: &Path,
+) -> Result<Done, ProvisioningError>
+where
+    S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
+{
+    let before = read_state(store, file.network())?;
+    let synced = &record.synced.document;
+    let known = Ids::of(synced);
+    let gone = record.gone.with(&known.without(&Ids::of(&before)));
+    let document = with_unwritten(&file.document, synced, &record.unwritten)?;
+    let document = with_already_created(&document, &known.without(&gone), &before)?;
+    let sieve = Sieve {
+        text: &file.text,
+        unwritten: &record.unwritten,
+        gone: &gone,
+    };
+    let mut kept = Kept::default();
+    let sift = |changes, state: &ConfigDocument| {
+        let sifted = sieve.sift(changes, &document, state)?;
+        kept = sifted.kept;
+        Ok(sifted.changes)
+    };
+    let outcome = provisioning::apply_file(store, (synced, &document), sift, stamp, backups)?;
+    let state = read_state(store, file.network())?;
+    let document = with_created(&document, &Ids::of(&before), &state)?;
+    Ok(Done {
+        outcome,
+        with_kept: with_kept(&document, synced, &kept.ids),
+        document,
+        state,
+        gone,
+        kept,
+    })
 }
 
 /// Applies the changes of the file to the current state (backup before
 /// any deletion), then rewrites it so that it describes the state:
-/// identifiers of the creations, changes of the clients.
+/// identifiers of the creations, changes of the clients. `disk` is its content,
+/// `None` if the default file could not even be written.
 async fn apply_file(
     database: &Database,
     paths: &MirrorPaths,
-    file: Synced,
+    (file, disk): (Synced, Option<String>),
     work: Work,
     now: Timestamp,
 ) -> Result<Applied, MirrorError> {
     let (target, backups) = (file.clone(), paths.backups.clone());
     let stamp = Stamp { now, author: None };
-    let (outcome, state) = database
-        .call(move |store| {
-            let network = target.network();
-            let outcome = match &work {
-                Work::Seed(settings) => {
-                    seed_and_apply(store, settings, (&target.document, &target.text), stamp)?
-                }
-                Work::Change(synced) => {
-                    let change = (synced.as_ref(), &target.document);
-                    provisioning::apply_file(store, change, stamp, &backups)?
-                }
-            };
-            Ok::<_, ProvisioningError>((outcome, read_state(store, network)?))
-        })
+    let done = database
+        .call(move |store| work.run(store, &target, stamp, &backups))
         .await??;
-    // An edit that arrived in the meantime is not overwritten: the synchronized
-    // version then stays the applied file, so that the next
-    // edit undoes neither the creations nor the changes of the clients.
-    let (synced, written) = match rewrite(&file, &state)? {
-        Some(rewritten) => match replace(paths, &file.text, &rewritten.text).await? {
-            Some(text) => (rewritten, Some(text)),
-            None => (file, None),
-        },
-        None => (file, None),
-    };
-    save_synced(paths, &synced.text).await?;
+    for kept in done.kept.names {
+        tracing::warn!(
+            "{kept} is no longer in {}, but stays: the server could not write its identifier \
+             there, so it may have been renamed as well as removed. To rename it or to delete \
+             it, use a client",
+            paths.file.display()
+        );
+    }
+    let record = recorded(&file, &[&done.document, &done.with_kept], &done.gone)?;
     Ok(Applied {
-        synced,
-        written,
-        outcome,
+        settled: settle(paths, record, disk, &done.state).await?,
+        outcome: done.outcome,
     })
 }
 
-/// Rewrites the file from the state, if it no longer describes it (F80); returns the
-/// new synchronized version if the file was written. An edit in
-/// progress is not overwritten: it will be applied, then rewritten in its turn.
+/// Rewrites the file, whose content is `disk`, from the state, if it no longer
+/// describes it (F80).
 async fn rewrite_from_base(
     database: &Database,
     paths: &MirrorPaths,
-    synced: &Synced,
-) -> Result<Option<Synced>, MirrorError> {
-    let state = state(database, synced.network()).await?;
-    let Some(rewritten) = rewrite(synced, &state)? else {
-        return Ok(None);
-    };
-    if replace(paths, &synced.text, &rewritten.text)
-        .await?
-        .is_none()
-    {
-        return Ok(None);
-    }
-    save_synced(paths, &rewritten.text).await?;
-    Ok(Some(rewritten))
+    record: Record,
+    disk: Option<String>,
+) -> Result<Settled, MirrorError> {
+    let state = state(database, record.synced.network()).await?;
+    settle(paths, record, disk, &state).await
 }
 
-/// Writes a new file, fully commented, from the state.
+/// Rewrites from the state a file of which nothing is known: its settings give
+/// way to those of the database, and its new blocks are left as they are.
+async fn adopt(
+    database: &Database,
+    paths: &MirrorPaths,
+    file: Synced,
+) -> Result<Settled, MirrorError> {
+    let state = state(database, file.network()).await?;
+    let document = with_homonyms(&file.document, &state).map_err(ProvisioningError::from)?;
+    let record = recorded(&file, &[&document], &Ids::default())?;
+    settle(paths, record, Some(file.text), &state).await
+}
+
+/// Writes a new file, fully commented, from the state, in place of the one
+/// whose content is `disk`.
 async fn render_from_base(
     database: &Database,
     paths: &MirrorPaths,
     network: &NetworkConfig,
-) -> Result<Synced, MirrorError> {
+    disk: Option<String>,
+) -> Result<Settled, MirrorError> {
     let document = state(database, network).await?;
-    let synced = Synced {
+    let record = Record::from(described(document.clone()));
+    settle(paths, record, disk, &document).await
+}
+
+/// The file that describes `document`, fully commented.
+fn described(document: ConfigDocument) -> Synced {
+    Synced {
         text: render(&document),
         document,
-    };
-    let (path, text) = (paths.file.clone(), synced.text.clone());
-    blocking(move || write_atomic(&path, &text)).await?;
-    save_synced(paths, &synced.text).await?;
-    Ok(synced)
+    }
 }
 
 /// Applies changes without rewriting the file.
@@ -236,25 +325,4 @@ async fn state(
     Ok(database
         .call(move |store| read_state(store, &network))
         .await??)
-}
-
-/// Replaces the file if it still contains `expected`; returns the text
-/// written.
-async fn replace(
-    paths: &MirrorPaths,
-    expected: &str,
-    text: &str,
-) -> Result<Option<String>, MirrorError> {
-    let (path, expected, text) = (paths.file.clone(), expected.to_owned(), text.to_owned());
-    Ok(blocking(move || {
-        let written = replace_if(&path, &expected, &text)?;
-        Ok(written.then_some(text))
-    })
-    .await?)
-}
-
-/// Keeps the last synchronized version in the data folder.
-async fn save_synced(paths: &MirrorPaths, text: &str) -> Result<(), MirrorError> {
-    let (path, text) = (paths.synced.clone(), text.to_owned());
-    Ok(blocking(move || write_atomic(&path, &text)).await?)
 }

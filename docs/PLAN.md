@@ -61,7 +61,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T287** — Publication et CI ([history.md](v1.17/history.md)).
 - [x] **T285** — Options absentes du fichier ([history.md](v1.17/history.md)).
 - [ ] **T288** — Serveur entre versions (F623, F624 ; **Sensible** : serveur). `net/`, `music/`. Branche `v1.17/t288`.
-- [ ] **T286** — Dossier en lecture seule (F629 ; **Sensible** : base). `mirror/`. Branche `v1.17/t286`.
+- [x] **T286** — Dossier en lecture seule ([history.md](v1.17/history.md)).
 - [ ] **T289** — Client entre versions (F622, F623, F624 ; **Sensible** : connexion, droits affichés). `client-core`, `client`, `bot`, `mcp` : refus expliqués, `Unknown` affiché ou masqué, fonction unique de ce que le serveur connaît. Branche `v1.17/t289`.
 - [ ] **T291** — Fichier complété au démarrage (F627, F628, F630 pour le fichier ; **Sensible** : configuration). `mirror/`, `config/parse`. Branche `v1.17/t291`.
 - [ ] **T290** — Programme de musique (F622, F623 ; **Sensible** : liaison avec le serveur). `crates/music`. Branche `v1.17/t290`.
@@ -69,6 +69,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [ ] **T292** — Fichiers et messages figés (F626, F632 ; **Sensible** : c'est la garantie elle-même). Branche `v1.17/t292`. Aussi : `members_invisible` ne dépend plus du disque de la machine.
 - [ ] **T293** — `0.17.0-beta.1` (Normale) : recette, notes de version, `README.md`, `MUSIC.md`, essai réel du tag `beta`. Tag après l'accord de Bastien.
 - [ ] **T294** — `0.17.0` (Normale) : branche `stable` et sa protection, tag, liens fixes du README, ancien client contre serveur courant en CI (F626). Après les essais de Bastien et son accord.
+- [ ] **T295** — Après la `0.17.0` : un canal ou une catégorie supprimés ne redonnent plus leur numéro (**Sensible** : migration `AUTOINCREMENT`). Contourné par T286 pour le fichier seulement.
 
 ### Refus à la relecture
 
