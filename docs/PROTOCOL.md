@@ -10,7 +10,7 @@ Version du protocole : **18** (`PROTOCOL_VERSION`, V1.17), la plus ancienne acce
 - **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »). Chaque participant a jusqu'à deux sessions WebRTC sur ce même port : la session `voice` et la session `screen` des partages d'écran (voir « Partage d'écran »).
 - **Fichiers** : en HTTPS sur ce même port TCP et la même connexion TLS, jamais dans le WebSocket (voir « Fichiers »). Aucun port n'est ajouté (F229).
 - **TLS** : certificat auto-signé généré au premier démarrage du serveur. Le client ne vérifie pas d'autorité de certification : il épingle l'empreinte SHA-256 du certificat (64 caractères hexadécimaux, affichée dans les logs du serveur) à la première connexion et refuse toute connexion si elle change, comme SSH. Les signatures de la poignée de main TLS restent vérifiées.
-- **Trames** : uniquement des trames texte contenant un objet JSON. Deux limites de taille, au-delà desquelles la connexion est fermée : ce qu'un client envoie fait 64 Kio au plus (`MAX_FRAME_BYTES`), et un client accepte 128 Kio (`MAX_STATE_FRAME_BYTES`). Seul l'état complet, `welcome` et `view_refreshed`, a le droit de dépasser 64 Kio ; les pages et les autres messages du serveur y tiennent. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
+- **Trames** : uniquement des trames texte contenant un objet JSON. Deux limites de taille, au-delà desquelles la connexion est fermée : ce qu'un client envoie fait 64 Kio au plus (`MAX_FRAME_BYTES`), et un client accepte 128 Kio (`MAX_STATE_FRAME_BYTES`). Seul l'état complet, `welcome` et `view_refreshed`, a le droit de dépasser 64 Kio ; les pages et les autres messages du serveur y tiennent. Une trame binaire ou illisible reçoit l'erreur `malformed_message`, et un `type` que le serveur ne connaît pas `unsupported_request`.
 - **Cadence** (anti-inondation) : après `welcome`, une session peut envoyer 40 trames d'affilée, puis 10 par seconde. Au-delà, le serveur traite ses trames en retard, sans erreur ; chaque requête reçoit toujours sa réponse, et les diffusions destinées à cette session attendent pendant ce temps. Côté audio, le serveur relaie au plus 60 trames par seconde d'un participant (rafale de 50) et ignore le surplus.
 
 ## Format des trames
@@ -66,14 +66,34 @@ Un message d'un type connu mais **mal formé** (champ absent, mauvais type JSON,
 
 ### Ce que lit le serveur
 
-Le serveur reste strict : un type ou une valeur inconnus d'un client, ou du programme de musique, sont refusés en entier (`malformed_message`) et rien ne change. `Unknown` n'a pas de forme écrite : aucun côté ne peut l'envoyer. Seul un champ inconnu est ignoré.
+Le serveur reste strict : un type ou une valeur inconnus d'un client sont refusés en entier et rien ne change. `Unknown` n'a pas de forme écrite : aucun côté ne peut l'envoyer. Seul un champ inconnu est ignoré.
+
+- **Requête d'un type inconnu** (F624) : `unsupported_request`. Le client est plus récent : il dit que ce serveur ne connaît pas cette action.
+- **Requête connue mais illisible**, valeur inconnue comprise : `malformed_message`.
+- Les deux portent le `request_id` dès qu'il se lit (un objet JSON, un entier de 0 à 2³²−1), `null` sinon, et laissent la session ouverte. Elles comptent comme les autres trames pour l'anti-inondation. Un seul endroit les distingue : `read_client_frame`, dans `crates/protocol`.
+- **Avant `welcome`**, tout ce qui n'est pas un `auth` lisible reste `malformed_message` ou `auth_required`, avec son `request_id` s'il se lit : connexion fermée, tentative comptée.
+- **Programme de musique** : il n'a pas de réponse d'erreur. Un message qu'il envoie et que le serveur ne lit pas ferme sa connexion ; il n'écrit donc que ce que connaît la version lue dans `hello`.
+
+### Réglages changés en partie (F624)
+
+`set_storage_limits`, `set_video_limits` (dans `limits`) et `set_link_preview_settings` changent un groupe de réglages. Un client plus ancien ne connaît pas tous les champs, et peut avoir lu une valeur inconnue rabattue sur une autre : il n'envoie que ce que l'utilisateur a changé.
+
+- **Champ absent : inchangé.** `null` n'est pas une absence : c'est une valeur (« aucun quota »), refusée là où elle n'a pas de sens.
+- Le serveur lit les réglages actuels et écrit dans le même travail de base : deux admins qui changent deux champs en même temps gardent leurs deux changements.
+- Ce qui dépend d'un autre réglage se juge sur le résultat (quota total imposé par l'environnement). Une seule valeur refusée, et rien ne change.
+- Une requête sans aucun champ, ou avec les valeurs déjà réglées, répond `ack`, n'écrit rien et n'annonce rien. Le droit est vérifié d'abord, comme pour les autres.
+- Une requête qui ne porte qu'un réglage l'exige : sans `password`, `set_server_password` est `malformed_message`, et non « serveur public » ; de même `move_channel` sans `category_id`.
+- Une **liste** est un seul réglage, remplacé en entier (domaines, liens du profil, rôles d'une action).
 
 ### Faire évoluer le protocole
 
 - **Ajout** : un message, un champ avec une valeur par défaut, ou une valeur d'une liste ci-dessus. `PROTOCOL_VERSION` augmente, `OLDEST_PROTOCOL_VERSION` ne bouge pas.
 - **Valeurs fermées** : celles qui n'ont que deux états (`FeatureState`, `GifLibraryState`, `PinState`, `ServerMute`, `SpeechRight`, `ShareAudio`, `ChannelFormatting`, parole en cours, page complète ou non…), ainsi que `BanExpiry`, `SettingsScope` et le média d'une note de lecture. Une valeur de plus y serait mal formée pour un ancien client : on ajoute un champ, un type ou un genre de message à côté.
 - **Genre de canal ou de conversation** : le client retire le canal ou la conversation de ses listes, mais ne reconnaît pas ce qui s'y passe ensuite (messages, non-lus, `conversation_updated`, qui ne dit pas le genre). Un serveur qui ajoute un genre n'envoie donc rien de ces lieux à un client plus ancien, dont il connaît la version par `auth`.
+- **Réglage de plus dans un groupe** : un champ de plus dans `…Edit`, absent par défaut ; les anciens clients ne l'écrasent pas.
+- **Élément de liste de plus** (site d'un lien du profil, par exemple) : l'ancien client l'a retiré à la lecture et renvoie la liste sans lui. Le serveur qui l'ajoute garde donc, à l'écriture, les éléments que la version de ce client ne connaît pas.
 - **Bornes** : une longueur, un nombre ou une taille de liste au-dessus du maximum connu reste mal formé. Un serveur qui relève un maximum ne l'envoie pas à un client plus ancien, dont il connaît la version par `auth` ; sinon, c'est une rupture.
+- **Version de l'autre côté** : rien n'en dépend encore, la session ne la garde donc pas après `auth`. Le premier message à retenir l'ajoute à la session ouverte (`net::handshake::Authenticated`, et `OnlineSession` si le tri dépend du lieu), et au programme accepté (`music::handle::Program`).
 - **Rupture** : retirer ou renommer un message ou un champ, en changer le sens, rendre un champ obligatoire. `OLDEST_PROTOCOL_VERSION` augmente.
 
 ## Types partagés
@@ -807,7 +827,7 @@ Sous un message, la carte ou l'image de son premier lien, obtenue par le serveur
 | S → C | `link_preview_moderated` | `channel_id`, `message_id` | à l'auteur seul, s'il est connecté : un modérateur a retiré l'aperçu de son message, pour le bandeau (F395) ; jamais quand l'auteur l'a retiré lui-même, admin compris (F394 : rien n'est annoncé) |
 | C → S | `remove_link_preview` | `message_id` | retire l'aperçu du message pour tous : son auteur, ou, dans un canal, qui a `moderate_messages` et peut le lire (F394, F395) |
 | C → S | `get_link_preview_settings` | | admin : demande les réglages |
-| C → S | `set_link_preview_settings` | `state`, `allowed_domains`, `blocked_domains` | admin : remplace les trois réglages (F398) |
+| C → S | `set_link_preview_settings` | `state`, `allowed_domains`, `blocked_domains` | admin : change les réglages présents (F398 ; « Réglages changés en partie ») |
 | S → C | `link_preview_settings` | `state: <FeatureState>`, `allowed_domains`, `blocked_domains` (`LinkPreviewSettings`) | aux admins : réponse à `get_link_preview_settings`, juste après son `ack`, et diffusion après chaque changement |
 
 - **Premier lien** (F382) : celui que rend `text::first_link`, la même fonction côté serveur et côté client, sur le document de `text::parse` (canal avec mise en forme) ou de `text::plain` (sans mise en forme : un lien entre accents graves compte, et il n'y a pas de spoiler). Elle rend aussi le rang du spoiler qui contient le lien, compté comme le client compte les spoilers à révéler ; le serveur ne le transmet pas : le client décide seul du masquage (F393).
@@ -818,7 +838,7 @@ Sous un message, la carte ou l'image de son premier lien, obtenue par le serveur
 - **Téléchargement sans jeton** : `GET /previews/…` sans jeton valide répond `404`, pas `401` : la réponse ne dit jamais si une image d'aperçu existe (F428).
 - **`remove_link_preview`**, dans l'ordre : message que l'on ne lit pas, ou inconnu, `not_found` (un admin qui n'est pas participant d'une conversation y compris, F330) ; aperçu d'un autre sans `moderate_messages`, ou d'un admin sans l'être, `forbidden` ; dans une conversation, aperçu d'un autre, `forbidden` à tous, admins compris (F395). Aucun aperçu à retirer (le message n'en a pas, pas encore, n'en aura pas, déjà retiré, ou aperçus désactivés) : `ack` sans effet, rien n'est diffusé ; la réponse ne dit rien d'un chargement (F424). Sinon `ack`, l'aperçu est retiré pour de bon (seuls le lien et l'état restent, ses images sont effacées du disque, `GET /previews/…` répond `404`), `link_preview_removed` à ceux qui lisent le message, puis, si c'est un admin qui a retiré l'aperçu d'un autre, `link_preview_moderated` à l'auteur s'il est connecté (rien n'est gardé pour plus tard). Le message ne change pas et ne passe pas « modifié » ; un aperçu retiré ne revient pas pour le même lien.
 - **Modification du message** (F397) : `edit_message` compare le premier lien de l'ancien texte et celui du nouveau. Même lien : rien ne bouge (l'aperçu reste, un aperçu retiré le reste, un échec n'est pas retenté, aucun site n'est contacté). Lien changé : après `message_edited`, `link_preview_removed` aux lecteurs si un aperçu était montré, ses images sont effacées, et le nouveau lien est chargé comme celui d'un nouveau message (`link_preview_added` ensuite, débit du membre compté). Plus de lien : l'aperçu disparaît de même. Un chargement en cours pour l'ancien lien n'est jamais écrit. Aperçus désactivés, l'ancien aperçu part de même mais rien n'est annoncé (aucun `link_preview_removed`) ; réactivés, le message n'a plus que l'aperçu de son nouveau lien.
-- **Réglages** (F398, F399) : `get_link_preview_settings` et `set_link_preview_settings` sont réservés aux admins (`forbidden` pour un membre, rien ne change). `set_link_preview_settings` remplace les trois réglages ; un domaine que le serveur ne garderait pas tel quel (étiquette `xn--` qui ne se décode pas, par exemple) est refusé `malformed_message`, comme un domaine que le type refuse (le client affiche « Domaine invalide. »). Après chaque changement, d'un client ou de la configuration, `link_preview_settings` va aux admins connectés, celui qui a changé compris ; si l'état a changé, `server_features_changed` va à tous. Désactivés : aucun aperçu n'est chargé, écrit ni envoyé (`link_preview` à `null` partout), `GET /previews/…` répond `404`, rien n'est effacé ; réactivés, ils reviennent. Une liste changée vaut pour les chargements suivants, les aperçus déjà là restent.
+- **Réglages** (F398, F399) : `get_link_preview_settings` et `set_link_preview_settings` sont réservés aux admins (`forbidden` pour un membre, rien ne change). `set_link_preview_settings` change les réglages présents, chaque liste en entier ; un domaine que le serveur ne garderait pas tel quel (étiquette `xn--` qui ne se décode pas, par exemple) est refusé `malformed_message`, comme un domaine que le type refuse (le client affiche « Domaine invalide. »). Après chaque changement, d'un client ou de la configuration, `link_preview_settings`, relu à son tour d'annonce, va aux admins connectés, celui qui a changé compris ; si l'état a changé, `server_features_changed` va à tous. Désactivés : aucun aperçu n'est chargé, écrit ni envoyé (`link_preview` à `null` partout), `GET /previews/…` répond `404`, rien n'est effacé ; réactivés, ils reviennent. Une liste changée vaut pour les chargements suivants, les aperçus déjà là restent.
 - **Domaines** (F398) : un domaine couvre lui-même et ses sous-domaines, comparé étiquette par étiquette, le point final d'un nom retiré. Liste autorisée non vide : seuls les liens de ses domaines ont un aperçu ; un lien écrit avec une adresse IP n'appartient à aucun domaine. La liste bloquée l'emporte toujours, et vaut pour chaque requête d'un chargement : le lien, chaque redirection, l'image. Les listes s'ajoutent aux adresses refusées (F405), jamais à leur place.
 
 ## Catégories et canaux (F10, F11, F13)
@@ -833,7 +853,7 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `delete_category` | `category_id`, `confirmed` | ses canaux passent hors catégorie ; ce qu'ils suivaient vient alors du serveur (F613) |
 | `create_channel` | `category_id` (null = hors catégorie), `name`, `channel_type` | canal ajouté en dernière position ; il suit tous les réglages de sa catégorie, ou du serveur (F611) |
 | `rename_channel` | `channel_id`, `name` | |
-| `move_channel` | `channel_id`, `category_id`, `position`, `confirmed` | déplacement éventuel vers une autre catégorie : le canal garde ses valeurs propres et prend, pour le reste, celles du nouvel endroit (F613) |
+| `move_channel` | `channel_id`, `category_id` (null = hors catégorie ; obligatoire), `position`, `confirmed` | déplacement éventuel vers une autre catégorie : le canal garde ses valeurs propres et prend, pour le reste, celles du nouvel endroit (F613) |
 | `delete_channel` | `channel_id` | supprime aussi son historique et ses fichiers ; les présents dans un canal vocal supprimé le quittent (`voice_left`, `deleted`) |
 
 Après un changement, le serveur envoie la disposition complète, sans les canaux qu'elle ne voit pas, à chaque session pour qui quelque chose y change :
@@ -1196,12 +1216,12 @@ Réservés aux admins (`forbidden` sinon).
 
 | Sens | Message | Champs | Effet |
 | --- | --- | --- | --- |
-| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null`, `alert_percent: <AlertPercent>` | `file_limits_changed` diffusé à tous |
+| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null`, `alert_percent: <AlertPercent>`, chacun facultatif | change les limites présentes (« Réglages changés en partie ») ; `file_limits_changed` diffusé à tous si une limite a changé |
 | C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
 | S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
 | S → C | `gif_library_changed` | `state` | remplace `gif_library` du `welcome` |
 
-`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas et le seuil d'alerte ne sont envoyés qu'aux admins, dans `storage`. Quand le quota total est fixé par l'environnement (`total_quota_source: "environment"` dans `storage`), `set_storage_limits` répond `total_quota_locked` si `total_quota_bytes` diffère de sa valeur (`null` compris) ; avec la même valeur, les autres champs s'appliquent (F271). L'ordre des vérifications : droits (`forbidden`), quota verrouillé (`total_quota_locked`), puis valeurs que la base porte (`malformed_message`). Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
+`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas et le seuil d'alerte ne sont envoyés qu'aux admins, dans `storage`. Quand le quota total est fixé par l'environnement (`total_quota_source: "environment"` dans `storage`), `set_storage_limits` répond `total_quota_locked` si `total_quota_bytes` diffère de sa valeur (`null` compris) ; absent ou avec la même valeur, les autres champs s'appliquent (F271). L'ordre des vérifications : droits (`forbidden`), quota verrouillé (`total_quota_locked`), puis valeurs que la base porte (`malformed_message`). Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
 
 Fichier de configuration : `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` sont des réglages des canaux (« Configuration ») ; une section `[storage]`, facultative, avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `alert_percent` (seuil de l'alerte, entier de 1 à 100, 80 par défaut, toujours présent dans un fichier rendu, F267), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Un canal dont `keep_files` et `keep_messages` valent tous deux `"forever"` n'est jamais nettoyé automatiquement (F270) : c'est le réglage « aucun nettoyage automatique », par défaut ; il n'y a pas d'autre réglage pour cela. Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
 
@@ -1375,7 +1395,7 @@ Messages de la version 12, en plus de `set_video_views` (« Partage d'écran »)
 | C → S | `update_share` | `source: ShareSource`, `audio: ShareAudio` | mon partage change de source ou de son sans s'arrêter ; ni ses spectateurs ni sa place parmi les 3 du canal ne changent (F456) | T168 |
 | C → S | `start_webcam` | | allume ma webcam dans mon canal vocal (F470) | T170 |
 | C → S | `stop_webcam` | `user_id` | éteint la mienne, ou celle d'un autre avec `moderate_voice` (F477) | T170 |
-| C → S | `set_video_limits` | `limits: VideoLimits` | change toutes les limites des vidéos, admins (F470, F472, F473) | T172 |
+| C → S | `set_video_limits` | `limits: VideoLimits` | change les limites présentes dans `limits`, admins (F470, F472, F473 ; « Réglages changés en partie ») | T172 |
 | S → C | `share_updated` | `share: ShareInfo` | le partage tel qu'il est maintenant ; à ceux qui voient le canal (F456) | T168 |
 | S → C | `webcam_started` | `user_id`, `channel_id` | à ceux qui voient le canal | T170 |
 | S → C | `webcam_stopped` | `user_id`, `channel_id`, `reason: ShareStopReason` | à ceux qui voient le canal (F476, F477) | T170 |
@@ -1388,7 +1408,7 @@ Refus prévus : `forbidden` (droit), `webcam_limit_reached` (le canal porte déj
 
 - **Allumer sa webcam** (F470) : `start_webcam` → `ack`, `webcam_started` diffusé. Une par personne, en plus de son partage s'il y en a un : l'un s'arrête sans toucher à l'autre (F457). Dans l'ordre : hors vocal, `invalid_state` ; droit refusé, `forbidden` ; déjà allumée, `invalid_state` ; canal qui porte déjà `webcams_per_channel` webcams, `webcam_limit_reached` (les partages ne comptent pas). Baisser ce nombre n'éteint rien : seules les suivantes sont refusées.
 - **Droit de webcam d'un canal** (F469, F604) : la liste `webcam` du canal, à part de celle du partage. Un changement à chaud (réglage, configuration, rôle perdu) éteint les webcams qui ne sont plus autorisées (`not_allowed`), sans toucher aux partages.
-- **Régler les limites** (F470, F472, F473, F475) : `set_video_limits` porte les six limites, qui remplacent les précédentes → `ack`. Un changement, par la requête, par le fichier ou par `apply_config`, est donné au relais puis annoncé à tous par `video_limits_changed`, dans le même tour : la dernière limite annoncée est celle que le relais applique, et personne ne reçoit une limite plus ancienne que celle de son `welcome` ou de son `view_refreshed`. Les limites déjà réglées répondent `ack` sans rien diffuser. Une valeur hors bornes : `malformed_message`.
+- **Régler les limites** (F470, F472, F473, F475) : `set_video_limits` porte celles des six limites qui changent → `ack`. Un changement, par la requête, par le fichier ou par `apply_config`, est donné au relais puis annoncé à tous par `video_limits_changed`, dans le même tour : la dernière limite annoncée est celle que le relais applique, et personne ne reçoit une limite plus ancienne que celle de son `welcome` ou de son `view_refreshed`. Les limites déjà réglées répondent `ack` sans rien diffuser. Une valeur hors bornes : `malformed_message`.
 - **Éteindre une webcam** (F476, F477) : `stop_webcam` par son propriétaire (`stopped`) ou par qui a `moderate_voice` (`stopped_by_admin`), ce qui n'empêche pas de la rallumer ; celle d'un autre sans ce droit, ou d'un admin sans l'être : `forbidden` ; webcam éteinte : `not_found`. Perdre le droit l'éteint (`not_allowed`). Tout départ du canal, quelle qu'en soit la cause, arrête d'abord le partage puis la webcam (`left_voice`), puis envoie le `voice_left`. Le serveur ne rallume jamais une webcam et n'en garde rien en base. La perte de la seule session `screen` ne l'éteint pas : l'envoi reprend avec la session suivante. Comme pour un partage, celui qui ne voit plus le canal, réservé ou supprimé, ne reçoit pas `webcam_stopped` : il l'oublie avec le canal, au `layout_changed`.
 - **Contrôle d'une webcam** (F473, F474) : celui des partages (« Contrôle des images »), avec ses propres limites. Version pleine : `webcam_definition`, 33 images par seconde (30 et 10 % de marge, rythme fixe `WEBCAM_FRAME_RATE`), `webcam_bitrate`. Version légère : 640×360, 17 images par seconde, 500 kbit/s. Définition baissée : 2 secondes de délai ; débit baissé : tout de suite.
 - **Qui regarde un partage** (F460) : `share_watchers` porte la liste entière, par identifiant croissant, et part à chaque changement de cette liste. Un partage qui démarre n'a personne, sans message ; à `share_stopped`, le client oublie la liste, sans message non plus. Une liste vide dit que la dernière personne est partie. Changer de version ou mettre en pause n'envoie rien. Le serveur filtre à l'envoi : le partageur, et qui a `moderate_voice` et voit le canal, en vocal ou non (F600). Les listes non vides qu'une session a le droit de voir suivent son `welcome` et chaque `view_refreshed` : le client repart alors de zéro. Qui gagne ce droit les reçoit donc aussitôt ; qui le perd n'en reçoit plus et oublie celles qu'il avait à son `view_refreshed`. Une webcam n'a pas de liste.
@@ -1574,7 +1594,7 @@ Un champ qui peut valoir `null` doit être présent.
 | `ban` | `user_id`, `duration: BanDuration` | bannit l'identité (pas l'IP) ; si elle est connectée, elle quitte le vocal (`voice_left`, `banned`) et reçoit `disconnected` (`banned`) ; ses connexions suivantes reçoivent `banned` avec la date de fin |
 | `unban` | `public_key: PublicKey` | lève le bannissement de cette identité, connue ou non ; elle peut revenir aussitôt. Clé non bannie : `not_found` |
 | `set_server_name` | `name` | `server_renamed` diffusé |
-| `set_server_password` | `password` (null = serveur public) | `server_access_changed` diffusé ; les sessions ouvertes restent connectées |
+| `set_server_password` | `password` (null = serveur public ; obligatoire) | `server_access_changed` diffusé ; les sessions ouvertes restent connectées |
 
 Serveur → client :
 
@@ -1658,7 +1678,8 @@ Règles :
 | `code` | Champs | Sens |
 | --- | --- | --- |
 | `unsupported_version` | `server_version` | version du client sous le minimum du serveur : c'est le client qu'il faut mettre à jour |
-| `malformed_message` | | JSON invalide, type inconnu, valeur inconnue ou hors bornes |
+| `malformed_message` | | JSON invalide, champ absent, valeur inconnue ou hors bornes |
+| `unsupported_request` | | type de requête que ce serveur ne connaît pas : le client est plus récent (F624) |
 | `auth_required` | | message autre que `auth` avant l'authentification |
 | `already_authenticated` | | `auth` reçu après `welcome` |
 | `authentication_failed` | | signature ou clé publique invalide |
@@ -1722,11 +1743,13 @@ Version 16 : aucun code de plus. `forbidden` vaut aussi pour `fetch_offline_memb
 
 Version 17 : `role_cycle`, `channel_would_open`, `holds_hidden_channel`, `channel_would_be_hidden`, `confirmation_required`.
 
+Version 18 : `unsupported_request`.
+
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## Versions du protocole
 
-- **18** : ajoute la compatibilité entre versions (F622, F623 ; « Compatibilité entre versions ») et lie la signature d'un membre au certificat du serveur (F625). Aucun message n'est ajouté ni retiré. C'est aussi la version la plus ancienne acceptée : tout ce qui est en version 17 ou moins reçoit `unsupported_version`.
+- **18** : ajoute la compatibilité entre versions (F622, F623 ; « Compatibilité entre versions ») et lie la signature d'un membre au certificat du serveur (F625). Aucun message n'est ajouté ni retiré. Une requête illisible est refusée avec son `request_id`, et `unsupported_request` s'ajoute (F624) ; dans `set_storage_limits`, `set_video_limits` et `set_link_preview_settings`, un champ absent laisse le réglage tel quel. C'est aussi la version la plus ancienne acceptée : tout ce qui est en version 17 ou moins reçoit `unsupported_version`.
 - **17** : remplace « membre ou admin » par des rôles : leur liste, leurs droits, qui les porte (F592 à F600 ; « Rôles »). Elle retire `set_role`, `role_changed` et le champ `role`.
 - **16** : a ajouté pour les admins les membres hors ligne, avec la date de leur dernier passage, et les bannissements (F584, F586 ; « Membres hors ligne et bannissements »).
 - **15** : a séparé la musique et les vidéos d'un canal vocal, chacune avec sa file de 200 éléments, annoncé les files par différences, retiré le volume commun et préparé la musique retenue, la note d'une playlist et les refus de YouTube (F514 à F564 ; « Musique et vidéos », « Programme de musique ») ; `history` nomme aussi les épinglés.

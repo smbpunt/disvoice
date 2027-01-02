@@ -67,7 +67,7 @@ pub fn quotas(total: Option<u64>, member: Option<u64>) -> StorageLimits {
 
 /// `set_storage_limits`.
 pub async fn set_limits(session: &mut Session, limits: StorageLimits) -> Result<(), ErrorCode> {
-    ask(session, FileRequest::SetStorageLimits(limits)).await
+    ask(session, FileRequest::SetStorageLimits(limits.into())).await
 }
 
 /// How long this channel keeps its files and its messages, agreed to where it

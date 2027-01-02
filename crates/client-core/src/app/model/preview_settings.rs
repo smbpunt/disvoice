@@ -74,7 +74,7 @@ impl AppModel {
             Ok((next, entry)) => {
                 panel.previews.error = None;
                 panel.previews.sending(next.clone(), entry);
-                let message = LinkPreviewRequest::SetLinkPreviewSettings(next);
+                let message = LinkPreviewRequest::SetLinkPreviewSettings(next.into());
                 vec![request(server, message, PreviewSettingsRequest::Write)]
             }
             Err(refusal) => {

@@ -2,7 +2,7 @@
 //! administration.
 
 use disvoice_protocol::{
-    ClientMessage, FeatureState, LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings,
+    ClientMessage, Edit, FeatureState, LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings,
     PreviewDomain, PreviewDomains, ServerAccess, ServerMessage, ThemeRequest,
 };
 
@@ -70,7 +70,10 @@ fn domain(harness: &Harness, list: DomainList, name: &str) -> Option<ConfirmView
 fn lists(message: Option<&ClientMessage>) -> Option<(PreviewDomains, PreviewDomains)> {
     match message {
         Some(ClientMessage::LinkPreview(LinkPreviewRequest::SetLinkPreviewSettings(sent))) => {
-            Some((sent.allowed_domains.clone(), sent.blocked_domains.clone()))
+            match (&sent.allowed_domains, &sent.blocked_domains) {
+                (Edit::To(allowed), Edit::To(blocked)) => Some((allowed.clone(), blocked.clone())),
+                _ => None,
+            }
         }
         _ => None,
     }

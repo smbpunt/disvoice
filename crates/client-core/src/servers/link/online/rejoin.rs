@@ -119,6 +119,7 @@ impl Online<'_> {
             | ErrorCode::Forbidden
             | ErrorCode::UnsupportedVersion { .. }
             | ErrorCode::MalformedMessage
+            | ErrorCode::UnsupportedRequest
             | ErrorCode::AuthRequired
             | ErrorCode::AlreadyAuthenticated
             | ErrorCode::AuthenticationFailed

@@ -6,10 +6,10 @@
 //! erases nothing; a new list applies to the next loads only.
 
 use disvoice_protocol::{
-    ErrorCode, LinkPreviewEvent, LinkPreviewSettings, PreviewDomains, ServerMessage,
+    Edit, ErrorCode, LinkPreviewEvent, LinkPreviewSettingsEdit, PreviewDomains, ServerMessage,
 };
 
-use super::domains::{DomainLists, is_canonical};
+use super::domains::is_canonical;
 use super::settings::{PreviewSettings, PreviewSettingsReader, PreviewSettingsWriter};
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
@@ -29,49 +29,68 @@ pub(crate) async fn get(context: &Context, caller: Caller) -> Result<(), ErrorCo
     sent.await.map_err(internal)
 }
 
-/// `set_link_preview_settings`: replaces the three settings. A domain that
-/// is not in the form the server keeps is refused (`malformed_message`,
-/// like a domain that the protocol refuses), nothing changed.
+/// `set_link_preview_settings`: changes the settings that the request holds;
+/// those already set change nothing and tell nobody. A domain that is not in
+/// the form the server keeps is refused (`malformed_message`, like a domain
+/// that the protocol refuses), nothing changed.
 pub(crate) async fn set(
     context: &Context,
     caller: Caller,
-    wanted: LinkPreviewSettings,
+    edit: LinkPreviewSettingsEdit,
 ) -> Result<(), ErrorCode> {
     let judge = rights::authorize_preview_settings;
     let changed = context
         .run_if(caller.user_id, judge, move |store| {
-            let domains = DomainLists {
-                allowed: canonical(wanted.allowed_domains)?,
-                blocked: canonical(wanted.blocked_domains)?,
-            };
-            let state = wanted.state;
+            check_form(&edit.allowed_domains)?;
+            check_form(&edit.blocked_domains)?;
             store.atomically(|store| {
                 let before = store.preview_settings()?;
-                store.set_preview_state(state)?;
-                store.set_preview_domains(&domains)?;
-                Ok::<_, ErrorCode>(before.state() != state)
+                let after = PreviewSettings::from_wire(edit.applied_to(before.to_wire()));
+                if after == before {
+                    return Ok::<_, ErrorCode>(None);
+                }
+                store.set_preview_state(after.state())?;
+                store.set_preview_domains(after.domains())?;
+                let state_changed = after.state() != before.state();
+                Ok(Some((after, state_changed)))
             })
         })
         .await?;
-    publish(context, changed).await
+    match changed {
+        Some((written, state_changed)) => publish(context, Some(written), state_changed).await,
+        None => Ok(()),
+    }
 }
 
-/// The domains of a request, each in the form the server keeps.
-fn canonical(domains: PreviewDomains) -> Result<PreviewDomains, ErrorCode> {
-    if domains.as_slice().iter().all(is_canonical) {
-        Ok(domains)
-    } else {
-        Err(ErrorCode::MalformedMessage)
+/// Refuses a list of a request if one of its domains is not in the form the
+/// server keeps.
+fn check_form(list: &Edit<PreviewDomains>) -> Result<(), ErrorCode> {
+    match list {
+        Edit::To(domains) if !domains.as_slice().iter().all(is_canonical) => {
+            Err(ErrorCode::MalformedMessage)
+        }
+        Edit::To(_) | Edit::Unchanged => Ok(()),
     }
 }
 
 /// Tells a change of the settings: `link_preview_settings` to the admins,
-/// and `server_features_changed` to everyone if `state_changed` (F399).
-pub(crate) async fn publish(context: &Context, state_changed: bool) -> Result<(), ErrorCode> {
-    let settings = read(context).await?;
-    let message = settings_message(&settings);
-    let sent = context.hub.broadcast(Scope::PreviewSettings, message);
-    sent.await.map_err(internal)?;
+/// and `server_features_changed` to everyone if `state_changed` (F399). If they
+/// cannot be read again, `written` is told rather than nothing, when known.
+pub(crate) async fn publish(
+    context: &Context,
+    written: Option<PreviewSettings>,
+    state_changed: bool,
+) -> Result<(), ErrorCode> {
+    let read = async {
+        let stored = read(context).await;
+        stored.or_else(|error| written.ok_or(error))
+    };
+    let send = async |settings| {
+        let message = settings_message(&settings);
+        let sent = context.hub.broadcast(Scope::PreviewSettings, message);
+        sent.await.map_err(internal)
+    };
+    context.announcements.in_turn(read, send).await?;
     if state_changed {
         crate::direct::publish_features(context).await?;
     }

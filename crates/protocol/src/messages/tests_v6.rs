@@ -168,7 +168,7 @@ fn gif_requests() -> Vec<FileRequest> {
 
 fn storage_requests() -> Vec<FileRequest> {
     vec![
-        FileRequest::SetStorageLimits(limits()),
+        FileRequest::SetStorageLimits(limits().into()),
         FileRequest::SetGifLibrary {
             state: GifLibraryState::Disabled,
         },

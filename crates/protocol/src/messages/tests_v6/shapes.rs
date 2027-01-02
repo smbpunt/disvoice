@@ -222,7 +222,7 @@ fn settings_shapes() {
                "scope": {"kind": "channel", "channel_id": 2},
                "setting": "keep_files", "keep_files": "days_7", "confirmed": null}),
     );
-    let limits = ClientMessage::Files(FileRequest::SetStorageLimits(limits()));
+    let limits = ClientMessage::Files(FileRequest::SetStorageLimits(limits().into()));
     assert_frame(
         limits,
         json!({"request_id": 1, "type": "set_storage_limits", "max_file_bytes": 20_971_520,
@@ -233,7 +233,7 @@ fn settings_shapes() {
                       "total_quota_bytes": 0, "member_quota_bytes": null,
                       "alert_percent": 80});
     assert!(serde_json::from_value::<ClientFrame>(zero).is_err());
-    // F267: the threshold goes from 1 to 100 %, and is required.
+    // F267: the threshold goes from 1 to 100 %, and is never `null`.
     let threshold = |percent: Value| {
         json!({"request_id": 1, "type": "set_storage_limits", "max_file_bytes": 20_971_520,
                "total_quota_bytes": null, "member_quota_bytes": null, "alert_percent": percent})

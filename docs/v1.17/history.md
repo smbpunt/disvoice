@@ -39,3 +39,10 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Limites** : vrai conteneur non essayé (T286.1) ; SQLite redonne le numéro du dernier canal supprimé, contourné dans `mirror/` seulement (T295) ; un fichier d'ancien format n'est converti qu'au démarrage suivant.
   - **Revue** : `code-review medium`, six remarques corrigées ; code lu par l'orchestrateur.
   - **Vérification** : 7 622 tests verts, trois clippy, délai vocal 76,0 ms.
+- [x] **T288** — Le serveur devant un client d'une autre version (dev senior, sensible).
+  - **Fait le 02/01/2027** : une requête d'un type inconnu reçoit `unsupported_request`, une requête illisible `malformed_message`, avec leur `request_id` (`protocol/src/requested.rs`) ; la session reste ouverte.
+  - **Réglages** : dans `set_storage_limits`, `set_video_limits` et `set_link_preview_settings`, un champ absent laisse le réglage tel quel (`Edit<T>`, `messages/edits.rs`), `null` reste une valeur ; lecture et écriture dans le même travail de base. `set_server_password` sans `password` et `move_channel` sans `category_id` sont refusés.
+  - **F624** : `bad_frames_after_welcome_keep_the_session`, `what_cannot_be_read_keeps_its_number`, et les sept tests de `partial_settings.rs` (vrai serveur), dont `two_admins_at_once_keep_both_changes` et `a_locked_quota_is_judged_on_the_result`.
+  - **Limites** : le client envoie encore tout le groupe (T289) ; la version de l'autre côté n'est pas gardée en session, `PROTOCOL.md` dit où la mettre.
+  - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur.
+  - **Vérification** : 7 636 tests verts, trois clippy, délai vocal 66,9 ms.

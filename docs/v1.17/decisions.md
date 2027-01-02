@@ -39,3 +39,5 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X267** (T284) — Remettre une copie efface du disque, au premier démarrage, les fichiers envoyés depuis : le message et le README demandent de copier d'abord tout le dossier de données.
 - **X268** (T286) — Un fichier sans droit d'écriture est respecté, même si son dossier permettrait de le remplacer ; un fichier monté seul n'est pas réécrit sur place, une coupure le laisserait tronqué.
 - **X269** (T286) — Un bloc retiré dont l'`id` n'a jamais pu être écrit garde son canal, avec un avertissement : ce peut être un renommage.
+- **X270** (T288) — Une requête sans aucun champ, ou avec les valeurs déjà réglées, répond `ack` après le contrôle du droit, sans rien écrire ni annoncer.
+- **X271** (T288) — Une liste (domaines, liens du profil, rôles d'une action) est un seul réglage, remplacé en entier ; le serveur qui ajoute un genre d'élément garde ceux que l'ancien client ne connaît pas.

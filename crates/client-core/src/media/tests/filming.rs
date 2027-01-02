@@ -168,7 +168,7 @@ async fn lowered_limits_apply_to_the_videos_under_way() {
         ..VideoLimits::default()
     };
     bob.request(ClientMessage::Video(VideoRequest::SetVideoLimits {
-        limits,
+        limits: limits.into(),
     }))
     .await;
     let lowered = Instant::now();

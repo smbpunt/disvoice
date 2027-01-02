@@ -68,6 +68,7 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         ErrorCode::Internal => "erreur interne du serveur ; réessayer plus tard.".to_owned(),
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed
@@ -226,6 +227,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         }
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

@@ -18,7 +18,6 @@ use disvoice_protocol::{
 use raw_common::{Raw, Received};
 use screen_common::frames::frames_from;
 use screen_common::{KBPS, MEDIA_WAIT, Part, ScreenClient, screen_offer, seated, share, watch};
-use tokio_tungstenite::tungstenite::Message;
 use voice_common::{Member, full_view, set_views, start};
 
 /// A client speaking version 11 (0.10.0) receives `unsupported_version` with
@@ -40,7 +39,7 @@ async fn version_eleven_clients_are_refused() {
 }
 
 /// Out of the bounds of their types, the requests of version 12 are
-/// `malformed_message`; so are those it removed.
+/// `malformed_message`; those it removed are no longer known.
 #[tokio::test]
 async fn frames_out_of_bounds_are_malformed() {
     let server = start().await;
@@ -63,16 +62,16 @@ async fn frames_out_of_bounds_are_malformed() {
         views(&vec![view(0, 0); 20].join(",")),
         limits(45, 8),
         limits(30, 17),
-        r#""type":"watch_share","user_id":1"#.to_owned(),
-        r#""type":"unwatch_share""#.to_owned(),
         r#""type":"sdp_offer","session":"screen","sdp":"v=0""#.to_owned(),
     ] {
-        let frame = format!(r#"{{"request_id":900,{body}}}"#);
-        raw.send_raw(Message::text(frame)).await;
-        let ServerMessage::Error { error, .. } = raw.error().await else {
-            unreachable!()
-        };
+        let error = raw.refusal(&body).await;
         assert_eq!(error, ErrorCode::MalformedMessage, "{body}");
+    }
+    for body in [
+        r#""type":"watch_share","user_id":1"#,
+        r#""type":"unwatch_share""#,
+    ] {
+        assert_eq!(raw.refusal(body).await, ErrorCode::UnsupportedRequest);
     }
 }
 

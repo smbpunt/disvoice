@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest,
-    PlaybackRequest, PriorityRequest, ServerMessage, SettingsRequest, VideoRequest,
-    VoiceLeaveReason,
+    PlaybackRequest, PriorityRequest, ServerMessage, SettingsRequest, Unreadable, UnreadableFrame,
+    VideoRequest, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -95,6 +95,18 @@ async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> Server
         Err(error) => ServerMessage::Error {
             request_id: Some(request_id),
             error,
+        },
+    }
+}
+
+/// Answer to a frame that cannot be read: its request is refused, for the
+/// client not to wait for nothing (F624).
+fn refusal_of(frame: UnreadableFrame) -> ServerMessage {
+    ServerMessage::Error {
+        request_id: frame.request_id,
+        error: match frame.why {
+            Unreadable::UnknownType => ErrorCode::UnsupportedRequest,
+            Unreadable::Malformed => ErrorCode::MalformedMessage,
         },
     }
 }
@@ -252,12 +264,9 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local
             incoming = receive(ws) => {
                 let reply = match incoming {
                     Incoming::Closed => break,
-                    Incoming::Malformed => {
+                    Incoming::Unreadable(frame) => {
                         slow_down(&mut throttle).await;
-                        Some(ServerMessage::Error {
-                            request_id: None,
-                            error: ErrorCode::MalformedMessage,
-                        })
+                        Some(refusal_of(frame))
                     }
                     Incoming::Frame(frame) => {
                         slow_down(&mut throttle).await;

@@ -1,7 +1,8 @@
 //! WebSocket frames: JSON serialization of the protocol messages.
 
 use disvoice_protocol::{
-    ClientFrame, MAX_FRAME_BYTES, RequestId, ServerMessage, is_accepted_version,
+    ClientFrame, MAX_FRAME_BYTES, RequestId, ServerMessage, Unreadable, UnreadableFrame,
+    is_accepted_version, read_client_frame,
 };
 use futures_util::{SinkExt, StreamExt};
 use hyper::upgrade::Upgraded;
@@ -18,8 +19,9 @@ pub(crate) type Ws = WebSocketStream<TokioIo<Upgraded>>;
 pub(crate) enum Incoming {
     /// Valid frame.
     Frame(ClientFrame),
-    /// Unreadable frame (invalid JSON, binary, out-of-bounds value).
-    Malformed,
+    /// Unreadable frame (invalid JSON, binary, unknown type, out-of-bounds
+    /// value).
+    Unreadable(UnreadableFrame),
     /// Connection closed or in error.
     Closed,
 }
@@ -32,12 +34,15 @@ pub(crate) fn websocket_config() -> WebSocketConfig {
 }
 
 /// Decodes the text of a client frame.
-pub(crate) fn decode(text: &str) -> Incoming {
-    match serde_json::from_str(text) {
-        Ok(frame) => Incoming::Frame(frame),
-        Err(_) => Incoming::Malformed,
-    }
+fn decode(text: &str) -> Incoming {
+    read_client_frame(text).map_or_else(Incoming::Unreadable, Incoming::Frame)
 }
+
+/// A binary frame: no message is one.
+const BINARY: Incoming = Incoming::Unreadable(UnreadableFrame {
+    request_id: None,
+    why: Unreadable::Malformed,
+});
 
 /// `auth` of a protocol version that is no longer accepted, which may not
 /// decode as a frame of this one: the number of its request.
@@ -73,7 +78,7 @@ async fn next_text(ws: &mut Ws) -> Received {
 pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
     match next_text(ws).await {
         Received::Text(text) => decode(text.as_str()),
-        Received::Binary => Incoming::Malformed,
+        Received::Binary => BINARY,
         Received::Closed => Incoming::Closed,
     }
 }
@@ -84,12 +89,12 @@ pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
 pub(crate) async fn receive_auth(ws: &mut Ws) -> Result<Incoming, RequestId> {
     match next_text(ws).await {
         Received::Text(text) => match decode(text.as_str()) {
-            Incoming::Malformed => {
-                outdated_auth(text.as_str()).map_or(Ok(Incoming::Malformed), Err)
+            Incoming::Unreadable(frame) => {
+                outdated_auth(text.as_str()).map_or(Ok(Incoming::Unreadable(frame)), Err)
             }
             incoming => Ok(incoming),
         },
-        Received::Binary => Ok(Incoming::Malformed),
+        Received::Binary => Ok(BINARY),
         Received::Closed => Ok(Incoming::Closed),
     }
 }
@@ -126,11 +131,9 @@ mod tests {
             decode(r#"{"request_id":1,"type":"leave_voice"}"#),
             Incoming::Frame(_)
         ));
-        assert!(matches!(decode("{"), Incoming::Malformed));
-        assert!(matches!(
-            decode(r#"{"request_id":1,"type":"nope"}"#),
-            Incoming::Malformed
-        ));
+        for text in ["{", r#"{"request_id":1,"type":"nope"}"#] {
+            assert!(matches!(decode(text), Incoming::Unreadable(_)), "{text}");
+        }
     }
 
     /// An `auth` of version 7 (no `status`) gives its request; the same

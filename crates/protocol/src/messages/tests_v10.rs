@@ -79,7 +79,7 @@ fn requests() {
     let mut frame = with_type("set_link_preview_settings", settings_json());
     frame["request_id"] = json!(1);
     assert_client(
-        LinkPreviewRequest::SetLinkPreviewSettings(settings()),
+        LinkPreviewRequest::SetLinkPreviewSettings(settings().into()),
         frame,
     );
 }
@@ -104,7 +104,7 @@ fn settings_out_of_the_rules_are_refused() {
         assert!(set(fields).is_err(), "{field}: scheme");
         let mut fields = settings_json();
         fields.as_object_mut().unwrap().remove(field);
-        assert!(set(fields).is_err(), "{field}: absent");
+        assert!(set(fields).is_ok(), "{field}: absent, unchanged (F624)");
     }
     let mut fields = settings_json();
     fields["state"] = json!("on");

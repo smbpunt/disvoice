@@ -101,13 +101,8 @@ async fn unknown_values_of_a_client_are_refused_and_change_nothing() {
         r#""type":"set_status","status":"from_the_future""#,
         r#""type":"set_direct_policy","policy":"from_the_future""#,
         r#""type":"create_role","name":"a","color":"from_the_future","parent_id":3"#,
-        r#""type":"from_the_future""#,
     ] {
-        let frame = format!(r#"{{"request_id":900,{body}}}"#);
-        root.raw.send_raw(Message::text(frame)).await;
-        let ServerMessage::Error { error, .. } = root.raw.error().await else {
-            unreachable!()
-        };
+        let error = root.raw.refusal(body).await;
         assert_eq!(error, ErrorCode::MalformedMessage, "{body}");
     }
     let again = Session::open(server.local_addr(), &admin, "root").await;

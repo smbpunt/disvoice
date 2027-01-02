@@ -67,7 +67,9 @@ pub fn lines(limits: VideoLimits) -> [String; 6] {
 
 /// `set_video_limits` with these limits.
 pub async fn set(session: &mut Session, limits: VideoLimits) -> Result<(), ErrorCode> {
-    let request = VideoRequest::SetVideoLimits { limits };
+    let request = VideoRequest::SetVideoLimits {
+        limits: limits.into(),
+    };
     session.ask(ClientMessage::Video(request)).await.0
 }
 

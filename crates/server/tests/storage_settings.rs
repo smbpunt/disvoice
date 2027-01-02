@@ -56,7 +56,7 @@ fn limits_at(percent: u64) -> StorageLimits {
 /// `set_storage_limits`, then the alert it spreads (before or after the
 /// answer).
 async fn alert_after(admin: &mut Session, limits: StorageLimits) -> StorageAlert {
-    let request = ClientMessage::Files(FileRequest::SetStorageLimits(limits));
+    let request = ClientMessage::Files(FileRequest::SetStorageLimits(limits.into()));
     let (result, mut seen) = admin.ask(request).await;
     result.unwrap();
     let spread = |m: &ServerMessage| matches!(m, ServerMessage::StorageAlert { .. });

@@ -1,7 +1,7 @@
 //! Limits of the videos (F125, F470, F472, F473): the request of an admin,
 //! and what follows any change, by a request or by a configuration.
 
-use disvoice_protocol::{ErrorCode, ServerMessage, VideoEvent, VideoLimits};
+use disvoice_protocol::{ErrorCode, ServerMessage, VideoEvent, VideoLimits, VideoLimitsEdit};
 
 use crate::administration::LimitsWriter;
 use crate::hub::Scope;
@@ -11,24 +11,26 @@ use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
-/// `set_video_limits`: stores, then applies and tells everyone. The limits
-/// already set change nothing and tell nobody.
+/// `set_video_limits`: changes the limits that the request holds, then applies
+/// and tells everyone. The limits already set change nothing and tell nobody.
 pub(crate) async fn set(
     context: &Context,
     caller: Caller,
-    limits: VideoLimits,
+    edit: VideoLimitsEdit,
 ) -> Result<(), ErrorCode> {
     let manages = |role| authorize(role, Action::ManageServer);
     let changed = context
         .run_if(caller.user_id, manages, move |store| {
-            if store.server_settings()?.video == limits {
-                return Ok::<_, StoreError>(false);
+            let before = store.server_settings()?.video;
+            let limits = edit.applied_to(before);
+            if limits == before {
+                return Ok::<_, StoreError>(None);
             }
             store.set_video_limits(limits)?;
-            Ok(true)
+            Ok(Some(limits))
         })
         .await?;
-    if changed {
+    if let Some(limits) = changed {
         publish(context, limits).await?;
     }
     Ok(())

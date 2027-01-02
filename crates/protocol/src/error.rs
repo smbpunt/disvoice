@@ -130,8 +130,12 @@ pub enum ErrorCode {
         /// Version spoken by the server.
         server_version: u32,
     },
-    /// Unreadable frame: invalid JSON, unknown type or out-of-range value.
+    /// Unreadable frame: invalid JSON, missing field, unknown or out-of-range
+    /// value.
     MalformedMessage,
+    /// This server does not know this type of request: the client is newer
+    /// (F624). Nothing is done.
+    UnsupportedRequest,
     /// A message other than `auth` was received before authentication.
     AuthRequired,
     /// `auth` received while the session is already authenticated.

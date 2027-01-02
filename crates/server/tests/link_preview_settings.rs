@@ -87,7 +87,7 @@ async fn the_admins_manage_the_settings() {
     let refused = set_settings(&mut alice, wanted.clone()).await;
     assert_eq!(refused, Err(ErrorCode::Forbidden));
     assert_eq!(get_settings(&mut admin).await.unwrap(), initial);
-    let request = LinkPreviewRequest::SetLinkPreviewSettings(wanted.clone());
+    let request = LinkPreviewRequest::SetLinkPreviewSettings(wanted.clone().into());
     let (answer, mut heard) = admin.ask(ClientMessage::LinkPreview(request)).await;
     answer.unwrap();
     heard.extend(received(&mut admin, QUIET).await);

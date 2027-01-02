@@ -96,7 +96,9 @@ pub enum ClientMessage {
     MoveChannel {
         /// Targeted channel.
         channel_id: ChannelId,
-        /// Destination category; `null` for outside any category.
+        /// Destination category; `null` for outside any category. The field is
+        /// required: left out, it must not take the channel out of its own.
+        #[serde(deserialize_with = "Option::deserialize")]
         category_id: Option<CategoryId>,
         /// Position in the destination category.
         position: Position,
@@ -317,7 +319,9 @@ pub enum ClientMessage {
     },
     /// Changes the server password; `null` makes the server public.
     SetServerPassword {
-        /// New password.
+        /// New password. The field is required: left out, it must not open the
+        /// server.
+        #[serde(deserialize_with = "Option::deserialize")]
         password: Option<ServerPassword>,
     },
 

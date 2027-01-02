@@ -14,6 +14,8 @@ mod store;
 pub(crate) use apply::leaving;
 pub(crate) use plan::{Candidate, Page, Reach, direct_retention, is_shorter, retention_days};
 pub(crate) use report::{StorageReader, StorageUsage};
-pub(crate) use requests::{apply_cleanup, fetch_storage, plan_cleanup, set_storage_limits};
+pub(crate) use requests::{
+    apply_cleanup, fetch_storage, plan_cleanup, publish_limits, set_storage_limits,
+};
 pub(crate) use retention::{RetentionTask, RetentionTrigger};
 pub(crate) use store::{CleanupReader, preview};

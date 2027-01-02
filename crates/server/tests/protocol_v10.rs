@@ -47,7 +47,7 @@ fn requests(message_id: MessageId) -> [ClientMessage; 3] {
     [
         LinkPreviewRequest::RemoveLinkPreview { message_id },
         LinkPreviewRequest::GetLinkPreviewSettings,
-        LinkPreviewRequest::SetLinkPreviewSettings(settings),
+        LinkPreviewRequest::SetLinkPreviewSettings(settings.into()),
     ]
     .map(ClientMessage::LinkPreview)
 }

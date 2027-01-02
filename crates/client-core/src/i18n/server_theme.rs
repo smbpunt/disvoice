@@ -275,6 +275,7 @@ fn refusal(code: &ErrorCode) -> Option<Said> {
         ErrorCode::TooManyUploads => Some(TOO_MANY),
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

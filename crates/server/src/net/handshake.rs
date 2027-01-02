@@ -126,8 +126,10 @@ async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
         Err(_) => return Some(FirstFrame::Refused(None, ErrorCode::HandshakeTimeout)),
         Ok(Err(request_id)) => return Some(FirstFrame::Outdated(request_id)),
         Ok(Ok(Incoming::Closed)) => return None,
-        Ok(Ok(Incoming::Malformed)) => {
-            return Some(FirstFrame::Refused(None, ErrorCode::MalformedMessage));
+        Ok(Ok(Incoming::Unreadable(frame))) => {
+            // Whatever it is: only `auth` is expected.
+            let error = ErrorCode::MalformedMessage;
+            return Some(FirstFrame::Refused(frame.request_id, error));
         }
         Ok(Ok(Incoming::Frame(frame))) => frame,
     };

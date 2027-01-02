@@ -6,6 +6,7 @@ pub(crate) mod config_events;
 pub(crate) mod config_requests;
 pub(crate) mod direct_events;
 pub(crate) mod direct_requests;
+pub(crate) mod edits;
 pub(crate) mod file_requests;
 pub(crate) mod frame;
 pub(crate) mod gifs;

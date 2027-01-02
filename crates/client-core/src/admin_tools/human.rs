@@ -62,6 +62,7 @@ fn rejected(code: &ErrorCode) -> String {
         ErrorCode::Internal => "erreur interne du serveur",
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

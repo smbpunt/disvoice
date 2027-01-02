@@ -4,14 +4,14 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::edits::LinkPreviewSettingsEdit;
 use crate::types::ids::{ChannelId, MessageId};
 use crate::types::link_preview::LinkPreview;
 use crate::types::preview_host::PreviewDomains;
 use crate::types::profile::FeatureState;
 
-/// Settings of the link previews (F398): in `link_preview_settings` and
-/// `set_link_preview_settings`, the fields `state`, `allowed_domains` and
-/// `blocked_domains`.
+/// Settings of the link previews (F398): in `link_preview_settings`, the
+/// fields `state`, `allowed_domains` and `blocked_domains`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkPreviewSettings {
     /// Previews enabled or not (F399).
@@ -75,7 +75,8 @@ pub enum LinkPreviewRequest {
     /// Asks for the settings of the link previews (admins); answer
     /// `link_preview_settings`.
     GetLinkPreviewSettings,
-    /// Replaces the three settings of the link previews (admins, F398). In
-    /// JSON, the fields `state`, `allowed_domains` and `blocked_domains`.
-    SetLinkPreviewSettings(LinkPreviewSettings),
+    /// Changes the settings of the link previews (admins, F398); what is left
+    /// out stays as it is. In JSON, the fields `state`, `allowed_domains` and
+    /// `blocked_domains`.
+    SetLinkPreviewSettings(LinkPreviewSettingsEdit),
 }

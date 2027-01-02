@@ -22,3 +22,8 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 ## Dossier en lecture seule
 
 - **T286.1** (Docker) — Ajouter un bloc `[[channels]]` sans `id`, `disvoice.toml` monté seul, puis son dossier monté en `:ro` avec les données ailleurs ; redémarrer trois fois. Le serveur démarre, un avertissement par démarrage, un seul canal.
+
+## Serveur entre versions
+
+- **T288.1** — En admin, changer une limite de stockage, une limite vidéo, puis un réglage d'aperçus : chacun est gardé, les autres ne bougent pas, un second admin connecté voit les nouvelles valeurs.
+- **T288.2** — Sortir un canal de sa catégorie, puis retirer le mot de passe du serveur : les deux marchent comme avant.

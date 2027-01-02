@@ -63,7 +63,9 @@ fn limits_are_checked_then_sent() {
     };
     assert_eq!(
         sent(&commands),
-        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits)))
+        Some(ClientMessage::Files(FileRequest::SetStorageLimits(
+            limits.into()
+        )))
     );
     assert!(matches!(
         asked(&commands),
@@ -75,7 +77,16 @@ fn limits_are_checked_then_sent() {
 fn saved(harness: &mut Harness, field: Field, typed: &str) -> Option<StorageLimits> {
     harness.intent(Intent::Edit(field, typed.into()));
     match sent(&harness.intent(Intent::Submit(field))) {
-        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits))) => Some(limits),
+        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits))) => {
+            let whole = limits.applied_to(StorageLimits {
+                max_file_bytes: MaxFileSize::new(1 << 20).unwrap(),
+                total_quota_bytes: None,
+                member_quota_bytes: None,
+                alert_percent: disvoice_protocol::AlertPercent::DEFAULT,
+            });
+            assert_eq!(limits, whole.into(), "every limit at once");
+            Some(whole)
+        }
         _ => None,
     }
 }

@@ -45,7 +45,9 @@ fn request(server: ServerId, state: &ServerState, changes: &[VideoLimit]) -> Com
     let limits = changes.iter().copied().fold(state.video_limits(), with);
     Command::Request {
         server,
-        message: ClientMessage::Video(VideoRequest::SetVideoLimits { limits }),
+        message: ClientMessage::Video(VideoRequest::SetVideoLimits {
+            limits: limits.into(),
+        }),
         purpose: Purpose::VideoLimits,
     }
 }

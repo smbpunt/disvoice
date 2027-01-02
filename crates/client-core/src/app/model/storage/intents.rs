@@ -149,7 +149,7 @@ fn save_limits(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Comman
     }
     let mut commands = vec![Command::Request {
         server: panel.server,
-        message: ClientMessage::Files(FileRequest::SetStorageLimits(limits)),
+        message: ClientMessage::Files(FileRequest::SetStorageLimits(limits.into())),
         purpose: Purpose::Storage(StorageAction::Limits),
     }];
     commands.extend(read(panel, storage));

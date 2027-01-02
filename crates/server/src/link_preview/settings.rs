@@ -43,6 +43,17 @@ impl PreviewSettings {
         self.domains.blocks(name)
     }
 
+    /// The settings that the protocol carried.
+    pub(crate) fn from_wire(settings: LinkPreviewSettings) -> Self {
+        Self {
+            state: settings.state,
+            domains: DomainLists {
+                allowed: settings.allowed_domains,
+                blocked: settings.blocked_domains,
+            },
+        }
+    }
+
     /// The settings as the protocol carries them (`link_preview_settings`).
     pub(crate) fn to_wire(&self) -> LinkPreviewSettings {
         LinkPreviewSettings {

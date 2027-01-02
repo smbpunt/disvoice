@@ -358,7 +358,9 @@ impl Stage {
     }
 
     pub(super) async fn set_limits(&mut self, limits: VideoLimits) {
-        let limits = VideoRequest::SetVideoLimits { limits };
+        let limits = VideoRequest::SetVideoLimits {
+            limits: limits.into(),
+        };
         self.bob_asks(ClientMessage::Video(limits)).await;
     }
 

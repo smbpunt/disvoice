@@ -183,6 +183,7 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         ErrorCode::Forbidden => ServerPhotoLabel::Forbidden,
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

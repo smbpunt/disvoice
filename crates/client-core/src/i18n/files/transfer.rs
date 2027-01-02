@@ -158,6 +158,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         },
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

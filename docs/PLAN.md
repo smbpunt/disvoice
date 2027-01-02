@@ -60,7 +60,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T283** — Protocole 18 ([history.md](v1.17/history.md)).
 - [x] **T287** — Publication et CI ([history.md](v1.17/history.md)).
 - [x] **T285** — Options absentes du fichier ([history.md](v1.17/history.md)).
-- [ ] **T288** — Serveur entre versions (F623, F624 ; **Sensible** : serveur). `net/`, `music/`. Branche `v1.17/t288`.
+- [x] **T288** — Serveur entre versions ([history.md](v1.17/history.md)).
 - [x] **T286** — Dossier en lecture seule ([history.md](v1.17/history.md)).
 - [ ] **T289** — Client entre versions (F622, F623, F624 ; **Sensible** : connexion, droits affichés). `client-core`, `client`, `bot`, `mcp` : refus expliqués, `Unknown` affiché ou masqué, fonction unique de ce que le serveur connaît. Branche `v1.17/t289`.
 - [ ] **T291** — Fichier complété au démarrage (F627, F628, F630 pour le fichier ; **Sensible** : configuration). `mirror/`, `config/parse`. Branche `v1.17/t291`.

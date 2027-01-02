@@ -146,6 +146,7 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         ErrorCode::NotFound => ProfileLabel::NoPhoto,
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed

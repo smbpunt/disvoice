@@ -80,7 +80,11 @@ fn asked(commands: &[Command]) -> VideoLimits {
                 message: ClientMessage::Video(VideoRequest::SetVideoLimits { limits }),
                 purpose: Purpose::VideoLimits,
             },
-        ] => *limits,
+        ] => {
+            let whole = limits.applied_to(VideoLimits::default());
+            assert_eq!(*limits, whole.into(), "every limit at once");
+            whole
+        }
         other => panic!("one request of limits expected, got {other:?}"),
     }
 }

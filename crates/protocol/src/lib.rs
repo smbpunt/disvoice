@@ -15,6 +15,9 @@ pub mod h264;
 mod known;
 mod messages;
 mod received;
+mod requested;
+#[cfg(test)]
+mod sources;
 mod types;
 
 pub use auth::{AUTH_DOMAIN, auth_payload, is_accepted_version};
@@ -27,6 +30,7 @@ pub use messages::config_events::ConfigEvent;
 pub use messages::config_requests::ConfigRequest;
 pub use messages::direct_events::DirectEvent;
 pub use messages::direct_requests::DirectRequest;
+pub use messages::edits::{Edit, LinkPreviewSettingsEdit, StorageLimitsEdit, VideoLimitsEdit};
 pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
@@ -46,6 +50,7 @@ pub use messages::theme::{ThemeEvent, ThemeRequest};
 pub use messages::video::{VideoEvent, VideoRequest};
 pub use messages::welcome::Welcome;
 pub use received::{Malformed, MessageReader};
+pub use requested::{Unreadable, UnreadableFrame, read_client_frame};
 pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
     AvatarSizeRule,

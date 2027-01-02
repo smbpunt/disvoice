@@ -97,8 +97,8 @@ async fn silence_after_hello_times_out() {
     server.shutdown().await;
 }
 
-/// An unreadable frame before authentication: `malformed_message` without
-/// request number, then closing.
+/// An unreadable frame before authentication: `malformed_message`, with its
+/// request number if it can be read, then closing.
 #[tokio::test]
 async fn an_unreadable_frame_before_auth_is_malformed() {
     let data = tempfile::tempdir().unwrap();
@@ -107,12 +107,24 @@ async fn an_unreadable_frame_before_auth_is_malformed() {
     raw.send_raw(Message::text("{\"type\": \"auth\"")).await;
     let refused = refused_then_closed(&mut raw).await;
     assert_eq!(refused, (None, ErrorCode::MalformedMessage));
+    // Readable enough to be answered by its number, and of no other code
+    // than what counts against an address (F624).
+    for (number, kind) in [(5, "auth"), (6, "from_the_future")] {
+        let mut raw = Raw::open(server.local_addr()).await;
+        let frame = format!(r#"{{"request_id":{number},"type":"{kind}"}}"#);
+        raw.send_raw(Message::text(frame)).await;
+        let refused = refused_then_closed(&mut raw).await;
+        let expected = (Some(RequestId(number)), ErrorCode::MalformedMessage);
+        assert_eq!(refused, expected, "{kind}");
+    }
     server.shutdown().await;
 }
 
-/// After `welcome`: unreadable JSON, binary frame, unknown type and out-of-bounds
-/// value receive `malformed_message`; a second `auth` receives
-/// `already_authenticated`. None closes the session.
+/// After `welcome`: unreadable JSON, binary frame and out-of-bounds value
+/// receive `malformed_message`, an unknown type `unsupported_request`, with the
+/// number of the request if it can be read (F624); a second `auth` receives
+/// `already_authenticated`. None closes the session, which answers the request
+/// that follows.
 #[tokio::test]
 async fn bad_frames_after_welcome_keep_the_session() {
     let data = tempfile::tempdir().unwrap();
@@ -121,17 +133,38 @@ async fn bad_frames_after_welcome_keep_the_session() {
     let mut raw = Raw::open(server.local_addr()).await;
     raw.log_in(&client.identity, "alice").await;
     let frames = [
-        Message::text("pas du JSON"),
-        Message::binary(vec![1, 2, 3]),
-        Message::text("{\"request_id\": 3, \"type\": \"inconnu\"}"),
-        Message::text("{\"request_id\": 4, \"type\": \"set_server_name\", \"name\": \"\"}"),
+        (
+            Message::text("pas du JSON"),
+            None,
+            ErrorCode::MalformedMessage,
+        ),
+        (
+            Message::binary(vec![1, 2, 3]),
+            None,
+            ErrorCode::MalformedMessage,
+        ),
+        (
+            Message::text(r#"{"request_id":3,"type":"from_the_future","x":1}"#),
+            Some(RequestId(3)),
+            ErrorCode::UnsupportedRequest,
+        ),
+        (
+            Message::text(r#"{"request_id":4,"type":"set_server_name","name":""}"#),
+            Some(RequestId(4)),
+            ErrorCode::MalformedMessage,
+        ),
+        (
+            Message::text(r#"{"type":"from_the_future"}"#),
+            None,
+            ErrorCode::UnsupportedRequest,
+        ),
     ];
-    for frame in frames {
+    for (frame, number, expected) in frames {
         raw.send_raw(frame).await;
-        let ServerMessage::Error { error, .. } = raw.error().await else {
+        let ServerMessage::Error { request_id, error } = raw.error().await else {
             unreachable!()
         };
-        assert_eq!(error, ErrorCode::MalformedMessage);
+        assert_eq!((request_id, error), (number, expected));
     }
     raw.auth(&client.identity, "alice", PROTOCOL_VERSION).await;
     let ServerMessage::Error { request_id, error } = raw.error().await else {

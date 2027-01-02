@@ -125,6 +125,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::DirectUnavailable => CommonLabel::DirectUnavailable.text(Lang::En),
         ErrorCode::BlockLimitReached => "You have already blocked 100 members.",
         ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::InvalidAdminToken

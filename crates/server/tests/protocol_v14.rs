@@ -12,7 +12,6 @@ use disvoice_protocol::{
     PlaybackMedia, PlaybackReport, PlaybackRequest, PlaybackTarget, ServerMessage, VideoId,
 };
 use files_common::Session;
-use tokio_tungstenite::tungstenite::Message;
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n\
      [[channels]]\nname = \"salon\"\ntype = \"voice\"";
@@ -44,16 +43,14 @@ async fn frames_out_of_bounds_are_malformed() {
         control(r#"{"kind":"pause"}"#),
         control(r#"{"kind":"set_speed","speed":"8"}"#),
         r#""type":"search_playback","text":"""#.to_owned(),
-        // A message of the music program.
-        r#""type":"opened","stream":1,"duration_ms":1000"#.to_owned(),
     ] {
-        let frame = format!(r#"{{"request_id":900,{body}}}"#);
-        root.raw.send_raw(Message::text(frame)).await;
-        let ServerMessage::Error { error, .. } = root.raw.error().await else {
-            unreachable!()
-        };
+        let error = root.raw.refusal(&body).await;
         assert_eq!(error, ErrorCode::MalformedMessage, "{body:.90}");
     }
+    // A message of the music program.
+    let opened = r#""type":"opened","stream":1,"duration_ms":1000"#;
+    let error = root.raw.refusal(opened).await;
+    assert_eq!(error, ErrorCode::UnsupportedRequest);
     server.shutdown().await;
 }
 

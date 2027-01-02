@@ -102,7 +102,7 @@ async fn tell(context: &Context, effects: Effects) -> Result<(), ErrorCode> {
         tracing::info!("maximum users set to {}", max_users.value());
     }
     if let Some(limits) = storage_limits {
-        publish_limits(context, limits).await?;
+        crate::cleanup::publish_limits(context, limits).await?;
     }
     publish_features(context, (gif_library, profile_features)).await?;
     apply_direct_and_photo(context, (direct_features, direct_keep), server_photo).await?;
@@ -150,7 +150,7 @@ async fn publish_admin_settings(
     playback: Option<Switch>,
 ) -> Result<(), ErrorCode> {
     if previews_moved || domains_changed {
-        crate::link_preview::publish_settings(context, previews_moved).await?;
+        crate::link_preview::publish_settings(context, None, previews_moved).await?;
     }
     if let Some(switch) = playback {
         crate::playback::publish(context, switch).await?;
@@ -214,16 +214,6 @@ async fn apply_direct_and_photo(
     if server_photo.is_some() {
         crate::server_photo::publish_shown(context).await?;
     }
-    Ok(())
-}
-
-/// New maximum size to everyone; the alert follows the new total quota.
-async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), ErrorCode> {
-    let limits = disvoice_protocol::FileLimits {
-        max_file_bytes: limits.max_file_bytes,
-    };
-    broadcast(context, ServerMessage::FileLimitsChanged { limits }).await?;
-    crate::files::refresh_alert(context).await;
     Ok(())
 }
 

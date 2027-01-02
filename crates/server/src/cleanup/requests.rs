@@ -5,7 +5,7 @@
 
 use disvoice_protocol::{
     ApplyCleanup, CleanupReport, CleanupTarget, DeletionPolicy, ErrorCode, FileLimits, RequestId,
-    ServerMessage, StorageLimits,
+    ServerMessage, StorageLimits, StorageLimitsEdit,
 };
 
 use super::apply::{self, Cleaner, manages_storage};
@@ -14,6 +14,7 @@ use crate::administration::LimitsWriter;
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
+use crate::server_info::SettingsStore;
 
 /// `fetch_storage`: answers `storage` to the caller.
 pub(crate) async fn fetch_storage(
@@ -75,35 +76,59 @@ pub(crate) async fn apply_cleanup(
         .map_err(internal)
 }
 
-/// `set_storage_limits`: stores, broadcasts `file_limits_changed` to
-/// everyone, then computes the alert again (the total quota or the
-/// threshold changed, F267). A total quota set by the environment only
-/// accepts its own value (F271).
+/// `set_storage_limits`: changes the limits that the request holds, then tells
+/// them. The limits already set change nothing and tell nobody. They are judged
+/// as they would be after the request: a total quota set by the environment
+/// only accepts its own value (F271).
 pub(crate) async fn set_storage_limits(
     context: &Context,
     caller: Caller,
-    limits: StorageLimits,
+    edit: StorageLimitsEdit,
 ) -> Result<(), ErrorCode> {
     let total_quota = context.total_quota;
-    context
+    let changed = context
         .run_if(caller.user_id, manages_storage, move |db| {
+            let before = db.server_settings()?.limits;
+            let limits = edit.applied_to(before);
             total_quota.allows(limits.total_quota_bytes)?;
             // Beyond what the database holds: refused like an invalid value.
             if !crate::files::storable_limits(&limits) {
                 return Err(ErrorCode::MalformedMessage);
             }
-            Ok(db.set_storage_limits(limits)?)
+            if limits == before {
+                return Ok(None);
+            }
+            db.set_storage_limits(limits)?;
+            Ok(Some(limits))
         })
         .await?;
-    let limits = FileLimits {
-        max_file_bytes: limits.max_file_bytes,
+    match changed {
+        Some(limits) => publish_limits(context, limits).await,
+        None => Ok(()),
+    }
+}
+
+/// After `written` was stored, tells everyone the maximum size stored now
+/// (`file_limits_changed`), then computes the alert again: the total quota or
+/// the threshold may have changed (F267). If the limits cannot be read again,
+/// `written` is told rather than nothing.
+pub(crate) async fn publish_limits(
+    context: &Context,
+    written: StorageLimits,
+) -> Result<(), ErrorCode> {
+    let read = async {
+        let stored = context.run(|db| db.server_settings()).await;
+        Ok(stored.map_or(written, |settings| settings.limits))
     };
-    let message = ServerMessage::FileLimitsChanged { limits };
-    context
-        .hub
-        .broadcast(Scope::Everyone, message)
-        .await
-        .map_err(internal)?;
+    let send = async |limits: StorageLimits| {
+        let limits = FileLimits {
+            max_file_bytes: limits.max_file_bytes,
+        };
+        let message = ServerMessage::FileLimitsChanged { limits };
+        let sent = context.hub.broadcast(Scope::Everyone, message);
+        sent.await.map_err(internal)
+    };
+    context.announcements.in_turn(read, send).await?;
     crate::files::refresh_alert(context).await;
     Ok(())
 }

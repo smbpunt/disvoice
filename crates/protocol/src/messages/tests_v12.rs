@@ -101,7 +101,9 @@ fn share_and_webcam_requests() {
         json!({"request_id": 1, "type": "stop_webcam", "user_id": 4}),
     );
     assert_client(
-        video(SetVideoLimits { limits: limits() }),
+        video(SetVideoLimits {
+            limits: limits().into(),
+        }),
         json!({"request_id": 1, "type": "set_video_limits", "limits": limits_json()}),
     );
 }

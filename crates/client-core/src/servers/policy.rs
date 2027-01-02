@@ -204,6 +204,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::NicknameTaken
         | ErrorCode::AuthenticationFailed
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::Forbidden

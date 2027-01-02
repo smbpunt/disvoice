@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::known::known_list;
+use crate::messages::edits::VideoLimitsEdit;
 use crate::types::ids::{ChannelId, UserId};
 use crate::types::share::{ShareAudio, ShareInfo, ShareSource, ShareStopReason};
 use crate::types::video::{VideoKind, VideoLimits, received_limits};
@@ -95,9 +96,9 @@ pub enum VideoRequest {
         /// Complete list.
         views: VideoViews,
     },
-    /// Sets the limits of the videos (admins, F470, F472, F473).
+    /// Changes the limits of the videos (admins, F470, F472, F473).
     SetVideoLimits {
-        /// New limits.
-        limits: VideoLimits,
+        /// New limits; what is left out stays as it is.
+        limits: VideoLimitsEdit,
     },
 }

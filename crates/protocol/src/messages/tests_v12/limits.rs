@@ -29,7 +29,8 @@ fn limits_out_of_range_are_refused() {
         assert_eq!(everywhere(limits), [false; 3], "{field}: {value}");
         let mut limits = limits_json();
         limits.as_object_mut().unwrap().remove(field);
-        assert_eq!(everywhere(limits), [false; 3], "{field} absent");
+        // In the request, unchanged (F624).
+        assert_eq!(everywhere(limits), [true, false, false], "{field} absent");
     }
 }
 

@@ -46,6 +46,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         ErrorCode::AuthenticationFailed
         | ErrorCode::WrongPassword
         | ErrorCode::MalformedMessage
+        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::HandshakeTimeout => true,
         ErrorCode::UnsupportedVersion { .. }

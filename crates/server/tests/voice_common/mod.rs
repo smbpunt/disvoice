@@ -87,7 +87,9 @@ pub fn set_views(views: &[VideoView]) -> ClientMessage {
 
 /// `set_video_limits`, from an admin.
 pub fn set_limits(limits: VideoLimits) -> ClientMessage {
-    ClientMessage::Video(VideoRequest::SetVideoLimits { limits })
+    ClientMessage::Video(VideoRequest::SetVideoLimits {
+        limits: limits.into(),
+    })
 }
 
 /// Expected `voice_left` (F136).

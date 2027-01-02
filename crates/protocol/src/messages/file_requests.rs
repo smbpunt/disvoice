@@ -3,11 +3,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::edits::StorageLimitsEdit;
 use crate::messages::gifs::{FetchGifs, ImportGif, RenameGif, SendGif};
 use crate::messages::storage::{ApplyCleanup, BeginUpload};
 use crate::types::gifs::{GifId, GifLibraryState};
 use crate::types::ids::UploadId;
-use crate::types::storage::{CleanupTarget, StorageLimits};
+use crate::types::storage::CleanupTarget;
 
 /// Request of protocol 6, tagged by the `type` field; carried by
 /// `ClientMessage::Files`.
@@ -39,8 +40,9 @@ pub enum FileRequest {
     },
 
     // --- Storage settings and cleanups (admins, F236, F252, F255 to F259) ---
-    /// Sets the maximum size of a file and the quotas.
-    SetStorageLimits(StorageLimits),
+    /// Changes the maximum size of a file, the quotas or the threshold of the
+    /// alert; what is left out stays as it is.
+    SetStorageLimits(StorageLimitsEdit),
     /// Enables or disables the GIF library.
     SetGifLibrary {
         /// New state.

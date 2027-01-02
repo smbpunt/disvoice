@@ -62,7 +62,13 @@ fn sent(commands: &[Command]) -> Vec<(LinkPreviewRequest, PreviewSettingsRequest
 fn written(commands: &[Command]) -> LinkPreviewSettings {
     match sent(commands).as_slice() {
         [(LinkPreviewRequest::SetLinkPreviewSettings(settings), PreviewSettingsRequest::Write)] => {
-            settings.clone()
+            let whole = settings.clone().applied_to(LinkPreviewSettings {
+                state: FeatureState::Enabled,
+                allowed_domains: Default::default(),
+                blocked_domains: Default::default(),
+            });
+            assert_eq!(*settings, whole.clone().into(), "every setting at once");
+            whole
         }
         other => panic!("one change expected: {other:?}"),
     }

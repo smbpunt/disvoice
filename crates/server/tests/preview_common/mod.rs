@@ -181,7 +181,7 @@ pub async fn set_settings(
     session: &mut Session,
     settings: LinkPreviewSettings,
 ) -> Result<(), ErrorCode> {
-    let request = LinkPreviewRequest::SetLinkPreviewSettings(settings);
+    let request = LinkPreviewRequest::SetLinkPreviewSettings(settings.into());
     session.ask(ClientMessage::LinkPreview(request)).await.0
 }
 

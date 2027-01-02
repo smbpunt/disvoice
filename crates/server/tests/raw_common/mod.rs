@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use disvoice_client_core::{Fingerprint, Identity};
 use disvoice_protocol::{
-    AuthRequest, Challenge, ClientFrame, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId,
-    ServerMessage, Signature, Status,
+    AuthRequest, Challenge, ClientFrame, ClientMessage, ErrorCode, Nickname, PROTOCOL_VERSION,
+    RequestId, ServerMessage, Signature, Status,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -157,6 +157,19 @@ impl Raw {
         tokio::time::timeout(RECEIVE_TIMEOUT, waiting)
             .await
             .expect("frame expected within the delay")
+    }
+
+    /// Sends a request written by hand, its fields without the braces nor the
+    /// number: why it is refused, by its number (F624).
+    pub async fn refusal(&mut self, fields: &str) -> ErrorCode {
+        const NUMBER: RequestId = RequestId(900);
+        let frame = format!(r#"{{"request_id":{},{fields}}}"#, NUMBER.0);
+        self.send_raw(Message::text(frame)).await;
+        let ServerMessage::Error { request_id, error } = self.error().await else {
+            unreachable!()
+        };
+        assert_eq!(request_id, Some(NUMBER), "{fields:.90}");
+        error
     }
 
     /// Waits for the server error, ignoring broadcasts.
