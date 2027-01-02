@@ -256,6 +256,7 @@ pub(crate) fn stop_alert(server: &str, reason: &StopReason, zone: TimeZoneChoice
         | StopReason::Refused(_)
         | StopReason::CertificateChanged { .. }
         | StopReason::UnsupportedVersion { .. }
+        | StopReason::UnknownCause
         | StopReason::Unusable(_) => Alert::default(),
     }
 }
@@ -323,6 +324,8 @@ fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) ->
     let server = known.server();
     match reason {
         VoiceLeaveReason::Removed => Alert::target(CueKind::Removed, AlertText::Removed(server)),
+        // Said, whatever the reason: I did not ask for it.
+        VoiceLeaveReason::Unknown => Alert::target(CueKind::Removed, AlertText::LeftVoice(server)),
         VoiceLeaveReason::Restricted => {
             if channel_info(known.state, channel).is_some() {
                 return Alert::default();
@@ -339,8 +342,7 @@ fn own_departure(channel: ChannelId, reason: VoiceLeaveReason, known: &Known) ->
         | VoiceLeaveReason::Kicked
         | VoiceLeaveReason::Banned
         | VoiceLeaveReason::Disconnected
-        | VoiceLeaveReason::Deleted
-        | VoiceLeaveReason::Unknown => Alert::default(),
+        | VoiceLeaveReason::Deleted => Alert::default(),
     }
 }
 

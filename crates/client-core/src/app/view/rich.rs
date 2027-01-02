@@ -27,6 +27,21 @@ pub struct RichText {
     pub blocks: Vec<RichBlock>,
 }
 
+impl RichText {
+    /// A sentence of the application in the place of a text: nothing in it is
+    /// read as formatting.
+    pub(super) fn sentence(text: &str) -> Self {
+        let run = Run {
+            text: text.to_owned(),
+            look: Look::Text(Emphasis::default()),
+            in_spoiler: false,
+        };
+        Self {
+            blocks: vec![RichBlock::Paragraph(vec![RichLine { runs: vec![run] }])],
+        }
+    }
+}
+
 #[cfg(test)]
 impl RichText {
     /// All the pieces of the text, block after block (block code excluded).

@@ -60,8 +60,8 @@ pub use link::Keepalive;
 pub(crate) use link::SentProbe;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use options::ManagerOptions;
-pub use policy::{ConnectionStatus, RetryCause, StopReason, UnusableAddress};
-use reserved::is_reserved;
+pub use policy::{ConnectionStatus, Outdated, RetryCause, StopReason, UnusableAddress};
+use reserved::sendable;
 use voice_target::VoiceTarget;
 #[cfg_attr(not(feature = "share"), allow(unused_imports))]
 pub(crate) use {files::FileAccess, files::PendingUpload, replies::PendingReply};
@@ -290,7 +290,8 @@ impl ServerManager {
 
     /// Sends a request to a server (chat, channels, administration...) and
     /// waits for its `ack`. Authentication and voice signalling are
-    /// reserved for the manager (`Reserved`).
+    /// reserved for the manager (`Reserved`); a value this version does not
+    /// know is not sent (`UnknownValue`).
     pub async fn request(&self, id: ServerId, message: ClientMessage) -> Result<(), RequestError> {
         self.submit(id, message)?.await
     }
@@ -303,9 +304,7 @@ impl ServerManager {
         id: ServerId,
         message: ClientMessage,
     ) -> Result<PendingRequest, RequestError> {
-        if is_reserved(&message) {
-            return Err(RequestError::Reserved);
-        }
+        let message = sendable(message)?;
         let entry = self.servers.get(&id).ok_or(RequestError::UnknownServer)?;
         let (reply, response) = oneshot::channel();
         if !entry.link.send(LinkCommand::Request { message, reply }) {

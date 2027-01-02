@@ -57,8 +57,12 @@ pub fn address(server: &RunningServer) -> String {
 }
 
 pub async fn init(dir: &Path, server: &RunningServer) -> Output {
+    init_at(dir, &address(server)).await
+}
+
+pub async fn init_at(dir: &Path, address: &str) -> Output {
     let run = Command::new(BINARY)
-        .args(["init", &address(server), "--data-dir"])
+        .args(["init", address, "--data-dir"])
         .arg(dir)
         .env_remove("DISVOICE_SERVER_PASSWORD")
         .output();
@@ -74,12 +78,17 @@ pub struct Mcp {
 
 impl Mcp {
     pub fn spawn(dir: &Path, server: &RunningServer) -> Self {
+        Self::spawn_at(dir, &address(server), Stdio::null())
+    }
+
+    /// Same, for any address, its logs going to `logs`.
+    pub fn spawn_at(dir: &Path, address: &str, logs: Stdio) -> Self {
         let mut child = Command::new(BINARY)
-            .args(["serve", &address(server), "--data-dir"])
+            .args(["serve", address, "--data-dir"])
             .arg(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(logs)
             .kill_on_drop(true)
             .spawn()
             .unwrap();
@@ -128,13 +137,18 @@ impl Mcp {
     /// Spawns `serve` and plays the MCP initialization.
     pub async fn start(dir: &Path, server: &RunningServer) -> Self {
         let mut mcp = Self::spawn(dir, server);
+        mcp.initialize().await;
+        mcp
+    }
+
+    /// Plays the MCP initialization.
+    pub async fn initialize(&mut self) {
         let client = json!({ "name": "test", "version": "1.0" });
         let params =
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client });
-        mcp.request(1, "initialize", params).await;
-        mcp.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
+        self.request(1, "initialize", params).await;
+        self.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
             .await;
-        mcp
     }
 
     /// Closes the input; the MCP must exit cleanly.

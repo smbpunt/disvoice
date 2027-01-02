@@ -10,6 +10,8 @@ pub enum WebcamLabel {
     NoLongerAllowed,
     /// Turned off by an admin (F477).
     StoppedByAdmin,
+    /// Turned off by the server, for a reason this version does not know.
+    StoppedByServer,
     /// Camera unplugged or taken away while it was filming for the channel.
     CameraGone,
     /// Camera of the launcher unplugged or taken away.

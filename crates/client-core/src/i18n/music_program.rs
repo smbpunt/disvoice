@@ -64,7 +64,9 @@ fn french(text: &MusicProgramText) -> String {
             "La dernière mise à jour de yt-dlp a échoué : la version précédente sert encore"
         }
         T::Fault(CompanionFault::DiskFull) => "Plus de place pour les sons",
-        T::Fault(CompanionFault::Unknown) => "État que cette version ne connaît pas",
+        T::Fault(CompanionFault::Unknown) => {
+            "Votre version de Disvoice ne connaît pas son état : mettez l'application à jour"
+        }
     }
     .to_owned()
 }
@@ -96,7 +98,9 @@ fn english(text: &MusicProgramText) -> String {
             "The last update of yt-dlp failed: the previous version is still used"
         }
         T::Fault(CompanionFault::DiskFull) => "No room left for the sounds",
-        T::Fault(CompanionFault::Unknown) => "State that this version does not know",
+        T::Fault(CompanionFault::Unknown) => {
+            "Your version of Disvoice does not know its state: update the app"
+        }
     }
     .to_owned()
 }

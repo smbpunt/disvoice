@@ -6,8 +6,8 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AlertPercent, CleanupAction, CleanupCount, Days, MaxFileSize, QuotaBytes, QuotaSource,
-    StorageLimits, StorageReport,
+    AlertPercent, CleanupAction, CleanupCount, Days, Edit, MaxFileSize, QuotaBytes, QuotaSource,
+    StorageLimitsEdit, StorageReport,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
@@ -101,6 +101,11 @@ pub(crate) struct StoragePanel {
     pub(crate) total_quota: FieldText,
     pub(crate) member_quota: FieldText,
     pub(crate) alert_percent: FieldText,
+    /// Limits of the last save.
+    saved: StorageLimitsEdit,
+    /// Those the server did not take, which the fields still show: the next
+    /// save sends them again. None once figures are read.
+    failed: StorageLimitsEdit,
     pub(crate) days: FieldText,
     /// Age of the direct messages to purge (F370).
     pub(crate) direct_days: FieldText,
@@ -117,6 +122,8 @@ impl StoragePanel {
             total_quota: FieldText::written("", revisions),
             member_quota: FieldText::written("", revisions),
             alert_percent: FieldText::written("", revisions),
+            saved: StorageLimitsEdit::default(),
+            failed: StorageLimitsEdit::default(),
             days: FieldText::written("30", revisions),
             direct_days: FieldText::written("365", revisions),
         }
@@ -144,6 +151,7 @@ impl StoragePanel {
     /// Figures received: the limits shown again, unless being typed.
     pub(crate) fn read(&mut self, report: StorageReport, revisions: &mut Revisions, lang: Lang) {
         let limits = report.limits;
+        self.failed = StorageLimitsEdit::default();
         let rewrite = |field: &mut FieldText, text: String, revisions: &mut Revisions| {
             if field.changes() == Changes::Untouched {
                 field.write(&text, revisions);
@@ -186,23 +194,59 @@ impl StoragePanel {
         }
     }
 
-    /// Limits typed, checked as the protocol types them, from the figures
-    /// `report` read: a total quota set by the environment is sent back
-    /// as the server has it, whatever its field says (F271).
-    pub(crate) fn typed_limits(
-        &self,
-        report: &StorageReport,
-    ) -> Result<StorageLimits, StorageLabel> {
-        let (total, kept) = match self.total_quota_entry() {
-            TotalQuotaEntry::Typed => (self.total_quota.text(), None),
-            TotalQuotaEntry::Locked => ("", Some(report.limits.total_quota_bytes)),
+    /// Limits typed by the admin, checked as the protocol types them; the
+    /// others stay as the server has them (F624): the field of one shows it
+    /// rounded, and another admin may have changed it since. A total quota set
+    /// by the environment is never sent (F271).
+    pub(crate) fn typed_limits(&self) -> Result<StorageLimitsEdit, StorageLabel> {
+        let again = self.failed;
+        let total_quota_bytes = match self.total_quota_entry() {
+            TotalQuotaEntry::Typed => {
+                edited(&self.total_quota, parse_quota, again.total_quota_bytes)?
+            }
+            TotalQuotaEntry::Locked => Edit::Unchanged,
         };
-        let limits = parse_limits(self.max_file.text(), total, self.member_quota.text())?;
-        Ok(StorageLimits {
-            total_quota_bytes: kept.unwrap_or(limits.total_quota_bytes),
-            alert_percent: parse_alert_percent(self.alert_percent.text())?,
-            ..limits
+        Ok(StorageLimitsEdit {
+            max_file_bytes: edited(&self.max_file, parse_max_file, again.max_file_bytes)?,
+            total_quota_bytes,
+            member_quota_bytes: edited(&self.member_quota, parse_quota, again.member_quota_bytes)?,
+            alert_percent: edited(
+                &self.alert_percent,
+                parse_alert_percent,
+                again.alert_percent,
+            )?,
         })
+    }
+
+    /// `limits` go to the server: what was typed is no longer a modification.
+    pub(crate) fn limits_saved(&mut self, limits: StorageLimitsEdit) {
+        self.saved = limits;
+        self.failed = StorageLimitsEdit::default();
+        for field in [
+            &mut self.max_file,
+            &mut self.total_quota,
+            &mut self.member_quota,
+            &mut self.alert_percent,
+        ] {
+            field.accept();
+        }
+    }
+
+    /// The last save failed.
+    pub(crate) fn limits_failed(&mut self) {
+        self.failed = self.saved;
+    }
+}
+
+/// The value typed in `field`, if the admin modified it; otherwise `again`.
+fn edited<T>(
+    field: &FieldText,
+    parse: impl Fn(&str) -> Result<T, StorageLabel>,
+    again: Edit<T>,
+) -> Result<Edit<T>, StorageLabel> {
+    match field.changes() {
+        Changes::Untouched => Ok(again),
+        Changes::Modified => parse(field.text()).map(Edit::To),
     }
 }
 
@@ -245,34 +289,24 @@ fn thousandths(number: &str) -> Option<u128> {
     whole.checked_mul(1000)?.checked_add(fraction)
 }
 
-/// Sizes typed, checked as the protocol types them; an empty quota is
-/// "none". The alert threshold is not typed here: the default, replaced by
-/// the one typed ([`StoragePanel::typed_limits`]). The server checks them
-/// again.
-pub(crate) fn parse_limits(
-    max_file: &str,
-    total: &str,
-    member: &str,
-) -> Result<StorageLimits, StorageLabel> {
-    let max_file_bytes = parse_size(max_file)
+/// Maximum size of a file typed, as the protocol bounds it. The server checks
+/// it again.
+pub(crate) fn parse_max_file(text: &str) -> Result<MaxFileSize, StorageLabel> {
+    parse_size(text)
         .and_then(|bytes| MaxFileSize::new(bytes).ok())
-        .ok_or(StorageLabel::MaxFileRule)?;
-    let quota = |text: &str| {
-        if text.trim().is_empty() {
-            return Ok(None);
-        }
-        parse_size(text)
-            .filter(|bytes| *bytes <= MAX_QUOTA_BYTES)
-            .and_then(|bytes| QuotaBytes::new(bytes).ok())
-            .map(Some)
-            .ok_or(StorageLabel::QuotaRule)
-    };
-    Ok(StorageLimits {
-        max_file_bytes,
-        total_quota_bytes: quota(total)?,
-        member_quota_bytes: quota(member)?,
-        alert_percent: AlertPercent::DEFAULT,
-    })
+        .ok_or(StorageLabel::MaxFileRule)
+}
+
+/// Quota typed; an empty one is "none". The server checks it again.
+pub(crate) fn parse_quota(text: &str) -> Result<Option<QuotaBytes>, StorageLabel> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    parse_size(text)
+        .filter(|bytes| *bytes <= MAX_QUOTA_BYTES)
+        .and_then(|bytes| QuotaBytes::new(bytes).ok())
+        .map(Some)
+        .ok_or(StorageLabel::QuotaRule)
 }
 
 /// Alert threshold typed, 1 to 100, with or without "%" (F267). The

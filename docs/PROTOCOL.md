@@ -38,6 +38,7 @@ Depuis la version 18, un client, un bot, un MCP ou un programme de musique parle
 - `PROTOCOL_VERSION` augmente à chaque changement du protocole, même quand il ne fait qu'ajouter. `OLDEST_PROTOCOL_VERSION` est la plus ancienne encore acceptée ; elle n'augmente qu'à une rupture.
 - Une seule règle des deux côtés (`is_accepted_version`) : chacun refuse ce qui est **sous son minimum**, et jamais une version plus récente que la sienne. Le plus récent des deux sait ce que l'autre comprend ; c'est donc lui qui tranche.
 - Le client lit la version du serveur dans `hello`. Trop ancienne : il ferme sans rien signer, et c'est le serveur qu'il faut mettre à jour. Le serveur lit celle du client dans `auth`. Trop ancienne : `unsupported_version`, et c'est le client qu'il faut mettre à jour.
+- L'application, le bot et le MCP disent lequel des deux mettre à jour, et n'essaient plus de se connecter tout seuls. Un seul endroit le décide : `Outdated`, dans `client-core::servers`.
 - Le programme de musique suit la même règle, avec son `hello`, son `auth` et le refus `unsupported_version`. Sa signature couvre la version qu'il annonce : le serveur la vérifie avec cette version, pas avec la sienne.
 - Personne n'essaie de nouveau dans une version plus basse.
 
@@ -64,9 +65,11 @@ Un client, et le programme de musique, lisent ce qu'envoie un serveur plus réce
 
 Un message d'un type connu mais **mal formé** (champ absent, mauvais type JSON, valeur hors bornes) ferme toujours la connexion. Un seul endroit fait la différence : `MessageReader`, dans `crates/protocol`.
 
+Ce qui me concerne et que l'application ne connaît pas est dit quand même, avec un texte à part : message et citation, refus, déconnexion, sortie du vocal, partage ou webcam arrêtés, profil modifié. Le reste prend l'aspect ordinaire (un statut inconnu s'affiche « En ligne »).
+
 ### Ce que lit le serveur
 
-Le serveur reste strict : un type ou une valeur inconnus d'un client sont refusés en entier et rien ne change. `Unknown` n'a pas de forme écrite : aucun côté ne peut l'envoyer. Seul un champ inconnu est ignoré.
+Le serveur reste strict : un type ou une valeur inconnus d'un client sont refusés en entier et rien ne change. `Unknown` n'a pas de forme écrite : aucun côté ne peut l'envoyer. Seul un champ inconnu est ignoré. Le client refuse une requête qui porte `Unknown` avant l'envoi (`servers::reserved::sendable`) : écrite, elle couperait la connexion.
 
 - **Requête d'un type inconnu** (F624) : `unsupported_request`. Le client est plus récent : il dit que ce serveur ne connaît pas cette action.
 - **Requête connue mais illisible**, valeur inconnue comprise : `malformed_message`.
@@ -76,14 +79,14 @@ Le serveur reste strict : un type ou une valeur inconnus d'un client sont refus�
 
 ### Réglages changés en partie (F624)
 
-`set_storage_limits`, `set_video_limits` (dans `limits`) et `set_link_preview_settings` changent un groupe de réglages. Un client plus ancien ne connaît pas tous les champs, et peut avoir lu une valeur inconnue rabattue sur une autre : il n'envoie que ce que l'utilisateur a changé.
+`set_storage_limits`, `set_video_limits` (dans `limits`) et `set_link_preview_settings` changent un groupe de réglages. Un client plus ancien ne connaît pas tous les champs, et peut avoir lu une valeur inconnue rabattue sur une autre : il n'envoie que ce que l'utilisateur a changé, et rien s'il n'a rien changé.
 
 - **Champ absent : inchangé.** `null` n'est pas une absence : c'est une valeur (« aucun quota »), refusée là où elle n'a pas de sens.
 - Le serveur lit les réglages actuels et écrit dans le même travail de base : deux admins qui changent deux champs en même temps gardent leurs deux changements.
 - Ce qui dépend d'un autre réglage se juge sur le résultat (quota total imposé par l'environnement). Une seule valeur refusée, et rien ne change.
 - Une requête sans aucun champ, ou avec les valeurs déjà réglées, répond `ack`, n'écrit rien et n'annonce rien. Le droit est vérifié d'abord, comme pour les autres.
 - Une requête qui ne porte qu'un réglage l'exige : sans `password`, `set_server_password` est `malformed_message`, et non « serveur public » ; de même `move_channel` sans `category_id`.
-- Une **liste** est un seul réglage, remplacé en entier (domaines, liens du profil, rôles d'une action).
+- Une **liste** est un seul réglage, remplacé en entier (domaines, liens du profil, rôles d'une action). Le client ne l'envoie que si l'utilisateur y a touché ; dans celle des rôles d'une action, il garde le numéro d'un rôle dont il ne connaît pas le genre.
 
 ### Faire évoluer le protocole
 
@@ -94,6 +97,7 @@ Le serveur reste strict : un type ou une valeur inconnus d'un client sont refus�
 - **Élément de liste de plus** (site d'un lien du profil, par exemple) : l'ancien client l'a retiré à la lecture et renvoie la liste sans lui. Le serveur qui l'ajoute garde donc, à l'écriture, les éléments que la version de ce client ne connaît pas.
 - **Bornes** : une longueur, un nombre ou une taille de liste au-dessus du maximum connu reste mal formé. Un serveur qui relève un maximum ne l'envoie pas à un client plus ancien, dont il connaît la version par `auth` ; sinon, c'est une rupture.
 - **Version de l'autre côté** : rien n'en dépend encore, la session ne la garde donc pas après `auth`. Le premier message à retenir l'ajoute à la session ouverte (`net::handshake::Authenticated`, et `OnlineSession` si le tri dépend du lieu), et au programme accepté (`music::handle::Program`).
+- **Fonction absente d'un serveur plus ancien** : aucune n'existe encore. La première ajoute au client un seul endroit, `ServerState` (`client-core::state`), qui garde la version lue dans `hello` et répond si une fonction existe sur ce serveur ; l'interface, le bot et le MCP l'interrogent, et ne comparent jamais une version eux-mêmes. L'interface ne propose pas la fonction, ou explique que le serveur doit être mis à jour. `unsupported_request` reste le filet pour ce qui passerait quand même.
 - **Rupture** : retirer ou renommer un message ou un champ, en changer le sens, rendre un champ obligatoire. `OLDEST_PROTOCOL_VERSION` augmente.
 
 ## Types partagés

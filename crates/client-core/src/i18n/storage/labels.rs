@@ -193,7 +193,7 @@ fn french_retention(retention: Retention) -> &'static str {
         Retention::Days30 => "30 jours",
         Retention::Days90 => "90 jours",
         Retention::Days365 => "365 jours",
-        Retention::Unknown => "durée inconnue",
+        Retention::Unknown => "inconnue de cette version",
     }
 }
 
@@ -262,6 +262,6 @@ fn english_retention(retention: Retention) -> &'static str {
         Retention::Days30 => "30 days",
         Retention::Days90 => "90 days",
         Retention::Days365 => "365 days",
-        Retention::Unknown => "unknown time",
+        Retention::Unknown => "unknown to this version",
     }
 }

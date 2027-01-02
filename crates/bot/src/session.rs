@@ -53,6 +53,11 @@ impl Session {
         }
     }
 
+    /// Identity of the bot.
+    pub(crate) fn key(&self) -> PublicKey {
+        self.key
+    }
+
     /// Next event: first those kept during requests.
     pub(crate) async fn next_event(&mut self) -> Option<ServerEvent> {
         match self.stash.pop_front() {

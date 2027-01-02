@@ -133,10 +133,12 @@ impl AppModel {
                 ShareStopReason::NotAllowed => {
                     self.say(|_| WebcamLabel::NoLongerAllowed);
                 }
+                ShareStopReason::Unknown => {
+                    self.say(|_| WebcamLabel::StoppedByServer);
+                }
                 ShareStopReason::Stopped
                 | ShareStopReason::SourceClosed
-                | ShareStopReason::LeftVoice
-                | ShareStopReason::Unknown => {}
+                | ShareStopReason::LeftVoice => {}
             }
         }
         commands

@@ -86,8 +86,9 @@ pub(super) fn with_role(
     let roles = state.roles();
     roles.get(role)?;
     let others = open.roles(action)?.iter().copied();
-    // One deleted since would have the whole list refused.
-    let others = others.filter(|id| *id != role && roles.get(*id).is_some());
+    // One deleted since would have the whole list refused; one this version
+    // cannot show keeps what it has (F624).
+    let others = others.filter(|id| *id != role && roles.exists(*id));
     let others: Vec<RoleId> = others.collect();
     let list = match ticked {
         RightState::Given if roles.listed_above(role, &others).is_some() => return None,

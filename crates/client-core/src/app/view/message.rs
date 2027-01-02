@@ -2,7 +2,7 @@
 //! (F31), text or note of a playback (F539), marks, actions, files, preview
 //! and reactions.
 
-use disvoice_protocol::{ChatMessage, MessageId, PinState};
+use disvoice_protocol::{ChatMessage, MessageContent, MessageId, PinState};
 
 use super::super::intent::CardTarget;
 use super::super::model::playback::{Place as Voice, Together};
@@ -16,6 +16,7 @@ use super::{marks, reactions, replies};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::app::palette::NamedColor;
+use crate::i18n::VersionText;
 use crate::state::ServerState;
 use crate::state::rights::{ChannelAction, MessageGesture};
 use crate::state::shown::{Shown, written};
@@ -40,7 +41,8 @@ pub struct MessageView {
     pub time: String,
     /// Displayed text: as written, each mention span with the current
     /// nickname (F281), or the sentence of the note of a playback with its
-    /// link (F539); what "Copy text" copies.
+    /// link (F539); what "Copy text" copies. Empty for a message of a kind this
+    /// version does not know: its [`Self::text`] says so.
     pub body: String,
     /// The same text ready to draw (F190 to F202): formatted, or raw
     /// if the channel has no formatting (F200), with its links, its
@@ -172,8 +174,12 @@ fn offered(
 /// model and its displayed text `shown`, computed once for the message
 /// (F281). The screen parses nothing: the engine updates the documents
 /// before each screen (`AppModel::sync_bodies`). A message it has not
-/// seen stays empty, and the engine tests see it.
+/// seen stays empty, and the engine tests see it. A message of a kind this
+/// version does not know says so (F622).
 fn text(model: &AppModel, message: &ChatMessage, shown: &Shown<'_>, place: Place) -> RichText {
+    if message.content == MessageContent::Unknown {
+        return RichText::sentence(VersionText::UnknownMessage.text(model.lang()));
+    }
     let Some(kept) = model.bodies.shown(place, message) else {
         return RichText::default();
     };

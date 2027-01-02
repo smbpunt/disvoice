@@ -41,3 +41,6 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X269** (T286) — Un bloc retiré dont l'`id` n'a jamais pu être écrit garde son canal, avec un avertissement : ce peut être un renommage.
 - **X270** (T288) — Une requête sans aucun champ, ou avec les valeurs déjà réglées, répond `ack` après le contrôle du droit, sans rien écrire ni annoncer.
 - **X271** (T288) — Une liste (domaines, liens du profil, rôles d'une action) est un seul réglage, remplacé en entier ; le serveur qui ajoute un genre d'élément garde ceux que l'ancien client ne connaît pas.
+- **X272** (T289) — Un rôle d'un genre inconnu garde ses droits quand l'admin coche un autre rôle dans la même liste.
+- **X273** (T289) — Un message d'un type inconnu affiche « Message non pris en charge : mettez l'application à jour pour le lire », sans copie ni modification ; un statut inconnu s'affiche « En ligne ».
+- **X274** (T289) — Une fonction absente d'un serveur plus ancien se décidera dans `ServerState` ; aucune n'existe encore, seule la règle est écrite (`PROTOCOL.md`).

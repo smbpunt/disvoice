@@ -11,8 +11,12 @@ use super::events::{ServerId, VoiceStatus};
 impl ServerManager {
     /// Microphone and headset chosen (F140), `open` at the start: sent in
     /// each `join_voice`, reconnection included, and by `set_self_voice`
-    /// to the server where we are seated as soon as they change.
+    /// to the server where we are seated as soon as they change. One this
+    /// version does not know is never sent: it has no written form (F622).
     pub fn set_self_voice(&self, state: SelfVoice) {
+        if state == SelfVoice::Unknown {
+            return;
+        }
         self.self_voice.send_if_modified(|current| {
             let changed = *current != state;
             *current = state;

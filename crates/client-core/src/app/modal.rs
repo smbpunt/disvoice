@@ -131,6 +131,7 @@ pub(crate) fn for_stop(
         | StopReason::SessionReplaced
         | StopReason::Refused(_)
         | StopReason::UnsupportedVersion { .. }
+        | StopReason::UnknownCause
         | StopReason::Unusable(_) => None,
     }
 }

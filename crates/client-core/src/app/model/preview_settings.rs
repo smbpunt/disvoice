@@ -1,19 +1,22 @@
 //! "Link previews" tab of the admin menu (F398 to F400): showing it asks the
-//! server for the settings; the switch and the lists send the three
-//! settings whole (`set_link_preview_settings`), built from what the server
-//! last told. The tab follows `link_preview_settings`, the answer as the
+//! server for the settings; the switch and each list go alone
+//! (`set_link_preview_settings`, F624): what is not touched stays as the server
+//! has it. A list goes whole, built from what the server last told. The tab follows `link_preview_settings`, the answer as the
 //! broadcast to every admin (another admin, the configuration file). A
 //! domain is read by the protocol's type before it goes; a refusal is said
 //! in the tab, « Domaine invalide. » for a domain the server does not keep.
 
-use disvoice_protocol::{ClientMessage, ErrorCode, LinkPreviewRequest, LinkPreviewSettings};
+use disvoice_protocol::{
+    ClientMessage, Edit, ErrorCode, FeatureState, LinkPreviewRequest, LinkPreviewSettings,
+    LinkPreviewSettingsEdit,
+};
 
 use super::AppModel;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminTab, DomainList, LinkPreviewIntent};
 use crate::app::panels::Panel;
 use crate::app::panels::admin::AdminPanel;
-use crate::app::panels::previews::{DomainRefusal, added, removed, switched};
+use crate::app::panels::previews::{DomainRefusal, added, domains, removed, switched};
 use crate::app::states::ServerStates;
 use crate::i18n::{ConnectionText, LinkPreviewText, Translated};
 use crate::servers::{RequestError, ServerId};
@@ -53,13 +56,21 @@ impl AppModel {
             return Vec::new();
         };
         let next = match action {
-            LinkPreviewIntent::SetEnabled(state) => Ok((switched(&settings, state), None)),
-            LinkPreviewIntent::AddDomain(list) => self.with_typed(&settings, list),
+            LinkPreviewIntent::SetEnabled(state) => {
+                Ok((switched(&settings, state), switch_edit(state), None))
+            }
+            LinkPreviewIntent::AddDomain(list) => {
+                self.with_typed(&settings, list).map(|(next, typed)| {
+                    let edit = list_edit(&next, list);
+                    (next, edit, Some((list, typed)))
+                })
+            }
             LinkPreviewIntent::RemoveDomain(list, domain) => {
                 let Some(next) = removed(&settings, list, &domain) else {
                     return Vec::new();
                 };
-                Ok((next, None))
+                let edit = list_edit(&next, list);
+                Ok((next, edit, None))
             }
             LinkPreviewIntent::Ask(_)
             | LinkPreviewIntent::Opened
@@ -71,10 +82,10 @@ impl AppModel {
             return Vec::new();
         };
         match next {
-            Ok((next, entry)) => {
+            Ok((next, edit, entry)) => {
                 panel.previews.error = None;
-                panel.previews.sending(next.clone(), entry);
-                let message = LinkPreviewRequest::SetLinkPreviewSettings(next.into());
+                panel.previews.sending(next, entry);
+                let message = LinkPreviewRequest::SetLinkPreviewSettings(edit);
                 vec![request(server, message, PreviewSettingsRequest::Write)]
             }
             Err(refusal) => {
@@ -161,18 +172,42 @@ impl AppModel {
         Some((panel.server, settings))
     }
 
-    /// The settings with the domain typed for `list` added, and that entry.
+    /// The settings with the domain typed for `list` added, and what was typed.
     fn with_typed(
         &self,
         settings: &LinkPreviewSettings,
         list: DomainList,
-    ) -> Result<(LinkPreviewSettings, Option<(DomainList, String)>), DomainRefusal> {
+    ) -> Result<(LinkPreviewSettings, String), DomainRefusal> {
         let typed = match self.panel.as_ref() {
             Some(Panel::Admin(panel)) => panel.previews.field(list).text().to_owned(),
             Some(_) | None => return Err(DomainRefusal::Invalid),
         };
         let next = added(settings, list, &typed)?;
-        Ok((next, Some((list, typed))))
+        Ok((next, typed))
+    }
+}
+
+/// The switch alone.
+fn switch_edit(state: FeatureState) -> LinkPreviewSettingsEdit {
+    LinkPreviewSettingsEdit {
+        state: Edit::To(state),
+        ..LinkPreviewSettingsEdit::default()
+    }
+}
+
+/// `list` alone, as `next` has it.
+fn list_edit(next: &LinkPreviewSettings, list: DomainList) -> LinkPreviewSettingsEdit {
+    let domains = Edit::To(domains(next, list).clone());
+    let unchanged = LinkPreviewSettingsEdit::default();
+    match list {
+        DomainList::Allowed => LinkPreviewSettingsEdit {
+            allowed_domains: domains,
+            ..unchanged
+        },
+        DomainList::Blocked => LinkPreviewSettingsEdit {
+            blocked_domains: domains,
+            ..unchanged
+        },
     }
 }
 

@@ -65,6 +65,10 @@ impl AppModel {
         match self.panel.as_mut() {
             Some(Panel::Admin(panel)) if panel.server == server => {
                 panel.error = Some(text.text);
+                match action {
+                    StorageAction::Limits => panel.storage.limits_failed(),
+                    StorageAction::Read | StorageAction::Preview | StorageAction::Cleanup => {}
+                }
             }
             Some(_) | None => self.tell(text),
         }

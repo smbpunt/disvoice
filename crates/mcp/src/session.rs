@@ -5,10 +5,10 @@
 use std::sync::Arc;
 
 use anyhow::Context;
-use disvoice_client_core::admin_tools::{ManagerLink, ToolReply, call_tool};
+use disvoice_client_core::admin_tools::{ManagerLink, ToolReply, call_tool, stop_reason};
 use disvoice_client_core::{
-    ConnectRequest, Identity, KnownServers, ManagerOptions, ServerEvent, ServerEventKind, ServerId,
-    ServerManager,
+    ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, ServerEvent,
+    ServerEventKind, ServerId, ServerManager,
 };
 use disvoice_protocol::PublicKey;
 use serde_json::Value;
@@ -82,14 +82,14 @@ async fn drive(
                 Some(call) => {
                     let mut link = ManagerLink::new(&mut manager, server, key);
                     let reply = call_tool(&mut link, &call.name, call.arguments).await;
-                    link.into_seen().iter().for_each(log_event);
+                    link.into_seen().iter().for_each(|event| log_event(event, key));
                     // The caller may have abandoned the request.
                     let _ = call.reply.send(reply);
                 }
                 None => break,
             },
             event = manager.next_event() => match event {
-                Some(event) => log_event(&event),
+                Some(event) => log_event(&event, key),
                 None => break,
             },
         }
@@ -97,9 +97,13 @@ async fn drive(
     manager.shutdown().await;
 }
 
-/// Logs the connection state (on standard error).
-fn log_event(event: &ServerEvent) {
+/// Logs the connection state (on standard error); for a connection stopped for
+/// good, in the words of a refused tool.
+fn log_event(event: &ServerEvent, key: PublicKey) {
     match &event.kind {
+        ServerEventKind::Status(ConnectionStatus::Stopped(reason)) => {
+            tracing::error!("server connection stopped: {}", stop_reason(reason, key));
+        }
         ServerEventKind::Status(status) => tracing::info!("server connection: {status:?}"),
         ServerEventKind::Synchronized => tracing::info!("connected, state synchronized"),
         ServerEventKind::Message(_) | ServerEventKind::Voice(_) => {}

@@ -125,6 +125,8 @@ pub enum NotPlayed {
     Live,
     /// The music could not be fetched.
     Failed,
+    /// This version does not know what became of it.
+    Unknown,
 }
 
 /// Sentence of the music and videos, with its parameters.

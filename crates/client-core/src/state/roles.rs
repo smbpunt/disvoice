@@ -87,6 +87,12 @@ impl<'a> Roles<'a> {
         self.list.iter().find(|role| role.id == id)
     }
 
+    /// Does the server still have this role? One of a kind this version does not
+    /// know is not among the roles read (F622), but its settings are.
+    pub(crate) fn exists(self, id: RoleId) -> bool {
+        self.get(id).is_some() || self.settings(id).is_some()
+    }
+
     /// Those of this nature, the highest first.
     pub(crate) fn of(self, wanted: Nature) -> impl Iterator<Item = &'a RoleInfo> {
         self.list.iter().filter(move |role| nature(role) == wanted)

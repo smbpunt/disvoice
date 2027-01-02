@@ -1,11 +1,12 @@
 //! Refusals explained to the LLM: what the server refused, or why it
 //! is unreachable, and what to do next. Pure functions.
 
-use disvoice_protocol::{ErrorCode, PublicKey};
+use disvoice_protocol::{ErrorCode, OLDEST_PROTOCOL_VERSION, PROTOCOL_VERSION, PublicKey};
 
 use super::link::LinkError;
 use super::spec::ToolName;
-use crate::servers::{ConnectionStatus, RetryCause, StopReason};
+use crate::connection::ConnectError;
+use crate::servers::{ConnectionStatus, Outdated, RetryCause, StopReason};
 
 /// Failure of `tool`; `public_key` is the identity of this session.
 pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) -> String {
@@ -66,9 +67,14 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
                 .to_owned()
         }
         ErrorCode::Internal => "erreur interne du serveur ; réessayer plus tard.".to_owned(),
+        ErrorCode::UnsupportedRequest => {
+            "ce serveur ne connaît pas cette action : il doit être mis à jour par son admin. \
+             Rien n'a été fait. Ne pas réessayer avant."
+                .to_owned()
+        }
+        ErrorCode::Unknown => unknown_refusal(),
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
-        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed
@@ -105,8 +111,7 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::TotalQuotaLocked
-        | ErrorCode::Unknown => format!("refus inattendu du serveur ({code:?})."),
+        | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
     }
 }
 
@@ -191,7 +196,9 @@ fn retry_cause(cause: RetryCause) -> &'static str {
     }
 }
 
-fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
+/// Why the connection of this program stopped, for who runs it; `public_key`
+/// is its identity.
+pub fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
     match reason {
         StopReason::Removed => "connexion fermée.".to_owned(),
         StopReason::Kicked => "cette session a été expulsée par un modérateur.".to_owned(),
@@ -209,11 +216,54 @@ fn stop_reason(reason: &StopReason, public_key: PublicKey) -> String {
              possible usurpation. Vérifier l'empreinte auprès de l'admin du serveur avant \
              d'oublier l'ancienne."
         ),
-        StopReason::UnsupportedVersion { server } => {
-            format!("le serveur parle la version {server} du protocole, mettre à jour.")
+        StopReason::UnsupportedVersion { outdated, server } => versions(*outdated, *server),
+        StopReason::UnknownCause => {
+            "le serveur a fermé la connexion, pour une raison que cette version du programme ne \
+             connaît pas : mettre ce programme à jour."
+                .to_owned()
         }
         StopReason::Unusable(why) => format!("adresse du serveur inutilisable ({why})."),
     }
+}
+
+/// Which side to update, when this connection failed because of the versions
+/// (F623).
+pub fn version_refusal(error: &ConnectError) -> Option<String> {
+    match error {
+        ConnectError::UnsupportedVersion { server } => Some(versions(Outdated::Server, *server)),
+        ConnectError::Rejected(ErrorCode::UnsupportedVersion { server_version }) => {
+            Some(versions(Outdated::Client, *server_version))
+        }
+        ConnectError::Rejected(_)
+        | ConnectError::Io(_)
+        | ConnectError::Tls(_)
+        | ConnectError::CertificateChanged { .. }
+        | ConnectError::InvalidHost(_)
+        | ConnectError::MissingCertificate
+        | ConnectError::Timeout
+        | ConnectError::KnownServers(_)
+        | ConnectError::Connection(_) => None,
+    }
+}
+
+/// The side to update, with the protocol version of each.
+fn versions(outdated: Outdated, server: u32) -> String {
+    match outdated {
+        Outdated::Client => format!(
+            "ce programme est trop ancien pour le serveur (protocole {PROTOCOL_VERSION}, celui \
+             du serveur est {server}) : mettre ce programme à jour."
+        ),
+        Outdated::Server => format!(
+            "le serveur est trop ancien pour ce programme (protocole {server}, il faut au moins \
+             {OLDEST_PROTOCOL_VERSION}) : demander à son admin de le mettre à jour."
+        ),
+    }
+}
+
+fn unknown_refusal() -> String {
+    "refus du serveur, pour une raison que cette version du programme ne connaît pas : mettre \
+     ce programme à jour."
+        .to_owned()
 }
 
 /// The server refuses authentication.
@@ -225,8 +275,11 @@ fn connection_refused(code: &ErrorCode) -> String {
         ErrorCode::NicknameTaken => {
             "ce pseudo appartient déjà à une autre identité sur le serveur.".to_owned()
         }
-        ErrorCode::UnsupportedVersion { .. }
-        | ErrorCode::MalformedMessage
+        ErrorCode::Unknown => unknown_refusal(),
+        ErrorCode::UnsupportedVersion { server_version } => {
+            versions(Outdated::Client, *server_version)
+        }
+        ErrorCode::MalformedMessage
         | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
@@ -274,7 +327,6 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal
-        | ErrorCode::Unknown => format!("le serveur refuse la connexion ({code:?})."),
+        | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

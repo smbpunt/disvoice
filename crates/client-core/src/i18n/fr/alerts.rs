@@ -24,6 +24,9 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::Removed(server) => {
             format!("Un modérateur de « {server} » vous a sorti du canal vocal")
         }
+        AlertText::LeftVoice(server) => {
+            format!("Le serveur « {server} » vous a sorti du canal vocal")
+        }
         AlertText::ChannelClosed { server, channel } => {
             format!("Vous ne voyez plus le canal « {channel} » de « {server} »")
         }
@@ -50,6 +53,7 @@ pub(crate) fn text(text: &AlertText) -> String {
         }
         AlertText::TaglineCleared => "Un modérateur a supprimé votre accroche.".to_owned(),
         AlertText::LinkRemoved => "Un modérateur a retiré un lien de votre profil.".to_owned(),
+        AlertText::ProfileChanged => "Un modérateur a changé votre profil.".to_owned(),
         AlertText::AvatarRemoved => "Un modérateur a retiré votre photo de profil.".to_owned(),
         AlertText::LinkPreviewRemoved => {
             "Un modérateur a retiré l'aperçu d'un de vos messages.".to_owned()

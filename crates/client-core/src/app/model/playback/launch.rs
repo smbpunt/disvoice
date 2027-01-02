@@ -165,7 +165,8 @@ pub(super) fn never_left(error: &RequestError) -> bool {
         | RequestError::NotConnected
         | RequestError::StillRunning
         | RequestError::Reserved
-        | RequestError::Inconsistent => true,
+        | RequestError::Inconsistent
+        | RequestError::UnknownValue => true,
         RequestError::Interrupted | RequestError::Rejected(_) => false,
     }
 }

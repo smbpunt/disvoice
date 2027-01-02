@@ -57,7 +57,9 @@ pub(crate) fn reason(reason: &SeeAsReason) -> String {
                 format!("Does not see the channel: needs {roles}, {}.", place(from))
             }
         },
-        SeeAsReason::Unknown => "For a reason that this version does not know.".to_owned(),
+        SeeAsReason::Unknown => {
+            "For a reason that your version of Disvoice does not know.".to_owned()
+        }
         SeeAsReason::SwitchedOff => {
             "Music and videos are switched off for the whole server.".to_owned()
         }

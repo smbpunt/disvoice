@@ -359,6 +359,7 @@ impl MemberLists {
             | RequestError::StillRunning
             | RequestError::Reserved
             | RequestError::Inconsistent
+            | RequestError::UnknownValue
             | RequestError::Rejected(_) => self.failed = Some(error),
         }
     }

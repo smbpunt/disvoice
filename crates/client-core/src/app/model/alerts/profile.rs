@@ -23,7 +23,7 @@ pub(super) fn alert(event: &ProfileEvent, known: &Known) -> Alert {
                 ProfileModeration::TaglineCleared => AlertText::TaglineCleared,
                 ProfileModeration::LinkRemoved => AlertText::LinkRemoved,
                 ProfileModeration::AvatarRemoved => AlertText::AvatarRemoved,
-                ProfileModeration::Unknown => return Alert::default(),
+                ProfileModeration::Unknown => AlertText::ProfileChanged,
             };
             Alert::target(CueKind::ProfileModerated, banner)
         }

@@ -4,6 +4,7 @@ use disvoice_protocol::{FeatureState, PlaybackFailure, PlaybackMedia};
 
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
 use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText, minutes};
+use crate::i18n::{Lang, VersionText};
 
 const UNAVAILABLE: &str = "Fonctionnalité non disponible sur ce serveur";
 
@@ -99,6 +100,7 @@ fn not_played(why: NotPlayed) -> &'static str {
         NotPlayed::Blocked => "Non lue : YouTube ne permet pas de la lire ici",
         NotPlayed::Live => "Non lue : un direct ne peut pas être lancé",
         NotPlayed::Failed => "Non lue : la musique n'a pas pu être récupérée",
+        NotPlayed::Unknown => "Votre version de Disvoice ne sait pas dire si elle a été lue",
     }
 }
 
@@ -223,7 +225,7 @@ fn failed(failure: PlaybackFailure) -> String {
             };
         }
         PlaybackFailure::YoutubeUnavailable => "YouTube ne répond pas : réessayez plus tard",
-        PlaybackFailure::Unknown => "Requête refusée par le serveur",
+        PlaybackFailure::Unknown => VersionText::UnknownRefusal.text(Lang::Fr),
         PlaybackFailure::NoLongerAllowed => {
             "Rien n'est lancé : vous avez quitté le canal vocal, ou perdu le droit d'y lancer"
         }

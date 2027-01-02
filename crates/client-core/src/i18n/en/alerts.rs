@@ -23,6 +23,9 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::Removed(server) => {
             format!("A moderator on “{server}” removed you from the voice channel")
         }
+        AlertText::LeftVoice(server) => {
+            format!("The server “{server}” removed you from the voice channel")
+        }
         AlertText::ChannelClosed { server, channel } => {
             format!("You no longer see the channel “{channel}” of “{server}”")
         }
@@ -45,6 +48,7 @@ pub(crate) fn text(text: &AlertText) -> String {
         }
         AlertText::TaglineCleared => "A moderator cleared your tagline.".to_owned(),
         AlertText::LinkRemoved => "A moderator removed a link from your profile.".to_owned(),
+        AlertText::ProfileChanged => "A moderator changed your profile.".to_owned(),
         AlertText::AvatarRemoved => "A moderator removed your profile picture.".to_owned(),
         AlertText::LinkPreviewRemoved => {
             "A moderator removed the preview of one of your messages.".to_owned()

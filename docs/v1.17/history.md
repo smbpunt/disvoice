@@ -46,3 +46,10 @@ Partie V1.17 de [HISTORY.md](../HISTORY.md).
   - **Limites** : le client envoie encore tout le groupe (T289) ; la version de l'autre côté n'est pas gardée en session, `PROTOCOL.md` dit où la mettre.
   - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur.
   - **Vérification** : 7 636 tests verts, trois clippy, délai vocal 66,9 ms.
+- [x] **T289** — L'application, le bot et le MCP devant un serveur d'une autre version (dev senior, sensible).
+  - **Fait le 02/01/2027** : le refus dit quel côté mettre à jour (`Outdated`, `servers/policy.rs`), `unsupported_request` a son texte, et ce que l'application ne connaît pas est dit quand même (`i18n/versions.rs`).
+  - **Réglages** : les limites des vidéos, du stockage et les aperçus n'envoient que ce qui a changé. Une valeur lue `Unknown` est arrêtée avant l'envoi, à un seul endroit (`servers/reserved.rs`).
+  - **F623** : `the_application_says_which_side_to_update`, `bot/tests/versions.rs`, `mcp/tests/versions.rs`. **F624** : `two_admins_change_two_limits_of_the_videos` et ses deux voisins (vrai client, vrai serveur), `an_action_the_server_does_not_know_is_said`. **F622** : `a_limit_read_as_another_is_not_written_back`, `a_setting_read_as_unknown_stays`, `a_role_of_an_unknown_kind_stays_ticked`, `no_unknown_value_is_ever_written`.
+  - **Limites** : deux admins qui changent la même liste en même temps, la dernière écriture gagne ; requête inconnue non essayée par le bot, qui passe par les outils du MCP.
+  - **Revue** : `code-review medium`, une remarque corrigée ; code lu par l'orchestrateur, un test resserré à sa demande.
+  - **Vérification** : 7 661 tests verts, trois clippy, délai vocal 66,6 ms.

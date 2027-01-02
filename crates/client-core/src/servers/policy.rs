@@ -77,13 +77,27 @@ pub enum StopReason {
         /// Presented fingerprint.
         presented: Fingerprint,
     },
-    /// The server speaks another protocol version.
+    /// The versions of the two sides do not go together (F623).
     UnsupportedVersion {
+        /// The side to update.
+        outdated: Outdated,
         /// Server version.
         server: u32,
     },
+    /// The server closed the session, for a reason this version does not know.
+    UnknownCause,
     /// Unusable address or server without a certificate.
     Unusable(UnusableAddress),
+}
+
+/// The side whose version is too old for the other one, the one to update
+/// (F623).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outdated {
+    /// This program: the server refused its version.
+    Client,
+    /// The server: this program refused its version.
+    Server,
 }
 
 /// Why a server's address is unusable; the message, in
@@ -150,7 +164,10 @@ impl From<&ConnectError> for Interruption {
                 presented: *presented,
             }),
             ConnectError::UnsupportedVersion { server } => {
-                Self::Fatal(StopReason::UnsupportedVersion { server: *server })
+                Self::Fatal(StopReason::UnsupportedVersion {
+                    outdated: Outdated::Server,
+                    server: *server,
+                })
             }
             ConnectError::InvalidHost(host) => Self::Fatal(StopReason::Unusable(
                 UnusableAddress::InvalidHost(host.clone()),
@@ -179,7 +196,7 @@ fn after_disconnect(reason: &DisconnectReason) -> Decision {
         DisconnectReason::Banned { expiry } => Decision::Stop(StopReason::Banned(*expiry)),
         DisconnectReason::SessionReplaced => Decision::Stop(StopReason::SessionReplaced),
         // It may be for good: the user connects again if they want to.
-        DisconnectReason::Unknown => Decision::Stop(StopReason::Refused(ErrorCode::Unknown)),
+        DisconnectReason::Unknown => Decision::Stop(StopReason::UnknownCause),
     }
 }
 
@@ -195,6 +212,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         ErrorCode::Banned { expiry } => Decision::Stop(StopReason::Banned(*expiry)),
         ErrorCode::UnsupportedVersion { server_version } => {
             Decision::Stop(StopReason::UnsupportedVersion {
+                outdated: Outdated::Client,
                 server: *server_version,
             })
         }
@@ -323,10 +341,24 @@ mod tests {
     fn connect_errors_are_classified() {
         let timeout = Interruption::from(&ConnectError::Timeout);
         assert_eq!(timeout, Interruption::Lost);
-        let old = Interruption::from(&ConnectError::UnsupportedVersion { server: 9 });
+        let gone = Interruption::Disconnected(DisconnectReason::Unknown);
+        assert_eq!(decide(&gone), Decision::Stop(StopReason::UnknownCause));
+    }
+
+    /// F623: the side that refuses says which one is to update.
+    #[test]
+    fn the_side_to_update_is_known() {
+        let stopped = |error: &ConnectError| decide(&Interruption::from(error));
+        let unsupported =
+            |outdated, server| Decision::Stop(StopReason::UnsupportedVersion { outdated, server });
         assert_eq!(
-            decide(&old),
-            Decision::Stop(StopReason::UnsupportedVersion { server: 9 })
+            stopped(&ConnectError::UnsupportedVersion { server: 9 }),
+            unsupported(Outdated::Server, 9)
+        );
+        let refused = ErrorCode::UnsupportedVersion { server_version: 99 };
+        assert_eq!(
+            stopped(&ConnectError::Rejected(refused)),
+            unsupported(Outdated::Client, 99)
         );
     }
 }

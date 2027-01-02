@@ -27,3 +27,9 @@ Partie V1.17 de [MANUAL-TESTS.md](../MANUAL-TESTS.md). Remplie au fil des tâche
 
 - **T288.1** — En admin, changer une limite de stockage, une limite vidéo, puis un réglage d'aperçus : chacun est gardé, les autres ne bougent pas, un second admin connecté voit les nouvelles valeurs.
 - **T288.2** — Sortir un canal de sa catégorie, puis retirer le mot de passe du serveur : les deux marchent comme avant.
+
+## Client entre versions
+
+- **T289.1** — Application trop ancienne pour le serveur : « mettez l'application à jour », sans nouvelle tentative.
+- **T289.2** — Serveur trop ancien (une bêta d'avant la `0.17.0`) : « demandez à son admin de le mettre à jour ».
+- **T289.3** — Deux admins dans l'onglet Stockage : l'un change la taille maximale, l'autre le quota par membre sans actualiser. Les deux valeurs restent.

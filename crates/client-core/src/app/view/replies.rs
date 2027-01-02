@@ -6,7 +6,7 @@ use disvoice_protocol::{ChatMessage, MessageId, QuotedContent, QuotedText, Reply
 
 use super::super::intent::Intent;
 use super::super::model::AppModel;
-use super::excerpt::{ExcerptPart, note_parts, or_file, parts};
+use super::excerpt::{ExcerptPart, note_parts, or_file, parts, unknown_parts};
 use crate::i18n::{CommonLabel, ReplyText};
 use crate::state::ServerState;
 
@@ -56,7 +56,7 @@ pub(super) fn quote(
             excerpt: match content {
                 QuotedContent::Text(text) => quoted_text(model, state, *message_id, text),
                 QuotedContent::Playback(note) => note_parts(note, model.lang()),
-                QuotedContent::Unknown => Vec::new(),
+                QuotedContent::Unknown => unknown_parts(model.lang()),
             },
             jump: Intent::JumpToMessage(message.channel_id, *message_id),
         },

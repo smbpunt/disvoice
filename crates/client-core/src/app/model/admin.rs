@@ -61,7 +61,7 @@ impl AppModel {
         panel.error = None;
         let server = panel.server;
         if let AdminIntent::Server(AdminServerIntent::SetVideoLimit(limit)) = action {
-            return self.change_limit(server, state, limit);
+            return self.change_limit(server, limit);
         }
         let form = Form {
             panel,

@@ -95,7 +95,7 @@ pub use logs::{LOG_FILE, log_file, open_log_file};
 pub use requests::{ConfigOutcome, HistoryPage, ServerConfig};
 pub use server_list::{Added, SERVER_LIST_FILE, SavedServer, ServerList, ServerListError};
 pub use servers::{
-    AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, PendingRequest,
+    AlreadyAdded, ConnectionStatus, Jitter, Keepalive, ManagerOptions, Outdated, PendingRequest,
     ReconnectPolicy, RequestError, RetryCause, ServerEvent, ServerEventKind, ServerFrame, ServerId,
     ServerManager, StopReason, SystemJitter, UnusableAddress, VoiceIo, VoiceSender, VoiceStatus,
 };

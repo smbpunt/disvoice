@@ -84,12 +84,14 @@ impl NoticeText for AlertText {
             Self::Kicked(_)
             | Self::Banned(..)
             | Self::Removed(_)
+            | Self::LeftVoice(_)
             | Self::Restricted { .. }
             | Self::Muted(_)
             | Self::ShareStopped(_)
             | Self::Demoted(_)
             | Self::TaglineCleared
             | Self::LinkRemoved
+            | Self::ProfileChanged
             | Self::AvatarRemoved
             | Self::LinkPreviewRemoved => NoticeKind::Important,
         }
@@ -153,9 +155,10 @@ impl NoticeText for ShareLabel {
             | Self::JoinVoiceToWatch
             | Self::WindowClosed
             | Self::CaptureEnded => NoticeKind::Information,
-            Self::NoLongerAllowed | Self::SendingLinkLost | Self::WatchingLinkLost => {
-                NoticeKind::Important
-            }
+            Self::NoLongerAllowed
+            | Self::StoppedByServer
+            | Self::SendingLinkLost
+            | Self::WatchingLinkLost => NoticeKind::Important,
             _ => NoticeKind::Failure,
         }
     }
@@ -207,9 +210,11 @@ impl NoticeText for VoiceText {
 impl NoticeText for WebcamLabel {
     fn kind(&self) -> NoticeKind {
         match self {
-            Self::StoppedByAdmin | Self::NoLongerAllowed | Self::CameraGone | Self::LinkLost => {
-                NoticeKind::Important
-            }
+            Self::StoppedByAdmin
+            | Self::StoppedByServer
+            | Self::NoLongerAllowed
+            | Self::CameraGone
+            | Self::LinkLost => NoticeKind::Important,
             _ => NoticeKind::Failure,
         }
     }

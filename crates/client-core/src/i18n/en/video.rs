@@ -6,6 +6,7 @@ pub(crate) fn label(label: WebcamLabel) -> &'static str {
     match label {
         WebcamLabel::NoLongerAllowed => "Webcams are no longer allowed in this channel",
         WebcamLabel::StoppedByAdmin => "A moderator turned off your webcam",
+        WebcamLabel::StoppedByServer => "The server turned off your webcam",
         WebcamLabel::CameraGone => "The camera is no longer available: webcam off",
         WebcamLabel::PreviewGone => "The chosen camera is no longer available",
         WebcamLabel::LinkLost => "Webcam off: video link lost",

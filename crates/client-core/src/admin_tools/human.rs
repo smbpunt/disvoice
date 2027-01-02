@@ -60,9 +60,15 @@ fn rejected(code: &ErrorCode) -> String {
         ErrorCode::HoldsHiddenChannel => "la catégorie contient un canal que le bot ne voit pas",
         ErrorCode::ChannelWouldBeHidden => "le bot ne verrait pas ce canal",
         ErrorCode::Internal => "erreur interne du serveur",
+        ErrorCode::UnsupportedRequest => {
+            "ce serveur ne connaît pas cette action : il doit être mis à jour"
+        }
+        ErrorCode::Unknown => {
+            "le serveur a refusé, pour une raison que le bot ne connaît pas : il faut mettre le \
+             bot à jour"
+        }
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
-        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed
@@ -99,8 +105,7 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::TotalQuotaLocked
-        | ErrorCode::Unknown => "refus inattendu du serveur",
+        | ErrorCode::TotalQuotaLocked => "refus inattendu du serveur",
     };
     format!("{text}. Rien n'a été fait.")
 }
@@ -129,5 +134,10 @@ mod tests {
             for_admins(&LinkError::Rejected(ErrorCode::DeletionsNotAllowed)),
             "le serveur a refusé la suppression. Rien n'a été fait."
         );
+        // F622: an action the server does not know, then an unknown refusal.
+        let unsupported = for_admins(&LinkError::Rejected(ErrorCode::UnsupportedRequest));
+        assert!(unsupported.contains("mis à jour"), "{unsupported}");
+        let unknown = for_admins(&LinkError::Rejected(ErrorCode::Unknown));
+        assert_ne!(unsupported, unknown);
     }
 }

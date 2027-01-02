@@ -34,10 +34,13 @@ mod storage_tests;
 mod tests;
 #[cfg(all(test, feature = "files"))]
 mod users_tests;
+#[cfg(test)]
+mod version_tests;
 
 pub use call::{ToolCall, ToolError};
 pub use describe::ToolReply;
 pub use execute::{call_tool, execute};
+pub use explain::{stop_reason, version_refusal};
 pub use human::Refusal;
 pub use link::{
     AdminLink, ConfigLink, LinkError, MemberLink, ModerationLink, Presence, PresenceLink,

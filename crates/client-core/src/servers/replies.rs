@@ -12,7 +12,7 @@ use tokio::sync::oneshot;
 
 use super::events::{RequestError, ServerId};
 use super::link::LinkCommand;
-use super::{ServerManager, is_reserved};
+use super::{ServerManager, sendable};
 
 /// Expected answer of a request sent through [`ServerManager::ask`]: the
 /// message that answers it, or the server's refusal.
@@ -38,9 +38,7 @@ impl ServerManager {
         id: ServerId,
         message: ClientMessage,
     ) -> Result<PendingReply, RequestError> {
-        if is_reserved(&message) {
-            return Err(RequestError::Reserved);
-        }
+        let message = sendable(message)?;
         let entry = self.servers.get(&id).ok_or(RequestError::UnknownServer)?;
         let (reply, answer) = oneshot::channel();
         if !entry.link.send(LinkCommand::Ask { message, reply }) {

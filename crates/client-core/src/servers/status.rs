@@ -20,8 +20,12 @@ impl ServerManager {
     /// Status of the moment (F284, F287), `online` at the start: sent in the
     /// `auth` of each connection, reconnection and added server included,
     /// and by `set_status` to every connected server as soon as it changes.
-    /// The same status again sends nothing.
+    /// The same status again sends nothing, nor one this version does not know,
+    /// which has no written form (F622).
     pub fn set_status(&self, status: Status) {
+        if status == Status::Unknown {
+            return;
+        }
         self.status.send_if_modified(|current| {
             let changed = *current != status;
             *current = status;

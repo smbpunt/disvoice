@@ -22,6 +22,7 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::JoinVoiceToShare => "Rejoignez un canal vocal pour partager",
         ShareLabel::JoinVoiceToWatch => "Rejoignez le canal vocal du partage pour le regarder",
         ShareLabel::NoLongerAllowed => "Le partage d'écran n'est plus permis dans ce canal",
+        ShareLabel::StoppedByServer => "Le serveur a arrêté votre partage d'écran",
         ShareLabel::WindowClosed => "La fenêtre partagée s'est fermée : partage arrêté",
         ShareLabel::CaptureEnded => "La capture s'est arrêtée : partage arrêté",
         ShareLabel::SendingLinkLost => "Partage interrompu : liaison vidéo perdue",

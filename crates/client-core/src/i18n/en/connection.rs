@@ -4,8 +4,10 @@ use disvoice_protocol::{BanExpiry, ErrorCode};
 
 use crate::app::TimeZoneChoice;
 use crate::i18n::connection::ConnectionText;
-use crate::i18n::{CommonLabel, Lang};
-use crate::servers::{ConnectionStatus, RequestError, RetryCause, StopReason, UnusableAddress};
+use crate::i18n::{CommonLabel, Lang, VersionText};
+use crate::servers::{
+    ConnectionStatus, Outdated, RequestError, RetryCause, StopReason, UnusableAddress,
+};
 
 /// Pseudo refusé (F04).
 const NICKNAME_TAKEN: &str = "This nickname belongs to another identity on this server";
@@ -63,9 +65,15 @@ fn stop_reason(reason: &StopReason, zone: TimeZoneChoice) -> String {
         StopReason::CertificateChanged { .. } => {
             "Connection blocked: the server's certificate has changed".to_owned()
         }
-        StopReason::UnsupportedVersion { server } => {
-            format!("Incompatible server version ({server})")
-        }
+        StopReason::UnsupportedVersion {
+            outdated: Outdated::Client,
+            ..
+        } => VersionText::ClientOutdated.text(Lang::En).to_owned(),
+        StopReason::UnsupportedVersion {
+            outdated: Outdated::Server,
+            ..
+        } => VersionText::ServerOutdated.text(Lang::En).to_owned(),
+        StopReason::UnknownCause => VersionText::UnknownDisconnection.text(Lang::En).to_owned(),
         StopReason::Unusable(why) => format!("Unusable address: {}", unusable(why)),
     }
 }
@@ -80,9 +88,10 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::TooManyAttempts { retry_after_secs } => {
             return format!("Too many attempts: try again in {retry_after_secs} s");
         }
-        ErrorCode::UnsupportedVersion { server_version } => {
-            return format!("Incompatible server version ({server_version})");
-        }
+        // The server refuses a client too old for it.
+        ErrorCode::UnsupportedVersion { .. } => VersionText::ClientOutdated.text(Lang::En),
+        ErrorCode::UnsupportedRequest => VersionText::UnknownRequest.text(Lang::En),
+        ErrorCode::Unknown => VersionText::UnknownRefusal.text(Lang::En),
         ErrorCode::AuthenticationFailed => "Identity refused by the server",
         ErrorCode::Forbidden => "You do not have this right",
         ErrorCode::NotFound => "Not found (deleted in the meantime?)",
@@ -125,7 +134,6 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::DirectUnavailable => CommonLabel::DirectUnavailable.text(Lang::En),
         ErrorCode::BlockLimitReached => "You have already blocked 100 members.",
         ErrorCode::MalformedMessage
-        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::InvalidAdminToken
@@ -145,8 +153,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::GroupsDisabled
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
-        | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Unknown => "Request refused by the server",
+        | ErrorCode::BackgroundTooLarge => "Request refused by the server",
     };
     text.to_owned()
 }
@@ -159,6 +166,7 @@ fn request_error(error: &RequestError, zone: TimeZoneChoice) -> String {
         }
         RequestError::Interrupted => "Connection lost before the answer".to_owned(),
         RequestError::Reserved | RequestError::Inconsistent => "Not available here".to_owned(),
+        RequestError::UnknownValue => VersionText::UnknownValue.text(Lang::En).to_owned(),
         RequestError::Rejected(code) => refusal(code, zone),
     }
 }

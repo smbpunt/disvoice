@@ -26,8 +26,15 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# The server of another version of the tests of `client-core`, compiled here
+# too (T289). Already in the tree through `client-core`.
+futures-util.workspace = true
 # A right given in the database of a test server (F602). Already in the tree
 # through the server.
 rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["process"] }
+rcgen.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true

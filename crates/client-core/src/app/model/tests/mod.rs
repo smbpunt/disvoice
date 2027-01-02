@@ -82,6 +82,7 @@ mod message_menu;
 mod moderation;
 mod mosaic;
 mod navigation;
+mod newer_server;
 mod nickname;
 mod nickname_colors;
 mod nickname_views;

@@ -180,7 +180,8 @@ impl<'a> ManagerLink<'a> {
             RequestError::NotConnected
             | RequestError::StillRunning
             | RequestError::Reserved
-            | RequestError::Inconsistent => LinkError::Unavailable(self.status()),
+            | RequestError::Inconsistent
+            | RequestError::UnknownValue => LinkError::Unavailable(self.status()),
             RequestError::UnknownServer => {
                 LinkError::Unavailable(ConnectionStatus::Stopped(StopReason::Removed))
             }

@@ -5,8 +5,8 @@
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaSource,
-    ServerMessage, StorageAlert, StorageLimits, StorageReport,
+    AlertPercent, ClientMessage, Edit, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes,
+    QuotaSource, ServerMessage, StorageAlert, StorageLimitsEdit, StorageReport,
 };
 
 use super::Harness;
@@ -14,8 +14,8 @@ use super::storage::{A, GIB, asked, figures, panel, read_tab, reply, sent, stora
 use crate::app::intent::{Field, Intent, StorageIntent};
 use crate::app::model::storage::StorageAsk;
 use crate::app::view::TotalQuotaView;
-use crate::i18n::{Lang, LanguageChoice, StorageLabel};
-use crate::servers::ServerId;
+use crate::i18n::{Lang, LanguageChoice, StorageAction, StorageLabel};
+use crate::servers::{RequestError, ServerId};
 
 /// F259: before the current limits are read there is no form and
 /// nothing is sent: an empty field would remove a quota.
@@ -36,8 +36,8 @@ fn limits_wait_for_the_current_ones() {
     );
 }
 
-/// F259: limits typed wrong are refused in the menu; right, they are sent
-/// with the untouched ones as read, and the figures read again.
+/// F259, F624: limits typed wrong are refused in the menu; right, they are sent
+/// without the untouched ones, and the figures read again.
 #[test]
 fn limits_are_checked_then_sent() {
     let mut harness = read_tab();
@@ -54,18 +54,15 @@ fn limits_are_checked_then_sent() {
     harness.intent(Intent::Edit(Field::StorageMaxFile, "25 Mo".into()));
     harness.intent(Intent::Edit(Field::StorageMemberQuota, "1,5 Go".into()));
     let commands = harness.intent(Intent::Submit(Field::StorageMemberQuota));
-    let limits = StorageLimits {
-        max_file_bytes: MaxFileSize::new(25 << 20).unwrap(),
-        total_quota_bytes: Some(QuotaBytes::new(10 << 30).unwrap()),
-        member_quota_bytes: Some(QuotaBytes::new(3 << 29).unwrap()),
-        // The threshold as read, untouched (F267).
-        alert_percent: disvoice_protocol::AlertPercent::new(90).unwrap(),
+    let limits = StorageLimitsEdit {
+        max_file_bytes: Edit::To(MaxFileSize::new(25 << 20).unwrap()),
+        member_quota_bytes: Edit::To(Some(QuotaBytes::new(3 << 29).unwrap())),
+        // The total quota and the threshold, untouched (F267).
+        ..StorageLimitsEdit::default()
     };
     assert_eq!(
         sent(&commands),
-        Some(ClientMessage::Files(FileRequest::SetStorageLimits(
-            limits.into()
-        )))
+        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits)))
     );
     assert!(matches!(
         asked(&commands),
@@ -73,20 +70,52 @@ fn limits_are_checked_then_sent() {
     ));
 }
 
-/// Limits sent by a save, after `typed` is typed in `field`.
-fn saved(harness: &mut Harness, field: Field, typed: &str) -> Option<StorageLimits> {
+/// F624: nothing typed, nothing is changed; the figures are read again.
+#[test]
+fn untouched_limits_are_not_sent() {
+    let mut harness = read_tab();
+    let commands = harness.intent(storage(StorageIntent::SaveLimits));
+    assert_eq!(sent(&commands), None);
+    assert!(matches!(
+        asked(&commands),
+        Some((_, StorageAsk::Figures(_)))
+    ));
+    // Saved once, a limit does not go again with the next one.
+    assert!(saved(&mut harness, Field::StorageMaxFile, "25 Mo").is_some());
+    let limits = saved(&mut harness, Field::StorageAlertPercent, "75").expect("sent");
+    assert_eq!(limits.max_file_bytes, Edit::Unchanged);
+}
+
+/// A save that failed, whose figures could not be read again either, goes again
+/// with the next one; figures read show the limits of the server instead.
+#[test]
+fn a_failed_save_goes_again() {
+    let mut harness = read_tab();
+    harness.intent(Intent::Edit(Field::StorageMaxFile, "25 Mo".into()));
+    let commands = harness.intent(storage(StorageIntent::SaveLimits));
+    let first = sent(&commands).expect("sent");
+    let fail = |harness: &mut Harness| {
+        let action = StorageAction::Limits;
+        let error = RequestError::Interrupted;
+        harness.model.storage_failed(A, action, &error);
+    };
+    fail(&mut harness);
+    let commands = harness.intent(storage(StorageIntent::SaveLimits));
+    assert_eq!(sent(&commands), Some(first));
+    fail(&mut harness);
+    let Some((_, ask)) = asked(&commands) else {
+        panic!("figures asked");
+    };
+    reply(&mut harness, ask, figures(GIB));
+    let commands = harness.intent(storage(StorageIntent::SaveLimits));
+    assert_eq!(sent(&commands), None);
+}
+
+/// Limits changed by a save, after `typed` is typed in `field`.
+fn saved(harness: &mut Harness, field: Field, typed: &str) -> Option<StorageLimitsEdit> {
     harness.intent(Intent::Edit(field, typed.into()));
     match sent(&harness.intent(Intent::Submit(field))) {
-        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits))) => {
-            let whole = limits.applied_to(StorageLimits {
-                max_file_bytes: MaxFileSize::new(1 << 20).unwrap(),
-                total_quota_bytes: None,
-                member_quota_bytes: None,
-                alert_percent: disvoice_protocol::AlertPercent::DEFAULT,
-            });
-            assert_eq!(limits, whole.into(), "every limit at once");
-            Some(whole)
-        }
+        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits))) => Some(limits),
         _ => None,
     }
 }
@@ -111,7 +140,12 @@ fn the_alert_threshold_is_typed_from_1_to_100() {
     }
     for (typed, percent) in [("1", 1), ("100 %", 100), ("75%", 75)] {
         let limits = saved(&mut harness, Field::StorageAlertPercent, typed).expect(typed);
-        assert_eq!(limits.alert_percent.get(), percent);
+        let alert_percent = Edit::To(AlertPercent::new(percent).unwrap());
+        let expected = StorageLimitsEdit {
+            alert_percent,
+            ..StorageLimitsEdit::default()
+        };
+        assert_eq!(limits, expected);
     }
 }
 
@@ -127,8 +161,7 @@ fn locked_figures() -> ServerMessage {
 }
 
 /// F271: a total quota set by the environment is shown without a field,
-/// left out of the keyboard order, and sent back unchanged with the other
-/// limits.
+/// left out of the keyboard order, and never sent with the other limits.
 #[test]
 fn a_total_quota_set_by_the_environment_is_read_only() {
     let (mut harness, number) = storage_tab();
@@ -152,8 +185,11 @@ fn a_total_quota_set_by_the_environment_is_read_only() {
     );
     harness.intent(Intent::Edit(Field::StorageTotalQuota, "1 Go".into()));
     let limits = saved(&mut harness, Field::StorageMemberQuota, "2 Go").expect("sent");
-    assert_eq!(limits.total_quota_bytes, QuotaBytes::new(10 * GIB).ok());
-    assert_eq!(limits.member_quota_bytes, QuotaBytes::new(2 * GIB).ok());
+    let expected = StorageLimitsEdit {
+        member_quota_bytes: Edit::To(QuotaBytes::new(2 * GIB).ok()),
+        ..StorageLimitsEdit::default()
+    };
+    assert_eq!(limits, expected);
     let form = harness.model.keyboard_form().expect("storage form");
     assert!(!crate::app::focus::fields(form).contains(&Field::StorageTotalQuota));
 }
@@ -168,7 +204,7 @@ fn a_total_quota_set_by_the_admins_is_typed() {
         TotalQuotaView::Typed(_)
     ));
     let limits = saved(&mut harness, Field::StorageTotalQuota, "").expect("sent");
-    assert_eq!(limits.total_quota_bytes, None);
+    assert_eq!(limits.total_quota_bytes, Edit::To(None));
 }
 
 fn near_limit() -> ServerMessage {

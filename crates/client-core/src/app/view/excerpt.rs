@@ -7,7 +7,7 @@ use disvoice_text::{Excerpt, Query, SegmentKind};
 use super::super::model::bodies::marked::restore;
 use super::rich::mask;
 use crate::app::playback::note_title;
-use crate::i18n::{Lang, PlaybackText};
+use crate::i18n::{Lang, PlaybackText, VersionText};
 use crate::state::ServerState;
 use crate::state::shown::{Shown, written};
 
@@ -78,8 +78,15 @@ pub(super) fn message_parts(
             or_file(parts, content.body_text(), first_file(message))
         }
         MessageContent::Playback(note) => note_parts(note, lang),
-        MessageContent::Unknown => Vec::new(),
+        MessageContent::Unknown => unknown_parts(lang),
     }
+}
+
+/// In place of the excerpt of a message of a kind this version does not know
+/// (F622).
+pub(super) fn unknown_parts(lang: Lang) -> Vec<ExcerptPart> {
+    let text = VersionText::UnknownMessage.text(lang).to_owned();
+    vec![part(text, ExcerptLook::Text)]
 }
 
 /// Excerpt of the note of a playback: music or video, and its title drawn
@@ -122,14 +129,15 @@ pub(super) fn result_parts(
     words: &Query,
     lang: Lang,
 ) -> Vec<ExcerptPart> {
-    if let MessageContent::Playback(note) = &message.content {
-        return std::iter::once(note_prefix(note, lang))
+    match &message.content {
+        MessageContent::Playback(note) => std::iter::once(note_prefix(note, lang))
             .chain(parts)
-            .collect();
-    }
-    match found_file(message, words) {
-        Some(name) => with_found(parts, name),
-        None => or_file(parts, written(&message.content).0, first_file(message)),
+            .collect(),
+        MessageContent::Unknown => unknown_parts(lang),
+        MessageContent::Text(content) => match found_file(message, words) {
+            Some(name) => with_found(parts, name),
+            None => or_file(parts, content.body_text(), first_file(message)),
+        },
     }
 }
 

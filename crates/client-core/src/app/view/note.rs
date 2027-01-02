@@ -117,10 +117,11 @@ fn added(note: &PlaybackNote) -> Option<PlaybackText> {
 fn not_played(note: &PlaybackNote) -> Option<NotPlayed> {
     match note {
         PlaybackNote::Entry(entry) => match entry.outcome {
-            PlaybackOutcome::Launched | PlaybackOutcome::Unknown => None,
+            PlaybackOutcome::Launched => None,
             PlaybackOutcome::Blocked => Some(NotPlayed::Blocked),
             PlaybackOutcome::Live => Some(NotPlayed::Live),
             PlaybackOutcome::Failed => Some(NotPlayed::Failed),
+            PlaybackOutcome::Unknown => Some(NotPlayed::Unknown),
         },
         PlaybackNote::Playlist(_) => None,
     }

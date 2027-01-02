@@ -1,7 +1,9 @@
 //! Gestures of the "Storage" tab: figures read, deletion shown then
 //! confirmed, limits (F255 to F257, F259, F260).
 
-use disvoice_protocol::{ApplyCleanup, CleanupAction, ClientMessage, DeletionPolicy, FileRequest};
+use disvoice_protocol::{
+    ApplyCleanup, CleanupAction, ClientMessage, DeletionPolicy, FileRequest, StorageLimitsEdit,
+};
 
 use super::super::super::command::{Asked, Command, Purpose};
 use super::super::super::intent::{AdminIntent, AdminTab, CleanupChoice, StorageIntent};
@@ -122,36 +124,31 @@ fn confirm(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
     }]
 }
 
-/// `set_storage_limits` with the sizes and the alert threshold typed, then
-/// the figures read again (F259, F267); a total quota set by the
-/// environment goes back unchanged (F271). Nothing before the current
-/// limits are read: an empty field would otherwise remove a quota the
-/// admin never saw.
+/// `set_storage_limits` with the sizes and the alert threshold the admin typed,
+/// those alone (F624), then the figures read again (F259, F267). Nothing before
+/// the current limits are read: an empty field would otherwise remove a quota
+/// the admin never saw.
 fn save_limits(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
     let tab = &mut panel.storage;
-    let Some(report) = tab.report.as_deref() else {
+    if tab.report.is_none() {
         return Vec::new();
-    };
-    let limits = match tab.typed_limits(report) {
+    }
+    let limits = match tab.typed_limits() {
         Ok(limits) => limits,
         Err(label) => {
             panel.error = Some(rule(label));
             return Vec::new();
         }
     };
-    for field in [
-        &mut tab.max_file,
-        &mut tab.total_quota,
-        &mut tab.member_quota,
-        &mut tab.alert_percent,
-    ] {
-        field.accept();
+    tab.limits_saved(limits);
+    let mut commands = Vec::new();
+    if limits != StorageLimitsEdit::default() {
+        commands.push(Command::Request {
+            server: panel.server,
+            message: ClientMessage::Files(FileRequest::SetStorageLimits(limits)),
+            purpose: Purpose::Storage(StorageAction::Limits),
+        });
     }
-    let mut commands = vec![Command::Request {
-        server: panel.server,
-        message: ClientMessage::Files(FileRequest::SetStorageLimits(limits.into())),
-        purpose: Purpose::Storage(StorageAction::Limits),
-    }];
     commands.extend(read(panel, storage));
     commands
 }

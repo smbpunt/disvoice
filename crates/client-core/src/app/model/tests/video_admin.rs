@@ -1,12 +1,12 @@
 //! Videos in the admin menu: limits of the "Server" tab (F470, F472, F473,
-//! F475): values of the server shown, one setting changed at a time, refusals
-//! said, admins only.
+//! F475): values of the server shown, one setting changed at a time and sent
+//! alone (F624), refusals said, admins only.
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, FrameRate, ServerMessage, ShareDefinition, VideoBitrate,
-    VideoDefinition, VideoEvent, VideoLimits, VideoRequest, WebcamBitrate, WebcamDefinition,
-    WebcamsPerChannel,
+    ClientMessage, Edit, ErrorCode, FrameRate, ServerMessage, ShareDefinition, VideoBitrate,
+    VideoDefinition, VideoEvent, VideoLimits, VideoLimitsEdit, VideoRequest, WebcamBitrate,
+    WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::Harness;
@@ -62,8 +62,8 @@ fn announced(harness: &mut Harness, limits: VideoLimits) {
     harness.message(A, ServerMessage::Video(event));
 }
 
-/// Limits asked by the choice of `label` in the dropdown at `place`.
-fn change(harness: &mut Harness, place: usize, label: &str) -> VideoLimits {
+/// What the choice of `label` in the dropdown at `place` changes.
+fn change(harness: &mut Harness, place: usize, label: &str) -> VideoLimitsEdit {
     asked(&pick(harness, place, label))
 }
 
@@ -72,7 +72,7 @@ fn pick(harness: &mut Harness, place: usize, label: &str) -> Vec<Command> {
     harness.choose(&view, label)
 }
 
-fn asked(commands: &[Command]) -> VideoLimits {
+fn asked(commands: &[Command]) -> VideoLimitsEdit {
     match commands {
         [
             Command::Request {
@@ -80,11 +80,7 @@ fn asked(commands: &[Command]) -> VideoLimits {
                 message: ClientMessage::Video(VideoRequest::SetVideoLimits { limits }),
                 purpose: Purpose::VideoLimits,
             },
-        ] => {
-            let whole = limits.applied_to(VideoLimits::default());
-            assert_eq!(*limits, whole.into(), "every limit at once");
-            whole
-        }
+        ] => *limits,
         other => panic!("one request of limits expected, got {other:?}"),
     }
 }
@@ -178,34 +174,42 @@ fn a_change_of_the_file_is_shown_at_once() {
 }
 
 /// What a choice changes in the limits.
-type Change = fn(&mut VideoLimits);
+type Change = fn(&mut VideoLimitsEdit);
 
-/// F470, F472, F473, F475: each dropdown changes its own limit; the five
-/// others go as the server told them, values out of the lists included.
+/// F470, F472, F473, F475, F624: each dropdown changes its own limit; the five
+/// others do not go, and the server keeps them, values out of the lists
+/// included.
 #[test]
 fn a_choice_changes_one_limit_only() {
     let start = from_the_file();
     let steps: [(&str, Change); 6] = [
         ("1080p", |to| {
-            to.share_definition = ShareDefinition::new(VideoDefinition::P1080).unwrap();
+            to.share_definition = Edit::To(ShareDefinition::new(VideoDefinition::P1080).unwrap());
         }),
-        ("60 images/s", |to| to.share_frame_rate = FrameRate::Fps60),
-        ("20000 kbit/s", |to| to.share_bitrate = share_kbps(20_000)),
-        ("1080p", |to| to.webcam_definition = WebcamDefinition::MAX),
+        ("60 images/s", |to| {
+            to.share_frame_rate = Edit::To(FrameRate::Fps60)
+        }),
+        ("20000 kbit/s", |to| {
+            to.share_bitrate = Edit::To(share_kbps(20_000))
+        }),
+        ("1080p", |to| {
+            to.webcam_definition = Edit::To(WebcamDefinition::MAX)
+        }),
         ("500 kbit/s", |to| {
-            to.webcam_bitrate = WebcamBitrate::new(500).unwrap();
+            to.webcam_bitrate = Edit::To(WebcamBitrate::new(500).unwrap());
         }),
         ("16", |to| {
-            to.webcams_per_channel = WebcamsPerChannel::new(16).unwrap();
+            to.webcams_per_channel = Edit::To(WebcamsPerChannel::new(16).unwrap());
         }),
     ];
     for (place, (label, step)) in steps.into_iter().enumerate() {
-        let mut limits = start;
-        step(&mut limits);
+        let mut edit = VideoLimitsEdit::default();
+        step(&mut edit);
+        let limits = edit.applied_to(start);
         let mut harness = menu(Role::Admin, AdminTab::Server);
         announced(&mut harness, start);
         let before = values(&harness);
-        assert_eq!(change(&mut harness, place, label), limits, "{place}");
+        assert_eq!(change(&mut harness, place, label), edit, "{place}");
         // The display waits for the server.
         assert_eq!(values(&harness), before);
         announced(&mut harness, limits);
@@ -214,12 +218,18 @@ fn a_choice_changes_one_limit_only() {
 }
 
 /// F475: a change made before the answer to the previous one waits for it,
-/// and keeps it, even with the menu closed and opened again meanwhile; once
+/// and does not undo it, even with the menu closed and opened again meanwhile; once
 /// all are answered, only what the server says counts.
 #[test]
 fn two_quick_changes_both_count() {
     let mut harness = menu(Role::Admin, AdminTab::Server);
     let first = change(&mut harness, SHARE_DEFINITION, "720p");
+    let lowest = ShareDefinition::new(VideoDefinition::P720).unwrap();
+    let expected = VideoLimitsEdit {
+        share_definition: Edit::To(lowest),
+        ..VideoLimitsEdit::default()
+    };
+    assert_eq!(first, expected);
     harness.intent(Intent::Cancel);
     assert_eq!(admin_view(&harness), None);
     harness.intent(Intent::Admin(AdminIntent::Open));
@@ -227,21 +237,22 @@ fn two_quick_changes_both_count() {
     assert!(pick(&mut harness, WEBCAMS, "4").is_empty());
     assert!(pick(&mut harness, SHARE_BITRATE, "2000 kbit/s").is_empty());
 
-    // The new limits may come after the answer.
+    // The new limits may come after the answer: the first change is not
+    // repeated, and another admin's since then is not undone.
     let second = asked(&answered(&mut harness, Ok(())));
-    let expected = VideoLimits {
-        webcams_per_channel: WebcamsPerChannel::new(4).unwrap(),
-        share_bitrate: share_kbps(2_000),
-        ..first
+    let expected = VideoLimitsEdit {
+        webcams_per_channel: Edit::To(WebcamsPerChannel::new(4).unwrap()),
+        share_bitrate: Edit::To(share_kbps(2_000)),
+        ..VideoLimitsEdit::default()
     };
     assert_eq!(second, expected);
     assert!(answered(&mut harness, Ok(())).is_empty());
 
     announced(&mut harness, VideoLimits::default());
     let third = change(&mut harness, WEBCAM_BITRATE, "800 kbit/s");
-    let expected = VideoLimits {
-        webcam_bitrate: WebcamBitrate::new(800).unwrap(),
-        ..VideoLimits::default()
+    let expected = VideoLimitsEdit {
+        webcam_bitrate: Edit::To(WebcamBitrate::new(800).unwrap()),
+        ..VideoLimitsEdit::default()
     };
     assert_eq!(third, expected);
 }
@@ -256,8 +267,11 @@ fn a_refused_limit_is_said() {
     assert!(pick(&mut harness, WEBCAMS, "4").is_empty());
     let refusal = RequestError::Rejected(ErrorCode::Forbidden);
     let next = asked(&answered(&mut harness, Err(refusal)));
-    assert_eq!(next.share_definition, ShareDefinition::MAX);
-    assert_eq!(next.webcams_per_channel.get(), 4);
+    let expected = VideoLimitsEdit {
+        webcams_per_channel: Edit::To(WebcamsPerChannel::new(4).unwrap()),
+        ..VideoLimitsEdit::default()
+    };
+    assert_eq!(next, expected);
     let text = error(&harness).expect("refusal shown");
     assert!(text.starts_with("Limites des vidéos : "), "{text}");
     assert!(text.contains("Vous n'avez pas ce droit"), "{text}");

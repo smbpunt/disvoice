@@ -37,6 +37,8 @@ pub enum ShareLabel {
     JoinVoiceToWatch,
     /// Droit de partager retiré pendant le partage (F119).
     NoLongerAllowed,
+    /// Stopped by the server, for a reason this version does not know.
+    StoppedByServer,
     /// The shared window closed (F555).
     WindowClosed,
     /// The capture stopped for another reason: screen unplugged, stopped by the

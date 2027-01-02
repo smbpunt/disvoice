@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
+use disvoice_client_core::admin_tools::stop_reason;
 use disvoice_client_core::{
     ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, RequestError, Role,
     ServerEvent, ServerEventKind, ServerManager,
@@ -233,7 +234,8 @@ impl<P: LlmProvider> Bot<P> {
     async fn handle(&mut self, event: ServerEvent) -> anyhow::Result<()> {
         match event.kind {
             ServerEventKind::Status(ConnectionStatus::Stopped(reason)) => {
-                anyhow::bail!("connexion au serveur arrêtée : {reason:?}")
+                let why = stop_reason(&reason, self.session.key());
+                anyhow::bail!("connexion au serveur arrêtée : {why}")
             }
             ServerEventKind::Status(status) => tracing::info!("server connection: {status:?}"),
             ServerEventKind::Synchronized => self.refresh_gate().await,

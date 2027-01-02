@@ -22,6 +22,8 @@ pub enum AlertText {
     },
     /// Sorti du canal vocal (F111).
     Removed(String),
+    /// Out of the voice channel, for a reason this version does not know.
+    LeftVoice(String),
     /// The displayed channel closed to me: another one is shown (F607).
     ChannelClosed {
         /// Server name.
@@ -52,6 +54,8 @@ pub enum AlertText {
     TaglineCleared,
     /// One of my links removed by an admin (F296).
     LinkRemoved,
+    /// My profile changed by an admin, in a way this version does not know.
+    ProfileChanged,
     /// My picture removed by an admin (F302).
     AvatarRemoved,
     /// The preview of one of my messages removed by an admin (F395).

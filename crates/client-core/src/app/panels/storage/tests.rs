@@ -44,14 +44,25 @@ fn a_size_written_back_reads_the_same() {
     assert_eq!(typed_size(700, Lang::En), "700 B");
 }
 
+/// The maximum size of a file, the total quota and that of each member.
+fn parse_limits(max_file: &str, total: &str, member: &str) -> Result<Limits, StorageLabel> {
+    Ok((
+        parse_max_file(max_file)?,
+        parse_quota(total)?,
+        parse_quota(member)?,
+    ))
+}
+
+type Limits = (MaxFileSize, Option<QuotaBytes>, Option<QuotaBytes>);
+
 /// F259: 1 Mo to 1 Go per file, a quota of at least one byte or none;
 /// just inside and just outside each bound.
 #[test]
 fn limits_follow_the_protocol_bounds() {
     let limits = parse_limits("1 Mo", "", " ").unwrap();
-    assert_eq!(limits.max_file_bytes.get(), MIB);
-    assert_eq!(limits.total_quota_bytes, None);
-    assert_eq!(limits.member_quota_bytes, None);
+    assert_eq!(limits.0.get(), MIB);
+    assert_eq!(limits.1, None);
+    assert_eq!(limits.2, None);
     assert!(parse_limits("1024 Mo", "1 o", "8 To").is_ok());
     assert_eq!(
         parse_limits("1023 Ko", "", "").err(),
@@ -120,10 +131,7 @@ fn a_changed_renewed_preview_is_held() {
 #[test]
 fn the_largest_quota_is_accepted() {
     let limits = parse_limits("10", "9223372036854775807 o", "").unwrap();
-    assert_eq!(
-        limits.total_quota_bytes.map(|quota| quota.get()),
-        Some(i64::MAX as u64)
-    );
+    assert_eq!(limits.1.map(|quota| quota.get()), Some(i64::MAX as u64));
     assert_eq!(
         parse_limits("10", "9223372036854775808 o", ""),
         Err(StorageLabel::QuotaRule)

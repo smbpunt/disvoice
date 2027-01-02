@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use anyhow::Context;
+use disvoice_client_core::admin_tools::version_refusal;
 use disvoice_client_core::{
     ConnectError, ConnectRequest, Fingerprint, IDENTITY_FILE, Identity, IdentityOrigin,
     KnownServers, Role, connect,
@@ -63,6 +64,9 @@ pub fn load(dir: &Path, request: &ConnectRequest) -> anyhow::Result<(Identity, K
 }
 
 fn explain(error: ConnectError, request: &ConnectRequest) -> anyhow::Error {
+    if let Some(versions) = version_refusal(&error) {
+        return anyhow::Error::new(error).context(versions);
+    }
     let hint = match &error {
         ConnectError::CertificateChanged { .. } => format!(
             "le certificat de {} a changé depuis l'épinglage : possible usurpation. Si le \

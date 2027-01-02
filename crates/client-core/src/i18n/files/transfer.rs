@@ -4,7 +4,7 @@
 use disvoice_protocol::{ErrorCode, QuotaScope};
 
 use super::{FilesText, Lang, size};
-use crate::i18n::CommonLabel;
+use crate::i18n::{CommonLabel, VersionText};
 
 /// Label of the transfers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,9 +156,10 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
             Lang::Fr => "vous n'en avez pas le droit".to_owned(),
             Lang::En => "you are not allowed to".to_owned(),
         },
+        ErrorCode::UnsupportedRequest => in_sentence(VersionText::UnknownRequest, lang),
+        ErrorCode::Unknown => in_sentence(VersionText::UnknownRefusal, lang),
         ErrorCode::UnsupportedVersion { .. }
         | ErrorCode::MalformedMessage
-        | ErrorCode::UnsupportedRequest
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
         | ErrorCode::AuthenticationFailed
@@ -202,8 +203,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::ServerPhotoDisabled
         | ErrorCode::InvalidTheme
         | ErrorCode::BackgroundTooLarge
-        | ErrorCode::Internal
-        | ErrorCode::Unknown => {
+        | ErrorCode::Internal => {
             return match lang {
                 Lang::Fr => format!("refusé par le serveur ({})", code_name(code)),
                 Lang::En => format!("refused by the server ({})", code_name(code)),
@@ -213,15 +213,23 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
     sentence.trim_end_matches('.').to_owned()
 }
 
-/// Texts of F259, word for word.
+/// A text of its own, put inside a sentence: « n'est pas parti : ce… ».
+fn in_sentence(text: VersionText, lang: Lang) -> String {
+    let text = text.text(lang);
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_lowercase().chain(letters).collect()
+    })
+}
+
+/// Texts of F259, word for word; a quota this version does not know is only
+/// said full.
 fn quota(scope: QuotaScope, lang: Lang) -> &'static str {
     match (scope, lang) {
-        (QuotaScope::Server | QuotaScope::Unknown, Lang::Fr) => {
-            "Le serveur n'a plus de place pour les fichiers."
-        }
-        (QuotaScope::Server | QuotaScope::Unknown, Lang::En) => {
-            "The server has no more room for files."
-        }
+        (QuotaScope::Unknown, Lang::Fr) => "Il n'y a plus de place pour ce fichier sur ce serveur.",
+        (QuotaScope::Unknown, Lang::En) => "There is no more room for this file on this server.",
+        (QuotaScope::Server, Lang::Fr) => "Le serveur n'a plus de place pour les fichiers.",
+        (QuotaScope::Server, Lang::En) => "The server has no more room for files.",
         (QuotaScope::Member, Lang::Fr) => {
             "Vous avez atteint votre quota de fichiers sur ce serveur."
         }

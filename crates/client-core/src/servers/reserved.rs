@@ -1,11 +1,23 @@
-//! Messages that only the manager sends, and that `submit` refuses.
+//! Messages that are refused before they leave: those only the manager sends,
+//! and those that hold a value this version does not know.
 
-use disvoice_protocol::{ClientMessage, ConfigRequest, ProfileRequest};
+use disvoice_protocol::{ClientMessage, ConfigRequest, ProfileRequest, only_known};
+
+use super::events::RequestError;
+
+/// `message` if it may go. A value read as `Unknown` has no written form
+/// (F622): on the connection, its failure would cut the session.
+pub(super) fn sendable(message: ClientMessage) -> Result<ClientMessage, RequestError> {
+    if is_reserved(&message) {
+        return Err(RequestError::Reserved);
+    }
+    only_known(message).map_err(|_| RequestError::UnknownValue)
+}
 
 /// Messages that only the manager sends: authentication, voice (F07 and
 /// renegotiation depend on them) and the status, which follows the status
 /// of the moment ([`super::ServerManager::set_status`]).
-pub(super) fn is_reserved(message: &ClientMessage) -> bool {
+fn is_reserved(message: &ClientMessage) -> bool {
     match message {
         ClientMessage::Auth(_)
         | ClientMessage::JoinVoice { .. }

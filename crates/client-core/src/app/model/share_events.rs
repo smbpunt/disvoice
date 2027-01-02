@@ -141,8 +141,13 @@ impl AppModel {
         if self.share.outgoing != Outgoing::Idle && sharer == state.user_id() {
             self.share.outgoing = Outgoing::Idle;
             commands.push(Command::Share(ShareCommand::StopSending));
-            if reason == ShareStopReason::NotAllowed {
-                self.say(|_| ShareLabel::NoLongerAllowed);
+            match reason {
+                ShareStopReason::NotAllowed => self.say(|_| ShareLabel::NoLongerAllowed),
+                ShareStopReason::Unknown => self.say(|_| ShareLabel::StoppedByServer),
+                ShareStopReason::Stopped
+                | ShareStopReason::StoppedByAdmin
+                | ShareStopReason::SourceClosed
+                | ShareStopReason::LeftVoice => {}
             }
         }
         self.video_changed(server, channel, sharer, states);

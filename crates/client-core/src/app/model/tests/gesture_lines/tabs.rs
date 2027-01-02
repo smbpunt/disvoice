@@ -3,7 +3,8 @@
 
 use disvoice_protocol::{
     ClientMessage, Edit, FeatureState, LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings,
-    PreviewDomain, PreviewDomains, ServerAccess, ServerMessage, ThemeRequest,
+    LinkPreviewSettingsEdit, PreviewDomain, PreviewDomains, ServerAccess, ServerMessage,
+    ThemeRequest,
 };
 
 use super::super::Harness;
@@ -66,17 +67,21 @@ fn domain(harness: &Harness, list: DomainList, name: &str) -> Option<ConfirmView
     Some(row.remove)
 }
 
-/// The settings sent, as their two lists.
-fn lists(message: Option<&ClientMessage>) -> Option<(PreviewDomains, PreviewDomains)> {
-    match message {
-        Some(ClientMessage::LinkPreview(LinkPreviewRequest::SetLinkPreviewSettings(sent))) => {
-            match (&sent.allowed_domains, &sent.blocked_domains) {
-                (Edit::To(allowed), Edit::To(blocked)) => Some((allowed.clone(), blocked.clone())),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
+/// Is it this list alone, without these domains, and nothing else (F624)?
+fn sends(message: Option<&ClientMessage>, list: DomainList, left: &[&str]) -> bool {
+    let left = Edit::To(domains(left));
+    let expected = match list {
+        DomainList::Allowed => LinkPreviewSettingsEdit {
+            allowed_domains: left,
+            ..LinkPreviewSettingsEdit::default()
+        },
+        DomainList::Blocked => LinkPreviewSettingsEdit {
+            blocked_domains: left,
+            ..LinkPreviewSettingsEdit::default()
+        },
+    };
+    let expected = LinkPreviewRequest::SetLinkPreviewSettings(expected);
+    message == Some(&ClientMessage::LinkPreview(expected))
 }
 
 fn with_theme() -> Harness {
@@ -104,13 +109,7 @@ pub(super) fn lines() -> [Line; 4] {
             ready: with_domains,
             shown: |harness| domain(harness, DomainList::Allowed, "b.example"),
             question: "Supprimer ?",
-            goes: |command| {
-                lists(asked(command))
-                    == Some((
-                        domains(&["a.example"]),
-                        domains(&["c.example", "d.example"]),
-                    ))
-            },
+            goes: |command| sends(asked(command), DomainList::Allowed, &["a.example"]),
             gone: |harness| told(harness, &["a.example"], &["c.example", "d.example"]),
             in_menu: false,
         },
@@ -119,13 +118,7 @@ pub(super) fn lines() -> [Line; 4] {
             ready: with_domains,
             shown: |harness| domain(harness, DomainList::Blocked, "c.example"),
             question: "Supprimer ?",
-            goes: |command| {
-                lists(asked(command))
-                    == Some((
-                        domains(&["a.example", "b.example"]),
-                        domains(&["d.example"]),
-                    ))
-            },
+            goes: |command| sends(asked(command), DomainList::Blocked, &["d.example"]),
             gone: demoted,
             in_menu: false,
         },

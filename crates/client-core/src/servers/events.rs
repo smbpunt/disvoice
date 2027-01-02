@@ -90,6 +90,10 @@ pub enum RequestError {
     /// announced for another target, or the reverse).
     #[error("inconsistent request, not sent")]
     Inconsistent,
+    /// The request holds a value that this version read without knowing it
+    /// (`Unknown`, F622): it has no written form, and was not sent.
+    #[error("value unknown to this version, not sent")]
+    UnknownValue,
     /// The server refused the request.
     #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),

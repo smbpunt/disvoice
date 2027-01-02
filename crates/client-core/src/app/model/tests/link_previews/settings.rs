@@ -1,12 +1,12 @@
 //! The "Link previews" tab of the admin menu (F398 to F400): asked when
 //! shown, it follows `link_preview_settings` (answer and broadcast), sends
-//! the three settings whole, reads a domain before it goes and says the
+//! the switch or the list touched alone (F624), reads a domain before it goes and says the
 //! refusals, « Domaine invalide. » included.
 
 use crate::state::Role;
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, FeatureState, LinkPreviewEvent, LinkPreviewRequest,
-    LinkPreviewSettings, PreviewDomain, PreviewDomains, ServerMessage,
+    ClientMessage, Edit, ErrorCode, FeatureState, LinkPreviewEvent, LinkPreviewRequest,
+    LinkPreviewSettings, LinkPreviewSettingsEdit, PreviewDomain, PreviewDomains, ServerMessage,
 };
 
 use super::super::{Harness, gesture_lines};
@@ -37,6 +37,30 @@ fn settings(state: FeatureState, allowed: &[&str], blocked: &[&str]) -> LinkPrev
     }
 }
 
+/// The switch alone.
+fn switch(state: FeatureState) -> LinkPreviewSettingsEdit {
+    LinkPreviewSettingsEdit {
+        state: Edit::To(state),
+        ..LinkPreviewSettingsEdit::default()
+    }
+}
+
+/// The allowed list alone.
+fn allowed(names: &[&str]) -> LinkPreviewSettingsEdit {
+    LinkPreviewSettingsEdit {
+        allowed_domains: Edit::To(domains(names)),
+        ..LinkPreviewSettingsEdit::default()
+    }
+}
+
+/// The blocked list alone.
+fn blocked(names: &[&str]) -> LinkPreviewSettingsEdit {
+    LinkPreviewSettingsEdit {
+        blocked_domains: Edit::To(domains(names)),
+        ..LinkPreviewSettingsEdit::default()
+    }
+}
+
 /// The server tells the settings (answer or broadcast).
 fn told(harness: &mut Harness, settings: LinkPreviewSettings) {
     let event = LinkPreviewEvent::LinkPreviewSettings(settings);
@@ -58,17 +82,11 @@ fn sent(commands: &[Command]) -> Vec<(LinkPreviewRequest, PreviewSettingsRequest
         .collect()
 }
 
-/// The settings a change sends.
-fn written(commands: &[Command]) -> LinkPreviewSettings {
+/// What a change sends.
+fn written(commands: &[Command]) -> LinkPreviewSettingsEdit {
     match sent(commands).as_slice() {
-        [(LinkPreviewRequest::SetLinkPreviewSettings(settings), PreviewSettingsRequest::Write)] => {
-            let whole = settings.clone().applied_to(LinkPreviewSettings {
-                state: FeatureState::Enabled,
-                allowed_domains: Default::default(),
-                blocked_domains: Default::default(),
-            });
-            assert_eq!(*settings, whole.clone().into(), "every setting at once");
-            whole
+        [(LinkPreviewRequest::SetLinkPreviewSettings(edit), PreviewSettingsRequest::Write)] => {
+            edit.clone()
         }
         other => panic!("one change expected: {other:?}"),
     }
@@ -162,17 +180,14 @@ fn the_tab_asks_the_settings_and_says_what_the_server_contacts() {
     assert!(admin_view(&harness).link_previews.is_none());
 }
 
-/// F399: the switch sends the other state, the lists unchanged; the tab
-/// follows the broadcast, not the click.
+/// F399, F624: the switch sends the other state alone, so that the lists stay
+/// as the server has them; the tab follows the broadcast, not the click.
 #[test]
-fn the_switch_sends_the_three_settings() {
+fn the_switch_goes_alone() {
     let mut harness = read(&["a.example"], &["b.example"]);
     let toggle = tab(&harness).settings.unwrap().toggle;
     let commands = harness.intent(toggle.intent);
-    assert_eq!(
-        written(&commands),
-        settings(FeatureState::Disabled, &["a.example"], &["b.example"])
-    );
+    assert_eq!(written(&commands), switch(FeatureState::Disabled));
     assert_eq!(
         tab(&harness).settings.unwrap().state,
         "Aperçus de liens activés"
@@ -197,10 +212,7 @@ fn a_domain_typed_is_added_then_its_field_empties() {
     ));
     let commands = harness.intent(link(LinkPreviewIntent::AddDomain(DomainList::Allowed)));
     let next = written(&commands);
-    assert_eq!(
-        next,
-        settings(FeatureState::Enabled, &["a.example", "evil.example"], &[])
-    );
+    assert_eq!(next, allowed(&["a.example", "evil.example"]));
     answer(&mut harness, PreviewSettingsRequest::Write, Ok(()));
     let field = list(&harness, DomainList::Allowed).field.unwrap();
     assert_eq!(field.text, "");
@@ -209,10 +221,7 @@ fn a_domain_typed_is_added_then_its_field_empties() {
         "b.example".into(),
     ));
     let commands = harness.intent(Intent::Submit(Field::PreviewBlockedDomain));
-    assert_eq!(
-        written(&commands),
-        settings(FeatureState::Enabled, &["a.example"], &["b.example"])
-    );
+    assert_eq!(written(&commands), blocked(&["b.example"]));
 }
 
 /// F398: an entry that is not a domain, or a domain already listed, sends
@@ -273,7 +282,8 @@ fn refusals_are_said_in_the_tab() {
     );
 }
 
-/// F398: the trash of a domain sends the list without the domain, the other kept.
+/// F398, F624: the trash of a domain sends its list without it, and that list
+/// alone.
 #[test]
 fn a_domain_is_removed_from_its_list() {
     let mut harness = read(&["a.example", "b.example"], &["c.example"]);
@@ -283,10 +293,7 @@ fn a_domain_is_removed_from_its_list() {
         ("a.example", "Retirer le domaine de la liste")
     );
     let commands = gesture_lines::press_twice(&mut harness, &row.remove);
-    assert_eq!(
-        written(&commands),
-        settings(FeatureState::Enabled, &["b.example"], &["c.example"])
-    );
+    assert_eq!(written(&commands), allowed(&["b.example"]));
 }
 
 /// F398: a list of 100 domains has no field nor « Ajouter », and says why;
@@ -344,8 +351,8 @@ fn nothing_goes_outside_the_tab() {
     assert!(member.view().modal.is_none());
 }
 
-/// Two quick changes both count: the second builds on the first, sent and
-/// not yet told back; once both are answered, the told settings count.
+/// Two quick changes both count: the second builds on the first of its list,
+/// sent and not yet told back; once both are answered, the told settings count.
 #[test]
 fn two_quick_changes_both_count() {
     let mut harness = read(&[], &[]);
@@ -353,14 +360,26 @@ fn two_quick_changes_both_count() {
         Field::PreviewBlockedDomain,
         "b.example".into(),
     ));
-    harness.intent(link(LinkPreviewIntent::AddDomain(DomainList::Blocked)));
+    let add = |list| link(LinkPreviewIntent::AddDomain(list));
+    let commands = harness.intent(add(DomainList::Blocked));
+    assert_eq!(written(&commands), blocked(&["b.example"]));
     harness.intent(Intent::Edit(
         Field::PreviewAllowedDomain,
         "a.example".into(),
     ));
-    let commands = harness.intent(link(LinkPreviewIntent::AddDomain(DomainList::Allowed)));
-    let both = settings(FeatureState::Enabled, &["a.example"], &["b.example"]);
-    assert_eq!(written(&commands), both);
+    let commands = harness.intent(add(DomainList::Allowed));
+    assert_eq!(written(&commands), allowed(&["a.example"]));
+    harness.intent(Intent::Edit(
+        Field::PreviewAllowedDomain,
+        "z.example".into(),
+    ));
+    let commands = harness.intent(add(DomainList::Allowed));
+    assert_eq!(written(&commands), allowed(&["a.example", "z.example"]));
+    harness.intent(Intent::Edit(
+        Field::PreviewAllowedDomain,
+        "a.example".into(),
+    ));
+    answer(&mut harness, PreviewSettingsRequest::Write, Ok(()));
     answer(&mut harness, PreviewSettingsRequest::Write, Ok(()));
     answer(&mut harness, PreviewSettingsRequest::Write, Ok(()));
     for which in [DomainList::Allowed, DomainList::Blocked] {
@@ -372,8 +391,5 @@ fn two_quick_changes_both_count() {
         settings(FeatureState::Enabled, &[], &["c.example"]),
     );
     let commands = harness.intent(link(LinkPreviewIntent::SetEnabled(FeatureState::Disabled)));
-    assert_eq!(
-        written(&commands),
-        settings(FeatureState::Disabled, &[], &["c.example"])
-    );
+    assert_eq!(written(&commands), switch(FeatureState::Disabled));
 }
