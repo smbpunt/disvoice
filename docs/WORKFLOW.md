@@ -34,6 +34,9 @@ Deux branches : `main` (développement, versions `-beta.N`, tag mobile `beta`) e
   - Jusqu'au tag, on relance le script autant qu'il faut. Après, ces fichiers ne changent plus jamais : la CI les compare aux tags (`scripts/release/check-frozen.sh`). Si un test qui les relit échoue, c'est le code qu'on corrige.
   - Correctif urgent : rien à figer, sauf si le protocole, le modèle ou la base change ; un test le dit (`scripts/freeze.sh 0.17.1`).
 - **Notes de version** : ce qui change, ce que l'admin doit faire, et toute rupture prévue dans la stable suivante.
+- **Commit de version** : `Cargo.toml`, `Cargo.lock`, et l'image d'exemple de `README.md` et de `docs/MUSIC.md`.
+- **Avant le tag** : CI et CI macOS vertes sur ce commit, puis « Release » lancé à la main (passage à blanc). Ne rien pousser sur `main` avant la fin de « Channels ».
+- **Tag `beta` refusé par GitHub** : `git push --force origin 'vX.Y.Z-beta.N^{commit}:refs/tags/beta'`, puis relancer les jobs en échec.
 
 ## Ranger les documents
 

@@ -1,14 +1,24 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.16.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026 et rangée le 29/12/2026 ; section V1.15 ajoutée le 30/12/2026 et triée le 31/12/2026 ; section V1.16 ajoutée et triée le 01/01/2027, avec le [retrait d'essais plus anciens](#annexe--essais-retirés)) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.17.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026 ; section V1.14 ajoutée le 26/12/2026 et rangée le 29/12/2026 ; section V1.15 ajoutée le 30/12/2026 et triée le 31/12/2026 ; section V1.16 ajoutée et triée le 01/01/2027, avec le [retrait d'essais plus anciens](#annexe--essais-retirés) ; section V1.17 ajoutée le 02/01/2027) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/manual-tests.md) (avec la V1 et la V1.1), [V1.3](v1.3/manual-tests.md), [V1.4](v1.4/manual-tests.md), [V1.5](v1.5/manual-tests.md), [V1.6](v1.6/manual-tests.md), [V1.7](v1.7/manual-tests.md) (en cours), [V1.8](v1.8/manual-tests.md) (rangée le 20/12/2026 par T134 : soixante-six essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/manual-tests.md) (rangée le 22/12/2026 par T152 : trente et un essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/manual-tests.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/manual-tests.md) (rangée le 25/12/2026 par T183 : cent quarante essais, aucun fait), [V1.13](v1.13/manual-tests.md) (rangée le 25/12/2026 par T201 : cinquante et un essais, aucun fait), [V1.14](v1.14/manual-tests.md) (rangée le 29/12/2026 par T227, complétée par T251 ; 183 lignes d'essais, dont 10 faites et 29 en partie le 29/12/2026, plus T202.1, fait), [V1.15](v1.15/manual-tests.md) (triée le 31/12/2026 par T264 : cinquante-cinq essais, aucun fait), [V1.16](v1.16/manual-tests.md) (en cours d'écriture, triée par T281).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/manual-tests.md) (avec la V1 et la V1.1), [V1.3](v1.3/manual-tests.md), [V1.4](v1.4/manual-tests.md), [V1.5](v1.5/manual-tests.md), [V1.6](v1.6/manual-tests.md), [V1.7](v1.7/manual-tests.md) (en cours), [V1.8](v1.8/manual-tests.md) (rangée le 20/12/2026 par T134 : soixante-six essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/manual-tests.md) (rangée le 22/12/2026 par T152 : trente et un essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/manual-tests.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/manual-tests.md) (rangée le 25/12/2026 par T183 : cent quarante essais, aucun fait), [V1.13](v1.13/manual-tests.md) (rangée le 25/12/2026 par T201 : cinquante et un essais, aucun fait), [V1.14](v1.14/manual-tests.md) (rangée le 29/12/2026 par T227, complétée par T251 ; 183 lignes d'essais, dont 10 faites et 29 en partie le 29/12/2026, plus T202.1, fait), [V1.15](v1.15/manual-tests.md) (triée le 31/12/2026 par T264 : cinquante-cinq essais, aucun fait), [V1.16](v1.16/manual-tests.md) (triée par T281), [V1.17](v1.17/manual-tests.md) (rangée par T293).
+
+## Essentiels avant la stable `0.17.0`
+
+Une séance, dans cet ordre, puis quelques jours d'usage. Le reste de cette page ne bloque pas la stable. Préparation et texte entier : [V1.17](v1.17/manual-tests.md#essentiels-avant-la-stable).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| **T291.1** | Mettre à jour un vrai conteneur au fichier annoté plus ancien : options ajoutées avec leur commentaire, le reste identique, ligne `options added to …` ; un second redémarrage n'écrit rien. | |
+| **T283.1** | Nouvelle application, compte existant : même identité, mêmes rôles, anciens messages, voix à deux. | |
+| **T283.2** | Application `0.16.0-beta.1` devant ce serveur : version incompatible annoncée, sans insister. | |
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Une webcam USB en plus de celle du Mac. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.16.0-beta.1` ; protocole 17 : un client ou un serveur `0.15.0-beta.1` ou plus ancien ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.17.0-beta.1` ; protocole 18 : un client ou un serveur `0.16.0-beta.1` ou plus ancien ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -474,6 +484,20 @@ Onze essais faits le 01/01/2027 et un en partie, sous Windows, sans défaut bloq
 | **T278.1**, T278.2 à T278.6 | Couleur des pseudos : thèmes, image de fond, fluidité. | T278.1 en partie le 01/01 (Windows) : deux thèmes sombres ; restent les trois autres |
 | T269.6, T279.2 à T279.5 | Fichier, bot, MCP et ligne de commande. | |
 
+## 11 duodecies. Versions et compatibilité V1.17
+
+Les trois essais essentiels sont [en haut de cette page](#essentiels-avant-la-stable-0170). Texte entier : [V1.17](v1.17/manual-tests.md).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T287.1 à T287.4 | À chaque publication : passage à blanc, `beta`, puis `stable` et `latest`. | |
+| T289.2 | Nouvelle application devant un serveur `0.16` : le serveur est à mettre à jour, et c'est dit. | |
+| T288.1, T289.3, T288.2 | Réglages changés un par un, puis à deux admins : rien d'autre ne bouge. | |
+| T286.1 | Docker, fichier impossible à écrire : le serveur démarre, avertit, un seul canal. | |
+| T283.3 | Seulement avec un proxy : la connexion passe en TCP direct. | |
+| T284.1, T293.1 | Plus tard : revenir à la version d'avant, pour la base puis pour le fichier. | |
+| T289.1, T290.1 | Plus tard : application trop ancienne ; musique en `0.17.0` avec un serveur `0.18`. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/manual-tests.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/manual-tests.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/manual-tests.md#mesure-de-la-mémoire-du-client-t702).
@@ -516,6 +540,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.14 : 21 choix de cadrage (C1 à C21), X1 à X76 (pris en route pour les vidéos), X77 à X91 (acceptés le 28/12/2026, sauf X80 et X87, annulés) et X92 à X145 (pris en codant la `0.14.0-beta.2`), plus X146 à X163 (pris en préparant puis en codant la `0.14.0-beta.3` ; X154 est déjà tranché), résumés des plus visibles aux plus techniques dans la recette : [vidéos](v1.14/acceptance.md#choix-pris-en-route-à-valider), [musique, corrections et interface](v1.14/acceptance.md#choix-de-la-0140-beta2-à-valider), puis [retours d'essais](v1.14/acceptance.md#choix-de-la-0140-beta3-à-valider) ; détail dans [v1.14/decisions.md](v1.14/decisions.md). À regarder en premier : X146, X147, X162 et X150, puis X66, X73, X75, X70, X71 et X18, puis X135, X142, X99, X139, X134, X97 et X103.
 - V1.15 : 15 choix de cadrage (D46 à D60) et X167 à X172 sont déjà acceptés. Restent X173 à X192 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.15/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.15/decisions.md](v1.15/decisions.md#choix-pris-pendant-le-développement). À regarder en premier : X184, X181, X185, X178 et X189.
 - V1.16 : X193 à X219 sont acquis, et onze autres validés le 01/01/2027 (X222, X226, X227, X231, X235, X236, X237, X240, X242, X254, X257). Restent les 27 autres de X220 à X256 (pris en codant), résumés des plus visibles aux plus techniques dans la [recette](v1.16/acceptance.md#choix-pris-en-route-à-valider), détail dans [v1.16/decisions.md](v1.16/decisions.md).
+- V1.17 : X258 à X282 (pris en codant), dans [v1.17/decisions.md](v1.17/decisions.md#choix-pris-pendant-le-développement). Aucun ne bloque.
 
 ## Annexe — essais retirés
 

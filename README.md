@@ -84,10 +84,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.16.0-beta.1. Cette version change le protocole (version 17) : un client 0.15.0-beta.1 ou plus ancien ne se connecte pas à ce serveur, et l'inverse non plus. Mettez à jour ensemble le serveur, tous les clients et le programme de musique si vous l'installez. Au démarrage, le serveur met sa base à jour.
-
-> [!IMPORTANT]
-> **En venant de la 0.15** : les admins le restent, tous les autres deviennent visiteurs et ne voient plus aucun canal. Les réglages de chaque canal ne sont pas repris. Le rôle « Membre » voit tous les canaux, même ceux qui étaient réservés aux admins : refermez-les **avant** de donner « Membre » à qui que ce soit. Messages et fichiers sont gardés. Étapes : [notes de version](docs/v1.16/release-notes.md).
+Le numéro de l'image fixe la version : voir [Versions et canaux](#versions-et-canaux). L'application de chacun doit aller avec.
 
 Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Lancer une vidéo demande aussi au serveur d'atteindre YouTube, sur le port 443. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
@@ -103,6 +100,59 @@ echo DISVOICE_PUBLIC_AUDIO_ADDRESS=203.0.113.7 > .env
 docker compose up -d --build
 ```
 
+### Versions et canaux
+
+| | Stable | Bêta |
+| --- | --- | --- |
+| Numéros | `0.17.0`, `0.17.1`… | `0.17.0-beta.1`… |
+| Images Docker qui suivent le canal | `stable`, ou `latest`, identique | `beta` |
+| Application | la « dernière version » (« Latest ») des [releases](https://github.com/smbpunt/disvoice/releases) | la préversion `beta`, sur la même page |
+| Disponible | pas encore : à partir de la `0.17.0` | à partir de la `0.17.0-beta.1` |
+
+- **Image fixe** : chaque version a aussi la sienne, à son numéro, comme dans l'exemple plus haut.
+- **Image qui suit un canal** : `docker compose pull` prend la dernière version. Le serveur (`smbpunt/disvoice-server`) et la musique (`smbpunt/disvoice-music`) avancent ensemble, une fois l'application prête pour Windows et macOS.
+- `beta` suit la version la plus haute, stable comprise.
+- **Entre stables**, à partir de la `0.17.0` : une version stable d'écart marche, entre le serveur et l'application, le programme de musique, le bot ou le MCP.
+- **Bêtas** : mettez tout à jour ensemble, rien n'est promis de l'une à l'autre. Celles d'avant la `0.17.0` ne se connectent pas à la `0.17.0`.
+
+### Mettre à jour et revenir en arrière
+
+> [!IMPORTANT]
+> **En venant de la 0.15 ou d'avant** : tous les membres, sauf les admins, deviennent visiteurs et ne voient plus aucun canal. Le rôle « Membre » voit tous les canaux, même ceux qui étaient réservés aux admins : refermez-les **avant** de le donner. Étapes : [notes de la 0.16](docs/v1.16/release-notes.md).
+
+Changez le numéro de l'image dans `compose.yaml`, sauf si elle suit un canal, puis :
+
+```bash
+docker compose pull
+docker compose down
+cp -a data "data-$(date +%F-%H%M)"
+docker compose up -d
+```
+
+À partir de la `0.17.0-beta.1`, si la mise à jour change le format de la base, le serveur la copie d'abord dans `data/backups/`, sous le nom `before-migration-<date>-…-v<format>.sqlite`. Il garde les trois dernières copies. Il faut autant de place libre que la taille de la base : sinon, il ne démarre pas et ne change rien.
+
+**Revenir en arrière** : le plus simple est de remettre votre copie de `data/` et l'ancien numéro d'image. Sans elle :
+
+1. Notez les options ajoutées au fichier par la mise à jour : `docker compose logs disvoice | grep "options added"`.
+2. Arrêtez le serveur, puis copiez tout le dossier : `docker compose down`, `cp -a data data-recent`.
+3. Retirez de `data/disvoice.toml` les options notées : un serveur plus ancien refuse celles qu'il ne connaît pas, et dit à quelle ligne.
+4. Remettez l'ancien numéro d'image, puis `docker compose up -d`. S'il démarre, c'est fini et rien n'est perdu.
+
+S'il refuse la base parce qu'elle est plus récente que lui (`a more recent server wrote it`), il n'y a pas touché, et son journal nomme la copie à remettre :
+
+```bash
+docker compose down
+rm -f data/disvoice.sqlite data/disvoice.sqlite-wal data/disvoice.sqlite-shm
+cp -p data/backups/before-migration-….sqlite data/disvoice.sqlite
+docker compose up -d
+```
+
+Tout ce qui suit cette copie est alors perdu, fichiers envoyés compris : le serveur les efface du disque au premier démarrage.
+
+### Derrière un proxy
+
+À partir de la `0.17.0-beta.1`, un proxy qui déchiffre le TLS avec un autre certificat que celui du serveur empêche toute connexion. Il doit laisser passer le TCP tel quel, ou utiliser `data/cert.pem` et `data/key.pem`.
+
 ### Installer la musique
 
 > [!WARNING]
@@ -112,7 +162,7 @@ Facultatif : sans elle, les vidéos se lancent avec leur lien. Il faut :
 
 - une machine Linux avec Docker, de préférence chez vous, qui peut être celle du serveur ;
 - 2,5 Go de disque et 768 Mo de mémoire ;
-- l'image `smbpunt/disvoice-music`, dans la même version que le serveur ;
+- l'image `smbpunt/disvoice-music`, de préférence dans la même version que le serveur ;
 - la clé que le programme affiche au premier démarrage, à recopier dans `[playback] companion_key`.
 
 Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/MUSIC.md).
@@ -133,6 +183,7 @@ Aucun port de plus à ouvrir. Toutes les étapes : [installer la musique](docs/M
 - Une modification du fichier est appliquée à chaud. Seule la section `[network]` attend un redémarrage.
 - Un changement fait depuis un client est réécrit dans le fichier.
 - Un fichier invalide est ignoré, jamais écrasé : la ligne et la raison sont dans les logs.
+- Sous Docker, montez le dossier entier, pas le fichier seul, et pas en lecture seule. Sinon le serveur démarre et le dit dans ses logs, mais il ne peut plus tenir le fichier à jour.
 - Retirer un canal du fichier le supprime avec son historique. La base est sauvegardée avant dans `data/backups/`.
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
 - La section `[defaults]` règle tous les canaux : qui peut voir, écrire, réagir, envoyer des fichiers, mentionner `@tous`, parler, partager, allumer sa webcam, lancer et contrôler la musique (`view`, `write`, `react`, `send_files`, `mention_everyone`, `speak`, `share`, `webcam`, `launch`, `control`), l'historique (`history`), la mise en forme (`formatting`), les durées de garde (`keep_files`, `keep_messages`) et le débit (`bitrate_kbps`). Ses lignes sont toutes obligatoires.
@@ -191,7 +242,7 @@ cargo build --release -p disvoice-server
 
 ## Client
 
-Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement.
+Téléchargement sur la [page des releases](https://github.com/smbpunt/disvoice/releases) : `.dmg` pour macOS (Apple Silicon et Intel), `.zip` pour Windows. À partir de la `0.17.0-beta.1`, les fichiers s'appellent toujours `Disvoice-macos-universal.dmg` et `Disvoice-windows-x86_64.zip`. Les binaires ne sont pas signés : macOS et Windows demandent une confirmation au premier lancement.
 
 Depuis les sources, avec Rust 1.100 ou plus récent, `cmake`, `meson` et `ninja` :
 
@@ -354,7 +405,8 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- Version 0.16.0-beta.1 : rien de ce qu'elle ajoute (rôles, « Qui peut ? », « Voir comme », visiteurs, couleur des pseudos) n'a encore été vu à l'écran, ni sous macOS ni sous Windows.
+- Version 0.17.0-beta.1 : mise à jour et compatibilité testées automatiquement, et sur un Mac pour le serveur ; pas sur un NAS ni dans un vrai conteneur.
+- Version 0.16.0-beta.1 : onze essais sous Windows (rôles, visiteurs, « Qui peut ? », droits en vocal), sans défaut bloquant ; rien sous macOS.
 - Version 0.15.0-beta.1 : seulement quelques essais sous Windows (page d'administration, crayon, corbeille, en-tête du serveur), sans défaut ; rien sous macOS. La correction des voix perdues après de nombreuses arrivées est prouvée sur un serveur local, pas sur un NAS ni à l'oreille.
 - Version 0.14.0-beta.3 : rien de ce qu'elle change (niveau de la musique, lignes des files, icône près de l'horloge, guide quand YouTube refuse) n'a encore été écouté, vu à l'écran ni essayé sur un NAS. La 0.14.0-beta.2 n'a eu qu'une première séance d'essais, surtout sous Windows 11. Le partage d'écran sous Windows 10, en panne dans la 0.14.0-beta.1, est corrigé d'après le code, sans preuve sur une vraie machine.
 - Musique : la charge n'est mesurée que sur un Mac (50 personnes, 5 canaux, aucune perte de voix), pas sur un NAS. Sur un NAS, le premier son arrive souvent en 4 secondes, parfois en 12, et une recherche peut en prendre 8. YouTube peut refuser l'adresse de la machine : la musique attend alors 10 minutes, puis 30. Si presque tout est refusé, le guide dit [quoi changer](docs/MUSIC.md#quand-youtube-refuse), sans garantie.

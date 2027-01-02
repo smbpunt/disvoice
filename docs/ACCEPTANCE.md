@@ -18,6 +18,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.14](v1.14/acceptance.md)
 - [V1.15](v1.15/acceptance.md)
 - [V1.16](v1.16/acceptance.md)
+- [V1.17](v1.17/acceptance.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
