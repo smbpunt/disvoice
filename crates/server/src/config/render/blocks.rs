@@ -25,9 +25,12 @@ pub(crate) enum Style {
     Bare,
 }
 
-/// Comment lines, each prefixed with "# ".
+/// Comment lines, each prefixed with "# "; an empty one is a bare "#".
 fn comment_lines(comment: &str) -> String {
-    comment.lines().map(|line| format!("# {line}\n")).collect()
+    let lines = comment.lines();
+    lines
+        .map(|line| format!("{}\n", format!("# {line}").trim_end()))
+        .collect()
 }
 
 /// Comment placed before a block header.

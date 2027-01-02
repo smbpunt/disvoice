@@ -30,3 +30,5 @@ Trois sous-agents, en lecture seule ; essais sur de vrais serveurs 0.14, 0.15 et
 - **X258** (T287) — Si la plus haute version est retirée de GitHub, les tags mobiles restent où ils sont au lieu de reculer.
 - **X259** (T287) — Un fichier déjà publié dans une version numérotée n'est jamais remplacé ; une relance ajoute seulement ce qui manque.
 - **X260** (T287) — Les notes générées partent de la version précédente du même genre. La `0.17.0` n'en a pas : son texte s'écrit à la main (T294).
+- **X261** (T285) — Une liste de `[defaults]` ajoutée ne cite que les rôles présents dans le fichier, sous leur nom du fichier. Un rôle absent n'est pas cité : la liste se ferme plutôt que d'ouvrir un droit à un autre.
+- **X262** (T285) — Une option sans valeur de départ (quota, clé du programme de musique, adresse annoncée) n'est jamais ajoutée seule : le commentaire de sa section la cite.

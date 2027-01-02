@@ -38,7 +38,8 @@ pub(crate) fn canonical(document: &ConfigDocument) -> String {
     build(document, Style::Bare).to_string()
 }
 
-fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
+/// The file as a tree, each option with its value and, unless bare, its comment.
+pub(super) fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     let mut toml = DocumentMut::new();
     let root = toml.as_table_mut();
     if style == Style::Commented {

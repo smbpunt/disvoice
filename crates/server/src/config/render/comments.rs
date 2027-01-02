@@ -65,46 +65,61 @@ pub(crate) const HEADER: &str = "\
 
 ";
 
-pub(crate) const VERSION: &str = "Version du format de ce fichier : toujours 3, ne pas changer.";
-pub(crate) const NAME: &str =
-    "Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères.";
+pub(crate) const VERSION: &str =
+    "Version du format de ce fichier, tenue par le serveur : ne pas la changer.";
+pub(crate) const NAME: &str = "Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères, sans\n\
+     espace au début ni à la fin.";
 pub(crate) const SERVER_PHOTO: &str = "Photo du serveur, choisie par un admin dans le client : true (activée) ou\n\
      false. Désactivée, elle n'est plus affichée ni modifiable, mais elle est\n\
      gardée et revient à la réactivation.";
 pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.\n\
      Au-delà, les nouvelles connexions sont refusées.";
-pub(crate) const SHARE_MAX_DEFINITION: &str = "Définition maximale d'un partage d'écran : « 720p », « 1080p » ou « 1440p ».\n\
-     Appliquée à chaud.";
+pub(crate) const SHARE_MAX_DEFINITION: &str =
+    "Définition maximale d'un partage d'écran : \"720p\", \"1080p\" ou \"1440p\".";
 pub(crate) const SHARE_MAX_FRAME_RATE: &str =
-    "Images par seconde d'un partage d'écran, au plus : 30 ou 60. Appliqué à chaud.";
-pub(crate) const SHARE_MAX_BITRATE: &str = "Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 ; au-delà, le\n\
-     serveur ignore le surplus. Appliqué à chaud.";
+    "Images par seconde d'un partage d'écran, au plus : 30 ou 60.";
+pub(crate) const SHARE_MAX_BITRATE: &str = "Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 : au-delà, le\n\
+     serveur ignore le surplus. 8000 permet du 1080p fluide ; à baisser si la\n\
+     connexion montante du serveur est faible (chaque spectateur reçoit ce débit).";
 pub(crate) const WEBCAMS_PER_CHANNEL: &str = "Nombre maximum de webcams allumées en même temps dans un canal vocal, de 1 à\n\
      16. Le baisser n'éteint aucune webcam : les suivantes sont refusées.";
-pub(crate) const WEBCAM_MAX_DEFINITION: &str = "Définition maximale d'une webcam : « 480p », « 720p » ou « 1080p ». Appliquée\n\
-     à chaud.";
-pub(crate) const WEBCAM_MAX_BITRATE: &str = "Débit maximal d'une webcam, en kbit/s, de 500 à 6000 ; au-delà, le serveur\n\
-     ignore le surplus. Appliqué à chaud.";
+pub(crate) const WEBCAM_MAX_DEFINITION: &str =
+    "Définition maximale d'une webcam : \"480p\", \"720p\" ou \"1080p\".";
+pub(crate) const WEBCAM_MAX_BITRATE: &str = "Débit maximal d'une webcam, en kbit/s, de 500 à 6000 : au-delà, le serveur\n\
+     ignore le surplus. À baisser si la connexion montante du serveur est faible\n\
+     (chaque participant reçoit ce débit pour chaque webcam qu'il affiche).";
 pub(crate) const PRIORITY_ATTENUATION: &str = "Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de\n\
-     10. Baisse des autres voix et du son des partages quand quelqu'un prend la\n\
-     parole prioritaire. 0 : aucun effet ; 100 : les autres sont coupés.\n\
-     Appliqué à chaud.";
+     10. Quand quelqu'un prend la parole prioritaire, les autres voix et le son des\n\
+     partages sont baissés d'autant chez ceux qui l'écoutent. 0 : aucun effet ;\n\
+     100 : les autres sont coupés.";
 pub(crate) const ADMINS: &str = "Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées\n\
-     dans l'onglet Identité du client. Retirer le dernier admin est refusé.";
+     dans l'onglet Identité du client (ou par « disvoice-cli identity show »).\n\
+     Une clé peut être ajoutée avant la première connexion de son utilisateur.\n\
+     Retirer une clé rétrograde cet admin ; retirer le dernier admin est refusé.\n\
+     Liste vide : utiliser le jeton admin du premier démarrage.\n\
+     Exemple : admins = [\"3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\"]";
 
 pub(crate) const NETWORK: &str = "Réseau : lu au démarrage du serveur seulement. Une modification faite\n\
      pendant qu'il tourne est signalée dans les logs et prend effet au prochain\n\
-     redémarrage. Sous Docker, changer un port demande aussi de changer la\n\
-     section « ports » de docker-compose.yml.";
-pub(crate) const BIND_ADDRESS: &str =
-    "Adresse IP d'écoute : « 0.0.0.0 » pour toutes les interfaces IPv4, « :: » en IPv6.";
-pub(crate) const WEBSOCKET_PORT: &str =
-    "Port TCP du WebSocket chiffré (connexion, canaux, chat), de 1 à 65535.";
-pub(crate) const AUDIO_PORT: &str =
-    "Port UDP de l'audio, de 1 à 65535, différent du port WebSocket.";
-pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients derrière une box ou sous Docker : une IP ou\n\
-     un nom d'hôte (résolu chaque minute), suivi de :port si le port vu de l'extérieur\n\
-     diffère. Ligne absente : adresse d'écoute.";
+     redémarrage. Le serveur ouvre exactement deux ports. Derrière une box ou sous\n\
+     Docker, public_audio_address = \"…\" donne l'adresse à annoncer aux clients.";
+pub(crate) const BIND_ADDRESS: &str = "Adresse IP d'écoute : « 0.0.0.0 » pour toutes les interfaces IPv4, « :: » en\n\
+     IPv6 (et souvent IPv4 aussi).";
+pub(crate) const WEBSOCKET_PORT: &str = "Port TCP du WebSocket chiffré (TLS) : connexion, canaux, chat. De 1 à 65535,\n\
+     à ouvrir dans le pare-feu et à rediriger sur la box. C'est ce port que les\n\
+     utilisateurs saisissent dans l'adresse du serveur.";
+pub(crate) const AUDIO_PORT: &str = "Port UDP de l'audio (WebRTC), de 1 à 65535, différent du port WebSocket, à\n\
+     ouvrir aussi dans le pare-feu et à rediriger sur la box. Sous Docker, changer\n\
+     l'un de ces deux ports demande aussi de changer la section « ports » de\n\
+     docker-compose.yml.";
+pub(crate) const PUBLIC_AUDIO: &str = "Adresse audio annoncée aux clients, à renseigner seulement si le serveur est\n\
+     derrière une box (NAT) ou dans un conteneur Docker : une IP (« 203.0.113.7 »)\n\
+     ou un nom d'hôte (« vocal.exemple.org », DNS dynamique compris), suivi de\n\
+     :port (« 203.0.113.7:7444 ») si le port vu de l'extérieur diffère. Un nom est\n\
+     résolu au démarrage puis chaque minute : un changement d'IP de la box est\n\
+     suivi sans redémarrer. Il doit pointer directement vers l'IP publique (pas\n\
+     de proxy type Cloudflare). Ligne absente : adresse d'écoute. La variable\n\
+     d'environnement DISVOICE_PUBLIC_AUDIO_ADDRESS l'emporte sur ce fichier.";
 
 pub(crate) const ROLE: &str = "Rôle.";
 pub(crate) const ROLE_KIND: &str =
@@ -118,40 +133,47 @@ pub(crate) const ROLE_RIGHTS: &str = "Droits sur le serveur, en plus de ceux du 
      « moderate_messages », « moderate_voice », « manage_members », « give_roles »,\n\
      « manage_gifs », « see_members » (voir les membres et leur écrire).";
 
-pub(crate) const DEFAULTS: &str = "Réglages de tous les canaux : ce que suit tout canal, sauf s'il a le sien ou si\n\
-     sa catégorie en a un. Toutes les lignes sont obligatoires. Les listes citent\n\
-     les rôles par leur nom ; [] : admins seulement. Appliqué à chaud.";
+pub(crate) const DEFAULTS: &str = "Réglages de tous les canaux : qui peut quoi, historique, mise en forme, durées\n\
+     de garde, débit. Un canal les suit, sauf ceux qu'il règle lui-même ou que sa\n\
+     catégorie règle. Toutes les lignes sont obligatoires. Appliqué à chaud.\n\
+     \n\
+     Une liste cite les rôles autorisés par leur nom, celui de leur bloc [[roles]].\n\
+     Elle vaut aussi pour les rôles qui en descendent. Les admins peuvent toujours\n\
+     tout, et ni leur rôle ni « Visiteur » ne se met dans une liste. Liste vide,\n\
+     [] : admins seulement.";
 
 pub(crate) const STORAGE: &str = "Stockage des fichiers des messages. Tailles en Mio (1 Mio = 1 048 576 octets),\n\
-     entières ou décimales. Appliqué à chaud.";
+     entières ou décimales. Aucun quota au départ : total_quota_mb = … limite la\n\
+     place de tous les fichiers, member_quota_mb = … celle des fichiers de chaque\n\
+     membre. Appliqué à chaud.";
 pub(crate) const MAX_FILE_MB: &str = "Taille maximale d'un fichier envoyé, de 1 à 1024 Mio.";
 pub(crate) const TOTAL_QUOTA_MB: &str = "Place totale des fichiers sur le disque, miniatures comprises. Au-delà, les\n\
-     envois sont refusés. Ligne absente : aucun quota.";
+     envois sont refusés. Ligne absente : aucun quota. La variable d'environnement\n\
+     DISVOICE_TOTAL_QUOTA_MB l'emporte sur ce fichier.";
 pub(crate) const MEMBER_QUOTA_MB: &str = "Taille totale des fichiers des messages de chaque membre ; les admins n'en ont\n\
      pas. Ligne absente : aucun quota.";
 pub(crate) const ALERT_PERCENT: &str = "Seuil de l'alerte de stockage chez les admins, en pourcentage du quota total ou\n\
      du disque, de 1 à 100.";
 
-pub(crate) const GIF_LIBRARY: &str = "Banque de GIF du serveur : « enabled » (activée) ou « disabled » (désactivée :\n\
-     rien n'y entre, son contenu est gardé).";
+pub(crate) const GIF_LIBRARY: &str = "Banque de GIF du serveur : \"enabled\" (activée) ou \"disabled\" (désactivée : rien\n\
+     n'y entre, son contenu est gardé).";
 
-pub(crate) const PROFILE: &str = "Parties du profil des membres que le serveur autorise. « false » : les membres ne\n\
-     peuvent plus changer ni retirer la leur, et ne lisent plus celles des autres ;\n\
-     ce qui est enregistré est gardé, et revient avec « true ». Les admins lisent et\n\
-     retirent toujours. Appliqué à chaud.";
+pub(crate) const PROFILE: &str = "Parties du profil des membres que le serveur autorise. « false » : les membres\n\
+     ne peuvent plus changer ni retirer la leur, et ne lisent plus celles des\n\
+     autres ; ce qui est enregistré est gardé, et revient avec « true ». Les admins\n\
+     lisent et retirent toujours. Appliqué à chaud.";
 pub(crate) const PHOTOS: &str = "Photos de profil : true (autorisées) ou false.";
 pub(crate) const LINKS: &str =
     "Liens du profil (5 au plus, sites de la liste du client) : true ou false.";
 pub(crate) const TAGLINES: &str = "Accroche du profil (texte court) : true ou false.";
 
-pub(crate) const DIRECT_MESSAGES: &str = "Messages privés entre membres. « false » : ils disparaissent des clients et toute\n\
-     requête est refusée ; rien n'est effacé, tout revient avec « true ». Ils ne\n\
-     sont pas chiffrés : celui qui héberge le serveur peut les lire sur le disque.\n\
-     Appliqué à chaud.";
+pub(crate) const DIRECT_MESSAGES: &str = "Messages privés entre membres et groupes (3 à 10 membres). « false » : ils\n\
+     disparaissent des clients et toute requête est refusée ; rien n'est effacé,\n\
+     tout revient avec « true ». Appliqué à chaud. Ils ne sont pas chiffrés :\n\
+     celui qui héberge le serveur peut les lire sur le disque.";
 pub(crate) const DIRECT_ENABLED: &str =
     "Messages privés, groupes compris : true (activés) ou false.";
-pub(crate) const DIRECT_GROUPS: &str =
-    "Groupes de messages privés (3 à 10 membres) : true (activés) ou false.";
+pub(crate) const DIRECT_GROUPS: &str = "Groupes de messages privés : true (activés) ou false.";
 pub(crate) const DIRECT_KEEP: &str = "Durée de garde des messages privés, la même pour toutes les conversations :\n\
      « forever » (toujours) ou 7, 30, 90 ou 365 jours. Les messages plus vieux\n\
      sont supprimés avec leurs fichiers, sauf les épinglés, même quand les\n\
@@ -171,21 +193,21 @@ pub(crate) const ALLOWED_DOMAINS: &str = "Domaines autorisés, 100 au plus, par 
      Un domaine couvre aussi ses sous-domaines. Vide : tous les sites ont un\n\
      aperçu ; sinon, seuls les liens de ces domaines en ont un. Un lien écrit\n\
      avec une adresse IP n'appartient à aucun domaine.";
-pub(crate) const BLOCKED_DOMAINS: &str = "Domaines bloqués, 100 au plus : jamais contactés, ni pour le lien, ni pour une\n\
-     redirection, ni pour une image. Un domaine couvre aussi ses sous-domaines ;\n\
-     la liste des bloqués l'emporte sur celle des autorisés.";
+pub(crate) const BLOCKED_DOMAINS: &str = "Domaines bloqués, 100 au plus : jamais contactés, ni pour le lien, ni pour\n\
+     une redirection, ni pour une image. Un domaine couvre aussi ses\n\
+     sous-domaines ; la liste des bloqués l'emporte sur celle des autorisés.";
 
-pub(crate) const PLAYBACK: &str = "Musique et vidéos YouTube lancées dans les canaux vocaux. « false » : plus\n\
-     personne ne peut en lancer, admins compris ; le droit de chaque canal est\n\
-     gardé et revient avec « true ». Avec un lien, les vidéos ne demandent rien de\n\
-     plus. La musique, la recherche et les playlists demandent le programme de\n\
-     musique, installé à part : companion_key = \"…\" déclare sa clé publique,\n\
-     64 caractères hexadécimaux. Sans cette ligne, aucun programme n'est accepté.\n\
-     Appliqué à chaud.";
-pub(crate) const PLAYBACK_ENABLED: &str = "Musique et vidéos : true (activées) ou false.";
-pub(crate) const COMPANION_KEY: &str = "Clé publique du programme de musique, 64 caractères hexadécimaux : il l'affiche\n\
-     à son premier démarrage. Un seul programme par serveur. Retirer la ligne : plus\n\
-     aucun n'est accepté.";
+pub(crate) const PLAYBACK: &str = "Musique et vidéos YouTube lancées dans les canaux vocaux. Avec un lien, les\n\
+     vidéos ne demandent rien de plus : chaque client les affiche dans le lecteur\n\
+     de YouTube. La musique, la recherche et les playlists demandent le programme\n\
+     de musique, facultatif et installé à part : companion_key = \"…\" déclare sa clé\n\
+     publique. Appliqué à chaud.";
+pub(crate) const PLAYBACK_ENABLED: &str = "Musique et vidéos : true (activées) ou false. Désactivées, plus personne ne\n\
+     peut en lancer, admins compris ; les listes « launch » et « control » sont\n\
+     gardées et reviennent avec « true ».";
+pub(crate) const COMPANION_KEY: &str = "Clé publique du programme de musique, 64 caractères hexadécimaux : il\n\
+     l'affiche à son premier démarrage. Un seul programme par serveur. Ligne\n\
+     absente : aucun n'est accepté.";
 
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
@@ -235,6 +257,9 @@ pub(crate) fn setting(key: SettingKey) -> &'static str {
             "Durée de garde des messages : « forever » (toujours) ou 7, 30, 90 ou 365\n\
              jours. Les messages plus vieux sont supprimés, sauf les épinglés."
         }
-        SettingKey::Bitrate => "Vocal : débit audio, en kbit/s, de 32 à 128.",
+        SettingKey::Bitrate => {
+            "Vocal : débit audio, en kbit/s, de 32 à 128. 64 est un bon compromis\n\
+             qualité / bande passante."
+        }
     }
 }

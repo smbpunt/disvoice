@@ -59,7 +59,7 @@ V1.17, vers `0.17.0-beta.1` puis `0.17.0`. Aucun essai à la main ne bloque une 
 - [x] **T282** — Règle, spec, exigences, méthode (orchestrateur).
 - [ ] **T283** — Protocole 18 (F622, F623, F625 ; **Sensible** : protocole, connexion). `crates/protocol` : minimum accepté, décodage des messages du serveur à part, variantes `Unknown`, listes tolérantes, signature avec l'empreinte du certificat. Les autres crates sont adaptés au plus court pour compiler et garder leurs tests verts ; serveur et client signent et vérifient déjà la nouvelle charge. `PROTOCOL.md` à jour. Branche `v1.17/t283`.
 - [x] **T287** — Publication et CI ([history.md](v1.17/history.md)).
-- [ ] **T285** — Options absentes (F627, F632 pour le modèle ; **Sensible** : configuration, droits). Fonction pure dans `server/src/config` : texte et état de la base donnent le texte complété. Modèle à jour, `[storage]` et `[profile]` compris. Rien n'est branché. Branche `v1.17/t285`.
+- [x] **T285** — Options absentes du fichier ([history.md](v1.17/history.md)).
 - [ ] **T288** — Serveur entre versions (F623, F624 ; **Sensible** : serveur). `net/`, `music/`. Branche `v1.17/t288`.
 - [ ] **T286** — Dossier en lecture seule (F629 ; **Sensible** : base). `mirror/`. Branche `v1.17/t286`.
 - [ ] **T289** — Client entre versions (F622, F623, F624 ; **Sensible** : connexion, droits affichés). `client-core`, `client`, `bot`, `mcp` : refus expliqués, `Unknown` affiché ou masqué, fonction unique de ce que le serveur connaît. Branche `v1.17/t289`.

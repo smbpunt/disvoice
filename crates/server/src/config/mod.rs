@@ -25,6 +25,14 @@ pub fn parse_total_quota_mb(text: &str) -> Result<disvoice_protocol::QuotaBytes,
     parse::quota_from_mb(text).map_err(TotalQuotaError)
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "called at startup from T291 on, which removes this"
+    )
+)]
+mod complete;
 mod datetime;
 mod describe;
 mod diff;

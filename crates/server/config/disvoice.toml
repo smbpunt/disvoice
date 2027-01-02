@@ -37,7 +37,7 @@
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
 
-# Version du format de ce fichier : toujours 3, ne pas changer.
+# Version du format de ce fichier, tenue par le serveur : ne pas la changer.
 config_version = 3
 
 # Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères, sans
@@ -93,7 +93,8 @@ admins = []
 # -----------------------------------------------------------------------------
 # Réseau : lu au démarrage du serveur seulement. Une modification faite
 # pendant qu'il tourne est signalée dans les logs et prend effet au prochain
-# redémarrage. Le serveur ouvre exactement deux ports.
+# redémarrage. Le serveur ouvre exactement deux ports. Derrière une box ou sous
+# Docker, public_audio_address = "…" donne l'adresse à annoncer aux clients.
 # -----------------------------------------------------------------------------
 [network]
 
@@ -121,6 +122,51 @@ audio_port = 7444
 # de proxy type Cloudflare). Ligne absente : adresse d'écoute. La variable
 # d'environnement DISVOICE_PUBLIC_AUDIO_ADDRESS l'emporte sur ce fichier.
 # public_audio_address = "203.0.113.7"
+
+# -----------------------------------------------------------------------------
+# Stockage des fichiers des messages. Tailles en Mio (1 Mio = 1 048 576 octets),
+# entières ou décimales. Aucun quota au départ : total_quota_mb = … limite la
+# place de tous les fichiers, member_quota_mb = … celle des fichiers de chaque
+# membre. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[storage]
+
+# Taille maximale d'un fichier envoyé, de 1 à 1024 Mio.
+max_file_mb = 10
+
+# Place totale des fichiers sur le disque, miniatures comprises. Au-delà, les
+# envois sont refusés. Ligne absente : aucun quota. La variable d'environnement
+# DISVOICE_TOTAL_QUOTA_MB l'emporte sur ce fichier.
+# total_quota_mb = 20480
+
+# Taille totale des fichiers des messages de chaque membre ; les admins n'en ont
+# pas. Ligne absente : aucun quota.
+# member_quota_mb = 1024
+
+# Seuil de l'alerte de stockage chez les admins, en pourcentage du quota total ou
+# du disque, de 1 à 100.
+alert_percent = 80
+
+# Banque de GIF du serveur : "enabled" (activée) ou "disabled" (désactivée : rien
+# n'y entre, son contenu est gardé).
+gif_library = "enabled"
+
+# -----------------------------------------------------------------------------
+# Parties du profil des membres que le serveur autorise. « false » : les membres
+# ne peuvent plus changer ni retirer la leur, et ne lisent plus celles des
+# autres ; ce qui est enregistré est gardé, et revient avec « true ». Les admins
+# lisent et retirent toujours. Appliqué à chaud.
+# -----------------------------------------------------------------------------
+[profile]
+
+# Photos de profil : true (autorisées) ou false.
+photos = true
+
+# Liens du profil (5 au plus, sites de la liste du client) : true ou false.
+links = true
+
+# Accroche du profil (texte court) : true ou false.
+taglines = true
 
 # -----------------------------------------------------------------------------
 # Messages privés entre membres et groupes (3 à 10 membres). « false » : ils
@@ -173,13 +219,14 @@ blocked_domains = []
 # Musique et vidéos YouTube lancées dans les canaux vocaux. Avec un lien, les
 # vidéos ne demandent rien de plus : chaque client les affiche dans le lecteur
 # de YouTube. La musique, la recherche et les playlists demandent le programme
-# de musique, facultatif et installé à part. Appliqué à chaud.
+# de musique, facultatif et installé à part : companion_key = "…" déclare sa clé
+# publique. Appliqué à chaud.
 # -----------------------------------------------------------------------------
 [playback]
 
 # Musique et vidéos : true (activées) ou false. Désactivées, plus personne ne
-# peut en lancer, admins compris ; les listes « launch » et « control », plus
-# bas, sont gardées et reviennent avec « true ».
+# peut en lancer, admins compris ; les listes « launch » et « control » sont
+# gardées et reviennent avec « true ».
 enabled = true
 
 # Clé publique du programme de musique, 64 caractères hexadécimaux : il
@@ -275,8 +322,7 @@ rights = []
 # -----------------------------------------------------------------------------
 # Réglages de tous les canaux : qui peut quoi, historique, mise en forme, durées
 # de garde, débit. Un canal les suit, sauf ceux qu'il règle lui-même ou que sa
-# catégorie règle (plus bas). Toutes les lignes sont obligatoires. Appliqué à
-# chaud.
+# catégorie règle. Toutes les lignes sont obligatoires. Appliqué à chaud.
 #
 # Une liste cite les rôles autorisés par leur nom, celui de leur bloc [[roles]].
 # Elle vaut aussi pour les rôles qui en descendent. Les admins peuvent toujours

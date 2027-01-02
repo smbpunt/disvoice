@@ -236,7 +236,8 @@ fn storage_and_retention_are_written() {
     assert!(result.contains("total_quota_mb = 0.5"), "{result}");
     let without_quota = with_storage.replace("# t\ntotal_quota_mb = 0.5\n", "");
     let result = patched(&result, &without_quota);
-    assert!(!result.contains("total_quota_mb"), "{result}");
+    let quota = |line: &str| line.starts_with("total_quota_mb") || line == "# t";
+    assert!(!result.lines().any(quota), "{result}");
     // A file without `[storage]` receives it, commented.
     let limits = format!("{FIXTURE}\n# s\n[storage]\n# m\nmax_file_mb = 1.5\n");
     let result = patched(FIXTURE, &limits);

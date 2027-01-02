@@ -105,6 +105,19 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     CHANNELS,
     CATEGORIES,
 ];
+/// Root fields that are lists of blocks: absent, there are none, and nothing is
+/// ever added to them.
+pub(crate) const BLOCKS: &[&str] = &[ROLES, BANS, CHANNELS, CATEGORIES];
+/// Sections of options, and what each one may hold.
+pub(crate) const SECTIONS: &[(&str, &[&str])] = &[
+    (NETWORK, NETWORK_KEYS),
+    (DEFAULTS, SETTING_KEYS),
+    (STORAGE, STORAGE_KEYS),
+    (PROFILE, PROFILE_KEYS),
+    (DIRECT_MESSAGES, DIRECT_MESSAGES_KEYS),
+    (LINK_PREVIEWS, LINK_PREVIEWS_KEYS),
+    (PLAYBACK, PLAYBACK_KEYS),
+];
 /// Fields allowed in `[network]`.
 pub(crate) const NETWORK_KEYS: &[&str] = &[
     BIND_ADDRESS,

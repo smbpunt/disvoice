@@ -21,6 +21,7 @@ use fields::{Fields, convert};
 mod fields;
 mod legacy;
 mod locate;
+mod partial;
 mod playback;
 mod previews;
 mod roles;
@@ -30,6 +31,7 @@ mod video;
 pub(crate) use fields::{MIB, quota_from_mb};
 pub(crate) use legacy::{LegacyFile, legacy, previous};
 pub(crate) use locate::{Element, RoleAt, locate};
+pub(super) use partial::{PartialFile, partial};
 
 /// Position in the text, counted from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

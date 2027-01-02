@@ -57,7 +57,7 @@ fn the_section_is_read_and_rendered() {
     let set = |line: &str| line.starts_with("companion_key");
     assert!(!rendered.lines().any(set), "{rendered}");
     // How to declare a program is said even without one.
-    assert!(rendered.contains("# musique, installé à part : companion_key"));
+    assert!(rendered.contains("# de musique, facultatif et installé à part : companion_key"));
 
     let file = format!("enabled = false\ncompanion_key = \"{KEY}\"");
     let read = doc(&with_playback(&file));

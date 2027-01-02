@@ -1,0 +1,124 @@
+### Serveur de la maison. Ne pas toucher sans me demander. ###
+
+config_version = 3
+
+   name = "Chez nous"     # choisi par Léa
+server_photo=false
+# on est peu nombreux
+max_users = 12
+
+
+# --- vidéo : la box monte mal ---
+share_max_definition = "720p"
+share_max_frame_rate = 30
+share_max_bitrate_kbps = 4_000     # 4 Mbit/s
+webcams_per_channel = 3
+webcam_max_definition = '480p'
+webcam_max_bitrate_kbps = 1500
+# --- fin de la vidéo ---
+
+priority_attenuation_percent = 40
+admins = [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",   # moi
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",   # Léa
+]
+# Une note sous les admins.
+
+[network]  # redémarrer après
+bind_address = "127.0.0.1"
+websocket_port = 9000
+audio_port = 9001
+public_audio_address = "vocal.exemple.org:9443"   # ma box
+
+[ storage ]
+	max_file_mb = 1.25
+	total_quota_mb = 500
+	member_quota_mb = 50
+	alert_percent = 90
+	gif_library = "disabled"   # trop de GIF
+
+# Un vieux réglage que je garde sous la main :
+# max_file_mb = 50
+
+[profile]
+photos = false
+links = false
+taglines = false
+
+[direct_messages]
+enabled = false
+groups = false
+keep = 30
+
+[link_previews]
+enabled = false
+allowed_domains = ["exemple.org", "wikipedia.org"]
+blocked_domains = ["pub.exemple.net"]
+
+[playback]
+enabled = false
+companion_key = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+
+[[roles]]
+id = 1
+kind = "admin"
+name = "Chefs"
+color = "orange"
+
+[[roles]]
+id = 4
+name = "Habitués"   # avant : Membre
+color = "blue"
+parent = "Tous"
+rights = ["see_members"]
+
+[[roles]]
+id = 2
+kind = "visitor"
+name = "De passage"
+color = "gray"
+
+[[roles]]
+id = 3
+kind = "everyone"
+name = "Tous"
+color = "white"
+rights = []
+
+[defaults]
+view = ["Tous"]                # ouvert
+write = ["Habitués"]
+react = ["Tous"]
+send_files = []                # nous deux
+mention_everyone = ["Habitués"]
+speak = ["Habitués"]
+share = []
+webcam = ["Habitués"]
+launch = ["Tous"]
+control = ["Habitués"]
+history = "full"
+formatting = "disabled"
+keep_files = 30
+keep_messages = 365
+bitrate_kbps = 96
+
+[[bans]]
+public_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+# L'entrée : elle suit tout.
+[[channels]]
+id = 1
+name = "entrée"
+type = "text"
+
+[[categories]]
+id = 1
+name = "Salons"
+
+[[categories.channels]]
+id = 2
+name = "salon"
+type = "voice"
+bitrate_kbps = 128   # le seul réglage à lui
+
+# Fin. Merci d'avoir lu.

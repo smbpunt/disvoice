@@ -10,10 +10,14 @@ use super::parse::parse;
 use super::plan::ServerFacts;
 
 mod attenuation;
+mod complete;
+mod complete_roles;
+mod complete_shapes;
 mod diff;
 mod direct;
 mod gifs;
 mod meanwhile;
+mod model;
 mod patch;
 mod plan;
 mod playback;
